@@ -453,6 +453,7 @@ function changeTransportPolicy(event: Event): void {
                 <small>{{ order.status }} · Callum</small>
                 <button
                   type="button"
+                  :disabled="!order.canCancel"
                   @click="cancelRestoration(order.id)"
                 >Cancel restoration</button>
               </div>
@@ -713,7 +714,11 @@ function changeTransportPolicy(event: Event): void {
                 :maximum="1"
                 :description="`${Math.floor(restoreRoom.progress * 100)}%`"
               />
-              <small>{{ restoreRoom.required ? `${restoreRoom.required} Scrap required · ${restoreRoom.available} available` : 'No materials required' }} · {{ restoreRoom.seconds }} s active work</small>
+              <small>{{ restoreRoom.requirements }} · {{ restoreRoom.seconds }} s active work</small>
+              <small
+                v-if="restoreRoom.prerequisites.length"
+              >Restore first: {{ restoreRoom.prerequisites.join(', ') }}</small>
+              <small>{{ restoreRoom.service }}</small>
               <button
                 type="button"
                 :disabled="!restoreRoom.canOrder || !canOrder"

@@ -770,7 +770,11 @@ async function start(): Promise<void> {
       if (room.locked) {
         if (room.supported) {
           content.append(meter('Restoration', room.progress, 1, `${Math.floor(room.progress * 100)}%`),
-            block('small', `${room.required ? room.required + ' Scrap required · ' + room.available + ' available' : 'No materials required'} · ${room.seconds} s active work`));
+            block('small', `${room.requirements} · ${room.seconds} s active work`));
+          if (room.prerequisites.length) {
+            content.append(block('small', 'Restore first: ' + room.prerequisites.join(', ')));
+          }
+          content.append(block('small', room.service));
           const restore = button(room.queued ? 'Restoration queued' : 'Restore Room', () => { if (!session.requestRestoration(room.roomId)) inform('Missing materials or queue full'); renderPanel(); });
           restore.disabled = !room.canOrder || !session.canOrder;
           content.append(restore);

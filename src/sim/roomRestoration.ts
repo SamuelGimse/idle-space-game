@@ -4,9 +4,19 @@ import {
   starterRooms,
   stationFor,
 } from '../content/home.ts';
+import {
+  isRestorationId,
+  type RestorationId,
+  restorationRecipe,
+  restorationRecipes,
+} from '../content/restorationCatalog.ts';
 import type {
   Inventory,
+  MaterialId,
 } from './inventory.ts';
+import {
+  materialNames,
+} from './inventoryGrid.ts';
 import type {
   Destination,
   Journey,
@@ -16,86 +26,124 @@ import {
   type Ship,
 } from './ship.ts';
 
-// Initial restoration slice. Other room systems are deliberately not given fake unlocks.
-const recipes = {
-  storage: { scrap: 0, seconds: 10 },
-  smelter: { scrap: 3, seconds: 15 },
-} as const;
-type RestorableRoom = keyof typeof recipes;
 type RestorationOrder = {
-  roomId: RestorableRoom;
+  roomId: RestorationId;
   progress: number;
   collected: boolean;
 };
+
 type RestorationSnapshot = {
   locked: string[];
   orders: RestorationOrder[];
   recoveredScrap: boolean;
+  pipCommissioned?: boolean;
 };
 
-function supported(id: string): id is RestorableRoom {
-  return Object.hasOwn(recipes, id);
+function orderKey(id: RestorationId): string {
+  return 'restore:' + id;
 }
 
 export class RoomRestoration {
   private orders: RestorationOrder[] = [];
   private recoveredScrap = false;
+  private pipCommissioned: boolean;
   private readonly ship: Ship;
   private readonly inventory: Inventory;
 
   constructor(ship: Ship, inventory: Inventory) {
     this.ship = ship;
     this.inventory = inventory;
+    this.pipCommissioned = ship.layoutId !== 'home-v4' || !ship.lockedRooms?.has('robotBay');
+  }
+
+  get robotInstalled(): boolean {
+    return this.pipCommissioned && !this.ship.lockedRooms?.has('robotBay');
   }
 
   get rows() {
     return this.orders.map((order) => ({
       id: order.roomId,
-      label: 'Restore ' + (roomNames[order.roomId] ?? order.roomId),
-      progress: order.progress / recipes[order.roomId].seconds,
+      label:
+        (order.roomId === 'pip' ? 'Commission ' : 'Restore ') +
+        restorationRecipes[order.roomId].name,
+      progress: order.progress / restorationRecipes[order.roomId].seconds,
       status: order.collected ? 'Restoring' : 'Awaiting materials',
+      canCancel: !order.collected || restorationRecipes[order.roomId].quantity === 0,
     }));
   }
 
-  get active(): boolean { return this.orders.length > 0; }
+  get active(): boolean {
+    return this.orders.length > 0;
+  }
+
+  private pending(id: RestorationId): boolean {
+    return id === 'pip' ? !this.robotInstalled : (this.ship.lockedRooms?.has(id) ?? false);
+  }
 
   readout(roomId: string) {
-    const locked = this.ship.lockedRooms?.has(roomId) ?? false;
-    const recipe = supported(roomId) ? recipes[roomId] : undefined;
+    const locked = roomId === 'pip'
+      ? !this.robotInstalled
+      : (this.ship.lockedRooms?.has(roomId) ?? false);
+    const recipe = restorationRecipe(roomId);
     const order = this.orders.find((entry) => entry.roomId === roomId);
+    const material = recipe?.material ?? 'scrap';
+    const available = this.inventory.view(material).available;
+    const prerequisites = (recipe?.prerequisites ?? [])
+      .filter((id) => this.ship.lockedRooms?.has(id))
+      .map((id) => roomNames[id] ?? id);
+    const required = recipe?.quantity ?? 0;
     return {
       roomId,
-      name: roomNames[roomId] ?? roomId,
+      name: recipe?.name ?? roomNames[roomId] ?? roomId,
       locked,
       supported: !!recipe,
       queued: !!order,
       collected: order?.collected ?? false,
-      required: recipe?.scrap ?? 0,
-      available: this.inventory.view('scrap').available,
+      required,
+      material: materialNames[material],
+      available,
+      prerequisites,
+      service: recipe?.service ?? '',
+      requirements: required
+        ? `${required} ${materialNames[material]} required · ${available} available`
+        : 'No materials required',
       seconds: recipe?.seconds ?? 0,
       progress: order && recipe ? order.progress / recipe.seconds : locked ? 0 : 1,
-      canOrder: locked && !!recipe && !order && this.inventory.view('scrap').available >= recipe.scrap,
-      canRecoverScrap: this.ship.layoutId === 'home-v4' && roomId === 'storage' && !locked && !this.recoveredScrap,
+      canOrder:
+        this.ship.layoutId === 'home-v4' &&
+        locked &&
+        !!recipe &&
+        !order &&
+        prerequisites.length === 0 &&
+        available >= required,
+      canRecoverScrap:
+        this.ship.layoutId === 'home-v4' &&
+        roomId === 'storage' &&
+        !locked &&
+        !this.recoveredScrap,
     };
   }
 
   request(roomId: string): boolean {
-    if (!supported(roomId) || !this.readout(roomId).canOrder) return false;
-    const recipe = recipes[roomId];
-    if (recipe.scrap && !this.inventory.reserve('restore:' + roomId, 'scrap', recipe.scrap)) return false;
-    this.orders.push({ roomId, progress: 0, collected: recipe.scrap === 0 });
+    if (!isRestorationId(roomId) || !this.readout(roomId).canOrder) return false;
+    const recipe = restorationRecipes[roomId];
+    if (recipe.quantity && !this.inventory.reserve(orderKey(roomId), recipe.material, recipe.quantity)) {
+      return false;
+    }
+    this.orders.push({ roomId, progress: 0, collected: recipe.quantity === 0 });
     return true;
   }
 
   cancel(roomId: string): boolean {
     const order = this.orders.find((entry) => entry.roomId === roomId);
-    if (!order || (order.collected && recipes[order.roomId].scrap > 0)) return false;
-    this.inventory.release('restore:' + roomId);
+    if (!order || (order.collected && restorationRecipes[order.roomId].quantity > 0)) {
+      return false;
+    }
+    this.inventory.release(orderKey(order.roomId));
     this.orders = this.orders.filter((entry) => entry !== order);
     return true;
   }
 
-  // Cargo cleanup exposes scrap already aboard, with no mining or resource prerequisite.
   recoverScrap(): boolean {
     if (!this.readout('storage').canRecoverScrap) return false;
     this.inventory.deposit('scrap', 5);
@@ -103,75 +151,161 @@ export class RoomRestoration {
     return true;
   }
 
+  private get carriedOrder(): RestorationOrder | undefined {
+    return this.orders.find(
+      (order) =>
+        order.collected &&
+        restorationRecipes[order.roomId].quantity > 0 &&
+        order.progress === 0,
+    );
+  }
+
   destination(travel: Journey): Destination | null {
-    for (const order of this.orders) {
+    const carrying = this.carriedOrder;
+    for (const order of carrying ? [carrying] : this.orders) {
       if (!order.collected) {
         const stock = stationFor('coffin', this.ship);
-        if (stock && travel.canReach(stock)) return { ...stock, id: 'restore:' + order.roomId + ':collect' };
+        if (stock && travel.canReach(stock)) {
+          return { ...stock, id: orderKey(order.roomId) + ':collect' };
+        }
+        continue;
+      }
+      if (order.roomId === 'pip') {
+        const dock = stationFor('robotDock', this.ship);
+        if (dock && travel.canReach(dock)) {
+          return { ...dock, id: orderKey(order.roomId) + ':work' };
+        }
         continue;
       }
       const spine = this.ship.rooms.find((room) => room.id === 'main-corridor');
       const hatch = this.ship.doors.find((door) => door.roomIds.includes(order.roomId));
       const tile = hatch?.tiles[0];
       if (!spine || !tile) continue;
-      const approach = { x: tile.x, y: tile.y < spine.y ? spine.y : spine.y + spine.height - 1 };
+      const approach = {
+        x: tile.x,
+        y: tile.y < spine.y ? spine.y : spine.y + spine.height - 1,
+      };
       if (!contains(spine, approach)) continue;
-      const goal = { id: 'restore:' + order.roomId + ':work', tiles: [approach], facing: tile.y < spine.y ? 'north' : 'south' } as const;
+      const goal: Destination = {
+        id: orderKey(order.roomId) + ':work',
+        tiles: [approach],
+        facing: tile.y < spine.y ? 'north' : 'south',
+      };
       if (travel.canReach(goal)) return goal;
     }
     return null;
   }
 
   work(travel: Journey, seconds: number): boolean {
+    if (!Number.isFinite(seconds) || seconds <= 0) return false;
     const target = this.destination(travel);
-    if (!target || travel.active?.id !== target.id || travel.state !== 'arrived' || travel.yielded ||
-      !target.tiles.some((point) => point.x === travel.position.x && point.y === travel.position.y)) return false;
-    const order = this.orders.find((entry) => target.id.startsWith('restore:' + entry.roomId + ':'));
+    if (
+      !target ||
+      travel.active?.id !== target.id ||
+      travel.state !== 'arrived' ||
+      travel.yielded ||
+      !target.tiles.some((point) => point.x === travel.position.x && point.y === travel.position.y)
+    ) {
+      return false;
+    }
+    const order = this.orders.find((entry) => target.id.startsWith(orderKey(entry.roomId) + ':'));
     if (!order) return false;
-    const recipe = recipes[order.roomId];
+    const recipe = restorationRecipes[order.roomId];
     if (!order.collected) {
-      if (this.inventory.withdraw('restore:' + order.roomId, 'scrap', recipe.scrap)) order.collected = true;
+      if (!this.inventory.withdraw(orderKey(order.roomId), recipe.material, recipe.quantity)) {
+        return false;
+      }
+      order.collected = true;
       travel.cancel();
       return true;
     }
     order.progress = Math.min(recipe.seconds, order.progress + seconds);
-    if (order.progress >= recipe.seconds - 1e-8) {
+    if (order.progress < recipe.seconds - 1e-8) return false;
+    if (order.roomId === 'pip') {
+      this.pipCommissioned = true;
+    } else {
       this.ship.lockedRooms?.delete(order.roomId);
       const hatch = this.ship.doors.find((door) => door.roomIds.includes(order.roomId));
       if (hatch) hatch.open = true;
-      this.orders = this.orders.filter((entry) => entry !== order);
-      travel.cancel();
-      return true;
     }
-    return false;
+    this.orders = this.orders.filter((entry) => entry !== order);
+    travel.cancel();
+    return true;
   }
 
-  get cargo(): 'scrap' | null {
-    return this.orders.some((order) => order.collected && recipes[order.roomId].scrap > 0 && order.progress === 0) ? 'scrap' : null;
+  get cargo(): MaterialId | null {
+    const order = this.carriedOrder;
+    return order ? restorationRecipes[order.roomId].material : null;
   }
 
   snapshot(): RestorationSnapshot {
-    return { locked: [...(this.ship.lockedRooms ?? [])], orders: this.orders.map((entry) => ({ ...entry })), recoveredScrap: this.recoveredScrap };
+    return {
+      locked: [...(this.ship.lockedRooms ?? [])],
+      orders: this.orders.map((entry) => ({ ...entry })),
+      recoveredScrap: this.recoveredScrap,
+      pipCommissioned: this.pipCommissioned,
+    };
   }
 
   restoreLocks(saved: RestorationSnapshot): void {
-    if (!this.ship.lockedRooms || !Array.isArray(saved.locked) || new Set(saved.locked).size !== saved.locked.length ||
-      saved.locked.some((id) => !(modularRoomIds as readonly string[]).includes(id) || (starterRooms as readonly string[]).includes(id))) throw new Error('Invalid room locks');
+    if (
+      !this.ship.lockedRooms ||
+      !Array.isArray(saved.locked) ||
+      new Set(saved.locked).size !== saved.locked.length ||
+      saved.locked.some(
+        (id) =>
+          !(modularRoomIds as readonly string[]).includes(id) ||
+          (starterRooms as readonly string[]).includes(id),
+      )
+    ) {
+      throw new Error('Invalid room locks');
+    }
     this.ship.lockedRooms.clear();
     for (const id of saved.locked) this.ship.lockedRooms.add(id);
   }
 
   restore(saved: RestorationSnapshot): void {
-    if (!Array.isArray(saved.orders) || typeof saved.recoveredScrap !== 'boolean') throw new Error('Invalid restoration save');
+    if (
+      !Array.isArray(saved.orders) ||
+      typeof saved.recoveredScrap !== 'boolean' ||
+      (saved.pipCommissioned !== undefined && typeof saved.pipCommissioned !== 'boolean')
+    ) {
+      throw new Error('Invalid restoration save');
+    }
+    this.pipCommissioned = saved.pipCommissioned ?? !this.ship.lockedRooms?.has('robotBay');
+    if (this.pipCommissioned && this.ship.lockedRooms?.has('robotBay')) {
+      throw new Error('Robot commissioned before bay restoration');
+    }
     const seen = new Set<string>();
     for (const order of saved.orders) {
-      if (!supported(order.roomId) || seen.has(order.roomId) || !this.ship.lockedRooms?.has(order.roomId) ||
-        typeof order.collected !== 'boolean' || !Number.isFinite(order.progress) || order.progress < 0 || order.progress >= recipes[order.roomId].seconds ||
-        (!order.collected && (order.progress !== 0 || recipes[order.roomId].scrap === 0))) throw new Error('Invalid restoration order');
+      if (
+        !isRestorationId(order.roomId) ||
+        seen.has(order.roomId) ||
+        !this.pending(order.roomId) ||
+        typeof order.collected !== 'boolean' ||
+        !Number.isFinite(order.progress) ||
+        order.progress < 0 ||
+        order.progress >= restorationRecipes[order.roomId].seconds ||
+        (!order.collected &&
+          (order.progress !== 0 || restorationRecipes[order.roomId].quantity === 0))
+      ) {
+        throw new Error('Invalid restoration order');
+      }
+      const recipe = restorationRecipes[order.roomId];
+      if (recipe.prerequisites.some((id) => this.ship.lockedRooms?.has(id))) {
+        throw new Error('Invalid restoration prerequisites');
+      }
       seen.add(order.roomId);
-      if (!order.collected && !this.inventory.reserve('restore:' + order.roomId, 'scrap', recipes[order.roomId].scrap)) throw new Error('Invalid restoration reservation');
+      if (
+        !order.collected &&
+        !this.inventory.reserve(orderKey(order.roomId), recipe.material, recipe.quantity)
+      ) {
+        throw new Error('Invalid restoration reservation');
+      }
     }
-    if (saved.recoveredScrap && this.ship.lockedRooms?.has('storage')) throw new Error('Scrap recovered before storage restoration');
+    if (saved.recoveredScrap && this.ship.lockedRooms?.has('storage')) {
+      throw new Error('Scrap recovered before storage restoration');
+    }
     this.orders = saved.orders.map((entry) => ({ ...entry }));
     this.recoveredScrap = saved.recoveredScrap;
   }

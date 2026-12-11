@@ -42,7 +42,14 @@ export type Fixture = Rectangle & {
     | 'diningTable'
     | 'diningChair'
     | 'childStool'
-    | 'childPilotSeat';
+    | 'childPilotSeat'
+    | 'collectorIntake'
+    | 'makerBench'
+    | 'evaLocker'
+    | 'robotDock'
+    | 'greenhouseBed'
+    | 'labBench'
+    | 'probeCradle';
 };
 
 export type Door = {

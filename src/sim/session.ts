@@ -157,7 +157,7 @@ export class CrewSession {
       this.ellie,
       () => this.production.manualPendingCount + this.construction.rows.length + this.restoration.rows.length,
       this.production,
-      () => !this.bot.enabled && !this.construction.carried,
+      () => !this.bot.enabled && !this.construction.carried && !this.restoration.cargo,
       () => this.externalDestination(),
       (dt) => this.workExternal(dt),
       () => this.systems.furnacePowered,
@@ -254,7 +254,9 @@ export class CrewSession {
   }
 
   get layoutId(): HomeLayout { return this.world.layoutId ?? 'home-v3'; }
-  get botAvailable(): boolean { return this.world.layoutId !== 'home-v4' || !this.world.lockedRooms?.has('robotBay'); }
+  get botAvailable(): boolean {
+    return this.restoration.robotInstalled;
+  }
   get constructionAvailable(): boolean { return this.world.layoutId !== 'home-v4' || !this.world.lockedRooms?.has('makerLab'); }
   get cargoRestored(): boolean { return !this.world.lockedRooms?.has('storage'); }
   get furnaceRestored(): boolean { return !this.world.lockedRooms?.has('smelter'); }
@@ -519,7 +521,10 @@ export class CrewSession {
   private externalDestination() {
     if (this.carriedMaterial && !this.bot.enabled) return null;
     const restore = this.restoration.destination(this.travel);
-    if (restore && !this.construction.active) return restore;
+    if (restore && !this.construction.carried && (!this.construction.active || this.restoration.cargo)) {
+      return restore;
+    }
+    if (this.restoration.cargo) return null;
     const construction = this.construction.destination(this.travel);
     if (this.construction.active && construction) return construction;
     if (this.furnaceRestored && this.systems.furnaceDamaged && !this.construction.carried && !this.callumCargo) {
@@ -536,7 +541,9 @@ export class CrewSession {
   private workExternal(dt: number): void {
     if (this.carriedMaterial && !this.bot.enabled) return;
     if (this.travel.active?.id.startsWith('restore:')) {
+      const wasAvailable = this.botAvailable;
       if (this.restoration.work(this.travel, dt)) {
+        if (!wasAvailable && this.botAvailable) this.bot.commission();
         this.travel.refresh();
         this.ellie.travel.refresh();
         this.bot.travel.refresh();
@@ -804,6 +811,7 @@ export class CrewSession {
       [...(this.world.lockedRooms ?? [])],
       this.restoration.rows.map((row) => ({ ...row, progress: Math.floor(row.progress * 100) })),
       this.scrap,
+      this.botAvailable,
       this.systems.solarEnabled,
       this.systems.manualRequested,
       this.systems.autoTarget,

@@ -11,6 +11,9 @@ import {
   createWorld,
 } from '../sim/world.ts';
 import {
+  restoredEquipment,
+} from './restoredEquipment.ts';
+import {
   instantiateRooms,
   roomTemplates,
   type RoomPlacement,
@@ -133,6 +136,26 @@ const modularEquipment = instantiateRooms([...endPlacements, ...modularPlacement
 const modularSlots: Room[] = modularRoomIds.map((id, index) => ({
   id, x: roomColumns[index % 6]!, y: index < 6 ? 4 : 15, width: 7, height: 7,
 }));
+const installedEquipment = restoredEquipment.map((definition) => {
+  const room = modularSlots.find((entry) => entry.id === definition.roomId);
+  if (!room) throw new Error('Missing restoration slot: ' + definition.roomId);
+  const fixture: Fixture = {
+    id: definition.id,
+    x: room.x + definition.x,
+    y: room.y + definition.y,
+    width: definition.width,
+    height: definition.height,
+  };
+  const station: Station = {
+    id: definition.id,
+    name: definition.name,
+    action: 'Inspect ' + definition.name.toLowerCase(),
+    result: 'Inspecting ' + definition.name.toLowerCase(),
+    tiles: [{ x: room.x + definition.approachX, y: room.y + definition.approachY }],
+    facing: definition.facing,
+  };
+  return { fixture, station };
+});
 const crossPassages: Room[] = crossColumns.flatMap((x, index) => [
   { id: `cross-n${index + 1}`, x, y: 4, width: 2, height: 7 },
   { id: `cross-s${index + 1}`, x, y: 15, width: 2, height: 7 },
@@ -149,6 +172,7 @@ export const modularStations: readonly Station[] = [
     if (!station) throw new Error('Missing modular station ' + id);
     return station;
   }),
+  ...installedEquipment.map((entry) => entry.station),
   { id: 'childPilotSeat', name: 'Ellie’s observation seat', action: 'Check observation seat', result: 'Looking into space', tiles: [{ x: 66, y: 13 }], facing: 'east' },
 ];
 
@@ -164,7 +188,11 @@ export function expansionPorts(ship: Ship): readonly ExpansionPort[] {
 }
 
 export function createModularHome(locked = true): ReturnType<typeof createHome> {
-  const ship = buildShip(modularRooms, [...modularEquipment.furniture, childSeat], 1);
+  const ship = buildShip(
+    modularRooms,
+    [...modularEquipment.furniture, ...installedEquipment.map((entry) => entry.fixture), childSeat],
+    1,
+  );
   const start = modularStations.find((entry) => entry.id === 'pilotSeat')?.tiles[0];
   const daughter = modularStations.find((entry) => entry.id === 'ellie')?.tiles[0];
   if (!start || !daughter) throw new Error('Missing starting positions');

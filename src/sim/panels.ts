@@ -27,6 +27,8 @@ export function stationPanelFor(id: Station['id']): Panel {
     case 'constructionPc': return 'construction';
     case 'furnace': return 'production';
     case 'coffin': return 'inventory';
+    case 'robotDock':
+      return 'robot';
     case 'pilotSeat': return 'cockpit';
     default: return 'station';
   }
