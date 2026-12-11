@@ -3,21 +3,25 @@ import {
   type ShipCamera,
 } from './camera.ts';
 
-type CameraDrag = {
+type Point = { x: number; y: number };
+type CameraDrag = Point & {
   id: number;
-  x: number;
-  y: number;
   touch: boolean;
   moved: boolean;
 };
+type Pinch = { center: Point; distance: number };
 
 const touchThreshold = 8;
+const pinchRatio = 1.25;
+const minimumDistance = 16;
 
-/** Drag with one finger or middle/right mouse button; taps and left clicks select. */
+/** One finger pans; two fingers use the existing discrete pixel zoom levels. */
 export function connectCamera(canvas: HTMLCanvasElement, camera: ShipCamera, changed: () => void) {
   const abort = new AbortController();
   const { signal } = abort;
+  const touches = new Map<number, Point>();
   let drag: CameraDrag | undefined;
+  let pinch: Pinch | undefined;
   let suppressTouchClick = false;
   let lastWheel = 0;
 
@@ -25,48 +29,81 @@ export function connectCamera(canvas: HTMLCanvasElement, camera: ShipCamera, cha
     event.preventDefault();
     if (event.deltaY === 0 || event.timeStamp - lastWheel < 65) return;
     lastWheel = event.timeStamp;
-    const point = screenPoint(
-      { x: event.clientX, y: event.clientY },
-      canvas.getBoundingClientRect(),
-      canvas,
-    );
+    const bounds = canvas.getBoundingClientRect();
+    if (bounds.width <= 0 || bounds.height <= 0) return;
+    const point = screenPoint({ x: event.clientX, y: event.clientY }, bounds, canvas);
     camera.zoomBy(-Math.sign(event.deltaY), point);
     changed();
   }
 
-  function finish(): void {
-    const active = drag;
-    if (!active) return;
-    drag = undefined;
-    canvas.classList.remove('panning');
-    if (canvas.hasPointerCapture(active.id)) canvas.releasePointerCapture(active.id);
+  function release(id: number): void {
+    if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+  }
+
+  function measurePinch(): Pinch | undefined {
+    const [first, second] = touches.values();
+    if (touches.size !== 2 || !first || !second) return undefined;
+    return {
+      center: { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 },
+      distance: Math.max(minimumDistance, Math.hypot(first.x - second.x, first.y - second.y)),
+    };
   }
 
   function down(event: PointerEvent): void {
     const touch = event.pointerType === 'touch';
-    if (touch && !event.isPrimary) {
-      if (drag?.touch) {
+    const point = { x: event.clientX, y: event.clientY };
+    if (touch) {
+      if (drag && !drag.touch) return;
+      if (touches.size === 0 && !event.isPrimary) return;
+      if (touches.has(event.pointerId)) return;
+      touches.set(event.pointerId, point);
+      canvas.setPointerCapture(event.pointerId);
+      if (touches.size === 1) {
+        suppressTouchClick = false;
+        drag = { ...point, id: event.pointerId, touch, moved: false };
+      } else {
+        const startPinch = touches.size === 2 && drag?.touch;
+        drag = undefined;
+        pinch = startPinch ? measurePinch() : undefined;
         suppressTouchClick = true;
-        finish();
+        canvas.classList.add('panning');
       }
       return;
     }
-    if (drag) return;
+    if (drag || touches.size) return;
     suppressTouchClick = false;
-    if (!touch && event.button !== 1 && event.button !== 2) return;
-    if (!touch) event.preventDefault();
-    drag = {
-      id: event.pointerId,
-      x: event.clientX,
-      y: event.clientY,
-      touch,
-      moved: !touch,
-    };
+    if (event.button !== 1 && event.button !== 2) return;
+    event.preventDefault();
+    drag = { ...point, id: event.pointerId, touch, moved: true };
     canvas.setPointerCapture(event.pointerId);
-    if (!touch) canvas.classList.add('panning');
+    canvas.classList.add('panning');
+  }
+
+  function movePinch(): void {
+    const next = measurePinch();
+    if (!pinch || !next) return;
+    const bounds = canvas.getBoundingClientRect();
+    if (bounds.width <= 0 || bounds.height <= 0) return;
+    const previousCenter = screenPoint(pinch.center, bounds, canvas);
+    const center = screenPoint(next.center, bounds, canvas);
+    camera.pan(center.x - previousCenter.x, center.y - previousCenter.y);
+    const ratio = next.distance / pinch.distance;
+    if (ratio >= pinchRatio || ratio <= 1 / pinchRatio) {
+      camera.zoomBy(ratio > 1 ? 1 : -1, center);
+      pinch.distance = next.distance;
+    }
+    pinch.center = next.center;
+    changed();
   }
 
   function move(event: PointerEvent): void {
+    if (touches.has(event.pointerId)) {
+      touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (pinch) {
+        movePinch();
+        return;
+      }
+    }
     if (!drag || event.pointerId !== drag.id) return;
     const dx = event.clientX - drag.x;
     const dy = event.clientY - drag.y;
@@ -85,14 +122,22 @@ export function connectCamera(canvas: HTMLCanvasElement, camera: ShipCamera, cha
   }
 
   function up(event: PointerEvent): void {
+    if (touches.delete(event.pointerId)) {
+      if (event.type !== 'pointerup') suppressTouchClick = true;
+      drag = undefined;
+      pinch = undefined;
+      if (!touches.size) canvas.classList.remove('panning');
+      release(event.pointerId);
+      return;
+    }
     if (!drag || event.pointerId !== drag.id) return;
-    if (drag.touch && event.type !== 'pointerup') suppressTouchClick = true;
-    finish();
+    drag = undefined;
+    canvas.classList.remove('panning');
+    release(event.pointerId);
   }
 
   function click(event: MouseEvent): void {
     if (!suppressTouchClick || event.detail === 0) return;
-    suppressTouchClick = false;
     event.preventDefault();
     event.stopImmediatePropagation();
   }
@@ -108,7 +153,12 @@ export function connectCamera(canvas: HTMLCanvasElement, camera: ShipCamera, cha
   canvas.addEventListener('auxclick', (event) => event.preventDefault(), { signal });
   return () => {
     abort.abort();
-    finish();
+    if (drag) release(drag.id);
+    for (const id of touches.keys()) release(id);
+    touches.clear();
+    drag = undefined;
+    pinch = undefined;
+    canvas.classList.remove('panning');
     suppressTouchClick = false;
   };
 }
