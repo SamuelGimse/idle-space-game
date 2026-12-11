@@ -1,0 +1,390 @@
+{
+  "schemaVersion": 1,
+  "baseline": "43da09b88d3bc236210c3116fd258db8eb76b145",
+  "status": "Proposed future regression scenarios; arithmetic reference checks only, not game tests.",
+  "sweptCircleVectors": {
+    "direct": {
+      "start": {
+        "x": 0,
+        "y": 0
+      },
+      "end": {
+        "x": 10,
+        "y": 0
+      },
+      "center": {
+        "x": 5,
+        "y": 0
+      },
+      "radius": 1,
+      "expected": 0.4
+    },
+    "tangent": {
+      "start": {
+        "x": 0,
+        "y": 1
+      },
+      "end": {
+        "x": 10,
+        "y": 1
+      },
+      "center": {
+        "x": 5,
+        "y": 0
+      },
+      "radius": 1,
+      "expected": 0.5
+    },
+    "miss": {
+      "start": {
+        "x": 0,
+        "y": 2
+      },
+      "end": {
+        "x": 10,
+        "y": 2
+      },
+      "center": {
+        "x": 5,
+        "y": 0
+      },
+      "radius": 1,
+      "expected": null
+    },
+    "overlap": {
+      "start": {
+        "x": 5,
+        "y": 0
+      },
+      "end": {
+        "x": 10,
+        "y": 0
+      },
+      "center": {
+        "x": 5,
+        "y": 0
+      },
+      "radius": 1,
+      "expected": 0
+    },
+    "stationaryOutside": {
+      "start": {
+        "x": 0,
+        "y": 0
+      },
+      "end": {
+        "x": 0,
+        "y": 0
+      },
+      "center": {
+        "x": 5,
+        "y": 0
+      },
+      "radius": 1,
+      "expected": null
+    },
+    "stationaryInside": {
+      "start": {
+        "x": 5,
+        "y": 0
+      },
+      "end": {
+        "x": 5,
+        "y": 0
+      },
+      "center": {
+        "x": 5,
+        "y": 0
+      },
+      "radius": 1,
+      "expected": 0
+    },
+    "pastEnd": {
+      "start": {
+        "x": 0,
+        "y": 0
+      },
+      "end": {
+        "x": 3,
+        "y": 0
+      },
+      "center": {
+        "x": 5,
+        "y": 0
+      },
+      "radius": 1,
+      "expected": null
+    },
+    "negativeWorld": {
+      "start": {
+        "x": -10,
+        "y": -4
+      },
+      "end": {
+        "x": 0,
+        "y": -4
+      },
+      "center": {
+        "x": -5,
+        "y": -4
+      },
+      "radius": 2,
+      "expected": 0.3
+    }
+  },
+  "conservationVectors": {
+    "freshDestroy": {
+      "stock": 8,
+      "historical": 0,
+      "remaining": 0,
+      "external": 8,
+      "buffer": 0,
+      "cargo": 0,
+      "delivered": 0,
+      "capacity": 2,
+      "inbound": 0,
+      "outgoing": 0,
+      "valid": true
+    },
+    "historicalDestroy": {
+      "stock": 8,
+      "historical": 3,
+      "remaining": 0,
+      "external": 5,
+      "buffer": 0,
+      "cargo": 0,
+      "delivered": 0,
+      "capacity": 2,
+      "inbound": 0,
+      "outgoing": 0,
+      "valid": true
+    },
+    "oneDelivered": {
+      "stock": 8,
+      "historical": 0,
+      "remaining": 0,
+      "external": 7,
+      "buffer": 0,
+      "cargo": 0,
+      "delivered": 1,
+      "capacity": 2,
+      "inbound": 0,
+      "outgoing": 0,
+      "valid": true
+    },
+    "busyCollector": {
+      "stock": 8,
+      "historical": 0,
+      "remaining": 0,
+      "external": 4,
+      "buffer": 1,
+      "cargo": 1,
+      "delivered": 2,
+      "capacity": 2,
+      "inbound": 1,
+      "outgoing": 1,
+      "valid": true
+    },
+    "duplicatedCargo": {
+      "stock": 8,
+      "historical": 0,
+      "remaining": 0,
+      "external": 7,
+      "buffer": 1,
+      "cargo": 1,
+      "delivered": 0,
+      "capacity": 2,
+      "inbound": 0,
+      "outgoing": 0,
+      "valid": false
+    },
+    "fullWithInbound": {
+      "stock": 8,
+      "historical": 0,
+      "remaining": 0,
+      "external": 6,
+      "buffer": 2,
+      "cargo": 0,
+      "delivered": 0,
+      "capacity": 2,
+      "inbound": 1,
+      "outgoing": 0,
+      "valid": false
+    },
+    "reservedMoreThanBuffer": {
+      "stock": 8,
+      "historical": 0,
+      "remaining": 0,
+      "external": 7,
+      "buffer": 1,
+      "cargo": 0,
+      "delivered": 0,
+      "capacity": 2,
+      "inbound": 0,
+      "outgoing": 2,
+      "valid": false
+    }
+  },
+  "bootstrap": {
+    "proposedDependencies": {
+      "cargo": [],
+      "scrap": ["cargo"],
+      "smelter": ["scrap"],
+      "collection": ["scrap"],
+      "starterEquipment": ["collection"],
+      "firstOre": ["cargo", "starterEquipment"],
+      "firstBar": ["firstOre", "smelter", "cargo"],
+      "airlock": ["firstBar", "smelter"],
+      "coffin": ["airlock", "cargo"]
+    },
+    "verifiedTopologicalOrder": "cargo -> scrap -> smelter -> collection -> starterEquipment -> firstOre -> firstBar -> airlock -> coffin",
+    "currentCycle": "airlock -> coffin -> firstOre -> firstBar -> airlock",
+    "scrapBudget": 5,
+    "smelterScrap": 3,
+    "collectionScrap": 2,
+    "firstAirlockBar": 1,
+    "starterAsteroidStock": 8
+  },
+  "cases": {
+    "noFireLocked": {
+      "setup": "New modular start; locked collection and unavailable cannon.",
+      "action": "Request shot/capture.",
+      "expected": "Reject with real blocker; no shot, health/ore or power change."
+    },
+    "missExpiry": {
+      "setup": "Operational cannon, fire with trajectory missing valid asteroid.",
+      "action": "Advance until projectile life ends.",
+      "expected": "No health/stock change; shot removed once; no inventory deposit."
+    },
+    "hitPartial": {
+      "setup": "Valid aim and powered cannon; hit asteroid nonlethally.",
+      "action": "Advance through impact.",
+      "expected": "Health decreases once; remaining ore unchanged; collision target still present."
+    },
+    "sweptContact": {
+      "setup": "Shot crosses complete circle in one 1/30 s tick.",
+      "action": "Run direct/tangent/miss/negative-world vectors.",
+      "expected": "Earliest hit matches vectors, no tunneling or screen dependence."
+    },
+    "lethalOnce": {
+      "setup": "Two shots reach same asteroid in same tick, first lethal.",
+      "action": "Resolve in deterministic shot order.",
+      "expected": "One destruction, fragments sum remaining stock; no duplicate burst or negative health."
+    },
+    "historicalOre": {
+      "setup": "Load asteroid with 3 of initial 8 already extracted in 42d.",
+      "action": "Destroy after approved migration.",
+      "expected": "Emit exactly 5, old inventory untouched; parent remaining zero."
+    },
+    "sameSeed": {
+      "setup": "Two sessions same saved world, commands, fixed ticks.",
+      "action": "Compare complete state after destruction and fragment motion.",
+      "expected": "Equal IDs, quantities, velocities, timing; no unrelated RNG change."
+    },
+    "multipleTargets": {
+      "setup": "Two asteroids intersect shot path or have equal contact fraction.",
+      "action": "Fire one shot.",
+      "expected": "Earliest hit, stable ID tie; no double impact."
+    },
+    "nonAsteroid": {
+      "setup": "Aim at Svale or planet.",
+      "action": "Request mining shot.",
+      "expected": "Reject target; no wreck stock, planet or unique lore state changed."
+    },
+    "cameraIndependence": {
+      "setup": "Repeat same inputs at different zoom/device sizes.",
+      "action": "Compare model snapshots.",
+      "expected": "Identical shots/fragments and collisions; correct transformed hitboxes."
+    },
+    "sectorCrossing": {
+      "setup": "Fragment drifts across sector boundary; leave and return.",
+      "action": "Save/load and evict original static cache.",
+      "expected": "Same parent/ordinal and physical quantity, no recreation/deletion or camera-driven motion."
+    },
+    "fullBuffer": {
+      "setup": "Collection buffer at capacity.",
+      "action": "Try attract/accept another fragment.",
+      "expected": "No new slot; material remains external, no auto-deposit or loss."
+    },
+    "competingInbound": {
+      "setup": "One remaining buffer slot, two eligible fragments.",
+      "action": "Capture concurrently.",
+      "expected": "One stable winner, capacity never exceeded; second remains external."
+    },
+    "powerLoss": {
+      "setup": "Fragment in attraction or shot cooldown; switch off solar.",
+      "action": "Tick and restore power.",
+      "expected": "No fictional power; preserve physical state; resume approved policy without duplicate cargo."
+    },
+    "pauseAndReorder": {
+      "setup": "Transport reserved before pickup; user pause or priority change.",
+      "action": "Use existing queue contract after integration.",
+      "expected": "Same material reservation and order ID, no duplicate worker or premature withdrawal."
+    },
+    "physicalPickup": {
+      "setup": "Buffer contains one reserved ore; actor not yet at intake.",
+      "action": "Attempt withdrawal before arrival then arrive.",
+      "expected": "Reject premature pickup; one physical unit moves buffer to same worker cargo on arrival."
+    },
+    "blockedDelivery": {
+      "setup": "Actor carries ore, storage path blocked or destination unavailable.",
+      "action": "Reassign, cancel, reopen route, resume.",
+      "expected": "Same actor retains unit; no teleport/refund; exactly one delivery."
+    },
+    "fullTemporaryStorage": {
+      "setup": "Pre-coffin storage lacks destination capacity.",
+      "action": "Request transfer.",
+      "expected": "No unsafe pickup/overflow; material stays in buffer or safe custody; clear blocker."
+    },
+    "pipUnavailable": {
+      "setup": "Pip not commissioned; request transfer by Pip or Ellie.",
+      "action": "Dispatch transport.",
+      "expected": "Reject unavailable/incompatible actor; Callum can perform allowed job."
+    },
+    "saveProjectile": {
+      "setup": "Save mid-shot before impact.",
+      "action": "Restore and advance same ticks as uninterrupted session.",
+      "expected": "Same hit/expiry, health and IDs; no shot replay."
+    },
+    "saveFragments": {
+      "setup": "Save after destruction during drift and with inbound reservation.",
+      "action": "Restore and continue.",
+      "expected": "Same IDs/positions/reservations/quantities; no new fragmentation."
+    },
+    "saveCargo": {
+      "setup": "Save between collector pickup and storage arrival.",
+      "action": "Restore and complete.",
+      "expected": "One carrier, one unit, one delivery; no premature inventory gain."
+    },
+    "invalidLedger": {
+      "setup": "Corrupt duplicate fragment, unknown parent, buffer overflow or conflicting cargo owner.",
+      "action": "Restore into existing session.",
+      "expected": "Reject detached; live session and previous checkpoint unchanged."
+    },
+    "powerPriority": {
+      "setup": "Cannon, magnet, furnace and food request shared power.",
+      "action": "Tick with approved priorities, turn panel off/on.",
+      "expected": "Total granted <= generation; stable tie-break; real progress only for grant."
+    },
+    "bootstrap": {
+      "setup": "Fresh modular game, zero scrap/ore/bar, no robot/Workshop/Airlock/coffin.",
+      "action": "Run approved Proposal A route physically with actual actor and power.",
+      "expected": "One bar to Airlock before coffin; seven remaining asteroid units accounted for; no injected stock or prototype deposit."
+    },
+    "prototypeIsolation": {
+      "setup": "Legacy 42d save with partially complete mining or depleted asteroid.",
+      "action": "Load after explicit migration policy.",
+      "expected": "No ore invented/lost, no dual extraction, old saves kept separate."
+    },
+    "adapterParity": {
+      "setup": "Same candidate SHA; actual Vue and offline build.",
+      "action": "Fire, capture, deliver, pause/power, save/reopen.",
+      "expected": "Same model states and disabled reasons; separate equipment menus; no fake values."
+    },
+    "worldLimit": {
+      "setup": "Dynamic registry reaches approved bound; uncollected material exists.",
+      "action": "Try additional destruction.",
+      "expected": "Backpressure before irreversible transfer; no deletion of existing fragments."
+    }
+  }
+}
