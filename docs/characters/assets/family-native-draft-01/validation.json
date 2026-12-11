@@ -1,0 +1,58 @@
+{
+  "emptyFrames": 0,
+  "nonBinaryAlpha": 0,
+  "sourceRuntimeMismatch": 0,
+  "paddingFailures": 0,
+  "invalidReferences": 0,
+  "duplicateClipIds": 0,
+  "invalidTiming": 0,
+  "invalidAnchors": 0,
+  "visualClipCount": 76,
+  "uniqueNativeCels": 170,
+  "actorCelCounts": {
+    "callum": 90,
+    "ellie": 80
+  },
+  "originalActionFrameReferences": 92,
+  "originalWalkFrameReferences": 72,
+  "checkedFrameReferences": 322,
+  "nativeIdleHeights": {
+    "callum": {
+      "south": 32,
+      "west": 30,
+      "east": 31,
+      "north": 30
+    },
+    "ellie": {
+      "south": 13,
+      "west": 13,
+      "east": 13,
+      "north": 13
+    }
+  },
+  "distinctWalkFrames": {
+    "callum": {
+      "south": 8,
+      "west": 8,
+      "east": 8,
+      "north": 8
+    },
+    "ellie": {
+      "south": 8,
+      "west": 8,
+      "east": 8,
+      "north": 8
+    }
+  },
+  "originalSourceBlobMatches": 4,
+  "sharedVisualTracks": 6,
+  "propCels": 24,
+  "pngRoundTripFiles": 7,
+  "pngRoundTripMismatches": 0,
+  "status": "asset-structure-passed; visual approval and game tests outstanding",
+  "notRun": [
+    "Node 24 npm ci / format:check / lint / typecheck / test / build / smoke",
+    "Browser/renderer acceptance and actual furniture contacts",
+    "Independent artwork approval, sleep transitions, grip mask contact and game integration"
+  ]
+}
