@@ -36,7 +36,8 @@ function corrupt(record: Checkpoint): Checkpoint {
 test('valid current checkpoint wins over a backup at the same effective revision', () => {
   const journal = corrupt(checkpoint(5, 9, 3));
   const database = checkpoint(4, 8, 2);
-  for (const records of [[journal, database], [database, journal]]) {
+  for (const reverse of [false, true]) {
+    const records = reverse ? [database, journal] : [journal, database];
     const live = sessionWithOre(0);
     const restored = restoreCheckpoint(live, records);
     expect(live.ironOre.total).toBe(8);
