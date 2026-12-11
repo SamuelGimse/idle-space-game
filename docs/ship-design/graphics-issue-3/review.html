@@ -1,27 +1,95 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Issue 3 — modular ship draft</title>
-  <style>
-    body { margin: 24px; background: #100f17; color: #d9c9b6; font: 15px system-ui, sans-serif; }
-    h1, h2 { color: #ead0a4; }
-    .viewport { overflow-x: auto; padding: 16px; background: #080910; border: 1px solid #4c3934; }
-    img { image-rendering: pixelated; display: block; max-width: none; }
-    .ship { width: 1216px; height: 416px; }
-    .modules { width: 896px; height: 672px; }
-    figure { margin: 24px 0; }
-    figcaption { margin-top: 8px; }
-    a { color: #e1b67b; }
-  </style>
-</head>
-<body>
-  <h1>Modular ship art · unapproved review</h1>
-  <p>16 px source tile. Bow east. Scroll to inspect the complete ship at 1×.</p>
-  <figure><h2>New game — three active rooms</h2><div class="viewport"><img class="ship" src="start.png" alt="Starter ship with nine dark rooms and one solar array" /></div></figure>
-  <figure><h2>Restored art comparison</h2><div class="viewport"><img class="ship" src="restored.png" alt="Same geometry with all room art restored" /></div><figcaption>All-on art comparison, not a power or progression claim.</figcaption></figure>
-  <figure><h2>Corridor catalog — 2×</h2><div class="viewport"><img class="modules" src="modules.png" alt="Eleven straight, corner, T and cross corridor module orientations" /></div><figcaption>NS, EW, NE, ES; SW, WN, NES, ESW; NSW, NEW, NESW. Each is a 96 × 96 source cell.</figcaption></figure>
-  <p><a href="layers.png">Separate-layer PNG sheet</a> · <a href="source.json">Source and hitboxes</a> · <a href="README.md">Audit and gates</a>.</p>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1"
+    />
+    <title>Issue 3 — modular ship draft</title>
+    <style>
+      body {
+        margin: 24px;
+        background: #100f17;
+        color: #d9c9b6;
+        font:
+          15px system-ui,
+          sans-serif;
+      }
+      h1,
+      h2 {
+        color: #ead0a4;
+      }
+      .viewport {
+        overflow-x: auto;
+        padding: 16px;
+        background: #080910;
+        border: 1px solid #4c3934;
+      }
+      img {
+        image-rendering: pixelated;
+        display: block;
+        max-width: none;
+      }
+      .ship {
+        width: 1216px;
+        height: 416px;
+      }
+      .modules {
+        width: 896px;
+        height: 672px;
+      }
+      figure {
+        margin: 24px 0;
+      }
+      figcaption {
+        margin-top: 8px;
+      }
+      a {
+        color: #e1b67b;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Modular ship art · unapproved review</h1>
+    <p>16 px source tile. Bow east. Scroll to inspect the complete ship at 1×.</p>
+    <figure>
+      <h2>New game — three active rooms</h2>
+      <div class="viewport">
+        <img
+          class="ship"
+          src="start.png"
+          alt="Starter ship with nine dark rooms and one solar array"
+        />
+      </div>
+    </figure>
+    <figure>
+      <h2>Restored art comparison</h2>
+      <div class="viewport">
+        <img
+          class="ship"
+          src="restored.png"
+          alt="Same geometry with all room art restored"
+        />
+      </div>
+      <figcaption>All-on art comparison, not a power or progression claim.</figcaption>
+    </figure>
+    <figure>
+      <h2>Corridor catalog — 2×</h2>
+      <div class="viewport">
+        <img
+          class="modules"
+          src="modules.png"
+          alt="Eleven straight, corner, T and cross corridor module orientations"
+        />
+      </div>
+      <figcaption>
+        NS, EW, NE, ES; SW, WN, NES, ESW; NSW, NEW, NESW. Each is a 96 × 96 source cell.
+      </figcaption>
+    </figure>
+    <p>
+      <a href="layers.png">Separate-layer PNG sheet</a> ·
+      <a href="source.json">Source and hitboxes</a> · <a href="README.md">Audit and gates</a>.
+    </p>
+  </body>
 </html>

@@ -21,7 +21,11 @@ const props = defineProps<{
 }>();
 const page = ref(0);
 const selected = ref(0);
-const grid = computed(() => inventoryPage({ ironOre: props.ore, ironBar: props.bars, ...(props.scrap ? { scrap: props.scrap } : {}) }, page.value));
+const grid = computed(() =>
+  inventoryPage(
+    { ironOre: props.ore, ironBar: props.bars, ...(props.scrap ? { scrap: props.scrap } : {}) },
+    page.value,
+  ));
 const description = computed(() => {
   const slot = grid.value.slots.find((entry) => entry.index === selected.value);
   return slot ? slotDescription(slot) : 'Select an inventory slot';
@@ -37,11 +41,15 @@ function changePage(displacement: number): void {
     class="inventory"
     aria-label="Storage inventory"
   >
-    <header class="grid-title">
+    <header
+      class="grid-title"
+    >
       <strong>{{ temporary ? 'Cargo hold · salvage crates' : 'Black Hole Storage Coffin' }}</strong>
       <small>{{ temporary ? 'Temporary storage' : 'Unlimited' }} · {{ grid.used }} stacks</small>
     </header>
-    <div class="inventory-grid">
+    <div
+      class="inventory-grid"
+    >
       <button
         v-for="slot in grid.slots"
         :key="slot.index"
@@ -68,21 +76,32 @@ function changePage(displacement: number): void {
         >R{{ slot.reserved }}</span>
       </button>
     </div>
-    <div class="grid-title">
+    <div
+      class="grid-title"
+    >
       <button
         type="button"
         :disabled="grid.page === 0"
         @click="changePage(-1)"
-      >Previous</button>
+      >
+        Previous
+      </button>
       <small>Page {{ grid.page + 1 }} / {{ grid.pages }}</small>
       <button
         type="button"
         :disabled="grid.page + 1 >= grid.pages"
         @click="changePage(1)"
-      >Next</button>
+      >
+        Next
+      </button>
     </div>
-    <small class="slot-info">{{ description }}</small>
-    <small>Iron ore: {{ ore.available }}/{{ ore.total }} free · Iron bar: {{ bars.available }}/{{ bars.total }} free</small>
+    <small
+      class="slot-info"
+    >{{ description }}</small>
+    <small>Iron ore: {{ ore.available }}/{{ ore.total }} free · Iron bar: {{ bars.available }}/{{
+      bars.total
+    }}
+      free</small>
   </section>
 </template>
 

@@ -11,7 +11,9 @@ import {
 export const machinePriorities = ['off', 'low', 'normal', 'high'] as const;
 export type MachinePriority = (typeof machinePriorities)[number];
 
-export function isAutomaticOrder(id: string): boolean { return id.startsWith('auto-iron-'); }
+export function isAutomaticOrder(id: string): boolean {
+  return id.startsWith('auto-iron-');
+}
 
 export type ProductionStatus =
   | 'waiting-materials'
@@ -101,21 +103,36 @@ export class ProductionOrders {
 
   restore(saved: ReturnType<ProductionOrders['snapshot']>): void {
     const seen = new Set<string>();
-    const active = saved.orders.filter((order) => !terminal(order.status) && !canCancelProduction(order));
+    const active = saved.orders.filter(
+      (order) => !terminal(order.status) && !canCancelProduction(order),
+    );
     if (active.length > 1) throw new Error('Multiple active furnace orders');
     this.inventory.restore(saved.stock);
     this.orders.clear();
     this.completedCount = 0;
     for (const order of saved.orders) {
-      if (typeof order.id !== 'string' || !order.id.trim() || seen.has(order.id) ||
-        order.recipeId !== smeltIron.id || order.stationId !== smeltIron.stationId ||
+      if (
+        typeof order.id !== 'string' ||
+        !order.id.trim() ||
+        seen.has(order.id) ||
+        order.recipeId !== smeltIron.id ||
+        order.stationId !== smeltIron.stationId ||
         !Object.hasOwn(productionStatusLabels, order.status) ||
-        !Number.isFinite(order.progressSeconds) || order.progressSeconds < 0 ||
-        order.progressSeconds > smeltIron.durationSeconds) throw new Error('Invalid saved production order');
+        !Number.isFinite(order.progressSeconds) ||
+        order.progressSeconds < 0 ||
+        order.progressSeconds > smeltIron.durationSeconds
+      )
+        throw new Error('Invalid saved production order');
       seen.add(order.id);
-      if (order.status === 'reserved' && !this.inventory.reserve(
-        'production:' + order.id, smeltIron.input.material, smeltIron.input.quantity,
-      )) throw new Error('Invalid saved ore reservation');
+      if (
+        order.status === 'reserved' &&
+        !this.inventory.reserve(
+          'production:' + order.id,
+          smeltIron.input.material,
+          smeltIron.input.quantity,
+        )
+      )
+        throw new Error('Invalid saved ore reservation');
       this.orders.set(order.id, { ...order });
       if (order.status === 'completed') this.completedCount++;
     }
@@ -209,9 +226,10 @@ export class ProductionOrders {
   nextTransport(reachable: (id: TransportTask['stationId']) => boolean): TransportTask | null {
     const active = this.inFlight;
     const reserved = this.pending.filter((candidate) => candidate.status === 'reserved');
-    const preferred = this.automaticPriority === 'high'
-      ? reserved.find((candidate) => isAutomaticOrder(candidate.id))
-      : reserved.find((candidate) => !isAutomaticOrder(candidate.id));
+    const preferred =
+      this.automaticPriority === 'high'
+        ? reserved.find((candidate) => isAutomaticOrder(candidate.id))
+        : reserved.find((candidate) => !isAutomaticOrder(candidate.id));
     const order = active ?? preferred ?? reserved[0];
     if (!order) return null;
     const task = transportFor(order);
@@ -236,7 +254,13 @@ export class ProductionOrders {
     if (!order) return false;
     switch (task.action) {
       case 'collect-ore':
-        if (!this.inventory.withdraw('production:' + order.id, smeltIron.input.material, smeltIron.input.quantity)) {
+        if (
+          !this.inventory.withdraw(
+            'production:' + order.id,
+            smeltIron.input.material,
+            smeltIron.input.quantity,
+          )
+        ) {
           throw new Error('Reserved ore missing at collection');
         }
         this.transition(order, 'carrying-ore');
@@ -263,15 +287,20 @@ export class ProductionOrders {
     if (order?.status !== 'smelting') return;
     const progressSeconds = Math.min(smeltIron.durationSeconds, order.progressSeconds + seconds);
     const complete = progressSeconds >= smeltIron.durationSeconds - 1e-8;
-    const next = { ...order, progressSeconds: complete ? smeltIron.durationSeconds : progressSeconds };
+    const next = {
+      ...order,
+      progressSeconds: complete ? smeltIron.durationSeconds : progressSeconds,
+    };
     if (complete) {
       this.transition(next, 'ready-output');
       return;
     }
     this.orders.set(order.id, next);
     // Only repaint UI when its displayed percentage changes.
-    if (Math.floor(progressSeconds / smeltIron.durationSeconds * 100) !==
-      Math.floor(order.progressSeconds / smeltIron.durationSeconds * 100)) {
+    if (
+      Math.floor((progressSeconds / smeltIron.durationSeconds) * 100) !==
+      Math.floor((order.progressSeconds / smeltIron.durationSeconds) * 100)
+    ) {
       this.changeCount++;
     }
   }

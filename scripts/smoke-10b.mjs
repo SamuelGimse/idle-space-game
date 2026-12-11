@@ -58,7 +58,12 @@ for (const framesPerTile of [2, 4]) {
   const motion = new CrewMotion(framesPerTile);
   assert.equal(motion.update({ x: 0, y: 0 }, 0).moving, false);
   let last = { x: 0, y: 0 };
-  for (const [dx, dy, row] of [[0, 1, 0], [-1, 0, 1], [1, 0, 2], [0, -1, 3]]) {
+  for (const [dx, dy, row] of [
+    [0, 1, 0],
+    [-1, 0, 1],
+    [1, 0, 2],
+    [0, -1, 3],
+  ]) {
     const frames = new Set();
     for (let i = 0; i < 40; i++) {
       last = { x: last.x + dx / 10, y: last.y + dy / 10 };
@@ -71,9 +76,13 @@ for (const framesPerTile of [2, 4]) {
   }
   assert.equal(motion.update(last, 12).moving, false);
 }
-const manifest = JSON.parse(readFileSync(new URL('../src/assets/sprites.json', import.meta.url), 'utf8'));
+const manifest = JSON.parse(
+  readFileSync(new URL('../src/assets/sprites.json', import.meta.url), 'utf8'),
+);
 for (const asset of manifest.files) {
   const png = readFileSync(new URL('../src/assets/' + asset.file, import.meta.url));
   assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], asset.size, asset.id);
 }
-console.log(`10b: ${rendered.length} unique wall cells, ${routes} routes, 6 doors, 8 walk directions, and ${manifest.files.length} PNG sizes passed.`);
+console.log(
+  `10b: ${rendered.length} unique wall cells, ${routes} routes, 6 doors, 8 walk directions, and ${manifest.files.length} PNG sizes passed.`,
+);

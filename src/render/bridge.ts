@@ -45,7 +45,6 @@ export function paintBridge(c: Surface, art: EquipmentArt): void {
   block(c, 14, 4, 9, 7, '#392529');
   block(c, 15, 5, 7, 5, '#c1945b');
   block(c, 16, 6, 5, 3, '#60505a');
-
 }
 
 export function paintBridgeFixture(c: Surface, id: string, art: EquipmentArt): void {

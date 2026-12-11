@@ -99,12 +99,23 @@ test('32a: hull has solid rooms and solar wings, empty concave bays, and clipped
   const engine = tilePosition(world.rooms.find((room) => room.id === 'engine'));
   const cockpit = tilePosition(world.rooms.find((room) => room.id === 'cockpit'));
   assert.equal(distanceToHull({ x: 0, y: 0 }, hull), 0);
-  assert.equal(distanceToHull({ x: engine.x + 16 - shipAnchor.x, y: engine.y - 50 - shipAnchor.y }, hull), 0);
-  assert.equal(distanceToHull({ x: cockpit.x + 135 - shipAnchor.x, y: cockpit.y + 40 - shipAnchor.y }, hull), 0);
-  assert.ok(distanceToHull({ x: cockpit.x + 135 - shipAnchor.x, y: cockpit.y - 15 - shipAnchor.y }, hull) > 5);
+  assert.equal(
+    distanceToHull({ x: engine.x + 16 - shipAnchor.x, y: engine.y - 50 - shipAnchor.y }, hull),
+    0,
+  );
+  assert.equal(
+    distanceToHull({ x: cockpit.x + 135 - shipAnchor.x, y: cockpit.y + 40 - shipAnchor.y }, hull),
+    0,
+  );
+  assert.ok(
+    distanceToHull({ x: cockpit.x + 135 - shipAnchor.x, y: cockpit.y - 15 - shipAnchor.y }, hull) >
+      5,
+  );
   const wreck = spaceTargets[0];
   const position = { x: wreck.position.x - 230, y: wreck.position.y + 130 };
-  assert.ok(Math.hypot(position.x - wreck.position.x, position.y - wreck.position.y) < 340 + wreck.radius);
+  assert.ok(
+    Math.hypot(position.x - wreck.position.x, position.y - wreck.position.y) < 340 + wreck.radius,
+  );
   assert.ok(targetGap(position, 'wreck', hull) > 0);
   assert.ok(canOccupy(position, hull));
   const start = { x: position.x, y: position.y + 200 };
@@ -115,10 +126,16 @@ test('32a: continuous swept collision prevents tunneling, docking succeeds from 
   const hull = collisionParts(createHome());
   for (const target of spaceTargets) {
     for (let index = 0; index < 8; index++) {
-      const angle = index * Math.PI / 4;
-      const start = { x: target.position.x + Math.cos(angle) * 600, y: target.position.y + Math.sin(angle) * 600 };
+      const angle = (index * Math.PI) / 4;
+      const start = {
+        x: target.position.x + Math.cos(angle) * 600,
+        y: target.position.y + Math.sin(angle) * 600,
+      };
       if (!canOccupy(start, hull)) continue;
-      const end = { x: target.position.x - Math.cos(angle) * 600, y: target.position.y - Math.sin(angle) * 600 };
+      const end = {
+        x: target.position.x - Math.cos(angle) * 600,
+        y: target.position.y - Math.sin(angle) * 600,
+      };
       const contact = safeFlight(start, end, hull);
       assert.ok(canOccupy(contact, hull));
       assert.ok(spaceTargets.some((item) => targetGap(contact, item.id, hull) < 1e-3));
@@ -143,7 +160,10 @@ test('32a: completed geometry immediately changes collider and cannot install a 
   const plan = planConstruction(world, { ...placement, id: 'test', kind: 'workshop' });
   assert.ok(plan);
   const position = tilePosition(plan.room);
-  const point = { x: position.x + plan.room.width * 8 - shipAnchor.x, y: position.y + plan.room.height * 8 - shipAnchor.y };
+  const point = {
+    x: position.x + plan.room.width * 8 - shipAnchor.x,
+    y: position.y + plan.room.height * 8 - shipAnchor.y,
+  };
   assert.ok(distanceToHull(point, original) > 0);
   assert.equal(distanceToHull(point, collisionParts(plan.ship)), 0);
   // Find a location where a circular obstacle fits in old empty space but intersects the module.

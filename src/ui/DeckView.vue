@@ -42,7 +42,6 @@ import {
 
 const props = defineProps<{ sprites: SpriteSet }>();
 const {
-  canvas,
   stationFor,
   constructionAvailable,
   botAvailable,
@@ -111,7 +110,6 @@ const {
   saving,
   storeCheckpoint,
   loadCheckpoint,
-  loadFile,
   exportSave,
   selectSaveFile,
   importSave,
@@ -143,7 +141,6 @@ const {
   isGarden,
   gardenStatus,
   director,
-  actionButton,
   perform,
   queueActionText,
   autoHarvestEnabled,
@@ -224,19 +221,25 @@ function changeTransportPolicy(event: Event): void {
           aria-label="Zoom out"
           :disabled="!zoomOutEnabled"
           @click="zoomCamera(-1)"
-        >−</button>
+        >
+          −
+        </button>
         <button
           type="button"
           aria-label="Fit ship"
           title="Fit ship (0)"
           @click="resetCamera"
-        >{{ zoomLabel }}</button>
+        >
+          {{ zoomLabel }}
+        </button>
         <button
           type="button"
           aria-label="Zoom in"
           :disabled="!zoomInEnabled"
           @click="zoomCamera(1)"
-        >+</button>
+        >
+          +
+        </button>
       </nav>
       <header
         class="crew panel"
@@ -307,7 +310,9 @@ function changeTransportPolicy(event: Event): void {
         <div
           class="line"
         >
-          <strong>{{ flight.mode }}</strong><small>{{ flight.enginesOn ? 'Thrust on' : 'Engines off' }}</small>
+          <strong>{{ flight.mode }}</strong><small>{{
+            flight.enginesOn ? 'Thrust on' : 'Engines off'
+          }}</small>
         </div>
         <ReadoutGauge
           label="Speed"
@@ -351,7 +356,10 @@ function changeTransportPolicy(event: Event): void {
           <span
             v-if="isGarden"
             class="garden-info"
-          >{{ gardenStatus }} · {{ food.active ? 'Tomatoes delivered: ' + food.tomatoes : 'Herbs: ' + director.herbCount }}</span>
+          >{{ gardenStatus }} ·
+            {{
+              food.active ? 'Tomatoes delivered: ' + food.tomatoes : 'Herbs: ' + director.herbCount
+            }}</span>
           <template
             v-if="food.active && selection?.id === 'foodFridge'"
           >
@@ -397,7 +405,9 @@ function changeTransportPolicy(event: Event): void {
               type="button"
               :aria-pressed="food.enabled"
               @click="toggleCultivator"
-            >{{ food.enabled ? 'Turn off' : 'Turn on' }}</button>
+            >
+              {{ food.enabled ? 'Turn off' : 'Turn on' }}
+            </button>
           </template>
           <small
             v-else-if="selection?.id === 'foodFridge' || selection?.id === 'foodCultivator'"
@@ -409,7 +419,9 @@ function changeTransportPolicy(event: Event): void {
             <button
               type="button"
               @click="show('solar')"
-            >Open solar array</button>
+            >
+              Open solar array
+            </button>
           </template>
           <button
             ref="actionButton"
@@ -487,7 +499,9 @@ function changeTransportPolicy(event: Event): void {
                 type="button"
                 :aria-pressed="workTab === tab.id"
                 @click="workTab = tab.id"
-              >{{ tab.label }}</button>
+              >
+                {{ tab.label }}
+              </button>
             </div>
             <template
               v-if="workTab === 'work'"
@@ -508,17 +522,19 @@ function changeTransportPolicy(event: Event): void {
                   type="button"
                   :disabled="!order.canCancel"
                   @click="cancelRestoration(order.id)"
-                >Cancel restoration</button>
+                >
+                  Cancel restoration
+                </button>
               </div>
-            <WorkQueuePanel
-              :rows="taskQueue"
-              :summary="queueSummary"
-              :active-id="activeOrderId"
-              :active-progress="activeProgress"
-              @reorder="reorder"
-              @remove="removeOrder"
-              @priority="cyclePriority"
-            />
+              <WorkQueuePanel
+                :rows="taskQueue"
+                :summary="queueSummary"
+                :active-id="activeOrderId"
+                :active-progress="activeProgress"
+                @reorder="reorder"
+                @remove="removeOrder"
+                @priority="cyclePriority"
+              />
             </template>
             <ProductionPanel
               v-else-if="workTab === 'production'"
@@ -550,17 +566,22 @@ function changeTransportPolicy(event: Event): void {
               <button
                 type="button"
                 @click="select(stationFor('constructionPc'))"
-              >Open Construction PC</button>
+              >
+                Open Construction PC
+              </button>
             </template>
             <template
               v-else
             >
-              <small>Each upgrade adds two manual queue slots. Prototype upgrade; material costs are not implemented yet.</small>
+              <small>Each upgrade adds two manual queue slots. Prototype upgrade; material costs are not
+                implemented yet.</small>
               <button
                 type="button"
                 :disabled="!canUpgrade"
                 @click="upgradePc"
-              >{{ upgradeLabel }}</button>
+              >
+                {{ upgradeLabel }}
+              </button>
             </template>
           </template>
           <template
@@ -621,7 +642,9 @@ function changeTransportPolicy(event: Event): void {
               type="button"
               :disabled="!pipRestoration.canOrder || !canOrder"
               @click="commissionPip"
-            >{{ pipRestoration.queued ? 'Commissioning queued' : 'Commission Pip' }}</button>
+            >
+              {{ pipRestoration.queued ? 'Commissioning queued' : 'Commission Pip' }}
+            </button>
           </template>
           <template
             v-else-if="panel === 'robot'"
@@ -639,7 +662,9 @@ function changeTransportPolicy(event: Event): void {
                   v-for="worker in transportModes"
                   :key="worker"
                   :value="worker"
-                >{{ transportModeLabels[worker] }}</option>
+                >
+                  {{ transportModeLabels[worker] }}
+                </option>
               </select>
             </label>
             <small>Auto prefers Pip. Cargo stays with its carrier.</small>
@@ -683,7 +708,9 @@ function changeTransportPolicy(event: Event): void {
               <small>Heading</small><strong>{{ flight.direction }}</strong>
               <small>Velocity X/Y</small><strong>{{ flight.velocity.x.toFixed(1) }} / {{ flight.velocity.y.toFixed(1) }}</strong>
               <small>Destination</small><strong>{{ flight.target }}</strong>
-              <small>Hull distance</small><strong>{{ flight.distance === null ? '—' : `${Math.round(flight.distance)} px` }}</strong>
+              <small>Hull distance</small><strong>{{
+                flight.distance === null ? '—' : `${Math.round(flight.distance)} px`
+              }}</strong>
               <small>Position</small><strong>{{ Math.round(flight.position.x) }}, {{ Math.round(flight.position.y) }}</strong>
             </div>
             <div
@@ -692,27 +719,36 @@ function changeTransportPolicy(event: Event): void {
               <button
                 type="button"
                 @click="toggleManualFlight"
-              >{{ manualFlight ? 'Stop manual flight' : 'Start manual flight' }}</button>
+              >
+                {{ manualFlight ? 'Stop manual flight' : 'Start manual flight' }}
+              </button>
               <button
                 type="button"
                 @click="brakeFlight"
-              >Brake / stop (Space)</button>
+              >
+                Brake / stop (Space)
+              </button>
               <button
                 type="button"
                 @click="show('radar')"
-              >Open radar</button>
+              >
+                Open radar
+              </button>
             </div>
             <small>WASD thrust · Release to coast · Space brakes · Escape releases control.</small>
           </template>
           <template
             v-else-if="panel === 'radar'"
           >
-            <small>Radar L{{ radar.level }} · {{ radar.range }} px · {{ radar.discoveries }} discoveries</small>
+            <small>Radar L{{ radar.level }} · {{ radar.range }} px ·
+              {{ radar.discoveries }} discoveries</small>
             <button
               type="button"
               :disabled="radar.level >= 3"
               @click="upgradeRadar"
-            >Upgrade radar</button>
+            >
+              Upgrade radar
+            </button>
             <small>Prototype upgrade · no material cost yet.</small>
             <div
               class="queue-list"
@@ -722,7 +758,9 @@ function changeTransportPolicy(event: Event): void {
                 :key="target.id"
                 class="queue-row"
               >
-                <span>{{ target.name }}<small>{{ target.kind }} · {{ target.distance }} px from hull · {{ target.remaining }} resources</small></span>
+                <span>{{ target.name
+                }}<small>{{ target.kind }} · {{ target.distance }} px from hull ·
+                  {{ target.remaining }} resources</small></span>
                 <div
                   class="row-controls"
                 >
@@ -730,24 +768,39 @@ function changeTransportPolicy(event: Event): void {
                     type="button"
                     :aria-label="`Inspect ${target.name}`"
                     @click="openTarget(target.id)"
-                  >Inspect</button>
+                  >
+                    Inspect
+                  </button>
                   <button
                     type="button"
                     :aria-label="`Course to ${target.name}`"
                     @click="setCourse(target.id)"
-                  >Course</button>
+                  >
+                    Course
+                  </button>
                 </div>
               </div>
             </div>
             <button
               type="button"
               @click="show('collector')"
-            >Open collector</button>
+            >
+              Open collector
+            </button>
           </template>
           <template
             v-else-if="panel === 'target' && targetView"
           >
-            <small>{{ targetView.kind }} · {{ targetView.remaining === 0 ? 'Exhausted' : !targetView.inRange ? 'Approach target' : !targetView.stopped ? 'Brake before operation' : 'In range' }}</small>
+            <small>{{ targetView.kind }} ·
+              {{
+                targetView.remaining === 0
+                  ? 'Exhausted'
+                  : !targetView.inRange
+                    ? 'Approach target'
+                    : !targetView.stopped
+                      ? 'Brake before operation'
+                      : 'In range'
+              }}</small>
             <div
               class="readout"
             >
@@ -761,23 +814,34 @@ function changeTransportPolicy(event: Event): void {
                 type="button"
                 :disabled="targetView.remaining === 0"
                 @click="setCourse(targetView.id)"
-              >Set course</button>
+              >
+                Set course
+              </button>
               <button
                 type="button"
-                :disabled="targetView.kind === 'wreck' ? !targetView.canSalvage : !targetView.canMine"
+                :disabled="
+                  targetView.kind === 'wreck' ? !targetView.canSalvage : !targetView.canMine
+                "
                 @click="collectTarget(targetView.id, targetView.kind)"
-              >{{ targetAction(targetView.kind) }}</button>
+              >
+                {{ targetAction(targetView.kind) }}
+              </button>
             </div>
             <small
               v-if="targetView.miningRequirement"
             >{{ targetView.miningRequirement }}</small>
-            <small>Prototype resource operation. Physical mining, EVA and probes are planned replacements.</small>
+            <small>Prototype resource operation. Physical mining, EVA and probes are planned
+              replacements.</small>
           </template>
           <template
             v-else-if="panel === 'room'"
           >
-            <small>{{ restoreRoom.locked ? 'Offline · restoration required' : 'Operational' }}</small>
-            <template v-if="restoreRoom.locked && restoreRoom.supported">
+            <small>{{
+              restoreRoom.locked ? 'Offline · restoration required' : 'Operational'
+            }}</small>
+            <template
+              v-if="restoreRoom.locked && restoreRoom.supported"
+            >
               <ReadoutGauge
                 label="Restoration"
                 :value="restoreRoom.progress"
@@ -793,15 +857,23 @@ function changeTransportPolicy(event: Event): void {
                 type="button"
                 :disabled="!restoreRoom.canOrder || !canOrder"
                 @click="orderRestoration"
-              >{{ restoreRoom.queued ? 'Restoration queued' : 'Restore Room' }}</button>
+              >
+                {{ restoreRoom.queued ? 'Restoration queued' : 'Restore Room' }}
+              </button>
             </template>
-            <small v-else-if="restoreRoom.locked">Restoration requirements and equipment are planned for a later system.</small>
-            <template v-else-if="restoreRoom.roomId === 'storage'">
+            <small
+              v-else-if="restoreRoom.locked"
+            >Restoration requirements and equipment are planned for a later system.</small>
+            <template
+              v-else-if="restoreRoom.roomId === 'storage'"
+            >
               <button
                 v-if="restoreRoom.canRecoverScrap"
                 type="button"
                 @click="recoverScrap"
-              >Recover scrap from cargo</button>
+              >
+                Recover scrap from cargo
+              </button>
               <InventoryGrid
                 :ore="ironOre"
                 :bars="ironBars"
@@ -839,7 +911,9 @@ function changeTransportPolicy(event: Event): void {
             <button
               type="button"
               @click="toggleSolar"
-            >{{ solarEnabled ? 'Solar: On' : 'Solar: Off' }}</button>
+            >
+              {{ solarEnabled ? 'Solar: On' : 'Solar: Off' }}
+            </button>
           </template>
           <template
             v-else-if="panel === 'collector'"
@@ -849,12 +923,16 @@ function changeTransportPolicy(event: Event): void {
               v-if="!collectorAvailable"
               type="button"
               @click="openRoom('collection')"
-            >Restore Collection Room</button>
+            >
+              Restore Collection Room
+            </button>
             <button
               type="button"
               :disabled="collectorLevel >= 3 || !collectorAvailable"
               @click="upgradeCollector"
-            >Upgrade collector</button>
+            >
+              Upgrade collector
+            </button>
             <small>Prototype upgrade. Physical collector and magnet are planned.</small>
           </template>
           <template
@@ -869,7 +947,9 @@ function changeTransportPolicy(event: Event): void {
                 type="button"
                 :aria-pressed="settingsTab === tab.id"
                 @click="settingsTab = tab.id"
-              >{{ tab.label }}</button>
+              >
+                {{ tab.label }}
+              </button>
             </div>
             <div
               v-if="settingsTab === 'game'"
@@ -879,20 +959,28 @@ function changeTransportPolicy(event: Event): void {
                 type="button"
                 :disabled="saving"
                 @click="storeCheckpoint"
-              >Save</button>
+              >
+                Save
+              </button>
               <button
                 type="button"
                 :disabled="saving"
                 @click="loadCheckpoint"
-              >Load</button>
+              >
+                Load
+              </button>
               <button
                 type="button"
                 @click="exportSave"
-              >Save file</button>
+              >
+                Save file
+              </button>
               <button
                 type="button"
                 @click="selectSaveFile"
-              >Load file</button>
+              >
+                Load file
+              </button>
             </div>
             <div
               v-else-if="settingsTab === 'display'"
@@ -901,29 +989,41 @@ function changeTransportPolicy(event: Event): void {
               <button
                 type="button"
                 @click="toggleSound"
-              >{{ soundEnabled ? 'Sound: On' : 'Sound: Off' }}</button>
+              >
+                {{ soundEnabled ? 'Sound: On' : 'Sound: Off' }}
+              </button>
               <button
                 type="button"
                 @click="toggleEffects"
-              >{{ reducedEffects ? 'Light effects: Off' : 'Light effects: On' }}</button>
+              >
+                {{ reducedEffects ? 'Light effects: Off' : 'Light effects: On' }}
+              </button>
               <button
                 type="button"
                 :aria-pressed="routeMode"
                 @click="toggleRoute"
-              >Route</button>
+              >
+                Route
+              </button>
               <button
                 type="button"
                 :aria-pressed="grid"
                 @click="toggleGrid"
-              >Grid / hitbox</button>
+              >
+                Grid / hitbox
+              </button>
               <button
                 type="button"
                 @click="show('doors')"
-              >Doors</button>
+              >
+                Doors
+              </button>
               <button
                 type="button"
                 @click="show('lights')"
-              >Lighting</button>
+              >
+                Lighting
+              </button>
             </div>
             <div
               v-else
@@ -934,11 +1034,15 @@ function changeTransportPolicy(event: Event): void {
                 :key="time.minute"
                 type="button"
                 @click="demoClock(time.minute)"
-              >{{ time.label }}</button>
+              >
+                {{ time.label }}
+              </button>
               <button
                 type="button"
                 @click="beginExpedition"
-              >New expedition (reset)</button>
+              >
+                New expedition (reset)
+              </button>
             </div>
           </template>
           <div
@@ -951,7 +1055,9 @@ function changeTransportPolicy(event: Event): void {
               type="button"
               :aria-pressed="item.active"
               @click="select(item.station)"
-            >{{ item.station.action }}</button>
+            >
+              {{ item.station.action }}
+            </button>
           </div>
           <div
             v-else-if="panel === 'doors'"
@@ -963,7 +1069,9 @@ function changeTransportPolicy(event: Event): void {
               type="button"
               :aria-pressed="entry.open"
               @click="toggleDoor(entry.door)"
-            ><i />{{ entry.name }}<small>{{ entry.state }}</small></button>
+            >
+              <i />{{ entry.name }}<small>{{ entry.state }}</small>
+            </button>
           </div>
           <template
             v-else-if="panel === 'lights'"
@@ -987,7 +1095,9 @@ function changeTransportPolicy(event: Event): void {
                 type="button"
                 :aria-pressed="power[item.id]"
                 @click="toggleLight(item.id)"
-              ><i />{{ item.label }}<kbd>{{ item.key }}</kbd></button>
+              >
+                <i />{{ item.label }}<kbd>{{ item.key }}</kbd>
+              </button>
             </div>
           </template>
           <span
@@ -1003,31 +1113,45 @@ function changeTransportPolicy(event: Event): void {
           <button
             type="button"
             @click="select(stationFor('desk'))"
-          >Work PC</button>
+          >
+            Work PC
+          </button>
           <button
             type="button"
             @click="select(stationFor('constructionPc'))"
-          >Construction PC</button>
+          >
+            Construction PC
+          </button>
           <button
             type="button"
             @click="show('robot')"
-          >Pip</button>
+          >
+            Pip
+          </button>
           <button
             type="button"
             @click="select(stationFor('coffin'))"
-          >Inventory</button>
+          >
+            Inventory
+          </button>
           <button
             type="button"
             @click="select(stationFor('pilotSeat'))"
-          >Navigation</button>
+          >
+            Navigation
+          </button>
           <button
             type="button"
             @click="show('radar')"
-          >Radar</button>
+          >
+            Radar
+          </button>
           <button
             type="button"
             @click="show('settings')"
-          >Settings</button>
+          >
+            Settings
+          </button>
           <button
             type="button"
             class="hide"

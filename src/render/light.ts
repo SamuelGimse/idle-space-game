@@ -119,14 +119,26 @@ export function buildLighting(
     if (source.driftPhase !== undefined) {
       const sine = Math.cos(source.driftPhase) * 0.045;
       const cosine = Math.sin(source.driftPhase) * 0.045;
-      accumulate(driftSine, width, height, {
-        ...source,
-        rgb: [source.rgb[0] * sine, source.rgb[1] * sine, source.rgb[2] * sine],
-      }, blockers);
-      accumulate(driftCosine, width, height, {
-        ...source,
-        rgb: [source.rgb[0] * cosine, source.rgb[1] * cosine, source.rgb[2] * cosine],
-      }, blockers);
+      accumulate(
+        driftSine,
+        width,
+        height,
+        {
+          ...source,
+          rgb: [source.rgb[0] * sine, source.rgb[1] * sine, source.rgb[2] * sine],
+        },
+        blockers,
+      );
+      accumulate(
+        driftCosine,
+        width,
+        height,
+        {
+          ...source,
+          rgb: [source.rgb[0] * cosine, source.rgb[1] * cosine, source.rgb[2] * cosine],
+        },
+        blockers,
+      );
     }
   }
   const local = new Float32Array(size);
@@ -147,10 +159,16 @@ export function buildLighting(
     region: Rectangle = { x: 0, y: 0, width, height },
     reducedEffects = false,
   ): void => {
-    if (![region.x, region.y, region.width, region.height].every(Number.isSafeInteger) ||
-      region.x < 0 || region.y < 0 || region.width < 1 || region.height < 1 ||
-      region.x + region.width > width || region.y + region.height > height ||
-      data.length !== region.width * region.height * 4) {
+    if (
+      ![region.x, region.y, region.width, region.height].every(Number.isSafeInteger) ||
+      region.x < 0 ||
+      region.y < 0 ||
+      region.width < 1 ||
+      region.height < 1 ||
+      region.x + region.width > width ||
+      region.y + region.height > height ||
+      data.length !== region.width * region.height * 4
+    ) {
       throw new Error('Invalid lighting region');
     }
     const x = torch?.x ?? -100;
@@ -165,7 +183,8 @@ export function buildLighting(
     const variation = reducedEffects ? 1 : 1 + 0.04 * Math.sin(time * 2.5);
     const sine = reducedEffects ? 0 : Math.sin(time * 0.85);
     const cosine = reducedEffects ? 0 : Math.cos(time * 0.85);
-    const drift = (channel: number) => (driftSine[channel] ?? 0) * sine + (driftCosine[channel] ?? 0) * cosine;
+    const drift = (channel: number) =>
+      (driftSine[channel] ?? 0) * sine + (driftCosine[channel] ?? 0) * cosine;
     const skyRed = ambient * 0.91;
     const skyGreen = ambient * 1.03;
     const skyBlue = ambient * 1.36;
@@ -178,15 +197,20 @@ export function buildLighting(
           continue;
         }
         const red =
-          (steady[channel] ?? 0) + (local[channel] ?? 0) + (pulses[channel] ?? 0) * variation + drift(channel);
+          (steady[channel] ?? 0) +
+          (local[channel] ?? 0) +
+          (pulses[channel] ?? 0) * variation +
+          drift(channel);
         const green =
           (steady[channel + 1] ?? 0) +
           (local[channel + 1] ?? 0) +
-          (pulses[channel + 1] ?? 0) * variation + drift(channel + 1);
+          (pulses[channel + 1] ?? 0) * variation +
+          drift(channel + 1);
         const blue =
           (steady[channel + 2] ?? 0) +
           (local[channel + 2] ?? 0) +
-          (pulses[channel + 2] ?? 0) * variation + drift(channel + 2);
+          (pulses[channel + 2] ?? 0) * variation +
+          drift(channel + 2);
         data[pixel] = (data[pixel] ?? 0) * (skyRed + red * 0.67) + red * 11;
         data[pixel + 1] = (data[pixel + 1] ?? 0) * (skyGreen + green * 0.72) + green * 9;
         data[pixel + 2] = (data[pixel + 2] ?? 0) * (skyBlue + blue * 0.8) + blue * 10;

@@ -3,14 +3,8 @@
   "type": "productionPlan",
   "language": "nb",
   "tilePixels": 16,
-  "characterCell": [
-    24,
-    32
-  ],
-  "anchor": [
-    12,
-    32
-  ],
+  "characterCell": [24, 32],
+  "anchor": [12, 32],
   "indexBase": 0,
   "modeLabels": {
     "R": "Reversibel",
@@ -29,11 +23,7 @@
       "Første døgn",
       "Kaffe, leggetid, arbeid, PC, musikk og avbrudd. Prøv å fullføre en runde på PC-en etter en ordre."
     ],
-    [
-      "P2",
-      "Flere vaner",
-      "Utvid med de øvrige hobbyene, transportroboten og de sju historiene."
-    ],
+    ["P2", "Flere vaner", "Utvid med de øvrige hobbyene, transportroboten og de sju historiene."],
     [
       "P3",
       "Personlige scener",
@@ -126,616 +116,364 @@
     {
       "id": "A00",
       "file": "crew03Walk.png",
-      "cell": [
-        24,
-        32
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "cell": [24, 32],
+      "anchor": [12, 32],
       "group": "Figur",
       "description": "Gangsyklus med hvile i første kolonne",
       "columns": 4,
       "rows": 4,
-      "image": [
-        96,
-        128
-      ],
+      "image": [96, 128],
       "phase": "P0",
       "usedCells": 16
     },
     {
       "id": "A01",
       "file": "crewMotion.png",
-      "cell": [
-        24,
-        32
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "cell": [24, 32],
+      "anchor": [12, 32],
       "group": "Figur",
       "description": "Ganglag, retninger og sitteplasser",
       "columns": 6,
       "rows": 24,
-      "image": [
-        144,
-        768
-      ],
+      "image": [144, 768],
       "phase": "P0",
       "usedCells": 108
     },
     {
       "id": "A02",
       "file": "crewHands.png",
-      "cell": [
-        40,
-        40
-      ],
-      "anchor": [
-        20,
-        36
-      ],
+      "cell": [40, 40],
+      "anchor": [20, 36],
       "group": "Figur",
       "description": "Kopp, knapper, verktøy og last",
       "columns": 6,
       "rows": 52,
-      "image": [
-        240,
-        2080
-      ],
+      "image": [240, 2080],
       "phase": "P1",
       "usedCells": 236
     },
     {
       "id": "A03",
       "file": "crewReactions.png",
-      "cell": [
-        40,
-        48
-      ],
-      "anchor": [
-        20,
-        44
-      ],
+      "cell": [40, 48],
+      "anchor": [20, 44],
       "group": "Figur",
       "description": "Synlige reaksjoner, pauser og hilsener",
       "columns": 7,
       "rows": 30,
-      "image": [
-        280,
-        1440
-      ],
+      "image": [280, 1440],
       "phase": "P1",
       "usedCells": 137
     },
     {
       "id": "A04",
       "file": "crewBed.png",
-      "cell": [
-        64,
-        56
-      ],
-      "anchor": [
-        32,
-        44
-      ],
+      "cell": [64, 56],
+      "anchor": [32, 44],
       "group": "Figur",
       "description": "Seng, oppvåkning og liggende lesing",
       "columns": 7,
       "rows": 33,
-      "image": [
-        448,
-        1848
-      ],
+      "image": [448, 1848],
       "phase": "P1",
       "usedCells": 176
     },
     {
       "id": "A05",
       "file": "crewGalley.png",
-      "cell": [
-        48,
-        48
-      ],
-      "anchor": [
-        24,
-        42
-      ],
+      "cell": [48, 48],
+      "anchor": [24, 42],
       "group": "Figur",
       "description": "Kjøkken, vask og stell",
       "columns": 6,
       "rows": 28,
-      "image": [
-        288,
-        1344
-      ],
+      "image": [288, 1344],
       "phase": "P1",
       "usedCells": 132
     },
     {
       "id": "A06",
       "file": "crewDuty.png",
-      "cell": [
-        48,
-        48
-      ],
-      "anchor": [
-        24,
-        42
-      ],
+      "cell": [48, 48],
+      "anchor": [24, 42],
       "group": "Figur",
       "description": "Cockpit, maskinrunde og faktisk arbeid",
       "columns": 6,
       "rows": 40,
-      "image": [
-        288,
-        1920
-      ],
+      "image": [288, 1920],
       "phase": "P0",
       "usedCells": 204
     },
     {
       "id": "A07",
       "file": "crewScreen.png",
-      "cell": [
-        48,
-        48
-      ],
-      "anchor": [
-        24,
-        42
-      ],
+      "cell": [48, 48],
+      "anchor": [24, 42],
       "group": "Figur",
       "description": "Spill, film og reaksjoner fra stolen",
       "columns": 7,
       "rows": 52,
-      "image": [
-        336,
-        2496
-      ],
+      "image": [336, 2496],
       "phase": "P1",
       "usedCells": 256
     },
     {
       "id": "A08",
       "file": "crewMusic.png",
-      "cell": [
-        64,
-        56
-      ],
-      "anchor": [
-        32,
-        48
-      ],
+      "cell": [64, 56],
+      "anchor": [32, 48],
       "group": "Figur",
       "description": "Dans, feiing, takt og instrumenter",
       "columns": 10,
       "rows": 18,
-      "image": [
-        640,
-        1008
-      ],
+      "image": [640, 1008],
       "phase": "P1",
       "usedCells": 103
     },
     {
       "id": "A09",
       "file": "crewActive.png",
-      "cell": [
-        64,
-        48
-      ],
-      "anchor": [
-        32,
-        42
-      ],
+      "cell": [64, 48],
+      "anchor": [32, 42],
       "group": "Figur",
       "description": "Trening og bevegelse på gulvet",
       "columns": 8,
       "rows": 9,
-      "image": [
-        512,
-        432
-      ],
+      "image": [512, 432],
       "phase": "P2",
       "usedCells": 56
     },
     {
       "id": "A10",
       "file": "crewHobbies.png",
-      "cell": [
-        48,
-        48
-      ],
-      "anchor": [
-        24,
-        42
-      ],
+      "cell": [48, 48],
+      "anchor": [24, 42],
       "group": "Figur",
       "description": "Lesing, håndarbeid, foto og modellbygging",
       "columns": 6,
       "rows": 36,
-      "image": [
-        288,
-        1728
-      ],
+      "image": [288, 1728],
       "phase": "P1",
       "usedCells": 189
     },
     {
       "id": "A11",
       "file": "crewSignature.png",
-      "cell": [
-        64,
-        56
-      ],
-      "anchor": [
-        32,
-        48
-      ],
+      "cell": [64, 56],
+      "anchor": [32, 48],
       "group": "Unik",
       "description": "Ett personlig tillegg per valgt figur",
       "columns": 10,
       "rows": 14,
-      "image": [
-        640,
-        784
-      ],
+      "image": [640, 784],
       "phase": "P3",
       "usedCells": 100
     },
     {
       "id": "B01",
       "file": "botMotion.png",
-      "cell": [
-        32,
-        32
-      ],
-      "anchor": [
-        16,
-        28
-      ],
+      "cell": [32, 32],
+      "anchor": [16, 28],
       "group": "Robot",
       "description": "Transportrobot med arm og separat last",
       "columns": 6,
       "rows": 25,
-      "image": [
-        192,
-        800
-      ],
+      "image": [192, 800],
       "phase": "P2",
       "usedCells": 110
     },
     {
       "id": "B02",
       "file": "scoutDrone.png",
-      "cell": [
-        24,
-        24
-      ],
-      "anchor": [
-        12,
-        18
-      ],
+      "cell": [24, 24],
+      "anchor": [12, 18],
       "group": "Robot",
       "description": "Liten drone ved frontruta",
       "columns": 4,
       "rows": 2,
-      "image": [
-        96,
-        48
-      ],
+      "image": [96, 48],
       "phase": "P3",
       "usedCells": 8
     },
     {
       "id": "D01",
       "file": "doorHorizontal.png",
-      "cell": [
-        48,
-        16
-      ],
-      "anchor": [
-        24,
-        16
-      ],
+      "cell": [48, 16],
+      "anchor": [24, 16],
       "group": "Miljø",
       "description": "Mellombilder i vannrett vegg",
       "columns": 3,
       "rows": 1,
-      "image": [
-        144,
-        16
-      ],
+      "image": [144, 16],
       "phase": "P0",
       "usedCells": 3
     },
     {
       "id": "D02",
       "file": "doorVertical.png",
-      "cell": [
-        16,
-        48
-      ],
-      "anchor": [
-        8,
-        48
-      ],
+      "cell": [16, 48],
+      "anchor": [8, 48],
       "group": "Miljø",
       "description": "Mellombilder i loddrett vegg",
       "columns": 3,
       "rows": 1,
-      "image": [
-        48,
-        48
-      ],
+      "image": [48, 48],
       "phase": "P0",
       "usedCells": 3
     },
     {
       "id": "E01",
       "file": "bedLayers.png",
-      "cell": [
-        48,
-        48
-      ],
-      "anchor": [
-        24,
-        44
-      ],
+      "cell": [48, 48],
+      "anchor": [24, 44],
       "group": "Miljø",
       "description": "Dyne og seng foran og bak kroppen",
       "columns": 6,
       "rows": 16,
-      "image": [
-        288,
-        768
-      ],
+      "image": [288, 768],
       "phase": "P1",
       "usedCells": 82
     },
     {
       "id": "E02",
       "file": "galleyMotion.png",
-      "cell": [
-        32,
-        40
-      ],
-      "anchor": [
-        16,
-        36
-      ],
+      "cell": [32, 40],
+      "anchor": [16, 36],
       "group": "Miljø",
       "description": "Bevegelige deler på kjøkkenet",
       "columns": 6,
       "rows": 5,
-      "image": [
-        192,
-        200
-      ],
+      "image": [192, 200],
       "phase": "P1",
       "usedCells": 23
     },
     {
       "id": "E03",
       "file": "monitorContent.png",
-      "cell": [
-        14,
-        9
-      ],
-      "anchor": [
-        0,
-        0
-      ],
+      "cell": [14, 9],
+      "anchor": [0, 0],
       "group": "Skjerm",
       "description": "Små motiv for PC og TV",
       "columns": 8,
       "rows": 8,
-      "image": [
-        112,
-        72
-      ],
+      "image": [112, 72],
       "phase": "P1",
       "usedCells": 49
     },
     {
       "id": "E04",
       "file": "workshopMotion.png",
-      "cell": [
-        32,
-        32
-      ],
-      "anchor": [
-        16,
-        28
-      ],
+      "cell": [32, 32],
+      "anchor": [16, 28],
       "group": "Miljø",
       "description": "Arbeidsbenk og hobbyprosjekter",
       "columns": 6,
       "rows": 7,
-      "image": [
-        192,
-        224
-      ],
+      "image": [192, 224],
       "phase": "P1",
       "usedCells": 37
     },
     {
       "id": "U01",
       "file": "crewDetails.png",
-      "cell": [
-        24,
-        32
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "cell": [24, 32],
+      "anchor": [12, 32],
       "group": "Lag",
       "description": "Figurhoder, hår, briller og hodeplagg",
       "columns": 4,
       "rows": 14,
-      "image": [
-        96,
-        448
-      ],
+      "image": [96, 448],
       "phase": "P0",
       "usedCells": 56
     },
     {
       "id": "U02",
       "file": "crewFaces.png",
-      "cell": [
-        16,
-        12
-      ],
-      "anchor": [
-        8,
-        6
-      ],
+      "cell": [16, 12],
+      "anchor": [8, 6],
       "group": "Lag",
       "description": "Uttrykk på figurens ansiktslag",
       "columns": 6,
       "rows": 2,
-      "image": [
-        96,
-        24
-      ],
+      "image": [96, 24],
       "phase": "P2",
       "usedCells": 9
     },
     {
       "id": "U03",
       "file": "handItems.png",
-      "cell": [
-        16,
-        16
-      ],
-      "anchor": [
-        8,
-        12
-      ],
+      "cell": [16, 16],
+      "anchor": [8, 12],
       "group": "Lag",
       "description": "Håndholdte småting med grep som anker",
       "columns": 6,
       "rows": 6,
-      "image": [
-        96,
-        96
-      ],
+      "image": [96, 96],
       "phase": "P1",
       "usedCells": 32
     },
     {
       "id": "U04",
       "file": "largeItems.png",
-      "cell": [
-        48,
-        48
-      ],
-      "anchor": [
-        24,
-        32
-      ],
+      "cell": [48, 48],
+      "anchor": [24, 32],
       "group": "Lag",
       "description": "Større ting foran og bak fingrene",
       "columns": 6,
       "rows": 4,
-      "image": [
-        288,
-        192
-      ],
+      "image": [288, 192],
       "phase": "P1",
       "usedCells": 19
     },
     {
       "id": "U05",
       "file": "roomLayers.png",
-      "cell": [
-        64,
-        64
-      ],
-      "anchor": [
-        32,
-        56
-      ],
+      "cell": [64, 64],
+      "anchor": [32, 56],
       "group": "Lag",
       "description": "Møbler og utskilte forgrunnsdeler",
       "columns": 6,
       "rows": 5,
-      "image": [
-        384,
-        320
-      ],
+      "image": [384, 320],
       "phase": "P0",
       "usedCells": 30
     },
     {
       "id": "U06",
       "file": "storyItems.png",
-      "cell": [
-        24,
-        24
-      ],
-      "anchor": [
-        12,
-        20
-      ],
+      "cell": [24, 24],
+      "anchor": [12, 20],
       "group": "Lag",
       "description": "Minne, småutstyr og stadier som varer",
       "columns": 6,
       "rows": 3,
-      "image": [
-        144,
-        72
-      ],
+      "image": [144, 72],
       "phase": "P1",
       "usedCells": 16
     },
     {
       "id": "U07",
       "file": "personalItems.png",
-      "cell": [
-        32,
-        32
-      ],
-      "anchor": [
-        16,
-        24
-      ],
+      "cell": [32, 32],
+      "anchor": [16, 24],
       "group": "Lag",
       "description": "Ekstra rekvisitter til kapittel 08",
       "columns": 6,
       "rows": 3,
-      "image": [
-        192,
-        96
-      ],
+      "image": [192, 96],
       "phase": "P3",
       "usedCells": 16
     },
     {
       "id": "U08",
       "file": "powerDetails.png",
-      "cell": [
-        32,
-        32
-      ],
-      "anchor": [
-        16,
-        16
-      ],
+      "cell": [32, 32],
+      "anchor": [16, 16],
       "group": "Lag",
       "description": "Små lysende felter i grunnmotivet",
       "columns": 6,
       "rows": 2,
-      "image": [
-        192,
-        64
-      ],
+      "image": [192, 64],
       "phase": "P1",
       "usedCells": 7
     }
@@ -747,33 +485,12 @@
       "phase": "P0",
       "description": "Går to ruter med to fotisett",
       "firstRow": 0,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 4,
       "fps": 8,
       "mode": "L",
-      "playOrder": [
-        1,
-        2,
-        3,
-        0
-      ],
-      "scenes": [
-        "S07",
-        "T01",
-        "T02",
-        "T04",
-        "T07",
-        "T08",
-        "T11",
-        "T20",
-        "F08",
-        "F13"
-      ]
+      "playOrder": [1, 2, 3, 0],
+      "scenes": ["S07", "T01", "T02", "T04", "T07", "T08", "T11", "T20", "F08", "F13"]
     },
     {
       "id": "idle",
@@ -781,28 +498,12 @@
       "phase": "P0",
       "description": "Står og puster rolig",
       "firstRow": 0,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 4,
       "fps": 4,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "10",
-        "20",
-        "S02",
-        "T01",
-        "T14"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["10", "20", "S02", "T01", "T14"]
     },
     {
       "id": "sitDown",
@@ -810,22 +511,11 @@
       "phase": "P0",
       "description": "Setter seg på seng eller stol",
       "firstRow": 4,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 5,
       "fps": 10,
       "mode": "R",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
+      "playOrder": [0, 1, 2, 3, 4],
       "scenes": [
         "11",
         "13",
@@ -859,30 +549,12 @@
       "phase": "P0",
       "description": "Sitter med hendene i fanget",
       "firstRow": 8,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 4,
       "fps": 4,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "11",
-        "22",
-        "29",
-        "38",
-        "T01",
-        "T02",
-        "T03"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["11", "22", "29", "38", "T01", "T02", "T03"]
     },
     {
       "id": "lookBack",
@@ -890,29 +562,12 @@
       "phase": "P1",
       "description": "Ser over skulderen mot døra",
       "firstRow": 12,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 4,
       "fps": 8,
       "mode": "R",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "08",
-        "S02",
-        "S07",
-        "T11",
-        "F10",
-        "F13"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["08", "S02", "S07", "T11", "F10", "F13"]
     },
     {
       "id": "stepAside",
@@ -920,26 +575,12 @@
       "phase": "P1",
       "description": "Viker til siden i en passasje",
       "firstRow": 16,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 4,
       "fps": 10,
       "mode": "R",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "10",
-        "T09",
-        "T19"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["10", "T09", "T19"]
     },
     {
       "id": "hurry",
@@ -947,28 +588,12 @@
       "phase": "P2",
       "description": "Småløper til selvutløseren",
       "firstRow": 20,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 6,
       "fps": 15,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "20",
-        "33",
-        "S06"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["20", "33", "S06"]
     },
     {
       "id": "press",
@@ -976,32 +601,12 @@
       "phase": "P1",
       "description": "Trykker ned knapp eller lysbryter",
       "firstRow": 0,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 4,
       "fps": 8,
       "mode": "R",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "01",
-        "15",
-        "40",
-        "T05",
-        "T07",
-        "T12",
-        "T20",
-        "F05",
-        "F13"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["01", "15", "40", "T05", "T07", "T12", "T20", "F05", "F13"]
     },
     {
       "id": "take",
@@ -1009,22 +614,11 @@
       "phase": "P1",
       "description": "Griper en ting i benkehøyde",
       "firstRow": 4,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 5,
       "fps": 10,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
+      "playOrder": [0, 1, 2, 3, 4],
       "scenes": [
         "01",
         "02",
@@ -1051,22 +645,11 @@
       "phase": "P1",
       "description": "Setter gjenstanden trygt fra seg",
       "firstRow": 8,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 5,
       "fps": 10,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
+      "playOrder": [0, 1, 2, 3, 4],
       "scenes": [
         "01",
         "02",
@@ -1090,28 +673,12 @@
       "phase": "P1",
       "description": "Går med én hånd stødig foran kroppen",
       "firstRow": 12,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 4,
       "fps": 8,
       "mode": "L",
-      "playOrder": [
-        1,
-        2,
-        3,
-        0
-      ],
-      "scenes": [
-        "01",
-        "23",
-        "S07",
-        "T18",
-        "T19"
-      ]
+      "playOrder": [1, 2, 3, 0],
+      "scenes": ["01", "23", "S07", "T18", "T19"]
     },
     {
       "id": "carryIdle",
@@ -1119,26 +686,12 @@
       "phase": "P1",
       "description": "Holder koppen i ro",
       "firstRow": 16,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 3,
       "fps": 4,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2
-      ],
-      "scenes": [
-        "T08",
-        "T13",
-        "T19",
-        "F04"
-      ]
+      "playOrder": [0, 1, 2],
+      "scenes": ["T08", "T13", "T19", "F04"]
     },
     {
       "id": "sip",
@@ -1146,28 +699,12 @@
       "phase": "P1",
       "description": "Løfter koppen, drikker og senker armen",
       "firstRow": 20,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 6,
       "fps": 6,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "01",
-        "S01",
-        "T08"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["01", "S01", "T08"]
     },
     {
       "id": "tuckAway",
@@ -1175,24 +712,12 @@
       "phase": "P1",
       "description": "Fester en liten ting i beltet",
       "firstRow": 24,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 4,
       "fps": 10,
       "mode": "R",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "T08"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["T08"]
     },
     {
       "id": "twoHandLift",
@@ -1200,27 +725,12 @@
       "phase": "P1",
       "description": "Løfter eller leverer last med begge hender",
       "firstRow": 28,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 5,
       "fps": 10,
       "mode": "R",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
-      "scenes": [
-        "S05",
-        "T05",
-        "T06"
-      ]
+      "playOrder": [0, 1, 2, 3, 4],
+      "scenes": ["S05", "T05", "T06"]
     },
     {
       "id": "haul",
@@ -1228,26 +738,12 @@
       "phase": "P1",
       "description": "Bærer last med korte armsving",
       "firstRow": 32,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 4,
       "fps": 8,
       "mode": "L",
-      "playOrder": [
-        1,
-        2,
-        3,
-        0
-      ],
-      "scenes": [
-        "S05",
-        "T05",
-        "T06"
-      ]
+      "playOrder": [1, 2, 3, 0],
+      "scenes": ["S05", "T05", "T06"]
     },
     {
       "id": "slideItem",
@@ -1255,25 +751,12 @@
       "phase": "P1",
       "description": "Skyver eller flytter noe med fingertuppene",
       "firstRow": 36,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 4,
       "fps": 8,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "T11",
-        "F07"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["T11", "F07"]
     },
     {
       "id": "wipe",
@@ -1281,29 +764,12 @@
       "phase": "P2",
       "description": "Tørker av en flate eller polerer",
       "firstRow": 40,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 5,
       "fps": 8,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
-      "scenes": [
-        "09",
-        "39",
-        "T17",
-        "F05",
-        "F09"
-      ]
+      "playOrder": [0, 1, 2, 3, 4],
+      "scenes": ["09", "39", "T17", "F05", "F09"]
     },
     {
       "id": "showItem",
@@ -1311,30 +777,12 @@
       "phase": "P2",
       "description": "Holder en ting opp mot lyset",
       "firstRow": 44,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 5,
       "fps": 7,
       "mode": "R",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
-      "scenes": [
-        "32",
-        "36",
-        "S05",
-        "F01",
-        "F09",
-        "F14"
-      ]
+      "playOrder": [0, 1, 2, 3, 4],
+      "scenes": ["32", "36", "S05", "F01", "F09", "F14"]
     },
     {
       "id": "bendDown",
@@ -1342,26 +790,12 @@
       "phase": "P2",
       "description": "Bøyer seg til en lav hylle eller potte",
       "firstRow": 48,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 5,
       "fps": 8,
       "mode": "R",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
-      "scenes": [
-        "35",
-        "F07"
-      ]
+      "playOrder": [0, 1, 2, 3, 4],
+      "scenes": ["35", "F07"]
     },
     {
       "id": "yawn",
@@ -1369,24 +803,12 @@
       "phase": "P1",
       "description": "Gjesper og dekker munnen",
       "firstRow": 0,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 6,
       "fps": 6,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "01",
-        "T16"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["01", "T16"]
     },
     {
       "id": "nod",
@@ -1394,26 +816,12 @@
       "phase": "P1",
       "description": "Nikker etter å ha lyttet",
       "firstRow": 1,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 4,
       "fps": 7,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "06",
-        "31",
-        "F02"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["06", "31", "F02"]
     },
     {
       "id": "wave",
@@ -1421,27 +829,12 @@
       "phase": "P1",
       "description": "Vinker med en ledig hånd",
       "firstRow": 5,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 6,
       "fps": 8,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "38",
-        "T14"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["38", "T14"]
     },
     {
       "id": "startle",
@@ -1449,24 +842,12 @@
       "phase": "P1",
       "description": "Skvetter og retter ryggen",
       "firstRow": 9,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 4,
       "fps": 12,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "F11"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["F11"]
     },
     {
       "id": "stretch",
@@ -1474,25 +855,12 @@
       "phase": "P1",
       "description": "Strekker begge armene over hodet",
       "firstRow": 13,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 7,
       "fps": 7,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6
-      ],
-      "scenes": [
-        "16",
-        "T03"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5, 6],
+      "scenes": ["16", "T03"]
     },
     {
       "id": "peek",
@@ -1500,24 +868,12 @@
       "phase": "P1",
       "description": "Titter rundt dørkarmen",
       "firstRow": 14,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 4,
       "fps": 8,
       "mode": "R",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "T10"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["T10"]
     },
     {
       "id": "raiseCup",
@@ -1525,22 +881,12 @@
       "phase": "P2",
       "description": "Hilser med koppen",
       "firstRow": 18,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 5,
       "fps": 7,
       "mode": "R",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
-      "scenes": [
-        "T13"
-      ]
+      "playOrder": [0, 1, 2, 3, 4],
+      "scenes": ["T13"]
     },
     {
       "id": "pauseLook",
@@ -1548,24 +894,12 @@
       "phase": "P2",
       "description": "Ser opp fra en jobb",
       "firstRow": 19,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 4,
       "fps": 5,
       "mode": "R",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "T15"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["T15"]
     },
     {
       "id": "inspectFace",
@@ -1573,22 +907,12 @@
       "phase": "P2",
       "description": "Myser mot en blank flate",
       "firstRow": 23,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 4,
       "fps": 5,
       "mode": "R",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "09",
-        "39"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["09", "39"]
     },
     {
       "id": "usher",
@@ -1596,23 +920,12 @@
       "phase": "P2",
       "description": "Viser roboten høflig forbi",
       "firstRow": 24,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 6,
       "fps": 8,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "10"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["10"]
     },
     {
       "id": "shieldEyes",
@@ -1620,24 +933,12 @@
       "phase": "P2",
       "description": "Skjermer øynene mot stjernelys",
       "firstRow": 25,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 4,
       "fps": 8,
       "mode": "R",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "37"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["37"]
     },
     {
       "id": "hairPat",
@@ -1645,23 +946,12 @@
       "phase": "P2",
       "description": "Glatter ned en hårtust",
       "firstRow": 29,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 5,
       "fps": 7,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
-      "scenes": [
-        "12",
-        "18"
-      ]
+      "playOrder": [0, 1, 2, 3, 4],
+      "scenes": ["12", "18"]
     },
     {
       "id": "lieDown",
@@ -1669,30 +959,12 @@
       "phase": "P1",
       "description": "Fra sengekant til pute og tilbake",
       "firstRow": 0,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 7,
       "fps": 9,
       "mode": "R",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6
-      ],
-      "scenes": [
-        "13",
-        "15",
-        "T03",
-        "T16"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5, 6],
+      "scenes": ["13", "15", "T03", "T16"]
     },
     {
       "id": "sleep",
@@ -1700,28 +972,12 @@
       "phase": "P1",
       "description": "Puster sakte under dyna",
       "firstRow": 4,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 4,
       "fps": 2,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "15",
-        "T03",
-        "T04",
-        "T12",
-        "F11"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["15", "T03", "T04", "T12", "F11"]
     },
     {
       "id": "sleepTurn",
@@ -1729,26 +985,12 @@
       "phase": "P1",
       "description": "Snur hodet og bytter sovestilling",
       "firstRow": 8,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 6,
       "fps": 6,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "T03"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["T03"]
     },
     {
       "id": "pullCover",
@@ -1756,27 +998,12 @@
       "phase": "P1",
       "description": "Stikker ut hånda og trekker opp dyna",
       "firstRow": 12,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 5,
       "fps": 6,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
-      "scenes": [
-        "13",
-        "15",
-        "T12"
-      ]
+      "playOrder": [0, 1, 2, 3, 4],
+      "scenes": ["13", "15", "T12"]
     },
     {
       "id": "wake",
@@ -1784,26 +1011,12 @@
       "phase": "P1",
       "description": "Åpner øynene og løfter hodet",
       "firstRow": 16,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 5,
       "fps": 6,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
-      "scenes": [
-        "T03",
-        "T16"
-      ]
+      "playOrder": [0, 1, 2, 3, 4],
+      "scenes": ["T03", "T16"]
     },
     {
       "id": "quickRise",
@@ -1811,26 +1024,12 @@
       "phase": "P1",
       "description": "Setter seg raskt opp ved avbrudd",
       "firstRow": 20,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 6,
       "fps": 12,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "T04"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["T04"]
     },
     {
       "id": "readInBed",
@@ -1838,26 +1037,12 @@
       "phase": "P1",
       "description": "Holder en bok oppe mot leselyset",
       "firstRow": 24,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 4,
       "fps": 3,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "13",
-        "T12",
-        "F11"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["13", "T12", "F11"]
     },
     {
       "id": "slipperSearch",
@@ -1865,23 +1050,12 @@
       "phase": "P2",
       "description": "Leter etter tøffelen med foten",
       "firstRow": 28,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 6,
       "fps": 6,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "T16"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["T16"]
     },
     {
       "id": "shakeQuilt",
@@ -1889,24 +1063,12 @@
       "phase": "P2",
       "description": "Rister dyna fra langsiden",
       "firstRow": 29,
-      "directions": [
-        "W",
-        "E"
-      ],
+      "directions": ["W", "E"],
       "frameCount": 6,
       "fps": 8,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "11"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["11"]
     },
     {
       "id": "smoothQuilt",
@@ -1914,23 +1076,12 @@
       "phase": "P2",
       "description": "Glatter ut bretten med håndflaten",
       "firstRow": 31,
-      "directions": [
-        "W",
-        "E"
-      ],
+      "directions": ["W", "E"],
       "frameCount": 5,
       "fps": 7,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
-      "scenes": [
-        "11"
-      ]
+      "playOrder": [0, 1, 2, 3, 4],
+      "scenes": ["11"]
     },
     {
       "id": "nudgeBrewer",
@@ -1938,25 +1089,12 @@
       "phase": "P1",
       "description": "Skyver maskinen på plass med albuen",
       "firstRow": 0,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 4,
       "fps": 8,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "01",
-        "S01"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["01", "S01"]
     },
     {
       "id": "rinse",
@@ -1964,26 +1102,12 @@
       "phase": "P1",
       "description": "Skyller en kopp under krana",
       "firstRow": 4,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 5,
       "fps": 8,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
-      "scenes": [
-        "05",
-        "T18"
-      ]
+      "playOrder": [0, 1, 2, 3, 4],
+      "scenes": ["05", "T18"]
     },
     {
       "id": "cupCheck",
@@ -1991,21 +1115,12 @@
       "phase": "P2",
       "description": "Ser ned i bunnen av koppen",
       "firstRow": 8,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 4,
       "fps": 5,
       "mode": "R",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "S01"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["S01"]
     },
     {
       "id": "flipToast",
@@ -2013,22 +1128,12 @@
       "phase": "P2",
       "description": "Snur brødskiven",
       "firstRow": 9,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 5,
       "fps": 8,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
-      "scenes": [
-        "02"
-      ]
+      "playOrder": [0, 1, 2, 3, 4],
+      "scenes": ["02"]
     },
     {
       "id": "bite",
@@ -2036,22 +1141,12 @@
       "phase": "P2",
       "description": "Tar en bit og tygger",
       "firstRow": 10,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 5,
       "fps": 6,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
-      "scenes": [
-        "02"
-      ]
+      "playOrder": [0, 1, 2, 3, 4],
+      "scenes": ["02"]
     },
     {
       "id": "blow",
@@ -2059,21 +1154,12 @@
       "phase": "P2",
       "description": "Blåser på varm mat",
       "firstRow": 11,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 4,
       "fps": 5,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "03"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["03"]
     },
     {
       "id": "slurp",
@@ -2081,23 +1167,12 @@
       "phase": "P2",
       "description": "Trekker inn en lang nudel",
       "firstRow": 12,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 6,
       "fps": 7,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "03"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["03"]
     },
     {
       "id": "stir",
@@ -2105,27 +1180,12 @@
       "phase": "P2",
       "description": "Rører i suppe eller gryte",
       "firstRow": 13,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 6,
       "fps": 7,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "03",
-        "T17"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["03", "T17"]
     },
     {
       "id": "taste",
@@ -2133,23 +1193,12 @@
       "phase": "P2",
       "description": "Smaker med en skje",
       "firstRow": 17,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 5,
       "fps": 6,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
-      "scenes": [
-        "T17",
-        "F10"
-      ]
+      "playOrder": [0, 1, 2, 3, 4],
+      "scenes": ["T17", "F10"]
     },
     {
       "id": "pinch",
@@ -2157,25 +1206,12 @@
       "phase": "P2",
       "description": "Drysser krydder eller legger på et blad",
       "firstRow": 18,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 4,
       "fps": 7,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "04",
-        "F10"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["04", "F10"]
     },
     {
       "id": "snip",
@@ -2183,24 +1219,12 @@
       "phase": "P2",
       "description": "Klipper av en stilk",
       "firstRow": 22,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 4,
       "fps": 8,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "04"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["04"]
     },
     {
       "id": "brushTeeth",
@@ -2208,22 +1232,12 @@
       "phase": "P2",
       "description": "Pusser tennene fra side til side",
       "firstRow": 26,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 5,
       "fps": 8,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
-      "scenes": [
-        "12"
-      ]
+      "playOrder": [0, 1, 2, 3, 4],
+      "scenes": ["12"]
     },
     {
       "id": "dryCup",
@@ -2231,23 +1245,12 @@
       "phase": "P2",
       "description": "Vrir koppen i håndkleet",
       "firstRow": 27,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 6,
       "fps": 7,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "05"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["05"]
     },
     {
       "id": "pilot",
@@ -2255,27 +1258,12 @@
       "phase": "P0",
       "description": "Sitter ved spakene og følger instrumentene",
       "firstRow": 0,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 6,
       "fps": 6,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "S07",
-        "T02"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["S07", "T02"]
     },
     {
       "id": "knock",
@@ -2283,25 +1271,12 @@
       "phase": "P1",
       "description": "Gir ett lett dunk med knoken",
       "firstRow": 4,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 4,
       "fps": 10,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "06",
-        "S02"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["06", "S02"]
     },
     {
       "id": "listen",
@@ -2309,25 +1284,12 @@
       "phase": "P1",
       "description": "Lener øret mot dekselet",
       "firstRow": 8,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 4,
       "fps": 6,
       "mode": "R",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "06",
-        "F06"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["06", "F06"]
     },
     {
       "id": "operate",
@@ -2335,29 +1297,12 @@
       "phase": "P1",
       "description": "Betjener en konsoll med begge hender",
       "firstRow": 12,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 6,
       "fps": 8,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "T04",
-        "T05",
-        "T07",
-        "T15"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["T04", "T05", "T07", "T15"]
     },
     {
       "id": "repair",
@@ -2365,29 +1310,12 @@
       "phase": "P1",
       "description": "Strammer en del med skiftenøkkelen",
       "firstRow": 16,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 6,
       "fps": 10,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "S01",
-        "T04",
-        "T08",
-        "T20"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["S01", "T04", "T08", "T20"]
     },
     {
       "id": "build",
@@ -2395,26 +1323,12 @@
       "phase": "P1",
       "description": "Fester en plate ved byggeplassen",
       "firstRow": 20,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 6,
       "fps": 9,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "T06"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["T06"]
     },
     {
       "id": "warmHands",
@@ -2422,25 +1336,12 @@
       "phase": "P2",
       "description": "Gnir hendene foran ovnen",
       "firstRow": 24,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 5,
       "fps": 6,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
-      "scenes": [
-        "07"
-      ]
+      "playOrder": [0, 1, 2, 3, 4],
+      "scenes": ["07"]
     },
     {
       "id": "alignTool",
@@ -2448,24 +1349,12 @@
       "phase": "P2",
       "description": "Retter opp verktøy på veggen",
       "firstRow": 28,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 4,
       "fps": 7,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "08"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["08"]
     },
     {
       "id": "holdChart",
@@ -2473,27 +1362,12 @@
       "phase": "P2",
       "description": "Vrir kartet for å treffe et punkt",
       "firstRow": 32,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 6,
       "fps": 6,
       "mode": "R",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "36",
-        "F14"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["36", "F14"]
     },
     {
       "id": "watchStars",
@@ -2501,24 +1375,12 @@
       "phase": "P2",
       "description": "Står stille og følger utsikten",
       "firstRow": 36,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 4,
       "fps": 3,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "40"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["40"]
     },
     {
       "id": "play",
@@ -2526,30 +1388,12 @@
       "phase": "P1",
       "description": "Trykker på tastene og følger skjermen",
       "firstRow": 0,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 6,
       "fps": 9,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "21",
-        "S03",
-        "T07",
-        "T11",
-        "F08"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["21", "S03", "T07", "T11", "F08"]
     },
     {
       "id": "bankLeft",
@@ -2557,25 +1401,12 @@
       "phase": "P1",
       "description": "Lener seg mot venstre i stolen",
       "firstRow": 4,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 4,
       "fps": 9,
       "mode": "R",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "21",
-        "F08"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["21", "F08"]
     },
     {
       "id": "bankRight",
@@ -2583,24 +1414,12 @@
       "phase": "P1",
       "description": "Lener seg mot høyre i stolen",
       "firstRow": 8,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 4,
       "fps": 9,
       "mode": "R",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "21"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["21"]
     },
     {
       "id": "slump",
@@ -2608,27 +1427,12 @@
       "phase": "P1",
       "description": "Synker sammen etter et tap",
       "firstRow": 12,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 5,
       "fps": 7,
       "mode": "R",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
-      "scenes": [
-        "21",
-        "S03",
-        "T11"
-      ]
+      "playOrder": [0, 1, 2, 3, 4],
+      "scenes": ["21", "S03", "T11"]
     },
     {
       "id": "cheer",
@@ -2636,29 +1440,12 @@
       "phase": "P1",
       "description": "Kaster armene opp etter en rekord",
       "firstRow": 16,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 7,
       "fps": 10,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6
-      ],
-      "scenes": [
-        "21",
-        "S03",
-        "T11"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5, 6],
+      "scenes": ["21", "S03", "T11"]
     },
     {
       "id": "watch",
@@ -2666,27 +1453,12 @@
       "phase": "P1",
       "description": "Ser på skjermen med små hodebevegelser",
       "firstRow": 20,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 4,
       "fps": 4,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "23",
-        "24",
-        "T17",
-        "T20"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["23", "24", "T17", "T20"]
     },
     {
       "id": "doze",
@@ -2694,26 +1466,12 @@
       "phase": "P1",
       "description": "Dupper av i sittende stilling",
       "firstRow": 24,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 5,
       "fps": 4,
       "mode": "R",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
-      "scenes": [
-        "24",
-        "T20"
-      ]
+      "playOrder": [0, 1, 2, 3, 4],
+      "scenes": ["24", "T20"]
     },
     {
       "id": "wakeSeated",
@@ -2721,25 +1479,12 @@
       "phase": "P1",
       "description": "Bråvåkner i stolen",
       "firstRow": 28,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 4,
       "fps": 11,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "24",
-        "T20"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["24", "T20"]
     },
     {
       "id": "remote",
@@ -2747,24 +1492,12 @@
       "phase": "P1",
       "description": "Løfter fjernkontrollen og spoler",
       "firstRow": 32,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 4,
       "fps": 7,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "24"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["24"]
     },
     {
       "id": "dragCard",
@@ -2772,25 +1505,12 @@
       "phase": "P2",
       "description": "Flytter et kort med musa",
       "firstRow": 36,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 5,
       "fps": 8,
       "mode": "R",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
-      "scenes": [
-        "22"
-      ]
+      "playOrder": [0, 1, 2, 3, 4],
+      "scenes": ["22"]
     },
     {
       "id": "pushChair",
@@ -2798,26 +1518,12 @@
       "phase": "P2",
       "description": "Skyver stolen over gulvet",
       "firstRow": 40,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 6,
       "fps": 9,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "25"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["25"]
     },
     {
       "id": "blanketLap",
@@ -2825,25 +1531,12 @@
       "phase": "P2",
       "description": "Trekker pleddet over knærne",
       "firstRow": 44,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 5,
       "fps": 6,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
-      "scenes": [
-        "23"
-      ]
+      "playOrder": [0, 1, 2, 3, 4],
+      "scenes": ["23"]
     },
     {
       "id": "bowlLap",
@@ -2851,25 +1544,12 @@
       "phase": "P2",
       "description": "Spiser fra skåla på fanget",
       "firstRow": 48,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 5,
       "fps": 5,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
-      "scenes": [
-        "25"
-      ]
+      "playOrder": [0, 1, 2, 3, 4],
+      "scenes": ["25"]
     },
     {
       "id": "heelTap",
@@ -2877,22 +1557,12 @@
       "phase": "P1",
       "description": "Vipper foten i takt",
       "firstRow": 0,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 4,
       "fps": 8,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "26",
-        "S04"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["26", "S04"]
     },
     {
       "id": "dance",
@@ -2900,26 +1570,12 @@
       "phase": "P1",
       "description": "Tar to sidesteg og vugger med skuldrene",
       "firstRow": 1,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 8,
       "fps": 10,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6,
-        7
-      ],
-      "scenes": [
-        "27",
-        "T10"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5, 6, 7],
+      "scenes": ["27", "T10"]
     },
     {
       "id": "broomSpin",
@@ -2927,29 +1583,12 @@
       "phase": "P1",
       "description": "Snurrer kosten og skifter hånd",
       "firstRow": 2,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 10,
       "fps": 12,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6,
-        7,
-        8,
-        9
-      ],
-      "scenes": [
-        "27",
-        "T10",
-        "F12"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+      "scenes": ["27", "T10", "F12"]
     },
     {
       "id": "sweep",
@@ -2957,25 +1596,12 @@
       "phase": "P1",
       "description": "Feier ett rolig tak",
       "firstRow": 3,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 6,
       "fps": 8,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "27",
-        "T10",
-        "F12"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["27", "T10", "F12"]
     },
     {
       "id": "backGlide",
@@ -2983,24 +1609,12 @@
       "phase": "P1",
       "description": "Glir bakover og trekker kosten med seg",
       "firstRow": 4,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 6,
       "fps": 10,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "27",
-        "T10"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["27", "T10"]
     },
     {
       "id": "skipSong",
@@ -3008,24 +1622,12 @@
       "phase": "P2",
       "description": "Hopper til neste lydspor",
       "firstRow": 5,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 4,
       "fps": 8,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "26"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["26"]
     },
     {
       "id": "airGuitar",
@@ -3033,25 +1635,12 @@
       "phase": "P2",
       "description": "Spiller luftgitar med foten på krakken",
       "firstRow": 9,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 8,
       "fps": 10,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6,
-        7
-      ],
-      "scenes": [
-        "28"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5, 6, 7],
+      "scenes": ["28"]
     },
     {
       "id": "keyboard",
@@ -3059,26 +1648,12 @@
       "phase": "P2",
       "description": "Spiller toner med begge hender",
       "firstRow": 10,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 6,
       "fps": 8,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "29"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["29"]
     },
     {
       "id": "sing",
@@ -3086,23 +1661,12 @@
       "phase": "P2",
       "description": "Synger i sleiva",
       "firstRow": 14,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 6,
       "fps": 8,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "30"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["30"]
     },
     {
       "id": "bow",
@@ -3110,24 +1674,12 @@
       "phase": "P2",
       "description": "Bukker for publikum",
       "firstRow": 15,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 6,
       "fps": 7,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "28",
-        "30"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["28", "30"]
     },
     {
       "id": "clap",
@@ -3135,21 +1687,12 @@
       "phase": "P2",
       "description": "Klapper én gang per syklus",
       "firstRow": 16,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 4,
       "fps": 8,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "S04"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["S04"]
     },
     {
       "id": "drumFingers",
@@ -3157,22 +1700,12 @@
       "phase": "P2",
       "description": "Trommer på koppen eller en bordkant",
       "firstRow": 17,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 5,
       "fps": 9,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
-      "scenes": [
-        "S04"
-      ]
+      "playOrder": [0, 1, 2, 3, 4],
+      "scenes": ["S04"]
     },
     {
       "id": "floorDown",
@@ -3180,24 +1713,12 @@
       "phase": "P2",
       "description": "Fra stående til strake armer på gulvet",
       "firstRow": 0,
-      "directions": [
-        "W",
-        "E"
-      ],
+      "directions": ["W", "E"],
       "frameCount": 6,
       "fps": 9,
       "mode": "R",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "17"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["17"]
     },
     {
       "id": "pushUp",
@@ -3205,26 +1726,12 @@
       "phase": "P2",
       "description": "Senker og hever kroppen én gang",
       "firstRow": 2,
-      "directions": [
-        "W",
-        "E"
-      ],
+      "directions": ["W", "E"],
       "frameCount": 8,
       "fps": 8,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6,
-        7
-      ],
-      "scenes": [
-        "17"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5, 6, 7],
+      "scenes": ["17"]
     },
     {
       "id": "footwork",
@@ -3232,25 +1739,12 @@
       "phase": "P2",
       "description": "Flytter vekten mellom føttene foran speilet",
       "firstRow": 4,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 8,
       "fps": 10,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6,
-        7
-      ],
-      "scenes": [
-        "18"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5, 6, 7],
+      "scenes": ["18"]
     },
     {
       "id": "balanceLeft",
@@ -3258,22 +1752,12 @@
       "phase": "P2",
       "description": "Vipper over på venstre fot",
       "firstRow": 5,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 5,
       "fps": 6,
       "mode": "R",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
-      "scenes": [
-        "19"
-      ]
+      "playOrder": [0, 1, 2, 3, 4],
+      "scenes": ["19"]
     },
     {
       "id": "balanceRight",
@@ -3281,22 +1765,12 @@
       "phase": "P2",
       "description": "Vipper over på høyre fot",
       "firstRow": 6,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 5,
       "fps": 6,
       "mode": "R",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
-      "scenes": [
-        "19"
-      ]
+      "playOrder": [0, 1, 2, 3, 4],
+      "scenes": ["19"]
     },
     {
       "id": "skid",
@@ -3304,23 +1778,12 @@
       "phase": "P2",
       "description": "Glir på sokkene og stanser",
       "firstRow": 7,
-      "directions": [
-        "W",
-        "E"
-      ],
+      "directions": ["W", "E"],
       "frameCount": 5,
       "fps": 10,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
-      "scenes": [
-        "20"
-      ]
+      "playOrder": [0, 1, 2, 3, 4],
+      "scenes": ["20"]
     },
     {
       "id": "pageTurn",
@@ -3328,26 +1791,12 @@
       "phase": "P1",
       "description": "Snur en bokside med tommelen",
       "firstRow": 0,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 5,
       "fps": 6,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
-      "scenes": [
-        "13",
-        "T12"
-      ]
+      "playOrder": [0, 1, 2, 3, 4],
+      "scenes": ["13", "T12"]
     },
     {
       "id": "bookDrop",
@@ -3355,26 +1804,12 @@
       "phase": "P1",
       "description": "Mister grepet på boka og fanger den",
       "firstRow": 4,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 5,
       "fps": 5,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
-      "scenes": [
-        "T12",
-        "F11"
-      ]
+      "playOrder": [0, 1, 2, 3, 4],
+      "scenes": ["T12", "F11"]
     },
     {
       "id": "sew",
@@ -3382,23 +1817,12 @@
       "phase": "P2",
       "description": "Trekker nål og tråd gjennom ermet",
       "firstRow": 8,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 6,
       "fps": 7,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "14"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["14"]
     },
     {
       "id": "testSleeve",
@@ -3406,22 +1830,12 @@
       "phase": "P2",
       "description": "Bøyer og retter den lappede armen",
       "firstRow": 9,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 5,
       "fps": 7,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
-      "scenes": [
-        "14"
-      ]
+      "playOrder": [0, 1, 2, 3, 4],
+      "scenes": ["14"]
     },
     {
       "id": "fitPart",
@@ -3429,27 +1843,12 @@
       "phase": "P2",
       "description": "Prøver en del mot modellen",
       "firstRow": 10,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 6,
       "fps": 7,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "31",
-        "S05"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["31", "S05"]
     },
     {
       "id": "sketch",
@@ -3457,27 +1856,12 @@
       "phase": "P2",
       "description": "Tegner eller skriver noen streker",
       "firstRow": 14,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 6,
       "fps": 8,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "32",
-        "S03"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["32", "S03"]
     },
     {
       "id": "setTimer",
@@ -3485,25 +1869,12 @@
       "phase": "P2",
       "description": "Stiller inn selvutløseren",
       "firstRow": 18,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 4,
       "fps": 8,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "33",
-        "S06"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["33", "S06"]
     },
     {
       "id": "pose",
@@ -3511,22 +1882,12 @@
       "phase": "P2",
       "description": "Stiller seg opp og holder posituren",
       "firstRow": 22,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 4,
       "fps": 5,
       "mode": "H",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "33",
-        "S06"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["33", "S06"]
     },
     {
       "id": "fold",
@@ -3534,23 +1895,12 @@
       "phase": "P2",
       "description": "Bretter arket og presser langs kanten",
       "firstRow": 23,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 6,
       "fps": 6,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "34"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["34"]
     },
     {
       "id": "potPlant",
@@ -3558,26 +1908,12 @@
       "phase": "P2",
       "description": "Flytter en stikling ned i boksen",
       "firstRow": 24,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 6,
       "fps": 6,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "35"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["35"]
     },
     {
       "id": "waterPlant",
@@ -3585,25 +1921,12 @@
       "phase": "P2",
       "description": "Vipper vannkanna",
       "firstRow": 28,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 5,
       "fps": 6,
       "mode": "R",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
-      "scenes": [
-        "35"
-      ]
+      "playOrder": [0, 1, 2, 3, 4],
+      "scenes": ["35"]
     },
     {
       "id": "hangPhoto",
@@ -3611,25 +1934,12 @@
       "phase": "P2",
       "description": "Fester bildet og retter det opp",
       "firstRow": 32,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 5,
       "fps": 7,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
-      "scenes": [
-        "S06"
-      ]
+      "playOrder": [0, 1, 2, 3, 4],
+      "scenes": ["S06"]
     },
     {
       "id": "signatureKnitStar",
@@ -3637,25 +1947,12 @@
       "phase": "P3",
       "description": "Strikker en stjerne",
       "firstRow": 0,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 8,
       "fps": 8,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6,
-        7
-      ],
-      "scenes": [
-        "F01"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5, 6, 7],
+      "scenes": ["F01"]
     },
     {
       "id": "signatureGaugePart",
@@ -3663,23 +1960,12 @@
       "phase": "P3",
       "description": "Sikter langs tommelen med ett øye lukket",
       "firstRow": 1,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 6,
       "fps": 8,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "F02"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["F02"]
     },
     {
       "id": "signatureGuideDrone",
@@ -3687,23 +1973,12 @@
       "phase": "P3",
       "description": "Vinker den minste dronen fram",
       "firstRow": 2,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 6,
       "fps": 8,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "F03"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["F03"]
     },
     {
       "id": "signaturePullCap",
@@ -3711,23 +1986,12 @@
       "phase": "P3",
       "description": "Trekker lua ned over øynene",
       "firstRow": 3,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 6,
       "fps": 8,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "F04"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["F04"]
     },
     {
       "id": "signatureStagePhoto",
@@ -3735,25 +1999,12 @@
       "phase": "P3",
       "description": "Legger smårot tilbake foran kameraet",
       "firstRow": 4,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 8,
       "fps": 8,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6,
-        7
-      ],
-      "scenes": [
-        "F05"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5, 6, 7],
+      "scenes": ["F05"]
     },
     {
       "id": "signaturePlayHarmonica",
@@ -3761,25 +2012,12 @@
       "phase": "P3",
       "description": "Fører munnspillet fra side til side",
       "firstRow": 5,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 8,
       "fps": 8,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6,
-        7
-      ],
-      "scenes": [
-        "F06"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5, 6, 7],
+      "scenes": ["F06"]
     },
     {
       "id": "signatureStrumGuitar",
@@ -3787,25 +2025,12 @@
       "phase": "P3",
       "description": "Slår an en akkord på gitaren",
       "firstRow": 6,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 8,
       "fps": 8,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6,
-        7
-      ],
-      "scenes": [
-        "F07"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5, 6, 7],
+      "scenes": ["F07"]
     },
     {
       "id": "signaturePinPause",
@@ -3813,23 +2038,12 @@
       "phase": "P3",
       "description": "Legger boka på pausetasten",
       "firstRow": 7,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 6,
       "fps": 8,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "F08"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["F08"]
     },
     {
       "id": "signatureTraceSeal",
@@ -3837,23 +2051,12 @@
       "phase": "P3",
       "description": "Fører fingeren langs limkanten",
       "firstRow": 8,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 6,
       "fps": 8,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "F09"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["F09"]
     },
     {
       "id": "signatureCoolOff",
@@ -3861,25 +2064,12 @@
       "phase": "P3",
       "description": "Stikker hodet inn i kjøleskapet",
       "firstRow": 9,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 8,
       "fps": 8,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6,
-        7
-      ],
-      "scenes": [
-        "F10"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5, 6, 7],
+      "scenes": ["F10"]
     },
     {
       "id": "signatureCorrectWord",
@@ -3887,23 +2077,12 @@
       "phase": "P3",
       "description": "Retter ett ord i margen i halvsøvne",
       "firstRow": 10,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 6,
       "fps": 8,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "F11"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["F11"]
     },
     {
       "id": "signatureInviteDance",
@@ -3911,25 +2090,12 @@
       "phase": "P3",
       "description": "Byr roboten opp med en utstrakt hånd",
       "firstRow": 11,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 8,
       "fps": 8,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6,
-        7
-      ],
-      "scenes": [
-        "F12"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5, 6, 7],
+      "scenes": ["F12"]
     },
     {
       "id": "signatureTraceStones",
@@ -3937,27 +2103,12 @@
       "phase": "P3",
       "description": "Tegner med kritt rundt tre steiner",
       "firstRow": 12,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 10,
       "fps": 8,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6,
-        7,
-        8,
-        9
-      ],
-      "scenes": [
-        "F13"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+      "scenes": ["F13"]
     },
     {
       "id": "signatureMoveStar",
@@ -3965,23 +2116,12 @@
       "phase": "P3",
       "description": "Flytter en stjerne på kartet med fingertuppen",
       "firstRow": 13,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 6,
       "fps": 8,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "F14"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["F14"]
     },
     {
       "id": "botIdle",
@@ -3989,23 +2129,12 @@
       "phase": "P2",
       "description": "Venter med armen nede",
       "firstRow": 0,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 3,
       "fps": 3,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2
-      ],
-      "scenes": [
-        "S06"
-      ]
+      "playOrder": [0, 1, 2],
+      "scenes": ["S06"]
     },
     {
       "id": "botRoll",
@@ -4013,32 +2142,12 @@
       "phase": "P2",
       "description": "Ruller gjennom gangen",
       "firstRow": 4,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 6,
       "fps": 12,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "10",
-        "S06",
-        "S07",
-        "T09",
-        "T10",
-        "T19",
-        "F12"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["10", "S06", "S07", "T09", "T10", "T19", "F12"]
     },
     {
       "id": "botLift",
@@ -4046,25 +2155,12 @@
       "phase": "P2",
       "description": "Løfter eller leverer en plate",
       "firstRow": 8,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 5,
       "fps": 8,
       "mode": "R",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
-      "scenes": [
-        "T09"
-      ]
+      "playOrder": [0, 1, 2, 3, 4],
+      "scenes": ["T09"]
     },
     {
       "id": "botTurn",
@@ -4072,25 +2168,12 @@
       "phase": "P2",
       "description": "Vender sensoren til siden",
       "firstRow": 12,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 4,
       "fps": 8,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "S02",
-        "F02"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["S02", "F02"]
     },
     {
       "id": "botKnock",
@@ -4098,24 +2181,12 @@
       "phase": "P2",
       "description": "Etterligner ett dunk",
       "firstRow": 16,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 4,
       "fps": 10,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "S02"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["S02"]
     },
     {
       "id": "botBob",
@@ -4123,23 +2194,12 @@
       "phase": "P2",
       "description": "Vugger i takt med astronauten",
       "firstRow": 20,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 6,
       "fps": 8,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "F12"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["F12"]
     },
     {
       "id": "botPark",
@@ -4147,25 +2207,12 @@
       "phase": "P2",
       "description": "Senker armen ved ladeplassen",
       "firstRow": 21,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 4,
       "fps": 6,
       "mode": "R",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "39",
-        "T09"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["39", "T09"]
     },
     {
       "id": "droneHover",
@@ -4173,21 +2220,12 @@
       "phase": "P3",
       "description": "Holder posisjon ved ruta",
       "firstRow": 0,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 4,
       "fps": 6,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "F03"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["F03"]
     },
     {
       "id": "droneMove",
@@ -4195,21 +2233,12 @@
       "phase": "P3",
       "description": "Flytter seg fram i formasjonen",
       "firstRow": 1,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 4,
       "fps": 8,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "F03"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["F03"]
     },
     {
       "id": "doorH",
@@ -4217,20 +2246,12 @@
       "phase": "P0",
       "description": "Skyvedør mellom lukket og helt åpen",
       "firstRow": 0,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 3,
       "fps": 12,
       "mode": "R",
-      "playOrder": [
-        0,
-        1,
-        2
-      ],
-      "scenes": [
-        "T01"
-      ]
+      "playOrder": [0, 1, 2],
+      "scenes": ["T01"]
     },
     {
       "id": "doorV",
@@ -4238,20 +2259,12 @@
       "phase": "P0",
       "description": "Skyvedør mellom lukket og helt åpen",
       "firstRow": 0,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 3,
       "fps": 12,
       "mode": "R",
-      "playOrder": [
-        0,
-        1,
-        2
-      ],
-      "scenes": [
-        "T01"
-      ]
+      "playOrder": [0, 1, 2],
+      "scenes": ["T01"]
     },
     {
       "id": "coverLift",
@@ -4259,27 +2272,12 @@
       "phase": "P1",
       "description": "Løfter dynas forkant i takt med hånda",
       "firstRow": 0,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 5,
       "fps": 6,
       "mode": "R",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
-      "scenes": [
-        "13",
-        "15",
-        "T12"
-      ]
+      "playOrder": [0, 1, 2, 3, 4],
+      "scenes": ["13", "15", "T12"]
     },
     {
       "id": "coverBreathe",
@@ -4287,28 +2285,12 @@
       "phase": "P1",
       "description": "Dynas kontur følger pusten",
       "firstRow": 4,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 4,
       "fps": 2,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "15",
-        "T03",
-        "T04",
-        "T12",
-        "F11"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["15", "T03", "T04", "T12", "F11"]
     },
     {
       "id": "coverRoll",
@@ -4316,26 +2298,12 @@
       "phase": "P1",
       "description": "Dyna følger vendingen i senga",
       "firstRow": 8,
-      "directions": [
-        "S",
-        "W",
-        "E",
-        "N"
-      ],
+      "directions": ["S", "W", "E", "N"],
       "frameCount": 6,
       "fps": 6,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "T03"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["T03"]
     },
     {
       "id": "coverShake",
@@ -4343,24 +2311,12 @@
       "phase": "P2",
       "description": "Stoffet bølger over senga",
       "firstRow": 12,
-      "directions": [
-        "W",
-        "E"
-      ],
+      "directions": ["W", "E"],
       "frameCount": 6,
       "fps": 8,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "11"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["11"]
     },
     {
       "id": "coverFlat",
@@ -4368,23 +2324,12 @@
       "phase": "P2",
       "description": "Bretten går ut igjen",
       "firstRow": 14,
-      "directions": [
-        "W",
-        "E"
-      ],
+      "directions": ["W", "E"],
       "frameCount": 5,
       "fps": 7,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
-      "scenes": [
-        "11"
-      ]
+      "playOrder": [0, 1, 2, 3, 4],
+      "scenes": ["11"]
     },
     {
       "id": "brewStream",
@@ -4392,21 +2337,12 @@
       "phase": "P1",
       "description": "Kaffe renner ned i koppen",
       "firstRow": 0,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 4,
       "fps": 8,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "01"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["01"]
     },
     {
       "id": "tapWater",
@@ -4414,22 +2350,12 @@
       "phase": "P1",
       "description": "Vann treffer vasken",
       "firstRow": 1,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 4,
       "fps": 8,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "05",
-        "T18"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["05", "T18"]
     },
     {
       "id": "noodleLift",
@@ -4437,23 +2363,12 @@
       "phase": "P2",
       "description": "Nudelen blir kortere i takt med bevegelsen",
       "firstRow": 2,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 6,
       "fps": 7,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "03"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["03"]
     },
     {
       "id": "hairSpring",
@@ -4461,21 +2376,12 @@
       "phase": "P2",
       "description": "En løs hårlokk spretter tilbake",
       "firstRow": 3,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 4,
       "fps": 10,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "12"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["12"]
     },
     {
       "id": "fridgeOpen",
@@ -4483,22 +2389,12 @@
       "phase": "P3",
       "description": "Kjøleskapsdøra svinger opp",
       "firstRow": 4,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 5,
       "fps": 8,
       "mode": "R",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
-      "scenes": [
-        "F10"
-      ]
+      "playOrder": [0, 1, 2, 3, 4],
+      "scenes": ["F10"]
     },
     {
       "id": "ringGame",
@@ -4506,29 +2402,12 @@
       "phase": "P1",
       "description": "Prikk beveger seg mellom tre ringer",
       "firstRow": 0,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 8,
       "fps": 8,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6,
-        7
-      ],
-      "scenes": [
-        "21",
-        "S03",
-        "T07",
-        "T11",
-        "F08"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5, 6, 7],
+      "scenes": ["21", "S03", "T07", "T11", "F08"]
     },
     {
       "id": "gameFail",
@@ -4536,22 +2415,12 @@
       "phase": "P1",
       "description": "Prikken treffer kanten",
       "firstRow": 1,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 4,
       "fps": 8,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "21",
-        "S03"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["21", "S03"]
     },
     {
       "id": "gameWin",
@@ -4559,24 +2428,12 @@
       "phase": "P1",
       "description": "Ringene lyser etter tur og viser rekord",
       "firstRow": 2,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 5,
       "fps": 8,
       "mode": "H",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
-      "scenes": [
-        "21",
-        "S03",
-        "T11"
-      ]
+      "playOrder": [0, 1, 2, 3, 4],
+      "scenes": ["21", "S03", "T11"]
     },
     {
       "id": "movie",
@@ -4584,27 +2441,12 @@
       "phase": "P1",
       "description": "Scenen skifter foran en fast horisont",
       "firstRow": 3,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 8,
       "fps": 5,
       "mode": "R",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6,
-        7
-      ],
-      "scenes": [
-        "24",
-        "25",
-        "T20"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5, 6, 7],
+      "scenes": ["24", "25", "T20"]
     },
     {
       "id": "credits",
@@ -4612,24 +2454,12 @@
       "phase": "P1",
       "description": "Rulletekst stiger",
       "firstRow": 4,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 6,
       "fps": 4,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "24",
-        "T20"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["24", "T20"]
     },
     {
       "id": "cards",
@@ -4637,21 +2467,12 @@
       "phase": "P2",
       "description": "Et kort dras over bordet",
       "firstRow": 5,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 4,
       "fps": 8,
       "mode": "R",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "22"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["22"]
     },
     {
       "id": "episode",
@@ -4659,25 +2480,12 @@
       "phase": "P2",
       "description": "Kjenningsmotiv og to personer",
       "firstRow": 6,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 8,
       "fps": 6,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6,
-        7
-      ],
-      "scenes": [
-        "23"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5, 6, 7],
+      "scenes": ["23"]
     },
     {
       "id": "oldWave",
@@ -4685,24 +2493,12 @@
       "phase": "P2",
       "description": "Silhuett vinker i et opptak",
       "firstRow": 7,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 6,
       "fps": 6,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "38",
-        "T17"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["38", "T17"]
     },
     {
       "id": "toolSlip",
@@ -4710,21 +2506,12 @@
       "phase": "P2",
       "description": "Skiftenøkkelen ved siden av siger ned",
       "firstRow": 0,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 4,
       "fps": 6,
       "mode": "H",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "08"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["08"]
     },
     {
       "id": "modelFit",
@@ -4732,24 +2519,12 @@
       "phase": "P2",
       "description": "En liten modul glir inn på plass",
       "firstRow": 1,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 6,
       "fps": 7,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "31",
-        "S05"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["31", "S05"]
     },
     {
       "id": "paperFold",
@@ -4757,23 +2532,12 @@
       "phase": "P2",
       "description": "Arket får form som et skip",
       "firstRow": 2,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 6,
       "fps": 6,
       "mode": "H",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "34"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["34"]
     },
     {
       "id": "sproutDrop",
@@ -4781,23 +2545,12 @@
       "phase": "P2",
       "description": "Planten glir ned i boksen",
       "firstRow": 3,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 6,
       "fps": 6,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "35"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["35"]
     },
     {
       "id": "pageFlip",
@@ -4805,22 +2558,12 @@
       "phase": "P1",
       "description": "Ark følger fingeren rundt bokryggen",
       "firstRow": 4,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 5,
       "fps": 6,
       "mode": "O",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ],
-      "scenes": [
-        "13"
-      ]
+      "playOrder": [0, 1, 2, 3, 4],
+      "scenes": ["13"]
     },
     {
       "id": "stringPluck",
@@ -4828,21 +2571,12 @@
       "phase": "P3",
       "description": "Strengene på gitaren vibrerer",
       "firstRow": 5,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 4,
       "fps": 8,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "scenes": [
-        "F07"
-      ]
+      "playOrder": [0, 1, 2, 3],
+      "scenes": ["F07"]
     },
     {
       "id": "keyPress",
@@ -4850,23 +2584,12 @@
       "phase": "P2",
       "description": "Klaviaturet viser hvilke toner som spilles",
       "firstRow": 6,
-      "directions": [
-        "fixed"
-      ],
+      "directions": ["fixed"],
       "frameCount": 6,
       "fps": 8,
       "mode": "L",
-      "playOrder": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "scenes": [
-        "29"
-      ]
+      "playOrder": [0, 1, 2, 3, 4, 5],
+      "scenes": ["29"]
     }
   ],
   "props": [
@@ -6026,50 +3749,18 @@
       "trigger": "",
       "description": "Skyver maskinen tilbake på plass med albuen mens han gjesper.",
       "steps": [
-        [
-          "yawn"
-        ],
-        [
-          "nudgeBrewer"
-        ],
-        [
-          "press"
-        ],
-        [
-          "brewStream"
-        ],
-        [
-          "take"
-        ],
-        [
-          "carryWalk"
-        ],
-        [
-          "sip"
-        ],
-        [
-          "putDown"
-        ]
+        ["yawn"],
+        ["nudgeBrewer"],
+        ["press"],
+        ["brewStream"],
+        ["take"],
+        ["carryWalk"],
+        ["sip"],
+        ["putDown"]
       ],
-      "items": [
-        "coffeeMachine",
-        "emptyMug",
-        "fullMug",
-        "mugStain"
-      ],
-      "effects": [
-        "machineJitter",
-        "brewSteam",
-        "carrySocket"
-      ],
-      "sheets": [
-        "A03",
-        "A05",
-        "A02",
-        "E02",
-        "U03",
-        "U06"
-      ]
+      "items": ["coffeeMachine", "emptyMug", "fullMug", "mugStain"],
+      "effects": ["machineJitter", "brewSteam", "carrySocket"],
+      "sheets": ["A03", "A05", "A02", "E02", "U03", "U06"]
     },
     {
       "id": "02",
@@ -6080,32 +3771,10 @@
       "duration": "30–50 s",
       "trigger": "",
       "description": "Snur en brødskive med den brente siden ned og spiser den.",
-      "steps": [
-        [
-          "take"
-        ],
-        [
-          "flipToast"
-        ],
-        [
-          "bite"
-        ],
-        [
-          "putDown"
-        ]
-      ],
-      "items": [
-        "toast",
-        "burntToast",
-        "kitchenCounter"
-      ],
+      "steps": [["take"], ["flipToast"], ["bite"], ["putDown"]],
+      "items": ["toast", "burntToast", "kitchenCounter"],
       "effects": [],
-      "sheets": [
-        "A02",
-        "A05",
-        "U03",
-        "U05"
-      ]
+      "sheets": ["A02", "A05", "U03", "U05"]
     },
     {
       "id": "03",
@@ -6116,39 +3785,10 @@
       "duration": "40–70 s",
       "trigger": "",
       "description": "Blåser på en lang nudel og prøver å få hele i munnen.",
-      "steps": [
-        [
-          "stir"
-        ],
-        [
-          "take"
-        ],
-        [
-          "blow"
-        ],
-        [
-          "slurp",
-          "noodleLift"
-        ],
-        [
-          "putDown"
-        ]
-      ],
-      "items": [
-        "stove",
-        "bowl",
-        "chopsticks"
-      ],
-      "effects": [
-        "brewSteam"
-      ],
-      "sheets": [
-        "A05",
-        "A02",
-        "E02",
-        "U05",
-        "U03"
-      ]
+      "steps": [["stir"], ["take"], ["blow"], ["slurp", "noodleLift"], ["putDown"]],
+      "items": ["stove", "bowl", "chopsticks"],
+      "effects": ["brewSteam"],
+      "sheets": ["A05", "A02", "E02", "U05", "U03"]
     },
     {
       "id": "04",
@@ -6159,26 +3799,10 @@
       "duration": "15–30 s",
       "trigger": "",
       "description": "Klipper et blad fra basilikumen og pynter en altfor liten skål.",
-      "steps": [
-        [
-          "snip"
-        ],
-        [
-          "pinch"
-        ]
-      ],
-      "items": [
-        "leafPot",
-        "basilLeaf",
-        "scissors",
-        "bowl"
-      ],
+      "steps": [["snip"], ["pinch"]],
+      "items": ["leafPot", "basilLeaf", "scissors", "bowl"],
       "effects": [],
-      "sheets": [
-        "A05",
-        "U06",
-        "U03"
-      ]
+      "sheets": ["A05", "U06", "U03"]
     },
     {
       "id": "05",
@@ -6189,33 +3813,10 @@
       "duration": "10–20 s",
       "trigger": "",
       "description": "Tørker koppen og setter den nøyaktig i den gamle kafferingen.",
-      "steps": [
-        [
-          "rinse",
-          "tapWater"
-        ],
-        [
-          "dryCup"
-        ],
-        [
-          "putDown"
-        ]
-      ],
-      "items": [
-        "sink",
-        "emptyMug",
-        "towel",
-        "coffeeRing"
-      ],
+      "steps": [["rinse", "tapWater"], ["dryCup"], ["putDown"]],
+      "items": ["sink", "emptyMug", "towel", "coffeeRing"],
       "effects": [],
-      "sheets": [
-        "A05",
-        "E02",
-        "A02",
-        "U05",
-        "U03",
-        "U06"
-      ]
+      "sheets": ["A05", "E02", "A02", "U05", "U03", "U06"]
     },
     {
       "id": "06",
@@ -6226,30 +3827,10 @@
       "duration": "6–12 s",
       "trigger": "",
       "description": "Banker lett på motordekselet, legger øret inntil og nikker.",
-      "steps": [
-        [
-          "knock"
-        ],
-        [
-          "knock"
-        ],
-        [
-          "listen"
-        ],
-        [
-          "nod"
-        ]
-      ],
-      "items": [
-        "driveReactor"
-      ],
-      "effects": [
-        "reactorPulse"
-      ],
-      "sheets": [
-        "A06",
-        "A03"
-      ]
+      "steps": [["knock"], ["knock"], ["listen"], ["nod"]],
+      "items": ["driveReactor"],
+      "effects": ["reactorPulse"],
+      "sheets": ["A06", "A03"]
     },
     {
       "id": "07",
@@ -6260,20 +3841,10 @@
       "duration": "5–10 s",
       "trigger": "",
       "description": "Holder hendene mot varmen og gnir dem sammen.",
-      "steps": [
-        [
-          "warmHands"
-        ]
-      ],
-      "items": [
-        "furnace"
-      ],
-      "effects": [
-        "furnaceGlow"
-      ],
-      "sheets": [
-        "A06"
-      ]
+      "steps": [["warmHands"]],
+      "items": ["furnace"],
+      "effects": ["furnaceGlow"],
+      "sheets": ["A06"]
     },
     {
       "id": "08",
@@ -6284,29 +3855,10 @@
       "duration": "10–18 s",
       "trigger": "",
       "description": "Retter opp én skjev nøkkel. Nøkkelen ved siden av siger ned.",
-      "steps": [
-        [
-          "alignTool"
-        ],
-        [
-          "toolSlip"
-        ],
-        [
-          "lookBack"
-        ]
-      ],
-      "items": [
-        "toolWall",
-        "wrench"
-      ],
+      "steps": [["alignTool"], ["toolSlip"], ["lookBack"]],
+      "items": ["toolWall", "wrench"],
       "effects": [],
-      "sheets": [
-        "A06",
-        "E04",
-        "A01",
-        "U05",
-        "U03"
-      ]
+      "sheets": ["A06", "E04", "A01", "U05", "U03"]
     },
     {
       "id": "09",
@@ -6317,28 +3869,10 @@
       "duration": "15–25 s",
       "trigger": "",
       "description": "Pusser rundt en messingnøkkel som henger utenpå kista.",
-      "steps": [
-        [
-          "wipe"
-        ],
-        [
-          "inspectFace"
-        ]
-      ],
-      "items": [
-        "blackHoleStorageCoffin",
-        "brassKey",
-        "cloth"
-      ],
-      "effects": [
-        "storageSwirl"
-      ],
-      "sheets": [
-        "A02",
-        "A03",
-        "U06",
-        "U03"
-      ]
+      "steps": [["wipe"], ["inspectFace"]],
+      "items": ["blackHoleStorageCoffin", "brassKey", "cloth"],
+      "effects": ["storageSwirl"],
+      "sheets": ["A02", "A03", "U06", "U03"]
     },
     {
       "id": "10",
@@ -6349,30 +3883,10 @@
       "duration": "2–4 s",
       "trigger": "",
       "description": "Viker for en robot med last og gjør en høytidelig håndbevegelse.",
-      "steps": [
-        [
-          "stepAside"
-        ],
-        [
-          "usher",
-          "botRoll"
-        ],
-        [
-          "idle"
-        ]
-      ],
-      "items": [
-        "workPlate"
-      ],
-      "effects": [
-        "occlusion"
-      ],
-      "sheets": [
-        "A01",
-        "A03",
-        "B01",
-        "U04"
-      ]
+      "steps": [["stepAside"], ["usher", "botRoll"], ["idle"]],
+      "items": ["workPlate"],
+      "effects": ["occlusion"],
+      "sheets": ["A01", "A03", "B01", "U04"]
     },
     {
       "id": "11",
@@ -6384,33 +3898,14 @@
       "trigger": "",
       "description": "Rister dyna, glatter over en brett og setter seg rett på den.",
       "steps": [
-        [
-          "shakeQuilt",
-          "coverShake"
-        ],
-        [
-          "smoothQuilt",
-          "coverFlat"
-        ],
-        [
-          "sitDown"
-        ],
-        [
-          "seatedIdle"
-        ]
+        ["shakeQuilt", "coverShake"],
+        ["smoothQuilt", "coverFlat"],
+        ["sitDown"],
+        ["seatedIdle"]
       ],
-      "items": [
-        "bed",
-        "bedBack",
-        "bedFront"
-      ],
+      "items": ["bed", "bedBack", "bedFront"],
       "effects": [],
-      "sheets": [
-        "A04",
-        "E01",
-        "A01",
-        "U05"
-      ]
+      "sheets": ["A04", "E01", "A01", "U05"]
     },
     {
       "id": "12",
@@ -6421,34 +3916,10 @@
       "duration": "15–25 s",
       "trigger": "",
       "description": "Pusser tennene og prøver å få ned en gjenstridig hårtust.",
-      "steps": [
-        [
-          "take"
-        ],
-        [
-          "brushTeeth"
-        ],
-        [
-          "hairPat"
-        ],
-        [
-          "hairSpring"
-        ]
-      ],
-      "items": [
-        "mirror",
-        "toothbrush",
-        "sink"
-      ],
+      "steps": [["take"], ["brushTeeth"], ["hairPat"], ["hairSpring"]],
+      "items": ["mirror", "toothbrush", "sink"],
       "effects": [],
-      "sheets": [
-        "A02",
-        "A05",
-        "A03",
-        "E02",
-        "U05",
-        "U03"
-      ]
+      "sheets": ["A02", "A05", "A03", "E02", "U05", "U03"]
     },
     {
       "id": "13",
@@ -6460,46 +3931,15 @@
       "trigger": "",
       "description": "Finner bokmerket, blar én side tilbake og kryper under pleddet.",
       "steps": [
-        [
-          "sitDown"
-        ],
-        [
-          "lieDown"
-        ],
-        [
-          "readInBed"
-        ],
-        [
-          "pageTurn",
-          "pageFlip"
-        ],
-        [
-          "pullCover",
-          "coverLift"
-        ]
+        ["sitDown"],
+        ["lieDown"],
+        ["readInBed"],
+        ["pageTurn", "pageFlip"],
+        ["pullCover", "coverLift"]
       ],
-      "items": [
-        "bed",
-        "bedBack",
-        "bedFront",
-        "bookmark",
-        "bookOpen",
-        "blanket",
-        "bookshelf"
-      ],
-      "effects": [
-        "readLight"
-      ],
-      "sheets": [
-        "A01",
-        "A04",
-        "A10",
-        "E04",
-        "E01",
-        "U05",
-        "U03",
-        "U04"
-      ]
+      "items": ["bed", "bedBack", "bedFront", "bookmark", "bookOpen", "blanket", "bookshelf"],
+      "effects": ["readLight"],
+      "sheets": ["A01", "A04", "A10", "E04", "E01", "U05", "U03", "U04"]
     },
     {
       "id": "14",
@@ -6510,29 +3950,10 @@
       "duration": "40–80 s",
       "trigger": "",
       "description": "Syr en lapp på albuen og bøyer armen for å prøve den.",
-      "steps": [
-        [
-          "sitDown"
-        ],
-        [
-          "sew"
-        ],
-        [
-          "testSleeve"
-        ]
-      ],
-      "items": [
-        "needle",
-        "patch",
-        "looseThread"
-      ],
+      "steps": [["sitDown"], ["sew"], ["testSleeve"]],
+      "items": ["needle", "patch", "looseThread"],
       "effects": [],
-      "sheets": [
-        "A01",
-        "A10",
-        "U03",
-        "U06"
-      ]
+      "sheets": ["A01", "A10", "U03", "U06"]
     },
     {
       "id": "15",
@@ -6544,44 +3965,15 @@
       "trigger": "",
       "description": "Slukker leselyset. En hånd kommer ut og trekker dyna høyere.",
       "steps": [
-        [
-          "sitDown"
-        ],
-        [
-          "press"
-        ],
-        [
-          "lieDown"
-        ],
-        [
-          "pullCover",
-          "coverLift"
-        ],
-        [
-          "sleep",
-          "coverBreathe"
-        ]
+        ["sitDown"],
+        ["press"],
+        ["lieDown"],
+        ["pullCover", "coverLift"],
+        ["sleep", "coverBreathe"]
       ],
-      "items": [
-        "readingLamp",
-        "bed",
-        "bedFront",
-        "bedBack",
-        "nightstand",
-        "warmLamp"
-      ],
-      "effects": [
-        "readLight",
-        "roomDim"
-      ],
-      "sheets": [
-        "A01",
-        "A02",
-        "A04",
-        "E01",
-        "U05",
-        "U08"
-      ]
+      "items": ["readingLamp", "bed", "bedFront", "bedBack", "nightstand", "warmLamp"],
+      "effects": ["readLight", "roomDim"],
+      "sheets": ["A01", "A02", "A04", "E01", "U05", "U08"]
     },
     {
       "id": "16",
@@ -6592,25 +3984,10 @@
       "duration": "3–6 s",
       "trigger": "",
       "description": "Strekker armene over hodet etter en lang økt ved PC-en.",
-      "steps": [
-        [
-          "^sitDown"
-        ],
-        [
-          "stretch"
-        ]
-      ],
-      "items": [
-        "shipComputer",
-        "chairBack",
-        "chairFront"
-      ],
+      "steps": [["^sitDown"], ["stretch"]],
+      "items": ["shipComputer", "chairBack", "chairFront"],
       "effects": [],
-      "sheets": [
-        "A01",
-        "A03",
-        "U05"
-      ]
+      "sheets": ["A01", "A03", "U05"]
     },
     {
       "id": "17",
@@ -6621,25 +3998,10 @@
       "duration": "20–35 s",
       "trigger": "",
       "description": "Tar armhevinger på teppet. Den siste går merkbart saktere.",
-      "steps": [
-        [
-          "floorDown"
-        ],
-        [
-          "pushUp"
-        ],
-        [
-          "^floorDown"
-        ]
-      ],
-      "items": [
-        "rug"
-      ],
+      "steps": [["floorDown"], ["pushUp"], ["^floorDown"]],
+      "items": ["rug"],
       "effects": [],
-      "sheets": [
-        "A09",
-        "U05"
-      ]
+      "sheets": ["A09", "U05"]
     },
     {
       "id": "18",
@@ -6650,23 +4012,10 @@
       "duration": "15–30 s",
       "trigger": "",
       "description": "Prøver lett fotarbeid foran speilet og retter på luggen etterpå.",
-      "steps": [
-        [
-          "footwork"
-        ],
-        [
-          "hairPat"
-        ]
-      ],
-      "items": [
-        "mirror"
-      ],
+      "steps": [["footwork"], ["hairPat"]],
+      "items": ["mirror"],
       "effects": [],
-      "sheets": [
-        "A09",
-        "A03",
-        "U05"
-      ]
+      "sheets": ["A09", "A03", "U05"]
     },
     {
       "id": "19",
@@ -6677,29 +4026,10 @@
       "duration": "6–12 s",
       "trigger": "",
       "description": "Står på ett bein mens kaffen brygges. Bytter når han vakler.",
-      "steps": [
-        [
-          "balanceLeft"
-        ],
-        [
-          "^balanceLeft"
-        ],
-        [
-          "balanceRight"
-        ],
-        [
-          "^balanceRight"
-        ]
-      ],
-      "items": [
-        "coffeeMachine"
-      ],
-      "effects": [
-        "brewSteam"
-      ],
-      "sheets": [
-        "A09"
-      ]
+      "steps": [["balanceLeft"], ["^balanceLeft"], ["balanceRight"], ["^balanceRight"]],
+      "items": ["coffeeMachine"],
+      "effects": ["brewSteam"],
+      "sheets": ["A09"]
     },
     {
       "id": "20",
@@ -6710,27 +4040,10 @@
       "duration": "3–5 s",
       "trigger": "",
       "description": "Tar to raske skritt og sklir det siste stykket bort til senga.",
-      "steps": [
-        [
-          "hurry"
-        ],
-        [
-          "skid"
-        ],
-        [
-          "idle"
-        ]
-      ],
-      "items": [
-        "slippers",
-        "bed"
-      ],
+      "steps": [["hurry"], ["skid"], ["idle"]],
+      "items": ["slippers", "bed"],
       "effects": [],
-      "sheets": [
-        "A01",
-        "A09",
-        "U04"
-      ]
+      "sheets": ["A01", "A09", "U04"]
     },
     {
       "id": "21",
@@ -6742,53 +4055,18 @@
       "trigger": "",
       "description": "Lener hele kroppen etter prikken som skal gjennom ringene.",
       "steps": [
-        [
-          "sitDown"
-        ],
-        [
-          "play",
-          "ringGame"
-        ],
-        [
-          "bankLeft"
-        ],
-        [
-          "bankRight"
-        ],
-        [
-          "gameFail",
-          "slump"
-        ],
-        [
-          "^slump"
-        ],
-        [
-          "play",
-          "ringGame"
-        ],
-        [
-          "gameWin",
-          "cheer"
-        ]
+        ["sitDown"],
+        ["play", "ringGame"],
+        ["bankLeft"],
+        ["bankRight"],
+        ["gameFail", "slump"],
+        ["^slump"],
+        ["play", "ringGame"],
+        ["gameWin", "cheer"]
       ],
-      "items": [
-        "shipComputer",
-        "chairFront",
-        "chairBack",
-        "gameRecord",
-        "screenFrame"
-      ],
-      "effects": [
-        "screenLight"
-      ],
-      "sheets": [
-        "A01",
-        "A07",
-        "E03",
-        "U05",
-        "U06",
-        "U08"
-      ]
+      "items": ["shipComputer", "chairFront", "chairBack", "gameRecord", "screenFrame"],
+      "effects": ["screenLight"],
+      "sheets": ["A01", "A07", "E03", "U05", "U06", "U08"]
     },
     {
       "id": "22",
@@ -6799,36 +4077,10 @@
       "duration": "30–80 s",
       "trigger": "",
       "description": "Flytter et kort fram og tilbake før han endelig finner plassen.",
-      "steps": [
-        [
-          "sitDown"
-        ],
-        [
-          "dragCard",
-          "cards"
-        ],
-        [
-          "^dragCard",
-          "^cards"
-        ],
-        [
-          "seatedIdle"
-        ]
-      ],
-      "items": [
-        "shipComputer",
-        "chairFront",
-        "chairBack"
-      ],
-      "effects": [
-        "screenLight"
-      ],
-      "sheets": [
-        "A01",
-        "A07",
-        "E03",
-        "U05"
-      ]
+      "steps": [["sitDown"], ["dragCard", "cards"], ["^dragCard", "^cards"], ["seatedIdle"]],
+      "items": ["shipComputer", "chairFront", "chairBack"],
+      "effects": ["screenLight"],
+      "sheets": ["A01", "A07", "E03", "U05"]
     },
     {
       "id": "23",
@@ -6839,41 +4091,10 @@
       "duration": "60–150 s",
       "trigger": "",
       "description": "Henter pleddet før kjenningsmelodien er ferdig.",
-      "steps": [
-        [
-          "take"
-        ],
-        [
-          "carryWalk"
-        ],
-        [
-          "sitDown"
-        ],
-        [
-          "blanketLap"
-        ],
-        [
-          "watch",
-          "episode"
-        ]
-      ],
-      "items": [
-        "blanket",
-        "television",
-        "sofaBack",
-        "sofaFront"
-      ],
-      "effects": [
-        "screenLight"
-      ],
-      "sheets": [
-        "A02",
-        "A01",
-        "A07",
-        "E03",
-        "U04",
-        "U05"
-      ]
+      "steps": [["take"], ["carryWalk"], ["sitDown"], ["blanketLap"], ["watch", "episode"]],
+      "items": ["blanket", "television", "sofaBack", "sofaFront"],
+      "effects": ["screenLight"],
+      "sheets": ["A02", "A01", "A07", "E03", "U04", "U05"]
     },
     {
       "id": "24",
@@ -6885,43 +4106,16 @@
       "trigger": "",
       "description": "Dupper av, skvetter til ved rulleteksten og spoler tilbake.",
       "steps": [
-        [
-          "sitDown"
-        ],
-        [
-          "watch",
-          "movie"
-        ],
-        [
-          "doze"
-        ],
-        [
-          "wakeSeated",
-          "credits"
-        ],
-        [
-          "remote"
-        ],
-        [
-          "^movie"
-        ]
+        ["sitDown"],
+        ["watch", "movie"],
+        ["doze"],
+        ["wakeSeated", "credits"],
+        ["remote"],
+        ["^movie"]
       ],
-      "items": [
-        "television",
-        "sofaBack",
-        "sofaFront",
-        "remoteControl"
-      ],
-      "effects": [
-        "screenLight"
-      ],
-      "sheets": [
-        "A01",
-        "A07",
-        "E03",
-        "U05",
-        "U03"
-      ]
+      "items": ["television", "sofaBack", "sofaFront", "remoteControl"],
+      "effects": ["screenLight"],
+      "sheets": ["A01", "A07", "E03", "U05", "U03"]
     },
     {
       "id": "25",
@@ -6932,37 +4126,10 @@
       "duration": "35–90 s",
       "trigger": "",
       "description": "Flytter stolen nærmere skjermen og balanserer en skål på kneet.",
-      "steps": [
-        [
-          "pushChair"
-        ],
-        [
-          "sitDown"
-        ],
-        [
-          "bowlLap",
-          "movie"
-        ]
-      ],
-      "items": [
-        "chairBack",
-        "chairFront",
-        "television",
-        "bowl",
-        "tray"
-      ],
-      "effects": [
-        "chairSlide",
-        "screenLight"
-      ],
-      "sheets": [
-        "A07",
-        "A01",
-        "E03",
-        "U05",
-        "U03",
-        "U04"
-      ]
+      "steps": [["pushChair"], ["sitDown"], ["bowlLap", "movie"]],
+      "items": ["chairBack", "chairFront", "television", "bowl", "tray"],
+      "effects": ["chairSlide", "screenLight"],
+      "sheets": ["A07", "A01", "E03", "U05", "U03", "U04"]
     },
     {
       "id": "26",
@@ -6973,29 +4140,10 @@
       "duration": "8–15 s",
       "trigger": "",
       "description": "Hopper over to spor. På det tredje begynner hælen å gå i takt.",
-      "steps": [
-        [
-          "skipSong"
-        ],
-        [
-          "skipSong"
-        ],
-        [
-          "heelTap"
-        ]
-      ],
-      "items": [
-        "speaker",
-        "speakerMeter"
-      ],
-      "effects": [
-        "beat"
-      ],
-      "sheets": [
-        "A08",
-        "U05",
-        "U08"
-      ]
+      "steps": [["skipSong"], ["skipSong"], ["heelTap"]],
+      "items": ["speaker", "speakerMeter"],
+      "effects": ["beat"],
+      "sheets": ["A08", "U05", "U08"]
     },
     {
       "id": "27",
@@ -7006,41 +4154,10 @@
       "duration": "20–45 s",
       "trigger": "",
       "description": "Snurrer kosten rundt seg og tar imot den med den andre hånda.",
-      "steps": [
-        [
-          "take"
-        ],
-        [
-          "dance"
-        ],
-        [
-          "broomSpin"
-        ],
-        [
-          "sweep"
-        ],
-        [
-          "backGlide"
-        ],
-        [
-          "putDown"
-        ]
-      ],
-      "items": [
-        "broom",
-        "broomBack",
-        "speaker"
-      ],
-      "effects": [
-        "beat",
-        "carrySocket"
-      ],
-      "sheets": [
-        "A02",
-        "A08",
-        "U04",
-        "U05"
-      ]
+      "steps": [["take"], ["dance"], ["broomSpin"], ["sweep"], ["backGlide"], ["putDown"]],
+      "items": ["broom", "broomBack", "speaker"],
+      "effects": ["beat", "carrySocket"],
+      "sheets": ["A02", "A08", "U04", "U05"]
     },
     {
       "id": "28",
@@ -7051,25 +4168,10 @@
       "duration": "10–20 s",
       "trigger": "",
       "description": "Spiller solo med den ene foten på en lav krakk.",
-      "steps": [
-        [
-          "airGuitar"
-        ],
-        [
-          "bow"
-        ]
-      ],
-      "items": [
-        "smallStool",
-        "speaker"
-      ],
-      "effects": [
-        "beat"
-      ],
-      "sheets": [
-        "A08",
-        "U05"
-      ]
+      "steps": [["airGuitar"], ["bow"]],
+      "items": ["smallStool", "speaker"],
+      "effects": ["beat"],
+      "sheets": ["A08", "U05"]
     },
     {
       "id": "29",
@@ -7080,36 +4182,10 @@
       "duration": "35–70 s",
       "trigger": "",
       "description": "Spiller tre toner på et lite klaviatur. Prøver en annen slutt.",
-      "steps": [
-        [
-          "sitDown"
-        ],
-        [
-          "keyboard",
-          "keyPress"
-        ],
-        [
-          "seatedIdle"
-        ],
-        [
-          "keyboard",
-          "keyPress"
-        ]
-      ],
-      "items": [
-        "musicKeys",
-        "chairBack",
-        "chairFront"
-      ],
-      "effects": [
-        "beat"
-      ],
-      "sheets": [
-        "A01",
-        "A08",
-        "E04",
-        "U05"
-      ]
+      "steps": [["sitDown"], ["keyboard", "keyPress"], ["seatedIdle"], ["keyboard", "keyPress"]],
+      "items": ["musicKeys", "chairBack", "chairFront"],
+      "effects": ["beat"],
+      "sheets": ["A01", "A08", "E04", "U05"]
     },
     {
       "id": "30",
@@ -7120,34 +4196,10 @@
       "duration": "12–25 s",
       "trigger": "",
       "description": "Bruker en sleiv som mikrofon og bukker mot den tomme stolen.",
-      "steps": [
-        [
-          "take"
-        ],
-        [
-          "sing"
-        ],
-        [
-          "bow"
-        ],
-        [
-          "putDown"
-        ]
-      ],
-      "items": [
-        "ladle",
-        "speaker",
-        "chairBack"
-      ],
-      "effects": [
-        "beat"
-      ],
-      "sheets": [
-        "A02",
-        "A08",
-        "U03",
-        "U05"
-      ]
+      "steps": [["take"], ["sing"], ["bow"], ["putDown"]],
+      "items": ["ladle", "speaker", "chairBack"],
+      "effects": ["beat"],
+      "sheets": ["A02", "A08", "U03", "U05"]
     },
     {
       "id": "31",
@@ -7158,34 +4210,10 @@
       "duration": "60–150 s",
       "trigger": "",
       "description": "Prøver en ny liten seksjon mot modellen av sitt eget skip.",
-      "steps": [
-        [
-          "take"
-        ],
-        [
-          "fitPart",
-          "modelFit"
-        ],
-        [
-          "nod"
-        ]
-      ],
-      "items": [
-        "workbench",
-        "modelBase",
-        "modelShip",
-        "modelExtension"
-      ],
+      "steps": [["take"], ["fitPart", "modelFit"], ["nod"]],
+      "items": ["workbench", "modelBase", "modelShip", "modelExtension"],
       "effects": [],
-      "sheets": [
-        "A02",
-        "A10",
-        "E04",
-        "A03",
-        "U05",
-        "U06",
-        "U04"
-      ]
+      "sheets": ["A02", "A10", "E04", "A03", "U05", "U06", "U04"]
     },
     {
       "id": "32",
@@ -7196,31 +4224,10 @@
       "duration": "35–90 s",
       "trigger": "",
       "description": "Skisserer et vrak og holder arket opp mot frontruta.",
-      "steps": [
-        [
-          "sketch"
-        ],
-        [
-          "showItem"
-        ],
-        [
-          "^showItem"
-        ]
-      ],
-      "items": [
-        "sketchPad",
-        "sketchPage",
-        "pencil",
-        "frontWindow"
-      ],
+      "steps": [["sketch"], ["showItem"], ["^showItem"]],
+      "items": ["sketchPad", "sketchPage", "pencil", "frontWindow"],
       "effects": [],
-      "sheets": [
-        "A10",
-        "A02",
-        "U04",
-        "U03",
-        "U05"
-      ]
+      "sheets": ["A10", "A02", "U04", "U03", "U05"]
     },
     {
       "id": "33",
@@ -7231,39 +4238,10 @@
       "duration": "15–35 s",
       "trigger": "",
       "description": "Setter på selvutløser og løper inn i bildet et øyeblikk for sent.",
-      "steps": [
-        [
-          "putDown"
-        ],
-        [
-          "setTimer"
-        ],
-        [
-          "hurry"
-        ],
-        [
-          "pose"
-        ]
-      ],
-      "items": [
-        "camera",
-        "tripod",
-        "timerLamp",
-        "timerIcon",
-        "cameraLed"
-      ],
-      "effects": [
-        "flash"
-      ],
-      "sheets": [
-        "A02",
-        "A10",
-        "A01",
-        "U03",
-        "U05",
-        "U08",
-        "U06"
-      ]
+      "steps": [["putDown"], ["setTimer"], ["hurry"], ["pose"]],
+      "items": ["camera", "tripod", "timerLamp", "timerIcon", "cameraLed"],
+      "effects": ["flash"],
+      "sheets": ["A02", "A10", "A01", "U03", "U05", "U08", "U06"]
     },
     {
       "id": "34",
@@ -7274,31 +4252,10 @@
       "duration": "25–60 s",
       "trigger": "",
       "description": "Bretter et lite skip og setter det i vinduskarmen.",
-      "steps": [
-        [
-          "fold",
-          "paperFold"
-        ],
-        [
-          "take"
-        ],
-        [
-          "putDown"
-        ]
-      ],
-      "items": [
-        "paper",
-        "foldedShip",
-        "frontWindow"
-      ],
+      "steps": [["fold", "paperFold"], ["take"], ["putDown"]],
+      "items": ["paper", "foldedShip", "frontWindow"],
       "effects": [],
-      "sheets": [
-        "A10",
-        "E04",
-        "A02",
-        "U04",
-        "U05"
-      ]
+      "sheets": ["A10", "E04", "A02", "U04", "U05"]
     },
     {
       "id": "35",
@@ -7309,36 +4266,10 @@
       "duration": "30–70 s",
       "trigger": "",
       "description": "Flytter en liten plante over i en gammel hermetikkboks.",
-      "steps": [
-        [
-          "bendDown"
-        ],
-        [
-          "potPlant",
-          "sproutDrop"
-        ],
-        [
-          "^bendDown"
-        ],
-        [
-          "waterPlant"
-        ]
-      ],
-      "items": [
-        "seedling",
-        "canPlant",
-        "plantShelf",
-        "wateringCan"
-      ],
+      "steps": [["bendDown"], ["potPlant", "sproutDrop"], ["^bendDown"], ["waterPlant"]],
+      "items": ["seedling", "canPlant", "plantShelf", "wateringCan"],
       "effects": [],
-      "sheets": [
-        "A02",
-        "A10",
-        "E04",
-        "U03",
-        "U04",
-        "U05"
-      ]
+      "sheets": ["A02", "A10", "E04", "U03", "U04", "U05"]
     },
     {
       "id": "36",
@@ -7349,29 +4280,10 @@
       "duration": "20–50 s",
       "trigger": "",
       "description": "Legger et gjennomsiktig kart mot ruta og vrir det til det passer.",
-      "steps": [
-        [
-          "showItem"
-        ],
-        [
-          "holdChart"
-        ],
-        [
-          "^holdChart"
-        ]
-      ],
-      "items": [
-        "frontWindow",
-        "clearChart",
-        "chart"
-      ],
+      "steps": [["showItem"], ["holdChart"], ["^holdChart"]],
+      "items": ["frontWindow", "clearChart", "chart"],
       "effects": [],
-      "sheets": [
-        "A02",
-        "A06",
-        "U05",
-        "U04"
-      ]
+      "sheets": ["A02", "A06", "U05", "U04"]
     },
     {
       "id": "37",
@@ -7382,26 +4294,10 @@
       "duration": "3–6 s",
       "trigger": "",
       "description": "Skjermer øynene med hånda når skipet kommer nær en stjerne.",
-      "steps": [
-        [
-          "shieldEyes"
-        ],
-        [
-          "^shieldEyes"
-        ]
-      ],
-      "items": [
-        "frontWindow",
-        "windowShine"
-      ],
-      "effects": [
-        "sunPass"
-      ],
-      "sheets": [
-        "A03",
-        "U05",
-        "U08"
-      ]
+      "steps": [["shieldEyes"], ["^shieldEyes"]],
+      "items": ["frontWindow", "windowShine"],
+      "effects": ["sunPass"],
+      "sheets": ["A03", "U05", "U08"]
     },
     {
       "id": "38",
@@ -7412,32 +4308,10 @@
       "duration": "15–35 s",
       "trigger": "",
       "description": "Vinker tilbake til noen i et opptak. Blir sittende etter at det slutter.",
-      "steps": [
-        [
-          "wave",
-          "oldWave"
-        ],
-        [
-          "sitDown"
-        ],
-        [
-          "seatedIdle"
-        ]
-      ],
-      "items": [
-        "television",
-        "chairFront",
-        "chairBack"
-      ],
-      "effects": [
-        "screenLight"
-      ],
-      "sheets": [
-        "A03",
-        "E03",
-        "A01",
-        "U05"
-      ]
+      "steps": [["wave", "oldWave"], ["sitDown"], ["seatedIdle"]],
+      "items": ["television", "chairFront", "chairBack"],
+      "effects": ["screenLight"],
+      "sheets": ["A03", "E03", "A01", "U05"]
     },
     {
       "id": "39",
@@ -7448,30 +4322,10 @@
       "duration": "12–25 s",
       "trigger": "",
       "description": "Polerer en flekk på en parkert robot. Sjekker speilbildet sitt.",
-      "steps": [
-        [
-          "botPark"
-        ],
-        [
-          "wipe"
-        ],
-        [
-          "inspectFace"
-        ],
-        [
-          "^botPark"
-        ]
-      ],
-      "items": [
-        "cloth"
-      ],
+      "steps": [["botPark"], ["wipe"], ["inspectFace"], ["^botPark"]],
+      "items": ["cloth"],
       "effects": [],
-      "sheets": [
-        "B01",
-        "A02",
-        "A03",
-        "U03"
-      ]
+      "sheets": ["B01", "A02", "A03", "U03"]
     },
     {
       "id": "40",
@@ -7482,27 +4336,10 @@
       "duration": "25–70 s",
       "trigger": "",
       "description": "Slukker lyset ved stolen for å se bedre ut i mørket.",
-      "steps": [
-        [
-          "press"
-        ],
-        [
-          "watchStars"
-        ]
-      ],
-      "items": [
-        "frontWindow",
-        "lightSwitch",
-        "pilotSeat"
-      ],
-      "effects": [
-        "roomDim"
-      ],
-      "sheets": [
-        "A02",
-        "A06",
-        "U05"
-      ]
+      "steps": [["press"], ["watchStars"]],
+      "items": ["frontWindow", "lightSwitch", "pilotSeat"],
+      "effects": ["roomDim"],
+      "sheets": ["A02", "A06", "U05"]
     },
     {
       "id": "S01",
@@ -7513,42 +4350,10 @@
       "duration": "",
       "trigger": "Etter den første morgenen",
       "description": "Først ser han ned i koppen før han drikker. Når skruen fra kaffemaskinen er på plass, slutter benken å riste. Han ser fremdeles ned i koppen.",
-      "steps": [
-        [
-          "nudgeBrewer"
-        ],
-        [
-          "cupCheck"
-        ],
-        [
-          "^cupCheck"
-        ],
-        [
-          "sip"
-        ],
-        [
-          "take"
-        ],
-        [
-          "repair"
-        ]
-      ],
-      "items": [
-        "coffeeMachine",
-        "fullMug",
-        "screw",
-        "driver"
-      ],
-      "effects": [
-        "machineJitter"
-      ],
-      "sheets": [
-        "A05",
-        "A02",
-        "A06",
-        "U03",
-        "U06"
-      ]
+      "steps": [["nudgeBrewer"], ["cupCheck"], ["^cupCheck"], ["sip"], ["take"], ["repair"]],
+      "items": ["coffeeMachine", "fullMug", "screw", "driver"],
+      "effects": ["machineJitter"],
+      "sheets": ["A05", "A02", "A06", "U03", "U06"]
     },
     {
       "id": "S02",
@@ -7560,42 +4365,18 @@
       "trigger": "En robot har sett ham på runde",
       "description": "Neste gang roboten passerer det samme dekselet uten last, banker den to ganger. Astronauten snur seg i døra. På neste runde banker han én gang og venter.",
       "steps": [
-        [
-          "knock"
-        ],
-        [
-          "knock"
-        ],
-        [
-          "botTurn"
-        ],
-        [
-          "botKnock"
-        ],
-        [
-          "botKnock"
-        ],
-        [
-          "lookBack"
-        ],
-        [
-          "knock"
-        ],
-        [
-          "idle"
-        ]
+        ["knock"],
+        ["knock"],
+        ["botTurn"],
+        ["botKnock"],
+        ["botKnock"],
+        ["lookBack"],
+        ["knock"],
+        ["idle"]
       ],
-      "items": [
-        "driveReactor"
-      ],
-      "effects": [
-        "reactorPulse"
-      ],
-      "sheets": [
-        "A06",
-        "B01",
-        "A01"
-      ]
+      "items": ["driveReactor"],
+      "effects": ["reactorPulse"],
+      "sheets": ["A06", "B01", "A01"]
     },
     {
       "id": "S03",
@@ -7607,46 +4388,16 @@
       "trigger": "Han har tapt på samme sted to ganger",
       "description": "Han tegner de tre ringene på en lapp ved senga. Når han endelig klarer det, setter han en stor hake på lappen. Den får sitte der.",
       "steps": [
-        [
-          "play",
-          "ringGame"
-        ],
-        [
-          "gameFail",
-          "slump"
-        ],
-        [
-          "sketch"
-        ],
-        [
-          "play",
-          "ringGame"
-        ],
-        [
-          "gameWin",
-          "cheer"
-        ],
-        [
-          "sketch"
-        ]
+        ["play", "ringGame"],
+        ["gameFail", "slump"],
+        ["sketch"],
+        ["play", "ringGame"],
+        ["gameWin", "cheer"],
+        ["sketch"]
       ],
-      "items": [
-        "shipComputer",
-        "gameNote",
-        "gameCheck",
-        "pencil",
-        "gameRecord"
-      ],
-      "effects": [
-        "screenLight"
-      ],
-      "sheets": [
-        "A07",
-        "E03",
-        "A10",
-        "U06",
-        "U03"
-      ]
+      "items": ["shipComputer", "gameNote", "gameCheck", "pencil", "gameRecord"],
+      "effects": ["screenLight"],
+      "sheets": ["A07", "E03", "A10", "U06", "U03"]
     },
     {
       "id": "S04",
@@ -7657,31 +4408,10 @@
       "duration": "",
       "trigger": "Du har satt på et gammelt opptak",
       "description": "Første kveld klapper han takten feil. Senere treffer han med hælen før refrenget begynner. En morgen trommer han samme rytme på koppen uten at musikken står på.",
-      "steps": [
-        [
-          "clap"
-        ],
-        [
-          "heelTap"
-        ],
-        [
-          "drumFingers"
-        ]
-      ],
-      "items": [
-        "speaker",
-        "radioCassette",
-        "fullMug"
-      ],
-      "effects": [
-        "beat"
-      ],
-      "sheets": [
-        "A08",
-        "U05",
-        "U06",
-        "U03"
-      ]
+      "steps": [["clap"], ["heelTap"], ["drumFingers"]],
+      "items": ["speaker", "radioCassette", "fullMug"],
+      "effects": ["beat"],
+      "sheets": ["A08", "U05", "U06", "U03"]
     },
     {
       "id": "S05",
@@ -7692,38 +4422,10 @@
       "duration": "",
       "trigger": "Du har utvidet skipet",
       "description": "Han tar modellen med til den nye døra og sammenligner. Neste ledige kveld får modellen en ny del. Bygger du flere rom, tar han utgangspunkt i skipet slik det ser ut nå.",
-      "steps": [
-        [
-          "twoHandLift"
-        ],
-        [
-          "haul"
-        ],
-        [
-          "showItem"
-        ],
-        [
-          "fitPart",
-          "modelFit"
-        ]
-      ],
-      "items": [
-        "modelShip",
-        "modelBase",
-        "modelExtension",
-        "workbench"
-      ],
-      "effects": [
-        "carrySocket"
-      ],
-      "sheets": [
-        "A02",
-        "A10",
-        "E04",
-        "U04",
-        "U06",
-        "U05"
-      ]
+      "steps": [["twoHandLift"], ["haul"], ["showItem"], ["fitPart", "modelFit"]],
+      "items": ["modelShip", "modelBase", "modelExtension", "workbench"],
+      "effects": ["carrySocket"],
+      "sheets": ["A02", "A10", "E04", "U04", "U06", "U05"]
     },
     {
       "id": "S06",
@@ -7734,45 +4436,10 @@
       "duration": "",
       "trigger": "Han prøver selvutløseren",
       "description": "En transportrobot kjører foran kameraet. Bare støvlene hans synes bak den. Neste dag har han hengt bildet over senga. Senere stiller han seg ved siden av roboten.",
-      "steps": [
-        [
-          "setTimer"
-        ],
-        [
-          "hurry"
-        ],
-        [
-          "pose",
-          "botRoll"
-        ],
-        [
-          "hangPhoto"
-        ],
-        [
-          "pose",
-          "botIdle"
-        ]
-      ],
-      "items": [
-        "camera",
-        "tripod",
-        "framedBotPhoto",
-        "framedPairPhoto",
-        "timerLamp",
-        "photo"
-      ],
-      "effects": [
-        "flash"
-      ],
-      "sheets": [
-        "A10",
-        "A01",
-        "B01",
-        "U03",
-        "U05",
-        "U06",
-        "U08"
-      ]
+      "steps": [["setTimer"], ["hurry"], ["pose", "botRoll"], ["hangPhoto"], ["pose", "botIdle"]],
+      "items": ["camera", "tripod", "framedBotPhoto", "framedPairPhoto", "timerLamp", "photo"],
+      "effects": ["flash"],
+      "sheets": ["A10", "A01", "B01", "U03", "U05", "U06", "U08"]
     },
     {
       "id": "S07",
@@ -7784,51 +4451,18 @@
       "trigger": "Du har koblet lyset ved senga til cockpiten",
       "description": "Lyset slukner når han forlater cockpiten med autopiloten på. En robot passerer der inne. Lyset forblir av. Så tennes det igjen. Han har gått tilbake etter koppen.",
       "steps": [
-        [
-          "pilot"
-        ],
-        [
-          "^sitDown"
-        ],
-        [
-          "walk"
-        ],
-        [
-          "botRoll"
-        ],
-        [
-          "lookBack"
-        ],
-        [
-          "walk"
-        ],
-        [
-          "take"
-        ],
-        [
-          "carryWalk"
-        ]
+        ["pilot"],
+        ["^sitDown"],
+        ["walk"],
+        ["botRoll"],
+        ["lookBack"],
+        ["walk"],
+        ["take"],
+        ["carryWalk"]
       ],
-      "items": [
-        "pilotSeat",
-        "pilotFront",
-        "pilotBack",
-        "fullMug",
-        "homeStrip"
-      ],
-      "effects": [
-        "homeLight"
-      ],
-      "sheets": [
-        "A06",
-        "A01",
-        "A00",
-        "B01",
-        "A02",
-        "U05",
-        "U03",
-        "U08"
-      ]
+      "items": ["pilotSeat", "pilotFront", "pilotBack", "fullMug", "homeStrip"],
+      "effects": ["homeLight"],
+      "sheets": ["A06", "A01", "A00", "B01", "A02", "U05", "U03", "U08"]
     },
     {
       "id": "T01",
@@ -7840,30 +4474,14 @@
       "trigger": "",
       "description": "Gå gjennom begge dørtyper, stopp ved senga og sett deg fra den frie langsiden.",
       "steps": [
-        [
-          "idle"
-        ],
-        [
-          "walk"
-        ],
-        [
-          "doorV"
-        ],
-        [
-          "walk"
-        ],
-        [
-          "doorH"
-        ],
-        [
-          "walk"
-        ],
-        [
-          "sitDown"
-        ],
-        [
-          "seatedIdle"
-        ]
+        ["idle"],
+        ["walk"],
+        ["doorV"],
+        ["walk"],
+        ["doorH"],
+        ["walk"],
+        ["sitDown"],
+        ["seatedIdle"]
       ],
       "items": [
         "bed",
@@ -7874,17 +4492,8 @@
         "doorHorizontalOpen",
         "doorHorizontalClosed"
       ],
-      "effects": [
-        "occlusion",
-        "footShadow"
-      ],
-      "sheets": [
-        "A01",
-        "A00",
-        "D02",
-        "D01",
-        "U05"
-      ]
+      "effects": ["occlusion", "footShadow"],
+      "sheets": ["A01", "A00", "D02", "D01", "U05"]
     },
     {
       "id": "T02",
@@ -7895,41 +4504,10 @@
       "duration": "",
       "trigger": "",
       "description": "Sett deg før styring. Frigjør setet når autopiloten tar over.",
-      "steps": [
-        [
-          "walk"
-        ],
-        [
-          "sitDown"
-        ],
-        [
-          "pilot"
-        ],
-        [
-          "seatedIdle"
-        ],
-        [
-          "^sitDown"
-        ],
-        [
-          "walk"
-        ]
-      ],
-      "items": [
-        "pilotSeat",
-        "pilotFront",
-        "pilotBack",
-        "seatBelt"
-      ],
-      "effects": [
-        "pilotGlow"
-      ],
-      "sheets": [
-        "A00",
-        "A01",
-        "A06",
-        "U05"
-      ]
+      "steps": [["walk"], ["sitDown"], ["pilot"], ["seatedIdle"], ["^sitDown"], ["walk"]],
+      "items": ["pilotSeat", "pilotFront", "pilotBack", "seatBelt"],
+      "effects": ["pilotGlow"],
+      "sheets": ["A00", "A01", "A06", "U05"]
     },
     {
       "id": "T03",
@@ -7941,46 +4519,17 @@
       "trigger": "",
       "description": "Pust og dyne følger hverandre. Reis deg via sengekanten.",
       "steps": [
-        [
-          "sleep",
-          "coverBreathe"
-        ],
-        [
-          "sleepTurn",
-          "coverRoll"
-        ],
-        [
-          "wake"
-        ],
-        [
-          "^lieDown"
-        ],
-        [
-          "seatedIdle"
-        ],
-        [
-          "^sitDown"
-        ],
-        [
-          "stretch"
-        ]
+        ["sleep", "coverBreathe"],
+        ["sleepTurn", "coverRoll"],
+        ["wake"],
+        ["^lieDown"],
+        ["seatedIdle"],
+        ["^sitDown"],
+        ["stretch"]
       ],
-      "items": [
-        "bed",
-        "bedBack",
-        "bedFront"
-      ],
-      "effects": [
-        "roomDim",
-        "readLight"
-      ],
-      "sheets": [
-        "A04",
-        "E01",
-        "A01",
-        "A03",
-        "U05"
-      ]
+      "items": ["bed", "bedBack", "bedFront"],
+      "effects": ["roomDim", "readLight"],
+      "sheets": ["A04", "E01", "A01", "A03", "U05"]
     },
     {
       "id": "T04",
@@ -7992,50 +4541,17 @@
       "trigger": "",
       "description": "Avbryt søvn straks. Stå opp uten den lange oppvåkningen.",
       "steps": [
-        [
-          "sleep",
-          "coverBreathe"
-        ],
-        [
-          "quickRise"
-        ],
-        [
-          "^sitDown"
-        ],
-        [
-          "walk"
-        ],
-        [
-          "take"
-        ],
-        [
-          "repair"
-        ],
-        [
-          "operate"
-        ]
+        ["sleep", "coverBreathe"],
+        ["quickRise"],
+        ["^sitDown"],
+        ["walk"],
+        ["take"],
+        ["repair"],
+        ["operate"]
       ],
-      "items": [
-        "bed",
-        "bedFront",
-        "bedBack",
-        "wrench",
-        "driveReactor"
-      ],
-      "effects": [
-        "roomDim",
-        "reactorPulse"
-      ],
-      "sheets": [
-        "A04",
-        "E01",
-        "A01",
-        "A00",
-        "A02",
-        "A06",
-        "U05",
-        "U03"
-      ]
+      "items": ["bed", "bedFront", "bedBack", "wrench", "driveReactor"],
+      "effects": ["roomDim", "reactorPulse"],
+      "sheets": ["A04", "E01", "A01", "A00", "A02", "A06", "U05", "U03"]
     },
     {
       "id": "T05",
@@ -8046,39 +4562,10 @@
       "duration": "",
       "trigger": "",
       "description": "Hent malm og lever én gang. Bruk samme serie for å frakte barren tilbake.",
-      "steps": [
-        [
-          "twoHandLift"
-        ],
-        [
-          "haul"
-        ],
-        [
-          "^twoHandLift"
-        ],
-        [
-          "press"
-        ],
-        [
-          "operate"
-        ]
-      ],
-      "items": [
-        "ore",
-        "ingot",
-        "furnace",
-        "blackHoleStorageCoffin"
-      ],
-      "effects": [
-        "storageSwirl",
-        "furnaceGlow",
-        "carrySocket"
-      ],
-      "sheets": [
-        "A02",
-        "A06",
-        "U03"
-      ]
+      "steps": [["twoHandLift"], ["haul"], ["^twoHandLift"], ["press"], ["operate"]],
+      "items": ["ore", "ingot", "furnace", "blackHoleStorageCoffin"],
+      "effects": ["storageSwirl", "furnaceGlow", "carrySocket"],
+      "sheets": ["A02", "A06", "U03"]
     },
     {
       "id": "T06",
@@ -8089,34 +4576,10 @@
       "duration": "",
       "trigger": "",
       "description": "Bær og monter en plate. La modellen styre når den er ferdig.",
-      "steps": [
-        [
-          "twoHandLift"
-        ],
-        [
-          "haul"
-        ],
-        [
-          "^twoHandLift"
-        ],
-        [
-          "build"
-        ]
-      ],
-      "items": [
-        "panel",
-        "driver",
-        "workPlate"
-      ],
-      "effects": [
-        "carrySocket"
-      ],
-      "sheets": [
-        "A02",
-        "A06",
-        "U03",
-        "U04"
-      ]
+      "steps": [["twoHandLift"], ["haul"], ["^twoHandLift"], ["build"]],
+      "items": ["panel", "driver", "workPlate"],
+      "effects": ["carrySocket"],
+      "sheets": ["A02", "A06", "U03", "U04"]
     },
     {
       "id": "T07",
@@ -8128,54 +4591,18 @@
       "trigger": "",
       "description": "Frys spillrunden mens ovnen får hjelp. Gå tilbake til lagret runde.",
       "steps": [
-        [
-          "play",
-          "ringGame"
-        ],
-        [
-          "press"
-        ],
-        [
-          "^sitDown"
-        ],
-        [
-          "walk"
-        ],
-        [
-          "operate"
-        ],
-        [
-          "walk"
-        ],
-        [
-          "sitDown"
-        ],
-        [
-          "play",
-          "ringGame"
-        ]
+        ["play", "ringGame"],
+        ["press"],
+        ["^sitDown"],
+        ["walk"],
+        ["operate"],
+        ["walk"],
+        ["sitDown"],
+        ["play", "ringGame"]
       ],
-      "items": [
-        "shipComputer",
-        "furnace",
-        "gamePause",
-        "chairBack",
-        "chairFront"
-      ],
-      "effects": [
-        "pauseFrame",
-        "screenLight"
-      ],
-      "sheets": [
-        "A07",
-        "E03",
-        "A02",
-        "A01",
-        "A00",
-        "A06",
-        "U06",
-        "U05"
-      ]
+      "items": ["shipComputer", "furnace", "gamePause", "chairBack", "chairFront"],
+      "effects": ["pauseFrame", "screenLight"],
+      "sheets": ["A07", "E03", "A02", "A01", "A00", "A06", "U06", "U05"]
     },
     {
       "id": "T08",
@@ -8186,39 +4613,10 @@
       "duration": "",
       "trigger": "",
       "description": "Fest koppen, frigjør hendene og hent koppen igjen etter jobben.",
-      "steps": [
-        [
-          "sip"
-        ],
-        [
-          "tuckAway"
-        ],
-        [
-          "walk"
-        ],
-        [
-          "repair"
-        ],
-        [
-          "^tuckAway"
-        ],
-        [
-          "carryIdle"
-        ]
-      ],
-      "items": [
-        "fullMug",
-        "wrench"
-      ],
-      "effects": [
-        "carrySocket"
-      ],
-      "sheets": [
-        "A02",
-        "A00",
-        "A06",
-        "U03"
-      ]
+      "steps": [["sip"], ["tuckAway"], ["walk"], ["repair"], ["^tuckAway"], ["carryIdle"]],
+      "items": ["fullMug", "wrench"],
+      "effects": ["carrySocket"],
+      "sheets": ["A02", "A00", "A06", "U03"]
     },
     {
       "id": "T09",
@@ -8229,32 +4627,10 @@
       "duration": "",
       "trigger": "",
       "description": "Astronauten viker mens roboten passerer. Behold platen til levering.",
-      "steps": [
-        [
-          "botLift"
-        ],
-        [
-          "botRoll",
-          "stepAside"
-        ],
-        [
-          "^botLift"
-        ],
-        [
-          "botPark"
-        ]
-      ],
-      "items": [
-        "panel"
-      ],
-      "effects": [
-        "occlusion"
-      ],
-      "sheets": [
-        "B01",
-        "A01",
-        "U03"
-      ]
+      "steps": [["botLift"], ["botRoll", "stepAside"], ["^botLift"], ["botPark"]],
+      "items": ["panel"],
+      "effects": ["occlusion"],
+      "sheets": ["B01", "A01", "U03"]
     },
     {
       "id": "T10",
@@ -8266,49 +4642,19 @@
       "trigger": "",
       "description": "Fei tre tak når roboten kommer. Se etter den og fortsett dansen.",
       "steps": [
-        [
-          "broomSpin"
-        ],
-        [
-          "botRoll"
-        ],
-        [
-          "sweep"
-        ],
-        [
-          "sweep"
-        ],
-        [
-          "sweep"
-        ],
-        [
-          "peek"
-        ],
-        [
-          "^peek"
-        ],
-        [
-          "backGlide"
-        ],
-        [
-          "dance"
-        ]
+        ["broomSpin"],
+        ["botRoll"],
+        ["sweep"],
+        ["sweep"],
+        ["sweep"],
+        ["peek"],
+        ["^peek"],
+        ["backGlide"],
+        ["dance"]
       ],
-      "items": [
-        "broom",
-        "broomBack",
-        "speaker"
-      ],
-      "effects": [
-        "beat"
-      ],
-      "sheets": [
-        "A08",
-        "B01",
-        "A03",
-        "U04",
-        "U05"
-      ]
+      "items": ["broom", "broomBack", "speaker"],
+      "effects": ["beat"],
+      "sheets": ["A08", "B01", "A03", "U04", "U05"]
     },
     {
       "id": "T11",
@@ -8320,56 +4666,20 @@
       "trigger": "",
       "description": "Snu etter tre steg. Ved rekord skyves koppen inn fra kanten av bordet.",
       "steps": [
-        [
-          "slump"
-        ],
-        [
-          "^slump"
-        ],
-        [
-          "^sitDown"
-        ],
-        [
-          "walk"
-        ],
-        [
-          "lookBack"
-        ],
-        [
-          "walk"
-        ],
-        [
-          "sitDown"
-        ],
-        [
-          "play",
-          "ringGame"
-        ],
-        [
-          "cheer",
-          "gameWin"
-        ],
-        [
-          "slideItem"
-        ]
+        ["slump"],
+        ["^slump"],
+        ["^sitDown"],
+        ["walk"],
+        ["lookBack"],
+        ["walk"],
+        ["sitDown"],
+        ["play", "ringGame"],
+        ["cheer", "gameWin"],
+        ["slideItem"]
       ],
-      "items": [
-        "shipComputer",
-        "fullMug",
-        "gameRecord"
-      ],
-      "effects": [
-        "screenLight"
-      ],
-      "sheets": [
-        "A07",
-        "A01",
-        "A00",
-        "E03",
-        "A02",
-        "U03",
-        "U06"
-      ]
+      "items": ["shipComputer", "fullMug", "gameRecord"],
+      "effects": ["screenLight"],
+      "sheets": ["A07", "A01", "A00", "E03", "A02", "U03", "U06"]
     },
     {
       "id": "T12",
@@ -8381,49 +4691,17 @@
       "trigger": "",
       "description": "Boka tipper. Legg den fra deg og slukk siste lampe før søvn.",
       "steps": [
-        [
-          "readInBed"
-        ],
-        [
-          "pageTurn"
-        ],
-        [
-          "bookDrop"
-        ],
-        [
-          "putDown"
-        ],
-        [
-          "press"
-        ],
-        [
-          "pullCover",
-          "coverLift"
-        ],
-        [
-          "sleep",
-          "coverBreathe"
-        ]
+        ["readInBed"],
+        ["pageTurn"],
+        ["bookDrop"],
+        ["putDown"],
+        ["press"],
+        ["pullCover", "coverLift"],
+        ["sleep", "coverBreathe"]
       ],
-      "items": [
-        "bed",
-        "bookOpen",
-        "bookClosed",
-        "readingLamp",
-        "bedFront",
-        "bedBack"
-      ],
-      "effects": [
-        "readLight"
-      ],
-      "sheets": [
-        "A04",
-        "A10",
-        "A02",
-        "E01",
-        "U04",
-        "U05"
-      ]
+      "items": ["bed", "bookOpen", "bookClosed", "readingLamp", "bedFront", "bedBack"],
+      "effects": ["readLight"],
+      "sheets": ["A04", "A10", "A02", "E01", "U04", "U05"]
     },
     {
       "id": "T13",
@@ -8434,28 +4712,10 @@
       "duration": "",
       "trigger": "",
       "description": "Løft koppen og senk den igjen. Bruk vanlig vink ved tom hånd.",
-      "steps": [
-        [
-          "carryIdle"
-        ],
-        [
-          "raiseCup"
-        ],
-        [
-          "^raiseCup"
-        ]
-      ],
-      "items": [
-        "fullMug"
-      ],
-      "effects": [
-        "carrySocket"
-      ],
-      "sheets": [
-        "A02",
-        "A03",
-        "U03"
-      ]
+      "steps": [["carryIdle"], ["raiseCup"], ["^raiseCup"]],
+      "items": ["fullMug"],
+      "effects": ["carrySocket"],
+      "sheets": ["A02", "A03", "U03"]
     },
     {
       "id": "T14",
@@ -8466,23 +4726,10 @@
       "duration": "",
       "trigger": "",
       "description": "Svar med fri hånd. Ingen reaksjon under søvn. Ikke legg flere vink i kø.",
-      "steps": [
-        [
-          "idle"
-        ],
-        [
-          "wave"
-        ],
-        [
-          "idle"
-        ]
-      ],
+      "steps": [["idle"], ["wave"], ["idle"]],
       "items": [],
       "effects": [],
-      "sheets": [
-        "A01",
-        "A03"
-      ]
+      "sheets": ["A01", "A03"]
     },
     {
       "id": "T15",
@@ -8493,34 +4740,10 @@
       "duration": "",
       "trigger": "",
       "description": "Kikk opp ved konsollen og fortsett uten ekstra arbeidstid.",
-      "steps": [
-        [
-          "operate"
-        ],
-        [
-          "pauseLook"
-        ],
-        [
-          "^pauseLook"
-        ],
-        [
-          "operate"
-        ]
-      ],
-      "items": [
-        "shipComputer",
-        "deskBack",
-        "deskFront"
-      ],
-      "effects": [
-        "pcIdle",
-        "blink"
-      ],
-      "sheets": [
-        "A06",
-        "A03",
-        "U05"
-      ]
+      "steps": [["operate"], ["pauseLook"], ["^pauseLook"], ["operate"]],
+      "items": ["shipComputer", "deskBack", "deskFront"],
+      "effects": ["pcIdle", "blink"],
+      "sheets": ["A06", "A03", "U05"]
     },
     {
       "id": "T16",
@@ -8531,41 +4754,10 @@
       "duration": "",
       "trigger": "",
       "description": "Let med foten før morgenstellet. Hopp over scenen ved jobb.",
-      "steps": [
-        [
-          "wake"
-        ],
-        [
-          "^lieDown"
-        ],
-        [
-          "slipperSearch"
-        ],
-        [
-          "^sitDown"
-        ],
-        [
-          "yawn"
-        ]
-      ],
-      "items": [
-        "bed",
-        "bedBack",
-        "bedFront",
-        "slippers",
-        "spareSlipper"
-      ],
-      "effects": [
-        "readLight"
-      ],
-      "sheets": [
-        "A04",
-        "A01",
-        "A03",
-        "U05",
-        "U04",
-        "U06"
-      ]
+      "steps": [["wake"], ["^lieDown"], ["slipperSearch"], ["^sitDown"], ["yawn"]],
+      "items": ["bed", "bedBack", "bedFront", "slippers", "spareSlipper"],
+      "effects": ["readLight"],
+      "sheets": ["A04", "A01", "A03", "U05", "U04", "U06"]
     },
     {
       "id": "T17",
@@ -8576,40 +4768,10 @@
       "duration": "",
       "trigger": "",
       "description": "Varm suppe og tørk av skjermen før et gammelt opptak starter.",
-      "steps": [
-        [
-          "stir"
-        ],
-        [
-          "taste"
-        ],
-        [
-          "wipe"
-        ],
-        [
-          "watch",
-          "oldWave"
-        ]
-      ],
-      "items": [
-        "bowl",
-        "spoon",
-        "television",
-        "cloth",
-        "stove"
-      ],
-      "effects": [
-        "brewSteam",
-        "screenLight"
-      ],
-      "sheets": [
-        "A05",
-        "A02",
-        "A07",
-        "E03",
-        "U03",
-        "U05"
-      ]
+      "steps": [["stir"], ["taste"], ["wipe"], ["watch", "oldWave"]],
+      "items": ["bowl", "spoon", "television", "cloth", "stove"],
+      "effects": ["brewSteam", "screenLight"],
+      "sheets": ["A05", "A02", "A07", "E03", "U03", "U05"]
     },
     {
       "id": "T18",
@@ -8620,36 +4782,10 @@
       "duration": "",
       "trigger": "",
       "description": "Ved vasken går koppen fra hånd til benk med bunnen opp.",
-      "steps": [
-        [
-          "carryWalk"
-        ],
-        [
-          "putDown"
-        ],
-        [
-          "rinse",
-          "tapWater"
-        ],
-        [
-          "putDown"
-        ]
-      ],
-      "items": [
-        "emptyMug",
-        "mugUpsideDown",
-        "sink"
-      ],
-      "effects": [
-        "carrySocket"
-      ],
-      "sheets": [
-        "A02",
-        "A05",
-        "E02",
-        "U03",
-        "U05"
-      ]
+      "steps": [["carryWalk"], ["putDown"], ["rinse", "tapWater"], ["putDown"]],
+      "items": ["emptyMug", "mugUpsideDown", "sink"],
+      "effects": ["carrySocket"],
+      "sheets": ["A02", "A05", "E02", "U03", "U05"]
     },
     {
       "id": "T19",
@@ -8660,39 +4796,10 @@
       "duration": "",
       "trigger": "",
       "description": "Hold koppen inntil kroppen og gi plass til roboten i døra.",
-      "steps": [
-        [
-          "take"
-        ],
-        [
-          "carryWalk"
-        ],
-        [
-          "stepAside",
-          "botRoll"
-        ],
-        [
-          "carryIdle"
-        ],
-        [
-          "putDown"
-        ]
-      ],
-      "items": [
-        "fullMug",
-        "shipComputer",
-        "workPlate"
-      ],
-      "effects": [
-        "carrySocket"
-      ],
-      "sheets": [
-        "A02",
-        "A01",
-        "B01",
-        "U03",
-        "U04"
-      ]
+      "steps": [["take"], ["carryWalk"], ["stepAside", "botRoll"], ["carryIdle"], ["putDown"]],
+      "items": ["fullMug", "shipComputer", "workPlate"],
+      "effects": ["carrySocket"],
+      "sheets": ["A02", "A01", "B01", "U03", "U04"]
     },
     {
       "id": "T20",
@@ -8704,50 +4811,18 @@
       "trigger": "",
       "description": "La filmen stå på pause mens astronauten går til reparasjon.",
       "steps": [
-        [
-          "sitDown"
-        ],
-        [
-          "press"
-        ],
-        [
-          "watch",
-          "movie"
-        ],
-        [
-          "doze"
-        ],
-        [
-          "wakeSeated",
-          "credits"
-        ],
-        [
-          "^sitDown"
-        ],
-        [
-          "walk"
-        ],
-        [
-          "repair"
-        ]
+        ["sitDown"],
+        ["press"],
+        ["watch", "movie"],
+        ["doze"],
+        ["wakeSeated", "credits"],
+        ["^sitDown"],
+        ["walk"],
+        ["repair"]
       ],
-      "items": [
-        "shipComputer",
-        "wrench"
-      ],
-      "effects": [
-        "screenLight",
-        "pauseFrame"
-      ],
-      "sheets": [
-        "A01",
-        "A02",
-        "A07",
-        "E03",
-        "A00",
-        "A06",
-        "U03"
-      ]
+      "items": ["shipComputer", "wrench"],
+      "effects": ["screenLight", "pauseFrame"],
+      "sheets": ["A01", "A02", "A07", "E03", "A00", "A06", "U03"]
     },
     {
       "id": "F01",
@@ -8758,34 +4833,10 @@
       "duration": "",
       "trigger": "",
       "description": "Han strikker med koppen på kneet, mister en maske og løfter genseren opp til nesa.",
-      "steps": [
-        [
-          "sitDown"
-        ],
-        [
-          "signatureKnitStar"
-        ],
-        [
-          "putDown"
-        ],
-        [
-          "showItem"
-        ]
-      ],
-      "items": [
-        "blackMug",
-        "needles",
-        "knitting",
-        "yarn"
-      ],
+      "steps": [["sitDown"], ["signatureKnitStar"], ["putDown"], ["showItem"]],
+      "items": ["blackMug", "needles", "knitting", "yarn"],
       "effects": [],
-      "sheets": [
-        "A01",
-        "A11",
-        "A02",
-        "U03",
-        "U07"
-      ]
+      "sheets": ["A01", "A11", "A02", "U03", "U07"]
     },
     {
       "id": "F02",
@@ -8796,32 +4847,10 @@
       "duration": "",
       "trigger": "",
       "description": "Han måler på øyemål og nikker, men sjekker med skyvelæret når roboten snur seg.",
-      "steps": [
-        [
-          "signatureGaugePart"
-        ],
-        [
-          "nod"
-        ],
-        [
-          "botTurn"
-        ],
-        [
-          "take"
-        ]
-      ],
-      "items": [
-        "tuningPart",
-        "caliper"
-      ],
+      "steps": [["signatureGaugePart"], ["nod"], ["botTurn"], ["take"]],
+      "items": ["tuningPart", "caliper"],
       "effects": [],
-      "sheets": [
-        "A11",
-        "A03",
-        "B01",
-        "A02",
-        "U07"
-      ]
+      "sheets": ["A11", "A03", "B01", "A02", "U07"]
     },
     {
       "id": "F03",
@@ -8832,29 +4861,10 @@
       "duration": "",
       "trigger": "",
       "description": "Hun samler dronene i en bue ved ruta og vinker den minste fram så den også får se.",
-      "steps": [
-        [
-          "droneHover"
-        ],
-        [
-          "signatureGuideDrone",
-          "droneMove"
-        ],
-        [
-          "droneHover"
-        ]
-      ],
-      "items": [
-        "frontWindow"
-      ],
-      "effects": [
-        "droneArc"
-      ],
-      "sheets": [
-        "B02",
-        "A11",
-        "U05"
-      ]
+      "steps": [["droneHover"], ["signatureGuideDrone", "droneMove"], ["droneHover"]],
+      "items": ["frontWindow"],
+      "effects": ["droneArc"],
+      "sheets": ["B02", "A11", "U05"]
     },
     {
       "id": "F04",
@@ -8865,25 +4875,10 @@
       "duration": "",
       "trigger": "",
       "description": "Han øver på stemmer med koppen i hendene og trekker lua ned når skurken får ordet.",
-      "steps": [
-        [
-          "carryIdle"
-        ],
-        [
-          "signaturePullCap"
-        ]
-      ],
-      "items": [
-        "whiteMug",
-        "looseCap"
-      ],
+      "steps": [["carryIdle"], ["signaturePullCap"]],
+      "items": ["whiteMug", "looseCap"],
       "effects": [],
-      "sheets": [
-        "A02",
-        "A11",
-        "U03",
-        "U07"
-      ]
+      "sheets": ["A02", "A11", "U03", "U07"]
     },
     {
       "id": "F05",
@@ -8894,36 +4889,10 @@
       "duration": "",
       "trigger": "",
       "description": "Han rydder plass til kameraet, legger rotet tilbake og tar bildet.",
-      "steps": [
-        [
-          "wipe"
-        ],
-        [
-          "putDown"
-        ],
-        [
-          "signatureStagePhoto"
-        ],
-        [
-          "press"
-        ]
-      ],
-      "items": [
-        "camera",
-        "workbench",
-        "screwPile",
-        "cloth"
-      ],
-      "effects": [
-        "flash"
-      ],
-      "sheets": [
-        "A02",
-        "A11",
-        "U03",
-        "U05",
-        "U07"
-      ]
+      "steps": [["wipe"], ["putDown"], ["signatureStagePhoto"], ["press"]],
+      "items": ["camera", "workbench", "screwPile", "cloth"],
+      "effects": ["flash"],
+      "sheets": ["A02", "A11", "U03", "U05", "U07"]
     },
     {
       "id": "F06",
@@ -8934,32 +4903,10 @@
       "duration": "",
       "trigger": "",
       "description": "Han lytter til motoren gjennom skiftenøkkelen og finner samme tone på munnspillet.",
-      "steps": [
-        [
-          "take"
-        ],
-        [
-          "listen"
-        ],
-        [
-          "signaturePlayHarmonica"
-        ]
-      ],
-      "items": [
-        "wrench",
-        "driveReactor",
-        "harmonica"
-      ],
-      "effects": [
-        "reactorPulse"
-      ],
-      "sheets": [
-        "A02",
-        "A06",
-        "A11",
-        "U03",
-        "U07"
-      ]
+      "steps": [["take"], ["listen"], ["signaturePlayHarmonica"]],
+      "items": ["wrench", "driveReactor", "harmonica"],
+      "effects": ["reactorPulse"],
+      "sheets": ["A02", "A06", "A11", "U03", "U07"]
     },
     {
       "id": "F07",
@@ -8970,37 +4917,10 @@
       "duration": "",
       "trigger": "",
       "description": "Han spiller noen takter, bøyer seg over gitaren og flytter planten inn i lyset.",
-      "steps": [
-        [
-          "sitDown"
-        ],
-        [
-          "signatureStrumGuitar",
-          "stringPluck"
-        ],
-        [
-          "bendDown"
-        ],
-        [
-          "slideItem"
-        ]
-      ],
-      "items": [
-        "guitar",
-        "pot",
-        "readingLamp"
-      ],
-      "effects": [
-        "readLight"
-      ],
-      "sheets": [
-        "A01",
-        "A11",
-        "E04",
-        "A02",
-        "U04",
-        "U05"
-      ]
+      "steps": [["sitDown"], ["signatureStrumGuitar", "stringPluck"], ["bendDown"], ["slideItem"]],
+      "items": ["guitar", "pot", "readingLamp"],
+      "effects": ["readLight"],
+      "sheets": ["A01", "A11", "E04", "A02", "U04", "U05"]
     },
     {
       "id": "F08",
@@ -9012,46 +4932,16 @@
       "trigger": "",
       "description": "Hun lener seg med i svingene og legger en bok på pausetasten før hun henter kaffe.",
       "steps": [
-        [
-          "play",
-          "ringGame"
-        ],
-        [
-          "bankLeft"
-        ],
-        [
-          "signaturePinPause"
-        ],
-        [
-          "^sitDown"
-        ],
-        [
-          "walk"
-        ],
-        [
-          "take"
-        ]
+        ["play", "ringGame"],
+        ["bankLeft"],
+        ["signaturePinPause"],
+        ["^sitDown"],
+        ["walk"],
+        ["take"]
       ],
-      "items": [
-        "bookClosed",
-        "shipComputer",
-        "gamePause",
-        "fullMug"
-      ],
-      "effects": [
-        "pauseFrame"
-      ],
-      "sheets": [
-        "A07",
-        "E03",
-        "A11",
-        "A01",
-        "A00",
-        "A02",
-        "U04",
-        "U06",
-        "U03"
-      ]
+      "items": ["bookClosed", "shipComputer", "gamePause", "fullMug"],
+      "effects": ["pauseFrame"],
+      "sheets": ["A07", "E03", "A11", "A01", "A00", "A02", "U04", "U06", "U03"]
     },
     {
       "id": "F09",
@@ -9062,35 +4952,10 @@
       "duration": "",
       "trigger": "",
       "description": "Han tar brevet fra brystlomma, glatter ut bretten i lyset og nøler ved limkanten.",
-      "steps": [
-        [
-          "take"
-        ],
-        [
-          "showItem"
-        ],
-        [
-          "wipe"
-        ],
-        [
-          "signatureTraceSeal"
-        ]
-      ],
-      "items": [
-        "foldedLetter",
-        "letterSeal",
-        "readingLamp"
-      ],
-      "effects": [
-        "readLight"
-      ],
-      "sheets": [
-        "A02",
-        "A11",
-        "U03",
-        "U07",
-        "U05"
-      ]
+      "steps": [["take"], ["showItem"], ["wipe"], ["signatureTraceSeal"]],
+      "items": ["foldedLetter", "letterSeal", "readingLamp"],
+      "effects": ["readLight"],
+      "sheets": ["A02", "A11", "U03", "U07", "U05"]
     },
     {
       "id": "F10",
@@ -9102,46 +4967,17 @@
       "trigger": "",
       "description": "Han tilsetter mer chili, smaker og blir stående med hodet inne i kjøleskapet.",
       "steps": [
-        [
-          "taste"
-        ],
-        [
-          "lookBack"
-        ],
-        [
-          "pinch"
-        ],
-        [
-          "taste"
-        ],
-        [
-          "fridgeOpen"
-        ],
-        [
-          "signatureCoolOff"
-        ],
-        [
-          "^fridgeOpen"
-        ]
+        ["taste"],
+        ["lookBack"],
+        ["pinch"],
+        ["taste"],
+        ["fridgeOpen"],
+        ["signatureCoolOff"],
+        ["^fridgeOpen"]
       ],
-      "items": [
-        "spoon",
-        "hotPepper",
-        "soup",
-        "fridge"
-      ],
-      "effects": [
-        "fridgeLight"
-      ],
-      "sheets": [
-        "A05",
-        "A01",
-        "E02",
-        "A11",
-        "U03",
-        "U07",
-        "U05"
-      ]
+      "items": ["spoon", "hotPepper", "soup", "fridge"],
+      "effects": ["fridgeLight"],
+      "sheets": ["A05", "A01", "E02", "A11", "U03", "U07", "U05"]
     },
     {
       "id": "F11",
@@ -9153,44 +4989,15 @@
       "trigger": "",
       "description": "Han dupper av, våkner før boka treffer nesa, retter ett ord og sovner igjen.",
       "steps": [
-        [
-          "readInBed"
-        ],
-        [
-          "bookDrop"
-        ],
-        [
-          "startle"
-        ],
-        [
-          "signatureCorrectWord"
-        ],
-        [
-          "sleep",
-          "coverBreathe"
-        ]
+        ["readInBed"],
+        ["bookDrop"],
+        ["startle"],
+        ["signatureCorrectWord"],
+        ["sleep", "coverBreathe"]
       ],
-      "items": [
-        "bed",
-        "bookOpen",
-        "pencil",
-        "readingLamp",
-        "bedFront",
-        "bedBack"
-      ],
-      "effects": [
-        "readLight"
-      ],
-      "sheets": [
-        "A04",
-        "A10",
-        "A03",
-        "A11",
-        "E01",
-        "U04",
-        "U03",
-        "U05"
-      ]
+      "items": ["bed", "bookOpen", "pencil", "readingLamp", "bedFront", "bedBack"],
+      "effects": ["readLight"],
+      "sheets": ["A04", "A10", "A03", "A11", "E01", "U04", "U03", "U05"]
     },
     {
       "id": "F12",
@@ -9202,43 +5009,17 @@
       "trigger": "",
       "description": "Hun danser med kosten, feier tre tak når roboten kommer og byr den opp.",
       "steps": [
-        [
-          "broomSpin"
-        ],
-        [
-          "botRoll"
-        ],
-        [
-          "sweep"
-        ],
-        [
-          "sweep"
-        ],
-        [
-          "sweep"
-        ],
-        [
-          "signatureInviteDance"
-        ],
-        [
-          "botBob"
-        ]
+        ["broomSpin"],
+        ["botRoll"],
+        ["sweep"],
+        ["sweep"],
+        ["sweep"],
+        ["signatureInviteDance"],
+        ["botBob"]
       ],
-      "items": [
-        "broom",
-        "broomBack",
-        "speaker"
-      ],
-      "effects": [
-        "beat"
-      ],
-      "sheets": [
-        "A08",
-        "B01",
-        "A11",
-        "U04",
-        "U05"
-      ]
+      "items": ["broom", "broomBack", "speaker"],
+      "effects": ["beat"],
+      "sheets": ["A08", "B01", "A11", "U04", "U05"]
     },
     {
       "id": "F13",
@@ -9249,40 +5030,10 @@
       "duration": "",
       "trigger": "",
       "description": "Hun legger steinene på rekke, tegner rundt dem, slukker lyset og bråsnur i døra.",
-      "steps": [
-        [
-          "putDown"
-        ],
-        [
-          "signatureTraceStones"
-        ],
-        [
-          "press"
-        ],
-        [
-          "walk"
-        ],
-        [
-          "lookBack"
-        ]
-      ],
-      "items": [
-        "threeStones",
-        "chalk",
-        "stoneMarks",
-        "lightSwitch"
-      ],
-      "effects": [
-        "roomDim"
-      ],
-      "sheets": [
-        "A02",
-        "A11",
-        "A00",
-        "A01",
-        "U07",
-        "U05"
-      ]
+      "steps": [["putDown"], ["signatureTraceStones"], ["press"], ["walk"], ["lookBack"]],
+      "items": ["threeStones", "chalk", "stoneMarks", "lightSwitch"],
+      "effects": ["roomDim"],
+      "sheets": ["A02", "A11", "A00", "A01", "U07", "U05"]
     },
     {
       "id": "F14",
@@ -9293,32 +5044,10 @@
       "duration": "",
       "trigger": "",
       "description": "Hun vrir boka mot ruta til kartet stemmer og skyver den ytterste stjerna litt nærmere.",
-      "steps": [
-        [
-          "showItem"
-        ],
-        [
-          "holdChart"
-        ],
-        [
-          "signatureMoveStar"
-        ]
-      ],
-      "items": [
-        "starBook",
-        "starToken",
-        "frontWindow",
-        "tablet"
-      ],
+      "steps": [["showItem"], ["holdChart"], ["signatureMoveStar"]],
+      "items": ["starBook", "starToken", "frontWindow", "tablet"],
       "effects": [],
-      "sheets": [
-        "A02",
-        "A06",
-        "A11",
-        "U07",
-        "U05",
-        "U03"
-      ]
+      "sheets": ["A02", "A06", "A11", "U07", "U05", "U03"]
     }
   ],
   "characters": [
@@ -9665,471 +5394,223 @@
     {
       "id": "crew01",
       "file": "assets/crew01.png",
-      "size": [
-        24,
-        32
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "size": [24, 32],
+      "anchor": [12, 32],
       "type": "crew"
     },
     {
       "id": "crew02",
       "file": "assets/crew02.png",
-      "size": [
-        24,
-        32
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "size": [24, 32],
+      "anchor": [12, 32],
       "type": "crew"
     },
     {
       "id": "crew03",
       "file": "assets/crew03.png",
-      "size": [
-        24,
-        32
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "size": [24, 32],
+      "anchor": [12, 32],
       "type": "crew"
     },
     {
       "id": "crew04",
       "file": "assets/crew04.png",
-      "size": [
-        24,
-        32
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "size": [24, 32],
+      "anchor": [12, 32],
       "type": "crew"
     },
     {
       "id": "crew05",
       "file": "assets/crew05.png",
-      "size": [
-        24,
-        32
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "size": [24, 32],
+      "anchor": [12, 32],
       "type": "crew"
     },
     {
       "id": "crew06",
       "file": "assets/crew06.png",
-      "size": [
-        24,
-        32
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "size": [24, 32],
+      "anchor": [12, 32],
       "type": "crew"
     },
     {
       "id": "crew07",
       "file": "assets/crew07.png",
-      "size": [
-        24,
-        32
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "size": [24, 32],
+      "anchor": [12, 32],
       "type": "crew"
     },
     {
       "id": "crew08",
       "file": "assets/crew08.png",
-      "size": [
-        24,
-        32
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "size": [24, 32],
+      "anchor": [12, 32],
       "type": "crew"
     },
     {
       "id": "crew09",
       "file": "assets/crew09.png",
-      "size": [
-        24,
-        32
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "size": [24, 32],
+      "anchor": [12, 32],
       "type": "crew"
     },
     {
       "id": "crew10",
       "file": "assets/crew10.png",
-      "size": [
-        24,
-        32
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "size": [24, 32],
+      "anchor": [12, 32],
       "type": "crew"
     },
     {
       "id": "crew11",
       "file": "assets/crew11.png",
-      "size": [
-        24,
-        32
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "size": [24, 32],
+      "anchor": [12, 32],
       "type": "crew"
     },
     {
       "id": "crew12",
       "file": "assets/crew12.png",
-      "size": [
-        24,
-        32
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "size": [24, 32],
+      "anchor": [12, 32],
       "type": "crew"
     },
     {
       "id": "crew13",
       "file": "assets/crew13.png",
-      "size": [
-        24,
-        32
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "size": [24, 32],
+      "anchor": [12, 32],
       "type": "crew"
     },
     {
       "id": "crew14",
       "file": "assets/crew14.png",
-      "size": [
-        24,
-        32
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "size": [24, 32],
+      "anchor": [12, 32],
       "type": "crew"
     },
     {
       "id": "bed",
       "file": "assets/bed.png",
-      "size": [
-        28,
-        38
-      ],
-      "anchor": [
-        14,
-        38
-      ],
+      "size": [28, 38],
+      "anchor": [14, 38],
       "type": "fixture",
-      "tiles": [
-        2,
-        2
-      ],
-      "light": [
-        8,
-        8
-      ],
+      "tiles": [2, 2],
+      "light": [8, 8],
       "radius": 79,
-      "relativeRgb": [
-        2.9,
-        1.5,
-        0.43
-      ]
+      "relativeRgb": [2.9, 1.5, 0.43]
     },
     {
       "id": "coffeeMachine",
       "file": "assets/coffeeMachine.png",
-      "size": [
-        30,
-        32
-      ],
-      "anchor": [
-        15,
-        32
-      ],
+      "size": [30, 32],
+      "anchor": [15, 32],
       "type": "fixture",
-      "tiles": [
-        2,
-        2
-      ],
-      "light": [
-        24,
-        7
-      ],
+      "tiles": [2, 2],
+      "light": [24, 7],
       "radius": 35,
-      "relativeRgb": [
-        0.42,
-        0.91,
-        0.8
-      ]
+      "relativeRgb": [0.42, 0.91, 0.8]
     },
     {
       "id": "furnace",
       "file": "assets/furnace.png",
-      "size": [
-        46,
-        48
-      ],
-      "anchor": [
-        23,
-        48
-      ],
+      "size": [46, 48],
+      "anchor": [23, 48],
       "type": "fixture",
-      "tiles": [
-        3,
-        3
-      ],
-      "light": [
-        23,
-        21
-      ],
+      "tiles": [3, 3],
+      "light": [23, 21],
       "radius": 122,
-      "relativeRgb": [
-        3.35,
-        1.35,
-        0.19
-      ]
+      "relativeRgb": [3.35, 1.35, 0.19]
     },
     {
       "id": "shipComputer",
       "file": "assets/shipComputer.png",
-      "size": [
-        28,
-        34
-      ],
-      "anchor": [
-        14,
-        34
-      ],
+      "size": [28, 34],
+      "anchor": [14, 34],
       "type": "fixture",
-      "tiles": [
-        2,
-        2
-      ],
-      "light": [
-        13,
-        9
-      ],
+      "tiles": [2, 2],
+      "light": [13, 9],
       "radius": 68,
-      "relativeRgb": [
-        0.25,
-        1.75,
-        1.42
-      ]
+      "relativeRgb": [0.25, 1.75, 1.42]
     },
     {
       "id": "driveReactor",
       "file": "assets/driveReactor.png",
-      "size": [
-        46,
-        48
-      ],
-      "anchor": [
-        23,
-        48
-      ],
+      "size": [46, 48],
+      "anchor": [23, 48],
       "type": "fixture",
-      "tiles": [
-        3,
-        3
-      ],
-      "light": [
-        23,
-        20
-      ],
+      "tiles": [3, 3],
+      "light": [23, 20],
       "radius": 118,
-      "relativeRgb": [
-        0.33,
-        2.26,
-        1.96
-      ]
+      "relativeRgb": [0.33, 2.26, 1.96]
     },
     {
       "id": "blackHoleStorageCoffin",
       "file": "assets/blackHoleStorageCoffin.png",
-      "size": [
-        72,
-        46
-      ],
-      "anchor": [
-        36,
-        46
-      ],
+      "size": [72, 46],
+      "anchor": [36, 46],
       "type": "fixture",
-      "tiles": [
-        5,
-        3
-      ],
-      "light": [
-        36,
-        15
-      ],
+      "tiles": [5, 3],
+      "light": [36, 15],
       "radius": 82,
-      "relativeRgb": [
-        1.22,
-        0.35,
-        2.05
-      ]
+      "relativeRgb": [1.22, 0.35, 2.05]
     },
     {
       "id": "pilotSeat",
       "file": "assets/pilotSeat.png",
-      "size": [
-        30,
-        38
-      ],
-      "anchor": [
-        15,
-        38
-      ],
+      "size": [30, 38],
+      "anchor": [15, 38],
       "type": "fixture",
-      "tiles": [
-        3,
-        3
-      ],
-      "light": [
-        5,
-        20
-      ],
+      "tiles": [3, 3],
+      "light": [5, 20],
       "radius": 42,
-      "relativeRgb": [
-        0.2,
-        1,
-        0.78
-      ]
+      "relativeRgb": [0.2, 1, 0.78]
     },
     {
       "id": "toilet",
       "file": "assets/toilet.png",
-      "size": [
-        20,
-        32
-      ],
-      "anchor": [
-        10,
-        32
-      ],
+      "size": [20, 32],
+      "anchor": [10, 32],
       "type": "fixture",
-      "tiles": [
-        2,
-        2
-      ],
-      "light": [
-        16,
-        6
-      ],
+      "tiles": [2, 2],
+      "light": [16, 6],
       "radius": 36,
-      "relativeRgb": [
-        0.15,
-        0.65,
-        0.52
-      ]
+      "relativeRgb": [0.15, 0.65, 0.52]
     },
     {
       "id": "doorHorizontalClosed",
       "file": "assets/doorHorizontalClosed.png",
-      "size": [
-        48,
-        16
-      ],
-      "anchor": [
-        24,
-        16
-      ],
+      "size": [48, 16],
+      "anchor": [24, 16],
       "type": "door",
-      "tiles": [
-        3,
-        1
-      ],
+      "tiles": [3, 1],
       "passable": false
     },
     {
       "id": "doorHorizontalOpen",
       "file": "assets/doorHorizontalOpen.png",
-      "size": [
-        48,
-        16
-      ],
-      "anchor": [
-        24,
-        16
-      ],
+      "size": [48, 16],
+      "anchor": [24, 16],
       "type": "door",
-      "tiles": [
-        3,
-        1
-      ],
+      "tiles": [3, 1],
       "passable": true
     },
     {
       "id": "doorVerticalClosed",
       "file": "assets/doorVerticalClosed.png",
-      "size": [
-        16,
-        48
-      ],
-      "anchor": [
-        8,
-        48
-      ],
+      "size": [16, 48],
+      "anchor": [8, 48],
       "type": "door",
-      "tiles": [
-        1,
-        3
-      ],
+      "tiles": [1, 3],
       "passable": false
     },
     {
       "id": "doorVerticalOpen",
       "file": "assets/doorVerticalOpen.png",
-      "size": [
-        16,
-        48
-      ],
-      "anchor": [
-        8,
-        48
-      ],
+      "size": [16, 48],
+      "anchor": [8, 48],
       "type": "door",
-      "tiles": [
-        1,
-        3
-      ],
+      "tiles": [1, 3],
       "passable": true
     }
   ]

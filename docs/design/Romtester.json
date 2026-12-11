@@ -22,65 +22,151 @@
       "y": 3,
       "width": 3,
       "height": 3,
-      "access": [{"x": 4, "y": 2}, {"x": 6, "y": 4}, {"x": 4, "y": 6}, {"x": 2, "y": 4}]
+      "access": [
+        { "x": 4, "y": 2 },
+        { "x": 6, "y": 4 },
+        { "x": 4, "y": 6 },
+        { "x": 2, "y": 4 }
+      ]
     },
-    {"id": "northWest", "bit": 2, "x": 0, "y": 0, "width": 2, "height": 2, "access": [{"x": 2, "y": 0}, {"x": 2, "y": 1}]},
-    {"id": "northEast", "bit": 4, "x": 7, "y": 0, "width": 2, "height": 2, "access": [{"x": 7, "y": 2}, {"x": 8, "y": 2}]},
-    {"id": "southEast", "bit": 8, "x": 7, "y": 7, "width": 2, "height": 2, "access": [{"x": 6, "y": 7}, {"x": 6, "y": 8}]},
-    {"id": "southWest", "bit": 16, "x": 0, "y": 7, "width": 2, "height": 2, "access": [{"x": 0, "y": 6}, {"x": 1, "y": 6}]}
+    {
+      "id": "northWest",
+      "bit": 2,
+      "x": 0,
+      "y": 0,
+      "width": 2,
+      "height": 2,
+      "access": [
+        { "x": 2, "y": 0 },
+        { "x": 2, "y": 1 }
+      ]
+    },
+    {
+      "id": "northEast",
+      "bit": 4,
+      "x": 7,
+      "y": 0,
+      "width": 2,
+      "height": 2,
+      "access": [
+        { "x": 7, "y": 2 },
+        { "x": 8, "y": 2 }
+      ]
+    },
+    {
+      "id": "southEast",
+      "bit": 8,
+      "x": 7,
+      "y": 7,
+      "width": 2,
+      "height": 2,
+      "access": [
+        { "x": 6, "y": 7 },
+        { "x": 6, "y": 8 }
+      ]
+    },
+    {
+      "id": "southWest",
+      "bit": 16,
+      "x": 0,
+      "y": 7,
+      "width": 2,
+      "height": 2,
+      "access": [
+        { "x": 0, "y": 6 },
+        { "x": 1, "y": 6 }
+      ]
+    }
   ],
   "doors": [
-    {"id": "north", "bit": 1, "x": 3, "y": -1, "width": 3, "height": 1},
-    {"id": "east", "bit": 2, "x": 9, "y": 3, "width": 1, "height": 3},
-    {"id": "south", "bit": 4, "x": 3, "y": 9, "width": 3, "height": 1},
-    {"id": "west", "bit": 8, "x": -1, "y": 3, "width": 1, "height": 3}
+    { "id": "north", "bit": 1, "x": 3, "y": -1, "width": 3, "height": 1 },
+    { "id": "east", "bit": 2, "x": 9, "y": 3, "width": 1, "height": 3 },
+    { "id": "south", "bit": 4, "x": 3, "y": 9, "width": 3, "height": 1 },
+    { "id": "west", "bit": 8, "x": -1, "y": 3, "width": 1, "height": 3 }
   ],
   "roomProps": [
-    {"room": "engine", "zone": "center", "object": "driveReactor"},
-    {"room": "smelter", "zone": "center", "object": "furnace"},
-    {"room": "storageCoffin", "zone": "center", "object": "blackHoleStorageCoffin"},
-    {"room": "computer", "zone": "center", "object": "shipComputer"},
-    {"room": "cockpit", "zone": "center", "object": "pilotSeat"},
-    {"room": "cabin", "zone": "northWest", "object": "bed"},
-    {"room": "cabin", "zone": "northEast", "object": "toilet"},
-    {"room": "galley", "zone": "southWest", "object": "coffeeMachine"}
+    { "room": "engine", "zone": "center", "object": "driveReactor" },
+    { "room": "smelter", "zone": "center", "object": "furnace" },
+    { "room": "storageCoffin", "zone": "center", "object": "blackHoleStorageCoffin" },
+    { "room": "computer", "zone": "center", "object": "shipComputer" },
+    { "room": "cockpit", "zone": "center", "object": "pilotSeat" },
+    { "room": "cabin", "zone": "northWest", "object": "bed" },
+    { "room": "cabin", "zone": "northEast", "object": "toilet" },
+    { "room": "galley", "zone": "southWest", "object": "coffeeMachine" }
   ],
   "coverage": {
-    "zoneMasks": {"first": 0, "last": 31},
-    "neighborMasks": {"first": 0, "last": 15},
+    "zoneMasks": { "first": 0, "last": 31 },
+    "neighborMasks": { "first": 0, "last": 15 },
     "mirrorAcrossVerticalAxis": [false, true],
     "clockwiseDegrees": [0, 90, 180, 270],
     "order": "Speil først, roter deretter om senteret (4, 4). Transformer bruksruter og dører sammen med sonene.",
     "placementRequiresNeighbor": true,
     "shipZoneMask": 31,
     "shipRule": "Begge skip bruker alle fem soner fullt opptatt i samtlige rom. Ledige plasser i plantegningen fylles med testhindringer.",
-    "expected": {"interiorCases": 4096, "connectedPlacementCases": 3840, "noNeighborCases": 256, "walkableTilesFullyOccupied": 56}
+    "expected": {
+      "interiorCases": 4096,
+      "connectedPlacementCases": 3840,
+      "noNeighborCases": 256,
+      "walkableTilesFullyOccupied": 56
+    }
   },
   "ships": [
     {
       "id": "starter7",
       "name": "Sju rom med eget smelteverk",
       "rows": [
-        {"offsetX": 2, "rooms": ["cabin"]},
-        {"offsetX": 0, "rooms": ["engine", "smelter", "storageCoffin", "computer", "cockpit"]},
-        {"offsetX": 2, "rooms": ["galley"]}
+        { "offsetX": 2, "rooms": ["cabin"] },
+        { "offsetX": 0, "rooms": ["engine", "smelter", "storageCoffin", "computer", "cockpit"] },
+        { "offsetX": 2, "rooms": ["galley"] }
       ],
-      "expected": {"roomCount": 7, "sharedDoorCount": 6, "reachableTiles": 410}
+      "expected": { "roomCount": 7, "sharedDoorCount": 6, "reachableTiles": 410 }
     },
     {
       "id": "large33",
       "name": "Storskip med sentralt materiallager",
       "rows": [
-        {"offsetX": 2, "rooms": ["battery", "cabin", "galley", "laboratory", "museum"]},
-        {"offsetX": 1, "rooms": ["cooling", "smelter", "refinery", "robotics", "computer", "laboratory", "scanner"]},
+        { "offsetX": 2, "rooms": ["battery", "cabin", "galley", "laboratory", "museum"] },
+        {
+          "offsetX": 1,
+          "rooms": [
+            "cooling",
+            "smelter",
+            "refinery",
+            "robotics",
+            "computer",
+            "laboratory",
+            "scanner"
+          ]
+        },
         {
           "offsetX": 0,
-          "rooms": ["engine", "battery", "processor", "logistics", "storageCoffin", "computer", "logistics", "navigation", "cockpit"]
+          "rooms": [
+            "engine",
+            "battery",
+            "processor",
+            "logistics",
+            "storageCoffin",
+            "computer",
+            "logistics",
+            "navigation",
+            "cockpit"
+          ]
         },
-        {"offsetX": 1, "rooms": ["cooling", "recycler", "fabricator", "maintenance", "charging", "droneBay", "scanner"]},
-        {"offsetX": 2, "rooms": ["battery", "gasTank", "refinery", "laboratory", "museum"]}
+        {
+          "offsetX": 1,
+          "rooms": [
+            "cooling",
+            "recycler",
+            "fabricator",
+            "maintenance",
+            "charging",
+            "droneBay",
+            "scanner"
+          ]
+        },
+        { "offsetX": 2, "rooms": ["battery", "gasTank", "refinery", "laboratory", "museum"] }
       ],
-      "expected": {"roomCount": 33, "sharedDoorCount": 52, "reachableTiles": 2004}
+      "expected": { "roomCount": 33, "sharedDoorCount": 52, "reachableTiles": 2004 }
     }
   ],
   "negativeCases": [
@@ -89,18 +175,36 @@
       "name": "Stengt dør isolerer lugaren",
       "shipId": "starter7",
       "room": "cabin",
-      "blocked": [{"x": 3, "y": 9}, {"x": 4, "y": 9}, {"x": 5, "y": 9}],
+      "blocked": [
+        { "x": 3, "y": 9 },
+        { "x": 4, "y": 9 },
+        { "x": 5, "y": 9 }
+      ],
       "target": "bed",
-      "expected": {"valid": false, "doorBlocked": true, "targetReachable": false, "reachableTiles": 351}
+      "expected": {
+        "valid": false,
+        "doorBlocked": true,
+        "targetReachable": false,
+        "reachableTiles": 351
+      }
     },
     {
       "id": "inaccessibleBed",
       "name": "Døren er åpen, men hele sengens bruksside er avskåret",
       "shipId": "starter7",
       "room": "cabin",
-      "blocked": [{"x": 3, "y": 0}, {"x": 3, "y": 1}, {"x": 2, "y": 2}],
+      "blocked": [
+        { "x": 3, "y": 0 },
+        { "x": 3, "y": 1 },
+        { "x": 2, "y": 2 }
+      ],
       "target": "bed",
-      "expected": {"valid": false, "doorBlocked": false, "targetReachable": false, "reachableTiles": 405}
+      "expected": {
+        "valid": false,
+        "doorBlocked": false,
+        "targetReachable": false,
+        "reachableTiles": 405
+      }
     }
   ],
   "verification": {
@@ -128,12 +232,12 @@
         "width": 7,
         "height": 9,
         "occupied": [
-          {"x": 0, "y": 0, "width": 2, "height": 3},
-          {"x": 0, "y": 6, "width": 2, "height": 3},
-          {"x": 5, "y": 0, "width": 2, "height": 3},
-          {"x": 5, "y": 6, "width": 2, "height": 3}
+          { "x": 0, "y": 0, "width": 2, "height": 3 },
+          { "x": 0, "y": 6, "width": 2, "height": 3 },
+          { "x": 5, "y": 0, "width": 2, "height": 3 },
+          { "x": 5, "y": 6, "width": 2, "height": 3 }
         ],
-        "expected": {"walkableInterior": 39, "includingFourDoors": 51}
+        "expected": { "walkableInterior": 39, "includingFourDoors": 51 }
       },
       {
         "id": "centerRing7x9",
@@ -141,13 +245,13 @@
         "width": 7,
         "height": 9,
         "occupied": [
-          {"x": 2, "y": 3, "width": 3, "height": 3},
-          {"x": 0, "y": 0, "width": 2, "height": 2},
-          {"x": 0, "y": 7, "width": 2, "height": 2},
-          {"x": 5, "y": 0, "width": 2, "height": 2},
-          {"x": 5, "y": 7, "width": 2, "height": 2}
+          { "x": 2, "y": 3, "width": 3, "height": 3 },
+          { "x": 0, "y": 0, "width": 2, "height": 2 },
+          { "x": 0, "y": 7, "width": 2, "height": 2 },
+          { "x": 5, "y": 0, "width": 2, "height": 2 },
+          { "x": 5, "y": 7, "width": 2, "height": 2 }
         ],
-        "expected": {"walkableInterior": 38, "includingFourDoors": 50}
+        "expected": { "walkableInterior": 38, "includingFourDoors": 50 }
       },
       {
         "id": "edgeCross9x9",
@@ -155,12 +259,12 @@
         "width": 9,
         "height": 9,
         "occupied": [
-          {"x": 0, "y": 0, "width": 3, "height": 3},
-          {"x": 0, "y": 6, "width": 3, "height": 3},
-          {"x": 6, "y": 0, "width": 3, "height": 3},
-          {"x": 6, "y": 6, "width": 3, "height": 3}
+          { "x": 0, "y": 0, "width": 3, "height": 3 },
+          { "x": 0, "y": 6, "width": 3, "height": 3 },
+          { "x": 6, "y": 0, "width": 3, "height": 3 },
+          { "x": 6, "y": 6, "width": 3, "height": 3 }
         ],
-        "expected": {"walkableInterior": 45, "includingFourDoors": 57}
+        "expected": { "walkableInterior": 45, "includingFourDoors": 57 }
       },
       {
         "id": "centerRing9x9",
@@ -168,13 +272,13 @@
         "width": 9,
         "height": 9,
         "occupied": [
-          {"x": 3, "y": 3, "width": 3, "height": 3},
-          {"x": 0, "y": 0, "width": 2, "height": 2},
-          {"x": 0, "y": 7, "width": 2, "height": 2},
-          {"x": 7, "y": 0, "width": 2, "height": 2},
-          {"x": 7, "y": 7, "width": 2, "height": 2}
+          { "x": 3, "y": 3, "width": 3, "height": 3 },
+          { "x": 0, "y": 0, "width": 2, "height": 2 },
+          { "x": 0, "y": 7, "width": 2, "height": 2 },
+          { "x": 7, "y": 0, "width": 2, "height": 2 },
+          { "x": 7, "y": 7, "width": 2, "height": 2 }
         ],
-        "expected": {"walkableInterior": 56, "includingFourDoors": 68}
+        "expected": { "walkableInterior": 56, "includingFourDoors": 68 }
       },
       {
         "id": "edgeCross13x9",
@@ -182,12 +286,12 @@
         "width": 13,
         "height": 9,
         "occupied": [
-          {"x": 0, "y": 0, "width": 5, "height": 3},
-          {"x": 0, "y": 6, "width": 5, "height": 3},
-          {"x": 8, "y": 0, "width": 5, "height": 3},
-          {"x": 8, "y": 6, "width": 5, "height": 3}
+          { "x": 0, "y": 0, "width": 5, "height": 3 },
+          { "x": 0, "y": 6, "width": 5, "height": 3 },
+          { "x": 8, "y": 0, "width": 5, "height": 3 },
+          { "x": 8, "y": 6, "width": 5, "height": 3 }
         ],
-        "expected": {"walkableInterior": 57, "includingFourDoors": 69}
+        "expected": { "walkableInterior": 57, "includingFourDoors": 69 }
       },
       {
         "id": "centerRing13x9",
@@ -195,27 +299,73 @@
         "width": 13,
         "height": 9,
         "occupied": [
-          {"x": 5, "y": 3, "width": 3, "height": 3},
-          {"x": 0, "y": 0, "width": 2, "height": 2},
-          {"x": 0, "y": 7, "width": 2, "height": 2},
-          {"x": 11, "y": 0, "width": 2, "height": 2},
-          {"x": 11, "y": 7, "width": 2, "height": 2}
+          { "x": 5, "y": 3, "width": 3, "height": 3 },
+          { "x": 0, "y": 0, "width": 2, "height": 2 },
+          { "x": 0, "y": 7, "width": 2, "height": 2 },
+          { "x": 11, "y": 0, "width": 2, "height": 2 },
+          { "x": 11, "y": 7, "width": 2, "height": 2 }
         ],
-        "expected": {"walkableInterior": 92, "includingFourDoors": 104}
+        "expected": { "walkableInterior": 92, "includingFourDoors": 104 }
       }
     ],
     "mixedShip": {
       "id": "mixed6",
       "rooms": [
-        {"layoutId": "centerRing9x9", "x": 0, "y": 0, "clockwiseDegrees": 0, "mirrorAcrossVerticalAxis": false},
-        {"layoutId": "edgeCross7x9", "x": -8, "y": 0, "clockwiseDegrees": 0, "mirrorAcrossVerticalAxis": false},
-        {"layoutId": "centerRing13x9", "x": 10, "y": 0, "clockwiseDegrees": 180, "mirrorAcrossVerticalAxis": true},
-        {"layoutId": "edgeCross9x9", "x": 24, "y": 0, "clockwiseDegrees": 0, "mirrorAcrossVerticalAxis": false},
-        {"layoutId": "centerRing7x9", "x": 0, "y": -8, "clockwiseDegrees": 90, "mirrorAcrossVerticalAxis": false},
-        {"layoutId": "edgeCross13x9", "x": 0, "y": 10, "clockwiseDegrees": 270, "mirrorAcrossVerticalAxis": true}
+        {
+          "layoutId": "centerRing9x9",
+          "x": 0,
+          "y": 0,
+          "clockwiseDegrees": 0,
+          "mirrorAcrossVerticalAxis": false
+        },
+        {
+          "layoutId": "edgeCross7x9",
+          "x": -8,
+          "y": 0,
+          "clockwiseDegrees": 0,
+          "mirrorAcrossVerticalAxis": false
+        },
+        {
+          "layoutId": "centerRing13x9",
+          "x": 10,
+          "y": 0,
+          "clockwiseDegrees": 180,
+          "mirrorAcrossVerticalAxis": true
+        },
+        {
+          "layoutId": "edgeCross9x9",
+          "x": 24,
+          "y": 0,
+          "clockwiseDegrees": 0,
+          "mirrorAcrossVerticalAxis": false
+        },
+        {
+          "layoutId": "centerRing7x9",
+          "x": 0,
+          "y": -8,
+          "clockwiseDegrees": 90,
+          "mirrorAcrossVerticalAxis": false
+        },
+        {
+          "layoutId": "edgeCross13x9",
+          "x": 0,
+          "y": 10,
+          "clockwiseDegrees": 270,
+          "mirrorAcrossVerticalAxis": true
+        }
       ],
-      "expected": {"roomCount": 6, "sharedDoorCount": 5, "interiorTiles": 327, "reachableTiles": 342}
+      "expected": {
+        "roomCount": 6,
+        "sharedDoorCount": 5,
+        "interiorTiles": 327,
+        "reachableTiles": 342
+      }
     },
-    "verification": {"transformedCasesPassed": 48, "entranceSearchesPassed": 192, "doorPairsPassed": 288, "mixedShipPassed": true}
+    "verification": {
+      "transformedCasesPassed": 48,
+      "entranceSearchesPassed": 192,
+      "doorPairsPassed": 288,
+      "mixedShipPassed": true
+    }
   }
 }

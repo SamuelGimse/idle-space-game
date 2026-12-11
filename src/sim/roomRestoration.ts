@@ -81,9 +81,8 @@ export class RoomRestoration {
   }
 
   readout(roomId: string) {
-    const locked = roomId === 'pip'
-      ? !this.robotInstalled
-      : (this.ship.lockedRooms?.has(roomId) ?? false);
+    const locked =
+      roomId === 'pip' ? !this.robotInstalled : (this.ship.lockedRooms?.has(roomId) ?? false);
     const recipe = restorationRecipe(roomId);
     const order = this.orders.find((entry) => entry.roomId === roomId);
     const material = recipe?.material ?? 'scrap';
@@ -117,17 +116,17 @@ export class RoomRestoration {
         prerequisites.length === 0 &&
         available >= required,
       canRecoverScrap:
-        this.ship.layoutId === 'home-v4' &&
-        roomId === 'storage' &&
-        !locked &&
-        !this.recoveredScrap,
+        this.ship.layoutId === 'home-v4' && roomId === 'storage' && !locked && !this.recoveredScrap,
     };
   }
 
   request(roomId: string): boolean {
     if (!isRestorationId(roomId) || !this.readout(roomId).canOrder) return false;
     const recipe = restorationRecipes[roomId];
-    if (recipe.quantity && !this.inventory.reserve(orderKey(roomId), recipe.material, recipe.quantity)) {
+    if (
+      recipe.quantity &&
+      !this.inventory.reserve(orderKey(roomId), recipe.material, recipe.quantity)
+    ) {
       return false;
     }
     this.orders.push({ roomId, progress: 0, collected: recipe.quantity === 0 });
@@ -154,9 +153,7 @@ export class RoomRestoration {
   private get carriedOrder(): RestorationOrder | undefined {
     return this.orders.find(
       (order) =>
-        order.collected &&
-        restorationRecipes[order.roomId].quantity > 0 &&
-        order.progress === 0,
+        order.collected && restorationRecipes[order.roomId].quantity > 0 && order.progress === 0,
     );
   }
 
@@ -305,9 +302,7 @@ export class RoomRestoration {
     }
     const carriedOrders = saved.orders.filter(
       (order) =>
-        order.collected &&
-        order.progress === 0 &&
-        restorationRecipes[order.roomId].quantity > 0,
+        order.collected && order.progress === 0 && restorationRecipes[order.roomId].quantity > 0,
     );
     if (carriedOrders.length > 1) {
       throw new Error('Multiple carried restoration loads');

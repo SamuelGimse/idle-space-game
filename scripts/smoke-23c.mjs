@@ -26,13 +26,16 @@ function step(world, session) {
   for (const actor of [session.travel, session.ellie.travel, session.bot.travel]) {
     for (const point of actor.reservedTiles) {
       assert.ok(isWalkable(world, point), 'Actor left the walkable deck');
-      const key = actor === session.bot.travel ? `bot:${tileKey(point)}` : `human:${tileKey(point)}`;
+      const key =
+        actor === session.bot.travel ? `bot:${tileKey(point)}` : `human:${tileKey(point)}`;
       assert.ok(!reserved.has(key), 'Shared actor tile ' + key);
       reserved.add(key);
     }
   }
-  const active = session.snapshot().production.orders.filter((order) =>
-    ['carrying-ore', 'smelting', 'ready-output', 'carrying-bar'].includes(order.status));
+  const active = session
+    .snapshot()
+    .production.orders.filter((order) =>
+      ['carrying-ore', 'smelting', 'ready-output', 'carrying-bar'].includes(order.status));
   assert.equal(session.ironOre.total + session.ironBars.total + active.length, 20);
 }
 
@@ -86,10 +89,15 @@ test('Legacy save without patrol metadata restores without refilling ore', () =>
 });
 
 test('Independent lamp drift and reduced-effects mode are deterministic', () => {
-  const illuminate = buildLighting(32, 16, [
-    { x: 5, y: 8, radius: 6, rgb: [1, 0.6, 0.3], driftPhase: 0 },
-    { x: 25, y: 8, radius: 6, rgb: [1, 0.6, 0.3], driftPhase: Math.PI },
-  ], []);
+  const illuminate = buildLighting(
+    32,
+    16,
+    [
+      { x: 5, y: 8, radius: 6, rgb: [1, 0.6, 0.3], driftPhase: 0 },
+      { x: 25, y: 8, radius: 6, rgb: [1, 0.6, 0.3], driftPhase: Math.PI },
+    ],
+    [],
+  );
   const sample = (time, reduced) => {
     const pixels = new Uint8ClampedArray(32 * 16 * 4).fill(120);
     illuminate(pixels, time, 0.4, undefined, undefined, reduced);

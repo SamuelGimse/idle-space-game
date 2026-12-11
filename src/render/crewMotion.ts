@@ -32,9 +32,8 @@ export class CrewMotion {
     const distance = Math.abs(dx) + Math.abs(dy);
     const moving = distance > 1e-6;
     if (moving) {
-      this.facing = Math.abs(dx) >= Math.abs(dy)
-        ? dx > 0 ? 'east' : 'west'
-        : dy > 0 ? 'south' : 'north';
+      this.facing =
+        Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'east' : 'west') : dy > 0 ? 'south' : 'north';
       this.distance += distance;
     } else {
       this.facing = idleFacing ?? this.facing;

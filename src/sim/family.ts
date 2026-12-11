@@ -69,7 +69,10 @@ export class FamilyRoutine {
     const event = familyEvents[id];
     child?.setActivity(event.child);
     const room = id === 'ellie-bedtime' ? 'cabin' : 'kitchen';
-    father.go({ ...event.father, tiles: event.father.tiles.map((point) => homePoint(father.ship, room, point)) });
+    father.go({
+      ...event.father,
+      tiles: event.father.tiles.map((point) => homePoint(father.ship, room, point)),
+    });
   }
 
   tick(seconds: number, father: Journey, child?: EllieRoutine): void {

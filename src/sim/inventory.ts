@@ -35,7 +35,8 @@ export class Inventory {
         throw new Error('Invalid saved stock');
       }
     }
-    if (stock.scrap !== undefined && (!Number.isSafeInteger(stock.scrap) || stock.scrap < 0)) throw new Error('Invalid saved scrap');
+    if (stock.scrap !== undefined && (!Number.isSafeInteger(stock.scrap) || stock.scrap < 0))
+      throw new Error('Invalid saved scrap');
     this.stock.scrap = stock.scrap ?? 0;
     this.stock.ironOre = stock.ironOre;
     this.stock.ironBar = stock.ironBar;

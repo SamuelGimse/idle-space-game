@@ -68,15 +68,18 @@ test('reset and resize fit the ship, and pan is bounded', () => {
 });
 
 test('client coordinates are translated to the canvas backing dimensions', () => {
-  const local = screenPoint({ x: 450, y: 300 }, {
-    left: 50,
-    top: 100,
-    width: 800,
-    height: 400,
-  }, { width: 1200, height: 600 });
+  const local = screenPoint(
+    { x: 450, y: 300 },
+    {
+      left: 50,
+      top: 100,
+      width: 800,
+      height: 400,
+    },
+    { width: 1200, height: 600 },
+  );
   expect(local).toEqual({ x: 600, y: 300 });
 });
-
 
 test('space overview reaches 1/32 of fit and preserves the relative scale on resize', () => {
   const camera = new ShipCamera(shipSize, viewport);

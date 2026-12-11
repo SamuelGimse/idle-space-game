@@ -33,11 +33,28 @@ function partition(c: Surface, art: EquipmentArt, vertical: boolean, seam: boole
   const first = art[`wallL1${vertical ? 'E' : 'S'}${suffix}`];
   const second = art[`wallL1${vertical ? 'W' : 'N'}${suffix}`];
   if (!first || !second) throw new Error('Missing partition art');
-  c.drawImage(first, 0, 0, vertical ? 8 : 16, vertical ? 16 : 8, 0, 0,
-    vertical ? 8 : 16, vertical ? 16 : 8);
-  c.drawImage(second, vertical ? 8 : 0, vertical ? 0 : 8, vertical ? 8 : 16,
-    vertical ? 16 : 8, vertical ? 8 : 0, vertical ? 0 : 8, vertical ? 8 : 16,
-    vertical ? 16 : 8);
+  c.drawImage(
+    first,
+    0,
+    0,
+    vertical ? 8 : 16,
+    vertical ? 16 : 8,
+    0,
+    0,
+    vertical ? 8 : 16,
+    vertical ? 16 : 8,
+  );
+  c.drawImage(
+    second,
+    vertical ? 8 : 0,
+    vertical ? 0 : 8,
+    vertical ? 8 : 16,
+    vertical ? 16 : 8,
+    vertical ? 8 : 0,
+    vertical ? 0 : 8,
+    vertical ? 8 : 16,
+    vertical ? 16 : 8,
+  );
   if (vertical) {
     block(c, 6, 0, 4, 16, '#533932');
     block(c, 6, 0, 1, 16, '#977456');
@@ -104,7 +121,6 @@ export function railCenters(room: Room) {
   return [room.width * 4, room.width * 12];
 }
 
-
 export function paintHull(c: Surface, world: Ship, art: EquipmentArt) {
   const layout = composeHull(world);
   for (const piece of layout.pieces) {
@@ -137,7 +153,13 @@ export function doorAxis(door: Door, rooms: readonly Room[]): 'H' | 'V' {
   return first.x + first.width + 1 === second.x ? 'V' : 'H';
 }
 
-export function doorFrame(c: Surface, door: Door, closure: number, rooms: readonly Room[], art: EquipmentArt) {
+export function doorFrame(
+  c: Surface,
+  door: Door,
+  closure: number,
+  rooms: readonly Room[],
+  art: EquipmentArt,
+) {
   const axis = doorAxis(door, rooms);
   const frame = 5 - Math.round(Math.min(1, Math.max(0, closure)) * 5);
   const id = `doorL1${axis}${frame}`;

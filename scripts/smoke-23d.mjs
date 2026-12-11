@@ -41,13 +41,16 @@ function tick(world, session, total = 20) {
   for (const journey of [session.travel, session.ellie.travel, session.bot.travel]) {
     for (const tile of journey.reservedTiles) {
       assert.ok(isWalkable(world, tile));
-      const key = journey === session.bot.travel ? `bot:${tileKey(tile)}` : `human:${tileKey(tile)}`;
+      const key =
+        journey === session.bot.travel ? `bot:${tileKey(tile)}` : `human:${tileKey(tile)}`;
       assert.ok(!occupied.has(key), 'Overlapping actors: ' + key);
       occupied.add(key);
     }
   }
-  const inFlight = session.snapshot().production.orders.filter((order) =>
-    ['carrying-ore', 'smelting', 'ready-output', 'carrying-bar'].includes(order.status));
+  const inFlight = session
+    .snapshot()
+    .production.orders.filter((order) =>
+      ['carrying-ore', 'smelting', 'ready-output', 'carrying-bar'].includes(order.status));
   assert.equal(session.ironOre.total + session.ironBars.total + inFlight.length, total);
 }
 function until(world, session, done, seconds = 240, total = 20) {
@@ -58,7 +61,9 @@ function until(world, session, done, seconds = 240, total = 20) {
   assert.fail('Timed out: ' + JSON.stringify(session.snapshot()));
 }
 function gridTotals(stock) {
-  const totals = Object.fromEntries(materialIds.map((id) => [id, { total: 0, reserved: 0, available: 0 }]));
+  const totals = Object.fromEntries(
+    materialIds.map((id) => [id, { total: 0, reserved: 0, available: 0 }]),
+  );
   for (let page = 0; page < inventoryPage(stock, 0).pages; page++) {
     const result = inventoryPage(stock, page);
     assert.equal(result.slots.length, slotsPerPage);
@@ -78,7 +83,11 @@ test('Grid is a paginated projection of the single reservation ledger', () => {
   const inventory = new Inventory({ ironOre: 2600, ironBar: 180 });
   inventory.reserve('production:A', 'ironOre', 142);
   inventory.reserve('build:A', 'ironBar', 103);
-  const stock = () => ({ ironOre: inventory.view('ironOre'), ironBar: inventory.view('ironBar'), scrap: inventory.view('scrap') });
+  const stock = () => ({
+    ironOre: inventory.view('ironOre'),
+    ironBar: inventory.view('ironBar'),
+    scrap: inventory.view('scrap'),
+  });
   assert.deepEqual(gridTotals(stock()), stock());
   assert.equal(inventoryPage(stock(), 0).pages, 2);
   assert.equal(inventoryPage(stock(), -9).page, 0);
@@ -87,7 +96,10 @@ test('Grid is a paginated projection of the single reservation ledger', () => {
   inventory.deposit('ironBar', 142);
   inventory.release('build:A');
   assert.deepEqual(gridTotals(stock()), stock());
-  const huge = { ironOre: { total: Number.MAX_SAFE_INTEGER, reserved: 0, available: Number.MAX_SAFE_INTEGER }, ironBar: { total: 0, reserved: 0, available: 0 } };
+  const huge = {
+    ironOre: { total: Number.MAX_SAFE_INTEGER, reserved: 0, available: Number.MAX_SAFE_INTEGER },
+    ironBar: { total: 0, reserved: 0, available: 0 },
+  };
   assert.equal(inventoryPage(huge, 0).slots.length, 24);
   const last = inventoryPage(huge, Number.MAX_SAFE_INTEGER);
   assert.ok(last.slots.some((slot) => !slot.material));
@@ -122,7 +134,10 @@ test('Per-order assignments and cargo ownership survive a default change and sav
   ({ world, session } = setup());
   session.restore(saved);
   assert.equal(session.callumCargo, 'ironOre');
-  assert.deepEqual(session.snapshot().transportAssignments, [['A', 'callum'], ['B', 'pip']]);
+  assert.deepEqual(session.snapshot().transportAssignments, [
+    ['A', 'callum'],
+    ['B', 'pip'],
+  ]);
   until(world, session, () => session.ironBars.total === 1);
   until(world, session, () => session.botCargo === 'ironOre');
   until(world, session, () => session.ironBars.total === 2);
@@ -131,7 +146,13 @@ test('Per-order assignments and cargo ownership survive a default change and sav
 
 test('Closed door: explicit Pip assignment waits, Auto chooses reachable Callum', () => {
   const { world, session } = setup();
-  session.bot.travel.restore({ ...session.bot.travel.snapshot(), position: { x: 0, y: 6 }, order: null, stepEnd: null, progress: 0 });
+  session.bot.travel.restore({
+    ...session.bot.travel.snapshot(),
+    position: { x: 0, y: 6 },
+    order: null,
+    stepEnd: null,
+    progress: 0,
+  });
   const door = world.doors.find((entry) => entry.roomIds.includes('engine'));
   assert.ok(session.toggleDoor(door));
   session.setTransportPolicy('auto');
@@ -151,13 +172,18 @@ test('Closed door: explicit Pip assignment waits, Auto chooses reachable Callum'
 });
 
 test('Actual 23c mid-cargo save and former floor cells survive aligned home', () => {
-  const legacy = JSON.parse(readFileSync(new URL('../tests/fixtures/legacy-23c.json', import.meta.url), 'utf8'));
+  const legacy = JSON.parse(
+    readFileSync(new URL('../tests/fixtures/legacy-23c.json', import.meta.url), 'utf8'),
+  );
   const { world, session } = setup();
   for (const tile of legacy.walkable) {
     if (tile.x === 14 && tile.y === 5) continue; // Cabin hatch centered in home-v3.
     assert.ok(isWalkable(world, tile), 'Lost old tile ' + tileKey(tile));
   }
-  assert.deepEqual(world.doors.map(({ id }) => id), legacy.doors.map(({ id }) => id));
+  assert.deepEqual(
+    world.doors.map(({ id }) => id),
+    legacy.doors.map(({ id }) => id),
+  );
   session.restore(legacy.snapshot);
   assert.equal(session.botCargo, 'ironOre');
   assert.equal(session.transportPolicy, 'pip');
@@ -169,7 +195,17 @@ test('Actual 23c mid-cargo save and former floor cells survive aligned home', ()
 test('Domestic stations are accessible and television runs at its actual use point', () => {
   const { world, session } = setup();
   assert.equal(stations.length, 24); // Two independent PCs share the original desk footprint.
-  for (const id of ['television', 'armchair', 'bookshelf', 'stereo', 'foodFridge', 'foodCultivator', 'diningTable', 'diningChair', 'childStool']) {
+  for (const id of [
+    'television',
+    'armchair',
+    'bookshelf',
+    'stereo',
+    'foodFridge',
+    'foodCultivator',
+    'diningTable',
+    'diningChair',
+    'childStool',
+  ]) {
     assert.ok(session.travel.canReach(stationFor(id)), id);
   }
   assert.ok(session.director.enqueue('television'));

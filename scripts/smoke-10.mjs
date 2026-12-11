@@ -35,8 +35,13 @@ for (const viewport of [
   const home = createHome();
   for (const fixture of home.fixtures) {
     if (!stationFor(fixture.id)) continue;
-    const area = { ...position(fixture), width: fixture.width * 16, height: fixture.height * 16,
-      action: 'select', fixture };
+    const area = {
+      ...position(fixture),
+      width: fixture.width * 16,
+      height: fixture.height * 16,
+      action: 'select',
+      fixture,
+    };
     camera.reset();
     for (let zoom = 0; zoom < 6; zoom++) {
       const worldPoint = { x: area.x + area.width / 2, y: area.y + area.height / 2 };
@@ -61,9 +66,19 @@ for (const viewport of [
   assert.ok(camera.display.left >= -0.01);
   assert.ok(camera.display.top >= -0.01);
 }
-assert.deepEqual(screenPoint({ x: 450, y: 300 }, {
-  left: 50, top: 100, width: 800, height: 400,
-}, { width: 1200, height: 600 }), { x: 600, y: 300 });
+assert.deepEqual(
+  screenPoint(
+    { x: 450, y: 300 },
+    {
+      left: 50,
+      top: 100,
+      width: 800,
+      height: 400,
+    },
+    { width: 1200, height: 600 },
+  ),
+  { x: 600, y: 300 },
+);
 log('Step 10: ' + count + ' projection/picking checks and 3 routes passed.');
 
 // Overview levels are relative to Fit, including after resize.

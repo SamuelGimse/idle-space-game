@@ -18,7 +18,10 @@ export function expandedSceneSize(rooms: readonly Room[], blueprints: readonly B
   let width: number = homeSceneSize.width;
   let height: number = homeSceneSize.height;
   const modular = rooms.some((room) => room.id === 'main-corridor');
-  for (const room of [...rooms.filter((entry) => modular || entry.id.startsWith('module-')), ...blueprints.map((entry) => entry.room)]) {
+  for (const room of [
+    ...rooms.filter((entry) => modular || entry.id.startsWith('module-')),
+    ...blueprints.map((entry) => entry.room),
+  ]) {
     const end = position({ x: room.x + room.width + 2, y: room.y + room.height + 2 });
     width = Math.max(width, end.x);
     height = Math.max(height, end.y);
@@ -43,8 +46,10 @@ export function paintBlueprint(c: Surface, blueprint: BlueprintVisual): void {
   c.strokeRect(start.x - 8.5, start.y - 8.5, width + 16, height + 16);
   c.setLineDash([]);
   c.globalAlpha = 0.42;
-  for (let col = 1; col < room.width; col++) block(c, start.x + col * tile, start.y, 1, height, color);
-  for (let row = 1; row < room.height; row++) block(c, start.x, start.y + row * tile, width, 1, color);
+  for (let col = 1; col < room.width; col++)
+    block(c, start.x + col * tile, start.y, 1, height, color);
+  for (let row = 1; row < room.height; row++)
+    block(c, start.x, start.y + row * tile, width, 1, color);
   c.globalAlpha = 1;
   for (const point of door?.tiles ?? []) {
     const hatch = position(point);

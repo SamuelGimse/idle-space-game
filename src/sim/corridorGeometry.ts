@@ -168,8 +168,7 @@ function clearFootprint(
     height: 61,
   };
   return cells.every(
-    (point) =>
-      !occupied.has(tileKey(point)) && !intersects(corridorTileBounds(point), solar),
+    (point) => !occupied.has(tileKey(point)) && !intersects(corridorTileBounds(point), solar),
   );
 }
 
@@ -240,9 +239,7 @@ export function planHatchCorridor(
     doors: [...ship.doors, door],
   };
   if (
-    floor.some(
-      (point) => !shortestRoute(routePreview, port.approach, new Set([tileKey(point)])),
-    )
+    floor.some((point) => !shortestRoute(routePreview, port.approach, new Set([tileKey(point)])))
   ) {
     return null;
   }

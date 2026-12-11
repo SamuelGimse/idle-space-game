@@ -125,8 +125,9 @@ test('13: cancellation frees a PC slot and preserves material balance', () => {
 test('13: inaccessible reserved ore is not consumed while other work runs', () => {
   const world = createHome();
   const session = new CrewSession(world);
-  const door = world.doors.find((candidate) => candidate.roomIds.includes('storage') &&
-    candidate.roomIds.includes('smelter'));
+  const door = world.doors.find(
+    (candidate) => candidate.roomIds.includes('storage') && candidate.roomIds.includes('smelter'),
+  );
   assert.ok(door);
   assert.ok(session.toggleDoor(door));
   session.requestSmeltIron('A');
@@ -150,6 +151,9 @@ test('13: 500 repeated submit/cancel operations keep stock and reservations vali
     const stock = orders.stock('ironOre');
     assert.equal(stock.total, stock.reserved + stock.available);
     assert.ok(stock.available >= 0 && stock.reserved <= 1);
-    assert.equal(orders.pending.filter((order) => order.status === 'reserved').length, stock.reserved);
+    assert.equal(
+      orders.pending.filter((order) => order.status === 'reserved').length,
+      stock.reserved,
+    );
   }
 });

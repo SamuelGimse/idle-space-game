@@ -18,7 +18,12 @@ const starLayers = [
 const shades = ['#9299a9', '#c2b09a', '#a4b4c8', '#ddd8ca'] as const;
 
 /** Sparse, deterministic deep-space layers. No repeated screen-sized image or fixed planet. */
-export function drawStarfield(c: Surface, width: number, height: number, location: FloorTile): void {
+export function drawStarfield(
+  c: Surface,
+  width: number,
+  height: number,
+  location: FloorTile,
+): void {
   c.fillStyle = '#020307';
   c.fillRect(0, 0, width, height);
   for (const { cell, parallax, alpha, salt } of starLayers) {
@@ -60,8 +65,17 @@ function planetSprite(target: SpaceTarget): HTMLCanvasElement {
   canvas.width = radius * 2;
   canvas.height = radius * 2;
   const c = surface(canvas);
-  const palette = hashCoordinates(Math.floor(target.position.x / 4096), Math.floor(target.position.y / 4096), 38) % 3;
-  const base = [[138, 89, 58], [75, 109, 132], [122, 112, 80]][palette] ?? [138, 89, 58];
+  const palette =
+    hashCoordinates(
+      Math.floor(target.position.x / 4096),
+      Math.floor(target.position.y / 4096),
+      38,
+    ) % 3;
+  const base = [
+    [138, 89, 58],
+    [75, 109, 132],
+    [122, 112, 80],
+  ][palette] ?? [138, 89, 58];
   for (let y = -radius; y < radius; y++) {
     for (let x = -radius; x < radius; x++) {
       const u = x / radius;
@@ -85,7 +99,17 @@ function planetSprite(target: SpaceTarget): HTMLCanvasElement {
 }
 
 /** Planet artwork is separate from collision and never attached to the camera. */
-export function paintPlanet(c: Surface, target: SpaceTarget, point: FloorTile, radius: number): void {
-  c.drawImage(planetSprite(target), Math.round(point.x - radius), Math.round(point.y - radius),
-    Math.max(1, Math.round(radius * 2)), Math.max(1, Math.round(radius * 2)));
+export function paintPlanet(
+  c: Surface,
+  target: SpaceTarget,
+  point: FloorTile,
+  radius: number,
+): void {
+  c.drawImage(
+    planetSprite(target),
+    Math.round(point.x - radius),
+    Math.round(point.y - radius),
+    Math.max(1, Math.round(radius * 2)),
+    Math.max(1, Math.round(radius * 2)),
+  );
 }

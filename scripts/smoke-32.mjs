@@ -49,7 +49,15 @@ function until(session, condition, seconds = 240) {
     if (condition()) return;
     session.tick(simulationStep);
   }
-  assert.ok(condition(), JSON.stringify({ status: session.status, navigation: session.navigationSummary, production: session.productionRows, build: session.buildRows }));
+  assert.ok(
+    condition(),
+    JSON.stringify({
+      status: session.status,
+      navigation: session.navigationSummary,
+      production: session.productionRows,
+      build: session.buildRows,
+    }),
+  );
 }
 
 function safePosition(systems) {
@@ -85,19 +93,33 @@ test('28b: both humans can pass a bot occupying the only destination; same-layer
   group.add(pip, () => 0, 'bot');
   group.add(ellie, () => 1);
   callum.go({ id: 'test', tiles: [second], facing: 'east' });
-  for (let index = 0; index < 90; index++) { group.update(); callum.tick(simulationStep); }
+  for (let index = 0; index < 90; index++) {
+    group.update();
+    callum.tick(simulationStep);
+  }
   assert.equal(callum.state, 'arrived');
   assert.deepEqual(callum.position, pip.position);
   group.validateReservations();
   callum.go({ id: 'back', tiles: [first], facing: 'west' });
-  for (let index = 0; index < 90; index++) { group.update(); callum.tick(simulationStep); }
+  for (let index = 0; index < 90; index++) {
+    group.update();
+    callum.tick(simulationStep);
+  }
   ellie.go({ id: 'test', tiles: [second], facing: 'west' });
-  for (let index = 0; index < 90; index++) { group.update(); ellie.tick(simulationStep); }
+  for (let index = 0; index < 90; index++) {
+    group.update();
+    ellie.tick(simulationStep);
+  }
   assert.equal(ellie.state, 'arrived');
   assert.deepEqual(ellie.position, pip.position);
   group.validateReservations();
   const door = world.doors[0];
-  const botAtDoor = new Journey(world, { id: 'second-bot', name: 'Bot', position: door.tiles[0], speed: 2 });
+  const botAtDoor = new Journey(world, {
+    id: 'second-bot',
+    name: 'Bot',
+    position: door.tiles[0],
+    speed: 2,
+  });
   group.add(botAtDoor, () => 0, 'bot');
   assert.equal(group.toggleDoor(door), false);
 });
@@ -151,7 +173,10 @@ test('29: autopilot navigates around obstacles, survives a save, and permits man
   let { session } = setup();
   session.director.enqueue('tools');
   session.setCourse('wreck');
-  for (let count = 0; count < 150; count++) { session.tick(simulationStep); safePosition(session.systems); }
+  for (let count = 0; count < 150; count++) {
+    session.tick(simulationStep);
+    safePosition(session.systems);
+  }
   assert.equal(session.systems.autoTarget, 'wreck');
   const before = session.systems.position;
   session = reload(session);
@@ -225,7 +250,10 @@ test('31: mine with solar power, reload a partially mined unit, then auto-smelt 
   assert.equal(session.ironOre.total, 0);
   assert.equal(session.ironBars.total, 0);
   assert.equal(session.exploration.asteroidOre, 7);
-  assert.equal(session.snapshot().production.orders.filter((order) => order.status === 'completed').length, 1);
+  assert.equal(
+    session.snapshot().production.orders.filter((order) => order.status === 'completed').length,
+    1,
+  );
   session = reload(session);
   assert.equal(session.snapshot().construction.completed.length, 1);
 });
@@ -271,6 +299,7 @@ test('32: same 30 minutes continuously pumped versus throttled/caught-up, identi
   const frozen = hidden.snapshot();
   const newSession = reload(hidden);
   assert.deepEqual(newSession.snapshot(), frozen);
-  const humans = [hidden.travel, hidden.ellie.travel].flatMap((actor) => actor.reservedTiles.map(tileKey));
+  const humans = [hidden.travel, hidden.ellie.travel].flatMap((actor) =>
+    actor.reservedTiles.map(tileKey));
   assert.equal(new Set(humans).size, humans.length);
 });

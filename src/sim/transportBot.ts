@@ -7,8 +7,8 @@ import {
 } from './journey.ts';
 import {
   type ProductionOrders,
-  type TransportTask,
   transportLabel,
+  type TransportTask,
 } from './production.ts';
 import {
   isWalkable,
@@ -26,7 +26,8 @@ const patrol: readonly Destination[] = [
   dock,
 ];
 
-export type PipPose = 'idle' | 'idle_look' | 'move' | 'carry' | 'wait' | 'inspect' | 'curious' | 'pickup' | 'dropoff';
+export type PipPose =
+  'idle' | 'idle_look' | 'move' | 'carry' | 'wait' | 'inspect' | 'curious' | 'pickup' | 'dropoff';
 
 /** One transport worker with interruptible, nonproductive idle activities. */
 export class TransportBot {
@@ -85,9 +86,11 @@ export class TransportBot {
   }
 
   get status(): string {
-    if (this.travel.waitingForTraffic || this.travel.state === 'blocked') return 'Waiting for a clear path';
+    if (this.travel.waitingForTraffic || this.travel.state === 'blocked')
+      return 'Waiting for a clear path';
     if (this.task) return transportLabel(this.task);
-    if (this.assigned && this.production.carriedMaterial) return 'Holding cargo · waiting for route';
+    if (this.assigned && this.production.carriedMaterial)
+      return 'Holding cargo · waiting for route';
     if (this.travel.state === 'walking') return 'Exploring the ship';
     if (this.pose === 'inspect') return 'Inspecting the hull';
     if (this.pose === 'curious' || this.pose === 'idle_look') return 'Looking around';
@@ -96,7 +99,8 @@ export class TransportBot {
 
   setEnabled(enabled: boolean): void {
     if (enabled === this.assigned) return;
-    if (this.production.carriedMaterial) throw new Error('Finish the carried load before changing worker');
+    if (this.production.carriedMaterial)
+      throw new Error('Finish the carried load before changing worker');
     this.assigned = enabled;
     this.task = null;
     this.idleSeconds = 0;
@@ -112,21 +116,33 @@ export class TransportBot {
 
   private choosePatrol(): void {
     for (let attempt = 0; attempt < patrol.length; attempt++) {
-      const route = this.world.layoutId === 'home-v4' ? [
-        { id: 'pip-look', tiles: [{ x: 16, y: 12 }], facing: 'east' },
-        { id: 'pip-inspect', tiles: [{ x: 35, y: 13 }], facing: 'south' },
-        { id: 'pip-explore', tiles: [{ x: 56, y: 12 }], facing: 'west' },
-        {
-          id: 'pip-dock',
-          tiles: stationFor('robotDock', this.world)?.tiles ?? [{ x: 10, y: 12 }],
-          facing: 'south',
-        },
-      ] as const : patrol;
+      const route =
+        this.world.layoutId === 'home-v4'
+          ? ([
+            { id: 'pip-look', tiles: [{ x: 16, y: 12 }], facing: 'east' },
+            { id: 'pip-inspect', tiles: [{ x: 35, y: 13 }], facing: 'south' },
+            { id: 'pip-explore', tiles: [{ x: 56, y: 12 }], facing: 'west' },
+            {
+              id: 'pip-dock',
+              tiles: stationFor('robotDock', this.world)?.tiles ?? [{ x: 10, y: 12 }],
+              facing: 'south',
+            },
+          ] as const)
+          : patrol;
       const destination = route[this.patrolIndex % route.length];
       this.patrolIndex++;
-      if (!destination || !destination.tiles.every((tile) => isWalkable(this.world, tile)) ||
-        !this.travel.canReach(destination)) continue;
-      if (destination.tiles.some((tile) => tile.x === this.travel.position.x && tile.y === this.travel.position.y)) continue;
+      if (
+        !destination ||
+        !destination.tiles.every((tile) => isWalkable(this.world, tile)) ||
+        !this.travel.canReach(destination)
+      )
+        continue;
+      if (
+        destination.tiles.some(
+          (tile) => tile.x === this.travel.position.x && tile.y === this.travel.position.y,
+        )
+      )
+        continue;
       this.travel.go(destination);
       return;
     }
@@ -164,7 +180,7 @@ export class TransportBot {
         }
       } else if (this.travel.state !== 'walking') {
         this.idleSeconds += delta;
-        if (this.idleSeconds >= 6 + this.patrolIndex % 4 * 2) {
+        if (this.idleSeconds >= 6 + (this.patrolIndex % 4) * 2) {
           this.idleSeconds = 0;
           this.choosePatrol();
         }
@@ -173,7 +189,11 @@ export class TransportBot {
       }
     }
     this.travel.tick(delta);
-    if (this.task && this.travel.state === 'arrived' && this.travel.active?.id === this.task.stationId) {
+    if (
+      this.task &&
+      this.travel.state === 'arrived' &&
+      this.travel.active?.id === this.task.stationId
+    ) {
       this.production.arrive(this.task);
       this.task = null;
       this.travel.cancel();
@@ -192,13 +212,21 @@ export class TransportBot {
   }
 
   restore(saved: ReturnType<TransportBot['snapshot']>): void {
-    if (typeof saved.enabled !== 'boolean' || (saved.task &&
-      (!saved.enabled || !this.production.isCurrent(saved.task)))) throw new Error('Invalid saved Pip task');
+    if (
+      typeof saved.enabled !== 'boolean' ||
+      (saved.task && (!saved.enabled || !this.production.isCurrent(saved.task)))
+    )
+      throw new Error('Invalid saved Pip task');
     const idleSeconds = saved.idleSeconds ?? 0;
     const patrolIndex = saved.patrolIndex ?? 0;
     const retrySeconds = saved.retrySeconds ?? 0;
-    if (![idleSeconds, retrySeconds, patrolIndex].every((value) => Number.isFinite(value) && value >= 0) ||
-      !Number.isSafeInteger(patrolIndex)) throw new Error('Invalid Pip idle state');
+    if (
+      ![idleSeconds, retrySeconds, patrolIndex].every(
+        (value) => Number.isFinite(value) && value >= 0,
+      ) ||
+      !Number.isSafeInteger(patrolIndex)
+    )
+      throw new Error('Invalid Pip idle state');
     this.assigned = saved.enabled;
     this.task = saved.task;
     this.idleSeconds = idleSeconds;

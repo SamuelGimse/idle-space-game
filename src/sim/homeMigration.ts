@@ -22,8 +22,8 @@ function affectedRoom(point: FloorTile, layout: HomeLayout): string | null {
   if (x === 14 && y === 5) return 'cabin';
   if (layout !== 'home-v2') return null;
   if ((x === 11 && y >= -2 && y <= 4) || (x === 16 && y === -2)) return 'cabin';
-  if ((x === 19 && [13, 14, 16].includes(y)) || (x === 18 && y === 12) ||
-    (x === 13 && y === 17)) return 'kitchen';
+  if ((x === 19 && [13, 14, 16].includes(y)) || (x === 18 && y === 12) || (x === 13 && y === 17))
+    return 'kitchen';
   return null;
 }
 
@@ -48,8 +48,10 @@ function relocation(
     if (replacement) return { ...replacement };
   }
   const candidates = ship.floorTiles.filter((tile) => contains(room, tile) && available(tile));
-  candidates.sort((first, second) => distance(first, point) - distance(second, point) ||
-    first.y - second.y || first.x - second.x);
+  candidates.sort(
+    (first, second) =>
+      distance(first, point) - distance(second, point) || first.y - second.y || first.x - second.x,
+  );
   const nearest = candidates[0];
   if (!nearest) throw new Error('No safe legacy actor placement');
   return { ...nearest };
@@ -66,8 +68,13 @@ export function migrateHomeJourneys(
   const reserved = new Set<string>();
   for (const journey of journeys) {
     const { position, stepEnd, progress } = journey;
-    if (!Number.isFinite(progress) || progress < 0 || progress >= 1 ||
-      (!stepEnd && progress !== 0) || (stepEnd && distance(position, stepEnd) !== 1)) {
+    if (
+      !Number.isFinite(progress) ||
+      progress < 0 ||
+      progress >= 1 ||
+      (!stepEnd && progress !== 0) ||
+      (stepEnd && distance(position, stepEnd) !== 1)
+    ) {
       throw new Error('Invalid legacy movement edge');
     }
     for (const point of stepEnd ? [position, stepEnd] : [position]) {

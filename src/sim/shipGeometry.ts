@@ -69,11 +69,16 @@ export function collisionParts(ship: Ship): readonly Rectangle[] {
     const spans = hullArtRows[id];
     if (!spans) throw new Error('Missing collision silhouette: ' + id);
     for (const [index, span] of spans.entries()) {
-      if (span[1] > span[0]) add({ x: point.x + span[0], y: point.y + index, width: span[1] - span[0], height: 1 });
+      if (span[1] > span[0])
+        add({ x: point.x + span[0], y: point.y + index, width: span[1] - span[0], height: 1 });
     }
   }
   for (const room of ship.rooms) {
-    add({ ...tilePosition(room), width: room.width * sourceTileSize, height: room.height * sourceTileSize });
+    add({
+      ...tilePosition(room),
+      width: room.width * sourceTileSize,
+      height: room.height * sourceTileSize,
+    });
   }
   const hull = composeHull(ship);
   for (const piece of hull.pieces) addTile(piece.tile);
@@ -97,7 +102,12 @@ export function collisionParts(ship: Ship): readonly Rectangle[] {
     }
     if (ship.layoutId === 'home-v4') {
       for (const part of sternArtParts) {
-        if (part.y >= 88) add({ ...part, x: modularSolarPosition.x + part.x, y: modularSolarPosition.y + part.y - 88 });
+        if (part.y >= 88)
+          add({
+            ...part,
+            x: modularSolarPosition.x + part.x,
+            y: modularSolarPosition.y + part.y - 88,
+          });
       }
     }
   }
@@ -115,7 +125,12 @@ export function collisionParts(ship: Ship): readonly Rectangle[] {
         next.set(key, index);
       } else {
         next.set(key, parts.length);
-        parts.push({ x: span.start - anchor.x, y: y - anchor.y, width: span.end - span.start, height: 1 });
+        parts.push({
+          x: span.start - anchor.x,
+          y: y - anchor.y,
+          width: span.end - span.start,
+          height: 1,
+        });
       }
     }
     active.clear();
