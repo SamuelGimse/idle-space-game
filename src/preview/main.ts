@@ -725,6 +725,9 @@ async function start(): Promise<void> {
       renderPanel();
     });
     collect.disabled = target.kind === 'wreck' ? !target.canSalvage : !target.canMine;
+    if (target.miningRequirement) {
+      container.append(block('small', target.miningRequirement));
+    }
     const actions = block('div', '', 'actions');
     actions.append(course, collect);
     container.append(actions, block('small', 'Prototype resource operation. Physical mining, EVA and probes are planned replacements.'));
@@ -799,7 +802,10 @@ async function start(): Promise<void> {
     if (panel === 'collector') {
       const level = session.systems.universe.collectorLevel;
       const upgrade = button('Upgrade collector', () => { session.upgradeCollector(); renderPanel(); });
-      upgrade.disabled = level >= 3;
+      upgrade.disabled = level >= 3 || !session.collectorAvailable;
+      if (!session.collectorAvailable) {
+        content.append(button('Restore Collection Room', () => openRoom('collection')));
+      }
       content.append(block('small', `Collector level ${level} / 3`),
         upgrade,
         block('small', 'Prototype upgrade. Physical collector and magnet are planned.'));

@@ -135,6 +135,9 @@ export class DomesticFood {
   }
 
   restore(saved: DomesticFoodSnapshot): void {
+    if (Object.hasOwn(saved, 'meals')) {
+      throw new Error('Experimental meal save. Open the separate 42e edition.');
+    }
     if (
       !Number.isSafeInteger(saved.tomatoes) ||
       saved.tomatoes < 0 ||

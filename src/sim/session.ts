@@ -425,14 +425,17 @@ export class CrewSession {
     return !this.exploration.coffinFound && this.canSalvageWreck;
   }
 
+  get collectorAvailable(): boolean {
+    return !this.world.lockedRooms?.has('collection');
+  }
+
   private miningRequirement(id: SpaceTargetId): string | null {
     if (!this.cargoRestored) return 'Restore the Cargo Hold first';
     if (!this.exploration.coffinFound) return 'Recover the Storage Coffin first';
-    if (this.world.lockedRooms?.has('collection')) return 'Restore the Collection Room first';
-    if (this.systems.target(id)?.kind === 'planet' && this.world.lockedRooms?.has('probeBay')) {
-      return 'Restore the Mining Probe Bay first';
+    if (this.systems.target(id)?.kind === 'planet') {
+      return this.world.lockedRooms?.has('probeBay') ? 'Restore the Mining Probe Bay first' : null;
     }
-    return null;
+    return this.collectorAvailable ? null : 'Restore the Collection Room first';
   }
 
   canMineTarget(id: SpaceTargetId): boolean {
@@ -476,7 +479,9 @@ export class CrewSession {
   }
 
   upgradeRadar(): boolean { return this.systems.universe.upgradeRadar(this.systems.position); }
-  upgradeCollector(): boolean { return this.systems.universe.upgradeCollector(); }
+  upgradeCollector(): boolean {
+    return this.collectorAvailable && this.systems.universe.upgradeCollector();
+  }
 
   salvageTarget(id: SpaceTargetId): 'coffin' | 'ore' | null {
     if (!this.cargoRestored || !this.systems.stopped || !this.exploration.canSalvage(this.systems.position, id)) return null;
@@ -869,18 +874,19 @@ export class CrewSession {
 
   get queueRevision(): string {
     const { director } = this;
+    const food = this.foodReadout;
     return JSON.stringify([
       this.construction.revision,
       [...(this.world.lockedRooms ?? [])],
       this.restoration.rows.map((row) => ({ ...row, progress: Math.floor(row.progress * 100) })),
       this.scrap,
       this.botAvailable,
-      this.foodReadout.tomatoes,
-      this.foodReadout.cultured,
-      this.foodReadout.carrying,
-      this.foodReadout.enabled,
-      this.foodReadout.state,
-      Math.floor(this.foodReadout.progress * 100),
+      food.tomatoes,
+      food.cultured,
+      food.carrying,
+      food.enabled,
+      food.state,
+      Math.floor(food.progress * 100),
       this.systems.solarEnabled,
       this.systems.manualRequested,
       this.systems.autoTarget,
@@ -947,7 +953,13 @@ export class CrewSession {
     if (this.botAvailable) this.bot.tick(dt);
     this.systems.tick(dt, this.manualFlightReady);
     this.food.tick(dt, this.foodPowered);
-    this.exploration.tick(dt, this.systems.position, this.systems.generation >= 40 && this.systems.stopped && !this.systems.manualRequested, () => this.production.receiveOre(1));
+    const miningTarget = this.exploration.miningTarget;
+    const miningPowered =
+      this.systems.generation >= 40 &&
+      this.systems.stopped &&
+      !this.systems.manualRequested &&
+      (!miningTarget || !this.miningRequirement(miningTarget));
+    this.exploration.tick(dt, this.systems.position, miningPowered, () => this.production.receiveOre(1));
     this.construction.allocate();
     for (const id of this.assignments.keys()) {
       const order = this.production.get(id);

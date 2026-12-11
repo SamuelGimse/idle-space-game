@@ -319,7 +319,14 @@ export function useDeckView(sprites: SpriteSet) {
     const universe = session.systems.universe;
     return { level: universe.radarLevel, range: universe.radarRange, discoveries: universe.knownIds.length };
   });
-  const collectorLevel = computed(() => { void queueRevision.value; return session.systems.universe.collectorLevel; });
+  const collectorLevel = computed(() => {
+    void queueRevision.value;
+    return session.systems.universe.collectorLevel;
+  });
+  const collectorAvailable = computed(() => {
+    void queueRevision.value;
+    return session.collectorAvailable;
+  });
   const panelTitle = computed(() => {
     if (panel.value === 'target') return targetView.value?.name ?? 'Target';
     const titles: Record<Panel, string> = {
@@ -883,6 +890,8 @@ export function useDeckView(sprites: SpriteSet) {
     radar,
     radarTargets,
     collectorLevel,
+    collectorAvailable,
+    openRoom,
     targetView,
     openTarget,
     workTab,

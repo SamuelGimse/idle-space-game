@@ -194,3 +194,50 @@ test('42d: 42c saves acquire defaults; legacy does not acquire food state', () =
   legacy.restore(saved);
   assert.deepEqual(legacy.snapshot(), saved);
 });
+
+test('42d: fresh ship reaches Construction PC and Pip without injected resources', () => {
+  const session = new CrewSession(createModularHome());
+  session.director.setClock(480);
+  assert.equal(session.ironOre.total, 0);
+  assert.equal(session.ironBars.total, 0);
+  assert.equal(session.upgradeCollector(), false);
+  assert.equal(session.requestRestoration('storage'), true);
+  until(session, () => session.cargoRestored);
+  assert.equal(session.recoverRoomScrap(), true);
+  assert.equal(session.requestRestoration('smelter'), true);
+  assert.equal(session.requestRestoration('collection'), true);
+  until(session, () => session.furnaceRestored && session.collectorAvailable, 240);
+  assert.equal(session.scrap.total, 0);
+  assert.equal(session.constructionAvailable, false);
+  session.setCourse('wreck');
+  until(session, () => session.systems.autoTarget === null, 240);
+  assert.equal(session.salvageWreck(), 'coffin');
+  session.setCourse('asteroid');
+  until(session, () => session.systems.autoTarget === null, 240);
+  for (let index = 0; index < 5; index++) {
+    assert.equal(session.mineOre(), true);
+    until(session, () => !session.exploration.mining, 60);
+    assert.equal(session.requestSmeltIron(), true);
+    until(session, () => session.ironBars.total === index + 1, 600);
+  }
+  assert.equal(session.requestRestoration('makerLab'), true);
+  until(session, () => session.constructionAvailable, 600);
+  assert.equal(session.ironBars.total, 3);
+  assert.equal(session.requestRestoration('robotBay'), true);
+  until(session, () => !session.roomReadout('robotBay').locked, 600);
+  assert.equal(session.botAvailable, false);
+  assert.equal(session.requestRestoration('pip'), true);
+  until(session, () => session.botAvailable, 600);
+  assert.equal(session.ironBars.total, 0);
+  assert.equal(session.ironOre.total, 0);
+  assert.equal(session.requestRestoration('pip'), false);
+});
+
+test('42d: reject experimental meal saves without altering the current game', () => {
+  const session = new CrewSession(createModularHome());
+  const before = session.snapshot();
+  const experimental = session.snapshot();
+  experimental.food.meals = {};
+  assert.throws(() => session.restore(experimental), /Experimental meal save/);
+  assert.deepEqual(session.snapshot(), before);
+});

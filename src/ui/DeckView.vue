@@ -85,6 +85,8 @@ const {
   radar,
   radarTargets,
   collectorLevel,
+  collectorAvailable,
+  openRoom,
   targetView,
   openTarget,
   workTab,
@@ -766,6 +768,9 @@ function changeTransportPolicy(event: Event): void {
                 @click="collectTarget(targetView.id, targetView.kind)"
               >{{ targetAction(targetView.kind) }}</button>
             </div>
+            <small
+              v-if="targetView.miningRequirement"
+            >{{ targetView.miningRequirement }}</small>
             <small>Prototype resource operation. Physical mining, EVA and probes are planned replacements.</small>
           </template>
           <template
@@ -841,8 +846,13 @@ function changeTransportPolicy(event: Event): void {
           >
             <small>Collector level {{ collectorLevel }} / 3</small>
             <button
+              v-if="!collectorAvailable"
               type="button"
-              :disabled="collectorLevel >= 3"
+              @click="openRoom('collection')"
+            >Restore Collection Room</button>
+            <button
+              type="button"
+              :disabled="collectorLevel >= 3 || !collectorAvailable"
               @click="upgradeCollector"
             >Upgrade collector</button>
             <small>Prototype upgrade. Physical collector and magnet are planned.</small>
