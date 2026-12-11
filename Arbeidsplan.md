@@ -24,6 +24,30 @@ Oppdatert 11. desember 2026 etter gjennomgang av GitHub og tilgjengelige prosjek
 
 Se [42d-rapport](docs/STEPS-42D.md), [publiserte bygg](docs/RELEASES.md), [oppstart for nye chatter](LLM-ENTRY.md). Full revidert fase 4-spesifikasjon: `docs/PHASE-4.md`. Work PC administrerer oppgaver; rom og maskiner oppretter egne oppgaver. Construction PC håndterer nybygg og installasjoner, ikke restaurering. Legacy-layout og saves holdes adskilt; automatisk migrering gjenstår.
 
+
+## Oppgavefordeling og chat-handoff
+
+Opprettet 11. desember 2026. Alle sakene nedenfor er åpne og ikke bekreftet påbegynt. GitHub Issues inneholder avgrensede leveransebeskrivelser og akseptansekriterier; denne arbeidsplanen styrer fortsatt prioriteringer og endelig status.
+
+| Rolle | Aktiv sak | Startbetingelse |
+| --- | --- | --- |
+| Developer | [#1 — 42d TypeScript/Vue-port](https://github.com/SamuelGimse/idle-space-game/issues/1) | Start nå; høyeste prioritet. |
+| QA | [#2 — Baseline og fase 4-akseptanse](https://github.com/SamuelGimse/idle-space-game/issues/2) | Baseline parallelt; kandidatverifikasjon ved Developer-handoff. |
+| Graphics | [#3 — Skrog, rom og hatcher](https://github.com/SamuelGimse/idle-space-game/issues/3) | Parallell asset-leveranse; godkjenning før integrasjon. |
+| Animation | [#4 — Callum, Ellie og aktiviteter](https://github.com/SamuelGimse/idle-space-game/issues/4) | Parallell asset-leveranse; bevar godkjent gangatlas. |
+| Sound | [#5 — Lyd og avspillingsaudit](https://github.com/SamuelGimse/idle-space-game/issues/5) | Parallell audit og event-mapping; ingen unødvendig OGG-erstatning. |
+| Lore | [#6 — Første vrak og funn](https://github.com/SamuelGimse/idle-space-game/issues/6) | Kun forarbeid; fase 43-implementasjon venter. |
+| Game Design | [#7 — Startøkonomi og progresjon](https://github.com/SamuelGimse/idle-space-game/issues/7) | Parallell analyse; balanseendringer krever godkjenning. |
+| Developer (neste) | [#8 — 42e måltider og familieintegrasjon](https://github.com/SamuelGimse/idle-space-game/issues/8) | Avventer #1 og godkjent 42d-grunnlag. |
+
+### Oppstartsprompt for hver fagchat
+
+Kopier følgende og erstatt ROLLE og SAK med én rad fra tabellen:
+
+> Du er ROLLE for Idle Space Game. Bruk GitHub-repo SamuelGimse/idle-space-game. Les LLM-ENTRY.md, den aktive delen av Arbeidsplan.md og GitHub-sak SAK med alle akseptansekriterier. Kontroller siste main-commit og relevante prosjektregler. Utfør kun din tildelte oppgave; respekter avhengigheter og godkjenningskrav. Bruk en separat oppgavegren, push og lever PR når mulig. Ikke endre arbeidsplanen, svekk lint, overskriv godkjente assets, eller publiser et nytt stabilt bygg. Rapporter commit SHA, endrede filer, faktiske testresultater, blokkere og neste steg i saken. Planner koordinerer review, integrasjon og endelig godkjenning. Hvis et verktøy eller en regel mangler, rapporter det eksplisitt.
+
+Ingen ny fagchat kan opprettes automatisk fra plan-chatten. Rolle velges ved oppstart i en manuelt opprettet prosjektchat. Separate grener hindrer samtidige endringer i de samme filene; ikke merge før review. QA kan opprette avgrensede feilrapporter, men nye utviklingsprioriteringer skal forankres her. Kun Planner lukker oppgaver etter verifisert handoff og oppdaterer hovedplanen. Arbeid på #1 før #8; #2 avslutter fase 4-godkjenning etter integrasjon av godkjente assets og øvrige akseptansekrav. Ingen fase 43-implementasjon før fase 4 er godkjent.
+
 ---
 
 ## Tidligere arbeidsplan (historikk)
