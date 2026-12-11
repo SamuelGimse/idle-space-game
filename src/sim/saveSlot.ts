@@ -82,20 +82,30 @@ export function parseCheckpoint(value: unknown): Checkpoint | null {
   return record as Checkpoint;
 }
 
-/** Try newest current checkpoint, then its backup, without changing a running game on failure. */
+/** Rank current and backup snapshots by their actual revision, not envelope order. */
 export function restoreCheckpoint(
   session: CrewSession,
   candidates: readonly Checkpoint[],
 ): Checkpoint | null {
-  for (const candidate of [...candidates].sort((a, b) => b.revision - a.revision)) {
-    for (const snapshot of [candidate.current, candidate.previous]) {
-      if (!snapshot) continue;
-      try {
-        session.restore(snapshot);
-        return { ...candidate, current: session.snapshot(), previous: null };
-      } catch {
-        // The independent session validation rejects corrupt state before applying it.
-      }
+  const latestRevision = Math.max(0, ...candidates.map((record) => record.revision));
+  const snapshots = candidates
+    .flatMap((record) => [
+      { record, snapshot: record.current, revision: record.revision, current: true },
+      { record, snapshot: record.previous, revision: record.revision - 1, current: false },
+    ])
+    .sort((a, b) => b.revision - a.revision || Number(b.current) - Number(a.current));
+  for (const candidate of snapshots) {
+    if (!candidate.snapshot) continue;
+    try {
+      session.restore(candidate.snapshot);
+      return {
+        version: 1,
+        revision: latestRevision,
+        current: session.snapshot(),
+        previous: candidate.current ? candidate.record.previous : null,
+      };
+    } catch {
+      // Independent session validation rejects corrupt state before applying it.
     }
   }
   return null;
