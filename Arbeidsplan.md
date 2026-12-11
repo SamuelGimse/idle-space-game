@@ -2,22 +2,22 @@
 
 Oppdatert 11. desember 2026 etter gjennomgang av GitHub og tilgjengelige prosjektdokumenter. Denne filen er eneste autoritative arbeidsliste. Plan-chatten vedlikeholder den; tidligere milepæler nedenfor er referanse, ikke oppdatert teststatus.
 
-**Viktig:** `main` har 42c TypeScript/Vue-kildekode. GitHub Pages har stabil 42d HTML og separat 42e-måltidseksperiment. Ingen av de nyere HTML-byggene er bevis på integrert TypeScript/Vue-kildekode. De komplette kjørbare modulene fra 42d og 42e er sikret byte-identisk i [recovery-grenen](https://github.com/SamuelGimse/idle-space-game/tree/b4b6d39b8fcf6405b69130b47c94646b3599dcac/recovery). Den opprinnelige nyere TypeScript/Vue-kilden er ikke gjenfunnet; den skal rekonstrueres fra 42c og de faktiske runtime-modulene. Godkjent gangatlas, P0–P4-utkast og hovedatlas v2.1 er nå sikret; enkelte øvrige grafikkmastere og WAV-originaler mangler fortsatt i repoet. Se [gjenopprettingsstatus](docs/RECOVERY-STATUS.md).
+**Viktig:** `main` har nå 42d-portert TypeScript/Vue etter merge av PR #13; full verifisering gjenstår. GitHub Pages har stabil 42d HTML og separat 42e-måltidseksperiment. Ingen av de nyere HTML-byggene er bevis på integrert TypeScript/Vue-kildekode. De komplette kjørbare modulene fra 42d og 42e er sikret byte-identisk i [recovery-grenen](https://github.com/SamuelGimse/idle-space-game/tree/b4b6d39b8fcf6405b69130b47c94646b3599dcac/recovery). Den opprinnelige nyere TypeScript/Vue-kilden er ikke gjenfunnet; #1 har rekonstruert 42d fra 42c og faktiske runtime-moduler. #8 porter 42e videre. Godkjent gangatlas, P0–P4-utkast og hovedatlas v2.1 er nå sikret; enkelte øvrige grafikkmastere og WAV-originaler mangler fortsatt i repoet. Se [gjenopprettingsstatus](docs/RECOVERY-STATUS.md).
 
 | Oppgave | Status | Neste krav |
 | --- | --- | --- |
 | 42b — UI | Kjerne/HTML tidligere testet | Full Vue-godkjenning. |
 | 42c — Modulært skip | Kildekode på main | 12 romplasser, hovedgang, seks hatcher, faste endeseksjoner, ett solcellepanel. Full skrogkunst, korridorkatalog, sammenkobling og lagringsmigrering gjenstår. |
-| 42d — Restaurering og matproduksjon | Stabil publisert HTML; 91 tidligere kjernetester dokumentert | Port 42d fra de gjenopprettede runtime-modulene inn i 42c TypeScript/Vue; ikke vent på det gamle ZIP-arkivet. Alle ni låste rom har restaureringsoppskrifter i 42d-rapporten. Cargo Hold gir 5 scrap; Smelter/Collection Room bruker scrap. Workshop låser opp Construction PC; Pip monteres ved dock. Kultivator og fysisk tomatlevering til kjøleskap er dokumentert. Full reparasjonsgrafikk, lyssetting, modellprioritering og Vue-verifisering gjenstår. |
-| 42e — Familie og mat | Separat eksperimentell HTML; 13 tidligere mock-/patchtester, nettlesergodkjenning gjenstår | Port til typed source etter 42d-gjenoppretting. Verifiser ekte ruter, avbrudd, måltider, bonuser og save/load. Integrer godkjente sprites, sitting/spising og familieaktiviteter. |
+| 42d — Restaurering og matproduksjon | Typed port merget i PR #13; stabil HTML uendret; QA utestående | Verifiser 42d-porten fra de gjenopprettede runtime-modulene. Developer rapporterer 88/88 alternative smoke-tester og 0 corecheck-diagnostikk; full Node 24, Vue og nettleser ikke kjørt. Alle ni låste rom har restaureringsoppskrifter i 42d-rapporten. Cargo Hold gir 5 scrap; Smelter/Collection Room bruker scrap. Workshop låser opp Construction PC; Pip monteres ved dock. Kultivator og fysisk tomatlevering til kjøleskap er dokumentert. Full reparasjonsgrafikk, lyssetting, modellprioritering og Vue-verifisering gjenstår. |
+| 42e — Familie og mat | Separat eksperimentell HTML; #8 kan starte fra merget 42d med QA-forbehold | Port til typed source. 13 tidligere mock-/patchtester er ikke nettlesergodkjenning. Verifiser ekte ruter, avbrudd, måltider, bonuser og save/load. Integrer godkjente sprites, sitting/spising og familieaktiviteter. |
 | 43–43c | Planlagt | Vrak og historie, fysisk kanon/magnet/Collection Room, EVA med tether, planetsonde med gulvluke. |
 | 44–49 | Planlagt | Flyttbare rom, modulære tunneler, byggeplasser, maskinoppgraderinger, rør, strøm/batterier og fremdrift. |
 | 50–66 | Planlagt | Roboter, forskning, progresjon, stabilitet, optimalisering og utgivelse. |
 
 ## Prioritert neste arbeid
 
-1. Port 42d fra de 65 gjenopprettede runtime-modulene og eksisterende 42c TypeScript/Vue. Sammenlign faktisk spilloppførsel; ikke overskriv stabil HTML. Originalarkivet er ikke lenger en blokkering for videre arbeid.
-2. Integrere 42e-måltider fra de 66 gjenopprettede runtime-modulene i typed source og Vue-adapter, med separate tester. Behold eksperimentelle saves separat.
+1. Verifiser merget 42d-port (#1/PR #13) med #2 og #16. Sammenlign faktisk spilloppførsel; behold stabil HTML. Etabler reproduserbar Node 24- og nettleser-CI (#16).
+2. Start #8: Integrere 42e-måltider fra de 66 gjenopprettede runtime-modulene i typed source og Vue-adapter, med separate tester. 42d er godkjent som utviklingsgrunnlag, ikke full QA/release. Behold eksperimentelle saves separat.
 3. Importere gjenværende unike grafikkmastere fra den separate, verifiserte asset-handoffpakken hvis den er tilgjengelig. Behold godkjent gangatlas og kildefiler på GitHub. WAV-mastere kan gjenopprettes senere; alle 43 runtime-lyder er sikret. Se `docs/RECOVERY-STATUS.md`.
 4. Fullføre akseptansekriteriene i `docs/PHASE-4.md` og `experiments/42e-meals/README.md`. Kjør Node 24, `npm ci`, `npm run verify`, relevante smoke-/browser-tester, IndexedDB og tofanelås. Rapporter faktiske resultater.
 5. Integrere godkjente karakterark og modulært skrog. Fullfør utestående fase 4 før fase 43.
@@ -27,18 +27,18 @@ Se [42d-rapport](docs/STEPS-42D.md), [publiserte bygg](docs/RELEASES.md), [oppst
 
 ## Oppgavefordeling og chat-handoff
 
-Opprettet 11. desember 2026. Alle sakene nedenfor er åpne og ikke bekreftet påbegynt. GitHub Issues inneholder avgrensede leveransebeskrivelser og akseptansekriterier; denne arbeidsplanen styrer fortsatt prioriteringer og endelig status.
+Opprettet 11. desember 2026. Oppdatert etter verifisert merge av PR #9–15 og gjennomgang av #1–8-handoffene. Alle åtte opprinnelige saker er fortsatt åpne; merge av en leveranse er ikke full akseptanse. GitHub Issues inneholder avgrensede leveransebeskrivelser og akseptansekriterier; denne arbeidsplanen styrer fortsatt prioriteringer og endelig status.
 
 | Rolle | Aktiv sak | Startbetingelse |
 | --- | --- | --- |
-| Developer | [#1 — 42d TypeScript/Vue-port](https://github.com/SamuelGimse/idle-space-game/issues/1) | Start nå; høyeste prioritet. |
-| QA | [#2 — Baseline og fase 4-akseptanse](https://github.com/SamuelGimse/idle-space-game/issues/2) | Baseline parallelt; kandidatverifikasjon ved Developer-handoff. |
-| Graphics | [#3 — Skrog, rom og hatcher](https://github.com/SamuelGimse/idle-space-game/issues/3) | Parallell asset-leveranse; godkjenning før integrasjon. |
-| Animation | [#4 — Callum, Ellie og aktiviteter](https://github.com/SamuelGimse/idle-space-game/issues/4) | Parallell asset-leveranse; bevar godkjent gangatlas. |
-| Sound | [#5 — Lyd og avspillingsaudit](https://github.com/SamuelGimse/idle-space-game/issues/5) | Parallell audit og event-mapping; ingen unødvendig OGG-erstatning. |
-| Lore | [#6 — Første vrak og funn](https://github.com/SamuelGimse/idle-space-game/issues/6) | Kun forarbeid; fase 43-implementasjon venter. |
-| Game Design | [#7 — Startøkonomi og progresjon](https://github.com/SamuelGimse/idle-space-game/issues/7) | Parallell analyse; balanseendringer krever godkjenning. |
-| Developer (neste) | [#8 — 42e måltider og familieintegrasjon](https://github.com/SamuelGimse/idle-space-game/issues/8) | Avventer #1 og godkjent 42d-grunnlag. |
+| Developer | [#1 — 42d TypeScript/Vue-port](https://github.com/SamuelGimse/idle-space-game/issues/1) | PR #13 merget; alternativ corecheck/smoke rapportert; QA #2/#16 gjenstår. |
+| QA | [#2 — Baseline og fase 4-akseptanse](https://github.com/SamuelGimse/idle-space-game/issues/2) | PR #12 merget; faktisk kandidat-, browser- og lagringsakseptanse gjenstår. |
+| Graphics | [#3 — Skrog, rom og hatcher](https://github.com/SamuelGimse/idle-space-game/issues/3) | PR #15 draft-art merget; visuell godkjenning og #18-geometri før integrasjon. |
+| Animation | [#4 — Callum, Ellie og aktiviteter](https://github.com/SamuelGimse/idle-space-game/issues/4) | PR #14 draft 01 merget; visuell review og #19 gjenstår. |
+| Sound | [#5 — Lyd og avspillingsaudit](https://github.com/SamuelGimse/idle-space-game/issues/5) | PR #10 audit merget; seks mockfeil følges opp i #17. |
+| Lore | [#6 — Første vrak og funn](https://github.com/SamuelGimse/idle-space-game/issues/6) | PR #9 lore merget; forslag må godkjennes; #22 følger opp steg 43. |
+| Game Design | [#7 — Startøkonomi og progresjon](https://github.com/SamuelGimse/idle-space-game/issues/7) | PR #11 audit merget; ingen forslag godkjent som runtimeendring. |
+| Developer | [#8 — 42e måltider og familieintegrasjon](https://github.com/SamuelGimse/idle-space-game/issues/8) | Forarbeid rapportert. Start på oppdatert main; #1 godkjent som utviklingsgrunnlag med QA-forbehold. |
 
 ### Oppstartsprompt for hver fagchat
 
@@ -46,7 +46,32 @@ Kopier følgende og erstatt ROLLE og SAK med én rad fra tabellen:
 
 > Du er ROLLE for Idle Space Game. Bruk GitHub-repo SamuelGimse/idle-space-game. Les LLM-ENTRY.md, den aktive delen av Arbeidsplan.md og GitHub-sak SAK med alle akseptansekriterier. Kontroller siste main-commit og relevante prosjektregler. Utfør kun din tildelte oppgave; respekter avhengigheter og godkjenningskrav. Bruk en separat oppgavegren, push og lever PR når mulig. Ikke endre arbeidsplanen, svekk lint, overskriv godkjente assets, eller publiser et nytt stabilt bygg. Rapporter commit SHA, endrede filer, faktiske testresultater, blokkere og neste steg i saken. Planner koordinerer review, integrasjon og endelig godkjenning. Hvis et verktøy eller en regel mangler, rapporter det eksplisitt.
 
-Ingen ny fagchat kan opprettes automatisk fra plan-chatten. Rolle velges ved oppstart i en manuelt opprettet prosjektchat. Separate grener hindrer samtidige endringer i de samme filene; ikke merge før review. QA kan opprette avgrensede feilrapporter, men nye utviklingsprioriteringer skal forankres her. Kun Planner lukker oppgaver etter verifisert handoff og oppdaterer hovedplanen. Arbeid på #1 før #8; #2 avslutter fase 4-godkjenning etter integrasjon av godkjente assets og øvrige akseptansekrav. Ingen fase 43-implementasjon før fase 4 er godkjent.
+Ingen ny fagchat kan opprettes automatisk fra plan-chatten. Rolle velges ved oppstart i en manuelt opprettet prosjektchat. Separate grener hindrer samtidige endringer i de samme filene; ikke merge før review. QA kan opprette avgrensede feilrapporter, men nye utviklingsprioriteringer skal forankres her. Kun Planner lukker oppgaver etter verifisert handoff og oppdaterer hovedplanen. #1 er merget og #8 kan nå starte; #2 avslutter fase 4-godkjenning etter integrasjon av godkjente assets og øvrige akseptansekrav. Ingen fase 43-implementasjon før fase 4 er godkjent.
+
+
+## Arbeidsrunde 2 — nye avgrensede oppgaver
+
+Opprettet 11. desember 2026. Fase 4 har fortsatt forrang. Ingen av de nye sakene er bekreftet påbegynt. Oppgavegrenene skal avgrenses slik at #8 ikke får konkurrerende endringer i simulasjon, session eller adaptere.
+
+| Sak | Prioritet | Startbetingelse og ansvar |
+| --- | --- | --- |
+| [#16 — Node 24 / CI og nettleser](https://github.com/SamuelGimse/idle-space-game/issues/16) | P0 | Start nå; DevOps eier reproduserbar runner, #2 eier QA-godkjenning. |
+| [#17 — Audio-cooldown og radius](https://github.com/SamuelGimse/idle-space-game/issues/17) | P1 | Start nå; audio-manager og tester, koordiner felles adaptere med #8. |
+| [#18 — Hatch-adapter og korridorgeometri](https://github.com/SamuelGimse/idle-space-game/issues/18) | P1 | Start analyse og isolert geometri/tester; integrasjon etter koordinering med #8 og godkjent #3-art. |
+| [#19 — Familieatlas draft 02](https://github.com/SamuelGimse/idle-space-game/issues/19) | P2 | Start ny asset-pakke; ikke overskriv draft 01 eller godkjent walk-atlas. |
+| [#20 — Layout-/save-migrering](https://github.com/SamuelGimse/idle-space-game/issues/20) | P1 | Start kontrakt og fixtures; delt runtime-endring koordineres etter #8. |
+| [#21 — Arbeidskøkontroller](https://github.com/SamuelGimse/idle-space-game/issues/21) | P2 | Start audit/testmatrise, isolerte UI-kontrakter; felles runtime etter koordinering. |
+| [#22 — Steg 43: Vrak og historiefunn](https://github.com/SamuelGimse/idle-space-game/issues/22) | P3 | Forarbeid nå, implementasjon avventer fase 4-akseptanse og godkjent lore. |
+| [#23 — Steg 43a: Mining Cannon/Collector](https://github.com/SamuelGimse/idle-space-game/issues/23) | P3 | Forarbeid nå, implementasjon avventer fase 4 og godkjent bootstrap. |
+| [#24 — Steg 43b: EVA](https://github.com/SamuelGimse/idle-space-game/issues/24) | P3 | Forarbeid nå, implementasjon avventer fase 4, tidligere steg og avklart kiste/Airlock-økonomi. |
+| [#25 — Steg 43c: Planetsonde](https://github.com/SamuelGimse/idle-space-game/issues/25) | P3 | Forarbeid nå, implementasjon avventer fase 4 og tidligere fysiske utvinningssystemer. |
+
+### Godkjenningsgrunnlag
+
+- Verifisert på GitHub: PR #9–15 merget; #1-kandidat `e2a51152ce346d03c07e7b1a68084a5e72f263cb` er ancestor av main. 42d-kilden er et tillatt utviklingsgrunnlag for #8, ikke et fullverifisert releasebygg. Eldre statusformuleringer i domenedokumenter beskriver recovery-baseline.
+- Rapporter fra #1/#2: 88/88 alternative smoke-funksjoner, 0 corecheck-diagnostikk, 16/16 isolerte saveSlot-tester; ingen full Node 24 CLI, lint/format, Vue/Vite eller reell browser/IndexedDB godkjent. #16 etablerer testmiljø, #2 verifiserer nøyaktig kandidat-SHA. Ingen påstand om at Planner har kjørt testene selv.
+- PR #14/#15 inneholder draft-assets; merge er kun bevaring, ikke kunstgodkjenning. Ingen integrasjon før review. PR #9/#11 inneholder forslag; ingen ny balanse/kanon eller Home Light er automatisk godkjent.
+- Ny fase 5-kode venter på eksplisitt fase 4-akseptanse. Forarbeid til #22–25 skal ikke lage konkurrerende roadmap. Behold 01–66, 43a–c og eksisterende release-entrypoints.
 
 ---
 
