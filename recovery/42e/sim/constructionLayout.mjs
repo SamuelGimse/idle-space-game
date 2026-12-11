@@ -1,0 +1,158 @@
+import { expansionPorts, } from '@game/content/home.ts';
+import { modularSolarPosition, tilePosition, } from '@game/sim/shipGeometry.ts';
+import { shortestRoute, } from '@game/sim/path.ts';
+import { buildShip, isWalkable, tileKey, } from '@game/sim/ship.ts';
+export function blueprintRoom(blueprint) {
+    const sideways = blueprint.rotation === 90 || blueprint.rotation === 270;
+    const width = blueprint.kind === 'workshop' ? 4 : 5;
+    const height = 3;
+    return {
+        id: 'module-' + blueprint.id,
+        x: blueprint.x,
+        y: blueprint.y,
+        width: sideways ? height : width,
+        height: sideways ? width : height,
+    };
+}
+// Temporary bounded construction area; the renderer keeps the original origin.
+export function validPlacement(placement) {
+    return Number.isSafeInteger(placement.x) && Number.isSafeInteger(placement.y) &&
+        placement.x >= 0 && placement.x <= 96 && placement.y >= -2 && placement.y <= 32 &&
+        [0, 90, 180, 270].includes(placement.rotation) && typeof placement.mirrored === 'boolean';
+}
+function offsetsFor(ship) {
+    const offsets = {};
+    for (const door of ship.doors) {
+        const first = ship.rooms.find((room) => room.id === door.roomIds[0]);
+        const second = ship.rooms.find((room) => room.id === door.roomIds[1]);
+        const tile = door.tiles[0];
+        if (first && second && tile)
+            offsets[door.id] = first.y + first.height + 1 === second.y ? tile.x : tile.y;
+    }
+    return offsets;
+}
+// Existing exterior solar wings and mounts occupy physical space even though
+// they are not walkable tiles. Test the proposed outer hull, not only its floor.
+function clearsExterior(world, room) {
+    if (world.layoutId === 'home-v4') {
+        const topLeft = tilePosition({ x: room.x - 1, y: room.y - 1 });
+        const bottomRight = tilePosition({ x: room.x + room.width + 1, y: room.y + room.height + 1 });
+        return !(topLeft.x < modularSolarPosition.x + 162 && bottomRight.x > modularSolarPosition.x - 2 &&
+            topLeft.y < modularSolarPosition.y + 61 && bottomRight.y > modularSolarPosition.y);
+    }
+    const engine = world.rooms.find((entry) => entry.id === 'engine');
+    if (!engine)
+        return true;
+    const left = room.x - 1;
+    const right = room.x + room.width + 1;
+    const top = room.y - 1;
+    const bottom = room.y + room.height + 1;
+    const overlaps = (x, y, width, height) => left < x + width && right > x && top < y + height && bottom > y;
+    return !overlaps(engine.x - 1, engine.y - 5, 12, 5) &&
+        !overlaps(engine.x - 1, engine.y + 5, 12, 5);
+}
+function computePlan(world, blueprint) {
+    if (!validPlacement(blueprint))
+        return null;
+    const room = blueprintRoom(blueprint);
+    if (!clearsExterior(world, room))
+        return null;
+    try {
+        const offsets = offsetsFor(world);
+        const layout = [...world.rooms, room];
+        const preview = buildShip(layout, world.fixtures, 1, offsets);
+        const connections = preview.doors.filter((door) => door.roomIds.includes(room.id));
+        if (world.layoutId === 'home-v4' && !connections.some((door) => door.roomIds.some((id) => id.startsWith('module-') && id !== room.id) || expansionPorts(world).some((port) => door.roomIds.includes(port.roomId) && (port.facing === 'north' ? room.y + room.height === port.tile.y : room.y === port.tile.y + 1))))
+            return null;
+        // One shared hatch per new module for this milestone. No extensions over engine exhaust or cockpit glazing.
+        const connection = connections[0];
+        if (connections.length !== 1 || !connection || connection.roomIds.includes('engine') || connection.roomIds.includes('cockpit'))
+            return null;
+        const neighbor = world.rooms.find((entry) => connection.roomIds.includes(entry.id));
+        if (!neighbor)
+            return null;
+        const vertical = neighbor.x + neighbor.width + 1 === room.x || room.x + room.width + 1 === neighbor.x;
+        const start = vertical ? Math.max(neighbor.y, room.y) : Math.max(neighbor.x, room.x);
+        const end = vertical ? Math.min(neighbor.y + neighbor.height, room.y + room.height) : Math.min(neighbor.x + neighbor.width, room.x + room.width);
+        const facing = vertical ? (neighbor.x < room.x ? -1 : 1) : (neighbor.y < room.y ? -1 : 1);
+        const offsetsToTry = Array.from({ length: end - start }, (_, index) => blueprint.mirrored ? end - 1 - index : start + index);
+        for (const offset of offsetsToTry) {
+            const geometry = buildShip(layout, world.fixtures, 1, { ...offsets, [connection.id]: offset });
+            const ship = { ...geometry, ...(world.lockedRooms ? { lockedRooms: world.lockedRooms } : {}) };
+            const door = ship.doors.find((entry) => entry.id === connection.id);
+            if (world.layoutId === 'home-v4' && connection.roomIds.some((id) => id.startsWith('cross-')) && !expansionPorts(world).some((port) => door?.tiles.some((tile) => tileKey(tile) === tileKey(port.tile))))
+                continue;
+            const point = door?.tiles[0];
+            if (!door || !point)
+                continue;
+            const approach = { x: point.x + (vertical ? facing : 0), y: point.y + (vertical ? 0 : facing) };
+            const interior = { x: point.x - (vertical ? facing : 0), y: point.y - (vertical ? 0 : facing) };
+            if (!isWalkable(world, approach) || !isWalkable(ship, interior))
+                continue;
+            // Structural connectivity is checked independently of temporary closed doors.
+            if (!shortestRoute(ship, approach, new Set([tileKey(interior)])))
+                continue;
+            return { ship, room, door, approach };
+        }
+    }
+    catch {
+        return null;
+    }
+    return null;
+}
+const planCache = new WeakMap();
+export function planConstruction(world, blueprint) {
+    let cache = planCache.get(world);
+    if (!cache || cache.rooms !== world.rooms) {
+        cache = { rooms: world.rooms, plans: new Map() };
+        planCache.set(world, cache);
+    }
+    const key = JSON.stringify(blueprint);
+    if (cache.plans.has(key))
+        return cache.plans.get(key) ?? null;
+    const plan = computePlan(world, blueprint);
+    if (cache.plans.size >= 32)
+        cache.plans.clear();
+    cache.plans.set(key, plan);
+    return plan;
+}
+export function suggestedPlacement(world, kind, id) {
+    if (world.layoutId === 'home-v4') {
+        const width = kind === 'workshop' ? 4 : 5;
+        for (const port of expansionPorts(world)) {
+            for (const rotation of [0, 90]) {
+                const w = rotation === 0 ? width : 3;
+                const h = rotation === 0 ? 3 : width;
+                for (let x = port.tile.x - w + 1; x <= port.tile.x; x++) {
+                    const placement = { x, y: port.facing === 'north' ? port.tile.y - h : port.tile.y + 1, rotation, mirrored: false };
+                    if (planConstruction(world, { ...placement, kind, id }))
+                        return placement;
+                }
+            }
+        }
+    }
+    for (let y = -2; y <= 32; y++) {
+        for (let x = 0; x <= 96; x++) {
+            const placement = { x, y, rotation: 0, mirrored: false };
+            if (planConstruction(world, { ...placement, kind, id }))
+                return placement;
+        }
+    }
+    return null;
+}
+/** Keep the live ship reference held by journeys, actors, audio and UI. */
+export function replaceGeometry(target, geometry) {
+    const previous = new Map(target.doors.map((door) => [door.id, door]));
+    const doors = geometry.doors.map((door) => {
+        const existing = previous.get(door.id);
+        return existing && existing.tiles.length === door.tiles.length &&
+            existing.tiles.every((point, index) => tileKey(point) === tileKey(door.tiles[index] ?? point)) ? existing : { ...door };
+    });
+    Object.assign(target, {
+        rooms: geometry.rooms,
+        fixtures: geometry.fixtures,
+        floorTiles: geometry.floorTiles,
+        walls: geometry.walls,
+        doors,
+    });
+}

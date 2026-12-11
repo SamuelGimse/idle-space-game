@@ -1,0 +1,818 @@
+import { createHome, createModularHome, stationFor, stationsFor, } from '@game/content/home.ts';
+import { smeltIron, } from '@game/content/recipes.ts';
+import { workDefinition, } from '@game/content/workCatalog.ts';
+import { ActorGroup, } from '@game/sim/actorGroup.ts';
+import { BuildQueue, buildCatalog, } from '@game/sim/buildQueue.ts';
+import { startSimulation, } from '@game/sim/clock.ts';
+import { blueprintRoom, planConstruction, } from '@game/sim/constructionLayout.ts';
+import { CrewDirector, } from '@game/sim/crewDirector.ts';
+import { cultureWatts, DomesticFood, } from '@game/sim/domesticFood.ts';
+import { EllieRoutine, } from '@game/sim/ellieRoutine.ts';
+import { computer, } from '@game/sim/equipment.ts';
+import { Exploration, wreckOre, } from '@game/sim/exploration.ts';
+import { acceleration, brakingAcceleration, maximumSpeed, ShipSystems, } from '@game/sim/flight.ts';
+import { RoomRestoration, } from '@game/sim/roomRestoration.ts';
+import { migrateHomeJourneys, } from '@game/sim/homeMigration.ts';
+import { Inventory, } from '@game/sim/inventory.ts';
+import { Journey, } from '@game/sim/journey.ts';
+import { canCancelProduction, isAutomaticOrder, machinePriorities, ProductionOrders, productionStatusLabels, transportLabel, } from '@game/sim/production.ts';
+import { TransportBot, } from '@game/sim/transportBot.ts';
+import { chooseTransportWorker, isTransportMode, transportModeLabels, } from '@game/sim/transportPolicy.ts';
+export { stationPanelFor } from '@game/sim/panels.ts';
+export const doorNames = ['Engine', 'Smelter', 'Workshop', 'Cockpit', 'Cabin', 'Galley'];
+export const demoTimes = [
+    { minute: 750, label: '12:30 Play' },
+    { minute: 1050, label: '17:30 Help Ellie' },
+    { minute: 1080, label: '18:00 Bedtime' },
+    { minute: 0, label: '00:00 Sleep' },
+    { minute: 420, label: '07:00 Work' },
+];
+export class CrewSession {
+    travel;
+    director;
+    ellie;
+    actors;
+    world;
+    inventory;
+    production;
+    construction;
+    bot;
+    systems;
+    restoration;
+    food;
+    exploration;
+    nextProductionId = 1;
+    policy = 'callum';
+    assignments = new Map();
+    constructor(world, travel = new Journey(world), starterOre = 1) {
+        this.inventory = new Inventory({ ironOre: world.layoutId === 'home-v4' && world.lockedRooms?.size ? 0 : starterOre, ironBar: 0 });
+        this.restoration = new RoomRestoration(world, this.inventory);
+        this.food = new DomesticFood(world);
+        this.production = new ProductionOrders(undefined, this.inventory);
+        this.construction = new BuildQueue(this.inventory, world);
+        this.world = world;
+        this.systems = new ShipSystems(world);
+        this.exploration = new Exploration(world, this.systems.universe);
+        if (world.layoutId === 'home-v4' && world.lockedRooms?.size)
+            this.exploration.begin();
+        this.actors = new ActorGroup(world);
+        this.travel = travel;
+        this.ellie = new EllieRoutine(world, world.daughter);
+        this.bot = new TransportBot(world, this.production);
+        this.director = new CrewDirector(travel, this.ellie, () => this.production.manualPendingCount + this.construction.rows.length + this.restoration.rows.length, this.production, () => !this.bot.enabled && !this.construction.carried && !this.restoration.cargo && !this.food.carryingHarvest, () => this.externalDestination(), (dt) => this.workExternal(dt), () => this.systems.furnacePowered, () => this.systems.manualRequested || this.construction.active || this.systems.furnaceDamaged || this.restoration.active || this.food.carryingHarvest, () => this.food.canHarvest && (!this.food.active || !this.callumCargo), () => this.food.harvest(), this.food.meals, () => !this.callumCargo && !this.food.carryingHarvest && !this.systems.manualRequested);
+        this.actors.add(travel, () => this.callumCargo || this.food.carryingHarvest ? 3 : this.director.transport ? 2 : 1);
+        this.actors.add(this.ellie.travel, () => 1);
+        this.actors.add(this.bot.travel, () => this.botCargo ? 3 : this.bot.currentTask ? 2 : 0, 'bot');
+    }
+    snapshot() {
+        const data = {
+            version: 1,
+            systems: this.systems.snapshot(),
+            exploration: this.exploration.snapshot(),
+            machinePriority: this.machinePriority,
+            layout: (this.world.layoutId ?? 'home-v3'),
+            ...(this.world.layoutId === 'home-v4' ? { restoration: this.restoration.snapshot(), food: this.food.snapshot() } : {}),
+            doors: this.world.doors.map((door) => ({ id: door.id, open: door.open })),
+            production: this.production.snapshot(),
+            construction: this.construction.snapshot(),
+            director: this.director.snapshot(),
+            callum: this.travel.snapshot(),
+            ellie: this.ellie.snapshot(),
+            pip: this.bot.snapshot(),
+            nextProductionId: this.nextProductionId,
+            transportPolicy: this.policy,
+            transportAssignments: [...this.assignments.entries()].filter(([id]) => this.production.pending.some((order) => order.id === id)),
+        };
+        // Plain detached JSON, including when Vue wraps actor positions in reactive proxies.
+        return JSON.parse(JSON.stringify(data));
+    }
+    restore(saved) {
+        // A corrupt save must not partially replace a running game.
+        if ((saved.layout === 'home-v4') !== (this.world.layoutId === 'home-v4'))
+            throw new Error('Different ship layout. Open the matching Modular or Legacy edition to load this file.');
+        const checked = new CrewSession(this.world.layoutId === 'home-v4' ? createModularHome() : createHome());
+        const detached = JSON.parse(JSON.stringify(saved));
+        checked.applySnapshot(detached);
+        this.applySnapshot(detached);
+    }
+    applySnapshot(saved) {
+        if (this.world.layoutId === 'home-v4') {
+            if (!saved.restoration)
+                throw new Error('Missing modular restoration state');
+            this.restoration.restoreLocks(saved.restoration);
+        }
+        this.construction.restoreGeometry(saved.construction);
+        this.systems.restore(saved.systems);
+        this.exploration.restore(saved.exploration ?? new Exploration(this.world).snapshot(), !saved.systems?.universe);
+        const priority = saved.machinePriority ?? 'off';
+        if (!machinePriorities.includes(priority))
+            throw new Error('Invalid machine priority');
+        this.production.automaticPriority = priority;
+        if (saved.version !== 1 || !['home-v1', 'home-v2', 'home-v3', 'home-v4'].includes(saved.layout) ||
+            !Number.isSafeInteger(saved.nextProductionId) || saved.nextProductionId < 1 ||
+            saved.doors.length !== this.world.doors.length)
+            throw new Error('Unsupported save');
+        const doors = new Map(saved.doors.map((door) => [door.id, door.open]));
+        for (const door of this.world.doors) {
+            const open = doors.get(door.id);
+            if (typeof open !== 'boolean' || (door.passage && !open) || (open && door.roomIds.some((id) => this.world.lockedRooms?.has(id))))
+                throw new Error('Invalid saved doors');
+            door.open = open;
+        }
+        migrateHomeJourneys(this.world, saved.layout, [saved.callum, saved.ellie.travel, saved.pip.travel]);
+        if (saved.layout !== 'home-v4')
+            saved.layout = 'home-v3';
+        this.actors.resetYields();
+        this.production.restore(saved.production);
+        if (saved.restoration)
+            this.restoration.restore(saved.restoration);
+        if (this.food.active)
+            this.food.restore(saved.food ?? new DomesticFood(this.world).snapshot());
+        if (!this.exploration.coffinFound && (this.ironOre.total || this.ironBars.total || saved.production.orders.length || saved.construction.orders.length))
+            throw new Error('Storage not recovered');
+        this.construction.restore(saved.construction);
+        this.nextProductionId = saved.nextProductionId;
+        // Older checkpoints used only Pip's enabled flag to identify the transport worker.
+        const policy = saved.transportPolicy ?? (saved.pip.enabled ? 'pip' : 'callum');
+        if (!isTransportMode(policy))
+            throw new Error('Invalid transport policy');
+        this.policy = policy;
+        this.assignments.clear();
+        for (const [id, mode] of saved.transportAssignments ?? []) {
+            if (!isTransportMode(mode) || this.assignments.has(id) ||
+                !this.production.pending.some((order) => order.id === id)) {
+                throw new Error('Invalid saved transport assignment');
+            }
+            this.assignments.set(id, mode);
+        }
+        if (!this.botAvailable && saved.pip.enabled)
+            throw new Error('Robot unavailable in this starter ship');
+        this.bot.restore(saved.pip);
+        this.travel.restore(saved.callum);
+        this.ellie.restore(saved.ellie);
+        this.director.restore(saved.director);
+        if ((this.bot.enabled && this.director.transport) ||
+            (this.construction.carried && this.carriedMaterial && !this.bot.enabled) ||
+            (this.food.carryingHarvest && this.callumCargo) || this.usedCapacity > this.director.capacity) {
+            throw new Error('Invalid saved task ownership or queue capacity');
+        }
+        this.actors.validateReservations();
+    }
+    get layoutId() { return this.world.layoutId ?? 'home-v3'; }
+    get botAvailable() { return this.restoration.robotInstalled; }
+    get constructionAvailable() { return this.world.layoutId !== 'home-v4' || !this.world.lockedRooms?.has('makerLab'); }
+    get cargoRestored() { return !this.world.lockedRooms?.has('storage'); }
+    get furnaceRestored() { return !this.world.lockedRooms?.has('smelter'); }
+    get scrap() { return this.inventory.view('scrap'); }
+    get collectorAvailable() {
+        return !this.world.lockedRooms?.has('collection');
+    }
+    roomReadout(id) {
+        return this.restoration.readout(id);
+    }
+    miningRequirement(id) {
+        if (!this.cargoRestored)
+            return 'Restore the Cargo Hold first';
+        if (!this.exploration.coffinFound)
+            return 'Recover the Storage Coffin first';
+        if (this.systems.target(id)?.kind === 'planet') {
+            return this.world.lockedRooms?.has('probeBay') ? 'Restore the Mining Probe Bay first' : null;
+        }
+        return this.collectorAvailable ? null : 'Restore the Collection Room first';
+    }
+    canMineTarget(id) {
+        return !this.miningRequirement(id) && this.systems.stopped && this.exploration.canMine(this.systems.position, id);
+    }
+    requestRestoration(id) { return this.canOrder && this.restoration.request(id); }
+    cancelRestoration(id) { return this.restoration.cancel(id); }
+    recoverRoomScrap() { return this.restoration.recoverScrap(); }
+    get buildRows() {
+        return this.construction.rows.map((order) => ({
+            id: order.id,
+            label: buildCatalog[order.kind],
+            status: order.stage === 'carrying' ? 'Carrying iron bar' : order.stage === 'building' ?
+                `Building · ${Math.floor((order.progress ?? 0) * 10)}%` : order.reserved ?
+                (order.placement ? 'Reserved · awaiting collection' : 'Reserved · awaiting blueprint placement') :
+                order.placement ? 'Blueprint placed · waiting for iron bar' : 'Waiting for iron bar',
+            reserved: order.reserved,
+            placed: !!order.placement,
+            locked: !!order.stage,
+        }));
+    }
+    get foodPowered() {
+        const industrial = (this.production.furnaceWorking ? 60 : 0) + (this.exploration.mining ? 40 : 0);
+        return this.systems.generation - industrial >= cultureWatts;
+    }
+    get foodReadout() {
+        return { ...this.food.readout(this.foodPowered), meals: this.food.meals.readout(this.director.elapsedMinutes) };
+    }
+    get powerSummary() {
+        return `Solar: ${this.systems.generation} W · Furnace: ${this.systems.furnaceDamaged ? `Damaged · repair ${Math.floor(this.systems.repairProgress * 100)}%` : this.production.furnaceWorking ? '60 W demand' : 'idle'} · Mining: ${this.exploration.mining ? '40 W demand' : 'idle'}`;
+    }
+    get flightReadout() {
+        const { systems } = this;
+        const velocity = systems.velocity;
+        const thrust = systems.thrust;
+        const direction = systems.speed > 0.001
+            ? `${(Math.round((Math.atan2(velocity.x, -velocity.y) * 180 / Math.PI + 360) % 360) % 360)}°`
+            : 'Stationary';
+        const target = systems.autoTarget ? systems.target(systems.autoTarget) : undefined;
+        const mode = systems.autoTarget ? 'Autopilot' : this.manualFlightReady ? 'Manual' :
+            systems.manualRequested ? 'Awaiting pilot' : systems.speed > 0.001 ? 'Coasting' : 'Idle';
+        return {
+            mode,
+            direction,
+            speed: systems.speed,
+            maxSpeed: maximumSpeed,
+            velocity,
+            thrust: Math.hypot(thrust.x, thrust.y),
+            maxThrust: Math.max(acceleration, brakingAcceleration),
+            enginesOn: systems.enginesOn,
+            target: target?.name ?? 'No destination',
+            distance: target ? Math.max(0, systems.gapTo(target.id)) : null,
+            position: systems.position,
+        };
+    }
+    get furnaceReadout() {
+        const order = this.production.pending.find((entry) => entry.status === 'smelting');
+        const condition = !this.furnaceRestored ? 'Unrestored' : this.systems.furnaceDamaged ? 'Damaged' : 'Operational';
+        return {
+            condition,
+            state: this.systems.furnaceDamaged ? 'Waiting for repair' : order ?
+                this.systems.furnacePowered ? 'Smelting' : 'Waiting for power' :
+                this.production.furnaceBars ? 'Output ready' : 'Idle',
+            progress: order ? order.progressSeconds / smeltIron.durationSeconds : this.production.furnaceBars ? 1 : 0,
+            ore: this.production.furnaceOre,
+            bars: this.production.furnaceBars,
+            demand: order ? 60 : 0,
+            supplied: order && this.systems.furnacePowered ? 60 : 0,
+            repair: this.systems.repairProgress,
+        };
+    }
+    get solarReadout() {
+        const demand = this.furnaceReadout.demand + (this.exploration.mining ? 40 : 0) + this.foodReadout.demand;
+        return { generation: this.systems.generation, capacity: 100, demand };
+    }
+    targetReadout(id) {
+        const target = this.systems.target(id);
+        if (!target || !this.systems.universe.isKnown(id))
+            return undefined;
+        const distance = Math.max(0, this.systems.gapTo(id));
+        return {
+            id,
+            name: target.name,
+            kind: target.kind,
+            distance: Math.round(distance),
+            remaining: this.systems.universe.remaining(id),
+            inRange: this.systems.withinRange(id),
+            stopped: this.systems.stopped,
+            canSalvage: this.cargoRestored && this.systems.stopped && this.exploration.canSalvage(this.systems.position, id),
+            canMine: this.canMineTarget(id),
+            miningRequirement: target.kind === 'wreck' ? null : this.miningRequirement(id),
+        };
+    }
+    get flightSummary() {
+        const position = this.systems.position;
+        const target = this.systems.autoTarget;
+        const mode = target ? 'Autopilot · ' + (this.systems.target(target)?.name ?? target) :
+            this.manualFlightReady ? 'WASD controls active' : this.systems.manualRequested ? 'Waiting for pilot' : this.systems.speed > 0.001 ? 'Coasting' : 'Flight idle';
+        return `${mode} · X ${Math.round(position.x)} Y ${Math.round(position.y)} · ${this.systems.speed.toFixed(1)} px/s · Engines ${this.systems.enginesOn ? 'on' : 'off'}`;
+    }
+    get machinePriority() { return this.production.automaticPriority; }
+    setMachinePriority(priority) {
+        if (!machinePriorities.includes(priority) || !this.furnaceRestored)
+            return;
+        this.production.automaticPriority = priority;
+        if (priority === 'off') {
+            for (const order of this.production.pending) {
+                if (isAutomaticOrder(order.id) && canCancelProduction(order))
+                    this.cancelProduction(order.id);
+            }
+        }
+    }
+    automaticProduction() {
+        if (this.machinePriority === 'off' || !this.furnaceRestored || !this.cargoRestored || !this.exploration.coffinFound || !this.systems.furnacePowered ||
+            this.ironOre.available < 1 || this.production.pending.some((order) => isAutomaticOrder(order.id)))
+            return;
+        if (this.machinePriority === 'low' && (this.production.manualPendingCount || this.director.queue.length || this.director.activeOrderId !== null || this.construction.active))
+            return;
+        let id;
+        do {
+            id = `auto-iron-${this.nextProductionId++}`;
+        } while (this.production.get(id));
+        this.production.submit(id);
+        this.director.refreshProduction();
+    }
+    get canSalvageWreck() {
+        return this.cargoRestored && this.systems.stopped && this.exploration.canSalvage(this.systems.position);
+    }
+    get canRecoverCoffin() {
+        return !this.exploration.coffinFound && this.canSalvageWreck;
+    }
+    get canMine() {
+        return this.canMineTarget('asteroid');
+    }
+    get navigationSummary() {
+        const storage = this.exploration.coffinFound ? 'Storage recovered' : 'Find the Storage Coffin at Svale';
+        const wreck = this.exploration.wreckSalvaged ? 'Wreck salvaged' :
+            this.canSalvageWreck ? 'Wreck in range · ready to salvage' : 'Approach Svale wreck and stop';
+        const mining = this.exploration.mining ? `Mining · ${Math.floor(this.exploration.progress * 100)}%${this.systems.generation >= 40 ? '' : ' · no power'}` : `${this.exploration.asteroidOre} ore remaining`;
+        return `${storage} · ${wreck} · ${mining}`;
+    }
+    get radarTargets() {
+        const position = this.systems.position;
+        return this.systems.universe.known(position).map((target) => ({
+            id: target.id,
+            name: target.name,
+            kind: target.kind,
+            distance: Math.round(Math.hypot(target.position.x - position.x, target.position.y - position.y)),
+            remaining: this.systems.universe.remaining(target.id),
+            inRange: this.systems.withinRange(target.id),
+            canSalvage: this.cargoRestored && this.systems.stopped && this.exploration.canSalvage(position, target.id),
+            canMine: this.canMineTarget(target.id),
+        }));
+    }
+    get radarSummary() {
+        const universe = this.systems.universe;
+        const position = this.systems.position;
+        return `Sector ${Math.floor(position.x / 4096)}:${Math.floor(position.y / 4096)} · Radar L${universe.radarLevel} / ${universe.radarRange} px · Collector L${universe.collectorLevel} · ${universe.knownIds.length} discoveries`;
+    }
+    upgradeRadar() { return this.systems.universe.upgradeRadar(this.systems.position); }
+    upgradeCollector() { return this.collectorAvailable && this.systems.universe.upgradeCollector(); }
+    salvageTarget(id) {
+        if (!this.cargoRestored || !this.systems.stopped || !this.exploration.canSalvage(this.systems.position, id))
+            return null;
+        this.releaseManualControl();
+        return this.exploration.salvage(this.systems.position, () => this.production.receiveOre(wreckOre), id);
+    }
+    mineTarget(id) {
+        if (!this.canMineTarget(id))
+            return false;
+        this.releaseManualControl();
+        return this.exploration.startMining(this.systems.position, id);
+    }
+    brakeFlight() {
+        this.systems.brake();
+        this.exploration.stopMining();
+    }
+    setCourse(target) {
+        if (this.travel.active?.id === 'manual-flight')
+            this.travel.cancel();
+        this.systems.manualRequested = false;
+        this.systems.setAuto(target);
+        this.exploration.stopMining();
+    }
+    releaseManualControl() {
+        if (this.systems.manualRequested)
+            this.toggleManualFlight();
+    }
+    recoverCoffin() {
+        if (!this.canRecoverCoffin)
+            return false;
+        this.releaseManualControl();
+        return this.exploration.recover(this.systems.position);
+    }
+    salvageWreck() {
+        if (!this.canSalvageWreck)
+            return null;
+        this.releaseManualControl();
+        return this.exploration.salvage(this.systems.position, () => this.production.receiveOre(wreckOre));
+    }
+    mineOre() {
+        if (!this.canMine)
+            return false;
+        this.releaseManualControl();
+        return this.exploration.startMining(this.systems.position);
+    }
+    beginExpedition() {
+        const fresh = new CrewSession(this.world.layoutId === 'home-v4' ? createModularHome() : createHome(), undefined, 0);
+        fresh.exploration.begin();
+        fresh.setTransportPolicy('auto');
+        this.restore(fresh.snapshot());
+    }
+    get blueprints() {
+        return this.construction.blueprints.map((blueprint) => {
+            const plan = planConstruction(this.world, blueprint);
+            return { room: blueprintRoom(blueprint), door: plan?.door, valid: !!plan && this.systems.canInstall(plan.ship) };
+        });
+    }
+    suggestBlueprint(id) { return this.construction.suggested(id); }
+    blueprintPreview(id, placement) {
+        const order = this.construction.rows.find((entry) => entry.id === id);
+        if (!order)
+            return null;
+        const blueprint = { ...placement, id, kind: order.kind };
+        const plan = planConstruction(this.world, blueprint);
+        return { room: blueprintRoom(blueprint), door: plan?.door, valid: !!plan && this.systems.canInstall(plan.ship) && this.construction.canPlace(id, placement) };
+    }
+    placeBlueprint(id, placement) {
+        return !!this.blueprintPreview(id, placement)?.valid && this.construction.place(id, placement);
+    }
+    get pilotSeated() {
+        return this.travel.state === 'arrived' && !this.travel.yielded &&
+            (this.travel.active?.id === 'pilotSeat' || this.manualFlightReady) && !this.callumCargo;
+    }
+    get manualFlightReady() {
+        const seat = stationFor('pilotSeat', this.world);
+        return this.systems.manualRequested && this.director.phase === 'work' &&
+            this.travel.state === 'arrived' && this.travel.active?.id === 'manual-flight' && !this.travel.yielded &&
+            !!seat?.tiles.some((point) => point.x === this.travel.position.x && point.y === this.travel.position.y);
+    }
+    toggleManualFlight() {
+        const enable = !this.systems.manualRequested;
+        this.systems.setAuto(null);
+        this.exploration.stopMining();
+        this.systems.manualRequested = enable;
+        this.systems.releaseKeys();
+        if (!this.systems.manualRequested && this.travel.active?.id === 'manual-flight')
+            this.travel.cancel();
+    }
+    externalDestination() {
+        if (this.carriedMaterial && !this.bot.enabled)
+            return null;
+        if (this.food.carryingHarvest)
+            return this.food.destination(this.travel);
+        const restore = this.restoration.destination(this.travel);
+        if (restore && !this.construction.carried && (!this.construction.active || this.restoration.cargo))
+            return restore;
+        if (this.restoration.cargo)
+            return null;
+        const construction = this.construction.destination(this.travel);
+        if (this.construction.active && construction)
+            return construction;
+        if (this.furnaceRestored && this.systems.furnaceDamaged && !this.construction.carried && !this.callumCargo) {
+            const furnace = stationFor('furnace', this.world);
+            if (furnace && this.travel.canReach(furnace))
+                return { ...furnace, id: 'repair-furnace' };
+        }
+        if (this.systems.manualRequested && !this.construction.carried) {
+            const seat = stationFor('pilotSeat', this.world);
+            if (seat && this.travel.canReach(seat))
+                return { ...seat, id: 'manual-flight' };
+        }
+        return construction;
+    }
+    workExternal(dt) {
+        if (this.carriedMaterial && !this.bot.enabled)
+            return;
+        if (this.travel.active?.id === 'food-delivery') {
+            this.food.deliver(this.travel);
+            return;
+        }
+        if (this.travel.active?.id.startsWith('restore:')) {
+            const wasAvailable = this.botAvailable;
+            if (this.restoration.work(this.travel, dt)) {
+                if (!wasAvailable && this.botAvailable)
+                    this.bot.commission();
+                this.travel.refresh();
+                this.ellie.travel.refresh();
+                this.bot.travel.refresh();
+            }
+            return;
+        }
+        if (this.travel.active?.id === 'repair-furnace') {
+            if (this.systems.repairFurnace(dt))
+                this.travel.cancel();
+            return;
+        }
+        const before = this.world.rooms;
+        this.construction.work(this.travel, dt, (ship) => this.systems.canInstall(ship));
+        if (this.world.rooms !== before) {
+            this.travel.refresh();
+            this.ellie.travel.refresh();
+            this.bot.travel.refresh();
+        }
+    }
+    requestBuild(kind) {
+        if (!this.constructionAvailable || !this.exploration.coffinFound || !this.canOrder || !Object.hasOwn(buildCatalog, kind))
+            return false;
+        this.construction.add(kind);
+        return true;
+    }
+    moveBuild(id, index) {
+        this.construction.move(id, index);
+    }
+    cancelBuild(id) {
+        return this.construction.cancel(id);
+    }
+    get transportPolicy() {
+        return this.policy;
+    }
+    get transportWorker() {
+        return this.bot.enabled ? 'Pip' : 'Callum';
+    }
+    get canChangeBotAssignment() {
+        return !this.carriedMaterial;
+    }
+    get transportSummary() {
+        const next = this.production.nextTransport(() => true);
+        if (this.carriedMaterial) {
+            const journey = this.bot.enabled ? this.bot.travel : this.travel;
+            const reason = !this.bot.enabled && this.director.phase !== 'work' ? 'family/rest break' :
+                journey.state === 'blocked' || !next || !this.production.nextTransport((id) => {
+                    const target = stationFor(id, this.world);
+                    return !!target && journey.canReach(target);
+                }) ? 'route blocked' : journey.waitingForTraffic ? 'waiting for traffic' : 'load in transit';
+            return `${this.transportWorker} · ${reason} (cargo locked)`;
+        }
+        if (next) {
+            const station = stationFor(next.stationId, this.world);
+            const journey = this.bot.enabled ? this.bot.travel : this.travel;
+            const reachable = this.production.nextTransport((id) => {
+                const target = stationFor(id, this.world);
+                return !!target && journey.canReach(target);
+            });
+            if (!station || !reachable)
+                return `${this.transportWorker} · route blocked · ${next.orderId}`;
+            if (!this.bot.enabled && this.director.phase !== 'work')
+                return `Callum · family/rest break · ${next.orderId}`;
+            return `${this.transportWorker} · ${transportLabel(next)} · ${next.orderId}`;
+        }
+        if (this.production.furnaceWorking)
+            return this.systems.furnacePowered ? 'Furnace processing · next transport waits for output' : this.systems.furnaceDamaged ? 'Furnace paused · waiting for repair' : 'Furnace paused · waiting for solar power';
+        if (this.production.pendingCount)
+            return 'Waiting for iron ore';
+        return this.botAvailable ? 'No transport pending · Pip explores when idle' : 'No robot installed';
+    }
+    setTransportPolicy(mode) {
+        if (!isTransportMode(mode) || (!this.botAvailable && mode === 'pip'))
+            return false;
+        this.policy = mode;
+        this.dispatchTransport();
+        return true;
+    }
+    assignTransport(id, mode) {
+        const order = this.production.pending.find((entry) => entry.id === id);
+        if (!order || (!this.botAvailable && mode === 'pip') || (mode !== 'default' && !isTransportMode(mode)) ||
+            order.status === 'carrying-ore' || order.status === 'carrying-bar')
+            return false;
+        if (mode === 'default')
+            this.assignments.delete(id);
+        else
+            this.assignments.set(id, mode);
+        this.dispatchTransport();
+        return true;
+    }
+    toggleBot() {
+        if (!this.canChangeBotAssignment)
+            return false;
+        return this.setTransportPolicy(this.bot.enabled ? 'callum' : 'pip');
+    }
+    dispatchTransport() {
+        // Once picked up, the same actor must deliver the actual carried unit.
+        if (this.carriedMaterial || !this.botAvailable)
+            return;
+        const task = this.production.nextTransport(() => true);
+        const mode = task ? this.assignments.get(task.orderId) ?? this.policy : this.policy;
+        const canReach = (journey) => !!task && !!this.production.nextTransport((id) => {
+            const station = stationFor(id, this.world);
+            return !!station && journey.canReach(station);
+        });
+        const worker = chooseTransportWorker(mode, !task || canReach(this.bot.travel), canReach(this.travel) && this.director.phase === 'work', this.bot.enabled ? 'pip' : 'callum');
+        if (this.bot.enabled === (worker === 'pip'))
+            return;
+        this.bot.setEnabled(worker === 'pip');
+        this.director.refreshProduction();
+    }
+    get callumCargo() {
+        return this.construction.carried ? 'ironBar' : this.restoration.cargo ?? (this.bot.enabled ? null : this.carriedMaterial);
+    }
+    get botCargo() {
+        return this.bot.enabled ? this.carriedMaterial : null;
+    }
+    get televisionActive() {
+        return (this.travel.state === 'arrived' && this.travel.active?.id === 'television') ||
+            (this.ellie.arrived && this.ellie.goal === 'television');
+    }
+    get status() {
+        const active = stationsFor(this.world).find((station) => station.id === this.travel.active?.id);
+        if (this.manualFlightReady)
+            return 'At pilot seat · WASD to fly';
+        if (this.travel.active?.id === 'repair-furnace')
+            return this.travel.state === 'arrived' ? `Repairing furnace · ${Math.floor(this.systems.repairProgress * 100)}%` : 'Walking · furnace repair';
+        if (this.travel.active?.id.startsWith('restore:'))
+            return 'Restoration · ' + this.travel.state;
+        if (this.travel.active?.id === 'food-delivery')
+            return 'Delivering garden food to the refrigerator';
+        if (this.food.meals.active)
+            return this.food.meals.readout(this.director.elapsedMinutes).state;
+        if (this.travel.active?.id.startsWith('inspect:'))
+            return 'Inspecting new room';
+        if (this.travel.active?.id.startsWith('build-'))
+            return this.construction.carried ? 'Delivering construction metal' : 'Construction · ' + this.travel.state;
+        if (this.travel.state === 'blocked')
+            return 'Path blocked';
+        if (this.travel.waitingForTraffic)
+            return 'Waiting for a clear aisle';
+        if (this.director.transport)
+            return transportLabel(this.director.transport);
+        if (this.travel.state === 'walking')
+            return 'Walking · ' + (active?.name ?? 'Aboard');
+        switch (this.director.phase) {
+            case 'sleep': return 'Sleeping until 07:00';
+            case 'play-break': return this.ellie.arrived ? 'Play break with Ellie' : 'Waiting for Ellie to play';
+            case 'help-ellie': return this.ellie.arrived ? 'Helping Ellie get ready' : 'Waiting for Ellie at the sink';
+            case 'ellie-bedtime': return this.ellie.arrived ? 'Putting Ellie to bed' : 'Waiting for Ellie at her bunk';
+            case 'work': return active?.result ?? 'Idle';
+        }
+    }
+    get childStatus() {
+        if (this.director.childSleeping)
+            return 'Sleeping until 07:00';
+        if (this.director.phase === 'ellie-bedtime' && this.ellie.arrived)
+            return 'Waiting for Dad';
+        return this.ellie.activity;
+    }
+    get queueRows() {
+        return this.director.queue.map((order) => ({
+            id: order.id,
+            label: stationFor(order.stationId, this.world)?.action ?? order.stationId,
+            priority: order.priority,
+            status: this.director.orderStatus(order),
+            progress: Math.round(order.progressSeconds / workDefinition(order.stationId).duration * 100),
+        }));
+    }
+    get queueSummary() {
+        const name = this.director.current ? stationsFor(this.world).find((item) => item.id === this.director.current)?.name : null;
+        return `Current: ${name ?? 'Idle'} · ${Math.round(this.director.progress * 100)}% · Completed: ${this.director.finished}`;
+    }
+    get canUpgrade() {
+        return this.director.level < computer.maxLevel;
+    }
+    get upgradeLabel() {
+        return this.canUpgrade ? 'Prototype: Upgrade PC (+2 slots)' : 'PC at maximum level';
+    }
+    cyclePriority(id) {
+        const row = this.director.queue.find((order) => order.id === id);
+        if (!row)
+            return;
+        const next = row.priority === 'normal' ? 'high' : row.priority === 'high' ? 'low' : 'normal';
+        this.director.setPriority(id, next);
+    }
+    get usedCapacity() {
+        return this.director.queue.length + Number(this.director.activeOrderId !== null) +
+            this.production.manualPendingCount + this.construction.rows.length + this.restoration.rows.length;
+    }
+    get canOrder() {
+        return this.usedCapacity < this.director.capacity;
+    }
+    get productionRevision() {
+        return this.production.revision + this.construction.revision;
+    }
+    get ironOre() {
+        return this.production.stock('ironOre');
+    }
+    get ironBars() {
+        return this.production.stock('ironBar');
+    }
+    get carriedMaterial() {
+        return this.production.carriedMaterial;
+    }
+    get furnaceWorking() {
+        return this.production.furnaceWorking && this.systems.furnacePowered;
+    }
+    get productionSummary() {
+        const carried = this.carriedMaterial === 'ironOre' ? '1 Iron ore' :
+            this.carriedMaterial === 'ironBar' ? '1 Iron bar' : 'Empty';
+        return `Carrying: ${carried}${this.carriedMaterial && this.bot.enabled ? ' (Pip)' : ''} · Furnace: ${this.production.furnaceOre} ore / ${this.production.furnaceBars} bar · Delivered: ${this.production.completed}`;
+    }
+    get productionRows() {
+        return this.production.pending.map((order) => ({
+            id: order.id,
+            label: isAutomaticOrder(order.id) ? smeltIron.label + ' · Automatic' : smeltIron.label,
+            status: order.status === 'smelting'
+                ? `${this.systems.furnacePowered ? productionStatusLabels[order.status] : this.systems.furnaceDamaged ? 'Waiting for repair' : 'Waiting for solar power'} · ${Math.min(99, Math.floor(order.progressSeconds / smeltIron.durationSeconds * 100))}%`
+                : productionStatusLabels[order.status],
+            canCancel: canCancelProduction(order),
+            assignment: this.assignments.get(order.id) ?? 'default',
+            worker: order.status === 'smelting' ? 'Furnace' : this.production.nextTransport(() => true)?.orderId === order.id
+                ? this.transportWorker : transportModeLabels[this.assignments.get(order.id) ?? this.policy],
+            locked: order.status === 'carrying-ore' || order.status === 'carrying-bar',
+        }));
+    }
+    requestSmeltIron(id) {
+        if (id !== undefined && this.production.get(id))
+            return true;
+        if (!this.furnaceRestored || !this.cargoRestored || !this.exploration.coffinFound || !this.canOrder || (id !== undefined && isAutomaticOrder(id)))
+            return false;
+        let orderId = id;
+        if (orderId === undefined) {
+            do {
+                orderId = `iron-${this.nextProductionId++}`;
+            } while (this.production.get(orderId));
+        }
+        this.production.submit(orderId);
+        this.dispatchTransport();
+        this.director.refreshProduction();
+        return true;
+    }
+    cancelProduction(id) {
+        const cancelled = this.production.cancel(id);
+        if (cancelled) {
+            if (isAutomaticOrder(id))
+                this.production.automaticPriority = 'off';
+            this.assignments.delete(id);
+            this.dispatchTransport();
+            this.director.refreshProduction();
+            this.bot.refresh();
+        }
+        return cancelled;
+    }
+    get queueRevision() {
+        const { director } = this;
+        const food = this.foodReadout;
+        return JSON.stringify([
+            this.construction.revision,
+            [...(this.world.lockedRooms ?? [])],
+            this.restoration.rows.map((row) => ({ ...row, progress: Math.floor(row.progress * 100) })),
+            this.scrap,
+            this.ironBars,
+            this.botAvailable,
+            food.tomatoes,
+            food.cultured,
+            food.meals,
+            food.carrying,
+            food.enabled,
+            food.state,
+            Math.floor(food.progress * 100),
+            this.systems.solarEnabled,
+            this.systems.manualRequested,
+            this.systems.autoTarget,
+            this.systems.stopped,
+            this.systems.enginesOn,
+            Math.floor(this.systems.speed),
+            Math.floor(this.systems.position.x / 8),
+            Math.floor(this.systems.position.y / 8),
+            Math.floor(this.systems.universe.time),
+            this.systems.furnaceDamaged,
+            Math.floor(this.systems.repairProgress * 10),
+            this.radarSummary,
+            this.systems.universe.knownIds,
+            this.systems.universe.snapshot().extracted,
+            this.navigationSummary,
+            this.canRecoverCoffin,
+            this.canSalvageWreck,
+            this.canMine,
+            this.machinePriority,
+            this.manualFlightReady,
+            director.queue,
+            this.productionRevision,
+            this.bot.enabled,
+            this.policy,
+            [...this.assignments],
+            this.transportSummary,
+            this.bot.status,
+            director.level,
+            director.current,
+            director.transport,
+            director.finished,
+            director.herbCount,
+            director.plantsReady,
+            director.harvestAutomatically,
+            director.activeOrderId,
+            Math.floor(director.progress * 10),
+            director.childSleeping,
+            this.ellie.activity,
+            this.world.doors.map((door) => door.open),
+        ]);
+    }
+    toggleDoor(door) {
+        if (!this.world.doors.includes(door))
+            return false;
+        const changed = this.actors.toggleDoor(door);
+        if (changed) {
+            this.director.refreshRoutes();
+            this.dispatchTransport();
+        }
+        return changed;
+    }
+    setComputerOpen(open) {
+        this.director.setComputerOpen(open);
+        if (open)
+            this.director.visitComputerWhenAvailable();
+    }
+    tick(dt) {
+        if (!Number.isFinite(dt) || dt <= 0)
+            return;
+        this.actors.update();
+        this.automaticProduction();
+        this.dispatchTransport();
+        this.director.tick(dt);
+        if (this.botAvailable)
+            this.bot.tick(dt);
+        this.systems.tick(dt, this.manualFlightReady);
+        this.food.tick(dt, this.foodPowered);
+        this.exploration.tick(dt, this.systems.position, this.systems.generation >= 40 && this.systems.stopped && !this.systems.manualRequested &&
+            (!this.exploration.miningTarget || !this.miningRequirement(this.exploration.miningTarget)), () => this.production.receiveOre(1));
+        this.construction.allocate();
+        for (const id of this.assignments.keys()) {
+            const order = this.production.get(id);
+            if (!order || order.status === 'completed' || order.status === 'cancelled')
+                this.assignments.delete(id);
+        }
+        this.actors.update();
+    }
+    start(changed) {
+        return startSimulation((dt) => this.tick(dt), changed, () => this.systems.releaseKeys());
+    }
+}

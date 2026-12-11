@@ -1,0 +1,63 @@
+export class BlueprintEditor {
+    session;
+    orderId = null;
+    placement = null;
+    constructor(session) {
+        this.session = session;
+    }
+    get active() { return this.orderId !== null && this.placement !== null; }
+    get id() { return this.orderId; }
+    get preview() {
+        return this.orderId && this.placement ? this.session.blueprintPreview(this.orderId, this.placement) : null;
+    }
+    get description() {
+        const placement = this.placement;
+        if (!placement)
+            return '';
+        return `${placement.x}, ${placement.y} · ${placement.rotation}° · ${placement.mirrored ? 'Mirrored' : 'Normal'} · ${this.preview?.valid ? 'Valid' : 'Invalid'}`;
+    }
+    begin(id) {
+        const row = this.session.buildRows.find((entry) => entry.id === id);
+        if (!row || row.locked)
+            return false;
+        const placement = this.session.suggestBlueprint(id);
+        if (!placement)
+            return false;
+        this.orderId = id;
+        this.placement = placement;
+        return true;
+    }
+    point(tile) {
+        if (!this.placement)
+            return;
+        this.placement = {
+            ...this.placement,
+            x: Math.max(0, Math.min(96, Math.round(tile.x))),
+            y: Math.max(-2, Math.min(32, Math.round(tile.y))),
+        };
+    }
+    nudge(dx, dy) {
+        if (this.placement)
+            this.point({ x: this.placement.x + dx, y: this.placement.y + dy });
+    }
+    rotate() {
+        if (!this.placement)
+            return;
+        const rotation = ((this.placement.rotation + 90) % 360);
+        this.placement = { ...this.placement, rotation };
+    }
+    mirror() {
+        if (this.placement)
+            this.placement = { ...this.placement, mirrored: !this.placement.mirrored };
+    }
+    confirm() {
+        if (!this.orderId || !this.placement || !this.session.placeBlueprint(this.orderId, this.placement))
+            return false;
+        this.cancel();
+        return true;
+    }
+    cancel() {
+        this.orderId = null;
+        this.placement = null;
+    }
+}

@@ -1,0 +1,194 @@
+import { buildShip, isWalkable, tileKey, } from '@game/sim/ship.ts';
+import { createWorld, } from '@game/sim/world.ts';
+import { restoredEquipment, } from '@game/content/restoredEquipment.ts';
+import { instantiateRooms, roomTemplates, } from '@game/content/roomTemplates.ts';
+const deckRow = 6;
+const cargoColumn = 12;
+const placements = [
+    { id: 'engine', x: 0, y: deckRow },
+    { id: 'smelter', x: 6, y: deckRow },
+    { id: 'storage', x: cargoColumn, y: deckRow },
+    { id: 'workshop', x: 20, y: deckRow },
+    { id: 'cockpit', x: 27, y: deckRow },
+    { id: 'cabin', x: cargoColumn, y: -2 },
+    { id: 'kitchen', x: cargoColumn, y: 12 },
+];
+const layout = instantiateRooms(placements);
+export const rooms = layout.rooms;
+const furniture = layout.furniture;
+export const roomNames = {
+    engine: 'Engine room',
+    smelter: 'Smelter',
+    storage: 'Cargo hold',
+    workshop: 'Workstation',
+    cockpit: 'Cockpit',
+    cabin: 'Cabin',
+    kitchen: 'Galley',
+    'main-corridor': 'Main corridor',
+    collection: 'Collection room',
+    makerLab: 'Workshop',
+    airlock: 'Airlock',
+    robotBay: 'Robot bay',
+    greenhouse: 'Greenhouse',
+    researchLab: 'Research lab',
+    probeBay: 'Mining probe bay',
+};
+const stationOrder = [
+    'bed',
+    'ellie',
+    'coffee',
+    'desk',
+    'constructionPc',
+    'furnace',
+    'coffin',
+    'reactor',
+    'pilotSeat',
+    'sink',
+    'garden',
+    'bath',
+    'bunk',
+    'nightstand',
+    'tools',
+    'television',
+    'armchair',
+    'bookshelf',
+    'stereo',
+    'foodFridge',
+    'foodCultivator',
+    'diningTable',
+    'diningChair',
+    'childStool',
+];
+export const stations = stationOrder.map((id) => {
+    const station = layout.stations.find((entry) => entry.id === id);
+    if (!station)
+        throw new Error('Missing station ' + id);
+    return station;
+});
+export function stationsFor(ship) {
+    return ship?.layoutId === 'home-v4' ? modularStations : stations;
+}
+export function stationFor(id, ship) {
+    const key = id === 'console' ? 'pilotSeat' : id;
+    return stationsFor(ship).find((item) => item.id === key);
+}
+export function createHome() {
+    // All five main-deck rooms share a top and bottom line. Both residential
+    // rooms share the cargo hold's side walls and central north/south hatches.
+    const ship = buildShip(rooms, furniture, 1);
+    for (const station of stations) {
+        if (!station.tiles.some((point) => isWalkable(ship, point))) {
+            throw new Error('Blocked interaction point: ' + station.id);
+        }
+    }
+    const model = createWorld(ship, { x: 28, y: 9 });
+    return {
+        ...model,
+        daughter: { id: 'ellie', name: 'Ellie', speed: 1.5, position: { x: 14, y: 14 } },
+    };
+}
+export const modularRoomIds = [
+    'storage', 'smelter', 'makerLab', 'researchLab', 'cabin', 'workshop',
+    'robotBay', 'collection', 'airlock', 'probeBay', 'greenhouse', 'kitchen',
+];
+export const starterRooms = ['cabin', 'kitchen', 'workshop'];
+const roomColumns = [6, 14, 25, 33, 44, 52];
+const crossColumns = [22, 41, 60];
+const spine = { id: 'main-corridor', x: 6, y: 12, width: 56, height: 2 };
+const endPlacements = [
+    { id: 'engine', x: 0, y: 10 },
+    { id: 'cockpit', x: 63, y: 10 },
+];
+const modularPlacements = modularRoomIds.flatMap((id, index) => {
+    const x = roomColumns[index % 6];
+    const y = index < 6 ? 4 : 15;
+    if (!Object.hasOwn(roomTemplates, id))
+        return [];
+    return [{ id: id, x, y }];
+});
+const modularEquipment = instantiateRooms([...endPlacements, ...modularPlacements]);
+const modularSlots = modularRoomIds.map((id, index) => ({
+    id, x: roomColumns[index % 6], y: index < 6 ? 4 : 15, width: 7, height: 7,
+}));
+const installedEquipment = restoredEquipment.map((definition) => {
+    const room = modularSlots.find((entry) => entry.id === definition.roomId);
+    if (!room)
+        throw new Error('Missing restoration slot: ' + definition.roomId);
+    const fixture = {
+        id: definition.id, x: room.x + definition.x, y: room.y + definition.y,
+        width: definition.width, height: definition.height,
+    };
+    const station = {
+        id: definition.id,
+        name: definition.name,
+        action: 'Inspect ' + definition.name.toLowerCase(),
+        result: 'Inspecting ' + definition.name.toLowerCase(),
+        tiles: [{ x: room.x + definition.approachX, y: room.y + definition.approachY }],
+        facing: definition.facing,
+    };
+    return { fixture, station };
+});
+const crossPassages = crossColumns.flatMap((x, index) => [
+    { id: `cross-n${index + 1}`, x, y: 4, width: 2, height: 7 },
+    { id: `cross-s${index + 1}`, x, y: 15, width: 2, height: 7 },
+]);
+export const modularRooms = [
+    ...modularEquipment.rooms.filter((room) => room.id === 'engine' || room.id === 'cockpit'),
+    spine, ...modularSlots, ...crossPassages,
+];
+// Smaller second seat, distinct from the adult's pilot interaction target.
+const childSeat = { id: 'childPilotSeat', x: 67, y: 13, width: 1, height: 1 };
+export const modularStations = [
+    ...stationOrder.map((id) => {
+        const station = modularEquipment.stations.find((entry) => entry.id === id);
+        if (!station)
+            throw new Error('Missing modular station ' + id);
+        return id === 'garden' ? { ...station, name: 'Tomato garden', action: 'Harvest tomato', result: 'Harvesting a tomato' } : station;
+    }),
+    ...installedEquipment.map((entry) => entry.station),
+    { id: 'childPilotSeat', name: 'Ellie’s observation seat', action: 'Check observation seat', result: 'Looking into space', tiles: [{ x: 66, y: 13 }], facing: 'east' },
+];
+export function expansionPorts(ship) {
+    if (ship.layoutId !== 'home-v4')
+        return [];
+    return ship.rooms.filter((room) => room.id.startsWith('cross-')).flatMap((room) => {
+        const north = room.id.startsWith('cross-n');
+        const tile = { x: room.x, y: north ? room.y - 1 : room.y + room.height };
+        if (!ship.walls.some((wall) => tileKey(wall) === tileKey(tile)))
+            return [];
+        return [{ id: 'port-' + room.id, roomId: room.id, tile, approach: { x: room.x, y: tile.y + (north ? 1 : -1) }, facing: north ? 'north' : 'south' }];
+    });
+}
+export function createModularHome(locked = true) {
+    const ship = buildShip(modularRooms, [...modularEquipment.furniture, ...installedEquipment.map((entry) => entry.fixture), childSeat], 1);
+    const start = modularStations.find((entry) => entry.id === 'pilotSeat')?.tiles[0];
+    const daughter = modularStations.find((entry) => entry.id === 'ellie')?.tiles[0];
+    if (!start || !daughter)
+        throw new Error('Missing starting positions');
+    for (const station of modularStations) {
+        if (!station.tiles.some((point) => isWalkable(ship, point)))
+            throw new Error('Blocked modular interaction point: ' + station.id);
+    }
+    const lockedRooms = new Set(locked ? modularRoomIds.filter((id) => !starterRooms.includes(id)) : []);
+    for (const door of ship.doors)
+        if (door.roomIds.some((id) => lockedRooms.has(id)))
+            door.open = false;
+    return {
+        ...createWorld({ ...ship, lockedRooms }, start),
+        daughter: { id: 'ellie', name: 'Ellie', speed: 1.5, position: { ...daughter } },
+    };
+}
+export function createSelectedHome() {
+    const legacy = (typeof location !== 'undefined' && location.hash === '#legacy') ||
+        (typeof document !== 'undefined' && document.documentElement.dataset.layout === 'legacy');
+    return legacy ? createHome() : createModularHome();
+}
+export function homePoint(ship, roomId, point) {
+    if (ship.layoutId !== 'home-v4')
+        return point;
+    const original = rooms.find((room) => room.id === roomId);
+    const target = ship.rooms.find((room) => room.id === roomId);
+    if (!original || !target)
+        throw new Error('Unknown room for activity: ' + roomId);
+    return { x: point.x + target.x - original.x, y: point.y + target.y - original.y };
+}

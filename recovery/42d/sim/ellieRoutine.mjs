@@ -1,0 +1,72 @@
+import { homePoint, stationFor, } from '@game/content/home.ts';
+import { Journey, } from '@game/sim/journey.ts';
+const goals = {
+    bunk: { id: 'bunk', tiles: [{ x: 14, y: 4 }], facing: 'west' },
+    desk: { id: 'desk', tiles: [{ x: 24, y: 9 }], facing: 'north' },
+    ellie: { id: 'ellie', tiles: [{ x: 14, y: 14 }], facing: 'east' },
+    garden: { id: 'garden', tiles: [{ x: 14, y: 15 }], facing: 'west' },
+    television: { id: 'television', tiles: [{ x: 14, y: -1 }], facing: 'north' },
+    wash: { id: 'wash', tiles: [{ x: 15, y: 14 }], facing: 'east' },
+};
+export class EllieRoutine {
+    travel;
+    goalId = 'garden';
+    constructor(world, actor) {
+        this.travel = new Journey(world, actor ?? {
+            id: 'ellie',
+            name: 'Ellie',
+            speed: 1.5,
+            position: { x: 14, y: 14 },
+        });
+        this.travel.go(this.destination('garden'));
+    }
+    snapshot() {
+        return { goalId: this.goalId, travel: this.travel.snapshot() };
+    }
+    restore(saved) {
+        if (!Object.hasOwn(goals, saved.goalId))
+            throw new Error('Invalid Ellie activity');
+        this.goalId = saved.goalId;
+        this.travel.restore(saved.travel);
+    }
+    get feet() {
+        return this.travel.feet;
+    }
+    get arrived() {
+        return this.travel.state === 'arrived';
+    }
+    get goal() {
+        return this.goalId;
+    }
+    get activity() {
+        if (this.travel.state === 'blocked')
+            return 'Waiting for a clear path';
+        if (!this.arrived)
+            return 'Walking · ' + (stationFor(this.goalId === 'wash' ? 'sink' : this.goalId, this.travel.ship)?.name ?? 'Aboard');
+        switch (this.goalId) {
+            case 'bunk': return 'In bed';
+            case 'desk': return 'Watching the computer';
+            case 'ellie': return 'Playing';
+            case 'wash': return 'Getting ready for bed';
+            case 'garden': return 'Tending her plants';
+            case 'television': return 'Watching television';
+        }
+    }
+    destination(id) {
+        const room = id === 'bunk' || id === 'television' ? 'cabin' : id === 'desk' ? 'workshop' : 'kitchen';
+        const goal = goals[id];
+        return { ...goal, tiles: goal.tiles.map((point) => homePoint(this.travel.ship, room, point)) };
+    }
+    canReach(id) {
+        return this.travel.canReach(this.destination(id));
+    }
+    setActivity(id) {
+        if (this.goalId === id)
+            return;
+        this.goalId = id;
+        this.travel.go(this.destination(id));
+    }
+    tick(seconds) {
+        this.travel.tick(seconds);
+    }
+}

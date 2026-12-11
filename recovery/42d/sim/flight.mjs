@@ -1,0 +1,351 @@
+import { createHome, } from '@game/content/home.ts';
+import { canOccupy, firstContact, hullRadius, inInteractionRange, nearestSafePosition, planFlight, safeFlight, targetGap, } from '@game/sim/exploration.ts';
+import { collisionParts, } from '@game/sim/shipGeometry.ts';
+import { Universe, } from '@game/sim/universe.ts';
+const flightKeys = ['KeyW', 'KeyA', 'KeyS', 'KeyD'];
+export const acceleration = 32;
+export const maximumSpeed = 96;
+export const brakingAcceleration = 48;
+const epsilon = 1e-7;
+const zero = () => ({ x: 0, y: 0 });
+const length = (point) => Math.hypot(point.x, point.y);
+const difference = (a, b) => ({ x: a.x - b.x, y: a.y - b.y });
+const scaled = (point, scale) => ({ x: point.x * scale, y: point.y * scale });
+const plus = (a, b) => ({ x: a.x + b.x, y: a.y + b.y });
+function pointValid(point) {
+    return !!point && Number.isFinite(point.x) && Number.isFinite(point.y) && Math.abs(point.x) <= 4_000_000_000 && Math.abs(point.y) <= 4_000_000_000;
+}
+function segmentBounds(start, end, radius) {
+    return { x: Math.min(start.x, end.x) - radius, y: Math.min(start.y, end.y) - radius,
+        width: Math.abs(start.x - end.x) + radius * 2, height: Math.abs(start.y - end.y) + radius * 2 };
+}
+function segmentDistance(point, start, end) {
+    const delta = difference(end, start);
+    const squared = delta.x ** 2 + delta.y ** 2;
+    const relative = difference(point, start);
+    const t = squared ? Math.max(0, Math.min(1, (relative.x * delta.x + relative.y * delta.y) / squared)) : 0;
+    return length(difference(point, plus(start, scaled(delta, t))));
+}
+export class ShipSystems {
+    solarEnabled = true;
+    manualRequested = false;
+    autoTarget = null;
+    universe = new Universe();
+    autoRoute = [];
+    location = zero();
+    motion = zero();
+    force = zero();
+    braking = false;
+    damaged = false;
+    repairSeconds = 0;
+    collisionCount = 0;
+    pressed = new Set();
+    geometry;
+    ship;
+    constructor(ship = createHome()) {
+        this.ship = ship;
+        this.geometry = ship.rooms;
+    }
+    get position() { return { ...this.location }; }
+    get velocity() { return { ...this.motion }; }
+    get thrust() { return { ...this.force }; }
+    get speed() { return length(this.motion); }
+    get enginesOn() { return length(this.force) > epsilon; }
+    get generation() { return this.solarEnabled ? 100 : 0; }
+    get furnaceDamaged() { return this.damaged; }
+    get furnacePowered() { return this.generation >= 60 && !this.damaged; }
+    get repairProgress() { return this.repairSeconds / 8; }
+    get collisions() { return this.collisionCount; }
+    get stopped() { return this.speed <= epsilon && !this.autoTarget && !this.braking && (!this.manualRequested || this.pressed.size === 0); }
+    get hull() { return collisionParts(this.ship); }
+    target(id) { return this.universe.target(id); }
+    gapTo(id) {
+        const target = this.target(id);
+        return target ? targetGap(this.location, id, this.hull, [target]) : Infinity;
+    }
+    withinRange(id) {
+        const target = this.target(id);
+        return !!target && inInteractionRange(this.location, id, this.hull, [target]);
+    }
+    canInstall(ship) {
+        const parts = collisionParts(ship);
+        return canOccupy(this.location, parts, this.universe.around(this.location, hullRadius(parts) + 350));
+    }
+    setKey(code, down) {
+        if (code === 'Space' && down && (this.manualRequested || this.autoTarget || this.speed > epsilon)) {
+            this.brake();
+            return true;
+        }
+        if (!flightKeys.some((key) => key === code))
+            return false;
+        if (down && this.manualRequested) {
+            this.pressed.add(code);
+            this.braking = false;
+        }
+        else
+            this.pressed.delete(code);
+        return this.manualRequested;
+    }
+    releaseKeys() {
+        this.pressed.clear();
+        if (!this.autoTarget && !this.braking)
+            this.force = zero();
+    }
+    brake() {
+        this.autoTarget = null;
+        this.autoRoute = [];
+        this.braking = this.speed > epsilon;
+        this.releaseKeys();
+        if (!this.braking)
+            this.force = zero();
+    }
+    plan(target) {
+        const destination = this.target(target);
+        if (!destination || this.withinRange(target))
+            return [];
+        const extent = hullRadius(this.hull);
+        // Nearby obstacles are included along the entire course, not just the endpoints.
+        if (length(difference(destination.position, this.location)) > 100_000)
+            return [];
+        const obstacles = this.universe.inBounds(segmentBounds(this.location, destination.position, extent + 1000)).filter((item) => segmentDistance(item.position, this.location, destination.position) <= extent + item.radius + 1000);
+        if (!obstacles.some((item) => item.id === target))
+            return [];
+        return planFlight(this.location, target, this.hull, obstacles);
+    }
+    setAuto(target) {
+        if (target === null) {
+            this.brake();
+            return;
+        }
+        if (!this.target(target))
+            throw new Error('Unknown navigation target');
+        this.manualRequested = false;
+        this.releaseKeys();
+        this.autoTarget = target;
+        this.autoRoute = [];
+        // Before changing heading, brake any existing manual or automatic momentum.
+        this.braking = this.speed > epsilon;
+        if (!this.braking) {
+            this.autoRoute = this.plan(target);
+            if (!this.autoRoute.length)
+                this.autoTarget = null;
+        }
+    }
+    repairFurnace(dt) {
+        if (!this.damaged || !Number.isFinite(dt) || dt <= 0)
+            return false;
+        this.repairSeconds = Math.min(8, this.repairSeconds + dt);
+        if (this.repairSeconds < 8 - 1e-8)
+            return false;
+        this.repairSeconds = 0;
+        this.damaged = false;
+        return true;
+    }
+    impact() {
+        this.collisionCount++;
+        this.damaged = true;
+        this.repairSeconds = 0;
+        this.motion = zero();
+        this.force = zero();
+        this.autoRoute = [];
+        this.autoTarget = null;
+        this.braking = false;
+        this.releaseKeys();
+    }
+    move(end, dt) {
+        const start = this.location;
+        const delta = difference(end, start);
+        const extent = hullRadius(this.hull);
+        const candidates = this.universe.inBounds(segmentBounds(start, end, extent + 360));
+        let fraction = Infinity;
+        // A planet's short segment is swept relative to the moving ship in the same fixed step.
+        for (const target of candidates) {
+            const later = this.universe.target(target.id, this.universe.time + dt);
+            const drift = later ? difference(later.position, target.position) : zero();
+            fraction = Math.min(fraction, firstContact(start, difference(end, drift), this.hull, [target]));
+        }
+        if (fraction > 1) {
+            this.location = end;
+            return true;
+        }
+        this.location = plus(start, scaled(delta, Math.max(0, fraction - 1e-5 / Math.max(length(delta), 1e-5))));
+        this.impact();
+        return false;
+    }
+    decelerate(dt) {
+        const before = this.motion;
+        const speed = length(before);
+        if (speed <= epsilon) {
+            this.motion = zero();
+            this.braking = false;
+            this.force = zero();
+            this.move(this.location, dt);
+            return;
+        }
+        const active = Math.min(dt, speed / brakingAcceleration);
+        const direction = scaled(before, 1 / speed);
+        this.force = scaled(direction, -brakingAcceleration);
+        this.motion = scaled(direction, Math.max(0, speed - brakingAcceleration * active));
+        this.move(plus(this.location, scaled(direction, speed * active - 0.5 * brakingAcceleration * active ** 2)), dt);
+        if (this.speed <= epsilon) {
+            this.motion = zero();
+            this.braking = false;
+            this.force = zero();
+        }
+    }
+    autoStep(dt) {
+        const destination = this.autoTarget;
+        if (!destination)
+            return;
+        if (!this.autoRoute.length)
+            this.autoRoute = this.plan(destination);
+        const point = this.autoRoute[0];
+        if (!point) {
+            this.autoTarget = null;
+            this.motion = zero();
+            this.force = zero();
+            this.move(this.location, dt);
+            return;
+        }
+        const delta = difference(point, this.location);
+        const distance = length(delta);
+        if (distance <= epsilon) {
+            this.motion = zero();
+            this.autoRoute.shift();
+            this.force = zero();
+            if (!this.autoRoute.length && this.withinRange(destination))
+                this.autoTarget = null;
+            this.move(this.location, dt);
+            return;
+        }
+        const direction = scaled(delta, 1 / distance);
+        const before = this.speed;
+        // Bounded acceleration and a conservative stopping-distance speed envelope.
+        const desired = Math.min(maximumSpeed, Math.sqrt(2 * brakingAcceleration * distance));
+        const speed = Math.max(0, Math.min(before + acceleration * dt, Math.max(before - brakingAcceleration * dt, desired)));
+        const travel = (before + speed) * dt / 2;
+        this.force = scaled(direction, (speed - before) / dt);
+        this.motion = scaled(direction, speed);
+        if (travel >= distance - epsilon) {
+            if (this.move(point, dt)) {
+                this.autoRoute.shift();
+                this.motion = zero();
+                this.force = zero();
+                // Moving destinations are replanned if they have drifted out of range.
+                if (!this.autoRoute.length && this.withinRange(destination))
+                    this.autoTarget = null;
+            }
+            return;
+        }
+        this.move(plus(this.location, scaled(direction, travel)), dt);
+    }
+    advance(dt, atPilot) {
+        if (this.geometry !== this.ship.rooms) {
+            this.geometry = this.ship.rooms;
+            if (this.autoTarget)
+                this.setAuto(this.autoTarget);
+        }
+        this.force = zero();
+        if (this.braking) {
+            this.decelerate(dt);
+        }
+        else if (this.autoTarget && !this.manualRequested) {
+            this.autoStep(dt);
+        }
+        else {
+            const before = this.motion;
+            if (this.manualRequested && atPilot) {
+                const x = Number(this.pressed.has('KeyD')) - Number(this.pressed.has('KeyA'));
+                const y = Number(this.pressed.has('KeyS')) - Number(this.pressed.has('KeyW'));
+                const direction = { x, y };
+                const magnitude = length(direction);
+                if (magnitude) {
+                    const next = plus(before, scaled(direction, acceleration * dt / magnitude));
+                    this.motion = length(next) > maximumSpeed ? scaled(next, maximumSpeed / length(next)) : next;
+                    this.force = scaled(difference(this.motion, before), 1 / dt);
+                }
+            }
+            else if (this.manualRequested && !atPilot && this.speed > epsilon) {
+                this.braking = true;
+                this.releaseKeys();
+                this.decelerate(dt);
+                this.advanceUniverse(dt);
+                return;
+            }
+            // No control input means coasting; no implicit drag and no engine flame.
+            this.move(plus(this.location, scaled(plus(before, this.motion), dt / 2)), dt);
+        }
+        this.advanceUniverse(dt);
+    }
+    advanceUniverse(dt) {
+        this.universe.advance(dt, this.location);
+        const nearby = this.universe.around(this.location, hullRadius(this.hull) + 350);
+        if (!canOccupy(this.location, this.hull, nearby)) {
+            this.location = nearestSafePosition(this.location, this.hull, nearby);
+            if (!this.damaged)
+                this.impact();
+        }
+    }
+    tick(dt, atPilot) {
+        if (!Number.isFinite(dt) || dt <= 0)
+            return;
+        let remaining = dt;
+        while (remaining > 1e-9) {
+            const step = Math.min(1 / 30, remaining);
+            this.advance(step, atPilot);
+            remaining -= step;
+        }
+    }
+    snapshot() {
+        return { solarEnabled: this.solarEnabled, manualRequested: this.manualRequested, position: this.position,
+            velocity: this.velocity, braking: this.braking, autoTarget: this.autoTarget,
+            autoRoute: this.autoRoute.map((point) => ({ ...point })), universe: this.universe.snapshot(),
+            damage: { furnace: this.damaged, repairSeconds: this.repairSeconds, collisions: this.collisionCount } };
+    }
+    restore(saved) {
+        if (saved && (typeof saved.solarEnabled !== 'boolean' || typeof saved.manualRequested !== 'boolean' || !pointValid(saved.position)))
+            throw new Error('Invalid ship systems');
+        const velocity = saved?.velocity ?? zero();
+        const damage = saved?.damage;
+        if (!pointValid(velocity) || length(velocity) > maximumSpeed + epsilon ||
+            (saved?.braking !== undefined && typeof saved.braking !== 'boolean') ||
+            (damage && (typeof damage.furnace !== 'boolean' || !Number.isSafeInteger(damage.collisions) || damage.collisions < 0 || !Number.isFinite(damage.repairSeconds) || damage.repairSeconds < 0 || damage.repairSeconds >= 8 || (!damage.furnace && damage.repairSeconds !== 0))))
+            throw new Error('Invalid velocity or damage');
+        this.universe.restore(saved?.universe);
+        this.solarEnabled = saved?.solarEnabled ?? true;
+        this.manualRequested = saved?.manualRequested ?? false;
+        this.geometry = this.ship.rooms;
+        const position = saved?.position ?? zero();
+        this.location = nearestSafePosition(position, this.hull, this.universe.around(position, hullRadius(this.hull) + 350));
+        this.motion = velocity;
+        this.force = zero();
+        this.braking = saved?.braking ?? false;
+        this.damaged = damage?.furnace ?? false;
+        this.repairSeconds = damage?.repairSeconds ?? 0;
+        this.collisionCount = damage?.collisions ?? 0;
+        const target = saved?.autoTarget ?? null;
+        if (target !== null && (!this.target(target) || this.manualRequested))
+            throw new Error('Invalid autopilot state');
+        const route = saved?.autoRoute ?? [];
+        if (!Array.isArray(route) || route.length > 256 || (!target && route.length > 0) || route.some((point) => !pointValid(point)))
+            throw new Error('Invalid flight route');
+        this.autoRoute = route.map((point) => ({ ...point }));
+        this.autoTarget = target;
+        this.releaseKeys();
+        // Legacy center-based route endpoints and untrusted waypoints are revalidated.
+        let previous = this.location;
+        let valid = true;
+        for (const point of route) {
+            if (length(difference(point, previous)) > 100_000)
+                throw new Error('Invalid flight distance');
+            const obstacles = this.universe.inBounds(segmentBounds(previous, point, hullRadius(this.hull) + 350));
+            const end = safeFlight(previous, point, this.hull, obstacles);
+            if (length(difference(end, point)) > 1e-6)
+                valid = false;
+            previous = point;
+        }
+        const destination = target ? this.target(target) : undefined;
+        if (target && !this.braking && (!route.length || !valid || (!destination?.orbit && !inInteractionRange(previous, target, this.hull, destination ? [destination] : []))))
+            this.setAuto(target);
+    }
+}

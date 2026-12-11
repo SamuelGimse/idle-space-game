@@ -1,0 +1,294 @@
+import { collisionParts, distanceToHull, } from '@game/sim/shipGeometry.ts';
+import { spaceTargets, Universe, } from '@game/sim/universe.ts';
+export { spaceTargets } from '@game/sim/universe.ts';
+export const dockingGap = 24;
+export const interactionGap = 36;
+const collisionEpsilon = 1e-5;
+const miningDuration = 8;
+const initialOre = 8;
+export const wreckOre = 1;
+export function spaceTarget(id, targets = spaceTargets) {
+    return targets.find((target) => target.id === id);
+}
+/** Surface-to-surface distance in source pixels, using the same fixed anchor as the renderer. */
+export function targetGap(position, id, parts, targets = spaceTargets) {
+    const target = spaceTarget(id, targets);
+    if (!target)
+        return Infinity;
+    return distanceToHull({ x: target.position.x - position.x, y: target.position.y - position.y }, parts) - target.radius;
+}
+export function inInteractionRange(position, id, parts, targets = spaceTargets) {
+    const gap = targetGap(position, id, parts, targets);
+    return gap >= -collisionEpsilon && gap <= interactionGap + collisionEpsilon;
+}
+export function canOccupy(position, parts, targets = spaceTargets) {
+    return targets.every((target) => targetGap(position, target.id, parts, targets) >= -collisionEpsilon);
+}
+// A moving circle against a rectangle is equivalent to a moving point against
+// two expanded edge strips and four rounded corners. This prevents tunneling.
+function boxContact(start, delta, bounds) {
+    let entry = 0;
+    let exit = 1;
+    for (const axis of ['x', 'y']) {
+        const minimum = bounds[axis];
+        const maximum = minimum + (axis === 'x' ? bounds.width : bounds.height);
+        const speed = delta[axis];
+        if (speed === 0) {
+            if (start[axis] < minimum || start[axis] > maximum)
+                return Infinity;
+            continue;
+        }
+        const first = (minimum - start[axis]) / speed;
+        const second = (maximum - start[axis]) / speed;
+        entry = Math.max(entry, Math.min(first, second));
+        exit = Math.min(exit, Math.max(first, second));
+        if (exit < entry)
+            return Infinity;
+    }
+    return exit <= 0 ? Infinity : entry;
+}
+function circleContact(start, delta, center, radius) {
+    const x = start.x - center.x;
+    const y = start.y - center.y;
+    const lengthSquared = delta.x ** 2 + delta.y ** 2;
+    if (lengthSquared === 0)
+        return Infinity;
+    const dot = x * delta.x + y * delta.y;
+    const outside = x ** 2 + y ** 2 - radius ** 2;
+    if (outside <= 0)
+        return outside < -collisionEpsilon || dot < 0 ? 0 : Infinity;
+    if (dot >= 0)
+        return Infinity;
+    const discriminant = dot ** 2 - lengthSquared * outside;
+    if (discriminant < 0)
+        return Infinity;
+    const fraction = (-dot - Math.sqrt(discriminant)) / lengthSquared;
+    return fraction >= 0 && fraction <= 1 ? fraction : Infinity;
+}
+function roundedContact(start, delta, part, radius) {
+    const right = part.x + part.width;
+    const bottom = part.y + part.height;
+    const endX = start.x + delta.x;
+    const endY = start.y + delta.y;
+    if (Math.max(start.x, endX) < part.x - radius || Math.min(start.x, endX) > right + radius ||
+        Math.max(start.y, endY) < part.y - radius || Math.min(start.y, endY) > bottom + radius)
+        return Infinity;
+    return Math.min(boxContact(start, delta, { x: part.x - radius, y: part.y, width: part.width + 2 * radius, height: part.height }), boxContact(start, delta, { x: part.x, y: part.y - radius, width: part.width, height: part.height + 2 * radius }), circleContact(start, delta, part, radius), circleContact(start, delta, { x: right, y: part.y }, radius), circleContact(start, delta, { x: part.x, y: bottom }, radius), circleContact(start, delta, { x: right, y: bottom }, radius));
+}
+export function firstContact(start, end, parts, targets, margin = 0) {
+    const delta = { x: start.x - end.x, y: start.y - end.y };
+    let fraction = Infinity;
+    for (const target of targets) {
+        const local = { x: target.position.x - start.x, y: target.position.y - start.y };
+        for (const part of parts)
+            fraction = Math.min(fraction, roundedContact(local, delta, part, target.radius + margin));
+    }
+    return fraction;
+}
+/** Clip continuous flight against the live, non-convex hull rather than its outer bounds. */
+export function safeFlight(start, end, parts, targets = spaceTargets) {
+    const distance = Math.hypot(end.x - start.x, end.y - start.y);
+    if (distance === 0)
+        return { ...start };
+    const contact = firstContact(start, end, parts, targets);
+    if (contact > 1)
+        return { ...end };
+    const fraction = Math.max(0, contact - collisionEpsilon / distance);
+    return { x: start.x + (end.x - start.x) * fraction, y: start.y + (end.y - start.y) * fraction };
+}
+export function hullRadius(parts) {
+    return Math.max(0, ...parts.map((part) => Math.hypot(Math.max(Math.abs(part.x), Math.abs(part.x + part.width)), Math.max(Math.abs(part.y), Math.abs(part.y + part.height)))));
+}
+/** Legacy saves could overlap after building beyond the old fixed-radius collider. */
+export function nearestSafePosition(position, parts, targets = spaceTargets) {
+    if (canOccupy(position, parts, targets))
+        return { ...position };
+    const maximum = 2 * (hullRadius(parts) + Math.max(0, ...targets.map((target) => target.radius))) + 4;
+    for (let distance = 1; distance <= maximum; distance += 1) {
+        for (let index = 0; index < 32; index++) {
+            const angle = index * Math.PI / 16;
+            const point = { x: position.x + Math.cos(angle) * distance, y: position.y + Math.sin(angle) * distance };
+            if (canOccupy(point, parts, targets))
+                return point;
+        }
+    }
+    throw new Error('No collision-free position for saved ship');
+}
+export class Exploration {
+    expeditionStarted = false;
+    recovered = true;
+    activeTarget = null;
+    miningSeconds = 0;
+    ship;
+    universe;
+    constructor(ship, universe = new Universe()) {
+        this.ship = ship;
+        this.universe = universe;
+    }
+    get coffinFound() { return this.recovered; }
+    get wreckSalvaged() { return this.universe.remaining('wreck') === 0; }
+    get asteroidOre() { return this.universe.remaining('asteroid'); }
+    get mining() { return this.activeTarget !== null; }
+    get miningTarget() { return this.activeTarget; }
+    get progress() { return this.miningSeconds / miningDuration; }
+    get expedition() { return this.expeditionStarted; }
+    begin() {
+        this.expeditionStarted = true;
+        this.recovered = false;
+        this.activeTarget = null;
+        this.miningSeconds = 0;
+        this.universe.restore();
+    }
+    inRange(position, id) {
+        const target = this.universe.target(id);
+        return !!target && inInteractionRange(position, id, collisionParts(this.ship), [target]);
+    }
+    canSalvage(position, id = 'wreck') {
+        return this.universe.target(id)?.kind === 'wreck' && this.universe.remaining(id) > 0 && this.inRange(position, id) && (id === 'wreck' || this.coffinFound);
+    }
+    recover(position) {
+        if (this.coffinFound || !this.canSalvage(position))
+            return false;
+        if (!this.universe.consume('wreck'))
+            return false;
+        this.recovered = true;
+        return true;
+    }
+    salvage(position, deposit, id = 'wreck') {
+        if (!this.canSalvage(position, id))
+            return null;
+        if (!this.coffinFound)
+            return this.recover(position) ? 'coffin' : null;
+        if (!this.universe.consume(id))
+            return null;
+        deposit();
+        return 'ore';
+    }
+    canMine(position, id) {
+        const target = this.universe.target(id);
+        return this.coffinFound && !this.mining && !!target && target.kind !== 'wreck' && this.universe.remaining(id) > 0 && this.inRange(position, id);
+    }
+    startMining(position, id = 'asteroid') {
+        if (!this.canMine(position, id))
+            return false;
+        this.activeTarget = id;
+        return true;
+    }
+    stopMining() {
+        this.activeTarget = null;
+        this.miningSeconds = 0;
+    }
+    tick(dt, position, powered, deposit) {
+        const id = this.activeTarget;
+        if (!id || !powered || !this.inRange(position, id))
+            return;
+        this.miningSeconds = Math.min(miningDuration, this.miningSeconds + dt);
+        if (this.miningSeconds < miningDuration - 1e-8)
+            return;
+        if (this.universe.consume(id))
+            deposit();
+        this.stopMining();
+    }
+    snapshot() {
+        return { expedition: this.expeditionStarted, coffinFound: this.recovered, wreckSalvaged: this.wreckSalvaged,
+            asteroidOre: this.asteroidOre, mining: this.mining, miningSeconds: this.miningSeconds, miningTarget: this.activeTarget };
+    }
+    restore(saved, migrate = true) {
+        if (!saved)
+            return;
+        const salvaged = saved.wreckSalvaged ?? (saved.expedition && saved.coffinFound);
+        const id = saved.mining ? saved.miningTarget ?? 'asteroid' : null;
+        if (typeof saved.expedition !== 'boolean' || typeof saved.coffinFound !== 'boolean' ||
+            typeof saved.mining !== 'boolean' || !Number.isSafeInteger(saved.asteroidOre) ||
+            saved.asteroidOre < 0 || saved.asteroidOre > initialOre || !Number.isFinite(saved.miningSeconds) ||
+            saved.miningSeconds < 0 || saved.miningSeconds >= miningDuration ||
+            (saved.mining && !saved.coffinFound) || (!saved.expedition && !saved.coffinFound) ||
+            (saved.wreckSalvaged !== undefined && typeof saved.wreckSalvaged !== 'boolean') ||
+            (salvaged && !saved.coffinFound) || (saved.expedition && saved.coffinFound && !salvaged))
+            throw new Error('Invalid exploration save');
+        if (migrate)
+            this.universe.migrateStarter(salvaged, saved.asteroidOre);
+        if (this.wreckSalvaged !== salvaged || this.asteroidOre !== saved.asteroidOre)
+            throw new Error('Inconsistent world stock');
+        if (id && (!this.universe.target(id) || this.universe.target(id)?.kind === 'wreck' || this.universe.remaining(id) < 1))
+            throw new Error('Invalid mining target');
+        this.expeditionStarted = saved.expedition;
+        this.recovered = saved.coffinFound;
+        this.activeTarget = id;
+        this.miningSeconds = id ? saved.miningSeconds : 0;
+    }
+}
+/** Visibility graph: actual docking points and safe outer detour waypoints. */
+export function planFlight(start, destination, parts, targets = spaceTargets) {
+    if (inInteractionRange(start, destination, parts, targets))
+        return [];
+    const nodes = [{ ...start }];
+    const goals = new Set();
+    const extent = hullRadius(parts);
+    for (const target of targets) {
+        const outerRadius = (extent + target.radius + dockingGap + 4) / Math.cos(Math.PI / 16);
+        for (let index = 0; index < 16; index++) {
+            const angle = index * Math.PI / 8;
+            const outer = { x: target.position.x + Math.cos(angle) * outerRadius, y: target.position.y + Math.sin(angle) * outerRadius };
+            if (canOccupy(outer, parts, targets))
+                nodes.push(outer);
+            if (target.id !== destination)
+                continue;
+            const contact = firstContact(outer, target.position, parts, [target], dockingGap);
+            if (!Number.isFinite(contact) || contact > 1)
+                continue;
+            const dock = {
+                x: outer.x + (target.position.x - outer.x) * contact,
+                y: outer.y + (target.position.y - outer.y) * contact,
+            };
+            if (!canOccupy(dock, parts, targets) || !inInteractionRange(dock, target.id, parts, targets))
+                continue;
+            goals.add(nodes.length);
+            nodes.push(dock);
+        }
+    }
+    const direct = [...goals].flatMap((index) => {
+        const point = nodes[index];
+        return point && firstContact(start, point, parts, targets) > 1 ? [point] : [];
+    }).sort((a, b) => Math.hypot(a.x - start.x, a.y - start.y) - Math.hypot(b.x - start.x, b.y - start.y));
+    if (direct[0])
+        return [direct[0]];
+    const distance = nodes.map(() => Infinity);
+    const previous = nodes.map(() => -1);
+    const visited = new Set();
+    distance[0] = 0;
+    while (visited.size < nodes.length) {
+        let current = -1;
+        for (const [index, value] of distance.entries()) {
+            if (!visited.has(index) && Number.isFinite(value) && (current < 0 || value < (distance[current] ?? Infinity)))
+                current = index;
+        }
+        if (current < 0)
+            return [];
+        if (goals.has(current)) {
+            const route = [];
+            for (let index = current; index > 0; index = previous[index] ?? -1) {
+                const point = nodes[index];
+                if (point)
+                    route.unshift(point);
+            }
+            return route;
+        }
+        visited.add(current);
+        const from = nodes[current];
+        if (!from)
+            return [];
+        for (const [index, to] of nodes.entries()) {
+            if (visited.has(index))
+                continue;
+            if (firstContact(from, to, parts, targets) <= 1)
+                continue;
+            const next = (distance[current] ?? Infinity) + Math.hypot(to.x - from.x, to.y - from.y);
+            if (next < (distance[index] ?? Infinity)) {
+                distance[index] = next;
+                previous[index] = current;
+            }
+        }
+    }
+    return [];
+}

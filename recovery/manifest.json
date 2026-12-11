@@ -1,0 +1,544 @@
+{
+  "status": "Recovered generated ECMAScript modules, not original TypeScript or Vue source; extracted without source transformation",
+  "baselineCommit": "7dcf2c8a448514f927c7da7e235a2cda0cb6b0b8",
+  "builds": {
+    "42d": {
+      "publishedPath": "docs/index.html",
+      "publishedGitBlobSha1": "50b782823727bb5e69f3ef2c82278f5f2eba3ec6",
+      "moduleCount": 65,
+      "modules": {
+        "@game/assets/sprites.json": {
+          "path": "assets/sprites.json.mjs",
+          "gitBlobSha1": "833ca8d7c1f24a7b711a1e0b35a31baec563ddec"
+        },
+        "@game/assets/v2/ellie.json": {
+          "path": "assets/v2/ellie.json.mjs",
+          "gitBlobSha1": "23b784426772663f9503fbd1d27c38506d96c325"
+        },
+        "@game/content/home.ts": {
+          "path": "content/home.mjs",
+          "gitBlobSha1": "8901490330c8bb2c7eb5395e8cea3e1e6c04ccd8"
+        },
+        "@game/content/recipes.ts": {
+          "path": "content/recipes.mjs",
+          "gitBlobSha1": "621f739d0e6b5c3531ea17ed2a0a6ebbad4c0927"
+        },
+        "@game/content/restorationCatalog.ts": {
+          "path": "content/restorationCatalog.mjs",
+          "gitBlobSha1": "b2c521bdd57797fac52544be9b32cba848bc6cbf"
+        },
+        "@game/content/restoredEquipment.ts": {
+          "path": "content/restoredEquipment.mjs",
+          "gitBlobSha1": "e15b9e938733bc9762fd615ee0c2785b44e66528"
+        },
+        "@game/content/roomPair.ts": {
+          "path": "content/roomPair.mjs",
+          "gitBlobSha1": "08c5ca91ee3bc5ec607359d92dc0a718ad6d43c7"
+        },
+        "@game/content/roomTemplates.ts": {
+          "path": "content/roomTemplates.mjs",
+          "gitBlobSha1": "17df220ba6ec048e63a30d4efecd08236f995073"
+        },
+        "@game/content/workCatalog.ts": {
+          "path": "content/workCatalog.mjs",
+          "gitBlobSha1": "8159a403075af1bce41be9e030299efe22c22a93"
+        },
+        "@game/render/bridge.ts": {
+          "path": "render/bridge.mjs",
+          "gitBlobSha1": "3d3be7c5183d3fd2dea258cbe00e680585545682"
+        },
+        "@game/render/cabin.ts": {
+          "path": "render/cabin.mjs",
+          "gitBlobSha1": "20a2dd02ef9ae27592fc80100faff8cf60a0daf3"
+        },
+        "@game/render/camera.ts": {
+          "path": "render/camera.mjs",
+          "gitBlobSha1": "b79ab690b1fbd41938e37f28d8e4f303802e2fb9"
+        },
+        "@game/render/cameraInput.ts": {
+          "path": "render/cameraInput.mjs",
+          "gitBlobSha1": "f81905c7855edc2bc526b3c07d3370c3038c92f3"
+        },
+        "@game/render/construction.ts": {
+          "path": "render/construction.mjs",
+          "gitBlobSha1": "3115fb2e2d3184f44324f390bc47464c8fb7a81a"
+        },
+        "@game/render/crew.ts": {
+          "path": "render/crew.mjs",
+          "gitBlobSha1": "2447f4b87b2116014ae2247f7a39d29175f78cd9"
+        },
+        "@game/render/crewMotion.ts": {
+          "path": "render/crewMotion.mjs",
+          "gitBlobSha1": "212f14aff4319ed6a7e0bfe2060e6b3a144ddab3"
+        },
+        "@game/render/deck.ts": {
+          "path": "render/deck.mjs",
+          "gitBlobSha1": "58bc5a6b50f173bfef1250495f90e08260ba1c6f"
+        },
+        "@game/render/depth.ts": {
+          "path": "render/depth.mjs",
+          "gitBlobSha1": "d14b2df57ad4bf44289eb95a0243b8f67c163b3a"
+        },
+        "@game/render/domestic.ts": {
+          "path": "render/domestic.mjs",
+          "gitBlobSha1": "b52ecffe0d15b044c4886583ed4b18a70c65be22"
+        },
+        "@game/render/engines.ts": {
+          "path": "render/engines.mjs",
+          "gitBlobSha1": "71a7135ef4953e644d81a2140437bdcf91e8dfc3"
+        },
+        "@game/render/fixtures.ts": {
+          "path": "render/fixtures.mjs",
+          "gitBlobSha1": "181845782cf0de3e83b29b955cb4d0cd73a4f61a"
+        },
+        "@game/render/hull.ts": {
+          "path": "render/hull.mjs",
+          "gitBlobSha1": "41a614d48791b86d319c721602808978cfcb0c68"
+        },
+        "@game/render/hullLayout.ts": {
+          "path": "render/hullLayout.mjs",
+          "gitBlobSha1": "fea885315a9dc2eb32f7ba9df345d3a0e21589dc"
+        },
+        "@game/render/light.ts": {
+          "path": "render/light.mjs",
+          "gitBlobSha1": "ceb0496ff4a3bc94e5734d9c86d7573ce7be8bd7"
+        },
+        "@game/render/people.ts": {
+          "path": "render/people.mjs",
+          "gitBlobSha1": "b20fc9dc9b8497aabb98141d4c94f82410f1bd65"
+        },
+        "@game/render/pixels.ts": {
+          "path": "render/pixels.mjs",
+          "gitBlobSha1": "a166e83d741b6a3547419be2ac8dc87161ac76df"
+        },
+        "@game/render/restoration.ts": {
+          "path": "render/restoration.mjs",
+          "gitBlobSha1": "5835e3c1f27058a9e2fc4617a1d761e7fae40cea"
+        },
+        "@game/render/route.ts": {
+          "path": "render/route.mjs",
+          "gitBlobSha1": "fe8ac6ac311e76e63301df85dfa65a5b7c09663a"
+        },
+        "@game/render/scene.ts": {
+          "path": "render/scene.mjs",
+          "gitBlobSha1": "888f4d1acd2b10d4249d75091d82ece1678dce72"
+        },
+        "@game/render/selection.ts": {
+          "path": "render/selection.mjs",
+          "gitBlobSha1": "ef20940b6086d2b445c44b67566c65948de6b4c8"
+        },
+        "@game/render/space.ts": {
+          "path": "render/space.mjs",
+          "gitBlobSha1": "dea36258d3e2128f93992cb0de1382fc05766b6f"
+        },
+        "@game/sim/activity.ts": {
+          "path": "sim/activity.mjs",
+          "gitBlobSha1": "aa90f9165df7c20cf2d2aae3314a656533d2f4d7"
+        },
+        "@game/sim/actor.ts": {
+          "path": "sim/actor.mjs",
+          "gitBlobSha1": "cb0ff5c3b541f646105198ee23ac0fc3d805023e"
+        },
+        "@game/sim/actorGroup.ts": {
+          "path": "sim/actorGroup.mjs",
+          "gitBlobSha1": "4c72d4d1f12dc64aea721e28372a4670ec231472"
+        },
+        "@game/sim/blueprintEditor.ts": {
+          "path": "sim/blueprintEditor.mjs",
+          "gitBlobSha1": "6d4d61c9b00d3d5d4739fc8eb01c660bdb76f849"
+        },
+        "@game/sim/buildQueue.ts": {
+          "path": "sim/buildQueue.mjs",
+          "gitBlobSha1": "0960824da5bdd4bf57923a3bf4313d3e3a4e448b"
+        },
+        "@game/sim/clock.ts": {
+          "path": "sim/clock.mjs",
+          "gitBlobSha1": "de01192121bfd40f2f3176b8d337168970b36f17"
+        },
+        "@game/sim/constructionLayout.ts": {
+          "path": "sim/constructionLayout.mjs",
+          "gitBlobSha1": "14e3d24346a83787057d01dda591b31e286e7900"
+        },
+        "@game/sim/crewDirector.ts": {
+          "path": "sim/crewDirector.mjs",
+          "gitBlobSha1": "242d9c681a3f1439b44169f6e6a69c9ba4920a60"
+        },
+        "@game/sim/domesticFood.ts": {
+          "path": "sim/domesticFood.mjs",
+          "gitBlobSha1": "6ac083964c0604a81408f8e44ecbccd55419d02d"
+        },
+        "@game/sim/ellieRoutine.ts": {
+          "path": "sim/ellieRoutine.mjs",
+          "gitBlobSha1": "56d6378c33c8dc16a912669cdf02b38cf9118bad"
+        },
+        "@game/sim/equipment.ts": {
+          "path": "sim/equipment.mjs",
+          "gitBlobSha1": "9f0816d4ce93133f1ca3455901c49bea000270a3"
+        },
+        "@game/sim/exploration.ts": {
+          "path": "sim/exploration.mjs",
+          "gitBlobSha1": "dc8f363659af6a26612d108e06ecd7cd18efce18"
+        },
+        "@game/sim/family.ts": {
+          "path": "sim/family.mjs",
+          "gitBlobSha1": "3be6e68dd2a59eaf2dec89cce465063b65b363f3"
+        },
+        "@game/sim/flight.ts": {
+          "path": "sim/flight.mjs",
+          "gitBlobSha1": "158d24971b443a18d7aa5c04004c7659073567ac"
+        },
+        "@game/sim/homeMigration.ts": {
+          "path": "sim/homeMigration.mjs",
+          "gitBlobSha1": "4f0c911e8712143cbca8779ccbeda996a011c81d"
+        },
+        "@game/sim/hullArtRows.ts": {
+          "path": "sim/hullArtRows.mjs",
+          "gitBlobSha1": "ea78b7b8bfc44f092119d477c8a8e566d1632e4a"
+        },
+        "@game/sim/hullLayout.ts": {
+          "path": "sim/hullLayout.mjs",
+          "gitBlobSha1": "bc6bb17ab41a1357543b60d93adb39a49d83cdcf"
+        },
+        "@game/sim/inventory.ts": {
+          "path": "sim/inventory.mjs",
+          "gitBlobSha1": "af42254df609f1d1dbaefac8a5b196e7ece0cdd0"
+        },
+        "@game/sim/inventoryGrid.ts": {
+          "path": "sim/inventoryGrid.mjs",
+          "gitBlobSha1": "8fc250242a74090cc80a748ebbc89531dbd37e3b"
+        },
+        "@game/sim/journey.ts": {
+          "path": "sim/journey.mjs",
+          "gitBlobSha1": "7bb888a7e70e740e4afc87a559fd149e06f6b085"
+        },
+        "@game/sim/panels.ts": {
+          "path": "sim/panels.mjs",
+          "gitBlobSha1": "28d7079064b933f77df2eb3df328a8fad7213ff1"
+        },
+        "@game/sim/path.ts": {
+          "path": "sim/path.mjs",
+          "gitBlobSha1": "34656700c14047e591784e59e12e4894ae05d370"
+        },
+        "@game/sim/production.ts": {
+          "path": "sim/production.mjs",
+          "gitBlobSha1": "d291c195cd3ad69631a83c04ec87b8e08c3bb394"
+        },
+        "@game/sim/roomRestoration.ts": {
+          "path": "sim/roomRestoration.mjs",
+          "gitBlobSha1": "17a4b4e2a0275c6df8d7e3d9df28390054c18e89"
+        },
+        "@game/sim/saveSlot.ts": {
+          "path": "sim/saveSlot.mjs",
+          "gitBlobSha1": "95c5f7c96907074f85fb3504679435619de8d7cc"
+        },
+        "@game/sim/session.ts": {
+          "path": "sim/session.mjs",
+          "gitBlobSha1": "998978098f1c8415048ebb9d299342a35826117f"
+        },
+        "@game/sim/ship.ts": {
+          "path": "sim/ship.mjs",
+          "gitBlobSha1": "c21fe7e2f5bdafcd55db606747aa3faa452a3381"
+        },
+        "@game/sim/shipGeometry.ts": {
+          "path": "sim/shipGeometry.mjs",
+          "gitBlobSha1": "23717558085b4cc11b4b479bfa43b3bbf53f2e1e"
+        },
+        "@game/sim/transportBot.ts": {
+          "path": "sim/transportBot.mjs",
+          "gitBlobSha1": "e0e230112575494edfdbe4c0da37a91b316387cb"
+        },
+        "@game/sim/transportPolicy.ts": {
+          "path": "sim/transportPolicy.mjs",
+          "gitBlobSha1": "f8a968644f295ccf6a572ada1148ca92b53dfa3d"
+        },
+        "@game/sim/universe.ts": {
+          "path": "sim/universe.mjs",
+          "gitBlobSha1": "65e4cd4d3abd0991cbde79ff82d0678603caf15a"
+        },
+        "@game/sim/world.ts": {
+          "path": "sim/world.mjs",
+          "gitBlobSha1": "c30936cd7bc6858c088e51153d71c4ace729fb0c"
+        },
+        "@game/preview/main.ts": {
+          "path": "preview/main.mjs",
+          "gitBlobSha1": "a421189f4b0f01d013897c49ac215ae77aef1120"
+        },
+        "@game/platform/shipAudio.ts": {
+          "path": "platform/shipAudio.mjs",
+          "gitBlobSha1": "3558621c57b677f423ecc75827fefc3e05abaabb"
+        }
+      }
+    },
+    "42e": {
+      "publishedPath": "docs/42e-meals.html",
+      "publishedGitBlobSha1": "8950cc33948829828f2340b1f20aad94e44506e0",
+      "moduleCount": 66,
+      "modules": {
+        "@game/assets/sprites.json": {
+          "path": "assets/sprites.json.mjs",
+          "gitBlobSha1": "833ca8d7c1f24a7b711a1e0b35a31baec563ddec"
+        },
+        "@game/assets/v2/ellie.json": {
+          "path": "assets/v2/ellie.json.mjs",
+          "gitBlobSha1": "23b784426772663f9503fbd1d27c38506d96c325"
+        },
+        "@game/content/home.ts": {
+          "path": "content/home.mjs",
+          "gitBlobSha1": "8901490330c8bb2c7eb5395e8cea3e1e6c04ccd8"
+        },
+        "@game/content/recipes.ts": {
+          "path": "content/recipes.mjs",
+          "gitBlobSha1": "621f739d0e6b5c3531ea17ed2a0a6ebbad4c0927"
+        },
+        "@game/content/restorationCatalog.ts": {
+          "path": "content/restorationCatalog.mjs",
+          "gitBlobSha1": "b2c521bdd57797fac52544be9b32cba848bc6cbf"
+        },
+        "@game/content/restoredEquipment.ts": {
+          "path": "content/restoredEquipment.mjs",
+          "gitBlobSha1": "e15b9e938733bc9762fd615ee0c2785b44e66528"
+        },
+        "@game/content/roomPair.ts": {
+          "path": "content/roomPair.mjs",
+          "gitBlobSha1": "08c5ca91ee3bc5ec607359d92dc0a718ad6d43c7"
+        },
+        "@game/content/roomTemplates.ts": {
+          "path": "content/roomTemplates.mjs",
+          "gitBlobSha1": "17df220ba6ec048e63a30d4efecd08236f995073"
+        },
+        "@game/content/workCatalog.ts": {
+          "path": "content/workCatalog.mjs",
+          "gitBlobSha1": "8159a403075af1bce41be9e030299efe22c22a93"
+        },
+        "@game/render/bridge.ts": {
+          "path": "render/bridge.mjs",
+          "gitBlobSha1": "3d3be7c5183d3fd2dea258cbe00e680585545682"
+        },
+        "@game/render/cabin.ts": {
+          "path": "render/cabin.mjs",
+          "gitBlobSha1": "20a2dd02ef9ae27592fc80100faff8cf60a0daf3"
+        },
+        "@game/render/camera.ts": {
+          "path": "render/camera.mjs",
+          "gitBlobSha1": "b79ab690b1fbd41938e37f28d8e4f303802e2fb9"
+        },
+        "@game/render/cameraInput.ts": {
+          "path": "render/cameraInput.mjs",
+          "gitBlobSha1": "f81905c7855edc2bc526b3c07d3370c3038c92f3"
+        },
+        "@game/render/construction.ts": {
+          "path": "render/construction.mjs",
+          "gitBlobSha1": "3115fb2e2d3184f44324f390bc47464c8fb7a81a"
+        },
+        "@game/render/crew.ts": {
+          "path": "render/crew.mjs",
+          "gitBlobSha1": "2447f4b87b2116014ae2247f7a39d29175f78cd9"
+        },
+        "@game/render/crewMotion.ts": {
+          "path": "render/crewMotion.mjs",
+          "gitBlobSha1": "212f14aff4319ed6a7e0bfe2060e6b3a144ddab3"
+        },
+        "@game/render/deck.ts": {
+          "path": "render/deck.mjs",
+          "gitBlobSha1": "58bc5a6b50f173bfef1250495f90e08260ba1c6f"
+        },
+        "@game/render/depth.ts": {
+          "path": "render/depth.mjs",
+          "gitBlobSha1": "d14b2df57ad4bf44289eb95a0243b8f67c163b3a"
+        },
+        "@game/render/domestic.ts": {
+          "path": "render/domestic.mjs",
+          "gitBlobSha1": "b52ecffe0d15b044c4886583ed4b18a70c65be22"
+        },
+        "@game/render/engines.ts": {
+          "path": "render/engines.mjs",
+          "gitBlobSha1": "71a7135ef4953e644d81a2140437bdcf91e8dfc3"
+        },
+        "@game/render/fixtures.ts": {
+          "path": "render/fixtures.mjs",
+          "gitBlobSha1": "181845782cf0de3e83b29b955cb4d0cd73a4f61a"
+        },
+        "@game/render/hull.ts": {
+          "path": "render/hull.mjs",
+          "gitBlobSha1": "41a614d48791b86d319c721602808978cfcb0c68"
+        },
+        "@game/render/hullLayout.ts": {
+          "path": "render/hullLayout.mjs",
+          "gitBlobSha1": "fea885315a9dc2eb32f7ba9df345d3a0e21589dc"
+        },
+        "@game/render/light.ts": {
+          "path": "render/light.mjs",
+          "gitBlobSha1": "ceb0496ff4a3bc94e5734d9c86d7573ce7be8bd7"
+        },
+        "@game/render/people.ts": {
+          "path": "render/people.mjs",
+          "gitBlobSha1": "b20fc9dc9b8497aabb98141d4c94f82410f1bd65"
+        },
+        "@game/render/pixels.ts": {
+          "path": "render/pixels.mjs",
+          "gitBlobSha1": "a166e83d741b6a3547419be2ac8dc87161ac76df"
+        },
+        "@game/render/restoration.ts": {
+          "path": "render/restoration.mjs",
+          "gitBlobSha1": "5835e3c1f27058a9e2fc4617a1d761e7fae40cea"
+        },
+        "@game/render/route.ts": {
+          "path": "render/route.mjs",
+          "gitBlobSha1": "fe8ac6ac311e76e63301df85dfa65a5b7c09663a"
+        },
+        "@game/render/scene.ts": {
+          "path": "render/scene.mjs",
+          "gitBlobSha1": "888f4d1acd2b10d4249d75091d82ece1678dce72"
+        },
+        "@game/render/selection.ts": {
+          "path": "render/selection.mjs",
+          "gitBlobSha1": "ef20940b6086d2b445c44b67566c65948de6b4c8"
+        },
+        "@game/render/space.ts": {
+          "path": "render/space.mjs",
+          "gitBlobSha1": "dea36258d3e2128f93992cb0de1382fc05766b6f"
+        },
+        "@game/sim/activity.ts": {
+          "path": "sim/activity.mjs",
+          "gitBlobSha1": "aa90f9165df7c20cf2d2aae3314a656533d2f4d7"
+        },
+        "@game/sim/actor.ts": {
+          "path": "sim/actor.mjs",
+          "gitBlobSha1": "cb0ff5c3b541f646105198ee23ac0fc3d805023e"
+        },
+        "@game/sim/actorGroup.ts": {
+          "path": "sim/actorGroup.mjs",
+          "gitBlobSha1": "4c72d4d1f12dc64aea721e28372a4670ec231472"
+        },
+        "@game/sim/blueprintEditor.ts": {
+          "path": "sim/blueprintEditor.mjs",
+          "gitBlobSha1": "6d4d61c9b00d3d5d4739fc8eb01c660bdb76f849"
+        },
+        "@game/sim/buildQueue.ts": {
+          "path": "sim/buildQueue.mjs",
+          "gitBlobSha1": "0960824da5bdd4bf57923a3bf4313d3e3a4e448b"
+        },
+        "@game/sim/clock.ts": {
+          "path": "sim/clock.mjs",
+          "gitBlobSha1": "de01192121bfd40f2f3176b8d337168970b36f17"
+        },
+        "@game/sim/constructionLayout.ts": {
+          "path": "sim/constructionLayout.mjs",
+          "gitBlobSha1": "14e3d24346a83787057d01dda591b31e286e7900"
+        },
+        "@game/sim/crewDirector.ts": {
+          "path": "sim/crewDirector.mjs",
+          "gitBlobSha1": "fee174ff7276898c6bf1a8ec1e27a2b6aead5c06"
+        },
+        "@game/sim/domesticFood.ts": {
+          "path": "sim/domesticFood.mjs",
+          "gitBlobSha1": "63009d015b5810737b56e810a8bf624ba2ee1f57"
+        },
+        "@game/sim/ellieRoutine.ts": {
+          "path": "sim/ellieRoutine.mjs",
+          "gitBlobSha1": "97d002db8c70771916fe0e03e8148d5dfcbf423f"
+        },
+        "@game/sim/equipment.ts": {
+          "path": "sim/equipment.mjs",
+          "gitBlobSha1": "9f0816d4ce93133f1ca3455901c49bea000270a3"
+        },
+        "@game/sim/exploration.ts": {
+          "path": "sim/exploration.mjs",
+          "gitBlobSha1": "dc8f363659af6a26612d108e06ecd7cd18efce18"
+        },
+        "@game/sim/family.ts": {
+          "path": "sim/family.mjs",
+          "gitBlobSha1": "3be6e68dd2a59eaf2dec89cce465063b65b363f3"
+        },
+        "@game/sim/flight.ts": {
+          "path": "sim/flight.mjs",
+          "gitBlobSha1": "158d24971b443a18d7aa5c04004c7659073567ac"
+        },
+        "@game/sim/homeMigration.ts": {
+          "path": "sim/homeMigration.mjs",
+          "gitBlobSha1": "4f0c911e8712143cbca8779ccbeda996a011c81d"
+        },
+        "@game/sim/hullArtRows.ts": {
+          "path": "sim/hullArtRows.mjs",
+          "gitBlobSha1": "ea78b7b8bfc44f092119d477c8a8e566d1632e4a"
+        },
+        "@game/sim/hullLayout.ts": {
+          "path": "sim/hullLayout.mjs",
+          "gitBlobSha1": "bc6bb17ab41a1357543b60d93adb39a49d83cdcf"
+        },
+        "@game/sim/inventory.ts": {
+          "path": "sim/inventory.mjs",
+          "gitBlobSha1": "af42254df609f1d1dbaefac8a5b196e7ece0cdd0"
+        },
+        "@game/sim/inventoryGrid.ts": {
+          "path": "sim/inventoryGrid.mjs",
+          "gitBlobSha1": "8fc250242a74090cc80a748ebbc89531dbd37e3b"
+        },
+        "@game/sim/journey.ts": {
+          "path": "sim/journey.mjs",
+          "gitBlobSha1": "7bb888a7e70e740e4afc87a559fd149e06f6b085"
+        },
+        "@game/sim/panels.ts": {
+          "path": "sim/panels.mjs",
+          "gitBlobSha1": "28d7079064b933f77df2eb3df328a8fad7213ff1"
+        },
+        "@game/sim/path.ts": {
+          "path": "sim/path.mjs",
+          "gitBlobSha1": "34656700c14047e591784e59e12e4894ae05d370"
+        },
+        "@game/sim/production.ts": {
+          "path": "sim/production.mjs",
+          "gitBlobSha1": "d291c195cd3ad69631a83c04ec87b8e08c3bb394"
+        },
+        "@game/sim/roomRestoration.ts": {
+          "path": "sim/roomRestoration.mjs",
+          "gitBlobSha1": "17a4b4e2a0275c6df8d7e3d9df28390054c18e89"
+        },
+        "@game/sim/saveSlot.ts": {
+          "path": "sim/saveSlot.mjs",
+          "gitBlobSha1": "6d76e595ccbd8a482d6a15b1eccaeacd93dee109"
+        },
+        "@game/sim/session.ts": {
+          "path": "sim/session.mjs",
+          "gitBlobSha1": "f07dd2baa4691136e50ff997228bab1facc23af3"
+        },
+        "@game/sim/ship.ts": {
+          "path": "sim/ship.mjs",
+          "gitBlobSha1": "c21fe7e2f5bdafcd55db606747aa3faa452a3381"
+        },
+        "@game/sim/shipGeometry.ts": {
+          "path": "sim/shipGeometry.mjs",
+          "gitBlobSha1": "23717558085b4cc11b4b479bfa43b3bbf53f2e1e"
+        },
+        "@game/sim/transportBot.ts": {
+          "path": "sim/transportBot.mjs",
+          "gitBlobSha1": "e0e230112575494edfdbe4c0da37a91b316387cb"
+        },
+        "@game/sim/transportPolicy.ts": {
+          "path": "sim/transportPolicy.mjs",
+          "gitBlobSha1": "f8a968644f295ccf6a572ada1148ca92b53dfa3d"
+        },
+        "@game/sim/universe.ts": {
+          "path": "sim/universe.mjs",
+          "gitBlobSha1": "65e4cd4d3abd0991cbde79ff82d0678603caf15a"
+        },
+        "@game/sim/world.ts": {
+          "path": "sim/world.mjs",
+          "gitBlobSha1": "c30936cd7bc6858c088e51153d71c4ace729fb0c"
+        },
+        "@game/preview/main.ts": {
+          "path": "preview/main.mjs",
+          "gitBlobSha1": "edcffec588062f4f4fe7a76f3df9f9091ab31c0a"
+        },
+        "@game/platform/shipAudio.ts": {
+          "path": "platform/shipAudio.mjs",
+          "gitBlobSha1": "3558621c57b677f423ecc75827fefc3e05abaabb"
+        },
+        "@game/sim/domesticMeals.ts": {
+          "path": "sim/domesticMeals.mjs",
+          "gitBlobSha1": "2cfd072817ac7b0647aa25ad8598e0a68dea850e"
+        }
+      }
+    }
+  }
+}

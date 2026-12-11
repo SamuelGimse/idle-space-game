@@ -1,0 +1,45 @@
+import { directionRow, } from '@game/render/crewMotion.ts';
+import { block, } from '@game/render/pixels.ts';
+const width = 24;
+const height = 32;
+export function drawActor(c, art, actor, x, y, pose) {
+    const image = art[actor + (pose.moving ? 'Walk' : 'Idle')];
+    if (!image)
+        throw new Error('Missing character atlas for ' + actor);
+    c.drawImage(image, pose.frame * width, directionRow(pose.direction) * height, width, height, Math.round(x) - width / 2, Math.round(y) - height, width, height);
+}
+// The temporary source includes closed-eye idle poses, not dedicated sleep poses.
+export function restingHead(c, art, x, y) {
+    const image = art.callumIdle;
+    if (!image)
+        throw new Error('Missing Callum idle atlas');
+    c.drawImage(image, width, 0, width, 12, x - width / 2, y, width, 12);
+}
+/** Temporary cargo overlay, independent of the character animation atlas. */
+export function drawCarriedMaterial(c, x, y, facing, material) {
+    const left = x + (facing === 'west' ? -12 : facing === 'east' ? 3 : -4);
+    const top = y - 15;
+    const ore = material === 'ironOre';
+    block(c, left + 1, top, 7, 1, '#21191a');
+    block(c, left, top + 1, 9, 5, '#21191a');
+    block(c, left + 1, top + 1, 7, 4, ore ? '#786353' : '#929b9b');
+    block(c, left + 2, top + 1, 5, 1, ore ? '#bf9270' : '#e5ddd0');
+    block(c, left + 1, top + 4, 7, 1, ore ? '#513b31' : '#545e62');
+    if (ore) {
+        block(c, left + 2, top + 2, 2, 1, '#a27b5e');
+        block(c, left + 6, top + 3, 1, 1, '#d5a477');
+    }
+}
+/** Prototype sitting pose, anchored to the east-facing seat's cushion. */
+export function drawSeatedPilot(c, art, x, y) {
+    const image = art.callumIdle;
+    const seat = art.pilotSeat;
+    if (!image || !seat)
+        return;
+    c.drawImage(image, 0, directionRow('east') * height, width, 22, x + 2, y - 6, width, 22);
+    // Bent legs and the original seat front/controls sit in front of the torso.
+    block(c, x + 14, y + 15, 9, 5, '#383238');
+    block(c, x + 19, y + 19, 6, 3, '#785438');
+    c.drawImage(seat, 21, 13, 9, 13, x + 21, y + 13, 9, 13);
+    c.drawImage(seat, 10, 26, 20, 8, x + 10, y + 26, 20, 8);
+}

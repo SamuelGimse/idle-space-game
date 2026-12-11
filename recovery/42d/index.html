@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Idle Space · Operations</title>
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; overflow: hidden; background: #000; color: #ffe2b4; font: 500 13px/1.4 monospace; }
+      canvas { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+      #space { pointer-events: none; }
+      #deck { touch-action: none; }
+      #deck.panning { cursor: grabbing; }
+      #deck.active { cursor: pointer; }
+      .panel { background: #131117f5; border: 2px solid #806044; box-shadow: 0 0 0 2px #09080b, 0 5px 15px #000a; padding: 8px; border-radius: 4px; }
+      #crew { position: fixed; top: 18px; left: 18px; display: flex; gap: 16px; max-width: calc(100% - 36px); flex-wrap: wrap; }
+      .actor { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; gap: 8px; }
+      .actor img { width: 36px; height: 36px; object-fit: contain; image-rendering: pixelated; background: #2c2628; }
+      .actor strong { display: block; color: #ffd18f; }
+      small { color: #bbab99; }
+      #camera { position: fixed; top: 18px; right: 18px; display: flex; align-items: center; gap: 4px; }
+      #dock { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); display: grid; justify-items: center; gap: 10px; width: max-content; max-width: 96vw; }
+      nav, .actions { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; }
+      #details { position: fixed; right: 18px; bottom: 76px; width: min(440px, 94vw); max-height: min(60dvh, 540px); overflow-y: auto; scrollbar-gutter: stable; }
+      #details[hidden], [hidden] { display: none !important; }
+      .heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 3px 10px; }
+      .stack { display: grid; gap: 6px; }
+      .muted { color: #b8a48d; font-size: 12px; }
+      .line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px; }
+      .row { padding: 6px; background: #24212a; }
+      .inventory-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; max-width: 360px; }
+      .inventory-slot { position: relative; min-width: 0; min-height: 0; aspect-ratio: 1; padding: 2px; background: #201c23; border: 1px solid #5b4c43; }
+      .inventory-slot.empty { background: #100e14; }
+      .inventory-slot.reserved { border-color: #c29359; }
+      .inventory-slot[aria-pressed="true"] { outline: 2px solid #e7ac66; outline-offset: -2px; }
+      .inventory-slot img { position: absolute; inset: 12%; width: 76%; height: 76%; object-fit: contain; image-rendering: pixelated; }
+      .inventory-slot .quantity, .inventory-slot .reservation { position: absolute; font-size: 11px; font-variant-numeric: tabular-nums; background: #100d12e8; padding: 0 2px; }
+      .food-icon { position: absolute; inset: 30% 24% 20%; background: #ac5042; border: 2px solid #71302c; }
+      .food-icon::before { content: ""; position: absolute; left: 25%; top: -5px; width: 50%; height: 5px; background: #557b43; }
+      .inventory-slot .quantity { right: 2px; bottom: 1px; }
+      .inventory-slot .reservation { left: 2px; top: 1px; color: #ffc684; }
+      .slot-info { min-height: 24px; color: #ddc6a8; }
+      .row small { display: block; }
+      .tabs { display: flex; gap: 4px; padding-bottom: 6px; border-bottom: 1px solid #594a3e; }
+      .tabs button { flex: 1; padding: 6px 4px; }
+      .queue-list { display: grid; gap: 4px; align-content: start; max-height: 220px; overflow-y: auto; scrollbar-gutter: stable; }
+      .queue-row { display: grid; gap: 5px; padding: 8px; border: 1px solid #3b3438; background: #211e25; }
+      .queue-row small { display: block; }
+      .row-controls { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+      .row-controls button { padding: 4px 8px; min-height: 28px; }
+      select { min-height: 30px; max-width: 100%; padding: 4px 8px; background: #242128; color: #ffe2b4; border: 1px solid #685246; font: inherit; }
+      .gauges { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .gauge { display: grid; gap: 3px; min-width: 0; }
+      progress { width: 100%; height: 8px; accent-color: #c49b67; border: none; border-radius: 2px; overflow: hidden; background: #302a30; }
+      progress::-webkit-progress-bar { background: #302a30; }
+      progress::-webkit-progress-value { background: #c49b67; }
+      .readout { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(0, 1.5fr); gap: 6px 10px; padding: 8px; background: #211e25; }
+      .readout strong { text-align: right; overflow-wrap: anywhere; }
+      #flight-hud { position: fixed; top: 82px; right: 18px; width: min(230px, 42vw); display: grid; gap: 5px; font-size: 12px; }
+      #flight-hud .line strong { font-variant-numeric: tabular-nums; }
+      #flight-target { overflow-wrap: anywhere; }
+      #controls { gap: 4px; padding: 5px; }
+      #controls button { padding: 7px 9px; }
+
+      .build-order { cursor: grab; }
+      .build-order:active { cursor: grabbing; }
+      button { background: #2e292e; color: #ffe2b4; border: 1px solid #685246; padding: 8px 10px; cursor: pointer; font: inherit; min-height: 34px; }
+      button:hover, button[aria-pressed="true"] { background: #594031; border-color: #b87d46; }
+      button:disabled { opacity: 0.45; cursor: default; }
+      button:focus-visible { outline: 2px solid #ffd89f; outline-offset: 2px; }
+      #note { color: #ffe2b4; background: #0a090de8; text-align: center; padding: 5px 8px; }
+      #note:empty { display: none; }
+      #error { position: fixed; left: 20px; right: 20px; top: 30%; white-space: pre-wrap; }
+      @media (max-width: 720px) { #crew { top: 8px; left: 8px; font-size: 11px; gap: 6px; } #camera { top: 114px; right: 8px; } #flight-hud { top: 166px; right: 8px; } #dock { bottom: 8px; width: 96vw; } #controls { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; } #controls button { padding: 5px 3px; min-width: 0; min-height: 40px; } #details { right: 3vw; bottom: 138px; max-height: 48dvh; } button { font-size: 12px; padding: 7px; } }
+    </style>
+  </head>
+  <body>
+    <canvas id="space" aria-hidden="true"></canvas>
+    <canvas id="deck" aria-label="Ship interior. Click equipment, scroll to zoom, right-drag to pan."></canvas>
+    <header id="crew" class="panel">
+      <div class="actor">
+        <img id="callum" alt="">
+        <div><strong>Callum</strong><small id="callum-status">Loading</small></div>
+      </div>
+      <div class="actor">
+        <img id="ellie" alt="">
+        <div><strong>Ellie</strong><small id="ellie-status">Loading</small></div>
+      </div>
+      <div><strong>Pip</strong><br><small id="pip-status">Standby</small></div>
+      <div><strong id="clock">07:00</strong><br><small id="queue-status">0/3 queued</small></div>
+    </header>
+    <nav id="camera" class="panel" aria-label="Camera controls">
+      <button id="zoom-out" type="button" aria-label="Zoom out">−</button>
+      <button id="fit" type="button" aria-label="Fit ship">Fit</button>
+      <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
+    </nav>
+    <section id="flight-hud" class="panel" aria-label="Flight telemetry" hidden>
+      <div class="line"><strong id="flight-mode">Idle</strong><small id="flight-engines">Engines off</small></div>
+      <div class="line"><small>Speed</small><strong id="flight-speed">0 px/s</strong></div>
+      <progress id="flight-speed-meter" max="96" value="0" aria-label="Flight speed"></progress>
+      <div class="line"><small>Heading</small><strong id="flight-direction">Stationary</strong></div>
+      <div class="line"><small>Acceleration</small><strong id="flight-thrust">0 px/s²</strong></div>
+      <small id="flight-target">No destination</small>
+    </section>
+    <section id="details" class="panel" hidden></section>
+    <div id="dock">
+      <output id="note" aria-live="polite"></output>
+      <nav id="controls" class="panel" aria-label="Ship controls">
+        <button id="pc" type="button">Work PC</button>
+        <button id="construction" type="button">Construction PC</button>
+        <button id="pip" type="button">Pip</button>
+        <button id="inventory" type="button">Inventory</button>
+        <button id="navigation" type="button">Navigation</button>
+        <button id="radar" type="button">Radar</button>
+        <button id="settings" type="button">Settings</button>
+        <button id="hide" type="button">Hide · H</button>
+      </nav>
+    </div>
+    <input id="load-file" type="file" accept="application/json,.json" hidden>
+    <p id="error" class="panel" hidden></p>
+    <script type="importmap">{
+  "imports": {
+    "@game/assets/sprites.json": "./assets/sprites.json.mjs",
+    "@game/assets/v2/ellie.json": "./assets/v2/ellie.json.mjs",
+    "@game/content/home.ts": "./content/home.mjs",
+    "@game/content/recipes.ts": "./content/recipes.mjs",
+    "@game/content/restorationCatalog.ts": "./content/restorationCatalog.mjs",
+    "@game/content/restoredEquipment.ts": "./content/restoredEquipment.mjs",
+    "@game/content/roomPair.ts": "./content/roomPair.mjs",
+    "@game/content/roomTemplates.ts": "./content/roomTemplates.mjs",
+    "@game/content/workCatalog.ts": "./content/workCatalog.mjs",
+    "@game/render/bridge.ts": "./render/bridge.mjs",
+    "@game/render/cabin.ts": "./render/cabin.mjs",
+    "@game/render/camera.ts": "./render/camera.mjs",
+    "@game/render/cameraInput.ts": "./render/cameraInput.mjs",
+    "@game/render/construction.ts": "./render/construction.mjs",
+    "@game/render/crew.ts": "./render/crew.mjs",
+    "@game/render/crewMotion.ts": "./render/crewMotion.mjs",
+    "@game/render/deck.ts": "./render/deck.mjs",
+    "@game/render/depth.ts": "./render/depth.mjs",
+    "@game/render/domestic.ts": "./render/domestic.mjs",
+    "@game/render/engines.ts": "./render/engines.mjs",
+    "@game/render/fixtures.ts": "./render/fixtures.mjs",
+    "@game/render/hull.ts": "./render/hull.mjs",
+    "@game/render/hullLayout.ts": "./render/hullLayout.mjs",
+    "@game/render/light.ts": "./render/light.mjs",
+    "@game/render/people.ts": "./render/people.mjs",
+    "@game/render/pixels.ts": "./render/pixels.mjs",
+    "@game/render/restoration.ts": "./render/restoration.mjs",
+    "@game/render/route.ts": "./render/route.mjs",
+    "@game/render/scene.ts": "./render/scene.mjs",
+    "@game/render/selection.ts": "./render/selection.mjs",
+    "@game/render/space.ts": "./render/space.mjs",
+    "@game/sim/activity.ts": "./sim/activity.mjs",
+    "@game/sim/actor.ts": "./sim/actor.mjs",
+    "@game/sim/actorGroup.ts": "./sim/actorGroup.mjs",
+    "@game/sim/blueprintEditor.ts": "./sim/blueprintEditor.mjs",
+    "@game/sim/buildQueue.ts": "./sim/buildQueue.mjs",
+    "@game/sim/clock.ts": "./sim/clock.mjs",
+    "@game/sim/constructionLayout.ts": "./sim/constructionLayout.mjs",
+    "@game/sim/crewDirector.ts": "./sim/crewDirector.mjs",
+    "@game/sim/domesticFood.ts": "./sim/domesticFood.mjs",
+    "@game/sim/ellieRoutine.ts": "./sim/ellieRoutine.mjs",
+    "@game/sim/equipment.ts": "./sim/equipment.mjs",
+    "@game/sim/exploration.ts": "./sim/exploration.mjs",
+    "@game/sim/family.ts": "./sim/family.mjs",
+    "@game/sim/flight.ts": "./sim/flight.mjs",
+    "@game/sim/homeMigration.ts": "./sim/homeMigration.mjs",
+    "@game/sim/hullArtRows.ts": "./sim/hullArtRows.mjs",
+    "@game/sim/hullLayout.ts": "./sim/hullLayout.mjs",
+    "@game/sim/inventory.ts": "./sim/inventory.mjs",
+    "@game/sim/inventoryGrid.ts": "./sim/inventoryGrid.mjs",
+    "@game/sim/journey.ts": "./sim/journey.mjs",
+    "@game/sim/panels.ts": "./sim/panels.mjs",
+    "@game/sim/path.ts": "./sim/path.mjs",
+    "@game/sim/production.ts": "./sim/production.mjs",
+    "@game/sim/roomRestoration.ts": "./sim/roomRestoration.mjs",
+    "@game/sim/saveSlot.ts": "./sim/saveSlot.mjs",
+    "@game/sim/session.ts": "./sim/session.mjs",
+    "@game/sim/ship.ts": "./sim/ship.mjs",
+    "@game/sim/shipGeometry.ts": "./sim/shipGeometry.mjs",
+    "@game/sim/transportBot.ts": "./sim/transportBot.mjs",
+    "@game/sim/transportPolicy.ts": "./sim/transportPolicy.mjs",
+    "@game/sim/universe.ts": "./sim/universe.mjs",
+    "@game/sim/world.ts": "./sim/world.mjs",
+    "@game/preview/main.ts": "./preview/main.mjs",
+    "@game/platform/shipAudio.ts": "./platform/shipAudio.mjs"
+  }
+}</script>
+    <script type="module">import '@game/preview/main.ts';</script>
+  </body>
+</html>
