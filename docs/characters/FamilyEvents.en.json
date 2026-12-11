@@ -1,0 +1,1711 @@
+{
+  "version": "0.1",
+  "status": "English family event design proposal for Idle Space Game. Timings are playtest values. The game does not yet load this catalogue.",
+  "language": "en",
+  "archive": "Two humans aboard. No other human contact confirmed.",
+  "roles": [
+    {
+      "id": "P01",
+      "name": "Callum Reid",
+      "age": 32,
+      "role": "Father and sole playable protagonist",
+      "appearanceId": 1,
+      "sprite": "crew01",
+      "playerAssignable": true,
+      "playable": true,
+      "appearance": "Brown hair, clean-shaven face, cream knit sweater and work boots. Draw the black mug as a separate prop."
+    },
+    {
+      "id": "ellie",
+      "name": "Ellie Reid",
+      "age": 3,
+      "role": "Autonomous daughter",
+      "outfits": [
+        "01",
+        "02",
+        "05",
+        "07"
+      ],
+      "playerAssignable": false,
+      "playable": false,
+      "defaultOutfit": "01",
+      "heightPx": 13,
+      "appearance": "Very small three-year-old with fair skin, a blonde bob and a little high ponytail. Keep her face, size and hair in all four outfits."
+    }
+  ],
+  "sprites": {
+    "framePx": [
+      24,
+      32
+    ],
+    "footAnchorPx": [
+      12,
+      32
+    ],
+    "tilePx": [
+      16,
+      16
+    ],
+    "ellieHeightPx": 13,
+    "directions": [
+      "south",
+      "west",
+      "east",
+      "north"
+    ],
+    "rule": "Use the same pixel grid for both actors. Draw Ellie only 13 pixels tall from her shoes to the top of her ponytail, in rows 19 to 31 of the shared frame. Sort at the feet. Carry each prop on a separate layer.",
+    "available": "Static standing previews for Callum and Ellie in four outfits, facing right. Turn, walk, sit and action frames remain planned.",
+    "scaleRule": "Anchor both frames on the same floor line. Callum fills rows 0–31 and Ellie fills rows 19–31. Keep integer magnification for both."
+  },
+  "outfits": {
+    "01": [
+      "Everyday",
+      "Cream star sweater, charcoal leggings and russet boots. The everyday silhouette."
+    ],
+    "02": [
+      "Bedtime",
+      "Plum star pajamas and Bun. Use for winding down, sleep and the occasional nap."
+    ],
+    "05": [
+      "Helper",
+      "Orange overalls at the play mat. A soft toy wrench taps a wooden wheel."
+    ],
+    "07": [
+      "Secret Friend",
+      "Purple hoodie after the visitor arrives. The pocket moves before the antennae show."
+    ]
+  },
+  "groups": [
+    [
+      "Before the ship wakes",
+      "Sleep, small meals and a book that reads both ways.",
+      "When Dad gets called away, Ellie can settle herself. Bun always has a place on the pillow."
+    ],
+    [
+      "Her own little orbit",
+      "A cockpit, a cardboard box and a rover with one bad wheel.",
+      "A step and a low chair offer two different views of the same window. Leave space beside them for Callum."
+    ],
+    [
+      "Things that grow",
+      "Soil, small discoveries and the first hint of a passenger.",
+      "Give Ellie a tray for digging beside her tomato pot. She can bury the pebble every day without uprooting tomorrow’s fruit."
+    ],
+    [
+      "The two of them",
+      "Callum puts his coffee down and gives her both hands.",
+      "When he is busy, Ellie has a plan of her own. A missed moment can return later without a reminder or a sad face."
+    ],
+    [
+      "Little family rituals",
+      "One harvest, one more episode and one extra place at the table.",
+      "They can look after each other. Let her notice him falling asleep just as often as he notices her."
+    ]
+  ],
+  "phases": [
+    [
+      "dawn",
+      "06–07",
+      0,
+      2,
+      "Dad gets up first",
+      "Callum starts the coffee. Ellie sleeps through the hiss. He catches a rattling spoon just before it hits the floor."
+    ],
+    [
+      "rise",
+      "07–08",
+      2,
+      4,
+      "Two different mornings",
+      "She wakes, eats any saved tomato snack and finds her yellow cup. Dad can join her at the glass. If he is busy she draws ears in the mist."
+    ],
+    [
+      "am",
+      "08–12",
+      4,
+      11,
+      "An expedition indoors",
+      "A dig in the spare soil, a visit to the window or a game in the cabin. The pilot seat sometimes opens up under AUTO."
+    ],
+    [
+      "lunch",
+      "12–14",
+      11,
+      14,
+      "Something to share",
+      "She sails toast across her soup. A tomato waiting on the table can bring them both to lunch."
+    ],
+    [
+      "pm",
+      "14–18",
+      14,
+      20,
+      "Her own project",
+      "A nap after lunch, then a cartoon, the cardboard rover or a visit to the planter. Leave room for yesterday’s idea."
+    ],
+    [
+      "eve",
+      "18–20",
+      20,
+      24,
+      "A different evening",
+      "Try music, knitting, a show or a quiet visit to the glass. Rotate the main activity across evenings when possible."
+    ],
+    [
+      "bed",
+      "20–20:30",
+      24,
+      25,
+      "The last page",
+      "Pajamas, both rabbit ears, a story if Dad is free. A late cuddle can replace the book. She settles on her own too."
+    ],
+    [
+      "night",
+      "20:30–06",
+      25,
+      36,
+      "The small night shift",
+      "Ellie sleeps. Callum rinses the cups, checks the ship, reads and sleeps. His footsteps can stir an ear on the quilt."
+    ]
+  ],
+  "columns": {
+    "phases": [
+      "id",
+      "shipHours",
+      "startMinuteInclusive",
+      "endMinuteExclusive",
+      "title",
+      "description"
+    ],
+    "groups": [
+      "title",
+      "subtitle",
+      "note"
+    ],
+    "outfits": [
+      "name",
+      "description"
+    ]
+  },
+  "clock": {
+    "daySeconds": 2160,
+    "originShipTime": "06:00",
+    "wakeSecond": 120,
+    "bedtimeSecond": 1440,
+    "sleepSecond": 1500,
+    "phaseRule": "Ship hours are local labels. Interpolate separately within each phase. Event seconds are elapsed simulation seconds at normal speed.",
+    "start": "At minute zero Ellie is already asleep. Resume the last 120 seconds of E09 on the first morning. Never start a second sleep at rollover.",
+    "advance": "Catch up in a hidden tab of the same session using the same simulation clock. Reopen a saved game at its last saved time."
+  },
+  "routine": {
+    "morning": [
+      "E01",
+      "E02"
+    ],
+    "bedtime": [
+      [
+        "E07"
+      ],
+      [
+        "E08",
+        "T18"
+      ],
+      [
+        "E10",
+        "T19"
+      ]
+    ],
+    "bedtimeRule": "Return to the low bunk before minute 24 unless committed to T15. Take at most one eligible option per bracket. A handover shares the remaining book slot. A light response requires the falling edge from Dad leaving the linked room. Skip any optional part that no longer fits.",
+    "carryAlternative": "T15 replaces the full bedtime routine. Reserve T15 before minute 24 and change at the bunk before the late viewing. Suppress E07 while the carry is reserved or complete. If the carry is interrupted, settle her with Bun on the nearest cushion, then use the low bunk when reachable. Never restart the evening.",
+    "sleep": "E09 lasts from minute 25 to minute 2 of the following day. Protect the wake time if she settles late. Dad can leave at any time. Work never wakes her.",
+    "wardrobe": "Use 01 between activities. Change by the bunk or play mat before a new outfit. Return to 01 after a nap or a workshop session. Use 07 only after E28, when the visitor is in her pocket.",
+    "props": "Track one copy each of Bun, the yellow cup, the black mug and the ferry ticket. Collect a missing prop by walking to it or choose a fallback. Return Bun from the bookmark before sleep. The ticket stays behind one ear."
+  },
+  "childScale": {
+    "age": 3,
+    "visibleHeightPx": 13,
+    "includesPonytail": true,
+    "movement": "Short steps, a two-footed hop, two hands for a cup and a crouch before a reach. Budget time for getting down again.",
+    "furnishings": [
+      "low bunk",
+      "window step",
+      "low chair",
+      "floor cushion",
+      "low snack table",
+      "low wash basin",
+      "prepared low planter",
+      "shallow soil tray",
+      "tiny watering can",
+      "soft toy tools"
+    ],
+    "access": "Use only reachable child-height props or Callum’s help. Keep work surfaces and real machine tools separate from the toy mat."
+  },
+  "selection": {
+    "clockUnits": "seconds",
+    "interpretation": "The windows list alternatives. All requires tags must hold together. Check actual equipment, power, route, time to walk, free use points and reservations. Group indices are zero-based. Free activities are options, never a daily checklist.",
+    "order": [
+      "safe exit or manual handover",
+      "sleep and waking",
+      "eligible reactions",
+      "story follow-ups and shared invitations",
+      "other free activities",
+      "short idle gesture"
+    ],
+    "callumPriority": [
+      "critical repair",
+      "manual piloting",
+      "ready work",
+      "free time"
+    ],
+    "together": "Reserve separate reachable places for both. Dad must be free before accepting. T03 uses the side spot while Ellie occupies the seat. Cancel the invitation when he leaves. Try the fallback only if it also fits, otherwise select an available solo scene.",
+    "variety": "Avoid the last three free picks when alternatives exist. Favor nearby objects and remembered callbacks. Never require all listed activities to occur.",
+    "resources": "Family activities never assign work to Ellie, produce inventory, change skill points, create biological needs or delay an order.",
+    "interrupt": "Commit effects once per completed beat. Release unused reservations. Resume only when still eligible. An unavailable destination leads to a small gesture, never a blocked doorway or a forced move.",
+    "screen": "Use a powered TV or unused PC for E15 and T14. A player action at the PC takes priority. Save the paused frame and let Ellie do something else.",
+    "washing": "needsWash is true for dirty hands or pollen. E27 washes both. A missed wash can finish during the next normal change.",
+    "rhythm": "Reserve the walk to the bunk before bedtime. Between free scenes allow 6–20 calm seconds when possible. Reactions can interrupt that pause. Vary posture in long waking scenes every 20–30 seconds.",
+    "homeLight": "A linked Home Light follows P01 alone. Ellie or a robot entering the cockpit cannot turn it on.",
+    "autoExample": "An assisted lift opens E12 at the scene boundary. A salute can begin within its first 10 seconds. T03 ends with E12 even on interruption."
+  },
+  "autoSeat": {
+    "event": "E12",
+    "eligibleWindows": [
+      "am",
+      "pm"
+    ],
+    "stableSeconds": 30,
+    "probability": 0.25,
+    "maxRollsPerShipDay": 1,
+    "seatSeconds": 24,
+    "overlay": "T03",
+    "latestOverlayStartSeconds": 10,
+    "roll": "Roll once at the first eligible free choice after 30 uninterrupted seconds in AUTO. Require Callum nearby and free to lift her, a reachable vacant seat with fold-out step, a clear side exit, no reservation, no hazard and no manual request. Persist both success and failure.",
+    "entry": "Dad lifts Ellie in as a brief setup. E12 is her solo sit. He may stay for T03 or leave to work. A failed setup cancels the scene without another roll.",
+    "authority": "Only Callum can fly manually. The seat scene does not change course, controls or speed.",
+    "preempt": "On manual request, hazard or loss of AUTO, cancel E12 and T03 immediately, reserve the chair for Callum and let Ellie slide down the fold-out step immediately to the free side. During setup Dad simply sets her down. Hold the ship safely. Enable manual input only after Callum sits."
+  },
+  "familyPot": {
+    "separateSoilTray": "E21 moves only a painted pebble and paper flag. It cannot disturb the family pot.",
+    "initialStage": "empty",
+    "plant": "E22",
+    "growth": [
+      "seed",
+      "sprout",
+      "blossom",
+      "ripe"
+    ],
+    "waterAlternatives": [
+      "E23",
+      "T11"
+    ],
+    "harvestAlternatives": [
+      "E26",
+      "T12"
+    ],
+    "meal": "T13",
+    "growthCheckSecond": 0,
+    "growthStagesPerMorning": 1,
+    "productionYield": 0,
+    "plantRule": "Callum prepares a low family pot before E22. Ellie presses a shallow hole, drops the seed and pats it flat. Watering is a separate event with both hands on a tiny can. Only seed, sprout and blossom can receive water. Each morning advance one stage if watered and clear the watering flag. Dry stages wait without wilting.",
+    "harvestRule": "Reserve the ripe pot and one empty serving bowl together. Either solo or shared picking places one tomato at the table and marks the pot resting. The ripe plant waits if no route is open.",
+    "breakfast": {
+      "reserveSecond": 0,
+      "eatSecond": 120,
+      "wakeEvent": "E01",
+      "flag": "breakfastReserved"
+    },
+    "reset": "At minute 0 transfer any unclaimed tomato from the bowl into one reserved breakfast serving. Clear the bowl once, then reset a resting pot to empty. If T13 already served it, reserve nothing. Ellie stays asleep until minute 2. At E01 she eats any reserved serving and clears the flag once. No inventory is involved."
+  },
+  "visitor": {
+    "identity": "A new small mint-green stowaway, distinct from the archived A01 encounter.",
+    "arrival": "The first cargo delivery strictly after the first family harvest adds the visitorAtMitten flag. Keep it until E28 completes. No further deliveries spawn another.",
+    "discovery": "E28",
+    "unlockOutfit": "07",
+    "pocketScenes": [
+      "E29",
+      "E30"
+    ],
+    "introduction": "T20",
+    "minimumDaysAfterDiscovery": 1,
+    "reveal": "Record the day of E28. When there is a shared morning or midday meal on a later day, allow T20 once. Until then Dad has not seen it. Keep the third cup after T20. The visitor may subsequently join T13 from its nest."
+  },
+  "memory": {
+    "callbacks": [
+      "E15 remembers the turn",
+      "E19 enables T10",
+      "T06 swaps the first knock",
+      "T07 enables T08 only on a later day",
+      "E28 enables T20 only on a later day"
+    ],
+    "save": [
+      "day and second",
+      "active event and progress",
+      "both paths and reservations",
+      "outfit",
+      "prop owners",
+      "daily and voyage counts",
+      "last three free choices",
+      "AUTO roll and stable time",
+      "growth stage and water flag",
+      "bowl, breakfast reservation and harvest time",
+      "visitor state and discovery day",
+      "callbacks and shared story flags",
+      "separate family random stream"
+    ],
+    "restore": "Do not reroll the seat, replay completed effects or change the next wreck or loot roll."
+  },
+  "events": [
+    {
+      "id": "E01",
+      "title": "One eye open",
+      "actors": [
+        "ellie"
+      ],
+      "location": "Bunk",
+      "windows": [
+        "rise"
+      ],
+      "outfit": "02",
+      "durationSeconds": 12,
+      "trigger": "Wake time",
+      "scene": "Two tiny feet feel for the low step. She sits up, clutches Bun and rubs one eye. If yesterday’s tomato is waiting, she eats her breakfast share.",
+      "selection": "routine",
+      "startSecond": 120,
+      "requires": [
+        "sleeping"
+      ],
+      "onStart": [
+        "eatReservedBreakfastIfPresent"
+      ],
+      "onFinish": [
+        "awake"
+      ],
+      "maxPerDay": 1,
+      "groupIndex": 0
+    },
+    {
+      "id": "E02",
+      "title": "Back to front",
+      "actors": [
+        "ellie"
+      ],
+      "location": "Bunk",
+      "windows": [
+        "rise"
+      ],
+      "outfit": "01",
+      "durationSeconds": 18,
+      "trigger": "First change of the day",
+      "scene": "She pulls on her sweater, finds the star on her back and wriggles it around. The ponytail pops out last.",
+      "selection": "routine",
+      "after": "E01",
+      "onFinish": [
+        "dressed"
+      ],
+      "requires": [],
+      "maxPerDay": 1,
+      "groupIndex": 0
+    },
+    {
+      "id": "E03",
+      "title": "The yellow cup",
+      "actors": [
+        "ellie"
+      ],
+      "location": "Kitchen",
+      "windows": [
+        "rise",
+        "am",
+        "lunch"
+      ],
+      "outfit": "01",
+      "durationSeconds": 24,
+      "trigger": "Filled cup on a low shelf",
+      "scene": "She takes the little yellow cup in both hands and sips. It fits inside Dad’s coffee ring. She slides it back and tries again.",
+      "maxPerDay": 1,
+      "requires": [
+        "filledYellowCup",
+        "lowShelf"
+      ],
+      "selection": "free",
+      "onFinish": [],
+      "groupIndex": 0
+    },
+    {
+      "id": "E04",
+      "title": "Ship in a bowl",
+      "actors": [
+        "ellie"
+      ],
+      "location": "Kitchen",
+      "windows": [
+        "lunch",
+        "eve"
+      ],
+      "outfit": "01",
+      "durationSeconds": 32,
+      "trigger": "A snack at her place",
+      "scene": "At her low table she sails a toast crust across a shallow bowl of cool soup. A big spoon sinks it. She fishes it out.",
+      "maxPerDay": 1,
+      "requires": [
+        "mealPlace"
+      ],
+      "selection": "free",
+      "onFinish": [],
+      "groupIndex": 0
+    },
+    {
+      "id": "E05",
+      "title": "The bunk ferry",
+      "actors": [
+        "ellie"
+      ],
+      "location": "Bunk",
+      "windows": [
+        "am",
+        "pm"
+      ],
+      "outfit": "01",
+      "durationSeconds": 38,
+      "trigger": "Bun at hand",
+      "scene": "She lines up slippers at the edge of her blanket. Bun boards first. She rocks the blanket until both slippers fall off.",
+      "maxPerDay": 2,
+      "requires": [
+        "bun",
+        "quilt"
+      ],
+      "selection": "free",
+      "onFinish": [],
+      "groupIndex": 0
+    },
+    {
+      "id": "E06",
+      "title": "Five more minutes",
+      "actors": [
+        "ellie"
+      ],
+      "location": "Bunk",
+      "windows": [
+        "pm"
+      ],
+      "outfit": "02",
+      "durationSeconds": 75,
+      "trigger": "Occasional post-lunch nap",
+      "scene": "After lunch she curls up with Bun and an upside-down picture book. Her eyelids droop. The book settles on her tummy.",
+      "maxPerDay": 1,
+      "requires": [
+        "bun",
+        "book"
+      ],
+      "onlyIf": "Offer one optional nap in the first half of the afternoon after lunch. Prefer active mornings. Set aside time for a change and walking.",
+      "onFinish": [
+        "returnToEveryday"
+      ],
+      "selection": "free",
+      "groupIndex": 0
+    },
+    {
+      "id": "E07",
+      "title": "Find both ears",
+      "actors": [
+        "ellie"
+      ],
+      "location": "Bunk",
+      "windows": [
+        "bed"
+      ],
+      "outfit": "02",
+      "durationSeconds": 12,
+      "trigger": "Start winding down",
+      "scene": "She changes, pats the quilt and pulls one rabbit ear free. She searches again until she has the other one too.",
+      "selection": "routine",
+      "startSecond": 1440,
+      "unless": [
+        "alreadyInPajamasAtBunk"
+      ],
+      "onFinish": [
+        "readyForBed"
+      ],
+      "requires": [],
+      "maxPerDay": 1,
+      "groupIndex": 0
+    },
+    {
+      "id": "E08",
+      "title": "Reading to Bun",
+      "actors": [
+        "ellie"
+      ],
+      "location": "Bunk",
+      "windows": [
+        "bed"
+      ],
+      "outfit": "02",
+      "durationSeconds": 22,
+      "trigger": "Book at the bunk",
+      "scene": "She holds up the pictures for Bun and turns the page with her whole hand. If Dad arrives, she gives him the open book.",
+      "maxPerDay": 1,
+      "requires": [
+        "book",
+        "readyForBed"
+      ],
+      "canYieldTo": "T18",
+      "selection": "free",
+      "onFinish": [],
+      "groupIndex": 0
+    },
+    {
+      "id": "E09",
+      "title": "Smallest night shift",
+      "actors": [
+        "ellie"
+      ],
+      "location": "Bunk",
+      "windows": [
+        "night",
+        "dawn"
+      ],
+      "outfit": "02",
+      "durationSeconds": 780,
+      "trigger": "Sleep across the day boundary",
+      "scene": "She curls up around Bun. The blanket rises and falls. Occasionally she rolls over, finds Bun by touch and settles again.",
+      "selection": "routine",
+      "startSecond": 1500,
+      "untilNextDaySecond": 120,
+      "onStart": [
+        "sleeping"
+      ],
+      "onFinish": [
+        "startWake"
+      ],
+      "interrupt": "Natural wake only. Keep the bed occupied through day rollover.",
+      "requires": [],
+      "maxPerDay": 1,
+      "groupIndex": 0
+    },
+    {
+      "id": "E10",
+      "title": "The floor light",
+      "actors": [
+        "ellie"
+      ],
+      "location": "Bunk",
+      "windows": [
+        "bed"
+      ],
+      "outfit": "02",
+      "durationSeconds": 10,
+      "trigger": "Home Light linked to cockpit",
+      "scene": "When Dad leaves the cockpit, the amber line fades. She lifts the quilt, making room for his hand. If he stays away, she hugs Bun.",
+      "maxPerDay": 1,
+      "requires": [
+        "homeLightCockpit",
+        "lampFell",
+        "readyForBed"
+      ],
+      "alternativeTo": "T19",
+      "selection": "free",
+      "onFinish": [],
+      "groupIndex": 0
+    },
+    {
+      "id": "E11",
+      "title": "Nose print",
+      "actors": [
+        "ellie"
+      ],
+      "location": "Window",
+      "windows": [
+        "rise",
+        "am",
+        "pm",
+        "eve"
+      ],
+      "outfit": "01",
+      "durationSeconds": 30,
+      "trigger": "Free window step",
+      "scene": "She climbs onto the low window step and stands on tiptoe. A patch of mist blooms on the glass. She draws two rabbit ears.",
+      "maxPerDay": 2,
+      "requires": [
+        "windowEdge",
+        "windowStep"
+      ],
+      "selection": "free",
+      "onFinish": [],
+      "groupIndex": 1
+    },
+    {
+      "id": "E12",
+      "title": "Acting captain",
+      "actors": [
+        "ellie"
+      ],
+      "location": "Cockpit",
+      "windows": [
+        "am",
+        "pm"
+      ],
+      "outfit": "01",
+      "durationSeconds": 24,
+      "trigger": "Stable AUTO, Dad nearby and free",
+      "scene": "Dad lifts her into the seat. She swings her boots and salutes a passing light. She never touches the controls.",
+      "maxPerDay": 1,
+      "requires": [
+        "autoStable30s",
+        "pilotSeatFree",
+        "safeExit",
+        "foldOutStep",
+        "dadFree",
+        "dadAlreadyNear",
+        "noTakeover",
+        "noHazard"
+      ],
+      "selection": "autoSeatRoll",
+      "preparation": "Callum lifts Ellie into the seat before her solo sit. Save the assisted handoff separately.",
+      "overlay": "T03",
+      "interrupt": "Release the pilot seat immediately. Slide down the fold-out step to the clear side. Abort T03 too.",
+      "onFinish": [],
+      "groupIndex": 1
+    },
+    {
+      "id": "E13",
+      "title": "A seat for Bun",
+      "actors": [
+        "ellie"
+      ],
+      "location": "Window",
+      "windows": [
+        "am",
+        "pm",
+        "eve"
+      ],
+      "outfit": "01",
+      "durationSeconds": 32,
+      "trigger": "Low chair by the glass",
+      "scene": "She sits Bun on a low chair, scoots up beside him and points out the same star three times. Her feet dangle.",
+      "maxPerDay": 2,
+      "requires": [
+        "lowWindowChair",
+        "bun"
+      ],
+      "selection": "free",
+      "onFinish": [],
+      "groupIndex": 1
+    },
+    {
+      "id": "E14",
+      "title": "Catch the light",
+      "actors": [
+        "ellie"
+      ],
+      "location": "Window",
+      "windows": [
+        "am",
+        "pm",
+        "eve"
+      ],
+      "outfit": "01",
+      "durationSeconds": 16,
+      "trigger": "A reflection crosses the wall",
+      "scene": "She tries to trap the moving patch with both hands. It escapes up one sleeve. She carefully checks the other.",
+      "maxPerDay": 2,
+      "requires": [
+        "passingLight"
+      ],
+      "selection": "free",
+      "onFinish": [],
+      "groupIndex": 1
+    },
+    {
+      "id": "E15",
+      "title": "Cartoon captain",
+      "actors": [
+        "ellie"
+      ],
+      "location": "Screen",
+      "windows": [
+        "pm",
+        "eve"
+      ],
+      "outfit": "01",
+      "durationSeconds": 65,
+      "trigger": "Powered TV or free PC",
+      "scene": "From a floor cushion she watches a little tug tow a moon. She leans with every turn. On a repeat she leans one beat early.",
+      "maxPerDay": 1,
+      "requires": [
+        "poweredFreeScreen",
+        "floorCushion"
+      ],
+      "onFinish": [
+        "rememberCartoon"
+      ],
+      "selection": "free",
+      "groupIndex": 1
+    },
+    {
+      "id": "E16",
+      "title": "A channel of her own",
+      "actors": [
+        "ellie"
+      ],
+      "location": "Bunk",
+      "windows": [
+        "am",
+        "pm",
+        "eve"
+      ],
+      "outfit": "01",
+      "durationSeconds": 28,
+      "trigger": "Empty carton",
+      "scene": "She draws knobs on a box, puts Bun behind it and makes him bob up as the presenter. The box stays under the bunk.",
+      "maxPerDay": 1,
+      "requires": [
+        "carton",
+        "bun"
+      ],
+      "onFinish": [
+        "keepCardboardTV"
+      ],
+      "selection": "free",
+      "groupIndex": 1
+    },
+    {
+      "id": "E17",
+      "title": "Floor is space",
+      "actors": [
+        "ellie"
+      ],
+      "location": "Cabin",
+      "windows": [
+        "am",
+        "pm"
+      ],
+      "outfit": "01",
+      "durationSeconds": 22,
+      "trigger": "Two clear floor patches",
+      "scene": "She makes a tiny two-footed hop between floor panels. She reaches back to rescue Bun from the gap. Stop before the doorway.",
+      "maxPerDay": 2,
+      "requires": [
+        "twoFreePatches",
+        "bun"
+      ],
+      "selection": "free",
+      "onFinish": [],
+      "groupIndex": 1
+    },
+    {
+      "id": "E18",
+      "title": "Pocket museum",
+      "actors": [
+        "ellie"
+      ],
+      "location": "Cabin",
+      "windows": [
+        "am",
+        "pm",
+        "eve"
+      ],
+      "outfit": "01",
+      "durationSeconds": 38,
+      "trigger": "Low toy shelf",
+      "scene": "She stacks three big foam shapes, largest first. The star slips off. She lays the whole tower sideways and pats it flat.",
+      "maxPerDay": 2,
+      "requires": [
+        "lowToyShelf",
+        "largeFoamShapes"
+      ],
+      "onFinish": [
+        "saveShelfOrder"
+      ],
+      "selection": "free",
+      "groupIndex": 1
+    },
+    {
+      "id": "E19",
+      "title": "A very small foreman",
+      "actors": [
+        "ellie"
+      ],
+      "location": "Workshop",
+      "windows": [
+        "am",
+        "pm"
+      ],
+      "outfit": "05",
+      "durationSeconds": 30,
+      "trigger": "Low play mat, toy tools",
+      "scene": "On the mat she taps a big wooden wheel with a soft toy wrench and nudges the cardboard rover. One wheel still wobbles.",
+      "maxPerDay": 1,
+      "requires": [
+        "playMat",
+        "toyWrench",
+        "toyRover"
+      ],
+      "onFinish": [
+        "roverWobbles"
+      ],
+      "selection": "free",
+      "groupIndex": 1
+    },
+    {
+      "id": "E20",
+      "title": "Robot crossing",
+      "actors": [
+        "ellie"
+      ],
+      "location": "Alcove",
+      "windows": [
+        "am",
+        "pm",
+        "eve"
+      ],
+      "outfit": "01",
+      "durationSeconds": 8,
+      "trigger": "A loaded robot passes",
+      "scene": "She steps into a clear recess and salutes the passing robot. Later she salutes the empty corridor just before it arrives.",
+      "maxPerDay": 1,
+      "requires": [
+        "robotPassing",
+        "clearRecess"
+      ],
+      "selection": "reaction",
+      "onFinish": [],
+      "groupIndex": 1
+    },
+    {
+      "id": "E21",
+      "title": "Treasure dig",
+      "actors": [
+        "ellie"
+      ],
+      "location": "Planter",
+      "windows": [
+        "am",
+        "pm"
+      ],
+      "outfit": "01",
+      "durationSeconds": 24,
+      "trigger": "Shallow play tray",
+      "scene": "Squatting by the tray, she makes two shallow scoops, finds a big painted pebble and covers it again. The flag goes on crooked.",
+      "maxPerDay": 1,
+      "requires": [
+        "soilTray"
+      ],
+      "onFinish": [
+        "movePebble",
+        "dirtyHands"
+      ],
+      "selection": "free",
+      "groupIndex": 2
+    },
+    {
+      "id": "E22",
+      "title": "A hole for one",
+      "actors": [
+        "ellie"
+      ],
+      "location": "Planter",
+      "windows": [
+        "rise",
+        "am",
+        "pm"
+      ],
+      "outfit": "01",
+      "durationSeconds": 28,
+      "trigger": "Low family pot ready",
+      "scene": "Dad has prepared the low pot. She presses one finger into the soil, drops in the tomato seed and pats it flat twice.",
+      "maxPerDay": 1,
+      "requires": [
+        "potEmpty",
+        "preparedLowPot"
+      ],
+      "onFinish": [
+        "potSeedDry",
+        "dirtyHands"
+      ],
+      "selection": "free",
+      "groupIndex": 2
+    },
+    {
+      "id": "E23",
+      "title": "Little rain",
+      "actors": [
+        "ellie"
+      ],
+      "location": "Planter",
+      "windows": [
+        "rise",
+        "am",
+        "pm",
+        "eve"
+      ],
+      "outfit": "01",
+      "durationSeconds": 20,
+      "trigger": "Dry family pot",
+      "scene": "Both hands tip the tiny can. She watches the soil turn dark and gives the last drop to a little leaf or the seed marker.",
+      "maxPerDay": 1,
+      "requires": [
+        "potDry",
+        "littleCan"
+      ],
+      "onFinish": [
+        "waterCurrentStage"
+      ],
+      "selection": "free",
+      "groupIndex": 2
+    },
+    {
+      "id": "E24",
+      "title": "Has it grown yet?",
+      "actors": [
+        "ellie"
+      ],
+      "location": "Planter",
+      "windows": [
+        "am",
+        "pm"
+      ],
+      "outfit": "01",
+      "durationSeconds": 15,
+      "trigger": "Sprout or blossom",
+      "scene": "She holds a finger level with the top leaf, crouches for a better look and nudges the paper height marker up one notch.",
+      "maxPerDay": 1,
+      "requires": [
+        "sproutOrBlossom"
+      ],
+      "onFinish": [
+        "movePaperMarker"
+      ],
+      "selection": "free",
+      "groupIndex": 2
+    },
+    {
+      "id": "E25",
+      "title": "The yellow brush",
+      "actors": [
+        "ellie"
+      ],
+      "location": "Planter",
+      "windows": [
+        "am",
+        "pm"
+      ],
+      "outfit": "01",
+      "durationSeconds": 18,
+      "trigger": "Blossoms visible",
+      "scene": "She brushes one flower, sneezes and checks her nose in the shiny can. A speck of yellow stays there until her next wash.",
+      "maxPerDay": 1,
+      "requires": [
+        "blossom"
+      ],
+      "selection": "free",
+      "onFinish": [
+        "pollenOnNose"
+      ],
+      "groupIndex": 2
+    },
+    {
+      "id": "E26",
+      "title": "Red means ready",
+      "actors": [
+        "ellie"
+      ],
+      "location": "Planter",
+      "windows": [
+        "am",
+        "lunch",
+        "pm",
+        "eve"
+      ],
+      "outfit": "01",
+      "durationSeconds": 26,
+      "trigger": "Ripe family pot",
+      "scene": "With both hands she twists the lowest tomato free. She plops onto her bottom, then toddles to the kitchen hugging the bowl.",
+      "maxPerDay": 1,
+      "requires": [
+        "potRipe",
+        "clearRouteToBowl"
+      ],
+      "onFinish": [
+        "fruitAtTable",
+        "potResting",
+        "recordFirstHarvestIfNew"
+      ],
+      "selection": "free",
+      "groupIndex": 2
+    },
+    {
+      "id": "E27",
+      "title": "Two muddy hands",
+      "actors": [
+        "ellie"
+      ],
+      "location": "Sink",
+      "windows": [
+        "rise",
+        "am",
+        "lunch",
+        "pm",
+        "eve"
+      ],
+      "outfit": "01",
+      "durationSeconds": 16,
+      "trigger": "After soil or pollen",
+      "scene": "She splashes one hand, then both. She wipes a muddy print off the sink, dabs her nose and offers the damp cloth to Bun.",
+      "maxPerDay": 1,
+      "requires": [
+        "sink",
+        "needsWash"
+      ],
+      "onFinish": [
+        "handsClean",
+        "noseClean"
+      ],
+      "selection": "reaction",
+      "groupIndex": 2
+    },
+    {
+      "id": "E28",
+      "title": "The moving mitten",
+      "actors": [
+        "ellie"
+      ],
+      "location": "Cabin",
+      "windows": [
+        "am",
+        "pm",
+        "eve"
+      ],
+      "outfit": "01",
+      "durationSeconds": 20,
+      "trigger": "A new visitor has arrived",
+      "scene": "A folded mitten sneaks toward a warm patch of light. Ellie lifts its edge. Two mint antennae uncurl and she lowers it very gently.",
+      "maxPerVoyage": 1,
+      "requires": [
+        "visitorAtMitten"
+      ],
+      "onFinish": [
+        "friendHidden",
+        "unlock07",
+        "rememberRevealDay"
+      ],
+      "selection": "free",
+      "groupIndex": 2
+    },
+    {
+      "id": "E29",
+      "title": "Four eyes at the glass",
+      "actors": [
+        "ellie"
+      ],
+      "location": "Window",
+      "windows": [
+        "am",
+        "pm",
+        "eve"
+      ],
+      "outfit": "07",
+      "durationSeconds": 34,
+      "trigger": "Friend in pocket",
+      "scene": "From her window step she spots two extra eyes in the glass. She ducks. The eyes stay there a second longer, then duck too.",
+      "maxPerDay": 1,
+      "requires": [
+        "friendInPocket",
+        "windowEdge",
+        "windowStep"
+      ],
+      "selection": "free",
+      "onFinish": [],
+      "groupIndex": 2
+    },
+    {
+      "id": "E30",
+      "title": "Private concert",
+      "actors": [
+        "ellie"
+      ],
+      "location": "Cabin",
+      "windows": [
+        "am",
+        "pm",
+        "eve"
+      ],
+      "outfit": "07",
+      "durationSeconds": 27,
+      "trigger": "Friend in pocket",
+      "scene": "She hums into her sleeve. The antennae copy the rhythm. She changes the last beat and waits to see which version comes back.",
+      "maxPerDay": 1,
+      "requires": [
+        "friendInPocket"
+      ],
+      "selection": "free",
+      "onFinish": [],
+      "groupIndex": 2
+    },
+    {
+      "id": "T01",
+      "title": "Two cups at the glass",
+      "actors": [
+        "ellie",
+        "P01"
+      ],
+      "location": "Window",
+      "windows": [
+        "rise",
+        "am"
+      ],
+      "outfit": "01",
+      "durationSeconds": 32,
+      "trigger": "Dad brings his black mug",
+      "scene": "She lifts her yellow cup with both hands. He kneels by the window step. Their cups touch. She peers into hers just like Dad.",
+      "maxPerDay": 1,
+      "requires": [
+        "blackMug",
+        "yellowCup",
+        "windowPair",
+        "windowStep"
+      ],
+      "fallback": "E11",
+      "selection": "invitation",
+      "onFinish": [],
+      "preparation": "If the yellow cup is on the shelf, take it along on the way to the window.",
+      "groupIndex": 3
+    },
+    {
+      "id": "T02",
+      "title": "The other half",
+      "actors": [
+        "ellie",
+        "P01"
+      ],
+      "location": "Kitchen",
+      "windows": [
+        "rise",
+        "am",
+        "lunch"
+      ],
+      "outfit": "01",
+      "durationSeconds": 28,
+      "trigger": "Breakfast or lunch",
+      "scene": "He cuts toast into two uneven pieces. She swaps plates, thinks about it and breaks a little corner off the bigger piece for him.",
+      "maxPerDay": 1,
+      "requires": [
+        "mealPlace"
+      ],
+      "fallback": "E03",
+      "selection": "invitation",
+      "onFinish": [],
+      "groupIndex": 3
+    },
+    {
+      "id": "T03",
+      "title": "Who's flying?",
+      "actors": [
+        "ellie",
+        "P01"
+      ],
+      "location": "Cockpit",
+      "windows": [
+        "am",
+        "pm"
+      ],
+      "outfit": "01",
+      "durationSeconds": 14,
+      "trigger": "Dad free during E12",
+      "scene": "She points ahead like a captain. Dad salutes, takes an exaggerated step in that direction and bumps his nose on the glass.",
+      "maxPerDay": 1,
+      "selection": "overlay",
+      "requires": [
+        "E12Active",
+        "sideSpot",
+        "dadAlreadyNear",
+        "autoStable30s"
+      ],
+      "within": "E12",
+      "interrupt": "End at once on loss of AUTO or a manual request. Clear the side spot.",
+      "onFinish": [],
+      "latestOffsetSeconds": 10,
+      "groupIndex": 3
+    },
+    {
+      "id": "T04",
+      "title": "Ticket, please",
+      "actors": [
+        "ellie",
+        "P01"
+      ],
+      "location": "Cabin",
+      "windows": [
+        "am",
+        "pm",
+        "eve"
+      ],
+      "outfit": "01",
+      "durationSeconds": 40,
+      "trigger": "Ferry ticket from V01",
+      "scene": "Callum offers Ellie a ticket. She shakes her head and points at Bun. He clips the ticket and slides it behind the rabbit’s ear.",
+      "requires": [
+        "V01TicketLogged",
+        "bun"
+      ],
+      "onFinish": [
+        "ticketBehindEar"
+      ],
+      "fallback": "E05",
+      "selection": "invitation",
+      "maxPerVoyage": 1,
+      "groupIndex": 3,
+      "variant": "If Bun already has the ticket, inspect it and give him a nod. Never add a second one."
+    },
+    {
+      "id": "T05",
+      "title": "Same star",
+      "actors": [
+        "ellie",
+        "P01"
+      ],
+      "location": "Window",
+      "windows": [
+        "am",
+        "pm",
+        "eve"
+      ],
+      "outfit": "01",
+      "durationSeconds": 42,
+      "trigger": "Both at the glass",
+      "scene": "Dad holds her up to the glass. She presses a paper star against it, then guides his finger back to the star on her sweater.",
+      "maxPerDay": 1,
+      "requires": [
+        "paperStar",
+        "windowPair"
+      ],
+      "fallback": "E11",
+      "selection": "invitation",
+      "onFinish": [],
+      "groupIndex": 3
+    },
+    {
+      "id": "T06",
+      "title": "Two knocks, one back",
+      "actors": [
+        "ellie",
+        "P01"
+      ],
+      "location": "Cabin",
+      "windows": [
+        "rise",
+        "am",
+        "pm",
+        "eve"
+      ],
+      "outfit": "01",
+      "durationSeconds": 12,
+      "trigger": "Dad passing the cabin",
+      "scene": "He taps twice on the doorframe. She answers once on the wall. On a later day she starts the exchange and he supplies the single knock.",
+      "maxPerDay": 1,
+      "requires": [
+        "dadAtCabin",
+        "freeHands"
+      ],
+      "onFinish": [
+        "swapWhoKnocks"
+      ],
+      "selection": "invitation",
+      "groupIndex": 3
+    },
+    {
+      "id": "T07",
+      "title": "The runaway ball",
+      "actors": [
+        "ellie",
+        "P01"
+      ],
+      "location": "Cabin",
+      "windows": [
+        "pm",
+        "eve"
+      ],
+      "outfit": "01",
+      "durationSeconds": 42,
+      "trigger": "Dad knitting, first time",
+      "scene": "Callum drops a stitch. Ellie catches the wool after it has wound around both elbows. They unwind it together, turning her like a little spool.",
+      "maxPerVoyage": 1,
+      "requires": [
+        "knittingKit"
+      ],
+      "onFinish": [
+        "rememberYarnDay"
+      ],
+      "fallback": "E18",
+      "selection": "invitation",
+      "groupIndex": 3
+    },
+    {
+      "id": "T08",
+      "title": "She came prepared",
+      "actors": [
+        "ellie",
+        "P01"
+      ],
+      "location": "Cabin",
+      "windows": [
+        "pm",
+        "eve"
+      ],
+      "outfit": "01",
+      "durationSeconds": 28,
+      "trigger": "A later day after T07",
+      "scene": "As soon as he gets his needles out, she brings a mixing bowl. The ball rolls straight into it. They exchange very serious nods.",
+      "maxPerDay": 1,
+      "requires": [
+        "laterThanYarnDay",
+        "knittingKit",
+        "mixingBowl"
+      ],
+      "fallback": "E18",
+      "selection": "invitation",
+      "onFinish": [],
+      "groupIndex": 3
+    },
+    {
+      "id": "T09",
+      "title": "Hold the light",
+      "actors": [
+        "ellie",
+        "P01"
+      ],
+      "location": "Workshop",
+      "windows": [
+        "am",
+        "pm"
+      ],
+      "outfit": "05",
+      "durationSeconds": 34,
+      "trigger": "Dad free at the hobby bench",
+      "scene": "She aims a toy torch at his hands, then at his nose. He makes a rabbit shadow. She shifts the light so the rabbit can hop.",
+      "maxPerDay": 1,
+      "requires": [
+        "toyTorch",
+        "playMat"
+      ],
+      "fallback": "E19",
+      "selection": "invitation",
+      "onFinish": [],
+      "groupIndex": 3
+    },
+    {
+      "id": "T10",
+      "title": "The crooked wheel",
+      "actors": [
+        "ellie",
+        "P01"
+      ],
+      "location": "Workshop",
+      "windows": [
+        "am",
+        "pm"
+      ],
+      "outfit": "05",
+      "durationSeconds": 38,
+      "trigger": "After the rover in E19",
+      "scene": "He offers to straighten the wheel. She stops him and lets the rover run. It circles back to her feet. Now he wants a turn.",
+      "maxPerDay": 1,
+      "requires": [
+        "roverWobbles",
+        "playMat"
+      ],
+      "fallback": "E19",
+      "selection": "invitation",
+      "onFinish": [],
+      "groupIndex": 3
+    },
+    {
+      "id": "T11",
+      "title": "A little rain for Dad",
+      "actors": [
+        "ellie",
+        "P01"
+      ],
+      "location": "Planter",
+      "windows": [
+        "rise",
+        "am",
+        "pm",
+        "eve"
+      ],
+      "outfit": "01",
+      "durationSeconds": 28,
+      "trigger": "Dry family pot and Dad free",
+      "scene": "Dad steadies the tiny can. She waters the plant and then one of his boots. He lifts the other boot and waits for its turn.",
+      "maxPerDay": 1,
+      "requires": [
+        "potDry",
+        "littleCan"
+      ],
+      "onFinish": [
+        "waterCurrentStage"
+      ],
+      "fallback": "E23",
+      "selection": "invitation",
+      "groupIndex": 4
+    },
+    {
+      "id": "T12",
+      "title": "The first tomato",
+      "actors": [
+        "ellie",
+        "P01"
+      ],
+      "location": "Planter",
+      "windows": [
+        "am",
+        "lunch",
+        "pm",
+        "eve"
+      ],
+      "outfit": "01",
+      "durationSeconds": 38,
+      "trigger": "Ripe family pot and Dad free",
+      "scene": "He kneels with the bowl below the tomato. She twists with both hands. Together they carry the bowl to the kitchen like a trophy.",
+      "maxPerDay": 1,
+      "requires": [
+        "potRipe",
+        "clearRouteToBowl"
+      ],
+      "onFinish": [
+        "fruitAtTable",
+        "potResting",
+        "recordFirstHarvestIfNew"
+      ],
+      "fallback": "E26",
+      "selection": "invitation",
+      "groupIndex": 4
+    },
+    {
+      "id": "T13",
+      "title": "Three places",
+      "actors": [
+        "ellie",
+        "P01"
+      ],
+      "location": "Kitchen",
+      "windows": [
+        "lunch",
+        "eve"
+      ],
+      "outfit": "01",
+      "durationSeconds": 38,
+      "trigger": "Harvest waiting at the table",
+      "scene": "Callum cuts up the tomato. Ellie offers Bun her best piece. He sets down a saucer. After T20 a tiny green hand reaches from the nest for a slice.",
+      "maxPerDay": 1,
+      "requires": [
+        "fruitAtTable"
+      ],
+      "onFinish": [
+        "fruitShared"
+      ],
+      "variant": "Only after T20, the visitor may join from its nest while Ellie wears 01.",
+      "fallback": "E04",
+      "selection": "invitation",
+      "groupIndex": 4
+    },
+    {
+      "id": "T14",
+      "title": "One more episode",
+      "actors": [
+        "ellie",
+        "P01"
+      ],
+      "location": "Screen",
+      "windows": [
+        "pm",
+        "eve"
+      ],
+      "outfit": "01",
+      "durationSeconds": 85,
+      "trigger": "Two places at a powered screen",
+      "scene": "He sits on the floor beside her cushion. She pulls the blanket over his knees. At the credits both reach for replay and bump hands.",
+      "maxPerDay": 1,
+      "requires": [
+        "poweredFreeScreen",
+        "twoViewingSpots",
+        "floorCushion"
+      ],
+      "fallback": "E15",
+      "selection": "invitation",
+      "onFinish": [],
+      "groupIndex": 4
+    },
+    {
+      "id": "T15",
+      "title": "The long walk to bed",
+      "actors": [
+        "ellie",
+        "P01"
+      ],
+      "location": "Cabin",
+      "windows": [
+        "eve",
+        "bed"
+      ],
+      "outfit": "02",
+      "durationSeconds": 35,
+      "trigger": "Ellie dozes at the cabin TV",
+      "scene": "In pajamas, she nods off against his chest. Dad carries her to the low bunk, goes back for Bun and tucks both ears under the quilt.",
+      "maxPerDay": 1,
+      "requires": [
+        "cabinScreen",
+        "clearBunkRoute",
+        "ellieSleepy",
+        "pajamas"
+      ],
+      "onlyIf": "A pajama viewing at the cabin TV is ending. Start the carry in the final 35 s of evening or the first 25 s of bedtime. Include walking and Bun retrieval in the fit check. Reserve this branch before E07 starts.",
+      "onFinish": [
+        "alreadyInPajamasAtBunk",
+        "readyForBed"
+      ],
+      "alternativeTo": "T16",
+      "interrupt": "Settle her on the nearest free cushion with Bun. She can walk to bed herself when awake.",
+      "selection": "invitation",
+      "groupIndex": 4
+    },
+    {
+      "id": "T16",
+      "title": "As far as she can reach",
+      "actors": [
+        "ellie",
+        "P01"
+      ],
+      "location": "Cabin",
+      "windows": [
+        "eve"
+      ],
+      "outfit": "01",
+      "durationSeconds": 24,
+      "trigger": "Dad dozes in the cabin chair",
+      "scene": "She drags the blanket across the floor. It only covers his boots. He opens one eye and pulls his feet closer together.",
+      "maxPerDay": 1,
+      "requires": [
+        "dadDozing",
+        "cabinChair",
+        "blanket"
+      ],
+      "alternativeTo": "T15",
+      "selection": "invitation",
+      "onFinish": [],
+      "groupIndex": 4
+    },
+    {
+      "id": "T17",
+      "title": "Kitchen dance",
+      "actors": [
+        "ellie",
+        "P01"
+      ],
+      "location": "Kitchen",
+      "windows": [
+        "lunch",
+        "eve"
+      ],
+      "outfit": "01",
+      "durationSeconds": 36,
+      "trigger": "Room for two, music playing",
+      "scene": "He sweeps in time. She copies him with a wooden spoon. He stops to let a robot pass and she keeps dancing until he gives in.",
+      "maxPerDay": 1,
+      "requires": [
+        "music",
+        "twoFreePatches"
+      ],
+      "variant": "Without a robot, he pauses to check the pot.",
+      "selection": "invitation",
+      "onFinish": [],
+      "groupIndex": 4
+    },
+    {
+      "id": "T18",
+      "title": "A page each",
+      "actors": [
+        "ellie",
+        "P01"
+      ],
+      "location": "Bunk",
+      "windows": [
+        "bed"
+      ],
+      "outfit": "02",
+      "durationSeconds": 30,
+      "trigger": "Dad free before lights out",
+      "scene": "He reads one page. She takes the book and makes up the next from the picture. When he closes it she slips Bun’s ear in as a bookmark.",
+      "maxPerDay": 1,
+      "requires": [
+        "readyForBed",
+        "book"
+      ],
+      "fallback": "E08",
+      "onFinish": [
+        "savePage",
+        "returnBun"
+      ],
+      "selection": "invitation",
+      "groupIndex": 4
+    },
+    {
+      "id": "T19",
+      "title": "Now you’re home",
+      "actors": [
+        "ellie",
+        "P01"
+      ],
+      "location": "Bunk",
+      "windows": [
+        "bed"
+      ],
+      "outfit": "02",
+      "durationSeconds": 14,
+      "trigger": "Home Light fades as Dad returns",
+      "scene": "She sees the light go out and lifts the quilt before he appears. He slips his hand under it. She taps twice. He taps once.",
+      "maxPerDay": 1,
+      "requires": [
+        "homeLightCockpit",
+        "lampFell",
+        "dadAtCabin",
+        "readyForBed"
+      ],
+      "fallback": "E10",
+      "selection": "invitation",
+      "onFinish": [],
+      "groupIndex": 4
+    },
+    {
+      "id": "T20",
+      "title": "An extra breakfast",
+      "actors": [
+        "ellie",
+        "P01"
+      ],
+      "location": "Kitchen",
+      "windows": [
+        "rise",
+        "am",
+        "lunch"
+      ],
+      "outfit": "07",
+      "durationSeconds": 32,
+      "trigger": "Pocket friend ready to meet Dad",
+      "scene": "Two antennae rise as Callum sets down two cups. He looks at Ellie, reaches into the cupboard and puts down a tiny third cup. She lets go of the pocket.",
+      "requires": [
+        "friendHidden",
+        "laterThanRevealDay",
+        "sharedMeal"
+      ],
+      "maxPerVoyage": 1,
+      "onFinish": [
+        "friendIntroduced",
+        "thirdCup"
+      ],
+      "fallback": "E03",
+      "selection": "invitation",
+      "groupIndex": 4
+    }
+  ]
+}

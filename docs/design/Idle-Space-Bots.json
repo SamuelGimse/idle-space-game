@@ -1,0 +1,1435 @@
+{
+  "schemaVersion": "0.1",
+  "project": "Idle Space Game",
+  "status": "designProposal",
+  "locale": "en",
+  "secondaryLocale": "nb",
+  "notes": "42 proposed individuals. All names, serials and personal stories are new. Each record describes one character. Generic units of the same model need distinct serials.",
+  "roles": [
+    {
+      "id": "haulBot",
+      "name": "Cargo Bot",
+      "nameNb": "Transport",
+      "productionName": "Hauler Bot",
+      "machine": "M24",
+      "recipe": "R25",
+      "slots": 1,
+      "environment": "interior",
+      "job": "Carries goods between storage, machines and construction sites.",
+      "jobNb": "Bærer varer mellom kiste, maskin og byggeplass.",
+      "framePx": [
+        20,
+        20
+      ],
+      "artPlan": [
+        {
+          "key": "haulBotL1",
+          "level": "L1",
+          "designNb": "Kasse på to hjul med krok",
+          "statesNb": "4 retninger, tom, last, lad",
+          "priority": "P2",
+          "status": "planned"
+        },
+        {
+          "key": "haulBotL2",
+          "level": "L2",
+          "designNb": "Lastebrett med hjemmelaget bøyle",
+          "statesNb": "4 retninger, tom, last, lad",
+          "priority": "P2",
+          "status": "planned"
+        },
+        {
+          "key": "haulBotL3",
+          "level": "L3",
+          "designNb": "Lav beltevogn med gaffel",
+          "statesNb": "4 retninger, tom, last, lad",
+          "priority": "P2",
+          "status": "planned"
+        },
+        {
+          "key": "haulBotL4",
+          "level": "L4",
+          "designNb": "Hjul i fire selvstendige pods",
+          "statesNb": "4 retninger, tom, last, lad",
+          "priority": "P3",
+          "status": "planned"
+        },
+        {
+          "key": "haulBotL5",
+          "level": "L5",
+          "designNb": "Flytende plattform med synlig lastfelt",
+          "statesNb": "4 retninger, tom, last, lad",
+          "priority": "P3",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "buildBot",
+      "name": "Construction Bot",
+      "nameNb": "Bygging",
+      "productionName": "Builder Bot",
+      "machine": "M37",
+      "recipe": "R38",
+      "slots": 1,
+      "environment": "interior",
+      "job": "Assembles rooms and parts at reserved sites.",
+      "jobNb": "Monterer rom og deler på reserverte plasser.",
+      "framePx": [
+        20,
+        24
+      ],
+      "artPlan": [
+        {
+          "key": "buildBotL1",
+          "level": "L1",
+          "designNb": "Skjev vogn med hengslet verktøy",
+          "statesNb": "4 retninger, fest, bygg, lad",
+          "priority": "P2",
+          "status": "planned"
+        },
+        {
+          "key": "buildBotL2",
+          "level": "L2",
+          "designNb": "Boltarm og kasse med nagler",
+          "statesNb": "4 retninger, fest, bygg, lad",
+          "priority": "P2",
+          "status": "planned"
+        },
+        {
+          "key": "buildBotL3",
+          "level": "L3",
+          "designNb": "To stålarmer og gul frontplate",
+          "statesNb": "4 retninger, fest, bygg, lad",
+          "priority": "P2",
+          "status": "planned"
+        },
+        {
+          "key": "buildBotL4",
+          "level": "L4",
+          "designNb": "Lang teleskoparm med verktøymagasin",
+          "statesNb": "4 retninger, fest, bygg, lad",
+          "priority": "P3",
+          "status": "planned"
+        },
+        {
+          "key": "buildBotL5",
+          "level": "L5",
+          "designNb": "Kompakt svever med to frie gripeledd",
+          "statesNb": "4 retninger, fest, bygg, lad",
+          "priority": "P3",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "repairBot",
+      "name": "Maintenance Bot",
+      "nameNb": "Reparasjon",
+      "productionName": "Repair Bot",
+      "machine": "M38",
+      "recipe": "R39",
+      "slots": 1,
+      "environment": "interior",
+      "job": "Services ship systems and repairs other bots.",
+      "jobNb": "Vedlikeholder skipet og reparerer andre roboter.",
+      "framePx": [
+        18,
+        20
+      ],
+      "artPlan": [
+        {
+          "key": "repairBotL1",
+          "level": "L1",
+          "designNb": "Boks med løs tang og skjev lykt",
+          "statesNb": "4 retninger, sjekk, reparer",
+          "priority": "P2",
+          "status": "planned"
+        },
+        {
+          "key": "repairBotL2",
+          "level": "L2",
+          "designNb": "Fjærarm og verktøytrommel",
+          "statesNb": "4 retninger, sjekk, reparer",
+          "priority": "P2",
+          "status": "planned"
+        },
+        {
+          "key": "repairBotL3",
+          "level": "L3",
+          "designNb": "Lav kropp med finjustert griper",
+          "statesNb": "4 retninger, sjekk, reparer",
+          "priority": "P2",
+          "status": "planned"
+        },
+        {
+          "key": "repairBotL4",
+          "level": "L4",
+          "designNb": "Kameraøye og tre små armer",
+          "statesNb": "4 retninger, sjekk, reparer",
+          "priority": "P3",
+          "status": "planned"
+        },
+        {
+          "key": "repairBotL5",
+          "level": "L5",
+          "designNb": "Glatt kuppel med løs inspeksjonsring",
+          "statesNb": "4 retninger, sjekk, reparer",
+          "priority": "P3",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "researchBot",
+      "name": "Lab Bot",
+      "nameNb": "Forskning",
+      "productionName": "Research Bot",
+      "machine": "M39",
+      "recipe": "R40",
+      "slots": 1,
+      "environment": "interior",
+      "job": "Runs experiments and examines recovered artifacts at a lab.",
+      "jobNb": "Utfører forsøk og leser av gamle funn i laboratoriet.",
+      "framePx": [
+        18,
+        22
+      ],
+      "artPlan": [
+        {
+          "key": "researchBotL1",
+          "level": "L1",
+          "designNb": "Kamerahus på en skeiv tralle",
+          "statesNb": "4 retninger, mål, prøv",
+          "priority": "P3",
+          "status": "planned"
+        },
+        {
+          "key": "researchBotL2",
+          "level": "L2",
+          "designNb": "Glasslinse og prøverør i bøyle",
+          "statesNb": "4 retninger, mål, prøv",
+          "priority": "P3",
+          "status": "planned"
+        },
+        {
+          "key": "researchBotL3",
+          "level": "L3",
+          "designNb": "Roterende hode og lukket prøvekurv",
+          "statesNb": "4 retninger, mål, prøv",
+          "priority": "P3",
+          "status": "planned"
+        },
+        {
+          "key": "researchBotL4",
+          "level": "L4",
+          "designNb": "To bevegelige optikkarmer",
+          "statesNb": "4 retninger, mål, prøv",
+          "priority": "P3",
+          "status": "planned"
+        },
+        {
+          "key": "researchBotL5",
+          "level": "L5",
+          "designNb": "Frittliggende linse over gjennomsiktig kapsel",
+          "statesNb": "4 retninger, mål, prøv",
+          "priority": "P3",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "utilityBot",
+      "name": "Utility Bot",
+      "nameNb": "Universal",
+      "productionName": "Universal Bot",
+      "machine": "M45",
+      "recipe": "R46",
+      "slots": 2,
+      "environment": "interior",
+      "job": "Selects one compatible tool per job.",
+      "jobNb": "Velger ett kompatibelt verktøy per jobb.",
+      "framePx": [
+        20,
+        22
+      ],
+      "artPlan": [
+        {
+          "key": "utilityBotL1",
+          "level": "L1",
+          "designNb": "Ramme med en skrudd kontakt",
+          "statesNb": "4 retninger, bytt, bruk",
+          "priority": "P2",
+          "status": "planned"
+        },
+        {
+          "key": "utilityBotL2",
+          "level": "L2",
+          "designNb": "Stropp for verktøy og dreiefeste",
+          "statesNb": "4 retninger, bytt, bruk",
+          "priority": "P2",
+          "status": "planned"
+        },
+        {
+          "key": "utilityBotL3",
+          "level": "L3",
+          "designNb": "Standardisert verktøykrans",
+          "statesNb": "4 retninger, bytt, bruk",
+          "priority": "P2",
+          "status": "planned"
+        },
+        {
+          "key": "utilityBotL4",
+          "level": "L4",
+          "designNb": "Tvillingfeste med hurtiglås",
+          "statesNb": "4 retninger, bytt, bruk",
+          "priority": "P3",
+          "status": "planned"
+        },
+        {
+          "key": "utilityBotL5",
+          "level": "L5",
+          "designNb": "Formskiftende port rundt mørk kjerne",
+          "statesNb": "4 retninger, bytt, bruk",
+          "priority": "P3",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "miningDrone",
+      "name": "Mining Drone",
+      "nameNb": "Gruvedrone",
+      "productionName": "Mining Drone",
+      "machine": "M35",
+      "recipe": "R36",
+      "slots": 1,
+      "environment": "exterior",
+      "job": "Extracts ore and ice from accessible deposits outside the ship.",
+      "jobNb": "Henter malm og is i åpne felt utenfor skipet.",
+      "framePx": [
+        20,
+        20
+      ],
+      "artPlan": [
+        {
+          "key": "miningDroneL1",
+          "level": "L1",
+          "designNb": "Skrapboks med skjevt bor",
+          "statesNb": "Ut, bor, last, retur",
+          "priority": "P2",
+          "status": "planned"
+        },
+        {
+          "key": "miningDroneL2",
+          "level": "L2",
+          "designNb": "Sammenboltet front og klype",
+          "statesNb": "Ut, bor, last, retur",
+          "priority": "P2",
+          "status": "planned"
+        },
+        {
+          "key": "miningDroneL3",
+          "level": "L3",
+          "designNb": "To små motorer og sentrert bor",
+          "statesNb": "Ut, bor, last, retur",
+          "priority": "P2",
+          "status": "planned"
+        },
+        {
+          "key": "miningDroneL4",
+          "level": "L4",
+          "designNb": "Foldbare borarmer med sortering",
+          "statesNb": "Ut, bor, last, retur",
+          "priority": "P3",
+          "status": "planned"
+        },
+        {
+          "key": "miningDroneL5",
+          "level": "L5",
+          "designNb": "Magnetisk nesering og lydløs finneramme",
+          "statesNb": "Ut, bor, last, retur",
+          "priority": "P3",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "salvageDrone",
+      "name": "Salvage Drone",
+      "nameNb": "Bergingsdrone",
+      "productionName": "Salvage Drone",
+      "machine": "M36",
+      "recipe": "R37",
+      "slots": 1,
+      "environment": "exterior",
+      "job": "Secures logs before dismantling wrecks and retrieving parts.",
+      "jobNb": "Sikrer logger før den demonterer vrak og henter deler.",
+      "framePx": [
+        22,
+        20
+      ],
+      "artPlan": [
+        {
+          "key": "salvageDroneL1",
+          "level": "L1",
+          "designNb": "Skjev klo fra en ødelagt maskin",
+          "statesNb": "Ut, plukk, trekk, inn",
+          "priority": "P2",
+          "status": "planned"
+        },
+        {
+          "key": "salvageDroneL2",
+          "level": "L2",
+          "designNb": "Kabeltrommel og gripearm",
+          "statesNb": "Ut, plukk, trekk, inn",
+          "priority": "P2",
+          "status": "planned"
+        },
+        {
+          "key": "salvageDroneL3",
+          "level": "L3",
+          "designNb": "To kraftige ledd rundt en kurv",
+          "statesNb": "Ut, plukk, trekk, inn",
+          "priority": "P2",
+          "status": "planned"
+        },
+        {
+          "key": "salvageDroneL4",
+          "level": "L4",
+          "designNb": "Smale armer med egen verktøyluke",
+          "statesNb": "Ut, plukk, trekk, inn",
+          "priority": "P3",
+          "status": "planned"
+        },
+        {
+          "key": "salvageDroneL5",
+          "level": "L5",
+          "designNb": "Liten åpen bue med tre frie gripeledd",
+          "statesNb": "Ut, plukk, trekk, inn",
+          "priority": "P3",
+          "status": "planned"
+        }
+      ]
+    }
+  ],
+  "origins": [
+    {
+      "id": "scrap",
+      "family": "human",
+      "name": "Homebuilt",
+      "nameNb": "Hjemmebygde skraproboter",
+      "description": "Callum builds them on the kitchen table before he gets a proper workshop. Ellie picks the part to leave showing.",
+      "descriptionNb": "Callum bygger dem på kjøkkenbordet før han får et ordentlig verksted. Ellie velger hvilken del som skal synes.",
+      "era": "Present day",
+      "eraNb": "Nåtid",
+      "artDirection": "Blue enamel, yellow tape, crooked wheels. Keep the shape of the old part.",
+      "artDirectionNb": "Blå emalje, gul teip, skjeve hjul. La den gamle delen beholde formen.",
+      "referenceAssetKey": "civHuman",
+      "narrativeBasis": "newConcept",
+      "profiles": [
+        "pip",
+        "kettle",
+        "spool"
+      ]
+    },
+    {
+      "id": "domestic",
+      "family": "human",
+      "name": "Old Service Fleet",
+      "nameNb": "Gamle servicebotter",
+      "description": "Ferries, residential rings and hotels all had little helpers. Many are still finishing their last shift.",
+      "descriptionNb": "Ferjer, boligringer og hoteller hadde små hjelpere. Mange fullfører ennå det siste skiftet sitt.",
+      "era": "Before the Silence",
+      "eraNb": "Før stillheten",
+      "artDirection": "Rounded corners, faded plastic and a spot for a nameplate. They move to an old timetable.",
+      "artDirectionNb": "Runde hjørner, falmet plast og plass til et navneskilt. Bevegelsene følger en gammel rutetabell.",
+      "referenceAssetKey": "storyBrackish",
+      "narrativeBasis": "newConcept",
+      "profiles": [
+        "biscuit",
+        "flicker",
+        "punch"
+      ]
+    },
+    {
+      "id": "industrial",
+      "family": "human",
+      "name": "Heavy Industry",
+      "nameNb": "Gamle industrimodeller",
+      "description": "Built for three shifts a day, bitter cold and poor visibility. A stamped shift number can be older than the rest of the body.",
+      "descriptionNb": "Disse ble bygd for treskift, kulde og dårlig sikt. Et innstemplet skiftnummer kan være eldre enn resten av kroppen.",
+      "era": "Mining era",
+      "eraNb": "Gruvetida",
+      "artDirection": "Dark steel, wide treads and chipped yellow paint. The body rocks a little after braking.",
+      "artDirectionNb": "Mørkt stål, brede belter og avskallet gul maling. Kroppen gynger litt etter bremsing.",
+      "referenceAssetKey": "siteMoon",
+      "narrativeBasis": "newConcept",
+      "profiles": [
+        "rivet",
+        "sunday",
+        "knuckle"
+      ]
+    },
+    {
+      "id": "modular",
+      "family": "human",
+      "name": "Modular Series",
+      "nameNb": "Moderne fabrikkmodeller",
+      "description": "The ship can build new units from recovered plans. The first scratches tell you when a factory model became part of the family.",
+      "descriptionNb": "Skipet kan bygge nye enheter fra gjenfunne tegninger. De første ripene forteller når en fabrikkmodell ble en del av familien.",
+      "era": "New production",
+      "eraNb": "Ny produksjon",
+      "artDirection": "Pale ceramic paint, dark joints and muted status lights. A spotless tool can sit on a well-worn body.",
+      "artDirectionNb": "Lys keramisk lakk, mørke skjøter og dempede statuslys. Rent verktøy kan sitte på en slitt kropp.",
+      "referenceAssetKey": "robotBayL4",
+      "narrativeBasis": "newConcept",
+      "profiles": [
+        "glide",
+        "square",
+        "latch"
+      ]
+    },
+    {
+      "id": "prototype",
+      "family": "human",
+      "name": "Lab Prototypes",
+      "nameNb": "Forskningsprototyper",
+      "description": "The trials stopped when the labs fell silent. Callum can finish the prototypes centuries after their parts were first drawn up.",
+      "descriptionNb": "Forsøk ble avbrutt da laboratoriene stilnet. Callum kan ferdigstille prototypene flere hundre år etter at delene ble tegnet.",
+      "era": "Last generation",
+      "eraNb": "Siste generasjon",
+      "artDirection": "Exposed lenses, open test ports and one missing cover plate. No visible screws on the moving joints.",
+      "artDirectionNb": "Frie linser, åpne testporter og én savnet dekkplate. Ingen synlige skruer på de bevegelige leddene.",
+      "referenceAssetKey": "robotBayL5",
+      "narrativeBasis": "newConcept",
+      "profiles": [
+        "iris",
+        "flick",
+        "hush"
+      ]
+    },
+    {
+      "id": "span",
+      "family": "alienLegacy",
+      "name": "Span Builders",
+      "nameNb": "Spennbyggerne",
+      "description": "For every unfamiliar ship, the ports cast two adapters. The traveler took the spare and owed the next stranger a favor.",
+      "descriptionNb": "Havnene støpte to overganger til ukjente skip. Den ekstra delen fulgte den reisende, som skyldte neste fremmede en tjeneste.",
+      "era": "Ancient alien civilization",
+      "eraNb": "Eldgammel alienkultur",
+      "artDirection": "Ivory ceramic, verdigris-green couplings and a ring with a visible gap. The ring never quite closes.",
+      "artDirectionNb": "Elfenbenshvit keramikk, irrgrønne koblinger og en ring med en synlig åpning. Ringen lukker seg aldri helt.",
+      "referenceAssetKey": "civSpanPort",
+      "narrativeBasis": "existingLore",
+      "profiles": [
+        "twin",
+        "collar",
+        "gap"
+      ]
+    },
+    {
+      "id": "weaver",
+      "family": "alienLegacy",
+      "name": "Weavers",
+      "nameNb": "Vevfolket",
+      "description": "The Weavers wrote names in heat. Their machines remember the order in which each part of a surface warmed, long after every trace has faded.",
+      "descriptionNb": "Vevfolket skrev navn i varme. Maskinene deres husker rekkefølgen en flate ble varm i, selv når alle spor er borte.",
+      "era": "Ancient heat writers",
+      "eraNb": "Gamle varmeskrivere",
+      "artDirection": "Matte graphite, three amber threads and a blue spiral. Only one thread glows at a time.",
+      "artDirectionNb": "Matt grafitt, tre ravtråder og en blå spiral. Bare én tråd skal gløde om gangen.",
+      "referenceAssetKey": "civWeaver",
+      "narrativeBasis": "existingLore",
+      "profiles": [
+        "cocoon",
+        "afterglow",
+        "hem"
+      ]
+    },
+    {
+      "id": "haulers",
+      "family": "machineYards",
+      "name": "Haulers",
+      "nameNb": "Bærerne",
+      "description": "Along The Open Street, machines move whole wrecks out of the way. The little units under the towing arms clear a path for their big brothers.",
+      "descriptionNb": "Langs Den åpne gata flytter maskiner hele vrak til side. De små enhetene under slepearmene rydder plass til storebrødrene.",
+      "era": "The Yards",
+      "eraNb": "Verftene",
+      "artDirection": "A wide lifting eye, two side arms and a low lever. The whole body slides sideways while the gaze holds steady.",
+      "artDirectionNb": "Bredt løfteøye, to sidearmer og lav vektstang. Hele kroppen glir sidelengs mens blikket står stille.",
+      "referenceAssetKey": "civCarrier",
+      "narrativeBasis": "existingLore",
+      "profiles": [
+        "bend",
+        "nine",
+        "plough"
+      ]
+    },
+    {
+      "id": "casters",
+      "family": "machineYards",
+      "name": "Casters",
+      "nameNb": "Støperne",
+      "description": "A single order for spare parts grew into factories that build factories. The smallest casting mold fits in the palm of Callum’s hand.",
+      "descriptionNb": "En bestilling på reservedeler ble til fabrikker som lager fabrikker. Den minste støpeformen får plass i håndflaten til Callum.",
+      "era": "The Yards",
+      "eraNb": "Verftene",
+      "artDirection": "Short presses, the same lifting eye as the Haulers and hulls of different ages. Every joint stops at once.",
+      "artDirectionNb": "Korte presser, det samme løfteøyet som hos Bærerne og skrog i flere aldre. Alle ledd stopper samtidig.",
+      "referenceAssetKey": "civCaster",
+      "narrativeBasis": "existingLore",
+      "profiles": [
+        "penta",
+        "jig",
+        "chime"
+      ]
+    },
+    {
+      "id": "gardeners",
+      "family": "machineYards",
+      "name": "Gardeners",
+      "nameNb": "Gartnerne",
+      "description": "The Gardeners move solar panels to make room for large animals. The little helpers that tended the light out there find new jobs in Ellie’s planter.",
+      "descriptionNb": "Gartnerne flytter solpaneler for å gi store dyr plass. Små hjelpere som passet lyset der ute, finner nye oppgaver ved Ellies plantekasse.",
+      "era": "The Yards",
+      "eraNb": "Verftene",
+      "artDirection": "Dark solar cells, brass joints and green work lights. The arms open and close like leaves as the light changes.",
+      "artDirectionNb": "Mørke solflak, messingledd og grønne arbeidslys. Armene åpner og lukker seg som blad i skiftende lys.",
+      "referenceAssetKey": "civGardener",
+      "narrativeBasis": "existingLore",
+      "profiles": [
+        "loop",
+        "canopy",
+        "mote"
+      ]
+    },
+    {
+      "id": "tide",
+      "family": "proposedAlien",
+      "name": "Tide Choir",
+      "nameNb": "Tidekoret",
+      "description": "In the sea beneath the ice, cities sent messages through changes in water pressure. Their machines carry a little of that sea in sealed chambers.",
+      "descriptionNb": "I havet under isen sendte byene beskjeder gjennom vanntrykk. Maskinene har med seg en liten del av havet i forseglede kamre.",
+      "era": "New alien civilization",
+      "eraNb": "Ny alienkultur",
+      "artDirection": "Clear bladders, mother-of-pearl and dark ribs. A single bubble splits at startup and rejoins when the machine stops.",
+      "artDirectionNb": "Gjennomsiktige blærer, perlemor og mørke ribber. Én boble deler seg ved start og samles ved stopp.",
+      "referenceAssetKey": "sectorMoon",
+      "narrativeBasis": "newCulture",
+      "profiles": [
+        "brine",
+        "pearl",
+        "ripple"
+      ]
+    },
+    {
+      "id": "seed",
+      "family": "proposedAlien",
+      "name": "Seed Keepers",
+      "nameNb": "Frøbærerne",
+      "description": "An alien species grew machine shells around ceramic cores. When a shell grew too small, they let something else make a home in it.",
+      "descriptionNb": "En fremmed art dyrket maskinskall rundt keramiske kjerner. Når et skall ble for lite, lot de det bli huset til noe annet.",
+      "era": "New alien civilization",
+      "eraNb": "Ny alienkultur",
+      "artDirection": "Moss-green bark, pale porcelain joints and a single copper root. The branches move first. The body follows.",
+      "artDirectionNb": "Mosegrønn bark, lyse porselensledd og én kobberrot. Grenene beveger seg før kroppen følger etter.",
+      "referenceAssetKey": "civUnknown",
+      "narrativeBasis": "newCulture",
+      "profiles": [
+        "trellis",
+        "burr",
+        "sprig"
+      ]
+    },
+    {
+      "id": "resonant",
+      "family": "proposedAlien",
+      "name": "Resonants",
+      "nameNb": "Klangfolket",
+      "description": "A people born without eyes measured distance in tones. Their machines listen for echoes of rooms that vanished thousands of years ago.",
+      "descriptionNb": "Et folk uten øyne målte avstand med toner. Maskinene lytter etter ekkoet av rom som har vært borte i tusenvis av år.",
+      "era": "New alien civilization",
+      "eraNb": "Ny alienkultur",
+      "artDirection": "Smoky crystal and slender tuning forks. Show vibration with a slight quiver at the tip. Keep the screen steady.",
+      "artDirectionNb": "Røykfarget krystall og spinkle stemmegafler. Vis vibrasjon som et lite utslag i spissen uten skjermblink.",
+      "referenceAssetKey": "sectorBeat",
+      "narrativeBasis": "newCulture",
+      "profiles": [
+        "chord",
+        "echo",
+        "reed"
+      ]
+    },
+    {
+      "id": "unknown",
+      "family": "unknown",
+      "name": "Unclassified",
+      "nameNb": "Ukjent opphav",
+      "description": "The archive turns up no maker. The recordings show what these machines do. Where they came from is still anyone’s guess.",
+      "descriptionNb": "Arkivet finner ingen produsent. Opptakene viser hva disse maskinene gjør. Hvor de kommer fra, kan spilleren fortsette å lure på.",
+      "era": "Age unknown",
+      "eraNb": "Ubestemt alder",
+      "artDirection": "One unexpected detail per machine. Choose a detached shadow, a missing corner or a reflection that moves to its own rhythm.",
+      "artDirectionNb": "En uventet detalj per maskin. Velg en løs skygge, et manglende hjørne eller et speilbilde med egen rytme.",
+      "referenceAssetKey": "civUnknown",
+      "narrativeBasis": "newConcept",
+      "profiles": [
+        "tomorrow",
+        "missing",
+        "elsewhere"
+      ]
+    }
+  ],
+  "bots": [
+    {
+      "id": "pip",
+      "name": "Pip",
+      "serial": "DK-01",
+      "originId": "scrap",
+      "roleId": "haulBot",
+      "location": "Dock Four",
+      "locationNb": "Dokk fire",
+      "appearance": "A box on wheels with one red roller skate.",
+      "appearanceNb": "Kasse på hjul med én rød rulleskøyte.",
+      "history": "Callum built his first hauler out of a toolbox. He had just one pair of wheels and borrowed the rest from a roller skate.",
+      "historyNb": "Callum bygde sin første bærer av en verktøykasse. Han hadde bare ett hjulpar og lånte resten fra en rulleskøyte.",
+      "habit": "Ellie waves from the alcove. One day, Pip tips the red skate in reply.",
+      "habitNb": "Ellie hilser i nisjen. En dag vipper Pip den røde skøyta til svar.",
+      "log": "The first time it waved back, she forgot to wave."
+    },
+    {
+      "id": "kettle",
+      "name": "Kettle",
+      "serial": "KB-02",
+      "originId": "scrap",
+      "roleId": "repairBot",
+      "location": "Galley",
+      "locationNb": "Kjøkkenet",
+      "appearance": "A dented kettle with pliers tucked along the spout.",
+      "appearanceNb": "Bulkete vannkoker med tanga langs tuten.",
+      "history": "The old kettle clicked off long after the water was hot. Callum kept the switch when he rebuilt the casing.",
+      "historyNb": "Den gamle vannkokeren klikket lenge etter at vannet var varmt. Callum beholdt bryteren da han bygde om huset.",
+      "habit": "After a repair, Kettle waits for the click before folding the pliers away.",
+      "habitNb": "Etter en reparasjon venter den på klikket før den pakker sammen tanga.",
+      "log": "That click used to mean tea."
+    },
+    {
+      "id": "spool",
+      "name": "Spool",
+      "serial": "SP-03",
+      "originId": "scrap",
+      "roleId": "salvageDrone",
+      "location": "Cargo hold",
+      "locationNb": "Lasterommet",
+      "appearance": "A yellow cable reel with a padded claw.",
+      "appearanceNb": "Gul kabeltrommel med en polstret klo.",
+      "history": "The first grabber broke anything made of glass. Someone stitched a piece of Callum’s old oven mitt around the claw.",
+      "historyNb": "Den første grabben knuste alt av glass. En bit av Callums gamle grytevott ble sydd rundt kloa.",
+      "habit": "Spool lets out a little loop of cable to cradle fragile finds on the way in.",
+      "habitNb": "Spool ruller ut en liten løkke kabel og vugger skjøre funn på vei inn.",
+      "log": "We brought back a light bulb in one piece."
+    },
+    {
+      "id": "biscuit",
+      "name": "Biscuit",
+      "serial": "BW-12",
+      "originId": "domestic",
+      "roleId": "haulBot",
+      "location": "Brackwater",
+      "locationNb": "Brakkvann",
+      "appearance": "A pale yellow serving cart with a bowl set into the top.",
+      "appearanceNb": "Kremgult trillebord med en skål i toppen.",
+      "history": "Biscuit delivered breakfast to empty cabins on a station. Someone wrote every room number on the underside of the tray.",
+      "historyNb": "Biscuit delte ut frokost på en stasjon med tomme lugarer. Under brettet står alle romnumrene i håndskrift.",
+      "habit": "At breakfast, Biscuit slides out a little side tray. One morning, Ellie sets her rabbit Bun on it.",
+      "habitNb": "Ved frokost trekker den ut et lite sidebrett. En morgen setter Ellie kaninen Bun på det.",
+      "log": "Breakfast for two. One of them eats the menu."
+    },
+    {
+      "id": "flicker",
+      "name": "Flicker",
+      "serial": "KW-15",
+      "originId": "domestic",
+      "roleId": "researchBot",
+      "location": "Evening Side",
+      "locationNb": "Kveldssida",
+      "appearance": "A camera on wheels with a square lamp.",
+      "appearanceNb": "Kamera på hjul med en firkantet lykt.",
+      "history": "The lamp came from the same production run as the one on a service drone in an old recording. It helped crews find cables under the floor.",
+      "historyNb": "Lampa stammer fra samme serie som servicedronen i et gammelt opptak. Den ble brukt til å finne kabler under gulvet.",
+      "habit": "Flicker shines a light through a crack. Ellie holds a paper star over it and makes a constellation on the ceiling.",
+      "habitNb": "Flicker lyser gjennom en sprekk. Ellie legger en papirstjerne over den og får et stjernebilde i taket.",
+      "log": "The ceiling has a new constellation."
+    },
+    {
+      "id": "punch",
+      "name": "Punch",
+      "serial": "FR-23",
+      "originId": "domestic",
+      "roleId": "utilityBot",
+      "location": "V01 The Shortcut",
+      "locationNb": "V01 Snarveien",
+      "appearance": "A dark green ticket punch with brass wheels.",
+      "appearanceNb": "Mørkegrønn billettang med messinghjul.",
+      "history": "On the ferry, the kids got to borrow the conductor’s ticket punch. On the last night, all the stuffed animals rode for free.",
+      "historyNb": "På ferja fikk ungene låne kontrollørens tang. Den siste natta fikk alle kosedyrene reise gratis.",
+      "habit": "Once Bun has a ticket, Punch snips a little hole in the air behind the rabbit’s other ear.",
+      "habitNb": "Når Bun har fått billetten sin, klipper Punch et lite hull i lufta bak det andre øret.",
+      "log": "The rabbit has a return ticket."
+    },
+    {
+      "id": "rivet",
+      "name": "Rivet",
+      "serial": "IG-44",
+      "originId": "industrial",
+      "roleId": "buildBot",
+      "location": "A disused shipyard",
+      "locationNb": "Et nedlagt verft",
+      "appearance": "A yellow press on wide treads.",
+      "appearanceNb": "Gul presse på brede belter.",
+      "history": "A builder on the night shift marked each finished wall with a dot. Rivet kept going long after the shift was cut.",
+      "historyNb": "En montør på nattskift merket hver ferdig vegg med en prikk. Rivet fortsatte da skiftet ble lagt ned.",
+      "habit": "Rivet gives the last rivet one more gentle press. After a refit, the dot turns up on the inside of the wall.",
+      "habitNb": "Den siste naglen får et lett trykk til. Etter en ombygging finnes prikken på innsiden av veggen.",
+      "log": "We found the night shift on the back of a wall."
+    },
+    {
+      "id": "sunday",
+      "name": "Sunday",
+      "serial": "TL-06",
+      "originId": "industrial",
+      "roleId": "miningDrone",
+      "location": "Two Low Tides",
+      "locationNb": "To lavvann",
+      "appearance": "Two blue motor housings and a flat ice drill.",
+      "appearanceNb": "To blå motorhus og et flatt isbor.",
+      "history": "Sunday worked for both mining rigs in the dispute over the ice field. Both company logos are still there under two coats of paint.",
+      "historyNb": "Sunday jobbet for begge gruveriggene som kranglet om samme isfelt. Under to lag maling står begge firmamerkene.",
+      "habit": "After the last run, the lights take turns blinking. On Sundays, they go out together.",
+      "habitNb": "Etter siste tur blinker lampene vekselvis. På søndager slukner begge samtidig.",
+      "log": "Both crews had Sundays off."
+    },
+    {
+      "id": "knuckle",
+      "name": "Knuckle",
+      "serial": "WD-80",
+      "originId": "industrial",
+      "roleId": "repairBot",
+      "location": "Near Lane",
+      "locationNb": "Nærleia",
+      "appearance": "A short piston arm with two shiny knuckles.",
+      "appearanceNb": "Kort stempelarm med to blanke knoker.",
+      "history": "The mechanic could tell a loose engine cover by the sound. Knuckle’s memory holds thousands of recordings of two knocks and a pause.",
+      "historyNb": "Mekanikeren fant løse motordeksler på lyden. I minnet ligger flere tusen opptak av to slag og en pause.",
+      "habit": "Callum knocks twice. Knuckle answers. One evening, he knocks just once. Knuckle supplies the second knock.",
+      "habitNb": "Callum banker to ganger. Knuckle svarer. En kveld banker han bare én gang, og den tar det andre slaget.",
+      "log": "He left the second knock to me."
+    },
+    {
+      "id": "glide",
+      "name": "Glide",
+      "serial": "MX-04",
+      "originId": "modular",
+      "roleId": "haulBot",
+      "location": "Robot workshop",
+      "locationNb": "Robotverkstedet",
+      "appearance": "Four hubcaps around a low tray.",
+      "appearanceNb": "Fire hjulkapsler rundt et lavt brett.",
+      "history": "Glide passed every test with the doors open. On its first run, it caught a family photo as it fell from the wall.",
+      "historyNb": "Glide besto alle tester med åpne dører. På den første turen fanget den et familiebilde som falt fra veggen.",
+      "habit": "Every time Glide passes under the frame, it lifts one edge of the tray a little.",
+      "habitNb": "Hver gang den kjører under ramma, løfter den den ene kanten av brettet litt.",
+      "log": "The frame is secure. The tray still tilts."
+    },
+    {
+      "id": "square",
+      "name": "Square",
+      "serial": "MX-20",
+      "originId": "modular",
+      "roleId": "buildBot",
+      "location": "Robot workshop",
+      "locationNb": "Robotverkstedet",
+      "appearance": "A white telescoping arm with a black carpenter’s square.",
+      "appearanceNb": "Hvit teleskoparm med en svart vinkel.",
+      "history": "Square fitted the first level cabinet on a sloping deck. Everything Callum put in it rolled right back out.",
+      "historyNb": "Square monterte det første rette skapet på et skjevt dekk. Alt Callum la der, rullet ut igjen.",
+      "habit": "Square slips a little wedge under the cabinet. Inside the drawer is a collection of wedges, arranged from largest to smallest.",
+      "habitNb": "Den legger en liten kile under skapet. I skuffen ligger en samling kiler i synkende størrelse.",
+      "log": "Level is a local condition."
+    },
+    {
+      "id": "latch",
+      "name": "Latch",
+      "serial": "MX-71",
+      "originId": "modular",
+      "roleId": "salvageDrone",
+      "location": "Drone dock",
+      "locationNb": "Dronedokken",
+      "appearance": "Two folding arms and a clear hatch.",
+      "appearanceNb": "To foldearmer og en gjennomsiktig luke.",
+      "history": "The first wreck was a school. Latch saved every log and spent the rest of the recording filming the hinges on a lunch box.",
+      "historyNb": "Første vrak var en skole. Latch sikret alle loggene og brukte resten av opptaket på hengslene til en matboks.",
+      "habit": "As it docks, Latch opens and closes its claw in time with the little lid.",
+      "habitNb": "Ved dokking åpner og lukker den fangstkloa i samme takt som det lille lokket.",
+      "log": "Recovered twelve logs and the sound of lunch."
+    },
+    {
+      "id": "iris",
+      "name": "Iris",
+      "serial": "PX-00",
+      "originId": "prototype",
+      "roleId": "researchBot",
+      "location": "Optics lab",
+      "locationNb": "Optikklaboratoriet",
+      "appearance": "A single floating lens above a matte black dish.",
+      "appearanceNb": "En løs linse over en matt svart skål.",
+      "history": "Iris was meant to track one speck of dust across an entire lab. The test ended when someone set a packet of seeds in front of the lens.",
+      "historyNb": "Iris skulle følge ett støvkorn gjennom et helt laboratorium. Testen sluttet da noen la en frøpose foran linsa.",
+      "habit": "Iris takes one picture of the same sprout every morning. Ellie watches a whole summer go by in three seconds.",
+      "habitNb": "Den tar ett bilde av den samme spiren hver morgen. Ellie ser en hel sommer på tre sekunder.",
+      "log": "She asked to see the seed run again."
+    },
+    {
+      "id": "flick",
+      "name": "Flick",
+      "serial": "PX-17",
+      "originId": "prototype",
+      "roleId": "utilityBot",
+      "location": "Test bench",
+      "locationNb": "Testbenken",
+      "appearance": "A black core with two movable mounts.",
+      "appearanceNb": "En svart kjerne med to flyttbare fester.",
+      "history": "The technicians timed how fast Flick could switch between two tools. They never built the third mount shown on the plans.",
+      "historyNb": "Teknikerne målte hvor raskt den kunne bytte mellom to verktøy. Det tredje festet på tegningen ble aldri bygd.",
+      "habit": "Flick puts down the last tool and reaches an empty gripper toward the spot where the missing mount should be.",
+      "habitNb": "Flick setter fra seg det siste verktøyet og rekker en tom griper mot plassen som mangler.",
+      "log": "Tool three is still on the drawing."
+    },
+    {
+      "id": "hush",
+      "name": "Hush",
+      "serial": "PX-88",
+      "originId": "prototype",
+      "roleId": "miningDrone",
+      "location": "A quiet test site",
+      "locationNb": "Et stille testfelt",
+      "appearance": "A slender silver ring around a retracted drill.",
+      "appearanceNb": "Smal sølvring rundt et inntrukket bor.",
+      "history": "Hush was tested at an observatory where even a slight vibration was too much. The suspension absorbed the faintest tremors.",
+      "historyNb": "Den ble testet ved et observatorium som ikke tålte vibrasjoner. Opphenget tok opp selv de minste rystelsene.",
+      "habit": "Dust hangs in a ring around the drill. Only as Hush pulls away do you see the rock split.",
+      "habitNb": "Støvet står som en krans rundt boret. Først ved avgang ser du steinen dele seg.",
+      "log": "The rock opened like a book."
+    },
+    {
+      "id": "twin",
+      "name": "Twin",
+      "serial": "SB-02",
+      "originId": "span",
+      "roleId": "repairBot",
+      "location": "An old harbor ring",
+      "locationNb": "En gammel havnering",
+      "appearance": "Two hands, each on its own half of a ring.",
+      "appearanceNb": "To hender på hver sin halvring.",
+      "history": "Twin held both casting molds in place. One still bears the imprint of a vessel that never appeared in the port records.",
+      "historyNb": "Twin holdt begge støpeformene på plass. I den ene sitter avtrykk fra et fartøy som aldri ble registrert i havna.",
+      "habit": "Twin checks the finished part against its empty hand before fitting it with the other.",
+      "habitNb": "Den prøver den ferdige delen mot den tomme hånda før den monterer den med den andre.",
+      "log": "One for us. One for whoever comes next."
+    },
+    {
+      "id": "collar",
+      "name": "Collar",
+      "serial": "SB-17",
+      "originId": "span",
+      "roleId": "utilityBot",
+      "location": "V04 The Adapter",
+      "locationNb": "V04 Mellomstykket",
+      "appearance": "Pale collars on a green shaft.",
+      "appearanceNb": "Lyse krager på en grønn aksling.",
+      "history": "This little gatekeeper adapted tools for ships from many galaxies. Seventeen different fittings sit one on top of another.",
+      "historyNb": "Denne lille portvakten tilpasset verktøy til skip fra mange galakser. Sytten ulike innfestinger ligger utenpå hverandre.",
+      "habit": "When Collar changes tools, the collars spin in opposite directions until two marks shaped like open hands meet.",
+      "habitNb": "Ved verktøybytte snurrer kragene hver sin vei til to merker som ligner åpne hender møtes.",
+      "log": "Seventeen ways to say welcome."
+    },
+    {
+      "id": "gap",
+      "name": "Gap",
+      "serial": "SB-09",
+      "originId": "span",
+      "roleId": "salvageDrone",
+      "location": "An abandoned port",
+      "locationNb": "En forlatt havn",
+      "appearance": "An open ring with a claw in the gap.",
+      "appearanceNb": "En åpen ring med klo i bruddet.",
+      "history": "Gap picked up forgotten parts from the outside of the dock. The only measurement in its memory is the width of the gap in the harbor ring.",
+      "historyNb": "Gap hentet glemte deler fra utsiden av kaia. Den eneste målestokken i minnet er bredden på åpningen i havneringen.",
+      "habit": "The drone tilts a large object sideways and guides it through its own opening.",
+      "habitNb": "Dronen snur en stor gjenstand på skrå og fører den gjennom sin egen åpning.",
+      "log": "It brought the doorway home sideways."
+    },
+    {
+      "id": "cocoon",
+      "name": "Cocoon",
+      "serial": "WV-06",
+      "originId": "weaver",
+      "roleId": "haulBot",
+      "location": "The Cloakroom",
+      "locationNb": "Garderoben",
+      "appearance": "A curved carrying shell with six narrow grooves.",
+      "appearanceNb": "Buet bæreskall med seks smale riller.",
+      "history": "Cocoon carried little shells home when children outgrew them. Six imprints in the bottom bear the same spiral.",
+      "historyNb": "Den bar små skall hjem når et barn vokste ut av dem. Seks avtrykk i bunnen har den samme spiralen.",
+      "habit": "By the furnace, the smallest spiral appears first. The sixth fills the whole shell.",
+      "habitNb": "Ved ovnen blir den minste spiralen synlig først. Den sjette fyller hele skallet.",
+      "log": "Six sizes. One name."
+    },
+    {
+      "id": "afterglow",
+      "name": "Afterglow",
+      "serial": "WV-09",
+      "originId": "weaver",
+      "roleId": "researchBot",
+      "location": "V09 Winter Skin",
+      "locationNb": "V09 Vinterhuden",
+      "appearance": "A thin plate on two dark legs.",
+      "appearanceNb": "Tynn plate på to mørke bein.",
+      "history": "An archive collected the last heat traces from homes due for demolition. Afterglow read the patterns in the floors.",
+      "historyNb": "Et arkiv hentet det siste varmeavtrykket fra hus som skulle rives. Afterglow leste mønstrene i gulvet.",
+      "habit": "After Callum gets up, Afterglow draws a little square of warmth where his cup stood.",
+      "habitNb": "Etter at Callum har reist seg, tegner den en liten firkant av varme der koppen sto.",
+      "log": "A cup stayed here longer than its owner."
+    },
+    {
+      "id": "hem",
+      "name": "Hem",
+      "serial": "WV-16",
+      "originId": "weaver",
+      "roleId": "repairBot",
+      "location": "Ember Web",
+      "locationNb": "Glødveven",
+      "appearance": "Three spools of thread and a split needle.",
+      "appearanceNb": "Tre trådsneller og en delt nål.",
+      "history": "Hem repaired the heat conductors between two benches. The day one bench was taken away, a greeting stayed in the thread.",
+      "historyNb": "Hem reparerte varmeledere mellom to benker. En hilsen ble liggende i tråden den dagen den ene benken ble fjernet.",
+      "habit": "After each splice, a warm dot travels out along the thread. For the first time, another comes back.",
+      "habitNb": "Etter hver skjøt løper en varm prikk ut langs tråden. For første gang kommer en annen tilbake.",
+      "log": "There was a reply in the seam."
+    },
+    {
+      "id": "bend",
+      "name": "Bend",
+      "serial": "HA-08",
+      "originId": "haulers",
+      "roleId": "haulBot",
+      "location": "The Open Street",
+      "locationNb": "Den åpne gata",
+      "appearance": "Two red corner lights and a flat cargo bed.",
+      "appearanceNb": "To røde hjørnelamper og flatt lasteplan.",
+      "history": "Bend watched over the curve by a school that was towed away long ago. The speed limit was built into the wheel hub.",
+      "historyNb": "Bend voktet svingen ved en skole som for lengst er slept vekk. Fartsgrensen lå i selve hjulnavet.",
+      "habit": "Between eight and nine, Bend still takes the curve slowly. Ellie knows the sound of those wheels before she sees them.",
+      "habitNb": "Mellom åtte og ni tar den fortsatt svingen forsiktig. Ellie kjenner den igjen på hjulene før hun ser den.",
+      "log": "School starts in an hour. The school is gone."
+    },
+    {
+      "id": "nine",
+      "name": "Nine",
+      "serial": "HA-19",
+      "originId": "haulers",
+      "roleId": "salvageDrone",
+      "location": "Near V13 Last Spot",
+      "locationNb": "Ved V13 Restplass",
+      "appearance": "Two towing claws around a small lifting eye.",
+      "appearanceNb": "To slepeklør rundt et lite løfteøye.",
+      "history": "A little helper stayed beside a tug that spent nine years trying to lift itself. One claw still holds a thin sliver of metal.",
+      "historyNb": "En liten hjelper ble liggende ved en sleper som prøvde å løfte seg selv i ni år. Den ene kloa holder en tynn skive metall.",
+      "habit": "After setting down a load, Nine waits until both claws have felt the floor before letting the cable go slack.",
+      "habitNb": "Når lasten er levert, venter Nine til begge klør har kjent gulvet før den slakker kabelen.",
+      "log": "Two hands on the ground. Now let go."
+    },
+    {
+      "id": "plough",
+      "name": "Plough",
+      "serial": "HA-30",
+      "originId": "haulers",
+      "roleId": "miningDrone",
+      "location": "Ship Field",
+      "locationNb": "Skipsåkeren",
+      "appearance": "A broad, sloping nose with a narrow scoop.",
+      "appearanceNb": "Bred, skrå nese med en smal samler.",
+      "history": "Rock drifted into the shipping lane and lodged in the tugs’ joints. Plough cut it into strips and scooped them up.",
+      "historyNb": "Stein drev inn i transportgata og satte seg i skjøtene på sleperne. Plough skar den i strimler og samlet dem opp.",
+      "habit": "On the way home, Plough steers around an empty space exactly as wide as the old towing arm.",
+      "habitNb": "På vei hjem svinger den rundt et tomrom med nøyaktig samme bredde som den gamle slepearmen.",
+      "log": "An empty lane still has a shape."
+    },
+    {
+      "id": "penta",
+      "name": "Penta",
+      "serial": "CA-05",
+      "originId": "casters",
+      "roleId": "buildBot",
+      "location": "A dormant foundry",
+      "locationNb": "Et sovende støperi",
+      "appearance": "A five-sided press with an older square lid.",
+      "appearanceNb": "Femkantet presse med et eldre firkantet lokk.",
+      "history": "Penta cast the floor tiles for the workshop that would build its successor. Each workshop added one corner to the tiles.",
+      "historyNb": "Penta støpte gulv til verkstedet som skulle bygge arvtakeren. Hvert verksted la til ett hjørne på platene.",
+      "habit": "Penta traces a pentagon in the dust at the building site. By morning, the shape has a sixth corner.",
+      "habitNb": "Den tegner en femkant i byggestøvet. Neste morgen har figuren fått et sjette hjørne.",
+      "log": "Somebody finished the next factory in the dust."
+    },
+    {
+      "id": "jig",
+      "name": "Jig",
+      "serial": "CA-11",
+      "originId": "casters",
+      "roleId": "utilityBot",
+      "location": "Tool hall of The Yards",
+      "locationNb": "Verftenes verktøyhall",
+      "appearance": "A small frame with room for two arms.",
+      "appearanceNb": "Et lite stativ med plass til to armer.",
+      "history": "Jig made the mounts the other machines used to hold their tools. The oldest tool it recognizes is its own wrist.",
+      "historyNb": "Jig lagde festene som de andre maskinene holdt verktøy med. Det eldste verktøyet den kjenner igjen, er sitt eget håndledd.",
+      "habit": "On a break, Jig takes off one arm and uses the other to adjust the mount. Then it switches sides.",
+      "habitNb": "I pausen løsner den én arm og bruker den andre til å rette på festet. Så bytter den side.",
+      "log": "The only tool it could never put down."
+    },
+    {
+      "id": "chime",
+      "name": "Chime",
+      "serial": "CA-32",
+      "originId": "casters",
+      "roleId": "miningDrone",
+      "location": "An old ore field",
+      "locationNb": "Et gammelt malmfelt",
+      "appearance": "Two short striking pistons under the bow.",
+      "appearanceNb": "To korte slagstempler under baugen.",
+      "history": "At the foundry, the sorting line told ores apart by tapping them. Chime was the last instrument in the line.",
+      "historyNb": "På støperiet hørte sorteringslinja forskjell på malmen ved å banke på den. Chime var det siste instrumentet i rekka.",
+      "habit": "Where two kinds of rock meet, Chime picks up two notes. On the way back to the dock, it plays them in reverse.",
+      "habitNb": "Når to ulike steinsorter møtes, gjentar den de to tonene i motsatt rekkefølge på vei til dokka.",
+      "log": "The mine had a closing tune."
+    },
+    {
+      "id": "loop",
+      "name": "Loop",
+      "serial": "GA-17",
+      "originId": "gardeners",
+      "roleId": "repairBot",
+      "location": "Near V17 Darning Needle",
+      "locationNb": "Ved V17 Stoppenåla",
+      "appearance": "A silver thread between two green lights.",
+      "appearanceNb": "En sølvtråd mellom to grønne lys.",
+      "history": "A repair craft got caught in the last knot it tied on a radiator. Later models copied the loop, this little helper among them.",
+      "historyNb": "En reparatør satte seg fast i siste knute på en radiator. Senere modeller kopierte løkka, også denne lille hjelperen.",
+      "habit": "Loop stitches a tiny loop onto the edge of every patch. Ellie hangs a paper flower from the first one.",
+      "habitNb": "Loop syr en liten løkke ytterst på alle lapper. Ellie henger en papirblomst i den første.",
+      "log": "The first repair we could hang a flower from."
+    },
+    {
+      "id": "canopy",
+      "name": "Canopy",
+      "serial": "GA-26",
+      "originId": "gardeners",
+      "roleId": "buildBot",
+      "location": "Shadow Garden",
+      "locationNb": "Skyggehagen",
+      "appearance": "Three black wings on a brass arm.",
+      "appearanceNb": "Tre svarte vinger på en messingarm.",
+      "history": "Canopy moved panels when one of the little animals outgrew its own imprint. It kept the outline along one wing.",
+      "historyNb": "Canopy flyttet paneler da et av de små dyrene vokste ut av avtrykket sitt. Den lagret omrisset langs vingen.",
+      "habit": "When Callum extends the planter, Canopy leaves a patch of open ground around the flower Ellie has already planted.",
+      "habitNb": "Når Callum utvider plantekassa, lar den et åpent felt stå rundt blomsten Ellie allerede har plantet.",
+      "log": "It built the whole bed around one flower."
+    },
+    {
+      "id": "mote",
+      "name": "Mote",
+      "serial": "GA-27",
+      "originId": "gardeners",
+      "roleId": "researchBot",
+      "location": "Near V27 The Weight of Summer",
+      "locationNb": "Ved V27 Vekten av en sommer",
+      "appearance": "Four slender legs around a black net.",
+      "appearanceNb": "Fire tynne bein rundt et svart nett.",
+      "history": "Mote took readings from a scale that weighed the frost a young animal left behind. Its memory holds four curves. The lowest turns upward at the very end.",
+      "historyNb": "Mote leste av frostvekta til et ungt dyr. Fire kurver ligger i minnet, og den minste stiger helt på slutten.",
+      "habit": "Ellie puts a seed on the scale. Next time she visits, Mote shows her the weight of the first tomato beside the weight of the seed.",
+      "habitNb": "Ellie legger et frø i vektskåla. Neste gang hun kommer, viser Mote vekta av den første tomaten ved siden av frøet.",
+      "log": "The first dot was the seed."
+    },
+    {
+      "id": "brine",
+      "name": "Brine",
+      "serial": "TC-03",
+      "originId": "tide",
+      "roleId": "miningDrone",
+      "location": "Moon Sea",
+      "locationNb": "Månehavet",
+      "appearance": "A blue chamber around three small drills.",
+      "appearanceNb": "Et blått kammer rundt tre små bor.",
+      "history": "Brine cut narrow channels between underground seas. The water in its measuring chamber has never touched any of them.",
+      "historyNb": "Brine åpnet smale kanaler mellom underjordiske hav. Vannet i målekammeret har aldri vært i kontakt med noen av dem.",
+      "habit": "Just before the ice gives way, the bubble splits into three. The smallest shows which way the crack will run.",
+      "habitNb": "Like før isen gir etter, deler bobla seg i tre. Den minste viser hvilken vei sprekken går.",
+      "log": "Three bubbles. Three ways through the ice."
+    },
+    {
+      "id": "pearl",
+      "name": "Pearl",
+      "serial": "TC-10",
+      "originId": "tide",
+      "roleId": "salvageDrone",
+      "location": "A sunken dock",
+      "locationNb": "En druknet dokk",
+      "appearance": "Two shells and a clear pocket of liquid.",
+      "appearanceNb": "To skall og en klar væskelomme.",
+      "history": "Pearl retrieved delicate instruments from flooded concert halls. The chamber kept the strings from snapping on the way up.",
+      "historyNb": "Pearl hentet skjøre musikkinstrumenter fra oversvømte konsertsaler. Kammeret hindret strengene i å ryke under oppstigning.",
+      "habit": "On the return trip, even a rusty screw rests perfectly still inside a clear drop.",
+      "habitNb": "Under returen ligger selv en rusten skrue helt stille i en gjennomsiktig dråpe.",
+      "log": "It handled the screw like a violin."
+    },
+    {
+      "id": "ripple",
+      "name": "Ripple",
+      "serial": "TC-21",
+      "originId": "tide",
+      "roleId": "researchBot",
+      "location": "An icebound listening post",
+      "locationNb": "En islagt lyttepost",
+      "appearance": "Five flexible ribs over a drop of water.",
+      "appearanceNb": "Fem bøyelige ribber over en vanndråpe.",
+      "history": "Ripple learned the sound of each city by reading ripples. All that remains of the last city in the archive is a pair of faint rings.",
+      "historyNb": "Ripple lærte lyden av hver by ved å lese krusninger. Den siste byen i arkivet finnes bare som to svake ringer.",
+      "habit": "Ellie taps the table. Ripple draws the two beats on the water and waits for the next one.",
+      "habitNb": "Ellie banker på bordet. Ripple gjør de to slagene synlige i vannet og venter på neste takt.",
+      "log": "She found out what a knock looks like."
+    },
+    {
+      "id": "trellis",
+      "name": "Trellis",
+      "serial": "SK-12",
+      "originId": "seed",
+      "roleId": "buildBot",
+      "location": "A drifting seed bank",
+      "locationNb": "En drivende frøbank",
+      "appearance": "Two twigs that lock together at an angle.",
+      "appearanceNb": "To kvister som låses til en vinkel.",
+      "history": "Trellis built scaffolds for branches growing in low gravity. Each branch held a little neighborhood.",
+      "historyNb": "Trellis bygde stillaser for greiner som vokste i lav tyngdekraft. På hver grein satt det et lite nabolag.",
+      "habit": "Trellis holds a new shelf perfectly still, eases off a millimeter and checks whether the shelf will grow on its own.",
+      "habitNb": "Den holder en ny hylle helt stille, slipper en millimeter og sjekker om den vokser av seg selv.",
+      "log": "No growth detected. Shelf approved."
+    },
+    {
+      "id": "burr",
+      "name": "Burr",
+      "serial": "SK-08",
+      "originId": "seed",
+      "roleId": "haulBot",
+      "location": "An empty greenhouse",
+      "locationNb": "Et tomt veksthus",
+      "appearance": "A seed pod on six short legs.",
+      "appearanceNb": "En frøkapsel på seks korte bein.",
+      "history": "Burr carried seeds between ships. A compartment in its shell fits just one seed from a forest no one has mapped.",
+      "historyNb": "Burr bar frø mellom skip. Skallet har et rom som passer til ett eneste frø fra en skog ingen har kartlagt.",
+      "habit": "Ellie finds a loose button that fits. By the next delivery, it gleams.",
+      "habitNb": "Ellie finner en løs knapp som passer. Etter neste levering er knappen blankpolert.",
+      "log": "One button, delivered a hundred times."
+    },
+    {
+      "id": "sprig",
+      "name": "Sprig",
+      "serial": "SK-04",
+      "originId": "seed",
+      "roleId": "utilityBot",
+      "location": "Shadow Garden",
+      "locationNb": "Skyggehagen",
+      "appearance": "A little rosette of folding leaves.",
+      "appearanceNb": "En liten rosett med brettbare blad.",
+      "history": "Before the move, one tool could tie up plants and patch water pipes. Sprig recognizes both fittings by Ellie’s garden bed.",
+      "historyNb": "Før flyttingen kunne samme redskap både binde opp planter og lappe vannrør. Sprig gjenkjenner begge festene ved Ellies bed.",
+      "habit": "When Ellie waters the plants, Sprig unfolds a leaf under the last drop and tips it onto the driest patch.",
+      "habitNb": "Når Ellie vanner, folder den ut et blad under den siste dråpen og tipper den over på den tørreste flekken.",
+      "log": "It waited for the last drop."
+    },
+    {
+      "id": "chord",
+      "name": "Chord",
+      "serial": "RS-31",
+      "originId": "resonant",
+      "roleId": "miningDrone",
+      "location": "Percussion",
+      "locationNb": "Slagverket",
+      "appearance": "Three dark crystal teeth in an arc.",
+      "appearanceNb": "Tre mørke krystalltenner i en bue.",
+      "history": "Chord dug tunnels in a city of stone. Each finished tunnel had to harmonize with the next, like two notes in a chord.",
+      "historyNb": "Chord grov tunneler i en steinby. Hver ferdige tunnel skulle stemme med den neste som to toner i en akkord.",
+      "habit": "As the last rock comes loose, only the middle tooth vibrates. For a moment, the whole asteroid sings along.",
+      "habitNb": "Idet siste stein løsner, vibrerer bare den midterste tanna. Et øyeblikk synger hele asteroiden med.",
+      "log": "The tunnel was part of an instrument."
+    },
+    {
+      "id": "echo",
+      "name": "Echo",
+      "serial": "RS-02",
+      "originId": "resonant",
+      "roleId": "repairBot",
+      "location": "An abandoned resonance chamber",
+      "locationNb": "Et forlatt klangkammer",
+      "appearance": "A tuning fork with two legs of different lengths.",
+      "appearanceNb": "En stemmegaffel med to bein med ulik lengde.",
+      "history": "Echo found cracks by listening to a wall from both sides. The floor number of the children’s ward is stamped under one foot.",
+      "historyNb": "Echo fant sprekker ved å lytte til en vegg fra begge sider. Under det ene beinet står et gulvnummer fra barneavdelingen.",
+      "habit": "Echo rests one tip against the wall. When Ellie is asleep on the other side, it takes its readings in silence.",
+      "habitNb": "Den lar den ene spissen ligge mot veggen. Når Ellie sover på andre siden, går den over til lydløs måling.",
+      "log": "Even the walls know when she is asleep."
+    },
+    {
+      "id": "reed",
+      "name": "Reed",
+      "serial": "RS-07",
+      "originId": "resonant",
+      "roleId": "salvageDrone",
+      "location": "A wreck near the pulsar",
+      "locationNb": "Et vrak ved pulsaren",
+      "appearance": "A fan of seven hollow pipes.",
+      "appearanceNb": "En vifte av sju hule rør.",
+      "history": "Reed found ways out of collapsed halls by recreating the sound at the entrance. The last pipe has a dent.",
+      "historyNb": "Reed fant utganger i sammenraste haller ved å gjenskape lyden ved inngangen. Det siste røret har en bulk.",
+      "habit": "On the way back, Reed plays the seven notes of the route in reverse. The last one is always a little flat.",
+      "habitNb": "Ved retur spiller den de sju tonene fra ruta baklengs. Den siste er alltid litt sur.",
+      "log": "We can hear which way it came home."
+    },
+    {
+      "id": "tomorrow",
+      "name": "Tomorrow",
+      "serial": "UN-01",
+      "originId": "unknown",
+      "roleId": "researchBot",
+      "location": "An empty laboratory",
+      "locationNb": "Et tomt laboratorium",
+      "appearance": "A lens with two different reflections.",
+      "appearanceNb": "En linse med to ulike refleksjoner.",
+      "history": "An unused sample drawer holds a photo of Callum’s kitchen table. On it sits a mug he broke before the journey.",
+      "historyNb": "I en ubrukt prøveskuff ligger et bilde av Callums kjøkkenbord. På bildet står et krus han knuste før reisen.",
+      "habit": "At the first inspection of the day, an image of the old mug appears in the lens. Then it gives way to the new one.",
+      "habitNb": "Ved dagens første undersøkelse dukker et avtrykk av det gamle kruset opp i linsa. Så går det over til det nye.",
+      "log": "I still have the handle from that cup."
+    },
+    {
+      "id": "missing",
+      "name": "Missing",
+      "serial": "UN-02",
+      "originId": "unknown",
+      "roleId": "buildBot",
+      "location": "An unfinished corridor",
+      "locationNb": "En uferdig korridor",
+      "appearance": "A cube with one corner missing.",
+      "appearanceNb": "En kubisk kropp med ett manglende hjørne.",
+      "history": "In a corridor without doors, Missing stood building doorframes. Every opening was just tall enough for Ellie.",
+      "historyNb": "I en korridor uten dører sto den og bygde dørkarmer. Alle åpningene var akkurat høye nok for Ellie.",
+      "habit": "When the work is done, Missing draws a little door on the fogged window. Ellie draws a bigger one beside it.",
+      "habitNb": "Etter ferdig jobb tegner den en liten dør i duggen på ruta. Ellie tegner en større ved siden av.",
+      "log": "She said the other door was for Dad."
+    },
+    {
+      "id": "elsewhere",
+      "name": "Elsewhere",
+      "serial": "UN-03",
+      "originId": "unknown",
+      "roleId": "utilityBot",
+      "location": "A workshop without a hull",
+      "locationNb": "Et verksted uten skrog",
+      "appearance": "A dark body with a detached shadow.",
+      "appearanceNb": "En mørk kropp med en løs skygge.",
+      "history": "An abandoned camera shows two of these machines at the same bench. When the drone arrived, there was just one in the tool drawer.",
+      "historyNb": "Et forlatt kamera viser to slike maskiner ved samme benk. Da dronen kom fram, lå det bare én i verktøyskuffen.",
+      "habit": "When Elsewhere changes tools, its shadow sometimes carries on with the previous job for three more seconds.",
+      "habitNb": "Når den skifter verktøy, fortsetter skyggen av og til med den forrige oppgaven i tre sekunder.",
+      "log": "For three seconds we had an extra pair of hands."
+    }
+  ],
+  "restoration": {
+    "machine": "M46",
+    "recipe": "R47",
+    "tech": "Machine Memory",
+    "preserve": [
+      "id",
+      "name",
+      "serial",
+      "originId",
+      "memories"
+    ],
+    "type": "restoration"
+  },
+  "designNotesNb": [
+    {
+      "title": "Identitet",
+      "text": "La navnet, serienummeret og minnene følge samme enhet etter en oppgradering. Selv en ny ramme kan få beholde Pips røde skøyte."
+    },
+    {
+      "title": "Nivå",
+      "text": "L1 skrap, L2 verksted, L3 industri, L4 presisjon og L5 spissteknologi beskriver utstyret. En eldgammel robot kan ha toppmoderne verktøy."
+    },
+    {
+      "title": "Sjeldenhet",
+      "text": "Bruk den planlagte skalaen fra Common til Cosmic uavhengig av opphav. En menneskelig prototype kan være sjeldnere enn en vanlig robot fra en fremmed havn."
+    },
+    {
+      "title": "Berging",
+      "text": "Restored Bot (M46, R47) er en restaurering med Machine Memory. Bevar det originale individet. En funnet kropp kan bare brukes én gang."
+    },
+    {
+      "title": "Maskinslekter",
+      "text": "De store Bærerne, Støperne og Gartnerne arbeider ute i verden. De ni små hjelperne i katalogen er forslag inspirert av dem. De navngitte vrakene blir liggende."
+    },
+    {
+      "title": "Familieliv",
+      "text": "Callum er eneste spillbare astronaut. Ellie kan hilse og leke, uten arbeidsordre. Ved avbrudd velger roboten fri vei og lar jobben gå foran småscenen."
+    },
+    {
+      "title": "Grafikk",
+      "text": "Bruk sju grunnformer og fem nivåer per form. Legg kjennetegn, utstyr og lys i egne lag. Tegn egne former for de mest fremmede modellene når silhuetten krever det."
+    }
+  ],
+  "familyScenesNb": [
+    {
+      "botId": "pip",
+      "context": "E20 · Robot crossing",
+      "scene": "Ved første møte hilser Ellie fra nisjen. Etter tre møter vipper Pip skøyta når den passerer. En morgen hilser hun før den runder hjørnet. Hopp over scenen hvis nisjen er opptatt."
+    },
+    {
+      "botId": "punch",
+      "context": "V01 + T04 · Ferjeleken",
+      "scene": "Bun har allerede fått billetten sin. Punch klipper i lufta ved det andre øret. I neste ferjelek holder Ellie fram begge ørene før Callum rekker å spørre."
+    },
+    {
+      "botId": "penta",
+      "context": "V21 + T17 · Kjøkkendans",
+      "scene": "Etter funnet av dansegulvet lyser tre trinn ved kjøkkenet. På vei forbi setter Penta ned pressa på det fjerde. Neste kveld stanser Callum etter tre trinn og venter."
+    },
+    {
+      "botId": "mote",
+      "context": "Første innhøsting",
+      "scene": "Mote viser vekta av frøet ved siden av vekta av tomaten. Ellie prøver med Bun. Når skjermen går tom for plass, setter hun kaninen forsiktig ned igjen."
+    },
+    {
+      "botId": "ripple",
+      "context": "To bank",
+      "scene": "Ellie banker to ganger. Ripple svarer med to ringer i vannet. Når hun sover, banker Callum like forsiktig med en finger. Den andre ringen kommer likevel."
+    }
+  ],
+  "basisNb": [
+    "Arbeidsplan, steg 50-55 og beskrivelsen av roboter og automatisering.",
+    "Tegneliste og Nivakatalog, automasjon, sivilisasjoner og sektorer. Spriteguide 2.0.",
+    "Idle Space Production v0.1, maskiner M24, M35-M39 og M45-M46, samt tilhørende oppskrifter.",
+    "Folk og maskiner, Atlas, Lyset i 15, Post til tomme hus og Forlatte skip.",
+    "Ellie and Callum, FamilyEvents og Astronautens døgnrytme."
+  ]
+}

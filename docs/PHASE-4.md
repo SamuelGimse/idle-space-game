@@ -2,7 +2,7 @@
 
 Beslutninger fra den reviderte arbeidslisten. Denne spesifikasjonen erstatter motstridende layout- og startregler i eldre dokumentasjon. Eksisterende rom, mekanikker, saves og grafikk skal migreres, ikke forkastes.
 
-Status: 42b er delvis implementert og verifisert i TypeScript-kjernen og selvstendig HTML. 42c har spillbar modulær geometri; 42d har de to første restaureringsoppdragene. Full skrogkunst, layoutmigrering, øvrige rom og 42e gjenstår. Se `STEPS-42C.md`. Originale 01–66 beholdes. Full prosjektgodkjenning er fortsatt åpen.
+Status: Kildekoden på main er 42c. Publisert 42d HTML har alle ni restaureringsoppskrifter og første matproduksjon ifølge `STEPS-42D.md`; separat publisert 42e HTML er eksperimentell og mangler nettlesergodkjenning. Gjenoppretting av nyere TypeScript/Vue-kilde, full skrogkunst, layoutmigrering og fase 4-akseptanse gjenstår. Se `../Arbeidsplan.md` for gjeldende arbeidsstatus og `RELEASES.md` for bygg. Originale 01–66 beholdes. Full prosjektgodkjenning er fortsatt åpen.
 
 ## 42b — Operasjonsgrensesnitt
 

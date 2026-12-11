@@ -1,18 +1,28 @@
-# Aktiv arbeidsplan — fase 4 (42c / 42d)
+# Aktiv arbeidsplan — fase 4 (42d / 42e)
 
-**Nyeste spillbare delversjon: 42c, med første del av 42d.** Grunnsystemene fra 01–42 er prototyper med tidligere teststatus. Ny modulær geometri og de to første restaureringsoppdragene er verifisert i kjernemodell og selvstendig HTML. Full prosjektverifikasjon er fortsatt blokkert. De nyeste kravene i `docs/PHASE-4.md` har forrang foran eldre layout, oppstartsregler og utvinningsmekanikk i historikken nedenfor.
+Oppdatert 11. desember 2026 etter gjennomgang av GitHub og tilgjengelige prosjektdokumenter. Denne filen er eneste autoritative arbeidsliste. Plan-chatten vedlikeholder den; tidligere milepæler nedenfor er referanse, ikke oppdatert teststatus.
+
+**Viktig:** `main` har 42c TypeScript/Vue-kildekode. GitHub Pages har stabil 42d HTML og separat 42e-måltidseksperiment. Ingen av de nyere HTML-byggene er bevis på integrert TypeScript/Vue-kildekode. Den opprinnelige 42d-kildepakken og fullstendige grafikkmastere er ikke sikret ennå. Se [gjenopprettingsstatus](docs/RECOVERY-STATUS.md).
 
 | Oppgave | Status | Neste krav |
 | --- | --- | --- |
-| 42b — UI | Delvis implementert, kjerne + HTML bestått | Full UI-godkjenning, videre oppgaver og målere når modellene finnes. |
-| 42c — Nytt modulært skip | Spillbar geometri, delvis ferdig | 12 romplasser, hovedgang, seks hatcher, faste endeseksjoner og ett solcellepanel. Geometri og ruter testet. Full skrogkunst, korridorkatalog, sammenkobling og migrering til ny layout gjenstår. |
-| 42d — Restaurering | Påbegynt, første kjede testet | Tre operative rom, ni mørke. Cargo Hold kan restaureres uten materialer; gjenvinning gir 5 scrap én gang, Smelter krever 3. Syv øvrige rom og full startøkonomi gjenstår. |
-| 42e — Familie og mat | Planlagt | Kjøleskap, fysisk matlevering, automatiske måltider, bonuser og aktivitetssprites. |
-| 43–43c | Planlagt | Vrak og historie, kanon/magnet/Collection Room, EVA, planetsonde med gulvluke. |
-| 44–49 | Planlagt | Romflytting, modulære tunneler, byggeplasser, maskinoppgraderinger, rør, strøm/batterier og fremdrift. |
+| 42b — UI | Kjerne/HTML tidligere testet | Full Vue-godkjenning. |
+| 42c — Modulært skip | Kildekode på main | 12 romplasser, hovedgang, seks hatcher, faste endeseksjoner, ett solcellepanel. Full skrogkunst, korridorkatalog, sammenkobling og lagringsmigrering gjenstår. |
+| 42d — Restaurering og matproduksjon | Stabil publisert HTML; 91 tidligere kjernetester dokumentert | Gjenopprett og integrer 42d-kilden. Alle ni låste rom har restaureringsoppskrifter i 42d-rapporten. Cargo Hold gir 5 scrap; Smelter/Collection Room bruker scrap. Workshop låser opp Construction PC; Pip monteres ved dock. Kultivator og fysisk tomatlevering til kjøleskap er dokumentert. Full reparasjonsgrafikk, lyssetting, modellprioritering og Vue-verifisering gjenstår. |
+| 42e — Familie og mat | Separat eksperimentell HTML; 13 tidligere mock-/patchtester, nettlesergodkjenning gjenstår | Port til typed source etter 42d-gjenoppretting. Verifiser ekte ruter, avbrudd, måltider, bonuser og save/load. Integrer godkjente sprites, sitting/spising og familieaktiviteter. |
+| 43–43c | Planlagt | Vrak og historie, fysisk kanon/magnet/Collection Room, EVA med tether, planetsonde med gulvluke. |
+| 44–49 | Planlagt | Flyttbare rom, modulære tunneler, byggeplasser, maskinoppgraderinger, rør, strøm/batterier og fremdrift. |
 | 50–66 | Planlagt | Roboter, forskning, progresjon, stabilitet, optimalisering og utgivelse. |
 
-Full revidert fase 4-spesifikasjon: `docs/PHASE-4.md`. 42b-testresultater og begrensninger: `docs/STEPS-42B.md`. Work PC administrerer oppgaver; eksisterende rom og maskiner oppretter egne oppgaver. Construction PC håndterer nybygg og installasjoner, ikke restaurering. Ny modulær layout er standard. Legacy-utgaven beholder gammel layout og separat lagringsplass; automatisk konvertering gjenstår. Se `docs/STEPS-42C.md`. Neste oppgaver er de øvrige restaureringssystemene, Construction PC-opplåsing og 42e.
+## Prioritert neste arbeid
+
+1. Sikre manglende 42d-kildearkiv og unike grafikk-/lydmastere. Ikke slette chatter med eneste kopi før verifisert commit. Se `docs/RECOVERY-STATUS.md`.
+2. Integrere 42d-kilden uten å overskrive stabil HTML; sammenligne med den publiserte 42d.
+3. Integrere 42e-måltider i typed source og Vue-adapter, med separate tester. Behold eksperimentelle saves separat.
+4. Fullføre akseptansekriteriene i `docs/PHASE-4.md` og `experiments/42e-meals/README.md`. Kjør Node 24, `npm ci`, `npm run verify`, relevante smoke-/browser-tester, IndexedDB og tofanelås. Rapporter faktiske resultater.
+5. Integrere godkjente karakterark og modulært skrog. Fullfør utestående fase 4 før fase 43.
+
+Se [42d-rapport](docs/STEPS-42D.md), [publiserte bygg](docs/RELEASES.md), [oppstart for nye chatter](LLM-ENTRY.md). Full revidert fase 4-spesifikasjon: `docs/PHASE-4.md`. Work PC administrerer oppgaver; rom og maskiner oppretter egne oppgaver. Construction PC håndterer nybygg og installasjoner, ikke restaurering. Legacy-layout og saves holdes adskilt; automatisk migrering gjenstår.
 
 ---
 
