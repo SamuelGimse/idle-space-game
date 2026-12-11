@@ -6,12 +6,14 @@ import type {
   Ship,
 } from '../sim/ship.ts';
 
-// The supplied v0.2 files already have the near-silence mix baked in.
-const urls = import.meta.glob<string>('../assets/audio/{amb_cabin_24s,amb_cockpit_24s,amb_engine_room_24s,furnace_work_loop_8s,robot_roll_loop_4s,door_slide_open,door_slide_close,furnace_ignite,coffee_brew,step_metal_a,step_metal_b,step_metal_c,step_metal_d}.ogg', {
-  eager: true,
-  query: '?inline',
-  import: 'default',
-});
+const urls = import.meta.glob<string>(
+  '../assets/audio/{amb_cabin_24s,amb_cockpit_24s,amb_engine_room_24s,furnace_work_loop_8s,robot_roll_loop_4s,door_slide_open,door_slide_close,furnace_ignite,coffee_brew,step_metal_a,step_metal_b,step_metal_c,step_metal_d}.ogg',
+  {
+    eager: true,
+    query: '?inline',
+    import: 'default',
+  },
+);
 
 export type AudioState = {
   readonly interior: boolean;
@@ -29,13 +31,30 @@ type Loop = { id: string; audio: HTMLAudioElement; volume: number };
 const stepIds = ['step_metal_a', 'step_metal_b', 'step_metal_c', 'step_metal_d'] as const;
 const tilePixels = 16;
 
+// Manifest v0.2: radii in world tiles, cooldowns in real presentation seconds.
+// The files already contain the near-silence mix. Do not add gain or new triggers.
+const radius = {
+  furnace: 5,
+  pip: 3,
+  door: 4,
+  coffee: 3,
+  step: 2,
+} as const;
+const cooldown = {
+  furnace: 15,
+  door: 4,
+  coffee: 20,
+  step: 0.35,
+} as const;
+
 function center(point: FloorTile, width = 1, height = 1): FloorTile {
   const start = position(point);
   return { x: start.x + width * 8, y: start.y + height * 8 };
 }
 
-function volumeAt(listener: FloorTile, source: FloorTile, radius: number): number {
-  return Math.max(0, 1 - Math.hypot(listener.x - source.x, listener.y - source.y) / radius) ** 2;
+function volumeAt(listener: FloorTile, source: FloorTile, tiles: number): number {
+  const distance = Math.hypot(listener.x - source.x, listener.y - source.y);
+  return Math.max(0, 1 - distance / (tiles * tilePixels)) ** 2;
 }
 
 function clip(id: string, loop = false): HTMLAudioElement {
@@ -51,10 +70,11 @@ function clip(id: string, loop = false): HTMLAudioElement {
 export class ShipAudio {
   private readonly ship: Ship;
   private readonly loops = new Map<LoopName, Loop>();
-  private readonly voices = new Set<HTMLAudioElement>();
+  private readonly voices = new Map<HTMLAudioElement, () => void>();
+  private readonly cooldowns = new Map<string, number>();
   private active = false;
   private baseline: AudioState | null = null;
-  private doorStates: boolean[] = [];
+  private doorStates = new Map<string, boolean>();
   private stepDistance = 0;
   private stepIndex = 0;
   private previousTime = 0;
@@ -78,26 +98,42 @@ export class ShipAudio {
   reset(): void {
     for (const loop of this.loops.values()) loop.audio.pause();
     this.loops.clear();
-    for (const voice of this.voices) voice.pause();
-    this.voices.clear();
+    for (const [voice, release] of this.voices) {
+      voice.pause();
+      release();
+    }
     this.baseline = null;
     this.stepDistance = 0;
-    this.previousTime = 0;
-    this.doorStates = this.ship.doors.map((door) => door.open);
+    this.doorStates.clear();
+    // Retain the real-time cooldown across mute, hidden tab, zoom and load.
+    // The first visible frame establishes a new baseline, not a cue.
   }
 
   dispose(): void {
     this.reset();
     this.active = false;
+    this.cooldowns.clear();
     document.removeEventListener('visibilitychange', this.onVisibility);
   }
 
-  private playOnce(id: string, volume: number): void {
+  private playOnce(
+    id: string,
+    volume: number,
+    source: string,
+    interval: number,
+    seconds: number,
+  ): void {
     if (volume < 0.025 || this.voices.size >= 2) return;
+    if (seconds < (this.cooldowns.get(source) ?? -Infinity)) return;
     const audio = clip(id);
     audio.volume = Math.min(1, volume);
-    this.voices.add(audio);
-    const release = () => this.voices.delete(audio);
+    const release = () => {
+      audio.removeEventListener('ended', release);
+      audio.removeEventListener('error', release);
+      this.voices.delete(audio);
+    };
+    this.voices.set(audio, release);
+    this.cooldowns.set(source, seconds + interval);
     audio.addEventListener('ended', release, { once: true });
     audio.addEventListener('error', release, { once: true });
     void audio.play().catch(release);
@@ -129,46 +165,96 @@ export class ShipAudio {
   }
 
   update(state: AudioState, seconds: number): void {
+    if (!Number.isFinite(seconds)) return;
+    if (seconds < this.previousTime) {
+      this.reset();
+      this.cooldowns.clear();
+    }
+    const delta = this.baseline ? Math.min(0.25, Math.max(0, seconds - this.previousTime)) : 0;
+    this.previousTime = seconds;
+    for (const [source, until] of this.cooldowns) {
+      if (until <= seconds) this.cooldowns.delete(source);
+    }
     if (!this.active || document.hidden || !state.interior) {
       if (this.loops.size || this.voices.size || this.baseline) this.reset();
       return;
     }
     const previous = this.baseline;
-    const delta = previous ? Math.min(0.25, Math.max(0, seconds - this.previousTime)) : 0;
-    this.baseline = { ...state };
-    this.previousTime = seconds;
+    this.baseline = { ...state, callum: { ...state.callum } };
     const room = this.ship.rooms.find((entry) => {
       const start = position(entry);
-      return state.listener.x >= start.x && state.listener.x < start.x + entry.width * tilePixels &&
-        state.listener.y >= start.y && state.listener.y < start.y + entry.height * tilePixels;
+      return (
+        state.listener.x >= start.x &&
+        state.listener.x < start.x + entry.width * tilePixels &&
+        state.listener.y >= start.y &&
+        state.listener.y < start.y + entry.height * tilePixels
+      );
     });
-    const roomTone = room?.id === 'cabin' || room?.id === 'kitchen' ? 'amb_cabin_24s' :
-      room?.id === 'cockpit' ? 'amb_cockpit_24s' : room?.id === 'engine' ? 'amb_engine_room_24s' : null;
+    const roomTone =
+      room?.id === 'cabin' || room?.id === 'kitchen'
+        ? 'amb_cabin_24s'
+        : room?.id === 'cockpit'
+          ? 'amb_cockpit_24s'
+          : room?.id === 'engine'
+            ? 'amb_engine_room_24s'
+            : null;
     this.setLoop('room', roomTone, 1, delta);
     const furnace = this.ship.fixtures.find((entry) => entry.id === 'furnace');
-    const heatVolume = furnace ? volumeAt(state.listener, center(furnace, furnace.width, furnace.height), 144) : 0;
+    const heatVolume = furnace
+      ? volumeAt(state.listener, center(furnace, furnace.width, furnace.height), radius.furnace)
+      : 0;
     this.setLoop('machine', state.furnaceWorking ? 'furnace_work_loop_8s' : null, heatVolume, delta);
-    const robotVolume = state.pip ? volumeAt(state.listener, center(state.pip), 112) : 0;
+    const robotVolume = state.pip ? volumeAt(state.listener, center(state.pip), radius.pip) : 0;
     this.setLoop('robot', state.pipMoving ? 'robot_roll_loop_4s' : null, robotVolume, delta);
-    const doors = this.ship.doors.map((door) => door.open);
     if (previous) {
-      for (const [index, door] of this.ship.doors.entries()) {
+      for (const door of this.ship.doors) {
         const location = door.tiles[0];
-        if (location && doors[index] !== this.doorStates[index]) {
-          this.playOnce(door.open ? 'door_slide_open' : 'door_slide_close', volumeAt(state.listener, center(location), 128));
+        const wasOpen = this.doorStates.get(door.id);
+        if (location && wasOpen !== undefined && door.open !== wasOpen) {
+          this.playOnce(
+            door.open ? 'door_slide_open' : 'door_slide_close',
+            volumeAt(state.listener, center(location), radius.door),
+            'door:' + door.id,
+            cooldown.door,
+            seconds,
+          );
         }
       }
-      if (!previous.furnaceWorking && state.furnaceWorking) this.playOnce('furnace_ignite', heatVolume);
-      if (!previous.coffee && state.coffee) this.playOnce('coffee_brew', volumeAt(state.listener, center(state.callum), 112));
-      const distance = Math.hypot(state.callum.x - previous.callum.x, state.callum.y - previous.callum.y);
+      if (!previous.furnaceWorking && state.furnaceWorking) {
+        this.playOnce('furnace_ignite', heatVolume, 'furnace', cooldown.furnace, seconds);
+      }
+      if (!previous.coffee && state.coffee) {
+        const coffee = this.ship.fixtures.find((entry) => entry.id === 'coffee');
+        if (coffee) {
+          this.playOnce(
+            'coffee_brew',
+            volumeAt(state.listener, center(coffee, coffee.width, coffee.height), radius.coffee),
+            'coffee',
+            cooldown.coffee,
+            seconds,
+          );
+        }
+      }
+      const distance = Math.hypot(
+        state.callum.x - previous.callum.x,
+        state.callum.y - previous.callum.y,
+      );
       if (distance < 1) this.stepDistance += distance;
       else this.stepDistance = 0;
       if (this.stepDistance >= 0.75) {
         this.stepDistance %= 0.75;
         const id = stepIds[this.stepIndex++ % stepIds.length];
-        if (id) this.playOnce(id, volumeAt(state.listener, center(state.callum), 112));
+        if (id) {
+          this.playOnce(
+            id,
+            volumeAt(state.listener, center(state.callum), radius.step),
+            'callum-step',
+            cooldown.step,
+            seconds,
+          );
+        }
       }
     }
-    this.doorStates = doors;
+    this.doorStates = new Map(this.ship.doors.map((door) => [door.id, door.open]));
   }
 }
