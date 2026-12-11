@@ -591,6 +591,7 @@ async function start(): Promise<void> {
       row.append(meter(order.label, order.progress, 1, `${Math.floor(order.progress * 100)}%`));
       row.append(block('small', order.status + ' · Callum'));
       const cancel = button('Cancel restoration', () => { if (!session.cancelRestoration(order.id)) inform('Materials already collected'); renderPanel(); });
+      cancel.disabled = !order.canCancel;
       row.append(cancel);
       container.append(row);
     }
@@ -805,7 +806,22 @@ async function start(): Promise<void> {
     }
     if (panel === 'robot') {
       if (session.botAvailable) robotControls(content);
-      else content.append(block('small', 'No robot installed · restore the Robot Bay and build a robot.'));
+      else {
+        const pip = session.roomReadout('pip');
+        content.append(
+          block('small', pip.requirements),
+          meter('Pip commissioning', pip.progress, 1, `${Math.floor(pip.progress * 100)}%`),
+        );
+        if (pip.prerequisites.length) {
+          content.append(block('small', 'Restore first: ' + pip.prerequisites.join(', ')));
+        }
+        const commission = button(pip.queued ? 'Commissioning queued' : 'Commission Pip', () => {
+          if (!session.requestRestoration('pip')) inform('Missing materials, prerequisites or queue full');
+          renderPanel();
+        });
+        commission.disabled = !pip.canOrder || !session.canOrder;
+        content.append(commission);
+      }
     }
     if (panel === 'production' || panel === 'inventory') productionControls(content, panel);
     if (panel === 'tasks') {
@@ -821,11 +837,30 @@ async function start(): Promise<void> {
         content.append(block('small', session.powerSummary));
         content.append(button('Open solar array', () => show('solar')));
       }
-      if (station.id === 'foodFridge' || station.id === 'foodCultivator') {
-        content.append(block('small', 'Prototype furniture · food storage and production are not active yet.'));
+      const food = session.foodReadout;
+      if (food.active && station.id === 'foodFridge') {
+        content.append(
+          meter('Refrigerator', food.tomatoes, food.fridgeCapacity, `${food.tomatoes}/${food.fridgeCapacity} tomato portions`),
+        );
+        if (food.carrying) content.append(block('small', 'A tomato is reserved for delivery.'));
+      } else if (food.active && station.id === 'foodCultivator') {
+        content.append(
+          meter('Culture tray', food.cultured, food.cultureCapacity, `${food.cultured}/${food.cultureCapacity} portions`),
+          meter('Cultivation', food.progress, 1, food.state),
+          block('small', food.demand + ' W demand'),
+          button(food.enabled ? 'Turn off' : 'Turn on', () => {
+            session.food.toggle();
+            renderPanel();
+          }),
+        );
+      } else if (station.id === 'foodFridge' || station.id === 'foodCultivator') {
+        content.append(block('small', 'Legacy furniture · food production is not active in this layout.'));
       }
       if (station.id === 'garden') {
-        content.append(block('div', (director.plantsReady ? 'Ready to harvest' : 'Growing') + ` · Herbs: ${director.herbCount}`));
+        const status = !director.plantsReady ? 'Growing' : !session.food.canHarvest
+          ? 'Waiting for refrigerator space or delivery' : 'Ready to harvest';
+        content.append(block('div', status + (food.active
+          ? ` · Tomatoes delivered: ${food.tomatoes}` : ` · Herbs: ${director.herbCount}`)));
         content.append(button('Auto Harvest ' + (director.harvestAutomatically ? 'ON' : 'OFF'), () => {
           director.toggleAutoHarvest();
           renderPanel();
@@ -896,6 +931,7 @@ async function start(): Promise<void> {
       pcLevel: director.level,
       plantsReady: director.plantsReady,
       carriedMaterial: session.callumCargo,
+      ...(session.food.active ? { carriedFood: session.food.carryingHarvest } : {}),
       ...(session.botAvailable ? { botFeet: session.bot.travel.feet } : {}),
       botDirection: session.bot.travel.direction,
       botCargo: session.botCargo,
@@ -926,7 +962,7 @@ async function start(): Promise<void> {
     const key = session.queueRevision;
     if (key !== lastQueue) {
       lastQueue = key;
-      if (['computer', 'construction', 'robot', 'cockpit', 'radar', 'target', 'solar', 'collector', 'room'].includes(panel) || (panel === 'station' && ['garden', 'reactor'].includes(selected?.id ?? ''))) renderPanel();
+      if (['computer', 'construction', 'robot', 'cockpit', 'radar', 'target', 'solar', 'collector', 'room'].includes(panel) || (panel === 'station' && ['garden', 'reactor', 'foodFridge', 'foodCultivator'].includes(selected?.id ?? ''))) renderPanel();
     }
   }
 

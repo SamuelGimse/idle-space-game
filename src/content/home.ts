@@ -170,7 +170,9 @@ export const modularStations: readonly Station[] = [
   ...stationOrder.map((id) => {
     const station = modularEquipment.stations.find((entry) => entry.id === id);
     if (!station) throw new Error('Missing modular station ' + id);
-    return station;
+    return id === 'garden'
+      ? { ...station, name: 'Tomato garden', action: 'Harvest tomato', result: 'Harvesting a tomato' }
+      : station;
   }),
   ...installedEquipment.map((entry) => entry.station),
   { id: 'childPilotSeat', name: 'Ellie’s observation seat', action: 'Check observation seat', result: 'Looking into space', tiles: [{ x: 66, y: 13 }], facing: 'east' },

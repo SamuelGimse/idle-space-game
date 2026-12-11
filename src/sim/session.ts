@@ -31,6 +31,10 @@ import {
   type OrderPriority,
 } from './crewDirector.ts';
 import {
+  cultureWatts,
+  DomesticFood,
+} from './domesticFood.ts';
+import {
   EllieRoutine,
 } from './ellieRoutine.ts';
 import {
@@ -134,6 +138,7 @@ export class CrewSession {
   readonly bot: TransportBot;
   readonly systems: ShipSystems;
   readonly restoration: RoomRestoration;
+  readonly food: DomesticFood;
   readonly exploration: Exploration;
   private nextProductionId = 1;
   private policy: TransportMode = 'callum';
@@ -142,6 +147,7 @@ export class CrewSession {
   constructor(world: Home, travel = new Journey(world), starterOre = 1) {
     this.inventory = new Inventory({ ironOre: world.layoutId === 'home-v4' && world.lockedRooms?.size ? 0 : starterOre, ironBar: 0 });
     this.restoration = new RoomRestoration(world, this.inventory);
+    this.food = new DomesticFood(world);
     this.production = new ProductionOrders(undefined, this.inventory);
     this.construction = new BuildQueue(this.inventory, world);
     this.world = world;
@@ -157,13 +163,26 @@ export class CrewSession {
       this.ellie,
       () => this.production.manualPendingCount + this.construction.rows.length + this.restoration.rows.length,
       this.production,
-      () => !this.bot.enabled && !this.construction.carried && !this.restoration.cargo,
+      () =>
+        !this.bot.enabled &&
+        !this.construction.carried &&
+        !this.restoration.cargo &&
+        !this.food.carryingHarvest,
       () => this.externalDestination(),
       (dt) => this.workExternal(dt),
       () => this.systems.furnacePowered,
-      () => this.systems.manualRequested || this.construction.active || this.systems.furnaceDamaged || this.restoration.active,
+      () =>
+        this.systems.manualRequested ||
+        this.construction.active ||
+        this.systems.furnaceDamaged ||
+        this.restoration.active ||
+        this.food.carryingHarvest,
+      () => this.food.canHarvest && (!this.food.active || !this.callumCargo),
+      () => this.food.harvest(),
     );
-    this.actors.add(travel, () => this.callumCargo ? 3 : this.director.transport ? 2 : 1);
+    this.actors.add(travel, () =>
+      this.callumCargo || this.food.carryingHarvest ? 3 : this.director.transport ? 2 : 1,
+    );
     this.actors.add(this.ellie.travel, () => 1);
     this.actors.add(this.bot.travel, () => this.botCargo ? 3 : this.bot.currentTask ? 2 : 0, 'bot');
   }
@@ -175,7 +194,9 @@ export class CrewSession {
       exploration: this.exploration.snapshot(),
       machinePriority: this.machinePriority,
       layout: (this.world.layoutId ?? 'home-v3') as HomeLayout,
-      ...(this.world.layoutId === 'home-v4' ? { restoration: this.restoration.snapshot() } : {}),
+      ...(this.world.layoutId === 'home-v4'
+        ? { restoration: this.restoration.snapshot(), food: this.food.snapshot() }
+        : {}),
       doors: this.world.doors.map((door) => ({ id: door.id, open: door.open })),
       production: this.production.snapshot(),
       construction: this.construction.snapshot(),
@@ -226,6 +247,9 @@ export class CrewSession {
     this.actors.resetYields();
     this.production.restore(saved.production);
     if (saved.restoration) this.restoration.restore(saved.restoration);
+    if (this.food.active) {
+      this.food.restore(saved.food ?? new DomesticFood(this.world).snapshot());
+    }
     if (!this.exploration.coffinFound && (this.ironOre.total || this.ironBars.total || saved.production.orders.length || saved.construction.orders.length)) throw new Error('Storage not recovered');
     this.construction.restore(saved.construction);
     this.nextProductionId = saved.nextProductionId;
@@ -247,7 +271,9 @@ export class CrewSession {
     this.ellie.restore(saved.ellie);
     this.director.restore(saved.director);
     if ((this.bot.enabled && this.director.transport) ||
-      (this.construction.carried && this.carriedMaterial && !this.bot.enabled) || this.usedCapacity > this.director.capacity) {
+      (this.construction.carried && this.carriedMaterial && !this.bot.enabled) ||
+      (this.food.carryingHarvest && this.callumCargo) ||
+      this.usedCapacity > this.director.capacity) {
       throw new Error('Invalid saved task ownership or queue capacity');
     }
     this.actors.validateReservations();
@@ -279,6 +305,16 @@ export class CrewSession {
       placed: !!order.placement,
       locked: !!order.stage,
     }));
+  }
+
+  get foodPowered(): boolean {
+    const industrial = (this.production.furnaceWorking ? 60 : 0) +
+      (this.exploration.mining ? 40 : 0);
+    return this.systems.generation - industrial >= cultureWatts;
+  }
+
+  get foodReadout() {
+    return this.food.readout(this.foodPowered);
   }
 
   get powerSummary(): string {
@@ -328,7 +364,8 @@ export class CrewSession {
   }
 
   get solarReadout() {
-    const demand = this.furnaceReadout.demand + (this.exploration.mining ? 40 : 0);
+    const demand =
+      this.furnaceReadout.demand + (this.exploration.mining ? 40 : 0) + this.foodReadout.demand;
     return { generation: this.systems.generation, capacity: 100, demand };
   }
 
@@ -345,7 +382,8 @@ export class CrewSession {
       inRange: this.systems.withinRange(id),
       stopped: this.systems.stopped,
       canSalvage: this.cargoRestored && this.systems.stopped && this.exploration.canSalvage(this.systems.position, id),
-      canMine: this.cargoRestored && this.systems.stopped && this.exploration.canMine(this.systems.position, id),
+      canMine: this.canMineTarget(id),
+      miningRequirement: target.kind === 'wreck' ? null : this.miningRequirement(id),
     };
   }
 
@@ -387,9 +425,26 @@ export class CrewSession {
     return !this.exploration.coffinFound && this.canSalvageWreck;
   }
 
+  private miningRequirement(id: SpaceTargetId): string | null {
+    if (!this.cargoRestored) return 'Restore the Cargo Hold first';
+    if (!this.exploration.coffinFound) return 'Recover the Storage Coffin first';
+    if (this.world.lockedRooms?.has('collection')) return 'Restore the Collection Room first';
+    if (this.systems.target(id)?.kind === 'planet' && this.world.lockedRooms?.has('probeBay')) {
+      return 'Restore the Mining Probe Bay first';
+    }
+    return null;
+  }
+
+  canMineTarget(id: SpaceTargetId): boolean {
+    return (
+      !this.miningRequirement(id) &&
+      this.systems.stopped &&
+      this.exploration.canMine(this.systems.position, id)
+    );
+  }
+
   get canMine(): boolean {
-    return this.cargoRestored && this.exploration.coffinFound && this.exploration.asteroidOre > 0 && !this.exploration.mining &&
-      this.systems.stopped && this.systems.withinRange('asteroid');
+    return this.canMineTarget('asteroid');
   }
 
   get navigationSummary(): string {
@@ -410,7 +465,7 @@ export class CrewSession {
       remaining: this.systems.universe.remaining(target.id),
       inRange: this.systems.withinRange(target.id),
       canSalvage: this.cargoRestored && this.systems.stopped && this.exploration.canSalvage(position, target.id),
-      canMine: this.cargoRestored && this.systems.stopped && this.exploration.canMine(position, target.id),
+      canMine: this.canMineTarget(target.id),
     }));
   }
 
@@ -430,7 +485,7 @@ export class CrewSession {
   }
 
   mineTarget(id: SpaceTargetId): boolean {
-    if (!this.systems.stopped || !this.exploration.canMine(this.systems.position, id)) return false;
+    if (!this.canMineTarget(id)) return false;
     this.releaseManualControl();
     return this.exploration.startMining(this.systems.position, id);
   }
@@ -520,6 +575,7 @@ export class CrewSession {
 
   private externalDestination() {
     if (this.carriedMaterial && !this.bot.enabled) return null;
+    if (this.food.carryingHarvest) return this.food.destination(this.travel);
     const restore = this.restoration.destination(this.travel);
     if (restore && !this.construction.carried && (!this.construction.active || this.restoration.cargo)) {
       return restore;
@@ -540,6 +596,10 @@ export class CrewSession {
 
   private workExternal(dt: number): void {
     if (this.carriedMaterial && !this.bot.enabled) return;
+    if (this.travel.active?.id === 'food-delivery') {
+      this.food.deliver(this.travel);
+      return;
+    }
     if (this.travel.active?.id.startsWith('restore:')) {
       const wasAvailable = this.botAvailable;
       if (this.restoration.work(this.travel, dt)) {
@@ -676,6 +736,9 @@ export class CrewSession {
     if (this.manualFlightReady) return 'At pilot seat · WASD to fly';
     if (this.travel.active?.id === 'repair-furnace') return this.travel.state === 'arrived' ? `Repairing furnace · ${Math.floor(this.systems.repairProgress * 100)}%` : 'Walking · furnace repair';
     if (this.travel.active?.id.startsWith('restore:')) return 'Restoration · ' + this.travel.state;
+    if (this.travel.active?.id === 'food-delivery') {
+      return 'Delivering garden food to the refrigerator';
+    }
     if (this.travel.active?.id.startsWith('inspect:')) return 'Inspecting new room';
     if (this.travel.active?.id.startsWith('build-')) return this.construction.carried ? 'Delivering construction metal' : 'Construction · ' + this.travel.state;
     if (this.travel.state === 'blocked') return 'Path blocked';
@@ -812,6 +875,12 @@ export class CrewSession {
       this.restoration.rows.map((row) => ({ ...row, progress: Math.floor(row.progress * 100) })),
       this.scrap,
       this.botAvailable,
+      this.foodReadout.tomatoes,
+      this.foodReadout.cultured,
+      this.foodReadout.carrying,
+      this.foodReadout.enabled,
+      this.foodReadout.state,
+      Math.floor(this.foodReadout.progress * 100),
       this.systems.solarEnabled,
       this.systems.manualRequested,
       this.systems.autoTarget,
@@ -877,6 +946,7 @@ export class CrewSession {
     this.director.tick(dt);
     if (this.botAvailable) this.bot.tick(dt);
     this.systems.tick(dt, this.manualFlightReady);
+    this.food.tick(dt, this.foodPowered);
     this.exploration.tick(dt, this.systems.position, this.systems.generation >= 40 && this.systems.stopped && !this.systems.manualRequested, () => this.production.receiveOre(1));
     this.construction.allocate();
     for (const id of this.assignments.keys()) {

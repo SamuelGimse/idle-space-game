@@ -49,6 +49,10 @@ const {
   cargoRestored,
   scrap,
   restorationRows,
+  food,
+  pipRestoration,
+  toggleCultivator,
+  commissionPip,
   restoreRoom,
   selectedPort,
   orderRestoration,
@@ -345,10 +349,43 @@ function changeTransportPolicy(event: Event): void {
           <span
             v-if="isGarden"
             class="garden-info"
-          >{{ gardenStatus }} · Herbs: {{ director.herbCount }}</span>
+          >{{ gardenStatus }} · {{ food.active ? 'Tomatoes delivered: ' + food.tomatoes : 'Herbs: ' + director.herbCount }}</span>
+          <template
+            v-if="food.active && selection?.id === 'foodFridge'"
+          >
+            <ReadoutGauge
+              label="Refrigerator"
+              :value="food.tomatoes"
+              :maximum="food.fridgeCapacity"
+              :description="`${food.tomatoes}/${food.fridgeCapacity} tomato portions`"
+            />
+            <small v-if="food.carrying">A harvested tomato is reserved for delivery.</small>
+          </template>
+          <template
+            v-else-if="food.active && selection?.id === 'foodCultivator'"
+          >
+            <ReadoutGauge
+              label="Culture tray"
+              :value="food.cultured"
+              :maximum="food.cultureCapacity"
+              :description="`${food.cultured}/${food.cultureCapacity} portions`"
+            />
+            <ReadoutGauge
+              label="Cultivation"
+              :value="food.progress"
+              :maximum="1"
+              :description="food.state"
+            />
+            <small>{{ food.demand }} W demand</small>
+            <button
+              type="button"
+              :aria-pressed="food.enabled"
+              @click="toggleCultivator"
+            >{{ food.enabled ? 'Turn off' : 'Turn on' }}</button>
+          </template>
           <small
-            v-if="selection?.id === 'foodFridge' || selection?.id === 'foodCultivator'"
-          >Prototype furniture · food storage and production are not active yet.</small>
+            v-else-if="selection?.id === 'foodFridge' || selection?.id === 'foodCultivator'"
+          >Legacy furniture · food production is not active in this layout.</small>
           <template
             v-if="selection?.id === 'reactor'"
           >
@@ -554,7 +591,21 @@ function changeTransportPolicy(event: Event): void {
           <template
             v-else-if="panel === 'robot' && !botAvailable"
           >
-            <small>No robot installed · restore the Robot Bay and build a robot.</small>
+            <small>{{ pipRestoration.requirements }} · {{ pipRestoration.seconds }} s active work</small>
+            <small
+              v-if="pipRestoration.prerequisites.length"
+            >Restore first: {{ pipRestoration.prerequisites.join(', ') }}</small>
+            <ReadoutGauge
+              label="Pip commissioning"
+              :value="pipRestoration.progress"
+              :maximum="1"
+              :description="`${Math.floor(pipRestoration.progress * 100)}%`"
+            />
+            <button
+              type="button"
+              :disabled="!pipRestoration.canOrder || !canOrder"
+              @click="commissionPip"
+            >{{ pipRestoration.queued ? 'Commissioning queued' : 'Commission Pip' }}</button>
           </template>
           <template
             v-else-if="panel === 'robot'"
