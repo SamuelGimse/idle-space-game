@@ -1,0 +1,5029 @@
+{
+  "version": "family-native-draft-01",
+  "status": "draft-visual-review-required",
+  "integrationAllowed": false,
+  "originalSource": {
+    "approvedWalk": {
+      "path": "../walk-approved.png",
+      "gitBlobSha": "e7433bc70fb7231ca6660d117e9814201755af09",
+      "manifest": "../sprites.json",
+      "manifestGitBlobSha": "5cc04f9e5723111792653fe410ff5c98648c0f5a"
+    },
+    "actionDrafts": {
+      "path": "../action-drafts.png",
+      "gitBlobSha": "6bccc35507d44a8b3628db9d71036eedaacaba9b",
+      "manifest": "../actions.json",
+      "manifestGitBlobSha": "4baf017e5a4c9f361f8711119ec0f5549a687fa1"
+    }
+  },
+  "actorPolicy": {
+    "callum": {
+      "playable": true,
+      "industrialOrders": true,
+      "nominalHeightPx": 32
+    },
+    "ellie": {
+      "playable": false,
+      "industrialOrders": false,
+      "nominalHeightPx": 13,
+      "ageYears": 3
+    }
+  },
+  "frameSize": [24, 32],
+  "pixelSampling": "nearest-neighbor",
+  "alpha": "binary",
+  "gutterPx": 1,
+  "footAnchor": [12, 32],
+  "anchorSemantics": {
+    "feet": "Translate the visual cell so this pivot lands on the actor world foot point. No collision change.",
+    "seat": "Proposal: translate cell so local seat pivot lands on the furniture seat contact; verify every seat model. Entry/exit uses foot anchor until transition handoff.",
+    "bed": "Proposal: translate cell so bed pivot lands on mattress contact; east/west refer to actor head direction convention in this draft. Verify pillows, bed orientation and foreground quilt separately."
+  },
+  "sourceSheets": {
+    "callum": {
+      "image": "callum-source.png",
+      "size": [312, 272]
+    },
+    "ellie": {
+      "image": "ellie-source.png",
+      "size": [312, 238]
+    }
+  },
+  "runtime": {
+    "image": "runtime-draft.png",
+    "size": [416, 374]
+  },
+  "props": {
+    "image": "props-draft.png",
+    "size": [80, 30],
+    "frameSize": [8, 8],
+    "frames": [
+      {
+        "id": "plate",
+        "rect": [1, 1, 8, 8],
+        "anchor": [4, 4],
+        "status": "draft-visual-review-required"
+      },
+      {
+        "id": "toast",
+        "rect": [11, 1, 8, 8],
+        "anchor": [4, 4],
+        "status": "draft-visual-review-required"
+      },
+      {
+        "id": "spoon",
+        "rect": [21, 1, 8, 8],
+        "anchor": [4, 4],
+        "status": "draft-visual-review-required"
+      },
+      {
+        "id": "wateringCan.east",
+        "rect": [31, 1, 8, 8],
+        "anchor": [4, 4],
+        "status": "draft-visual-review-required"
+      },
+      {
+        "id": "wateringCan.west",
+        "rect": [41, 1, 8, 8],
+        "anchor": [4, 4],
+        "status": "draft-visual-review-required"
+      },
+      {
+        "id": "wateringCanTilt.east",
+        "rect": [51, 1, 8, 8],
+        "anchor": [4, 4],
+        "status": "draft-visual-review-required"
+      },
+      {
+        "id": "wateringCanTilt.west",
+        "rect": [61, 1, 8, 8],
+        "anchor": [4, 4],
+        "status": "draft-visual-review-required"
+      },
+      {
+        "id": "tomato",
+        "rect": [71, 1, 8, 8],
+        "anchor": [4, 4],
+        "status": "draft-visual-review-required"
+      },
+      {
+        "id": "bowl",
+        "rect": [1, 11, 8, 8],
+        "anchor": [4, 4],
+        "status": "draft-visual-review-required"
+      },
+      {
+        "id": "toyRover",
+        "rect": [11, 11, 8, 8],
+        "anchor": [4, 4],
+        "status": "draft-visual-review-required"
+      },
+      {
+        "id": "book",
+        "rect": [21, 11, 8, 8],
+        "anchor": [4, 4],
+        "status": "draft-visual-review-required"
+      },
+      {
+        "id": "controller",
+        "rect": [31, 11, 8, 8],
+        "anchor": [4, 4],
+        "status": "draft-visual-review-required"
+      },
+      {
+        "id": "mug",
+        "rect": [41, 11, 8, 8],
+        "anchor": [4, 4],
+        "status": "draft-visual-review-required"
+      },
+      {
+        "id": "yellowCup",
+        "rect": [51, 11, 8, 8],
+        "anchor": [4, 4],
+        "status": "draft-visual-review-required"
+      },
+      {
+        "id": "childPlate",
+        "rect": [61, 11, 8, 8],
+        "anchor": [4, 4],
+        "status": "draft-visual-review-required"
+      },
+      {
+        "id": "childToast",
+        "rect": [71, 11, 8, 8],
+        "anchor": [4, 4],
+        "status": "draft-visual-review-required"
+      },
+      {
+        "id": "childBowl",
+        "rect": [1, 21, 8, 8],
+        "anchor": [4, 4],
+        "status": "draft-visual-review-required"
+      },
+      {
+        "id": "childTomato",
+        "rect": [11, 21, 8, 8],
+        "anchor": [4, 4],
+        "status": "draft-visual-review-required"
+      },
+      {
+        "id": "childCan.east",
+        "rect": [21, 21, 8, 8],
+        "anchor": [4, 4],
+        "status": "draft-visual-review-required"
+      },
+      {
+        "id": "childCan.west",
+        "rect": [31, 21, 8, 8],
+        "anchor": [4, 4],
+        "status": "draft-visual-review-required"
+      },
+      {
+        "id": "childCanTilt.east",
+        "rect": [41, 21, 8, 8],
+        "anchor": [4, 4],
+        "status": "draft-visual-review-required"
+      },
+      {
+        "id": "childCanTilt.west",
+        "rect": [51, 21, 8, 8],
+        "anchor": [4, 4],
+        "status": "draft-visual-review-required"
+      },
+      {
+        "id": "childRover",
+        "rect": [61, 21, 8, 8],
+        "anchor": [4, 4],
+        "status": "draft-visual-review-required"
+      },
+      {
+        "id": "childBook",
+        "rect": [71, 21, 8, 8],
+        "anchor": [4, 4],
+        "status": "draft-visual-review-required"
+      }
+    ]
+  },
+  "frames": [
+    {
+      "id": "callum-000",
+      "actor": "callum",
+      "sourceRect": [1, 1, 24, 32],
+      "runtimeRect": [1, 1, 24, 32]
+    },
+    {
+      "id": "callum-001",
+      "actor": "callum",
+      "sourceRect": [27, 1, 24, 32],
+      "runtimeRect": [27, 1, 24, 32]
+    },
+    {
+      "id": "callum-002",
+      "actor": "callum",
+      "sourceRect": [53, 1, 24, 32],
+      "runtimeRect": [53, 1, 24, 32]
+    },
+    {
+      "id": "callum-003",
+      "actor": "callum",
+      "sourceRect": [79, 1, 24, 32],
+      "runtimeRect": [79, 1, 24, 32]
+    },
+    {
+      "id": "callum-004",
+      "actor": "callum",
+      "sourceRect": [105, 1, 24, 32],
+      "runtimeRect": [105, 1, 24, 32]
+    },
+    {
+      "id": "callum-005",
+      "actor": "callum",
+      "sourceRect": [131, 1, 24, 32],
+      "runtimeRect": [131, 1, 24, 32]
+    },
+    {
+      "id": "callum-006",
+      "actor": "callum",
+      "sourceRect": [157, 1, 24, 32],
+      "runtimeRect": [157, 1, 24, 32]
+    },
+    {
+      "id": "callum-007",
+      "actor": "callum",
+      "sourceRect": [183, 1, 24, 32],
+      "runtimeRect": [183, 1, 24, 32]
+    },
+    {
+      "id": "callum-008",
+      "actor": "callum",
+      "sourceRect": [209, 1, 24, 32],
+      "runtimeRect": [209, 1, 24, 32]
+    },
+    {
+      "id": "callum-009",
+      "actor": "callum",
+      "sourceRect": [235, 1, 24, 32],
+      "runtimeRect": [235, 1, 24, 32]
+    },
+    {
+      "id": "callum-010",
+      "actor": "callum",
+      "sourceRect": [261, 1, 24, 32],
+      "runtimeRect": [261, 1, 24, 32]
+    },
+    {
+      "id": "callum-011",
+      "actor": "callum",
+      "sourceRect": [287, 1, 24, 32],
+      "runtimeRect": [287, 1, 24, 32]
+    },
+    {
+      "id": "callum-012",
+      "actor": "callum",
+      "sourceRect": [1, 35, 24, 32],
+      "runtimeRect": [313, 1, 24, 32]
+    },
+    {
+      "id": "callum-013",
+      "actor": "callum",
+      "sourceRect": [27, 35, 24, 32],
+      "runtimeRect": [339, 1, 24, 32]
+    },
+    {
+      "id": "callum-014",
+      "actor": "callum",
+      "sourceRect": [53, 35, 24, 32],
+      "runtimeRect": [365, 1, 24, 32]
+    },
+    {
+      "id": "callum-015",
+      "actor": "callum",
+      "sourceRect": [79, 35, 24, 32],
+      "runtimeRect": [391, 1, 24, 32]
+    },
+    {
+      "id": "callum-016",
+      "actor": "callum",
+      "sourceRect": [105, 35, 24, 32],
+      "runtimeRect": [1, 35, 24, 32]
+    },
+    {
+      "id": "callum-017",
+      "actor": "callum",
+      "sourceRect": [131, 35, 24, 32],
+      "runtimeRect": [27, 35, 24, 32]
+    },
+    {
+      "id": "callum-018",
+      "actor": "callum",
+      "sourceRect": [157, 35, 24, 32],
+      "runtimeRect": [53, 35, 24, 32]
+    },
+    {
+      "id": "callum-019",
+      "actor": "callum",
+      "sourceRect": [183, 35, 24, 32],
+      "runtimeRect": [79, 35, 24, 32]
+    },
+    {
+      "id": "callum-020",
+      "actor": "callum",
+      "sourceRect": [209, 35, 24, 32],
+      "runtimeRect": [105, 35, 24, 32]
+    },
+    {
+      "id": "callum-021",
+      "actor": "callum",
+      "sourceRect": [235, 35, 24, 32],
+      "runtimeRect": [131, 35, 24, 32]
+    },
+    {
+      "id": "callum-022",
+      "actor": "callum",
+      "sourceRect": [261, 35, 24, 32],
+      "runtimeRect": [157, 35, 24, 32]
+    },
+    {
+      "id": "callum-023",
+      "actor": "callum",
+      "sourceRect": [287, 35, 24, 32],
+      "runtimeRect": [183, 35, 24, 32]
+    },
+    {
+      "id": "callum-024",
+      "actor": "callum",
+      "sourceRect": [1, 69, 24, 32],
+      "runtimeRect": [209, 35, 24, 32]
+    },
+    {
+      "id": "callum-025",
+      "actor": "callum",
+      "sourceRect": [27, 69, 24, 32],
+      "runtimeRect": [235, 35, 24, 32]
+    },
+    {
+      "id": "callum-026",
+      "actor": "callum",
+      "sourceRect": [53, 69, 24, 32],
+      "runtimeRect": [261, 35, 24, 32]
+    },
+    {
+      "id": "callum-027",
+      "actor": "callum",
+      "sourceRect": [79, 69, 24, 32],
+      "runtimeRect": [287, 35, 24, 32]
+    },
+    {
+      "id": "callum-028",
+      "actor": "callum",
+      "sourceRect": [105, 69, 24, 32],
+      "runtimeRect": [313, 35, 24, 32]
+    },
+    {
+      "id": "callum-029",
+      "actor": "callum",
+      "sourceRect": [131, 69, 24, 32],
+      "runtimeRect": [339, 35, 24, 32]
+    },
+    {
+      "id": "callum-030",
+      "actor": "callum",
+      "sourceRect": [157, 69, 24, 32],
+      "runtimeRect": [365, 35, 24, 32]
+    },
+    {
+      "id": "callum-031",
+      "actor": "callum",
+      "sourceRect": [183, 69, 24, 32],
+      "runtimeRect": [391, 35, 24, 32]
+    },
+    {
+      "id": "callum-032",
+      "actor": "callum",
+      "sourceRect": [209, 69, 24, 32],
+      "runtimeRect": [1, 69, 24, 32]
+    },
+    {
+      "id": "callum-033",
+      "actor": "callum",
+      "sourceRect": [235, 69, 24, 32],
+      "runtimeRect": [27, 69, 24, 32]
+    },
+    {
+      "id": "callum-034",
+      "actor": "callum",
+      "sourceRect": [261, 69, 24, 32],
+      "runtimeRect": [53, 69, 24, 32]
+    },
+    {
+      "id": "callum-035",
+      "actor": "callum",
+      "sourceRect": [287, 69, 24, 32],
+      "runtimeRect": [79, 69, 24, 32]
+    },
+    {
+      "id": "ellie-000",
+      "actor": "ellie",
+      "sourceRect": [1, 1, 24, 32],
+      "runtimeRect": [105, 69, 24, 32]
+    },
+    {
+      "id": "ellie-001",
+      "actor": "ellie",
+      "sourceRect": [27, 1, 24, 32],
+      "runtimeRect": [131, 69, 24, 32]
+    },
+    {
+      "id": "ellie-002",
+      "actor": "ellie",
+      "sourceRect": [53, 1, 24, 32],
+      "runtimeRect": [157, 69, 24, 32]
+    },
+    {
+      "id": "ellie-003",
+      "actor": "ellie",
+      "sourceRect": [79, 1, 24, 32],
+      "runtimeRect": [183, 69, 24, 32]
+    },
+    {
+      "id": "ellie-004",
+      "actor": "ellie",
+      "sourceRect": [105, 1, 24, 32],
+      "runtimeRect": [209, 69, 24, 32]
+    },
+    {
+      "id": "ellie-005",
+      "actor": "ellie",
+      "sourceRect": [131, 1, 24, 32],
+      "runtimeRect": [235, 69, 24, 32]
+    },
+    {
+      "id": "ellie-006",
+      "actor": "ellie",
+      "sourceRect": [157, 1, 24, 32],
+      "runtimeRect": [261, 69, 24, 32]
+    },
+    {
+      "id": "ellie-007",
+      "actor": "ellie",
+      "sourceRect": [183, 1, 24, 32],
+      "runtimeRect": [287, 69, 24, 32]
+    },
+    {
+      "id": "ellie-008",
+      "actor": "ellie",
+      "sourceRect": [209, 1, 24, 32],
+      "runtimeRect": [313, 69, 24, 32]
+    },
+    {
+      "id": "ellie-009",
+      "actor": "ellie",
+      "sourceRect": [235, 1, 24, 32],
+      "runtimeRect": [339, 69, 24, 32]
+    },
+    {
+      "id": "ellie-010",
+      "actor": "ellie",
+      "sourceRect": [261, 1, 24, 32],
+      "runtimeRect": [365, 69, 24, 32]
+    },
+    {
+      "id": "ellie-011",
+      "actor": "ellie",
+      "sourceRect": [287, 1, 24, 32],
+      "runtimeRect": [391, 69, 24, 32]
+    },
+    {
+      "id": "ellie-012",
+      "actor": "ellie",
+      "sourceRect": [1, 35, 24, 32],
+      "runtimeRect": [1, 103, 24, 32]
+    },
+    {
+      "id": "ellie-013",
+      "actor": "ellie",
+      "sourceRect": [27, 35, 24, 32],
+      "runtimeRect": [27, 103, 24, 32]
+    },
+    {
+      "id": "ellie-014",
+      "actor": "ellie",
+      "sourceRect": [53, 35, 24, 32],
+      "runtimeRect": [53, 103, 24, 32]
+    },
+    {
+      "id": "ellie-015",
+      "actor": "ellie",
+      "sourceRect": [79, 35, 24, 32],
+      "runtimeRect": [79, 103, 24, 32]
+    },
+    {
+      "id": "ellie-016",
+      "actor": "ellie",
+      "sourceRect": [105, 35, 24, 32],
+      "runtimeRect": [105, 103, 24, 32]
+    },
+    {
+      "id": "ellie-017",
+      "actor": "ellie",
+      "sourceRect": [131, 35, 24, 32],
+      "runtimeRect": [131, 103, 24, 32]
+    },
+    {
+      "id": "ellie-018",
+      "actor": "ellie",
+      "sourceRect": [157, 35, 24, 32],
+      "runtimeRect": [157, 103, 24, 32]
+    },
+    {
+      "id": "ellie-019",
+      "actor": "ellie",
+      "sourceRect": [183, 35, 24, 32],
+      "runtimeRect": [183, 103, 24, 32]
+    },
+    {
+      "id": "ellie-020",
+      "actor": "ellie",
+      "sourceRect": [209, 35, 24, 32],
+      "runtimeRect": [209, 103, 24, 32]
+    },
+    {
+      "id": "ellie-021",
+      "actor": "ellie",
+      "sourceRect": [235, 35, 24, 32],
+      "runtimeRect": [235, 103, 24, 32]
+    },
+    {
+      "id": "ellie-022",
+      "actor": "ellie",
+      "sourceRect": [261, 35, 24, 32],
+      "runtimeRect": [261, 103, 24, 32]
+    },
+    {
+      "id": "ellie-023",
+      "actor": "ellie",
+      "sourceRect": [287, 35, 24, 32],
+      "runtimeRect": [287, 103, 24, 32]
+    },
+    {
+      "id": "ellie-024",
+      "actor": "ellie",
+      "sourceRect": [1, 69, 24, 32],
+      "runtimeRect": [313, 103, 24, 32]
+    },
+    {
+      "id": "ellie-025",
+      "actor": "ellie",
+      "sourceRect": [27, 69, 24, 32],
+      "runtimeRect": [339, 103, 24, 32]
+    },
+    {
+      "id": "ellie-026",
+      "actor": "ellie",
+      "sourceRect": [53, 69, 24, 32],
+      "runtimeRect": [365, 103, 24, 32]
+    },
+    {
+      "id": "ellie-027",
+      "actor": "ellie",
+      "sourceRect": [79, 69, 24, 32],
+      "runtimeRect": [391, 103, 24, 32]
+    },
+    {
+      "id": "ellie-028",
+      "actor": "ellie",
+      "sourceRect": [105, 69, 24, 32],
+      "runtimeRect": [1, 137, 24, 32]
+    },
+    {
+      "id": "ellie-029",
+      "actor": "ellie",
+      "sourceRect": [131, 69, 24, 32],
+      "runtimeRect": [27, 137, 24, 32]
+    },
+    {
+      "id": "ellie-030",
+      "actor": "ellie",
+      "sourceRect": [157, 69, 24, 32],
+      "runtimeRect": [53, 137, 24, 32]
+    },
+    {
+      "id": "ellie-031",
+      "actor": "ellie",
+      "sourceRect": [183, 69, 24, 32],
+      "runtimeRect": [79, 137, 24, 32]
+    },
+    {
+      "id": "ellie-032",
+      "actor": "ellie",
+      "sourceRect": [209, 69, 24, 32],
+      "runtimeRect": [105, 137, 24, 32]
+    },
+    {
+      "id": "ellie-033",
+      "actor": "ellie",
+      "sourceRect": [235, 69, 24, 32],
+      "runtimeRect": [131, 137, 24, 32]
+    },
+    {
+      "id": "ellie-034",
+      "actor": "ellie",
+      "sourceRect": [261, 69, 24, 32],
+      "runtimeRect": [157, 137, 24, 32]
+    },
+    {
+      "id": "ellie-035",
+      "actor": "ellie",
+      "sourceRect": [287, 69, 24, 32],
+      "runtimeRect": [183, 137, 24, 32]
+    },
+    {
+      "id": "callum-036",
+      "actor": "callum",
+      "sourceRect": [1, 103, 24, 32],
+      "runtimeRect": [209, 137, 24, 32]
+    },
+    {
+      "id": "callum-037",
+      "actor": "callum",
+      "sourceRect": [27, 103, 24, 32],
+      "runtimeRect": [235, 137, 24, 32]
+    },
+    {
+      "id": "callum-038",
+      "actor": "callum",
+      "sourceRect": [53, 103, 24, 32],
+      "runtimeRect": [261, 137, 24, 32]
+    },
+    {
+      "id": "callum-039",
+      "actor": "callum",
+      "sourceRect": [79, 103, 24, 32],
+      "runtimeRect": [287, 137, 24, 32]
+    },
+    {
+      "id": "ellie-036",
+      "actor": "ellie",
+      "sourceRect": [1, 103, 24, 32],
+      "runtimeRect": [313, 137, 24, 32]
+    },
+    {
+      "id": "ellie-037",
+      "actor": "ellie",
+      "sourceRect": [27, 103, 24, 32],
+      "runtimeRect": [339, 137, 24, 32]
+    },
+    {
+      "id": "ellie-038",
+      "actor": "ellie",
+      "sourceRect": [53, 103, 24, 32],
+      "runtimeRect": [365, 137, 24, 32]
+    },
+    {
+      "id": "ellie-039",
+      "actor": "ellie",
+      "sourceRect": [79, 103, 24, 32],
+      "runtimeRect": [391, 137, 24, 32]
+    },
+    {
+      "id": "callum-040",
+      "actor": "callum",
+      "sourceRect": [105, 103, 24, 32],
+      "runtimeRect": [1, 171, 24, 32]
+    },
+    {
+      "id": "callum-041",
+      "actor": "callum",
+      "sourceRect": [131, 103, 24, 32],
+      "runtimeRect": [27, 171, 24, 32]
+    },
+    {
+      "id": "callum-042",
+      "actor": "callum",
+      "sourceRect": [157, 103, 24, 32],
+      "runtimeRect": [53, 171, 24, 32]
+    },
+    {
+      "id": "callum-043",
+      "actor": "callum",
+      "sourceRect": [183, 103, 24, 32],
+      "runtimeRect": [79, 171, 24, 32]
+    },
+    {
+      "id": "callum-044",
+      "actor": "callum",
+      "sourceRect": [209, 103, 24, 32],
+      "runtimeRect": [105, 171, 24, 32]
+    },
+    {
+      "id": "callum-045",
+      "actor": "callum",
+      "sourceRect": [235, 103, 24, 32],
+      "runtimeRect": [131, 171, 24, 32]
+    },
+    {
+      "id": "ellie-040",
+      "actor": "ellie",
+      "sourceRect": [105, 103, 24, 32],
+      "runtimeRect": [157, 171, 24, 32]
+    },
+    {
+      "id": "ellie-041",
+      "actor": "ellie",
+      "sourceRect": [131, 103, 24, 32],
+      "runtimeRect": [183, 171, 24, 32]
+    },
+    {
+      "id": "ellie-042",
+      "actor": "ellie",
+      "sourceRect": [157, 103, 24, 32],
+      "runtimeRect": [209, 171, 24, 32]
+    },
+    {
+      "id": "ellie-043",
+      "actor": "ellie",
+      "sourceRect": [183, 103, 24, 32],
+      "runtimeRect": [235, 171, 24, 32]
+    },
+    {
+      "id": "ellie-044",
+      "actor": "ellie",
+      "sourceRect": [209, 103, 24, 32],
+      "runtimeRect": [261, 171, 24, 32]
+    },
+    {
+      "id": "ellie-045",
+      "actor": "ellie",
+      "sourceRect": [235, 103, 24, 32],
+      "runtimeRect": [287, 171, 24, 32]
+    },
+    {
+      "id": "callum-046",
+      "actor": "callum",
+      "sourceRect": [261, 103, 24, 32],
+      "runtimeRect": [313, 171, 24, 32]
+    },
+    {
+      "id": "callum-047",
+      "actor": "callum",
+      "sourceRect": [287, 103, 24, 32],
+      "runtimeRect": [339, 171, 24, 32]
+    },
+    {
+      "id": "callum-048",
+      "actor": "callum",
+      "sourceRect": [1, 137, 24, 32],
+      "runtimeRect": [365, 171, 24, 32]
+    },
+    {
+      "id": "callum-049",
+      "actor": "callum",
+      "sourceRect": [27, 137, 24, 32],
+      "runtimeRect": [391, 171, 24, 32]
+    },
+    {
+      "id": "callum-050",
+      "actor": "callum",
+      "sourceRect": [53, 137, 24, 32],
+      "runtimeRect": [1, 205, 24, 32]
+    },
+    {
+      "id": "callum-051",
+      "actor": "callum",
+      "sourceRect": [79, 137, 24, 32],
+      "runtimeRect": [27, 205, 24, 32]
+    },
+    {
+      "id": "ellie-046",
+      "actor": "ellie",
+      "sourceRect": [261, 103, 24, 32],
+      "runtimeRect": [53, 205, 24, 32]
+    },
+    {
+      "id": "ellie-047",
+      "actor": "ellie",
+      "sourceRect": [287, 103, 24, 32],
+      "runtimeRect": [79, 205, 24, 32]
+    },
+    {
+      "id": "ellie-048",
+      "actor": "ellie",
+      "sourceRect": [1, 137, 24, 32],
+      "runtimeRect": [105, 205, 24, 32]
+    },
+    {
+      "id": "ellie-049",
+      "actor": "ellie",
+      "sourceRect": [27, 137, 24, 32],
+      "runtimeRect": [131, 205, 24, 32]
+    },
+    {
+      "id": "ellie-050",
+      "actor": "ellie",
+      "sourceRect": [53, 137, 24, 32],
+      "runtimeRect": [157, 205, 24, 32]
+    },
+    {
+      "id": "ellie-051",
+      "actor": "ellie",
+      "sourceRect": [79, 137, 24, 32],
+      "runtimeRect": [183, 205, 24, 32]
+    },
+    {
+      "id": "ellie-052",
+      "actor": "ellie",
+      "sourceRect": [105, 137, 24, 32],
+      "runtimeRect": [209, 205, 24, 32]
+    },
+    {
+      "id": "ellie-053",
+      "actor": "ellie",
+      "sourceRect": [131, 137, 24, 32],
+      "runtimeRect": [235, 205, 24, 32]
+    },
+    {
+      "id": "callum-052",
+      "actor": "callum",
+      "sourceRect": [105, 137, 24, 32],
+      "runtimeRect": [261, 205, 24, 32]
+    },
+    {
+      "id": "callum-053",
+      "actor": "callum",
+      "sourceRect": [131, 137, 24, 32],
+      "runtimeRect": [287, 205, 24, 32]
+    },
+    {
+      "id": "callum-054",
+      "actor": "callum",
+      "sourceRect": [157, 137, 24, 32],
+      "runtimeRect": [313, 205, 24, 32]
+    },
+    {
+      "id": "callum-055",
+      "actor": "callum",
+      "sourceRect": [183, 137, 24, 32],
+      "runtimeRect": [339, 205, 24, 32]
+    },
+    {
+      "id": "callum-056",
+      "actor": "callum",
+      "sourceRect": [209, 137, 24, 32],
+      "runtimeRect": [365, 205, 24, 32]
+    },
+    {
+      "id": "callum-057",
+      "actor": "callum",
+      "sourceRect": [235, 137, 24, 32],
+      "runtimeRect": [391, 205, 24, 32]
+    },
+    {
+      "id": "callum-058",
+      "actor": "callum",
+      "sourceRect": [261, 137, 24, 32],
+      "runtimeRect": [1, 239, 24, 32]
+    },
+    {
+      "id": "callum-059",
+      "actor": "callum",
+      "sourceRect": [287, 137, 24, 32],
+      "runtimeRect": [27, 239, 24, 32]
+    },
+    {
+      "id": "callum-060",
+      "actor": "callum",
+      "sourceRect": [1, 171, 24, 32],
+      "runtimeRect": [53, 239, 24, 32]
+    },
+    {
+      "id": "callum-061",
+      "actor": "callum",
+      "sourceRect": [27, 171, 24, 32],
+      "runtimeRect": [79, 239, 24, 32]
+    },
+    {
+      "id": "callum-062",
+      "actor": "callum",
+      "sourceRect": [53, 171, 24, 32],
+      "runtimeRect": [105, 239, 24, 32]
+    },
+    {
+      "id": "callum-063",
+      "actor": "callum",
+      "sourceRect": [79, 171, 24, 32],
+      "runtimeRect": [131, 239, 24, 32]
+    },
+    {
+      "id": "callum-064",
+      "actor": "callum",
+      "sourceRect": [105, 171, 24, 32],
+      "runtimeRect": [157, 239, 24, 32]
+    },
+    {
+      "id": "callum-065",
+      "actor": "callum",
+      "sourceRect": [131, 171, 24, 32],
+      "runtimeRect": [183, 239, 24, 32]
+    },
+    {
+      "id": "callum-066",
+      "actor": "callum",
+      "sourceRect": [157, 171, 24, 32],
+      "runtimeRect": [209, 239, 24, 32]
+    },
+    {
+      "id": "callum-067",
+      "actor": "callum",
+      "sourceRect": [183, 171, 24, 32],
+      "runtimeRect": [235, 239, 24, 32]
+    },
+    {
+      "id": "callum-068",
+      "actor": "callum",
+      "sourceRect": [209, 171, 24, 32],
+      "runtimeRect": [261, 239, 24, 32]
+    },
+    {
+      "id": "callum-069",
+      "actor": "callum",
+      "sourceRect": [235, 171, 24, 32],
+      "runtimeRect": [287, 239, 24, 32]
+    },
+    {
+      "id": "callum-070",
+      "actor": "callum",
+      "sourceRect": [261, 171, 24, 32],
+      "runtimeRect": [313, 239, 24, 32]
+    },
+    {
+      "id": "callum-071",
+      "actor": "callum",
+      "sourceRect": [287, 171, 24, 32],
+      "runtimeRect": [339, 239, 24, 32]
+    },
+    {
+      "id": "callum-072",
+      "actor": "callum",
+      "sourceRect": [1, 205, 24, 32],
+      "runtimeRect": [365, 239, 24, 32]
+    },
+    {
+      "id": "callum-073",
+      "actor": "callum",
+      "sourceRect": [27, 205, 24, 32],
+      "runtimeRect": [391, 239, 24, 32]
+    },
+    {
+      "id": "callum-074",
+      "actor": "callum",
+      "sourceRect": [53, 205, 24, 32],
+      "runtimeRect": [1, 273, 24, 32]
+    },
+    {
+      "id": "callum-075",
+      "actor": "callum",
+      "sourceRect": [79, 205, 24, 32],
+      "runtimeRect": [27, 273, 24, 32]
+    },
+    {
+      "id": "callum-076",
+      "actor": "callum",
+      "sourceRect": [105, 205, 24, 32],
+      "runtimeRect": [53, 273, 24, 32]
+    },
+    {
+      "id": "callum-077",
+      "actor": "callum",
+      "sourceRect": [131, 205, 24, 32],
+      "runtimeRect": [79, 273, 24, 32]
+    },
+    {
+      "id": "callum-078",
+      "actor": "callum",
+      "sourceRect": [157, 205, 24, 32],
+      "runtimeRect": [105, 273, 24, 32]
+    },
+    {
+      "id": "callum-079",
+      "actor": "callum",
+      "sourceRect": [183, 205, 24, 32],
+      "runtimeRect": [131, 273, 24, 32]
+    },
+    {
+      "id": "callum-080",
+      "actor": "callum",
+      "sourceRect": [209, 205, 24, 32],
+      "runtimeRect": [157, 273, 24, 32]
+    },
+    {
+      "id": "callum-081",
+      "actor": "callum",
+      "sourceRect": [235, 205, 24, 32],
+      "runtimeRect": [183, 273, 24, 32]
+    },
+    {
+      "id": "callum-082",
+      "actor": "callum",
+      "sourceRect": [261, 205, 24, 32],
+      "runtimeRect": [209, 273, 24, 32]
+    },
+    {
+      "id": "callum-083",
+      "actor": "callum",
+      "sourceRect": [287, 205, 24, 32],
+      "runtimeRect": [235, 273, 24, 32]
+    },
+    {
+      "id": "callum-084",
+      "actor": "callum",
+      "sourceRect": [1, 239, 24, 32],
+      "runtimeRect": [261, 273, 24, 32]
+    },
+    {
+      "id": "callum-085",
+      "actor": "callum",
+      "sourceRect": [27, 239, 24, 32],
+      "runtimeRect": [287, 273, 24, 32]
+    },
+    {
+      "id": "callum-086",
+      "actor": "callum",
+      "sourceRect": [53, 239, 24, 32],
+      "runtimeRect": [313, 273, 24, 32]
+    },
+    {
+      "id": "callum-087",
+      "actor": "callum",
+      "sourceRect": [79, 239, 24, 32],
+      "runtimeRect": [339, 273, 24, 32]
+    },
+    {
+      "id": "callum-088",
+      "actor": "callum",
+      "sourceRect": [105, 239, 24, 32],
+      "runtimeRect": [365, 273, 24, 32]
+    },
+    {
+      "id": "callum-089",
+      "actor": "callum",
+      "sourceRect": [131, 239, 24, 32],
+      "runtimeRect": [391, 273, 24, 32]
+    },
+    {
+      "id": "ellie-054",
+      "actor": "ellie",
+      "sourceRect": [157, 137, 24, 32],
+      "runtimeRect": [1, 307, 24, 32]
+    },
+    {
+      "id": "ellie-055",
+      "actor": "ellie",
+      "sourceRect": [183, 137, 24, 32],
+      "runtimeRect": [27, 307, 24, 32]
+    },
+    {
+      "id": "ellie-056",
+      "actor": "ellie",
+      "sourceRect": [209, 137, 24, 32],
+      "runtimeRect": [53, 307, 24, 32]
+    },
+    {
+      "id": "ellie-057",
+      "actor": "ellie",
+      "sourceRect": [235, 137, 24, 32],
+      "runtimeRect": [79, 307, 24, 32]
+    },
+    {
+      "id": "ellie-058",
+      "actor": "ellie",
+      "sourceRect": [261, 137, 24, 32],
+      "runtimeRect": [105, 307, 24, 32]
+    },
+    {
+      "id": "ellie-059",
+      "actor": "ellie",
+      "sourceRect": [287, 137, 24, 32],
+      "runtimeRect": [131, 307, 24, 32]
+    },
+    {
+      "id": "ellie-060",
+      "actor": "ellie",
+      "sourceRect": [1, 171, 24, 32],
+      "runtimeRect": [157, 307, 24, 32]
+    },
+    {
+      "id": "ellie-061",
+      "actor": "ellie",
+      "sourceRect": [27, 171, 24, 32],
+      "runtimeRect": [183, 307, 24, 32]
+    },
+    {
+      "id": "ellie-062",
+      "actor": "ellie",
+      "sourceRect": [53, 171, 24, 32],
+      "runtimeRect": [209, 307, 24, 32]
+    },
+    {
+      "id": "ellie-063",
+      "actor": "ellie",
+      "sourceRect": [79, 171, 24, 32],
+      "runtimeRect": [235, 307, 24, 32]
+    },
+    {
+      "id": "ellie-064",
+      "actor": "ellie",
+      "sourceRect": [105, 171, 24, 32],
+      "runtimeRect": [261, 307, 24, 32]
+    },
+    {
+      "id": "ellie-065",
+      "actor": "ellie",
+      "sourceRect": [131, 171, 24, 32],
+      "runtimeRect": [287, 307, 24, 32]
+    },
+    {
+      "id": "ellie-066",
+      "actor": "ellie",
+      "sourceRect": [157, 171, 24, 32],
+      "runtimeRect": [313, 307, 24, 32]
+    },
+    {
+      "id": "ellie-067",
+      "actor": "ellie",
+      "sourceRect": [183, 171, 24, 32],
+      "runtimeRect": [339, 307, 24, 32]
+    },
+    {
+      "id": "ellie-068",
+      "actor": "ellie",
+      "sourceRect": [209, 171, 24, 32],
+      "runtimeRect": [365, 307, 24, 32]
+    },
+    {
+      "id": "ellie-069",
+      "actor": "ellie",
+      "sourceRect": [235, 171, 24, 32],
+      "runtimeRect": [391, 307, 24, 32]
+    },
+    {
+      "id": "ellie-070",
+      "actor": "ellie",
+      "sourceRect": [261, 171, 24, 32],
+      "runtimeRect": [1, 341, 24, 32]
+    },
+    {
+      "id": "ellie-071",
+      "actor": "ellie",
+      "sourceRect": [287, 171, 24, 32],
+      "runtimeRect": [27, 341, 24, 32]
+    },
+    {
+      "id": "ellie-072",
+      "actor": "ellie",
+      "sourceRect": [1, 205, 24, 32],
+      "runtimeRect": [53, 341, 24, 32]
+    },
+    {
+      "id": "ellie-073",
+      "actor": "ellie",
+      "sourceRect": [27, 205, 24, 32],
+      "runtimeRect": [79, 341, 24, 32]
+    },
+    {
+      "id": "ellie-074",
+      "actor": "ellie",
+      "sourceRect": [53, 205, 24, 32],
+      "runtimeRect": [105, 341, 24, 32]
+    },
+    {
+      "id": "ellie-075",
+      "actor": "ellie",
+      "sourceRect": [79, 205, 24, 32],
+      "runtimeRect": [131, 341, 24, 32]
+    },
+    {
+      "id": "ellie-076",
+      "actor": "ellie",
+      "sourceRect": [105, 205, 24, 32],
+      "runtimeRect": [157, 341, 24, 32]
+    },
+    {
+      "id": "ellie-077",
+      "actor": "ellie",
+      "sourceRect": [131, 205, 24, 32],
+      "runtimeRect": [183, 341, 24, 32]
+    },
+    {
+      "id": "ellie-078",
+      "actor": "ellie",
+      "sourceRect": [157, 205, 24, 32],
+      "runtimeRect": [209, 341, 24, 32]
+    },
+    {
+      "id": "ellie-079",
+      "actor": "ellie",
+      "sourceRect": [183, 205, 24, 32],
+      "runtimeRect": [235, 341, 24, 32]
+    }
+  ],
+  "clips": [
+    {
+      "id": "callum.idle.south",
+      "actor": "callum",
+      "action": "idle",
+      "direction": "south",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": true,
+      "source": "approved-walk-derived-native",
+      "frames": [
+        {
+          "cel": "callum-000",
+          "durationMs": 1000,
+          "anchor": [12, 32]
+        }
+      ]
+    },
+    {
+      "id": "callum.walk.south",
+      "actor": "callum",
+      "action": "walk",
+      "direction": "south",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": true,
+      "source": "approved-walk-derived-native",
+      "frames": [
+        {
+          "cel": "callum-001",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-002",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-003",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-004",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-005",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-006",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-007",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-008",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        }
+      ],
+      "phaseOrder": [
+        "rightContact",
+        "rightDown",
+        "rightPassing",
+        "rightToeOff",
+        "leftContact",
+        "leftDown",
+        "leftPassing",
+        "leftToeOff"
+      ],
+      "sourceCycleDistanceDisplayPx": 18,
+      "playback": "distance-driven; durations are preview only"
+    },
+    {
+      "id": "callum.idle.west",
+      "actor": "callum",
+      "action": "idle",
+      "direction": "west",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": true,
+      "source": "approved-walk-derived-native",
+      "frames": [
+        {
+          "cel": "callum-009",
+          "durationMs": 1000,
+          "anchor": [12, 32]
+        }
+      ]
+    },
+    {
+      "id": "callum.walk.west",
+      "actor": "callum",
+      "action": "walk",
+      "direction": "west",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": true,
+      "source": "approved-walk-derived-native",
+      "frames": [
+        {
+          "cel": "callum-010",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-011",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-012",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-013",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-014",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-015",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-016",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-017",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        }
+      ],
+      "phaseOrder": [
+        "rightContact",
+        "rightDown",
+        "rightPassing",
+        "rightToeOff",
+        "leftContact",
+        "leftDown",
+        "leftPassing",
+        "leftToeOff"
+      ],
+      "sourceCycleDistanceDisplayPx": 46,
+      "playback": "distance-driven; durations are preview only"
+    },
+    {
+      "id": "callum.idle.east",
+      "actor": "callum",
+      "action": "idle",
+      "direction": "east",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": true,
+      "source": "approved-walk-derived-native",
+      "frames": [
+        {
+          "cel": "callum-018",
+          "durationMs": 1000,
+          "anchor": [12, 32]
+        }
+      ]
+    },
+    {
+      "id": "callum.walk.east",
+      "actor": "callum",
+      "action": "walk",
+      "direction": "east",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": true,
+      "source": "approved-walk-derived-native",
+      "frames": [
+        {
+          "cel": "callum-019",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-020",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-021",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-022",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-023",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-024",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-025",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-026",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        }
+      ],
+      "phaseOrder": [
+        "leftContact",
+        "leftDown",
+        "leftPassing",
+        "leftToeOff",
+        "rightContact",
+        "rightDown",
+        "rightPassing",
+        "rightToeOff"
+      ],
+      "sourceCycleDistanceDisplayPx": 46,
+      "playback": "distance-driven; durations are preview only"
+    },
+    {
+      "id": "callum.idle.north",
+      "actor": "callum",
+      "action": "idle",
+      "direction": "north",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": true,
+      "source": "approved-walk-derived-native",
+      "frames": [
+        {
+          "cel": "callum-027",
+          "durationMs": 1000,
+          "anchor": [12, 32]
+        }
+      ]
+    },
+    {
+      "id": "callum.walk.north",
+      "actor": "callum",
+      "action": "walk",
+      "direction": "north",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": true,
+      "source": "approved-walk-derived-native",
+      "frames": [
+        {
+          "cel": "callum-028",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-029",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-030",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-031",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-032",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-033",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-034",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-035",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        }
+      ],
+      "phaseOrder": [
+        "leftContact",
+        "leftDown",
+        "leftPassing",
+        "leftToeOff",
+        "rightContact",
+        "rightDown",
+        "rightPassing",
+        "rightToeOff"
+      ],
+      "sourceCycleDistanceDisplayPx": 18,
+      "playback": "distance-driven; durations are preview only"
+    },
+    {
+      "id": "ellie.idle.south",
+      "actor": "ellie",
+      "action": "idle",
+      "direction": "south",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": true,
+      "source": "approved-walk-derived-native",
+      "frames": [
+        {
+          "cel": "ellie-000",
+          "durationMs": 1000,
+          "anchor": [12, 32]
+        }
+      ]
+    },
+    {
+      "id": "ellie.walk.south",
+      "actor": "ellie",
+      "action": "walk",
+      "direction": "south",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": true,
+      "source": "approved-walk-derived-native",
+      "frames": [
+        {
+          "cel": "ellie-001",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-002",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-003",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-004",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-005",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-006",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-007",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-008",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        }
+      ],
+      "phaseOrder": [
+        "rightContact",
+        "rightDown",
+        "rightPassing",
+        "rightToeOff",
+        "leftContact",
+        "leftDown",
+        "leftPassing",
+        "leftToeOff"
+      ],
+      "sourceCycleDistanceDisplayPx": 14,
+      "playback": "distance-driven; durations are preview only"
+    },
+    {
+      "id": "ellie.idle.west",
+      "actor": "ellie",
+      "action": "idle",
+      "direction": "west",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": true,
+      "source": "approved-walk-derived-native",
+      "frames": [
+        {
+          "cel": "ellie-009",
+          "durationMs": 1000,
+          "anchor": [12, 32]
+        }
+      ]
+    },
+    {
+      "id": "ellie.walk.west",
+      "actor": "ellie",
+      "action": "walk",
+      "direction": "west",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": true,
+      "source": "approved-walk-derived-native",
+      "frames": [
+        {
+          "cel": "ellie-010",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-011",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-012",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-013",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-014",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-015",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-016",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-017",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        }
+      ],
+      "phaseOrder": [
+        "rightContact",
+        "rightDown",
+        "rightPassing",
+        "rightToeOff",
+        "leftContact",
+        "leftDown",
+        "leftPassing",
+        "leftToeOff"
+      ],
+      "sourceCycleDistanceDisplayPx": 30,
+      "playback": "distance-driven; durations are preview only"
+    },
+    {
+      "id": "ellie.idle.east",
+      "actor": "ellie",
+      "action": "idle",
+      "direction": "east",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": true,
+      "source": "approved-walk-derived-native",
+      "frames": [
+        {
+          "cel": "ellie-018",
+          "durationMs": 1000,
+          "anchor": [12, 32]
+        }
+      ]
+    },
+    {
+      "id": "ellie.walk.east",
+      "actor": "ellie",
+      "action": "walk",
+      "direction": "east",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": true,
+      "source": "approved-walk-derived-native",
+      "frames": [
+        {
+          "cel": "ellie-019",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-020",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-021",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-022",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-023",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-024",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-025",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-026",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        }
+      ],
+      "phaseOrder": [
+        "leftContact",
+        "leftDown",
+        "leftPassing",
+        "leftToeOff",
+        "rightContact",
+        "rightDown",
+        "rightPassing",
+        "rightToeOff"
+      ],
+      "sourceCycleDistanceDisplayPx": 30,
+      "playback": "distance-driven; durations are preview only"
+    },
+    {
+      "id": "ellie.idle.north",
+      "actor": "ellie",
+      "action": "idle",
+      "direction": "north",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": true,
+      "source": "approved-walk-derived-native",
+      "frames": [
+        {
+          "cel": "ellie-027",
+          "durationMs": 1000,
+          "anchor": [12, 32]
+        }
+      ]
+    },
+    {
+      "id": "ellie.walk.north",
+      "actor": "ellie",
+      "action": "walk",
+      "direction": "north",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": true,
+      "source": "approved-walk-derived-native",
+      "frames": [
+        {
+          "cel": "ellie-028",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-029",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-030",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-031",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-032",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-033",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-034",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-035",
+          "durationMs": 100,
+          "anchor": [12, 32]
+        }
+      ],
+      "phaseOrder": [
+        "leftContact",
+        "leftDown",
+        "leftPassing",
+        "leftToeOff",
+        "rightContact",
+        "rightDown",
+        "rightPassing",
+        "rightToeOff"
+      ],
+      "sourceCycleDistanceDisplayPx": 14,
+      "playback": "distance-driven; durations are preview only"
+    },
+    {
+      "id": "callum.sitDown.east",
+      "actor": "callum",
+      "action": "sitDown",
+      "direction": "east",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": false,
+      "source": "P0-P4:callum.sitDown.east",
+      "frames": [
+        {
+          "cel": "callum-018",
+          "durationMs": 150,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-036",
+          "durationMs": 170,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-037",
+          "durationMs": 550,
+          "anchor": [12, 32]
+        }
+      ]
+    },
+    {
+      "id": "callum.sitDown.west",
+      "actor": "callum",
+      "action": "sitDown",
+      "direction": "west",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": false,
+      "source": "P0-P4:callum.sitDown.west",
+      "frames": [
+        {
+          "cel": "callum-009",
+          "durationMs": 150,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-038",
+          "durationMs": 170,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-039",
+          "durationMs": 550,
+          "anchor": [12, 32]
+        }
+      ]
+    },
+    {
+      "id": "callum.standUp.east",
+      "actor": "callum",
+      "action": "standUp",
+      "direction": "east",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": false,
+      "source": "P0-P4:callum.standUp.east",
+      "frames": [
+        {
+          "cel": "callum-037",
+          "durationMs": 170,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-036",
+          "durationMs": 170,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-018",
+          "durationMs": 400,
+          "anchor": [12, 32]
+        }
+      ]
+    },
+    {
+      "id": "callum.standUp.west",
+      "actor": "callum",
+      "action": "standUp",
+      "direction": "west",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": false,
+      "source": "P0-P4:callum.standUp.west",
+      "frames": [
+        {
+          "cel": "callum-039",
+          "durationMs": 170,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-038",
+          "durationMs": 170,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-009",
+          "durationMs": 400,
+          "anchor": [12, 32]
+        }
+      ]
+    },
+    {
+      "id": "ellie.sitDown.east",
+      "actor": "ellie",
+      "action": "sitDown",
+      "direction": "east",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": false,
+      "source": "P0-P4:ellie.sitDown.east",
+      "frames": [
+        {
+          "cel": "ellie-018",
+          "durationMs": 150,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-036",
+          "durationMs": 170,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-037",
+          "durationMs": 550,
+          "anchor": [12, 32]
+        }
+      ]
+    },
+    {
+      "id": "ellie.sitDown.west",
+      "actor": "ellie",
+      "action": "sitDown",
+      "direction": "west",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": false,
+      "source": "P0-P4:ellie.sitDown.west",
+      "frames": [
+        {
+          "cel": "ellie-009",
+          "durationMs": 150,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-038",
+          "durationMs": 170,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-039",
+          "durationMs": 550,
+          "anchor": [12, 32]
+        }
+      ]
+    },
+    {
+      "id": "ellie.standUp.east",
+      "actor": "ellie",
+      "action": "standUp",
+      "direction": "east",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": false,
+      "source": "P0-P4:ellie.standUp.east",
+      "frames": [
+        {
+          "cel": "ellie-037",
+          "durationMs": 170,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-036",
+          "durationMs": 170,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-018",
+          "durationMs": 400,
+          "anchor": [12, 32]
+        }
+      ]
+    },
+    {
+      "id": "ellie.standUp.west",
+      "actor": "ellie",
+      "action": "standUp",
+      "direction": "west",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": false,
+      "source": "P0-P4:ellie.standUp.west",
+      "frames": [
+        {
+          "cel": "ellie-039",
+          "durationMs": 170,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-038",
+          "durationMs": 170,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-009",
+          "durationMs": 400,
+          "anchor": [12, 32]
+        }
+      ]
+    },
+    {
+      "id": "callum.drink.east",
+      "actor": "callum",
+      "action": "drink",
+      "direction": "east",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": false,
+      "source": "P0-P4:callum.drink.east",
+      "frames": [
+        {
+          "cel": "callum-018",
+          "durationMs": 180,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-040",
+          "durationMs": 200,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-041",
+          "durationMs": 600,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-042",
+          "durationMs": 200,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-018",
+          "durationMs": 250,
+          "anchor": [12, 32]
+        }
+      ]
+    },
+    {
+      "id": "callum.drink.west",
+      "actor": "callum",
+      "action": "drink",
+      "direction": "west",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": false,
+      "source": "P0-P4:callum.drink.west",
+      "frames": [
+        {
+          "cel": "callum-009",
+          "durationMs": 180,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-043",
+          "durationMs": 200,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-044",
+          "durationMs": 600,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-045",
+          "durationMs": 200,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-009",
+          "durationMs": 250,
+          "anchor": [12, 32]
+        }
+      ]
+    },
+    {
+      "id": "ellie.reachAndReceive.east",
+      "actor": "ellie",
+      "action": "reachAndReceive",
+      "direction": "east",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": false,
+      "source": "P0-P4:ellie.reachAndReceive.east",
+      "frames": [
+        {
+          "cel": "ellie-018",
+          "durationMs": 180,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-040",
+          "durationMs": 230,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-041",
+          "durationMs": 350,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-042",
+          "durationMs": 250,
+          "anchor": [12, 32]
+        }
+      ]
+    },
+    {
+      "id": "ellie.reachAndReceive.west",
+      "actor": "ellie",
+      "action": "reachAndReceive",
+      "direction": "west",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": false,
+      "source": "P0-P4:ellie.reachAndReceive.west",
+      "frames": [
+        {
+          "cel": "ellie-009",
+          "durationMs": 180,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-043",
+          "durationMs": 230,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-044",
+          "durationMs": 350,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-045",
+          "durationMs": 250,
+          "anchor": [12, 32]
+        }
+      ]
+    },
+    {
+      "id": "callum.tendPlant.east",
+      "actor": "callum",
+      "action": "tendPlant",
+      "direction": "east",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": true,
+      "source": "P0-P4:callum.tendPlant.east",
+      "frames": [
+        {
+          "cel": "callum-046",
+          "durationMs": 220,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-047",
+          "durationMs": 220,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-048",
+          "durationMs": 350,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-047",
+          "durationMs": 220,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-046",
+          "durationMs": 350,
+          "anchor": [12, 32]
+        }
+      ]
+    },
+    {
+      "id": "callum.tendPlant.west",
+      "actor": "callum",
+      "action": "tendPlant",
+      "direction": "west",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": true,
+      "source": "P0-P4:callum.tendPlant.west",
+      "frames": [
+        {
+          "cel": "callum-049",
+          "durationMs": 220,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-050",
+          "durationMs": 220,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-051",
+          "durationMs": 350,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-050",
+          "durationMs": 220,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-049",
+          "durationMs": 350,
+          "anchor": [12, 32]
+        }
+      ]
+    },
+    {
+      "id": "ellie.tendPlant.east",
+      "actor": "ellie",
+      "action": "tendPlant",
+      "direction": "east",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": true,
+      "source": "P0-P4:ellie.tendPlant.east",
+      "frames": [
+        {
+          "cel": "ellie-046",
+          "durationMs": 220,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-047",
+          "durationMs": 220,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-048",
+          "durationMs": 350,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-049",
+          "durationMs": 350,
+          "anchor": [12, 32]
+        }
+      ]
+    },
+    {
+      "id": "ellie.tendPlant.west",
+      "actor": "ellie",
+      "action": "tendPlant",
+      "direction": "west",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": true,
+      "source": "P0-P4:ellie.tendPlant.west",
+      "frames": [
+        {
+          "cel": "ellie-050",
+          "durationMs": 220,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-051",
+          "durationMs": 220,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-052",
+          "durationMs": 350,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-053",
+          "durationMs": 350,
+          "anchor": [12, 32]
+        }
+      ]
+    },
+    {
+      "id": "callum.liftReady.east",
+      "actor": "callum",
+      "action": "liftReady",
+      "direction": "east",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": false,
+      "source": "P0-P4:callum.liftReady.east",
+      "frames": [
+        {
+          "cel": "callum-018",
+          "durationMs": 180,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-052",
+          "durationMs": 220,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-053",
+          "durationMs": 350,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-054",
+          "durationMs": 450,
+          "anchor": [12, 32]
+        }
+      ]
+    },
+    {
+      "id": "callum.liftReady.west",
+      "actor": "callum",
+      "action": "liftReady",
+      "direction": "west",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": false,
+      "source": "P0-P4:callum.liftReady.west",
+      "frames": [
+        {
+          "cel": "callum-009",
+          "durationMs": 180,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-055",
+          "durationMs": 220,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-056",
+          "durationMs": 350,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-057",
+          "durationMs": 450,
+          "anchor": [12, 32]
+        }
+      ]
+    },
+    {
+      "id": "ellie.reachForDad.east",
+      "actor": "ellie",
+      "action": "reachForDad",
+      "direction": "east",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": false,
+      "source": "P0-P4:ellie.reachForDad.east",
+      "frames": [
+        {
+          "cel": "ellie-018",
+          "durationMs": 180,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-040",
+          "durationMs": 250,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-041",
+          "durationMs": 450,
+          "anchor": [12, 32]
+        }
+      ]
+    },
+    {
+      "id": "ellie.reachForDad.west",
+      "actor": "ellie",
+      "action": "reachForDad",
+      "direction": "west",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": false,
+      "source": "P0-P4:ellie.reachForDad.west",
+      "frames": [
+        {
+          "cel": "ellie-009",
+          "durationMs": 180,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-043",
+          "durationMs": 250,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-044",
+          "durationMs": 450,
+          "anchor": [12, 32]
+        }
+      ]
+    },
+    {
+      "id": "callum.operateMachine.east",
+      "actor": "callum",
+      "action": "operateMachine",
+      "direction": "east",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": true,
+      "source": "P0-P4:callum.operateMachine.east",
+      "frames": [
+        {
+          "cel": "callum-018",
+          "durationMs": 200,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-058",
+          "durationMs": 180,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-059",
+          "durationMs": 180,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-060",
+          "durationMs": 180,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-058",
+          "durationMs": 180,
+          "anchor": [12, 32]
+        }
+      ]
+    },
+    {
+      "id": "callum.operateMachine.west",
+      "actor": "callum",
+      "action": "operateMachine",
+      "direction": "west",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": true,
+      "source": "P0-P4:callum.operateMachine.west",
+      "frames": [
+        {
+          "cel": "callum-009",
+          "durationMs": 200,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-061",
+          "durationMs": 180,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-062",
+          "durationMs": 180,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-063",
+          "durationMs": 180,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-061",
+          "durationMs": 180,
+          "anchor": [12, 32]
+        }
+      ]
+    },
+    {
+      "id": "ellie.toyRepair.east",
+      "actor": "ellie",
+      "action": "toyRepair",
+      "direction": "east",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": true,
+      "source": "P0-P4:ellie.toyRepair.east",
+      "frames": [
+        {
+          "cel": "ellie-046",
+          "durationMs": 180,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-047",
+          "durationMs": 220,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-048",
+          "durationMs": 220,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-049",
+          "durationMs": 350,
+          "anchor": [12, 32]
+        }
+      ]
+    },
+    {
+      "id": "ellie.toyRepair.west",
+      "actor": "ellie",
+      "action": "toyRepair",
+      "direction": "west",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": true,
+      "source": "P0-P4:ellie.toyRepair.west",
+      "frames": [
+        {
+          "cel": "ellie-050",
+          "durationMs": 180,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-051",
+          "durationMs": 220,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-052",
+          "durationMs": 220,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-053",
+          "durationMs": 350,
+          "anchor": [12, 32]
+        }
+      ]
+    },
+    {
+      "id": "callum.seatedIdle.east",
+      "actor": "callum",
+      "action": "seatedIdle",
+      "direction": "east",
+      "status": "draft-visual-review-required",
+      "contact": "seat",
+      "loop": true,
+      "source": "P0 seated hold; one static cel, not a finished idle loop",
+      "frames": [
+        {
+          "cel": "callum-037",
+          "durationMs": 900,
+          "anchor": [10, 25]
+        }
+      ]
+    },
+    {
+      "id": "callum.bite.east",
+      "actor": "callum",
+      "action": "bite",
+      "direction": "east",
+      "status": "draft-visual-review-required",
+      "contact": "seat",
+      "loop": true,
+      "source": "P0 seated legs + P1 raised-hand gestures; native composite",
+      "frames": [
+        {
+          "cel": "callum-037",
+          "durationMs": 300,
+          "anchor": [10, 25]
+        },
+        {
+          "cel": "callum-064",
+          "durationMs": 230,
+          "anchor": [10, 25],
+          "attachments": [
+            {
+              "prop": "toast",
+              "at": [17, 23],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-065",
+          "durationMs": 340,
+          "anchor": [10, 25],
+          "attachments": [
+            {
+              "prop": "toast",
+              "at": [19, 18],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-066",
+          "durationMs": 500,
+          "anchor": [10, 25]
+        },
+        {
+          "cel": "callum-037",
+          "durationMs": 380,
+          "anchor": [10, 25]
+        }
+      ]
+    },
+    {
+      "id": "callum.sip.east",
+      "actor": "callum",
+      "action": "sip",
+      "direction": "east",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": false,
+      "source": "P1 gestures with separate cup draft",
+      "frames": [
+        {
+          "cel": "callum-018",
+          "durationMs": 250,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-040",
+          "durationMs": 200,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "mug",
+              "at": [17, 16],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-041",
+          "durationMs": 650,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "mug",
+              "at": [19, 13],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-042",
+          "durationMs": 250,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "mug",
+              "at": [18, 18],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-018",
+          "durationMs": 350,
+          "anchor": [12, 32]
+        }
+      ]
+    },
+    {
+      "id": "callum.carryWalk.east",
+      "actor": "callum",
+      "action": "carryWalk",
+      "direction": "east",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": true,
+      "source": "approved-walk-derived legs + P1 held-arm native composite; side directions only",
+      "frames": [
+        {
+          "cel": "callum-067",
+          "durationMs": 100,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "plate",
+              "at": [19, 17],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-068",
+          "durationMs": 100,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "plate",
+              "at": [19, 17],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-069",
+          "durationMs": 100,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "plate",
+              "at": [19, 17],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-070",
+          "durationMs": 100,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "plate",
+              "at": [19, 17],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-071",
+          "durationMs": 100,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "plate",
+              "at": [19, 17],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-072",
+          "durationMs": 100,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "plate",
+              "at": [19, 17],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-073",
+          "durationMs": 100,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "plate",
+              "at": [19, 17],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-074",
+          "durationMs": 100,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "plate",
+              "at": [19, 17],
+              "layer": "foreground"
+            }
+          ]
+        }
+      ],
+      "playback": "distance-driven; durations are preview only",
+      "sourceCycleDistanceDisplayPx": 46
+    },
+    {
+      "id": "callum.sleep.east",
+      "actor": "callum",
+      "action": "sleep",
+      "direction": "east",
+      "status": "draft-visual-review-required",
+      "contact": "bed",
+      "loop": true,
+      "source": "original native head + new curled-body pixel drawing; everyday outfit only",
+      "frames": [
+        {
+          "cel": "callum-075",
+          "durationMs": 1200,
+          "anchor": [12, 27]
+        },
+        {
+          "cel": "callum-076",
+          "durationMs": 1400,
+          "anchor": [12, 27]
+        },
+        {
+          "cel": "callum-075",
+          "durationMs": 1200,
+          "anchor": [12, 27]
+        }
+      ]
+    },
+    {
+      "id": "callum.waterPlant.east",
+      "actor": "callum",
+      "action": "waterPlant",
+      "direction": "east",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": false,
+      "source": "P2 reach/kneel sequence + separate can in two angles",
+      "frames": [
+        {
+          "cel": "callum-046",
+          "durationMs": 220,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "wateringCan.east",
+              "at": [16, 24],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-047",
+          "durationMs": 240,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "wateringCan.east",
+              "at": [18, 26],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-048",
+          "durationMs": 650,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "wateringCanTilt.east",
+              "at": [19, 28],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-047",
+          "durationMs": 260,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "wateringCan.east",
+              "at": [18, 26],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-046",
+          "durationMs": 340,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "wateringCan.east",
+              "at": [16, 24],
+              "layer": "foreground"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "callum.harvest.east",
+      "actor": "callum",
+      "action": "harvest",
+      "direction": "east",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": false,
+      "source": "P2 low reach + P3 receiving/lift gesture; tomato and bowl layers",
+      "frames": [
+        {
+          "cel": "callum-046",
+          "durationMs": 300,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-047",
+          "durationMs": 250,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-048",
+          "durationMs": 450,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "tomato",
+              "at": [19, 29],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-053",
+          "durationMs": 240,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "tomato",
+              "at": [19, 23],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-054",
+          "durationMs": 500,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "bowl",
+              "at": [19, 17],
+              "layer": "foreground"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "callum.playToy.east",
+      "actor": "callum",
+      "action": "playToy",
+      "direction": "east",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": true,
+      "source": "P2/P4 low-reaching poses + nonindustrial toy prop",
+      "frames": [
+        {
+          "cel": "callum-046",
+          "durationMs": 300,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "toyRover",
+              "at": [18, 29],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-047",
+          "durationMs": 240,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "toyRover",
+              "at": [18, 29],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-048",
+          "durationMs": 350,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "toyRover",
+              "at": [19, 29],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-047",
+          "durationMs": 240,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "toyRover",
+              "at": [18, 29],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-046",
+          "durationMs": 500,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "toyRover",
+              "at": [18, 29],
+              "layer": "foreground"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "callum.read.east",
+      "actor": "callum",
+      "action": "read",
+      "direction": "east",
+      "status": "draft-visual-review-required",
+      "contact": "seat",
+      "loop": true,
+      "source": "P0/P1 seated composite + book; page-turn gesture is a first-pass draft",
+      "frames": [
+        {
+          "cel": "callum-064",
+          "durationMs": 1100,
+          "anchor": [10, 25],
+          "attachments": [
+            {
+              "prop": "book",
+              "at": [18, 23],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-066",
+          "durationMs": 240,
+          "anchor": [10, 25],
+          "attachments": [
+            {
+              "prop": "book",
+              "at": [18, 23],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-064",
+          "durationMs": 1000,
+          "anchor": [10, 25],
+          "attachments": [
+            {
+              "prop": "book",
+              "at": [18, 23],
+              "layer": "foreground"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "callum.seatedIdle.west",
+      "actor": "callum",
+      "action": "seatedIdle",
+      "direction": "west",
+      "status": "draft-visual-review-required",
+      "contact": "seat",
+      "loop": true,
+      "source": "P0 seated hold; one static cel, not a finished idle loop",
+      "frames": [
+        {
+          "cel": "callum-039",
+          "durationMs": 900,
+          "anchor": [14, 25]
+        }
+      ]
+    },
+    {
+      "id": "callum.bite.west",
+      "actor": "callum",
+      "action": "bite",
+      "direction": "west",
+      "status": "draft-visual-review-required",
+      "contact": "seat",
+      "loop": true,
+      "source": "P0 seated legs + P1 raised-hand gestures; native composite",
+      "frames": [
+        {
+          "cel": "callum-039",
+          "durationMs": 300,
+          "anchor": [14, 25]
+        },
+        {
+          "cel": "callum-077",
+          "durationMs": 230,
+          "anchor": [14, 25],
+          "attachments": [
+            {
+              "prop": "toast",
+              "at": [6, 23],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-078",
+          "durationMs": 340,
+          "anchor": [14, 25],
+          "attachments": [
+            {
+              "prop": "toast",
+              "at": [4, 18],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-079",
+          "durationMs": 500,
+          "anchor": [14, 25]
+        },
+        {
+          "cel": "callum-039",
+          "durationMs": 380,
+          "anchor": [14, 25]
+        }
+      ]
+    },
+    {
+      "id": "callum.sip.west",
+      "actor": "callum",
+      "action": "sip",
+      "direction": "west",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": false,
+      "source": "P1 gestures with separate cup draft",
+      "frames": [
+        {
+          "cel": "callum-009",
+          "durationMs": 250,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-043",
+          "durationMs": 200,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "mug",
+              "at": [6, 16],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-044",
+          "durationMs": 650,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "mug",
+              "at": [4, 13],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-045",
+          "durationMs": 250,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "mug",
+              "at": [5, 18],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-009",
+          "durationMs": 350,
+          "anchor": [12, 32]
+        }
+      ]
+    },
+    {
+      "id": "callum.carryWalk.west",
+      "actor": "callum",
+      "action": "carryWalk",
+      "direction": "west",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": true,
+      "source": "approved-walk-derived legs + P1 held-arm native composite; side directions only",
+      "frames": [
+        {
+          "cel": "callum-080",
+          "durationMs": 100,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "plate",
+              "at": [4, 17],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-081",
+          "durationMs": 100,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "plate",
+              "at": [4, 17],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-082",
+          "durationMs": 100,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "plate",
+              "at": [4, 17],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-083",
+          "durationMs": 100,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "plate",
+              "at": [4, 17],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-084",
+          "durationMs": 100,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "plate",
+              "at": [4, 17],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-085",
+          "durationMs": 100,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "plate",
+              "at": [4, 17],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-086",
+          "durationMs": 100,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "plate",
+              "at": [4, 17],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-087",
+          "durationMs": 100,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "plate",
+              "at": [4, 17],
+              "layer": "foreground"
+            }
+          ]
+        }
+      ],
+      "playback": "distance-driven; durations are preview only",
+      "sourceCycleDistanceDisplayPx": 46
+    },
+    {
+      "id": "callum.sleep.west",
+      "actor": "callum",
+      "action": "sleep",
+      "direction": "west",
+      "status": "draft-visual-review-required",
+      "contact": "bed",
+      "loop": true,
+      "source": "original native head + new curled-body pixel drawing; everyday outfit only",
+      "frames": [
+        {
+          "cel": "callum-088",
+          "durationMs": 1200,
+          "anchor": [12, 27]
+        },
+        {
+          "cel": "callum-089",
+          "durationMs": 1400,
+          "anchor": [12, 27]
+        },
+        {
+          "cel": "callum-088",
+          "durationMs": 1200,
+          "anchor": [12, 27]
+        }
+      ]
+    },
+    {
+      "id": "callum.waterPlant.west",
+      "actor": "callum",
+      "action": "waterPlant",
+      "direction": "west",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": false,
+      "source": "P2 reach/kneel sequence + separate can in two angles",
+      "frames": [
+        {
+          "cel": "callum-049",
+          "durationMs": 220,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "wateringCan.west",
+              "at": [7, 24],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-050",
+          "durationMs": 240,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "wateringCan.west",
+              "at": [5, 26],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-051",
+          "durationMs": 650,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "wateringCanTilt.west",
+              "at": [4, 28],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-050",
+          "durationMs": 260,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "wateringCan.west",
+              "at": [5, 26],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-049",
+          "durationMs": 340,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "wateringCan.west",
+              "at": [7, 24],
+              "layer": "foreground"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "callum.harvest.west",
+      "actor": "callum",
+      "action": "harvest",
+      "direction": "west",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": false,
+      "source": "P2 low reach + P3 receiving/lift gesture; tomato and bowl layers",
+      "frames": [
+        {
+          "cel": "callum-049",
+          "durationMs": 300,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-050",
+          "durationMs": 250,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "callum-051",
+          "durationMs": 450,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "tomato",
+              "at": [4, 29],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-056",
+          "durationMs": 240,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "tomato",
+              "at": [4, 23],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-057",
+          "durationMs": 500,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "bowl",
+              "at": [4, 17],
+              "layer": "foreground"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "callum.playToy.west",
+      "actor": "callum",
+      "action": "playToy",
+      "direction": "west",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": true,
+      "source": "P2/P4 low-reaching poses + nonindustrial toy prop",
+      "frames": [
+        {
+          "cel": "callum-049",
+          "durationMs": 300,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "toyRover",
+              "at": [5, 29],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-050",
+          "durationMs": 240,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "toyRover",
+              "at": [5, 29],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-051",
+          "durationMs": 350,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "toyRover",
+              "at": [4, 29],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-050",
+          "durationMs": 240,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "toyRover",
+              "at": [5, 29],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-049",
+          "durationMs": 500,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "toyRover",
+              "at": [5, 29],
+              "layer": "foreground"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "callum.read.west",
+      "actor": "callum",
+      "action": "read",
+      "direction": "west",
+      "status": "draft-visual-review-required",
+      "contact": "seat",
+      "loop": true,
+      "source": "P0/P1 seated composite + book; page-turn gesture is a first-pass draft",
+      "frames": [
+        {
+          "cel": "callum-077",
+          "durationMs": 1100,
+          "anchor": [14, 25],
+          "attachments": [
+            {
+              "prop": "book",
+              "at": [5, 23],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-079",
+          "durationMs": 240,
+          "anchor": [14, 25],
+          "attachments": [
+            {
+              "prop": "book",
+              "at": [5, 23],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "callum-077",
+          "durationMs": 1000,
+          "anchor": [14, 25],
+          "attachments": [
+            {
+              "prop": "book",
+              "at": [5, 23],
+              "layer": "foreground"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ellie.seatedIdle.east",
+      "actor": "ellie",
+      "action": "seatedIdle",
+      "direction": "east",
+      "status": "draft-visual-review-required",
+      "contact": "seat",
+      "loop": true,
+      "source": "P0 seated hold; one static cel, not a finished idle loop",
+      "frames": [
+        {
+          "cel": "ellie-037",
+          "durationMs": 900,
+          "anchor": [11, 29]
+        }
+      ]
+    },
+    {
+      "id": "ellie.bite.east",
+      "actor": "ellie",
+      "action": "bite",
+      "direction": "east",
+      "status": "draft-visual-review-required",
+      "contact": "seat",
+      "loop": true,
+      "source": "P0 seated legs + P1 raised-hand gestures; native composite",
+      "frames": [
+        {
+          "cel": "ellie-037",
+          "durationMs": 300,
+          "anchor": [11, 29]
+        },
+        {
+          "cel": "ellie-054",
+          "durationMs": 230,
+          "anchor": [11, 29],
+          "attachments": [
+            {
+              "prop": "childToast",
+              "at": [16, 28],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-055",
+          "durationMs": 340,
+          "anchor": [11, 29],
+          "attachments": [
+            {
+              "prop": "childToast",
+              "at": [16, 27],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-056",
+          "durationMs": 500,
+          "anchor": [11, 29]
+        },
+        {
+          "cel": "ellie-037",
+          "durationMs": 380,
+          "anchor": [11, 29]
+        }
+      ]
+    },
+    {
+      "id": "ellie.sip.east",
+      "actor": "ellie",
+      "action": "sip",
+      "direction": "east",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": false,
+      "source": "P1 gestures with separate cup draft",
+      "frames": [
+        {
+          "cel": "ellie-018",
+          "durationMs": 250,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-040",
+          "durationMs": 230,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "yellowCup",
+              "at": [16, 27],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-041",
+          "durationMs": 650,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "yellowCup",
+              "at": [16, 26],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-042",
+          "durationMs": 250,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "yellowCup",
+              "at": [15, 27],
+              "layer": "foreground"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ellie.carryWalk.east",
+      "actor": "ellie",
+      "action": "carryWalk",
+      "direction": "east",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": true,
+      "source": "approved-walk-derived legs + P1 held-arm native composite; side directions only",
+      "frames": [
+        {
+          "cel": "ellie-057",
+          "durationMs": 100,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childPlate",
+              "at": [16, 27],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-058",
+          "durationMs": 100,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childPlate",
+              "at": [16, 27],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-059",
+          "durationMs": 100,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childPlate",
+              "at": [16, 27],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-060",
+          "durationMs": 100,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childPlate",
+              "at": [16, 27],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-061",
+          "durationMs": 100,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childPlate",
+              "at": [16, 27],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-062",
+          "durationMs": 100,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childPlate",
+              "at": [16, 27],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-063",
+          "durationMs": 100,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childPlate",
+              "at": [16, 27],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-064",
+          "durationMs": 100,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childPlate",
+              "at": [16, 27],
+              "layer": "foreground"
+            }
+          ]
+        }
+      ],
+      "playback": "distance-driven; durations are preview only",
+      "sourceCycleDistanceDisplayPx": 30
+    },
+    {
+      "id": "ellie.sleep.east",
+      "actor": "ellie",
+      "action": "sleep",
+      "direction": "east",
+      "status": "draft-visual-review-required",
+      "contact": "bed",
+      "loop": true,
+      "source": "original native head + new curled-body pixel drawing; everyday outfit only",
+      "frames": [
+        {
+          "cel": "ellie-065",
+          "durationMs": 1200,
+          "anchor": [12, 27]
+        },
+        {
+          "cel": "ellie-066",
+          "durationMs": 1400,
+          "anchor": [12, 27]
+        },
+        {
+          "cel": "ellie-065",
+          "durationMs": 1200,
+          "anchor": [12, 27]
+        }
+      ]
+    },
+    {
+      "id": "ellie.waterPlant.east",
+      "actor": "ellie",
+      "action": "waterPlant",
+      "direction": "east",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": false,
+      "source": "P2 reach/kneel sequence + separate can in two angles",
+      "frames": [
+        {
+          "cel": "ellie-046",
+          "durationMs": 220,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childCan.east",
+              "at": [15, 28],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-047",
+          "durationMs": 240,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childCan.east",
+              "at": [18, 28],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-048",
+          "durationMs": 650,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childCanTilt.east",
+              "at": [16, 29],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-049",
+          "durationMs": 260,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childCan.east",
+              "at": [15, 28],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-046",
+          "durationMs": 340,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childCan.east",
+              "at": [15, 28],
+              "layer": "foreground"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ellie.harvest.east",
+      "actor": "ellie",
+      "action": "harvest",
+      "direction": "east",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": false,
+      "source": "P2 low reach + P3 receiving/lift gesture; tomato and bowl layers",
+      "frames": [
+        {
+          "cel": "ellie-046",
+          "durationMs": 300,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-047",
+          "durationMs": 250,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-048",
+          "durationMs": 450,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childTomato",
+              "at": [16, 29],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-040",
+          "durationMs": 240,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childTomato",
+              "at": [16, 27],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-041",
+          "durationMs": 500,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childBowl",
+              "at": [16, 27],
+              "layer": "foreground"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ellie.playToy.east",
+      "actor": "ellie",
+      "action": "playToy",
+      "direction": "east",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": true,
+      "source": "P2/P4 low-reaching poses + nonindustrial toy prop",
+      "frames": [
+        {
+          "cel": "ellie-046",
+          "durationMs": 300,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childRover",
+              "at": [16, 29],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-047",
+          "durationMs": 240,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childRover",
+              "at": [16, 29],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-048",
+          "durationMs": 350,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childRover",
+              "at": [17, 29],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-049",
+          "durationMs": 240,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childRover",
+              "at": [16, 29],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-046",
+          "durationMs": 500,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childRover",
+              "at": [16, 29],
+              "layer": "foreground"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ellie.read.east",
+      "actor": "ellie",
+      "action": "read",
+      "direction": "east",
+      "status": "draft-visual-review-required",
+      "contact": "seat",
+      "loop": true,
+      "source": "P0/P1 seated composite + book; page-turn gesture is a first-pass draft",
+      "frames": [
+        {
+          "cel": "ellie-054",
+          "durationMs": 1100,
+          "anchor": [11, 29],
+          "attachments": [
+            {
+              "prop": "childBook",
+              "at": [16, 29],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-055",
+          "durationMs": 240,
+          "anchor": [11, 29],
+          "attachments": [
+            {
+              "prop": "childBook",
+              "at": [16, 29],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-054",
+          "durationMs": 1000,
+          "anchor": [11, 29],
+          "attachments": [
+            {
+              "prop": "childBook",
+              "at": [16, 29],
+              "layer": "foreground"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ellie.seatedIdle.west",
+      "actor": "ellie",
+      "action": "seatedIdle",
+      "direction": "west",
+      "status": "draft-visual-review-required",
+      "contact": "seat",
+      "loop": true,
+      "source": "P0 seated hold; one static cel, not a finished idle loop",
+      "frames": [
+        {
+          "cel": "ellie-039",
+          "durationMs": 900,
+          "anchor": [13, 29]
+        }
+      ]
+    },
+    {
+      "id": "ellie.bite.west",
+      "actor": "ellie",
+      "action": "bite",
+      "direction": "west",
+      "status": "draft-visual-review-required",
+      "contact": "seat",
+      "loop": true,
+      "source": "P0 seated legs + P1 raised-hand gestures; native composite",
+      "frames": [
+        {
+          "cel": "ellie-039",
+          "durationMs": 300,
+          "anchor": [13, 29]
+        },
+        {
+          "cel": "ellie-067",
+          "durationMs": 230,
+          "anchor": [13, 29],
+          "attachments": [
+            {
+              "prop": "childToast",
+              "at": [7, 28],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-068",
+          "durationMs": 340,
+          "anchor": [13, 29],
+          "attachments": [
+            {
+              "prop": "childToast",
+              "at": [7, 27],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-069",
+          "durationMs": 500,
+          "anchor": [13, 29]
+        },
+        {
+          "cel": "ellie-039",
+          "durationMs": 380,
+          "anchor": [13, 29]
+        }
+      ]
+    },
+    {
+      "id": "ellie.sip.west",
+      "actor": "ellie",
+      "action": "sip",
+      "direction": "west",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": false,
+      "source": "P1 gestures with separate cup draft",
+      "frames": [
+        {
+          "cel": "ellie-009",
+          "durationMs": 250,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-043",
+          "durationMs": 230,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "yellowCup",
+              "at": [7, 27],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-044",
+          "durationMs": 650,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "yellowCup",
+              "at": [7, 26],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-045",
+          "durationMs": 250,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "yellowCup",
+              "at": [8, 27],
+              "layer": "foreground"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ellie.carryWalk.west",
+      "actor": "ellie",
+      "action": "carryWalk",
+      "direction": "west",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": true,
+      "source": "approved-walk-derived legs + P1 held-arm native composite; side directions only",
+      "frames": [
+        {
+          "cel": "ellie-070",
+          "durationMs": 100,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childPlate",
+              "at": [7, 27],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-071",
+          "durationMs": 100,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childPlate",
+              "at": [7, 27],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-072",
+          "durationMs": 100,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childPlate",
+              "at": [7, 27],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-073",
+          "durationMs": 100,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childPlate",
+              "at": [7, 27],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-074",
+          "durationMs": 100,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childPlate",
+              "at": [7, 27],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-075",
+          "durationMs": 100,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childPlate",
+              "at": [7, 27],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-076",
+          "durationMs": 100,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childPlate",
+              "at": [7, 27],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-077",
+          "durationMs": 100,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childPlate",
+              "at": [7, 27],
+              "layer": "foreground"
+            }
+          ]
+        }
+      ],
+      "playback": "distance-driven; durations are preview only",
+      "sourceCycleDistanceDisplayPx": 30
+    },
+    {
+      "id": "ellie.sleep.west",
+      "actor": "ellie",
+      "action": "sleep",
+      "direction": "west",
+      "status": "draft-visual-review-required",
+      "contact": "bed",
+      "loop": true,
+      "source": "original native head + new curled-body pixel drawing; everyday outfit only",
+      "frames": [
+        {
+          "cel": "ellie-078",
+          "durationMs": 1200,
+          "anchor": [12, 27]
+        },
+        {
+          "cel": "ellie-079",
+          "durationMs": 1400,
+          "anchor": [12, 27]
+        },
+        {
+          "cel": "ellie-078",
+          "durationMs": 1200,
+          "anchor": [12, 27]
+        }
+      ]
+    },
+    {
+      "id": "ellie.waterPlant.west",
+      "actor": "ellie",
+      "action": "waterPlant",
+      "direction": "west",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": false,
+      "source": "P2 reach/kneel sequence + separate can in two angles",
+      "frames": [
+        {
+          "cel": "ellie-050",
+          "durationMs": 220,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childCan.west",
+              "at": [8, 28],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-051",
+          "durationMs": 240,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childCan.west",
+              "at": [5, 28],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-052",
+          "durationMs": 650,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childCanTilt.west",
+              "at": [7, 29],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-053",
+          "durationMs": 260,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childCan.west",
+              "at": [8, 28],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-050",
+          "durationMs": 340,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childCan.west",
+              "at": [8, 28],
+              "layer": "foreground"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ellie.harvest.west",
+      "actor": "ellie",
+      "action": "harvest",
+      "direction": "west",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": false,
+      "source": "P2 low reach + P3 receiving/lift gesture; tomato and bowl layers",
+      "frames": [
+        {
+          "cel": "ellie-050",
+          "durationMs": 300,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-051",
+          "durationMs": 250,
+          "anchor": [12, 32]
+        },
+        {
+          "cel": "ellie-052",
+          "durationMs": 450,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childTomato",
+              "at": [7, 29],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-043",
+          "durationMs": 240,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childTomato",
+              "at": [7, 27],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-044",
+          "durationMs": 500,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childBowl",
+              "at": [7, 27],
+              "layer": "foreground"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ellie.playToy.west",
+      "actor": "ellie",
+      "action": "playToy",
+      "direction": "west",
+      "status": "draft-visual-review-required",
+      "contact": "feet",
+      "loop": true,
+      "source": "P2/P4 low-reaching poses + nonindustrial toy prop",
+      "frames": [
+        {
+          "cel": "ellie-050",
+          "durationMs": 300,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childRover",
+              "at": [7, 29],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-051",
+          "durationMs": 240,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childRover",
+              "at": [7, 29],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-052",
+          "durationMs": 350,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childRover",
+              "at": [6, 29],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-053",
+          "durationMs": 240,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childRover",
+              "at": [7, 29],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-050",
+          "durationMs": 500,
+          "anchor": [12, 32],
+          "attachments": [
+            {
+              "prop": "childRover",
+              "at": [7, 29],
+              "layer": "foreground"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ellie.read.west",
+      "actor": "ellie",
+      "action": "read",
+      "direction": "west",
+      "status": "draft-visual-review-required",
+      "contact": "seat",
+      "loop": true,
+      "source": "P0/P1 seated composite + book; page-turn gesture is a first-pass draft",
+      "frames": [
+        {
+          "cel": "ellie-067",
+          "durationMs": 1100,
+          "anchor": [13, 29],
+          "attachments": [
+            {
+              "prop": "childBook",
+              "at": [7, 29],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-068",
+          "durationMs": 240,
+          "anchor": [13, 29],
+          "attachments": [
+            {
+              "prop": "childBook",
+              "at": [7, 29],
+              "layer": "foreground"
+            }
+          ]
+        },
+        {
+          "cel": "ellie-067",
+          "durationMs": 1000,
+          "anchor": [13, 29],
+          "attachments": [
+            {
+              "prop": "childBook",
+              "at": [7, 29],
+              "layer": "foreground"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "family": [
+    {
+      "event": "T01",
+      "name": "Two cups at the glass",
+      "callum": "callum.sip.east",
+      "ellie": "ellie.sip.west",
+      "clock": "shared-event",
+      "contact": "face-to-face",
+      "status": "draft-visual-review-required",
+      "visualCycleMs": 1700,
+      "sharedPropOwner": null,
+      "phasePolicy": "Use one elapsed clock. Review maps normalized phase into each clip duration. Shared prop owner suppresses the other track’s duplicate attachment. Simulation controls reservations, completion, physical handoff, and interruption."
+    },
+    {
+      "event": "T02",
+      "name": "The other half",
+      "callum": "callum.bite.east",
+      "ellie": "ellie.bite.west",
+      "clock": "shared-event",
+      "contact": "two independent seats",
+      "status": "draft-visual-review-required",
+      "visualCycleMs": 1750,
+      "sharedPropOwner": null,
+      "phasePolicy": "Use one elapsed clock. Review maps normalized phase into each clip duration. Shared prop owner suppresses the other track’s duplicate attachment. Simulation controls reservations, completion, physical handoff, and interruption."
+    },
+    {
+      "event": "T10",
+      "name": "The crooked wheel",
+      "callum": "callum.playToy.east",
+      "ellie": "ellie.playToy.west",
+      "clock": "shared-event",
+      "contact": "two reserved floor positions; one scene-owned toy",
+      "status": "draft-visual-review-required",
+      "visualCycleMs": 1630,
+      "sharedPropOwner": "ellie",
+      "phasePolicy": "Use one elapsed clock. Review maps normalized phase into each clip duration. Shared prop owner suppresses the other track’s duplicate attachment. Simulation controls reservations, completion, physical handoff, and interruption."
+    },
+    {
+      "event": "T11",
+      "name": "A little rain for Dad",
+      "callum": "callum.tendPlant.east",
+      "ellie": "ellie.waterPlant.west",
+      "clock": "shared-event",
+      "contact": "two reserved plant interaction points; one can",
+      "status": "draft-visual-review-required",
+      "visualCycleMs": 1710,
+      "sharedPropOwner": "ellie",
+      "phasePolicy": "Use one elapsed clock. Review maps normalized phase into each clip duration. Shared prop owner suppresses the other track’s duplicate attachment. Simulation controls reservations, completion, physical handoff, and interruption."
+    },
+    {
+      "event": "T12",
+      "name": "The first tomato",
+      "callum": "callum.tendPlant.east",
+      "ellie": "ellie.harvest.west",
+      "clock": "shared-event",
+      "contact": "two reserved plant interaction points; one tomato/bowl",
+      "status": "draft-visual-review-required",
+      "visualCycleMs": 1740,
+      "sharedPropOwner": "ellie",
+      "phasePolicy": "Use one elapsed clock. Review maps normalized phase into each clip duration. Shared prop owner suppresses the other track’s duplicate attachment. Simulation controls reservations, completion, physical handoff, and interruption."
+    },
+    {
+      "event": "T18",
+      "name": "A page each",
+      "callum": "callum.read.east",
+      "ellie": "ellie.seatedIdle.west",
+      "clock": "shared-event",
+      "contact": "two independent seats; one book",
+      "status": "draft-visual-review-required",
+      "visualCycleMs": 2340,
+      "sharedPropOwner": "callum",
+      "phasePolicy": "Use one elapsed clock. Review maps normalized phase into each clip duration. Shared prop owner suppresses the other track’s duplicate attachment. Simulation controls reservations, completion, physical handoff, and interruption."
+    }
+  ],
+  "eventBindings": {
+    "E03": "ellie.sip.east",
+    "E04": "ellie.bite.east",
+    "E06": "ellie.sleep.east",
+    "E08": "ellie.read.east",
+    "E09": "ellie.sleep.east",
+    "E19": "ellie.playToy.east",
+    "E23": "ellie.waterPlant.east",
+    "E24": "ellie.tendPlant.east",
+    "E26": "ellie.harvest.east"
+  },
+  "missing": {
+    "activityDirections": ["south", "north"],
+    "firstPackage": [
+      "lieDown/wake transitions",
+      "bedtime pajamas and Bun",
+      "grip overlays and true seat/bed validation",
+      "bespoke eating/harvest gestures and distinct shared-event transitions"
+    ],
+    "later": [
+      "T13/T20 visitor at the third place",
+      "TV/watch",
+      "PC gaming (fixed workstation, no handheld requirement)",
+      "window/step interactions",
+      "remaining family events and outfits"
+    ]
+  },
+  "notes": [
+    "Approved original walking image and metadata are never replaced by this derivative.",
+    "P0–P4 action rows are visual-review source, not approved runtime; native conversion uses fixed per-actor scale and one-bit alpha, so original facial details are reduced.",
+    "Source sheets are native editable rasters; the high-resolution P0–P4 source stays in the parent directory. The draft runtime atlas is an exact repack.",
+    "Shared activities are proposed visual tracks; never drive jobs, food, harvest, ownership, bonuses, reservations or saves from sprite cues.",
+    "A plate, can, toy, book and food are separate sprites. Grip/occlusion masks and furniture must be authored/validated before integration."
+  ],
+  "review": {
+    "image": "preview.png",
+    "scale": 2,
+    "rows": [
+      {
+        "row": 0,
+        "clip": "callum.idle.east"
+      },
+      {
+        "row": 1,
+        "clip": "ellie.idle.east"
+      },
+      {
+        "row": 2,
+        "clip": "callum.walk.east"
+      },
+      {
+        "row": 3,
+        "clip": "ellie.walk.east"
+      },
+      {
+        "row": 4,
+        "clip": "callum.sitDown.east"
+      },
+      {
+        "row": 5,
+        "clip": "ellie.sitDown.east"
+      },
+      {
+        "row": 6,
+        "clip": "callum.seatedIdle.east"
+      },
+      {
+        "row": 7,
+        "clip": "ellie.seatedIdle.east"
+      },
+      {
+        "row": 8,
+        "clip": "callum.bite.east"
+      },
+      {
+        "row": 9,
+        "clip": "ellie.bite.east"
+      },
+      {
+        "row": 10,
+        "clip": "callum.sip.east"
+      },
+      {
+        "row": 11,
+        "clip": "ellie.sip.east"
+      },
+      {
+        "row": 12,
+        "clip": "callum.carryWalk.east"
+      },
+      {
+        "row": 13,
+        "clip": "ellie.carryWalk.east"
+      },
+      {
+        "row": 14,
+        "clip": "callum.sleep.east"
+      },
+      {
+        "row": 15,
+        "clip": "ellie.sleep.east"
+      },
+      {
+        "row": 16,
+        "clip": "callum.tendPlant.east"
+      },
+      {
+        "row": 17,
+        "clip": "ellie.tendPlant.east"
+      },
+      {
+        "row": 18,
+        "clip": "callum.waterPlant.east"
+      },
+      {
+        "row": 19,
+        "clip": "ellie.waterPlant.east"
+      },
+      {
+        "row": 20,
+        "clip": "callum.harvest.east"
+      },
+      {
+        "row": 21,
+        "clip": "ellie.harvest.east"
+      },
+      {
+        "row": 22,
+        "clip": "callum.playToy.east"
+      },
+      {
+        "row": 23,
+        "clip": "ellie.playToy.east"
+      },
+      {
+        "row": 24,
+        "clip": "callum.read.east"
+      },
+      {
+        "row": 25,
+        "clip": "ellie.read.east"
+      }
+    ],
+    "order": "each activity: Callum east row then Ellie east row; each column one frame; composited prop preview only",
+    "westImage": "preview-west.png",
+    "westRows": [
+      {
+        "row": 0,
+        "clip": "callum.idle.west"
+      },
+      {
+        "row": 1,
+        "clip": "ellie.idle.west"
+      },
+      {
+        "row": 2,
+        "clip": "callum.walk.west"
+      },
+      {
+        "row": 3,
+        "clip": "ellie.walk.west"
+      },
+      {
+        "row": 4,
+        "clip": "callum.sitDown.west"
+      },
+      {
+        "row": 5,
+        "clip": "ellie.sitDown.west"
+      },
+      {
+        "row": 6,
+        "clip": "callum.seatedIdle.west"
+      },
+      {
+        "row": 7,
+        "clip": "ellie.seatedIdle.west"
+      },
+      {
+        "row": 8,
+        "clip": "callum.bite.west"
+      },
+      {
+        "row": 9,
+        "clip": "ellie.bite.west"
+      },
+      {
+        "row": 10,
+        "clip": "callum.sip.west"
+      },
+      {
+        "row": 11,
+        "clip": "ellie.sip.west"
+      },
+      {
+        "row": 12,
+        "clip": "callum.carryWalk.west"
+      },
+      {
+        "row": 13,
+        "clip": "ellie.carryWalk.west"
+      },
+      {
+        "row": 14,
+        "clip": "callum.sleep.west"
+      },
+      {
+        "row": 15,
+        "clip": "ellie.sleep.west"
+      },
+      {
+        "row": 16,
+        "clip": "callum.tendPlant.west"
+      },
+      {
+        "row": 17,
+        "clip": "ellie.tendPlant.west"
+      },
+      {
+        "row": 18,
+        "clip": "callum.waterPlant.west"
+      },
+      {
+        "row": 19,
+        "clip": "ellie.waterPlant.west"
+      },
+      {
+        "row": 20,
+        "clip": "callum.harvest.west"
+      },
+      {
+        "row": 21,
+        "clip": "ellie.harvest.west"
+      },
+      {
+        "row": 22,
+        "clip": "callum.playToy.west"
+      },
+      {
+        "row": 23,
+        "clip": "ellie.playToy.west"
+      },
+      {
+        "row": 24,
+        "clip": "callum.read.west"
+      },
+      {
+        "row": 25,
+        "clip": "ellie.read.west"
+      }
+    ],
+    "familyImage": "family-preview.png",
+    "familyRows": [
+      {
+        "row": 0,
+        "event": "T01",
+        "phase": [0, 0.48, 0.86]
+      },
+      {
+        "row": 1,
+        "event": "T02",
+        "phase": [0, 0.48, 0.86]
+      },
+      {
+        "row": 2,
+        "event": "T10",
+        "phase": [0, 0.48, 0.86]
+      },
+      {
+        "row": 3,
+        "event": "T11",
+        "phase": [0, 0.48, 0.86]
+      },
+      {
+        "row": 4,
+        "event": "T12",
+        "phase": [0, 0.48, 0.86]
+      },
+      {
+        "row": 5,
+        "event": "T18",
+        "phase": [0, 0.48, 0.86]
+      }
+    ],
+    "familyNote": "Six paired visual-track previews at 0%, 48%, 86% of a common proposed visual cycle; no chair/bed/plant collision validation."
+  }
+}
