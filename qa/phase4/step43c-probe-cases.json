@@ -1,0 +1,353 @@
+{
+  "schemaVersion": 1,
+  "baseline": "95f2afe6cebabd93d3bdc069904bbec0ab8e1d16",
+  "status": "Proposed acceptance cases; static reference checks only, no runtime validation.",
+  "phaseTransitions": {
+    "queued": "establishOrbit",
+    "establishOrbit": "board",
+    "board": "seal",
+    "seal": "lower",
+    "lower": "release",
+    "release": "outbound",
+    "outbound": "extract",
+    "extract": "return",
+    "return": "rendezvous",
+    "rendezvous": "recover",
+    "recover": "unload",
+    "unload": "complete",
+    "complete": null
+  },
+  "conservationVectors": {
+    "fresh": {
+      "remainingStart": 20,
+      "extracted": 0,
+      "remaining": 20,
+      "probe": 0,
+      "bay": 0,
+      "carrier": 0,
+      "delivered": 0,
+      "capacity": 4,
+      "valid": true
+    },
+    "midExtraction": {
+      "remainingStart": 20,
+      "extracted": 3,
+      "remaining": 17,
+      "probe": 3,
+      "bay": 0,
+      "carrier": 0,
+      "delivered": 0,
+      "capacity": 4,
+      "valid": true
+    },
+    "full": {
+      "remainingStart": 20,
+      "extracted": 4,
+      "remaining": 16,
+      "probe": 4,
+      "bay": 0,
+      "carrier": 0,
+      "delivered": 0,
+      "capacity": 4,
+      "valid": true
+    },
+    "inTransfer": {
+      "remainingStart": 20,
+      "extracted": 4,
+      "remaining": 16,
+      "probe": 1,
+      "bay": 1,
+      "carrier": 1,
+      "delivered": 1,
+      "capacity": 4,
+      "valid": true
+    },
+    "complete": {
+      "remainingStart": 20,
+      "extracted": 4,
+      "remaining": 16,
+      "probe": 0,
+      "bay": 0,
+      "carrier": 0,
+      "delivered": 4,
+      "capacity": 4,
+      "valid": true
+    },
+    "duplicate": {
+      "remainingStart": 20,
+      "extracted": 4,
+      "remaining": 16,
+      "probe": 4,
+      "bay": 1,
+      "carrier": 0,
+      "delivered": 0,
+      "capacity": 4,
+      "valid": false
+    },
+    "overCapacity": {
+      "remainingStart": 20,
+      "extracted": 5,
+      "remaining": 15,
+      "probe": 5,
+      "bay": 0,
+      "carrier": 0,
+      "delivered": 0,
+      "capacity": 4,
+      "valid": false
+    },
+    "lost": {
+      "remainingStart": 20,
+      "extracted": 4,
+      "remaining": 16,
+      "probe": 1,
+      "bay": 1,
+      "carrier": 0,
+      "delivered": 1,
+      "capacity": 4,
+      "valid": false
+    },
+    "wrongSource": {
+      "remainingStart": 20,
+      "extracted": 4,
+      "remaining": 17,
+      "probe": 4,
+      "bay": 0,
+      "carrier": 0,
+      "delivered": 0,
+      "capacity": 4,
+      "valid": false
+    }
+  },
+  "relativeOrbitVectors": {
+    "relativeAtZero": {
+      "center": {
+        "x": 100,
+        "y": 200
+      },
+      "centerVelocity": {
+        "x": 3,
+        "y": -2
+      },
+      "radius": 10,
+      "phase": 0,
+      "rate": 0.1,
+      "expectedPosition": {
+        "x": 110,
+        "y": 200
+      },
+      "expectedVelocity": {
+        "x": 3,
+        "y": -1
+      }
+    },
+    "relativeQuarter": {
+      "center": {
+        "x": -50,
+        "y": 80
+      },
+      "centerVelocity": {
+        "x": 2,
+        "y": 1
+      },
+      "radius": 20,
+      "phase": 1.5707963267948966,
+      "rate": 0.2,
+      "expectedPosition": {
+        "x": -50,
+        "y": 100
+      },
+      "expectedVelocity": {
+        "x": -2,
+        "y": 1
+      }
+    },
+    "relativeHalf": {
+      "center": {
+        "x": 0,
+        "y": 0
+      },
+      "centerVelocity": {
+        "x": 0,
+        "y": 0
+      },
+      "radius": 30,
+      "phase": 3.141592653589793,
+      "rate": 0.1,
+      "expectedPosition": {
+        "x": -30,
+        "y": 0
+      },
+      "expectedVelocity": {
+        "x": 0,
+        "y": -3
+      }
+    }
+  },
+  "cases": {
+    "bayLocked": {
+      "setup": "Fresh modular game",
+      "action": "Request probe mission",
+      "expected": "Reject; no reservation or extraction."
+    },
+    "cradleOnly": {
+      "setup": "Bay restored but no commissioned probe/approved tech",
+      "action": "Launch",
+      "expected": "Reject with exact missing capability."
+    },
+    "wrongTarget": {
+      "setup": "Known wreck/asteroid or unknown ID",
+      "action": "Select planet mission",
+      "expected": "Reject; no navigation or extraction."
+    },
+    "falseOrbit": {
+      "setup": "Ship stopped near planet; no orbit controller stability",
+      "action": "Launch",
+      "expected": "Reject; stopped is not orbit."
+    },
+    "movingOrbit": {
+      "setup": "Planet center moves deterministically",
+      "action": "Establish hold and launch",
+      "expected": "Stable relative pose/velocity; actual safe clearance."
+    },
+    "boardReal": {
+      "setup": "Callum walks toward cradle; not yet arrived",
+      "action": "Advance board",
+      "expected": "No absence before actual boarding; no teleport."
+    },
+    "crewBusy": {
+      "setup": "Callum holds ore/meal or on EVA",
+      "action": "Queue probe",
+      "expected": "Wait for safe handoff; existing cargo retained."
+    },
+    "ellieAndPip": {
+      "setup": "No compatible mining droid commissioned",
+      "action": "Assign Ellie or Pip",
+      "expected": "Reject; no invented capability."
+    },
+    "droidMission": {
+      "setup": "Approved compatible mining droid installed",
+      "action": "Launch with droid",
+      "expected": "Droid unavailable elsewhere; Callum onboard eligible; no parallel droid task."
+    },
+    "ringClear": {
+      "setup": "Proposed cradle/hatch, room doors and fixtures",
+      "action": "Validate actual walkable ring and approaches",
+      "expected": "No blocked route, collision or uncovered shaft."
+    },
+    "sealInterlock": {
+      "setup": "Inner boundary open or unsafe pressure",
+      "action": "Lower/open floor",
+      "expected": "Reject; both boundaries never open unsafely."
+    },
+    "blockedLower": {
+      "setup": "Fixture/actor/expansion obstruction in swept launch area",
+      "action": "Lower",
+      "expected": "Hold; no clipping or release."
+    },
+    "releasePhysical": {
+      "setup": "Probe partially lowered and clamped",
+      "action": "Advance launch",
+      "expected": "Only detach after actual clearance; independent world pose."
+    },
+    "flightLock": {
+      "setup": "Probe away, main ship orbit-holding",
+      "action": "Manual/AUTO departure, invalid hull edits or EVA",
+      "expected": "Reject conflicting action at model; actual hold continues."
+    },
+    "outbound": {
+      "setup": "Released probe not at extraction site",
+      "action": "Attempt work",
+      "expected": "No ore before actual arrival."
+    },
+    "limitedStock": {
+      "setup": "Planet remaining/reservable stock below request",
+      "action": "Extract",
+      "expected": "Only valid units, source debited once; return when depleted."
+    },
+    "techGate": {
+      "setup": "Deep material exists but approved level absent",
+      "action": "Request deep extraction",
+      "expected": "Reject; no prototype collector shortcut."
+    },
+    "fullCargo": {
+      "setup": "Probe at actual cargo capacity",
+      "action": "Advance extract",
+      "expected": "No extra material; transition to return."
+    },
+    "recallBeforeRelease": {
+      "setup": "Board/seal/lower stage",
+      "action": "Recall",
+      "expected": "Reverse safe pressure/clamps; no ore or teleport."
+    },
+    "recallWithCargo": {
+      "setup": "Active mission with physical cargo",
+      "action": "Recall",
+      "expected": "Preserve acquired material; release only unused reservation; return."
+    },
+    "powerLoss": {
+      "setup": "Power failure during extraction or chamber cycle",
+      "action": "Tick/recall",
+      "expected": "No extraction without grant; approved safe fallback preserves crew/cargo."
+    },
+    "orbitLost": {
+      "setup": "Unsafe orbit/rendezvous while probe away",
+      "action": "Return",
+      "expected": "Safe hold/replan; no forced teleport, departure or cargo loss."
+    },
+    "blockedReturn": {
+      "setup": "Floor/hatch or rendezvous approach blocked",
+      "action": "Recover then clear",
+      "expected": "Wait in safe valid state; resume exact route; no hull clipping."
+    },
+    "sameHatch": {
+      "setup": "Probe approaches recovered bay",
+      "action": "Recover",
+      "expected": "Actual pose match, same floor hatch, clamp, close only clear, normal pressure before exit."
+    },
+    "fullStorage": {
+      "setup": "Returned probe with cargo and full endpoint",
+      "action": "Unload",
+      "expected": "Retain cargo/bay occupancy; no auto deposit/overflow or new launch."
+    },
+    "physicalDelivery": {
+      "setup": "Cargo in docked probe or buffer, carrier not arrived",
+      "action": "Attempt withdrawal and then physical pickup/delivery",
+      "expected": "No premature stock; same carrier, one deposit on arrival."
+    },
+    "savePhases": {
+      "setup": "Separate checkpoint during each phase",
+      "action": "Load and advance same ticks",
+      "expected": "Equivalent world pose, orbit/route, crew, pressure and custody; no duplicate extraction."
+    },
+    "invalidSave": {
+      "setup": "Unknown target, duplicate cargo, invalid phase/hatch, conflicting crew",
+      "action": "Import",
+      "expected": "Reject detached; previous session and checkpoint untouched."
+    },
+    "sectorReturn": {
+      "setup": "Visit known planet after distant detour/cache eviction",
+      "action": "Extract approved remaining units",
+      "expected": "Same planet ID and stock; no re-roll/respawn."
+    },
+    "familyContinuity": {
+      "setup": "Callum off ship over meals/bedtime",
+      "action": "Advance clock and independent Ellie routine",
+      "expected": "No parallel Callum tasks or Ellie industrial work; ordinary job preserved."
+    },
+    "bootstrap": {
+      "setup": "Fresh progression before coffin and probe unlocked",
+      "action": "Reach Probe Bay through approved physical ore chain",
+      "expected": "No planet extraction prerequisite for first bar; no injected materials."
+    },
+    "oldPrototype": {
+      "setup": "Old save with extracted planet stock or partial prototype mining",
+      "action": "Migrate approved path",
+      "expected": "Preserve depletion; no conversion of partial progress to ore or dual extraction."
+    },
+    "adapterParity": {
+      "setup": "Actual Vue/offline same candidate",
+      "action": "Launch, recall, recover, save and reload",
+      "expected": "Equivalent real state/readouts; no fake power, teleport or playback replay."
+    }
+  }
+}
