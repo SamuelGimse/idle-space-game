@@ -2,13 +2,13 @@
 
 Oppdatert 11. desember 2026 etter gjennomgang av GitHub og tilgjengelige prosjektdokumenter. Denne filen er eneste autoritative arbeidsliste. Plan-chatten vedlikeholder den; tidligere milepæler nedenfor er referanse, ikke oppdatert teststatus.
 
-**Viktig:** `main` har 42c TypeScript/Vue-kildekode. GitHub Pages har stabil 42d HTML og separat 42e-måltidseksperiment. Ingen av de nyere HTML-byggene er bevis på integrert TypeScript/Vue-kildekode. Den opprinnelige 42d-kildepakken og fullstendige grafikkmastere er ikke sikret ennå. Se [gjenopprettingsstatus](docs/RECOVERY-STATUS.md).
+**Viktig:** `main` har 42c TypeScript/Vue-kildekode. GitHub Pages har stabil 42d HTML og separat 42e-måltidseksperiment. Ingen av de nyere HTML-byggene er bevis på integrert TypeScript/Vue-kildekode. De komplette kjørbare modulene fra 42d og 42e er sikret byte-identisk i [recovery-grenen](https://github.com/SamuelGimse/idle-space-game/tree/b4b6d39b8fcf6405b69130b47c94646b3599dcac/recovery). Den opprinnelige nyere TypeScript/Vue-kilden er ikke gjenfunnet; den skal rekonstrueres fra 42c og de faktiske runtime-modulene. Godkjent gangatlas, P0–P4-utkast og hovedatlas v2.1 er nå sikret; enkelte øvrige grafikkmastere og WAV-originaler mangler fortsatt i repoet. Se [gjenopprettingsstatus](docs/RECOVERY-STATUS.md).
 
 | Oppgave | Status | Neste krav |
 | --- | --- | --- |
 | 42b — UI | Kjerne/HTML tidligere testet | Full Vue-godkjenning. |
 | 42c — Modulært skip | Kildekode på main | 12 romplasser, hovedgang, seks hatcher, faste endeseksjoner, ett solcellepanel. Full skrogkunst, korridorkatalog, sammenkobling og lagringsmigrering gjenstår. |
-| 42d — Restaurering og matproduksjon | Stabil publisert HTML; 91 tidligere kjernetester dokumentert | Gjenopprett og integrer 42d-kilden. Alle ni låste rom har restaureringsoppskrifter i 42d-rapporten. Cargo Hold gir 5 scrap; Smelter/Collection Room bruker scrap. Workshop låser opp Construction PC; Pip monteres ved dock. Kultivator og fysisk tomatlevering til kjøleskap er dokumentert. Full reparasjonsgrafikk, lyssetting, modellprioritering og Vue-verifisering gjenstår. |
+| 42d — Restaurering og matproduksjon | Stabil publisert HTML; 91 tidligere kjernetester dokumentert | Port 42d fra de gjenopprettede runtime-modulene inn i 42c TypeScript/Vue; ikke vent på det gamle ZIP-arkivet. Alle ni låste rom har restaureringsoppskrifter i 42d-rapporten. Cargo Hold gir 5 scrap; Smelter/Collection Room bruker scrap. Workshop låser opp Construction PC; Pip monteres ved dock. Kultivator og fysisk tomatlevering til kjøleskap er dokumentert. Full reparasjonsgrafikk, lyssetting, modellprioritering og Vue-verifisering gjenstår. |
 | 42e — Familie og mat | Separat eksperimentell HTML; 13 tidligere mock-/patchtester, nettlesergodkjenning gjenstår | Port til typed source etter 42d-gjenoppretting. Verifiser ekte ruter, avbrudd, måltider, bonuser og save/load. Integrer godkjente sprites, sitting/spising og familieaktiviteter. |
 | 43–43c | Planlagt | Vrak og historie, fysisk kanon/magnet/Collection Room, EVA med tether, planetsonde med gulvluke. |
 | 44–49 | Planlagt | Flyttbare rom, modulære tunneler, byggeplasser, maskinoppgraderinger, rør, strøm/batterier og fremdrift. |
@@ -16,9 +16,9 @@ Oppdatert 11. desember 2026 etter gjennomgang av GitHub og tilgjengelige prosjek
 
 ## Prioritert neste arbeid
 
-1. Sikre manglende 42d-kildearkiv og unike grafikk-/lydmastere. Ikke slette chatter med eneste kopi før verifisert commit. Se `docs/RECOVERY-STATUS.md`.
-2. Integrere 42d-kilden uten å overskrive stabil HTML; sammenligne med den publiserte 42d.
-3. Integrere 42e-måltider i typed source og Vue-adapter, med separate tester. Behold eksperimentelle saves separat.
+1. Port 42d fra de 65 gjenopprettede runtime-modulene og eksisterende 42c TypeScript/Vue. Sammenlign faktisk spilloppførsel; ikke overskriv stabil HTML. Originalarkivet er ikke lenger en blokkering for videre arbeid.
+2. Integrere 42e-måltider fra de 66 gjenopprettede runtime-modulene i typed source og Vue-adapter, med separate tester. Behold eksperimentelle saves separat.
+3. Importere gjenværende unike grafikkmastere fra den separate, verifiserte asset-handoffpakken hvis den er tilgjengelig. Behold godkjent gangatlas og kildefiler på GitHub. WAV-mastere kan gjenopprettes senere; alle 43 runtime-lyder er sikret. Se `docs/RECOVERY-STATUS.md`.
 4. Fullføre akseptansekriteriene i `docs/PHASE-4.md` og `experiments/42e-meals/README.md`. Kjør Node 24, `npm ci`, `npm run verify`, relevante smoke-/browser-tester, IndexedDB og tofanelås. Rapporter faktiske resultater.
 5. Integrere godkjente karakterark og modulært skrog. Fullfør utestående fase 4 før fase 43.
 

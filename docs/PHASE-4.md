@@ -2,7 +2,7 @@
 
 Beslutninger fra den reviderte arbeidslisten. Denne spesifikasjonen erstatter motstridende layout- og startregler i eldre dokumentasjon. Eksisterende rom, mekanikker, saves og grafikk skal migreres, ikke forkastes.
 
-Status: Kildekoden på main er 42c. Publisert 42d HTML har alle ni restaureringsoppskrifter og første matproduksjon ifølge `STEPS-42D.md`; separat publisert 42e HTML er eksperimentell og mangler nettlesergodkjenning. Gjenoppretting av nyere TypeScript/Vue-kilde, full skrogkunst, layoutmigrering og fase 4-akseptanse gjenstår. Se `../Arbeidsplan.md` for gjeldende arbeidsstatus og `RELEASES.md` for bygg. Originale 01–66 beholdes. Full prosjektgodkjenning er fortsatt åpen.
+Status: Kildekoden på main er 42c. Publisert 42d HTML har alle ni restaureringsoppskrifter og første matproduksjon ifølge `STEPS-42D.md`; separat publisert 42e HTML er eksperimentell og mangler nettlesergodkjenning. De kjørbare 42d/42e-modulene er [sikret på GitHub](https://github.com/SamuelGimse/idle-space-game/tree/b4b6d39b8fcf6405b69130b47c94646b3599dcac/recovery); portering til TypeScript/Vue, full skrogkunst, layoutmigrering og fase 4-akseptanse gjenstår. Se `../Arbeidsplan.md` for gjeldende arbeidsstatus og `RELEASES.md` for bygg. Originale 01–66 beholdes. Full prosjektgodkjenning er fortsatt åpen.
 
 ## 42b — Operasjonsgrensesnitt
 

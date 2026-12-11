@@ -1,0 +1,2596 @@
+{
+  "version": "walk-v2-review",
+  "status": "user-approved-walk; original idle only",
+  "source": "image(5).webp",
+  "sourceSha256": "b3564e8d742526985b63e048e1220170ab9c95160ff6ccc72026281f382d554d",
+  "frameSize": [
+    160,
+    240
+  ],
+  "anchor": [
+    80,
+    230
+  ],
+  "directions": [
+    "south",
+    "west",
+    "east",
+    "north"
+  ],
+  "spriteScale": 0.5,
+  "idleFrames": 1,
+  "walkFrames": 8,
+  "walkCycleDistanceDisplayPx": {
+    "callum": {
+      "south": 18,
+      "north": 18,
+      "east": 46,
+      "west": 46
+    },
+    "ellie": {
+      "south": 14,
+      "north": 14,
+      "east": 30,
+      "west": 30
+    }
+  },
+  "phaseOrder": [
+    "leftContact",
+    "leftDown",
+    "leftPassing",
+    "leftToeOff",
+    "rightContact",
+    "rightDown",
+    "rightPassing",
+    "rightToeOff"
+  ],
+  "note": "Original idle poses and upper bodies unchanged. Lower limbs composed from source pixels with nearest-neighbor transforms; visual gait still requires approval. No props. Original partial alpha preserved. Not the rejected v4 atlas.",
+  "frames": [
+    {
+      "character": "callum",
+      "direction": "south",
+      "state": "idle",
+      "frame": 0,
+      "rect": [
+        0,
+        0,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ]
+    },
+    {
+      "character": "callum",
+      "direction": "south",
+      "state": "walk",
+      "frame": 0,
+      "phase": "rightContact",
+      "rect": [
+        160,
+        0,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "left",
+          "phase": 4,
+          "offset": [
+            0,
+            -10
+          ],
+          "swing": false
+        },
+        {
+          "leg": "right",
+          "phase": 0,
+          "offset": [
+            0,
+            8
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "callum",
+      "direction": "south",
+      "state": "walk",
+      "frame": 1,
+      "phase": "rightDown",
+      "rect": [
+        320,
+        0,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "left",
+          "phase": 5,
+          "offset": [
+            0,
+            -13
+          ],
+          "swing": true
+        },
+        {
+          "leg": "right",
+          "phase": 1,
+          "offset": [
+            0,
+            5
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "callum",
+      "direction": "south",
+      "state": "walk",
+      "frame": 2,
+      "phase": "rightPassing",
+      "rect": [
+        480,
+        0,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "left",
+          "phase": 6,
+          "offset": [
+            0,
+            -9
+          ],
+          "swing": true
+        },
+        {
+          "leg": "right",
+          "phase": 2,
+          "offset": [
+            0,
+            0
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "callum",
+      "direction": "south",
+      "state": "walk",
+      "frame": 3,
+      "phase": "rightToeOff",
+      "rect": [
+        640,
+        0,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "right",
+          "phase": 3,
+          "offset": [
+            0,
+            -5
+          ],
+          "swing": false
+        },
+        {
+          "leg": "left",
+          "phase": 7,
+          "offset": [
+            0,
+            0
+          ],
+          "swing": true
+        }
+      ]
+    },
+    {
+      "character": "callum",
+      "direction": "south",
+      "state": "walk",
+      "frame": 4,
+      "phase": "leftContact",
+      "rect": [
+        800,
+        0,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "right",
+          "phase": 4,
+          "offset": [
+            0,
+            -10
+          ],
+          "swing": false
+        },
+        {
+          "leg": "left",
+          "phase": 0,
+          "offset": [
+            0,
+            8
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "callum",
+      "direction": "south",
+      "state": "walk",
+      "frame": 5,
+      "phase": "leftDown",
+      "rect": [
+        960,
+        0,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "right",
+          "phase": 5,
+          "offset": [
+            0,
+            -13
+          ],
+          "swing": true
+        },
+        {
+          "leg": "left",
+          "phase": 1,
+          "offset": [
+            0,
+            5
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "callum",
+      "direction": "south",
+      "state": "walk",
+      "frame": 6,
+      "phase": "leftPassing",
+      "rect": [
+        1120,
+        0,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "right",
+          "phase": 6,
+          "offset": [
+            0,
+            -9
+          ],
+          "swing": true
+        },
+        {
+          "leg": "left",
+          "phase": 2,
+          "offset": [
+            0,
+            0
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "callum",
+      "direction": "south",
+      "state": "walk",
+      "frame": 7,
+      "phase": "leftToeOff",
+      "rect": [
+        1280,
+        0,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "left",
+          "phase": 3,
+          "offset": [
+            0,
+            -5
+          ],
+          "swing": false
+        },
+        {
+          "leg": "right",
+          "phase": 7,
+          "offset": [
+            0,
+            0
+          ],
+          "swing": true
+        }
+      ]
+    },
+    {
+      "character": "callum",
+      "direction": "west",
+      "state": "idle",
+      "frame": 0,
+      "rect": [
+        0,
+        240,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ]
+    },
+    {
+      "character": "callum",
+      "direction": "west",
+      "state": "walk",
+      "frame": 0,
+      "phase": "rightContact",
+      "rect": [
+        160,
+        240,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "right",
+          "phase": 0,
+          "offset": [
+            -23,
+            -3
+          ],
+          "swing": false
+        },
+        {
+          "leg": "left",
+          "phase": 4,
+          "offset": [
+            23,
+            0
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "callum",
+      "direction": "west",
+      "state": "walk",
+      "frame": 1,
+      "phase": "rightDown",
+      "rect": [
+        320,
+        240,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "right",
+          "phase": 1,
+          "offset": [
+            -12,
+            -3
+          ],
+          "swing": false
+        },
+        {
+          "leg": "left",
+          "phase": 5,
+          "offset": [
+            12,
+            -11
+          ],
+          "swing": true
+        }
+      ]
+    },
+    {
+      "character": "callum",
+      "direction": "west",
+      "state": "walk",
+      "frame": 2,
+      "phase": "rightPassing",
+      "rect": [
+        480,
+        240,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "right",
+          "phase": 2,
+          "offset": [
+            0,
+            -3
+          ],
+          "swing": false
+        },
+        {
+          "leg": "left",
+          "phase": 6,
+          "offset": [
+            0,
+            -13
+          ],
+          "swing": true
+        }
+      ]
+    },
+    {
+      "character": "callum",
+      "direction": "west",
+      "state": "walk",
+      "frame": 3,
+      "phase": "rightToeOff",
+      "rect": [
+        640,
+        240,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "right",
+          "phase": 3,
+          "offset": [
+            12,
+            -3
+          ],
+          "swing": false
+        },
+        {
+          "leg": "left",
+          "phase": 7,
+          "offset": [
+            -12,
+            -7
+          ],
+          "swing": true
+        }
+      ]
+    },
+    {
+      "character": "callum",
+      "direction": "west",
+      "state": "walk",
+      "frame": 4,
+      "phase": "leftContact",
+      "rect": [
+        800,
+        240,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "right",
+          "phase": 4,
+          "offset": [
+            23,
+            -3
+          ],
+          "swing": false
+        },
+        {
+          "leg": "left",
+          "phase": 0,
+          "offset": [
+            -23,
+            0
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "callum",
+      "direction": "west",
+      "state": "walk",
+      "frame": 5,
+      "phase": "leftDown",
+      "rect": [
+        960,
+        240,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "right",
+          "phase": 5,
+          "offset": [
+            12,
+            -14
+          ],
+          "swing": true
+        },
+        {
+          "leg": "left",
+          "phase": 1,
+          "offset": [
+            -12,
+            0
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "callum",
+      "direction": "west",
+      "state": "walk",
+      "frame": 6,
+      "phase": "leftPassing",
+      "rect": [
+        1120,
+        240,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "right",
+          "phase": 6,
+          "offset": [
+            0,
+            -16
+          ],
+          "swing": true
+        },
+        {
+          "leg": "left",
+          "phase": 2,
+          "offset": [
+            0,
+            0
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "callum",
+      "direction": "west",
+      "state": "walk",
+      "frame": 7,
+      "phase": "leftToeOff",
+      "rect": [
+        1280,
+        240,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "right",
+          "phase": 7,
+          "offset": [
+            -12,
+            -10
+          ],
+          "swing": true
+        },
+        {
+          "leg": "left",
+          "phase": 3,
+          "offset": [
+            12,
+            0
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "callum",
+      "direction": "east",
+      "state": "idle",
+      "frame": 0,
+      "rect": [
+        0,
+        480,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ]
+    },
+    {
+      "character": "callum",
+      "direction": "east",
+      "state": "walk",
+      "frame": 0,
+      "phase": "leftContact",
+      "rect": [
+        160,
+        480,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "left",
+          "phase": 0,
+          "offset": [
+            23,
+            -3
+          ],
+          "swing": false
+        },
+        {
+          "leg": "right",
+          "phase": 4,
+          "offset": [
+            -23,
+            0
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "callum",
+      "direction": "east",
+      "state": "walk",
+      "frame": 1,
+      "phase": "leftDown",
+      "rect": [
+        320,
+        480,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "left",
+          "phase": 1,
+          "offset": [
+            12,
+            -3
+          ],
+          "swing": false
+        },
+        {
+          "leg": "right",
+          "phase": 5,
+          "offset": [
+            -12,
+            -11
+          ],
+          "swing": true
+        }
+      ]
+    },
+    {
+      "character": "callum",
+      "direction": "east",
+      "state": "walk",
+      "frame": 2,
+      "phase": "leftPassing",
+      "rect": [
+        480,
+        480,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "left",
+          "phase": 2,
+          "offset": [
+            0,
+            -3
+          ],
+          "swing": false
+        },
+        {
+          "leg": "right",
+          "phase": 6,
+          "offset": [
+            0,
+            -13
+          ],
+          "swing": true
+        }
+      ]
+    },
+    {
+      "character": "callum",
+      "direction": "east",
+      "state": "walk",
+      "frame": 3,
+      "phase": "leftToeOff",
+      "rect": [
+        640,
+        480,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "left",
+          "phase": 3,
+          "offset": [
+            -12,
+            -3
+          ],
+          "swing": false
+        },
+        {
+          "leg": "right",
+          "phase": 7,
+          "offset": [
+            12,
+            -7
+          ],
+          "swing": true
+        }
+      ]
+    },
+    {
+      "character": "callum",
+      "direction": "east",
+      "state": "walk",
+      "frame": 4,
+      "phase": "rightContact",
+      "rect": [
+        800,
+        480,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "left",
+          "phase": 4,
+          "offset": [
+            -23,
+            -3
+          ],
+          "swing": false
+        },
+        {
+          "leg": "right",
+          "phase": 0,
+          "offset": [
+            23,
+            0
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "callum",
+      "direction": "east",
+      "state": "walk",
+      "frame": 5,
+      "phase": "rightDown",
+      "rect": [
+        960,
+        480,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "left",
+          "phase": 5,
+          "offset": [
+            -12,
+            -14
+          ],
+          "swing": true
+        },
+        {
+          "leg": "right",
+          "phase": 1,
+          "offset": [
+            12,
+            0
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "callum",
+      "direction": "east",
+      "state": "walk",
+      "frame": 6,
+      "phase": "rightPassing",
+      "rect": [
+        1120,
+        480,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "left",
+          "phase": 6,
+          "offset": [
+            0,
+            -16
+          ],
+          "swing": true
+        },
+        {
+          "leg": "right",
+          "phase": 2,
+          "offset": [
+            0,
+            0
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "callum",
+      "direction": "east",
+      "state": "walk",
+      "frame": 7,
+      "phase": "rightToeOff",
+      "rect": [
+        1280,
+        480,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "left",
+          "phase": 7,
+          "offset": [
+            12,
+            -10
+          ],
+          "swing": true
+        },
+        {
+          "leg": "right",
+          "phase": 3,
+          "offset": [
+            -12,
+            0
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "callum",
+      "direction": "north",
+      "state": "idle",
+      "frame": 0,
+      "rect": [
+        0,
+        720,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ]
+    },
+    {
+      "character": "callum",
+      "direction": "north",
+      "state": "walk",
+      "frame": 0,
+      "phase": "leftContact",
+      "rect": [
+        160,
+        720,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "left",
+          "phase": 0,
+          "offset": [
+            0,
+            -10
+          ],
+          "swing": false
+        },
+        {
+          "leg": "right",
+          "phase": 4,
+          "offset": [
+            0,
+            8
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "callum",
+      "direction": "north",
+      "state": "walk",
+      "frame": 1,
+      "phase": "leftDown",
+      "rect": [
+        320,
+        720,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "left",
+          "phase": 1,
+          "offset": [
+            0,
+            -5
+          ],
+          "swing": false
+        },
+        {
+          "leg": "right",
+          "phase": 5,
+          "offset": [
+            0,
+            -3
+          ],
+          "swing": true
+        }
+      ]
+    },
+    {
+      "character": "callum",
+      "direction": "north",
+      "state": "walk",
+      "frame": 2,
+      "phase": "leftPassing",
+      "rect": [
+        480,
+        720,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "right",
+          "phase": 6,
+          "offset": [
+            0,
+            -9
+          ],
+          "swing": true
+        },
+        {
+          "leg": "left",
+          "phase": 2,
+          "offset": [
+            0,
+            0
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "callum",
+      "direction": "north",
+      "state": "walk",
+      "frame": 3,
+      "phase": "leftToeOff",
+      "rect": [
+        640,
+        720,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "right",
+          "phase": 7,
+          "offset": [
+            0,
+            -10
+          ],
+          "swing": true
+        },
+        {
+          "leg": "left",
+          "phase": 3,
+          "offset": [
+            0,
+            5
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "callum",
+      "direction": "north",
+      "state": "walk",
+      "frame": 4,
+      "phase": "rightContact",
+      "rect": [
+        800,
+        720,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "right",
+          "phase": 0,
+          "offset": [
+            0,
+            -10
+          ],
+          "swing": false
+        },
+        {
+          "leg": "left",
+          "phase": 4,
+          "offset": [
+            0,
+            8
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "callum",
+      "direction": "north",
+      "state": "walk",
+      "frame": 5,
+      "phase": "rightDown",
+      "rect": [
+        960,
+        720,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "right",
+          "phase": 1,
+          "offset": [
+            0,
+            -5
+          ],
+          "swing": false
+        },
+        {
+          "leg": "left",
+          "phase": 5,
+          "offset": [
+            0,
+            -3
+          ],
+          "swing": true
+        }
+      ]
+    },
+    {
+      "character": "callum",
+      "direction": "north",
+      "state": "walk",
+      "frame": 6,
+      "phase": "rightPassing",
+      "rect": [
+        1120,
+        720,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "left",
+          "phase": 6,
+          "offset": [
+            0,
+            -9
+          ],
+          "swing": true
+        },
+        {
+          "leg": "right",
+          "phase": 2,
+          "offset": [
+            0,
+            0
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "callum",
+      "direction": "north",
+      "state": "walk",
+      "frame": 7,
+      "phase": "rightToeOff",
+      "rect": [
+        1280,
+        720,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "left",
+          "phase": 7,
+          "offset": [
+            0,
+            -10
+          ],
+          "swing": true
+        },
+        {
+          "leg": "right",
+          "phase": 3,
+          "offset": [
+            0,
+            5
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "ellie",
+      "direction": "south",
+      "state": "idle",
+      "frame": 0,
+      "rect": [
+        1440,
+        0,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ]
+    },
+    {
+      "character": "ellie",
+      "direction": "south",
+      "state": "walk",
+      "frame": 0,
+      "phase": "rightContact",
+      "rect": [
+        1600,
+        0,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "left",
+          "phase": 4,
+          "offset": [
+            0,
+            -7
+          ],
+          "swing": false
+        },
+        {
+          "leg": "right",
+          "phase": 0,
+          "offset": [
+            0,
+            7
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "ellie",
+      "direction": "south",
+      "state": "walk",
+      "frame": 1,
+      "phase": "rightDown",
+      "rect": [
+        1760,
+        0,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "left",
+          "phase": 5,
+          "offset": [
+            0,
+            -9
+          ],
+          "swing": true
+        },
+        {
+          "leg": "right",
+          "phase": 1,
+          "offset": [
+            0,
+            4
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "ellie",
+      "direction": "south",
+      "state": "walk",
+      "frame": 2,
+      "phase": "rightPassing",
+      "rect": [
+        1920,
+        0,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "left",
+          "phase": 6,
+          "offset": [
+            0,
+            -6
+          ],
+          "swing": true
+        },
+        {
+          "leg": "right",
+          "phase": 2,
+          "offset": [
+            0,
+            0
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "ellie",
+      "direction": "south",
+      "state": "walk",
+      "frame": 3,
+      "phase": "rightToeOff",
+      "rect": [
+        2080,
+        0,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "right",
+          "phase": 3,
+          "offset": [
+            0,
+            -4
+          ],
+          "swing": false
+        },
+        {
+          "leg": "left",
+          "phase": 7,
+          "offset": [
+            0,
+            1
+          ],
+          "swing": true
+        }
+      ]
+    },
+    {
+      "character": "ellie",
+      "direction": "south",
+      "state": "walk",
+      "frame": 4,
+      "phase": "leftContact",
+      "rect": [
+        2240,
+        0,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "right",
+          "phase": 4,
+          "offset": [
+            0,
+            -7
+          ],
+          "swing": false
+        },
+        {
+          "leg": "left",
+          "phase": 0,
+          "offset": [
+            0,
+            7
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "ellie",
+      "direction": "south",
+      "state": "walk",
+      "frame": 5,
+      "phase": "leftDown",
+      "rect": [
+        2400,
+        0,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "right",
+          "phase": 5,
+          "offset": [
+            0,
+            -9
+          ],
+          "swing": true
+        },
+        {
+          "leg": "left",
+          "phase": 1,
+          "offset": [
+            0,
+            4
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "ellie",
+      "direction": "south",
+      "state": "walk",
+      "frame": 6,
+      "phase": "leftPassing",
+      "rect": [
+        2560,
+        0,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "right",
+          "phase": 6,
+          "offset": [
+            0,
+            -6
+          ],
+          "swing": true
+        },
+        {
+          "leg": "left",
+          "phase": 2,
+          "offset": [
+            0,
+            0
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "ellie",
+      "direction": "south",
+      "state": "walk",
+      "frame": 7,
+      "phase": "leftToeOff",
+      "rect": [
+        2720,
+        0,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "left",
+          "phase": 3,
+          "offset": [
+            0,
+            -4
+          ],
+          "swing": false
+        },
+        {
+          "leg": "right",
+          "phase": 7,
+          "offset": [
+            0,
+            1
+          ],
+          "swing": true
+        }
+      ]
+    },
+    {
+      "character": "ellie",
+      "direction": "west",
+      "state": "idle",
+      "frame": 0,
+      "rect": [
+        1440,
+        240,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ]
+    },
+    {
+      "character": "ellie",
+      "direction": "west",
+      "state": "walk",
+      "frame": 0,
+      "phase": "rightContact",
+      "rect": [
+        1600,
+        240,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "right",
+          "phase": 0,
+          "offset": [
+            -15,
+            -3
+          ],
+          "swing": false
+        },
+        {
+          "leg": "left",
+          "phase": 4,
+          "offset": [
+            15,
+            0
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "ellie",
+      "direction": "west",
+      "state": "walk",
+      "frame": 1,
+      "phase": "rightDown",
+      "rect": [
+        1760,
+        240,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "right",
+          "phase": 1,
+          "offset": [
+            -8,
+            -3
+          ],
+          "swing": false
+        },
+        {
+          "leg": "left",
+          "phase": 5,
+          "offset": [
+            8,
+            -7
+          ],
+          "swing": true
+        }
+      ]
+    },
+    {
+      "character": "ellie",
+      "direction": "west",
+      "state": "walk",
+      "frame": 2,
+      "phase": "rightPassing",
+      "rect": [
+        1920,
+        240,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "right",
+          "phase": 2,
+          "offset": [
+            0,
+            -3
+          ],
+          "swing": false
+        },
+        {
+          "leg": "left",
+          "phase": 6,
+          "offset": [
+            0,
+            -8
+          ],
+          "swing": true
+        }
+      ]
+    },
+    {
+      "character": "ellie",
+      "direction": "west",
+      "state": "walk",
+      "frame": 3,
+      "phase": "rightToeOff",
+      "rect": [
+        2080,
+        240,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "right",
+          "phase": 3,
+          "offset": [
+            8,
+            -3
+          ],
+          "swing": false
+        },
+        {
+          "leg": "left",
+          "phase": 7,
+          "offset": [
+            -8,
+            -4
+          ],
+          "swing": true
+        }
+      ]
+    },
+    {
+      "character": "ellie",
+      "direction": "west",
+      "state": "walk",
+      "frame": 4,
+      "phase": "leftContact",
+      "rect": [
+        2240,
+        240,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "right",
+          "phase": 4,
+          "offset": [
+            15,
+            -3
+          ],
+          "swing": false
+        },
+        {
+          "leg": "left",
+          "phase": 0,
+          "offset": [
+            -15,
+            0
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "ellie",
+      "direction": "west",
+      "state": "walk",
+      "frame": 5,
+      "phase": "leftDown",
+      "rect": [
+        2400,
+        240,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "right",
+          "phase": 5,
+          "offset": [
+            8,
+            -10
+          ],
+          "swing": true
+        },
+        {
+          "leg": "left",
+          "phase": 1,
+          "offset": [
+            -8,
+            0
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "ellie",
+      "direction": "west",
+      "state": "walk",
+      "frame": 6,
+      "phase": "leftPassing",
+      "rect": [
+        2560,
+        240,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "right",
+          "phase": 6,
+          "offset": [
+            0,
+            -11
+          ],
+          "swing": true
+        },
+        {
+          "leg": "left",
+          "phase": 2,
+          "offset": [
+            0,
+            0
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "ellie",
+      "direction": "west",
+      "state": "walk",
+      "frame": 7,
+      "phase": "leftToeOff",
+      "rect": [
+        2720,
+        240,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "right",
+          "phase": 7,
+          "offset": [
+            -8,
+            -7
+          ],
+          "swing": true
+        },
+        {
+          "leg": "left",
+          "phase": 3,
+          "offset": [
+            8,
+            0
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "ellie",
+      "direction": "east",
+      "state": "idle",
+      "frame": 0,
+      "rect": [
+        1440,
+        480,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ]
+    },
+    {
+      "character": "ellie",
+      "direction": "east",
+      "state": "walk",
+      "frame": 0,
+      "phase": "leftContact",
+      "rect": [
+        1600,
+        480,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "left",
+          "phase": 0,
+          "offset": [
+            15,
+            -3
+          ],
+          "swing": false
+        },
+        {
+          "leg": "right",
+          "phase": 4,
+          "offset": [
+            -15,
+            0
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "ellie",
+      "direction": "east",
+      "state": "walk",
+      "frame": 1,
+      "phase": "leftDown",
+      "rect": [
+        1760,
+        480,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "left",
+          "phase": 1,
+          "offset": [
+            8,
+            -3
+          ],
+          "swing": false
+        },
+        {
+          "leg": "right",
+          "phase": 5,
+          "offset": [
+            -8,
+            -7
+          ],
+          "swing": true
+        }
+      ]
+    },
+    {
+      "character": "ellie",
+      "direction": "east",
+      "state": "walk",
+      "frame": 2,
+      "phase": "leftPassing",
+      "rect": [
+        1920,
+        480,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "left",
+          "phase": 2,
+          "offset": [
+            0,
+            -3
+          ],
+          "swing": false
+        },
+        {
+          "leg": "right",
+          "phase": 6,
+          "offset": [
+            0,
+            -8
+          ],
+          "swing": true
+        }
+      ]
+    },
+    {
+      "character": "ellie",
+      "direction": "east",
+      "state": "walk",
+      "frame": 3,
+      "phase": "leftToeOff",
+      "rect": [
+        2080,
+        480,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "left",
+          "phase": 3,
+          "offset": [
+            -8,
+            -3
+          ],
+          "swing": false
+        },
+        {
+          "leg": "right",
+          "phase": 7,
+          "offset": [
+            8,
+            -4
+          ],
+          "swing": true
+        }
+      ]
+    },
+    {
+      "character": "ellie",
+      "direction": "east",
+      "state": "walk",
+      "frame": 4,
+      "phase": "rightContact",
+      "rect": [
+        2240,
+        480,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "left",
+          "phase": 4,
+          "offset": [
+            -15,
+            -3
+          ],
+          "swing": false
+        },
+        {
+          "leg": "right",
+          "phase": 0,
+          "offset": [
+            15,
+            0
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "ellie",
+      "direction": "east",
+      "state": "walk",
+      "frame": 5,
+      "phase": "rightDown",
+      "rect": [
+        2400,
+        480,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "left",
+          "phase": 5,
+          "offset": [
+            -8,
+            -10
+          ],
+          "swing": true
+        },
+        {
+          "leg": "right",
+          "phase": 1,
+          "offset": [
+            8,
+            0
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "ellie",
+      "direction": "east",
+      "state": "walk",
+      "frame": 6,
+      "phase": "rightPassing",
+      "rect": [
+        2560,
+        480,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "left",
+          "phase": 6,
+          "offset": [
+            0,
+            -11
+          ],
+          "swing": true
+        },
+        {
+          "leg": "right",
+          "phase": 2,
+          "offset": [
+            0,
+            0
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "ellie",
+      "direction": "east",
+      "state": "walk",
+      "frame": 7,
+      "phase": "rightToeOff",
+      "rect": [
+        2720,
+        480,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "left",
+          "phase": 7,
+          "offset": [
+            8,
+            -7
+          ],
+          "swing": true
+        },
+        {
+          "leg": "right",
+          "phase": 3,
+          "offset": [
+            -8,
+            0
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "ellie",
+      "direction": "north",
+      "state": "idle",
+      "frame": 0,
+      "rect": [
+        1440,
+        720,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ]
+    },
+    {
+      "character": "ellie",
+      "direction": "north",
+      "state": "walk",
+      "frame": 0,
+      "phase": "leftContact",
+      "rect": [
+        1600,
+        720,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "left",
+          "phase": 0,
+          "offset": [
+            0,
+            -7
+          ],
+          "swing": false
+        },
+        {
+          "leg": "right",
+          "phase": 4,
+          "offset": [
+            0,
+            7
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "ellie",
+      "direction": "north",
+      "state": "walk",
+      "frame": 1,
+      "phase": "leftDown",
+      "rect": [
+        1760,
+        720,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "left",
+          "phase": 1,
+          "offset": [
+            0,
+            -4
+          ],
+          "swing": false
+        },
+        {
+          "leg": "right",
+          "phase": 5,
+          "offset": [
+            0,
+            -1
+          ],
+          "swing": true
+        }
+      ]
+    },
+    {
+      "character": "ellie",
+      "direction": "north",
+      "state": "walk",
+      "frame": 2,
+      "phase": "leftPassing",
+      "rect": [
+        1920,
+        720,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "right",
+          "phase": 6,
+          "offset": [
+            0,
+            -6
+          ],
+          "swing": true
+        },
+        {
+          "leg": "left",
+          "phase": 2,
+          "offset": [
+            0,
+            0
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "ellie",
+      "direction": "north",
+      "state": "walk",
+      "frame": 3,
+      "phase": "leftToeOff",
+      "rect": [
+        2080,
+        720,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "right",
+          "phase": 7,
+          "offset": [
+            0,
+            -7
+          ],
+          "swing": true
+        },
+        {
+          "leg": "left",
+          "phase": 3,
+          "offset": [
+            0,
+            4
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "ellie",
+      "direction": "north",
+      "state": "walk",
+      "frame": 4,
+      "phase": "rightContact",
+      "rect": [
+        2240,
+        720,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "right",
+          "phase": 0,
+          "offset": [
+            0,
+            -7
+          ],
+          "swing": false
+        },
+        {
+          "leg": "left",
+          "phase": 4,
+          "offset": [
+            0,
+            7
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "ellie",
+      "direction": "north",
+      "state": "walk",
+      "frame": 5,
+      "phase": "rightDown",
+      "rect": [
+        2400,
+        720,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "right",
+          "phase": 1,
+          "offset": [
+            0,
+            -4
+          ],
+          "swing": false
+        },
+        {
+          "leg": "left",
+          "phase": 5,
+          "offset": [
+            0,
+            -1
+          ],
+          "swing": true
+        }
+      ]
+    },
+    {
+      "character": "ellie",
+      "direction": "north",
+      "state": "walk",
+      "frame": 6,
+      "phase": "rightPassing",
+      "rect": [
+        2560,
+        720,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "left",
+          "phase": 6,
+          "offset": [
+            0,
+            -6
+          ],
+          "swing": true
+        },
+        {
+          "leg": "right",
+          "phase": 2,
+          "offset": [
+            0,
+            0
+          ],
+          "swing": false
+        }
+      ]
+    },
+    {
+      "character": "ellie",
+      "direction": "north",
+      "state": "walk",
+      "frame": 7,
+      "phase": "rightToeOff",
+      "rect": [
+        2720,
+        720,
+        160,
+        240
+      ],
+      "anchor": [
+        80,
+        230
+      ],
+      "feet": [
+        {
+          "leg": "left",
+          "phase": 7,
+          "offset": [
+            0,
+            -7
+          ],
+          "swing": true
+        },
+        {
+          "leg": "right",
+          "phase": 3,
+          "offset": [
+            0,
+            4
+          ],
+          "swing": false
+        }
+      ]
+    }
+  ],
+  "validation": [
+    {
+      "character": "callum",
+      "direction": "south",
+      "uniqueWalkFrames": 8,
+      "strideSourcePixels": 10
+    },
+    {
+      "character": "callum",
+      "direction": "west",
+      "uniqueWalkFrames": 8,
+      "strideSourcePixels": 23
+    },
+    {
+      "character": "callum",
+      "direction": "east",
+      "uniqueWalkFrames": 8,
+      "strideSourcePixels": 23
+    },
+    {
+      "character": "callum",
+      "direction": "north",
+      "uniqueWalkFrames": 8,
+      "strideSourcePixels": 10
+    },
+    {
+      "character": "ellie",
+      "direction": "south",
+      "uniqueWalkFrames": 8,
+      "strideSourcePixels": 7
+    },
+    {
+      "character": "ellie",
+      "direction": "west",
+      "uniqueWalkFrames": 8,
+      "strideSourcePixels": 15
+    },
+    {
+      "character": "ellie",
+      "direction": "east",
+      "uniqueWalkFrames": 8,
+      "strideSourcePixels": 15
+    },
+    {
+      "character": "ellie",
+      "direction": "north",
+      "uniqueWalkFrames": 8,
+      "strideSourcePixels": 7
+    }
+  ]
+}

@@ -7,7 +7,8 @@ GitHub is the source of truth. Do not depend on old ChatGPT conversations or ZIP
 1. Read the actual current branch and commit. Default branch: `main`. Inspect changes before editing.
 2. Read [Arbeidsplan.md](Arbeidsplan.md), the only active worklist. Read [PHASE-4.md](docs/PHASE-4.md), [RELEASES.md](docs/RELEASES.md) and [RECOVERY-STATUS.md](docs/RECOVERY-STATUS.md).
 3. Read the actual repository configuration: `eslint.config.mjs`, `.prettierrc.json`, `package.json`, `tsconfig.json`, `.editorconfig` and relevant rule documents. The originally requested `.eslintrc.cjs`, `.prettierrc.cjs`, `jsRules.md`, `vueRules.md`, `sqlRules.md` and `O365DataObject.md` were not present at the recovery baseline. Do not pretend they were read or relax lint rules. If applicable rules are unavailable, report the blocker before claiming compliance.
-4. Read only the domain documents relevant to your task. Do not import all historical documentation into a chat at once.
+4. Read only the active section of the worklist and the domain documents relevant to your task. Do not import all historical documentation into a chat at once.
+5. Until 42d/42e are ported to typed source, use the [verified runtime recovery](https://github.com/SamuelGimse/idle-space-game/tree/b4b6d39b8fcf6405b69130b47c94646b3599dcac/recovery) as the behavioral reference. The original 42d TypeScript archive is unavailable; do not wait for old chats or reconstruct from memory. Do not merge generated JS over typed source.
 
 ## Roles and handoff
 
@@ -17,7 +18,7 @@ GitHub is the source of truth. Do not depend on old ChatGPT conversations or ZIP
 - Sound chat: owns current audio assets, manifest and runtime policy. Preserve the near-silent identity. Commit both source masters and runtime exports where available.
 - Lore/design chat: updates the relevant current spec, catalog or chapter. Preserve latest decisions in GitHub; ask the planning chat to reconcile changes with implementation priorities.
 
-At the end of each task, report commit SHA, files changed, checks actually run, remaining blockers and next task. Fetch the remote branch and verify the commit is reachable before deleting a chat. The planning chat records the result in `Arbeidsplan.md`. Do not create a new full ZIP build for routine handoffs. Use Git history; keep a unique recovery source until it is committed.
+At the end of each task, report commit SHA, files changed, checks actually run, remaining blockers and next task. Fetch the remote branch and verify the commit is reachable before deleting a chat. The planning chat records the result in `Arbeidsplan.md`. Do not create a new full ZIP build for routine handoffs. Use Git history. Keep a unique recovery source independently backed up until its remote commit is verified. Rotate chats only after the planning owner has recorded the handoff.
 
 ## Document map
 
@@ -26,6 +27,9 @@ At the end of each task, report commit SHA, files changed, checks actually run, 
 | Active roadmap | [Arbeidsplan.md](Arbeidsplan.md) |
 | Current architecture and restoration | [PHASE-4.md](docs/PHASE-4.md) |
 | Stable/experimental builds | [RELEASES.md](docs/RELEASES.md) |
+| Recovered 42d/42e executable modules | [Recovery branch, immutable snapshot](https://github.com/SamuelGimse/idle-space-game/tree/b4b6d39b8fcf6405b69130b47c94646b3599dcac/recovery) |
+| Approved walk atlas and P0–P4 drafts | [Character assets](docs/characters/assets/) |
+| Art atlas v2.1 | [Art assets](docs/design/assets/art-v2.1/) |
 | 42d historical verification | [STEPS-42D.md](docs/STEPS-42D.md) |
 | Meal experiment | [42e README](experiments/42e-meals/README.md) |
 | Ship design | [SHIP-DESIGN-UPDATE.md](docs/ship-design/SHIP-DESIGN-UPDATE.md), [STARTER-INTERIOR-v0.3.md](docs/ship-design/STARTER-INTERIOR-v0.3.md) |
