@@ -1,5 +1,13 @@
 # Idle Space Game · Steg 42c — Modular Home
 
+## Published builds
+
+- [42d stable](https://samuelgimse.github.io/idle-space-game/)
+- [42d legacy](https://samuelgimse.github.io/idle-space-game/legacy.html)
+- [42e meal experiment](https://samuelgimse.github.io/idle-space-game/42e-meals.html) — separate saves; browser acceptance pending.
+
+See [published build notes](docs/RELEASES.md). The source tree below is still 42c; the newer offline HTML builds do not imply that TypeScript/Vue integration is complete.
+
 ## Aktiv delversjon
 
 Åpne `Idle-Space-Game-Steg-42c.html` for den nye startlayouten. Tolv romplasser, seks forseglede utbyggingshatcher, to ruter bred hovedgang, eksisterende maskin- og familiegrafikk, fast cockpit og motorseksjon, ett solcellepanel. Bare Cabin, Galley og Workstation er operative blant romplassene ved ny start. Construction PC er utilgjengelig, og ingen robot er installert.
