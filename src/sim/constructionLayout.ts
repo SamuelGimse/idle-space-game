@@ -2,10 +2,6 @@ import {
   expansionPorts,
 } from '../content/home.ts';
 import {
-  modularSolarPosition,
-  tilePosition,
-} from './shipGeometry.ts';
-import {
   shortestRoute,
 } from './path.ts';
 import {
@@ -17,6 +13,10 @@ import {
   type Ship,
   tileKey,
 } from './ship.ts';
+import {
+  modularSolarPosition,
+  tilePosition,
+} from './shipGeometry.ts';
 
 export type BlueprintPlacement = FloorTile & {
   readonly rotation: 0 | 90 | 180 | 270;
@@ -48,9 +48,16 @@ export function blueprintRoom(blueprint: PlacedBlueprint): Room {
 
 // Temporary bounded construction area; the renderer keeps the original origin.
 export function validPlacement(placement: BlueprintPlacement): boolean {
-  return Number.isSafeInteger(placement.x) && Number.isSafeInteger(placement.y) &&
-    placement.x >= 0 && placement.x <= 96 && placement.y >= -2 && placement.y <= 32 &&
-    [0, 90, 180, 270].includes(placement.rotation) && typeof placement.mirrored === 'boolean';
+  return (
+    Number.isSafeInteger(placement.x) &&
+    Number.isSafeInteger(placement.y) &&
+    placement.x >= 0 &&
+    placement.x <= 96 &&
+    placement.y >= -2 &&
+    placement.y <= 32 &&
+    [0, 90, 180, 270].includes(placement.rotation) &&
+    typeof placement.mirrored === 'boolean'
+  );
 }
 
 function offsetsFor(ship: Ship): Record<string, number> {
@@ -59,7 +66,8 @@ function offsetsFor(ship: Ship): Record<string, number> {
     const first = ship.rooms.find((room) => room.id === door.roomIds[0]);
     const second = ship.rooms.find((room) => room.id === door.roomIds[1]);
     const tile = door.tiles[0];
-    if (first && second && tile) offsets[door.id] = first.y + first.height + 1 === second.y ? tile.x : tile.y;
+    if (first && second && tile)
+      offsets[door.id] = first.y + first.height + 1 === second.y ? tile.x : tile.y;
   }
   return offsets;
 }
@@ -70,8 +78,12 @@ function clearsExterior(world: Ship, room: Room): boolean {
   if (world.layoutId === 'home-v4') {
     const topLeft = tilePosition({ x: room.x - 1, y: room.y - 1 });
     const bottomRight = tilePosition({ x: room.x + room.width + 1, y: room.y + room.height + 1 });
-    return !(topLeft.x < modularSolarPosition.x + 162 && bottomRight.x > modularSolarPosition.x - 2 &&
-      topLeft.y < modularSolarPosition.y + 61 && bottomRight.y > modularSolarPosition.y);
+    return !(
+      topLeft.x < modularSolarPosition.x + 162 &&
+      bottomRight.x > modularSolarPosition.x - 2 &&
+      topLeft.y < modularSolarPosition.y + 61 &&
+      bottomRight.y > modularSolarPosition.y
+    );
   }
   const engine = world.rooms.find((entry) => entry.id === 'engine');
   if (!engine) return true;
@@ -81,8 +93,9 @@ function clearsExterior(world: Ship, room: Room): boolean {
   const bottom = room.y + room.height + 1;
   const overlaps = (x: number, y: number, width: number, height: number) =>
     left < x + width && right > x && top < y + height && bottom > y;
-  return !overlaps(engine.x - 1, engine.y - 5, 12, 5) &&
-    !overlaps(engine.x - 1, engine.y + 5, 12, 5);
+  return (
+    !overlaps(engine.x - 1, engine.y - 5, 12, 5) && !overlaps(engine.x - 1, engine.y + 5, 12, 5)
+  );
 }
 
 function computePlan(world: Ship, blueprint: PlacedBlueprint): ConstructionPlan | null {
@@ -94,26 +107,68 @@ function computePlan(world: Ship, blueprint: PlacedBlueprint): ConstructionPlan 
     const layout = [...world.rooms, room];
     const preview = buildShip(layout, world.fixtures, 1, offsets);
     const connections = preview.doors.filter((door) => door.roomIds.includes(room.id));
-    if (world.layoutId === 'home-v4' && !connections.some((door) => door.roomIds.some((id) => id.startsWith('module-') && id !== room.id) || expansionPorts(world).some((port) => door.roomIds.includes(port.roomId) && (port.facing === 'north' ? room.y + room.height === port.tile.y : room.y === port.tile.y + 1)))) return null;
+    if (
+      world.layoutId === 'home-v4' &&
+      !connections.some(
+        (door) =>
+          door.roomIds.some((id) => id.startsWith('module-') && id !== room.id) ||
+          expansionPorts(world).some(
+            (port) =>
+              door.roomIds.includes(port.roomId) &&
+              (port.facing === 'north'
+                ? room.y + room.height === port.tile.y
+                : room.y === port.tile.y + 1),
+          ),
+      )
+    )
+      return null;
     // One shared hatch per new module for this milestone. No extensions over engine exhaust or cockpit glazing.
     const connection = connections[0];
-    if (connections.length !== 1 || !connection || connection.roomIds.includes('engine') || connection.roomIds.includes('cockpit')) return null;
+    if (
+      connections.length !== 1 ||
+      !connection ||
+      connection.roomIds.includes('engine') ||
+      connection.roomIds.includes('cockpit')
+    )
+      return null;
     const neighbor = world.rooms.find((entry) => connection.roomIds.includes(entry.id));
     if (!neighbor) return null;
-    const vertical = neighbor.x + neighbor.width + 1 === room.x || room.x + room.width + 1 === neighbor.x;
+    const vertical =
+      neighbor.x + neighbor.width + 1 === room.x || room.x + room.width + 1 === neighbor.x;
     const start = vertical ? Math.max(neighbor.y, room.y) : Math.max(neighbor.x, room.x);
-    const end = vertical ? Math.min(neighbor.y + neighbor.height, room.y + room.height) : Math.min(neighbor.x + neighbor.width, room.x + room.width);
-    const facing = vertical ? (neighbor.x < room.x ? -1 : 1) : (neighbor.y < room.y ? -1 : 1);
-    const offsetsToTry = Array.from({ length: end - start }, (_, index) => blueprint.mirrored ? end - 1 - index : start + index);
+    const end = vertical
+      ? Math.min(neighbor.y + neighbor.height, room.y + room.height)
+      : Math.min(neighbor.x + neighbor.width, room.x + room.width);
+    const facing = vertical ? (neighbor.x < room.x ? -1 : 1) : neighbor.y < room.y ? -1 : 1;
+    const offsetsToTry = Array.from({ length: end - start }, (_, index) =>
+      blueprint.mirrored ? end - 1 - index : start + index);
     for (const offset of offsetsToTry) {
-      const geometry = buildShip(layout, world.fixtures, 1, { ...offsets, [connection.id]: offset });
-      const ship: Ship = { ...geometry, ...(world.lockedRooms ? { lockedRooms: world.lockedRooms } : {}) };
+      const geometry = buildShip(layout, world.fixtures, 1, {
+        ...offsets,
+        [connection.id]: offset,
+      });
+      const ship: Ship = {
+        ...geometry,
+        ...(world.lockedRooms ? { lockedRooms: world.lockedRooms } : {}),
+      };
       const door = ship.doors.find((entry) => entry.id === connection.id);
-      if (world.layoutId === 'home-v4' && connection.roomIds.some((id) => id.startsWith('cross-')) && !expansionPorts(world).some((port) => door?.tiles.some((tile) => tileKey(tile) === tileKey(port.tile)))) continue;
+      if (
+        world.layoutId === 'home-v4' &&
+        connection.roomIds.some((id) => id.startsWith('cross-')) &&
+        !expansionPorts(world).some((port) =>
+          door?.tiles.some((tile) => tileKey(tile) === tileKey(port.tile)))
+      )
+        continue;
       const point = door?.tiles[0];
       if (!door || !point) continue;
-      const approach = { x: point.x + (vertical ? facing : 0), y: point.y + (vertical ? 0 : facing) };
-      const interior = { x: point.x - (vertical ? facing : 0), y: point.y - (vertical ? 0 : facing) };
+      const approach = {
+        x: point.x + (vertical ? facing : 0),
+        y: point.y + (vertical ? 0 : facing),
+      };
+      const interior = {
+        x: point.x - (vertical ? facing : 0),
+        y: point.y - (vertical ? 0 : facing),
+      };
       if (!isWalkable(world, approach) || !isWalkable(ship, interior)) continue;
       // Structural connectivity is checked independently of temporary closed doors.
       if (!shortestRoute(ship, approach, new Set([tileKey(interior)]))) continue;
@@ -125,7 +180,10 @@ function computePlan(world: Ship, blueprint: PlacedBlueprint): ConstructionPlan 
   return null;
 }
 
-const planCache = new WeakMap<Ship, { rooms: readonly Room[]; plans: Map<string, ConstructionPlan | null> }>();
+const planCache = new WeakMap<
+  Ship,
+  { rooms: readonly Room[]; plans: Map<string, ConstructionPlan | null> }
+>();
 
 export function planConstruction(world: Ship, blueprint: PlacedBlueprint): ConstructionPlan | null {
   let cache = planCache.get(world);
@@ -141,7 +199,11 @@ export function planConstruction(world: Ship, blueprint: PlacedBlueprint): Const
   return plan;
 }
 
-export function suggestedPlacement(world: Ship, kind: PlacedBlueprint['kind'], id: string): BlueprintPlacement | null {
+export function suggestedPlacement(
+  world: Ship,
+  kind: PlacedBlueprint['kind'],
+  id: string,
+): BlueprintPlacement | null {
   if (world.layoutId === 'home-v4') {
     const width = kind === 'workshop' ? 4 : 5;
     for (const port of expansionPorts(world)) {
@@ -149,7 +211,12 @@ export function suggestedPlacement(world: Ship, kind: PlacedBlueprint['kind'], i
         const w = rotation === 0 ? width : 3;
         const h = rotation === 0 ? 3 : width;
         for (let x = port.tile.x - w + 1; x <= port.tile.x; x++) {
-          const placement = { x, y: port.facing === 'north' ? port.tile.y - h : port.tile.y + 1, rotation, mirrored: false };
+          const placement = {
+            x,
+            y: port.facing === 'north' ? port.tile.y - h : port.tile.y + 1,
+            rotation,
+            mirrored: false,
+          };
           if (planConstruction(world, { ...placement, kind, id })) return placement;
         }
       }
@@ -169,8 +236,11 @@ export function replaceGeometry(target: Ship, geometry: Ship): void {
   const previous = new Map(target.doors.map((door) => [door.id, door]));
   const doors = geometry.doors.map((door) => {
     const existing = previous.get(door.id);
-    return existing && existing.tiles.length === door.tiles.length &&
-      existing.tiles.every((point, index) => tileKey(point) === tileKey(door.tiles[index] ?? point)) ? existing : { ...door };
+    return existing &&
+      existing.tiles.length === door.tiles.length &&
+      existing.tiles.every((point, index) => tileKey(point) === tileKey(door.tiles[index] ?? point))
+      ? existing
+      : { ...door };
   });
   Object.assign(target, {
     rooms: geometry.rooms,

@@ -40,7 +40,9 @@ function cancelActive(): void {
       <button
         type="button"
         @click="cancelActive"
-      >Cancel active order</button>
+      >
+        Cancel active order
+      </button>
     </div>
     <div
       class="queue-list"
@@ -48,41 +50,51 @@ function cancelActive(): void {
       <small
         v-if="rows.length === 0"
       >No waiting work orders</small>
-    <div
-      v-for="(order, index) in rows"
-      :key="order.id"
-      class="order"
-    >
       <div
-        class="order-label"
-      >{{ index + 1 }}. {{ order.label }}<small>{{ order.status }} · Callum · {{ order.progress }}%</small>
-        <progress
-          :value="order.progress"
-          max="100"
-          aria-label="Work order progress"
-        />
+        v-for="(order, index) in rows"
+        :key="order.id"
+        class="order"
+      >
+        <div
+          class="order-label"
+        >
+          {{ index + 1 }}. {{ order.label
+          }}<small>{{ order.status }} · Callum · {{ order.progress }}%</small>
+          <progress
+            :value="order.progress"
+            max="100"
+            aria-label="Work order progress"
+          />
+        </div>
+        <button
+          type="button"
+          aria-label="Move order up"
+          :disabled="index === 0"
+          @click="emit('reorder', order.id, -1)"
+        >
+          ↑
+        </button>
+        <button
+          type="button"
+          aria-label="Move order down"
+          :disabled="index === rows.length - 1"
+          @click="emit('reorder', order.id, 1)"
+        >
+          ↓
+        </button>
+        <button
+          type="button"
+          @click="emit('priority', order.id)"
+        >
+          {{ order.priority }}
+        </button>
+        <button
+          type="button"
+          @click="emit('remove', order.id)"
+        >
+          Remove
+        </button>
       </div>
-      <button
-        type="button"
-        aria-label="Move order up"
-        :disabled="index === 0"
-        @click="emit('reorder', order.id, -1)"
-      >↑</button>
-      <button
-        type="button"
-        aria-label="Move order down"
-        :disabled="index === rows.length - 1"
-        @click="emit('reorder', order.id, 1)"
-      >↓</button>
-      <button
-        type="button"
-        @click="emit('priority', order.id)"
-      >{{ order.priority }}</button>
-      <button
-        type="button"
-        @click="emit('remove', order.id)"
-      >Remove</button>
-    </div>
     </div>
   </div>
 </template>
@@ -92,7 +104,6 @@ function cancelActive(): void {
   display: grid;
   gap: 8px;
   width: 100%;
-
 }
 .order {
   display: flex;

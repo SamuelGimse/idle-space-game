@@ -3,8 +3,8 @@ import type {
   StockView,
 } from '../sim/inventory.ts';
 import {
-  type MachinePriority,
   machinePriorities,
+  type MachinePriority,
 } from '../sim/production.ts';
 import type {
   CrewSession,
@@ -129,12 +129,16 @@ function assign(id: string, event: Event): void {
             type="button"
             :disabled="!canOrder || !storageReady"
             @click="emit('order')"
-          >Smelt iron</button>
+          >
+            Smelt iron
+          </button>
           <button
             type="button"
             :disabled="!canOrder"
             @click="emit('inspect')"
-          >Inspect furnace</button>
+          >
+            Inspect furnace
+          </button>
         </div>
         <label>
           Automatic priority
@@ -147,7 +151,9 @@ function assign(id: string, event: Event): void {
               v-for="priority in machinePriorities"
               :key="priority"
               :value="priority"
-            >{{ priority }}</option>
+            >
+              {{ priority }}
+            </option>
           </select>
         </label>
         <small>Automatic orders reserve available ore without using manual queue slots.</small>
@@ -167,7 +173,8 @@ function assign(id: string, event: Event): void {
           :key="order.id"
           class="order"
         >
-          <span>{{ order.label }}<small>{{ order.status }} · {{ order.worker }} · {{ order.id }}</small></span>
+          <span>{{ order.label
+          }}<small>{{ order.status }} · {{ order.worker }} · {{ order.id }}</small></span>
           <div
             class="row-controls"
           >
@@ -177,19 +184,27 @@ function assign(id: string, event: Event): void {
               :disabled="order.locked"
               @change="assign(order.id, $event)"
             >
-              <option value="default">Default</option>
+              <option
+                value="default"
+              >
+                Default
+              </option>
               <option
                 v-for="worker in transportModes"
                 :key="worker"
                 :value="worker"
-              >{{ transportModeLabels[worker] }}</option>
+              >
+                {{ transportModeLabels[worker] }}
+              </option>
             </select>
             <button
               type="button"
               :aria-label="`Cancel ${order.id}`"
               :disabled="!order.canCancel"
               @click="emit('cancel', order.id)"
-            >Cancel</button>
+            >
+              Cancel
+            </button>
           </div>
         </div>
       </div>

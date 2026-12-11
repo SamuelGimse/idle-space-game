@@ -29,7 +29,8 @@ function tick(world, session) {
   for (const journey of [session.travel, session.ellie.travel, session.bot.travel]) {
     for (const point of journey.reservedTiles) {
       assert.ok(isWalkable(world, point), 'Actor outside walkable floor');
-      const key = journey === session.bot.travel ? `bot:${tileKey(point)}` : `human:${tileKey(point)}`;
+      const key =
+        journey === session.bot.travel ? `bot:${tileKey(point)}` : `human:${tileKey(point)}`;
       assert.ok(!reserved.has(key), 'Overlapping actor reservation: ' + key);
       reserved.add(key);
     }
@@ -72,8 +73,14 @@ test('20: reload during every physical production stage, no wall-clock or materi
     assert.equal(session.director.clock, clock);
     assert.deepEqual(session.snapshot().production, before.production);
     assert.deepEqual(session.travel.feet, {
-      x: before.callum.position.x + before.callum.progress * ((before.callum.stepEnd?.x ?? before.callum.position.x) - before.callum.position.x),
-      y: before.callum.position.y + before.callum.progress * ((before.callum.stepEnd?.y ?? before.callum.position.y) - before.callum.position.y),
+      x:
+        before.callum.position.x +
+        before.callum.progress *
+          ((before.callum.stepEnd?.x ?? before.callum.position.x) - before.callum.position.x),
+      y:
+        before.callum.position.y +
+        before.callum.progress *
+          ((before.callum.stepEnd?.y ?? before.callum.position.y) - before.callum.position.y),
     });
   }
   until(world, session, () => session.ironBars.total === 1);
@@ -93,7 +100,10 @@ test('20: mid-edge restore preserves coordinates and reopens the same saved door
   const feet = session.travel.feet;
   const next = restored(session);
   assert.deepEqual(next.session.travel.feet, feet);
-  assert.deepEqual(next.world.doors.map((item) => item.open), world.doors.map((item) => item.open));
+  assert.deepEqual(
+    next.world.doors.map((item) => item.open),
+    world.doors.map((item) => item.open),
+  );
   until(next.world, next.session, () => next.session.ironBars.total === 1);
 });
 
@@ -115,18 +125,33 @@ test('21–23: shared PC capacity and build reservations follow queue priority a
   assert.equal(session.usedCapacity, 3);
   assert.equal(session.requestBuild('storage'), false);
   assert.equal(session.director.enqueue('tools'), false);
-  assert.deepEqual(session.buildRows.map((order) => order.reserved), [false, false]);
+  assert.deepEqual(
+    session.buildRows.map((order) => order.reserved),
+    [false, false],
+  );
   session.moveBuild('build-2', 0);
   const reloaded = restored(session);
   const { world } = reloaded;
   session = reloaded.session;
-  assert.deepEqual(session.buildRows.map((order) => order.id), ['build-2', 'build-1']);
+  assert.deepEqual(
+    session.buildRows.map((order) => order.id),
+    ['build-2', 'build-1'],
+  );
   until(world, session, () => session.ironBars.total === 1);
-  assert.deepEqual(session.buildRows.map((order) => order.reserved), [true, false]);
+  assert.deepEqual(
+    session.buildRows.map((order) => order.reserved),
+    [true, false],
+  );
   assert.equal(session.ironBars.reserved, 1);
   assert.equal(session.ironBars.available, 0);
   session.moveBuild('build-1', 0);
-  assert.deepEqual(session.buildRows.map((order) => [order.id, order.reserved]), [['build-1', true], ['build-2', false]]);
+  assert.deepEqual(
+    session.buildRows.map((order) => [order.id, order.reserved]),
+    [
+      ['build-1', true],
+      ['build-2', false],
+    ],
+  );
   session = restored(session).session;
   assert.equal(session.ironBars.total, 1);
   assert.equal(session.ironBars.reserved, 1);
@@ -157,7 +182,9 @@ test('23b: Pip transports the single load and can continue while Callum sleeps, 
 
 test('23b: blocked Pip route, cancellation and reassign never consume the reserved ore twice', () => {
   const { world, session } = setup();
-  const door = world.doors.find((item) => item.roomIds.includes('smelter') && item.roomIds.includes('storage'));
+  const door = world.doors.find(
+    (item) => item.roomIds.includes('smelter') && item.roomIds.includes('storage'),
+  );
   assert.equal(session.toggleDoor(door), true);
   session.toggleBot();
   session.requestSmeltIron('A');

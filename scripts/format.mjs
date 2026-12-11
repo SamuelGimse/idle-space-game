@@ -63,7 +63,8 @@ const immutableArtifacts = {
   'docs/characters/assets/Review.html': '214e246fa1a4e9692d11f3901f573767bfb12182',
   'docs/characters/assets/actions.json': '4baf017e5a4c9f361f8711119ec0f5549a687fa1',
   'docs/characters/assets/sprites.json': '5cc04f9e5723111792653fe410ff5c98648c0f5a',
-  'docs/design/assets/art-v2.1/Idle-Space-Art-Book.html': '24bcc14cd32d8353f1bd412e959814601df039d5',
+  'docs/design/assets/art-v2.1/Idle-Space-Art-Book.html':
+    '24bcc14cd32d8353f1bd412e959814601df039d5',
   'docs/characters/assets/walk-approved.png': 'e7433bc70fb7231ca6660d117e9814201755af09',
   'docs/characters/assets/action-drafts.png': '6bccc35507d44a8b3628db9d71036eedaacaba9b',
   'docs/design/assets/art-v2.1/atlas.png': '2597fa1ad27daec3045b3b25e14b14d44081fa2a',
@@ -71,10 +72,7 @@ const immutableArtifacts = {
 
 for (const [path, expected] of Object.entries(immutableArtifacts)) {
   const bytes = await readFile(path);
-  const actual = createHash('sha1')
-    .update(`blob ${bytes.length}\0`)
-    .update(bytes)
-    .digest('hex');
+  const actual = createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
   if (actual !== expected) {
     error('Unexpected change to immutable artifact:', path);
     process.exitCode = 1;

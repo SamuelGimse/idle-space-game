@@ -112,8 +112,14 @@ export function paintFloor(c: Surface, room: Room, art: EquipmentArt) {
   for (let row = 0; row < room.height; row++) {
     for (let col = 0; col < room.width; col++) {
       const variant = random();
-      const id = variant > 0.88 ? 'deckL1C' : variant > 0.65 ? 'deckL1B'
-        : variant > 0.4 ? 'deckL1A' : 'deckL1';
+      const id =
+        variant > 0.88
+          ? 'deckL1C'
+          : variant > 0.65
+            ? 'deckL1B'
+            : variant > 0.4
+              ? 'deckL1A'
+              : 'deckL1';
       const image = art[id];
       if (!image) throw new Error('Missing deck plate ' + id);
       c.drawImage(image, col * tile, row * tile);

@@ -4,12 +4,12 @@ import {
   equipment,
   roomPair,
 } from '../content/roomPair.ts';
-import type {
-  Actor,
-} from './actor.ts';
 import {
   type RestActivity,
 } from './activity.ts';
+import type {
+  Actor,
+} from './actor.ts';
 import {
   buildShip,
   type FloorTile,
@@ -31,7 +31,13 @@ export function createWorld(ship: Ship, startTile: FloorTile): GameState {
   }
   return {
     ...ship,
-    astronaut: { id: 'callum', speed: 3, name: 'Callum', position: { ...startTile }, activity: null },
+    astronaut: {
+      id: 'callum',
+      speed: 3,
+      name: 'Callum',
+      position: { ...startTile },
+      activity: null,
+    },
   };
 }
 

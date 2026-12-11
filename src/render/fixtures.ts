@@ -5,9 +5,6 @@ import {
   expansionPorts,
 } from '../content/home.ts';
 import {
-  modularSolarPosition,
-} from '../sim/shipGeometry.ts';
-import {
   computerSprite,
 } from '../sim/equipment.ts';
 import type {
@@ -20,6 +17,9 @@ import {
   type FloorTile,
   type Rectangle,
 } from '../sim/ship.ts';
+import {
+  modularSolarPosition,
+} from '../sim/shipGeometry.ts';
 import {
   type GameState,
 } from '../sim/world.ts';
@@ -58,7 +58,16 @@ export const lightControls = [
 export type Circuit = (typeof lightControls)[number]['id'];
 export type Power = Record<Circuit, boolean>;
 export type Hotspot = Rectangle &
-  ({ action: Circuit } | { action: 'solar' } | { action: 'hatch'; door: Door } | { action: 'select'; fixture: Fixture } | { action: 'actor'; actorId: 'callum' | 'ellie' | 'pip' } | { action: 'space-target'; targetId: SpaceTargetId } | { action: 'room'; roomId: string } | { action: 'expansion'; portId: string });
+  (
+    | { action: Circuit }
+    | { action: 'solar' }
+    | { action: 'hatch'; door: Door }
+    | { action: 'select'; fixture: Fixture }
+    | { action: 'actor'; actorId: 'callum' | 'ellie' | 'pip' }
+    | { action: 'space-target'; targetId: SpaceTargetId }
+    | { action: 'room'; roomId: string }
+    | { action: 'expansion'; portId: string }
+  );
 export type Part = FloorTile & {
   fixture: Fixture;
   id: string;
@@ -105,19 +114,41 @@ export function placeParts(world: GameState, art: EquipmentArt): Part[] {
 export function interactiveAreas(world: GameState, parts: Part[]) {
   const areas: Hotspot[] = [];
   for (const port of expansionPorts(world)) {
-    areas.push({ ...position(port.tile), width: 16, height: 16, action: 'expansion', portId: port.id });
+    areas.push({
+      ...position(port.tile),
+      width: 16,
+      height: 16,
+      action: 'expansion',
+      portId: port.id,
+    });
   }
   for (const room of world.rooms) {
-    if (world.lockedRooms?.has(room.id) || (world.layoutId === 'home-v4' && room.id === 'storage')) areas.push({ ...position(room), width: room.width * tile, height: room.height * tile, action: 'room', roomId: room.id });
+    if (world.lockedRooms?.has(room.id) || (world.layoutId === 'home-v4' && room.id === 'storage'))
+      areas.push({
+        ...position(room),
+        width: room.width * tile,
+        height: room.height * tile,
+        action: 'room',
+        roomId: room.id,
+      });
   }
-  if (world.layoutId === 'home-v4') areas.push({ ...modularSolarPosition, width: 164, height: 62, action: 'solar' });
+  if (world.layoutId === 'home-v4')
+    areas.push({ ...modularSolarPosition, width: 164, height: 62, action: 'solar' });
   for (const door of world.doors) {
     if (door.passage) continue;
     const locked = door.roomIds.find((id) => world.lockedRooms?.has(id));
     const tileAt = door.tiles[0];
     if (tileAt) {
       const { x, y } = position(tileAt);
-      areas.push({ x: x - 1, y: y - 1, width: 18, height: 18, ...(locked ? { action: 'room' as const, roomId: locked } : { action: 'hatch' as const, door }) });
+      areas.push({
+        x: x - 1,
+        y: y - 1,
+        width: 18,
+        height: 18,
+        ...(locked
+          ? { action: 'room' as const, roomId: locked }
+          : { action: 'hatch' as const, door }),
+      });
     }
   }
   for (const fixture of world.fixtures) {
@@ -174,13 +205,24 @@ export function illuminate(
   height: number,
   blocks: Rectangle[],
 ) {
-  const sources = parts.filter((p) => power[p.circuit] && !world.rooms.some((room) => world.lockedRooms?.has(room.id) && contains(room, p.fixture))).map((p) => p.light);
+  const sources = parts
+    .filter(
+      (p) =>
+        power[p.circuit] &&
+        !world.rooms.some((room) => world.lockedRooms?.has(room.id) && contains(room, p.fixture)),
+    )
+    .map((p) => p.light);
   for (const room of world.rooms) {
     const { x, y } = position(room);
     if (power.ceiling && !world.lockedRooms?.has(room.id)) {
       for (const off of railCenters(room)) {
-        sources.push({ x: x + off, y: y - 3, radius: 59, rgb: [1.8, 1.05, 0.47],
-          driftPhase: (x * 0.039 + y * 0.071 + off * 0.13) % (2 * Math.PI) });
+        sources.push({
+          x: x + off,
+          y: y - 3,
+          radius: 59,
+          rgb: [1.8, 1.05, 0.47],
+          driftPhase: (x * 0.039 + y * 0.071 + off * 0.13) % (2 * Math.PI),
+        });
       }
       sources.push({
         x: x + room.width * 8,

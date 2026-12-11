@@ -34,7 +34,12 @@ export type BuildOrder = {
   readonly progress?: number;
 };
 type SavedOrder = Omit<BuildOrder, 'reserved'>;
-type BuildSnapshot = { orders: SavedOrder[]; nextId: number; completed?: PlacedBlueprint[]; inspection?: string };
+type BuildSnapshot = {
+  orders: SavedOrder[];
+  nextId: number;
+  completed?: PlacedBlueprint[];
+  inspection?: string;
+};
 
 export class BuildQueue {
   private readonly inventory: Inventory;
@@ -52,12 +57,21 @@ export class BuildQueue {
     this.base = world ? { ...world } : undefined;
   }
 
-  get rows(): readonly BuildOrder[] { return this.orders; }
-  get revision(): number { return this.changeCount; }
-  get carried(): boolean { return this.orders.some((order) => order.stage === 'carrying'); }
-  get active(): boolean { return this.inspection !== null || this.orders.some((order) => order.stage !== undefined); }
+  get rows(): readonly BuildOrder[] {
+    return this.orders;
+  }
+  get revision(): number {
+    return this.changeCount;
+  }
+  get carried(): boolean {
+    return this.orders.some((order) => order.stage === 'carrying');
+  }
+  get active(): boolean {
+    return this.inspection !== null || this.orders.some((order) => order.stage !== undefined);
+  }
   get blueprints(): readonly PlacedBlueprint[] {
-    return this.orders.flatMap((order) => order.placement ? [{ ...order.placement, id: order.id, kind: order.kind }] : []);
+    return this.orders.flatMap((order) =>
+      order.placement ? [{ ...order.placement, id: order.id, kind: order.kind }] : []);
   }
 
   add(kind: BuildKind): void {
@@ -84,14 +98,22 @@ export class BuildQueue {
 
   place(id: string, placement: BlueprintPlacement): boolean {
     if (!this.canPlace(id, placement)) return false;
-    this.orders = this.orders.map((order) => order.id === id ? { ...order, placement: { ...placement } } : order);
+    this.orders = this.orders.map((order) =>
+      order.id === id ? { ...order, placement: { ...placement } } : order);
     this.changeCount++;
     return true;
   }
 
   move(id: string, index: number): void {
     const from = this.orders.findIndex((order) => order.id === id);
-    if (from < 0 || !Number.isSafeInteger(index) || index < 0 || index >= this.orders.length || from === index) return;
+    if (
+      from < 0 ||
+      !Number.isSafeInteger(index) ||
+      index < 0 ||
+      index >= this.orders.length ||
+      from === index
+    )
+      return;
     const [order] = this.orders.splice(from, 1);
     if (!order) return;
     this.orders.splice(index, 0, order);
@@ -111,13 +133,17 @@ export class BuildQueue {
 
   allocate(): void {
     const eligible = this.orders.filter((order) => !order.stage);
-    const capacity = this.inventory.view('ironBar').available + eligible.filter((order) => order.reserved).length;
-    if (eligible.every((order, index) => order.reserved === (index < capacity))) return;
+    const capacity =
+      this.inventory.view('ironBar').available + eligible.filter((order) => order.reserved).length;
+    if (eligible.every((order, index) => order.reserved === index < capacity)) return;
     for (const order of eligible) this.inventory.release('construction:' + order.id);
-    this.orders = this.orders.map((order) => order.stage ? order : ({
-      ...order,
-      reserved: this.inventory.reserve('construction:' + order.id, 'ironBar', 1),
-    }));
+    this.orders = this.orders.map((order) =>
+      order.stage
+        ? order
+        : {
+          ...order,
+          reserved: this.inventory.reserve('construction:' + order.id, 'ironBar', 1),
+        });
     this.changeCount++;
   }
 
@@ -125,15 +151,31 @@ export class BuildQueue {
     if (this.inspection && this.world) {
       const room = this.world.rooms.find((entry) => entry.id === this.inspection);
       if (room) {
-        const goal: Destination = { id: 'inspect:' + room.id, tiles: [{ x: room.x + Math.floor(room.width / 2), y: room.y + Math.floor(room.height / 2) }], facing: 'south' };
+        const goal: Destination = {
+          id: 'inspect:' + room.id,
+          tiles: [
+            { x: room.x + Math.floor(room.width / 2), y: room.y + Math.floor(room.height / 2) },
+          ],
+          facing: 'south',
+        };
         if (travel.canReach(goal)) return goal;
       }
     }
-    const order = this.orders.find((entry) => entry.stage) ?? this.orders.find((entry) => entry.placement && entry.reserved);
+    const order =
+      this.orders.find((entry) => entry.stage) ??
+      this.orders.find((entry) => entry.placement && entry.reserved);
     if (!order?.placement || !this.world) return null;
-    const plan = planConstruction(this.world, { ...order.placement, id: order.id, kind: order.kind });
+    const plan = planConstruction(this.world, {
+      ...order.placement,
+      id: order.id,
+      kind: order.kind,
+    });
     if (!plan) return null;
-    const buildPoint: Destination = { id: order.id + ':site', tiles: [plan.approach], facing: 'north' };
+    const buildPoint: Destination = {
+      id: order.id + ':site',
+      tiles: [plan.approach],
+      facing: 'north',
+    };
     if (!travel.canReach(buildPoint)) return null;
     if (order.stage) return buildPoint;
     const coffin = stationFor('coffin', this.world);
@@ -141,9 +183,16 @@ export class BuildQueue {
   }
 
   work(travel: Journey, seconds: number, canInstall: (ship: Ship) => boolean = () => true): void {
-    if (this.inspection && travel.state === 'arrived' && travel.active?.id === 'inspect:' + this.inspection) {
+    if (
+      this.inspection &&
+      travel.state === 'arrived' &&
+      travel.active?.id === 'inspect:' + this.inspection
+    ) {
       const target = this.destination(travel);
-      if (target?.id === travel.active.id && target.tiles.some((point) => point.x === travel.position.x && point.y === travel.position.y)) {
+      if (
+        target?.id === travel.active.id &&
+        target.tiles.some((point) => point.x === travel.position.x && point.y === travel.position.y)
+      ) {
         this.inspection = null;
         this.changeCount++;
         travel.cancel();
@@ -153,7 +202,14 @@ export class BuildQueue {
     const order = this.orders.find((entry) => travel.active?.id.startsWith(entry.id + ':'));
     if (!order?.placement || !this.world || travel.state !== 'arrived') return;
     const destination = this.destination(travel);
-    if (!destination || destination.id !== travel.active?.id || !destination.tiles.some((point) => point.x === travel.position.x && point.y === travel.position.y)) return;
+    if (
+      !destination ||
+      destination.id !== travel.active?.id ||
+      !destination.tiles.some(
+        (point) => point.x === travel.position.x && point.y === travel.position.y,
+      )
+    )
+      return;
     if (!order.stage) {
       if (!this.inventory.withdraw('construction:' + order.id, 'ironBar', 1)) return;
       this.replace(order, { ...order, reserved: false, stage: 'carrying', progress: 0 });
@@ -165,7 +221,8 @@ export class BuildQueue {
     }
     const progress = Math.min(buildDuration, (order.progress ?? 0) + seconds);
     if (progress < buildDuration - 1e-8) {
-      this.orders = this.orders.map((entry) => entry.id === order.id ? { ...order, progress } : entry);
+      this.orders = this.orders.map((entry) =>
+        entry.id === order.id ? { ...order, progress } : entry);
       if (Math.floor(progress * 10) !== Math.floor((order.progress ?? 0) * 10)) this.changeCount++;
       return;
     }
@@ -181,7 +238,7 @@ export class BuildQueue {
   }
 
   private replace(order: BuildOrder, next: BuildOrder): void {
-    this.orders = this.orders.map((entry) => entry.id === order.id ? next : entry);
+    this.orders = this.orders.map((entry) => (entry.id === order.id ? next : entry));
     this.changeCount++;
   }
 
@@ -195,7 +252,9 @@ export class BuildQueue {
         ...(progress !== undefined ? { progress } : {}),
       })),
       nextId: this.nextId,
-      ...(this.completed.length ? { completed: this.completed.map((entry) => ({ ...entry })) } : {}),
+      ...(this.completed.length
+        ? { completed: this.completed.map((entry) => ({ ...entry })) }
+        : {}),
       ...(this.inspection ? { inspection: this.inspection } : {}),
     };
   }
@@ -204,7 +263,8 @@ export class BuildQueue {
     if (!this.world || !this.base) return;
     let geometry = this.base;
     for (const blueprint of saved.completed ?? []) {
-      if (!Object.hasOwn(buildCatalog, blueprint.kind)) throw new Error('Invalid completed blueprint');
+      if (!Object.hasOwn(buildCatalog, blueprint.kind))
+        throw new Error('Invalid completed blueprint');
       const plan = planConstruction(geometry, blueprint);
       if (!plan) throw new Error('Invalid completed room geometry');
       geometry = plan.ship;
@@ -213,22 +273,49 @@ export class BuildQueue {
   }
 
   restore(saved: BuildSnapshot): void {
-    if (!Number.isSafeInteger(saved.nextId) || saved.nextId < 1) throw new Error('Invalid build ID');
+    if (!Number.isSafeInteger(saved.nextId) || saved.nextId < 1)
+      throw new Error('Invalid build ID');
     const ids = new Set<string>();
     for (const order of [...saved.orders, ...(saved.completed ?? [])]) {
       const number = Number(order.id.slice(6));
-      if (!/^build-\d+$/.test(order.id) || !Number.isSafeInteger(number) || number < 1 || number >= saved.nextId || ids.has(order.id) || !Object.hasOwn(buildCatalog, order.kind)) throw new Error('Invalid saved blueprint');
+      if (
+        !/^build-\d+$/.test(order.id) ||
+        !Number.isSafeInteger(number) ||
+        number < 1 ||
+        number >= saved.nextId ||
+        ids.has(order.id) ||
+        !Object.hasOwn(buildCatalog, order.kind)
+      )
+        throw new Error('Invalid saved blueprint');
       ids.add(order.id);
     }
-    if (saved.orders.filter((order) => order.placement).length > 1) throw new Error('Multiple saved construction sites');
+    if (saved.orders.filter((order) => order.placement).length > 1)
+      throw new Error('Multiple saved construction sites');
     for (const order of saved.orders) {
-      if (order.placement && (!this.world || !planConstruction(this.world, { ...order.placement, id: order.id, kind: order.kind }))) throw new Error('Invalid saved construction site');
-      if (order.stage && (!order.placement || !['carrying', 'building'].includes(order.stage) || !Number.isFinite(order.progress) || (order.progress ?? -1) < 0 || (order.progress ?? 0) >= buildDuration)) throw new Error('Invalid saved construction progress');
+      if (
+        order.placement &&
+        (!this.world ||
+          !planConstruction(this.world, { ...order.placement, id: order.id, kind: order.kind }))
+      )
+        throw new Error('Invalid saved construction site');
+      if (
+        order.stage &&
+        (!order.placement ||
+          !['carrying', 'building'].includes(order.stage) ||
+          !Number.isFinite(order.progress) ||
+          (order.progress ?? -1) < 0 ||
+          (order.progress ?? 0) >= buildDuration)
+      )
+        throw new Error('Invalid saved construction progress');
     }
     for (const order of this.orders) this.inventory.release('construction:' + order.id);
     this.orders = saved.orders.map((order) => ({ ...order, reserved: false }));
     this.completed = (saved.completed ?? []).map((entry) => ({ ...entry }));
-    if (saved.inspection && !this.completed.some((entry) => 'module-' + entry.id === saved.inspection)) throw new Error('Invalid inspection');
+    if (
+      saved.inspection &&
+      !this.completed.some((entry) => 'module-' + entry.id === saved.inspection)
+    )
+      throw new Error('Invalid inspection');
     this.inspection = saved.inspection ?? null;
     this.nextId = saved.nextId;
     this.allocate();

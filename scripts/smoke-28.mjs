@@ -46,7 +46,9 @@ function setup(stock = 20) {
 
 function tick(world, session, seconds = 1 / 30) {
   session.tick(seconds);
-  const occupied = [session.travel, session.ellie.travel, session.bot.travel].flatMap((actor) => actor.reservedTiles);
+  const occupied = [session.travel, session.ellie.travel, session.bot.travel].flatMap(
+    (actor) => actor.reservedTiles,
+  );
   const humans = [session.travel, session.ellie.travel].flatMap((actor) => actor.reservedTiles);
   assert.equal(new Set(humans.map(tileKey)).size, humans.length);
   assert.ok(occupied.every((tile) => isWalkable(world, tile)));
@@ -122,7 +124,14 @@ test('24: rotation, mirror, proposed hatch, invalid overlap and disconnected pla
 test('24: bounded dynamic scene and camera preserve original grid projection', () => {
   const { world } = setup();
   assert.deepEqual(expandedSceneSize(world.rooms, []), homeSceneSize);
-  const room = blueprintRoom({ id: 'build-1', kind: 'storage', x: 40, y: 25, rotation: 90, mirrored: true });
+  const room = blueprintRoom({
+    id: 'build-1',
+    kind: 'storage',
+    x: 40,
+    y: 25,
+    rotation: 90,
+    mirrored: true,
+  });
   const size = expandedSceneSize(world.rooms, [{ room, valid: false }]);
   assert.ok(size.width > homeSceneSize.width && size.height > homeSceneSize.height);
   const camera = new ShipCamera(homeSceneSize, { width: 1280, height: 720 });
@@ -166,7 +175,10 @@ test('25–26: Pip supplies iron; Callum carries it, pauses for family, builds o
   const goal = world.rooms.at(-1);
   // Inspect the completed room using the same autonomous scheduler and shared hatch.
   until(world, session, () => !session.snapshot().construction.inspection);
-  assert.deepEqual(session.travel.position, { x: goal.x + Math.floor(goal.width / 2), y: goal.y + Math.floor(goal.height / 2) });
+  assert.deepEqual(session.travel.position, {
+    x: goal.x + Math.floor(goal.width / 2),
+    y: goal.y + Math.floor(goal.height / 2),
+  });
 });
 
 test('25: construction cannot consume metal when no access route exists; cancellation releases it', () => {
@@ -196,11 +208,29 @@ test('26: changed geometry can load a different build at the same ID without sta
   assert.ok(next);
   assert.ok(session.placeBlueprint('build-2', next));
   until(world, session, () => world.rooms.length === 9);
-  assert.ok(world.rooms.every((room) => shortestRoute(world, stationFor('coffin').tiles[0], new Set(world.floorTiles.filter((point) => point.x >= room.x && point.x < room.x + room.width && point.y >= room.y && point.y < room.y + room.height).map(tileKey)))));
+  assert.ok(
+    world.rooms.every((room) =>
+      shortestRoute(
+        world,
+        stationFor('coffin').tiles[0],
+        new Set(
+          world.floorTiles
+            .filter(
+              (point) =>
+                point.x >= room.x &&
+                point.x < room.x + room.width &&
+                point.y >= room.y &&
+                point.y < room.y + room.height,
+            )
+            .map(tileKey),
+        ),
+      )),
+  );
   session.restore(first);
   assert.equal(world.rooms.length, 8);
   for (const start of stations) {
-    for (const end of stations) assert.ok(shortestRoute(world, start.tiles[0], new Set(end.tiles.map(tileKey))));
+    for (const end of stations)
+      assert.ok(shortestRoute(world, start.tiles[0], new Set(end.tiles.map(tileKey))));
   }
   assert.equal(world.doors.length, 7);
   const corrupted = session.snapshot();

@@ -44,7 +44,10 @@ function until(session, predicate, duration = 180) {
     if (predicate()) return;
     session.tick(simulationStep);
   }
-  assert.ok(predicate(), `${session.flightSummary} / ${session.navigationSummary} / ${session.status}`);
+  assert.ok(
+    predicate(),
+    `${session.flightSummary} / ${session.navigationSummary} / ${session.status}`,
+  );
 }
 
 function fly(session, id) {
@@ -87,23 +90,37 @@ test('36: exported checkpoint restores a separate session; invalid input never c
   await importCheckpoint(fresh, new File([JSON.stringify(saved)], 'save.json'));
   assert.deepEqual(fresh.snapshot(), saved);
   await assert.rejects(importCheckpoint(fresh, new File(['{broken'], 'broken.json')));
-  await assert.rejects(importCheckpoint(fresh, new File([JSON.stringify({ ...saved, version: 99 })], 'invalid.json')));
+  await assert.rejects(
+    importCheckpoint(fresh, new File([JSON.stringify({ ...saved, version: 99 })], 'invalid.json')),
+  );
   const corrupt = structuredClone(saved);
   corrupt.production.stock.ironOre = -2;
-  await assert.rejects(importCheckpoint(fresh, new File([JSON.stringify(corrupt)], 'invalid.json')));
+  await assert.rejects(
+    importCheckpoint(fresh, new File([JSON.stringify(corrupt)], 'invalid.json')),
+  );
   assert.deepEqual(fresh.snapshot(), saved);
 });
 
 test('37: deterministic sectors in either traversal order, including negative coordinates and return', () => {
   const a = new Universe();
   const b = new Universe();
-  const coordinates = [[2, 1], [-3, -4], [2, -2], [50, 60], [-50, 80]];
+  const coordinates = [
+    [2, 1],
+    [-3, -4],
+    [2, -2],
+    [50, 60],
+    [-50, 80],
+  ];
   const first = coordinates.map(([x, y]) => generateSector(x, y));
-  for (const [x, y] of [...coordinates].reverse()) b.around({ x: x * sectorSize + 2048, y: y * sectorSize + 2048 }, 2048);
+  for (const [x, y] of [...coordinates].reverse())
+    b.around({ x: x * sectorSize + 2048, y: y * sectorSize + 2048 }, 2048);
   for (const [index, [x, y]] of coordinates.entries()) {
     assert.deepEqual(generateSector(x, y), first[index]);
     const nearby = a.around({ x: x * sectorSize + 2048, y: y * sectorSize + 2048 }, 2048);
-    assert.deepEqual(nearby, b.around({ x: x * sectorSize + 2048, y: y * sectorSize + 2048 }, 2048));
+    assert.deepEqual(
+      nearby,
+      b.around({ x: x * sectorSize + 2048, y: y * sectorSize + 2048 }, 2048),
+    );
     assert.ok(nearby.some((target) => target.kind === 'asteroid'));
   }
 });
@@ -217,27 +234,45 @@ test('42: continuous and caught-up simulation detect the same impact and preserv
   const a = new SimulationClock(0);
   const b = new SimulationClock(0);
   for (let ms = 100; ms <= 30_000; ms += 100) a.pump(ms, (dt) => continuous.tick(dt));
-  while (b.pump(30_000, (dt) => delayed.tick(dt))) { /* drain backlog */ }
+  while (b.pump(30_000, (dt) => delayed.tick(dt))) {
+    /* drain backlog */
+  }
   assert.ok(continuous.systems.collisions > 0);
   assert.deepEqual(continuous.snapshot(), delayed.snapshot());
 });
 
-
 test('35: simulated browser storage and exclusive lock reject a second writer; close saves without offline advancement', async () => {
-  const descriptors = new Map(['navigator', 'window', 'document', 'localStorage'].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  const descriptors = new Map(
+    ['navigator', 'window', 'document', 'localStorage'].map((key) => [
+      key,
+      Object.getOwnPropertyDescriptor(globalThis, key),
+    ]),
+  );
   const data = new Map();
   const page = new EventTarget();
   const doc = new EventTarget();
   let occupied = false;
-  const install = (key, value) => Object.defineProperty(globalThis, key, { configurable: true, value });
-  install('navigator', { locks: { request: async (_name, _options, work) => {
-    if (occupied) return work(null);
-    occupied = true;
-    try { return await work({ name: 'home-writer' }); } finally { occupied = false; }
-  } } });
+  const install = (key, value) =>
+    Object.defineProperty(globalThis, key, { configurable: true, value });
+  install('navigator', {
+    locks: {
+      request: async (_name, _options, work) => {
+        if (occupied) return work(null);
+        occupied = true;
+        try {
+          return await work({ name: 'home-writer' });
+        } finally {
+          occupied = false;
+        }
+      },
+    },
+  });
   install('window', Object.assign(page, { setInterval, clearInterval }));
   install('document', doc);
-  install('localStorage', { getItem: (key) => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) });
+  install('localStorage', {
+    getItem: (key) => data.get(key) ?? null,
+    setItem: (key, value) => data.set(key, value),
+  });
   const first = setup(5);
   const owner = new SessionPersistence(first);
   const second = setup(1);

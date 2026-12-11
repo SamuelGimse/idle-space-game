@@ -14,9 +14,9 @@ import {
   ActorGroup,
 } from './actorGroup.ts';
 import {
-  BuildQueue,
   buildCatalog,
   type BuildKind,
+  BuildQueue,
 } from './buildQueue.ts';
 import {
   startSimulation,
@@ -64,8 +64,8 @@ import {
 import {
   canCancelProduction,
   isAutomaticOrder,
-  type MachinePriority,
   machinePriorities,
+  type MachinePriority,
   ProductionOrders,
   productionStatusLabels,
   transportLabel,
@@ -145,7 +145,10 @@ export class CrewSession {
   private readonly assignments = new Map<string, TransportMode>();
 
   constructor(world: Home, travel = new Journey(world), starterOre = 1) {
-    this.inventory = new Inventory({ ironOre: world.layoutId === 'home-v4' && world.lockedRooms?.size ? 0 : starterOre, ironBar: 0 });
+    this.inventory = new Inventory({
+      ironOre: world.layoutId === 'home-v4' && world.lockedRooms?.size ? 0 : starterOre,
+      ironBar: 0,
+    });
     this.restoration = new RoomRestoration(world, this.inventory);
     this.food = new DomesticFood(world);
     this.production = new ProductionOrders(undefined, this.inventory);
@@ -161,7 +164,10 @@ export class CrewSession {
     this.director = new CrewDirector(
       travel,
       this.ellie,
-      () => this.production.manualPendingCount + this.construction.rows.length + this.restoration.rows.length,
+      () =>
+        this.production.manualPendingCount +
+        this.construction.rows.length +
+        this.restoration.rows.length,
       this.production,
       () =>
         !this.bot.enabled &&
@@ -181,10 +187,13 @@ export class CrewSession {
       () => this.food.harvest(),
     );
     this.actors.add(travel, () =>
-      this.callumCargo || this.food.carryingHarvest ? 3 : this.director.transport ? 2 : 1,
-    );
+      this.callumCargo || this.food.carryingHarvest ? 3 : this.director.transport ? 2 : 1);
     this.actors.add(this.ellie.travel, () => 1);
-    this.actors.add(this.bot.travel, () => this.botCargo ? 3 : this.bot.currentTask ? 2 : 0, 'bot');
+    this.actors.add(
+      this.bot.travel,
+      () => (this.botCargo ? 3 : this.bot.currentTask ? 2 : 0),
+      'bot',
+    );
   }
 
   snapshot() {
@@ -215,8 +224,13 @@ export class CrewSession {
 
   restore(saved: ReturnType<CrewSession['snapshot']>): void {
     // A corrupt save must not partially replace a running game.
-    if ((saved.layout === 'home-v4') !== (this.world.layoutId === 'home-v4')) throw new Error('Different ship layout. Open the matching Modular or Legacy edition to load this file.');
-    const checked = new CrewSession(this.world.layoutId === 'home-v4' ? createModularHome() : createHome());
+    if ((saved.layout === 'home-v4') !== (this.world.layoutId === 'home-v4'))
+      throw new Error(
+        'Different ship layout. Open the matching Modular or Legacy edition to load this file.',
+      );
+    const checked = new CrewSession(
+      this.world.layoutId === 'home-v4' ? createModularHome() : createHome(),
+    );
     const detached = JSON.parse(JSON.stringify(saved)) as typeof saved;
     checked.applySnapshot(detached);
     this.applySnapshot(detached);
@@ -229,20 +243,37 @@ export class CrewSession {
     }
     this.construction.restoreGeometry(saved.construction);
     this.systems.restore(saved.systems);
-    this.exploration.restore(saved.exploration ?? new Exploration(this.world).snapshot(), !saved.systems?.universe);
+    this.exploration.restore(
+      saved.exploration ?? new Exploration(this.world).snapshot(),
+      !saved.systems?.universe,
+    );
     const priority = saved.machinePriority ?? 'off';
     if (!machinePriorities.includes(priority)) throw new Error('Invalid machine priority');
     this.production.automaticPriority = priority;
-    if (saved.version !== 1 || !['home-v1', 'home-v2', 'home-v3', 'home-v4'].includes(saved.layout) ||
-      !Number.isSafeInteger(saved.nextProductionId) || saved.nextProductionId < 1 ||
-      saved.doors.length !== this.world.doors.length) throw new Error('Unsupported save');
+    if (
+      saved.version !== 1 ||
+      !['home-v1', 'home-v2', 'home-v3', 'home-v4'].includes(saved.layout) ||
+      !Number.isSafeInteger(saved.nextProductionId) ||
+      saved.nextProductionId < 1 ||
+      saved.doors.length !== this.world.doors.length
+    )
+      throw new Error('Unsupported save');
     const doors = new Map(saved.doors.map((door) => [door.id, door.open]));
     for (const door of this.world.doors) {
       const open = doors.get(door.id);
-      if (typeof open !== 'boolean' || (door.passage && !open) || (open && door.roomIds.some((id) => this.world.lockedRooms?.has(id)))) throw new Error('Invalid saved doors');
+      if (
+        typeof open !== 'boolean' ||
+        (door.passage && !open) ||
+        (open && door.roomIds.some((id) => this.world.lockedRooms?.has(id)))
+      )
+        throw new Error('Invalid saved doors');
       door.open = open;
     }
-    migrateHomeJourneys(this.world, saved.layout, [saved.callum, saved.ellie.travel, saved.pip.travel]);
+    migrateHomeJourneys(this.world, saved.layout, [
+      saved.callum,
+      saved.ellie.travel,
+      saved.pip.travel,
+    ]);
     if (saved.layout !== 'home-v4') saved.layout = 'home-v3';
     this.actors.resetYields();
     this.production.restore(saved.production);
@@ -250,7 +281,14 @@ export class CrewSession {
     if (this.food.active) {
       this.food.restore(saved.food ?? new DomesticFood(this.world).snapshot());
     }
-    if (!this.exploration.coffinFound && (this.ironOre.total || this.ironBars.total || saved.production.orders.length || saved.construction.orders.length)) throw new Error('Storage not recovered');
+    if (
+      !this.exploration.coffinFound &&
+      (this.ironOre.total ||
+        this.ironBars.total ||
+        saved.production.orders.length ||
+        saved.construction.orders.length)
+    )
+      throw new Error('Storage not recovered');
     this.construction.restore(saved.construction);
     this.nextProductionId = saved.nextProductionId;
     // Older checkpoints used only Pip's enabled flag to identify the transport worker.
@@ -259,48 +297,80 @@ export class CrewSession {
     this.policy = policy;
     this.assignments.clear();
     for (const [id, mode] of saved.transportAssignments ?? []) {
-      if (!isTransportMode(mode) || this.assignments.has(id) ||
-        !this.production.pending.some((order) => order.id === id)) {
+      if (
+        !isTransportMode(mode) ||
+        this.assignments.has(id) ||
+        !this.production.pending.some((order) => order.id === id)
+      ) {
         throw new Error('Invalid saved transport assignment');
       }
       this.assignments.set(id, mode);
     }
-    if (!this.botAvailable && saved.pip.enabled) throw new Error('Robot unavailable in this starter ship');
+    if (!this.botAvailable && saved.pip.enabled)
+      throw new Error('Robot unavailable in this starter ship');
     this.bot.restore(saved.pip);
     this.travel.restore(saved.callum);
     this.ellie.restore(saved.ellie);
     this.director.restore(saved.director);
-    if ((this.bot.enabled && this.director.transport) ||
+    if (
+      (this.bot.enabled && this.director.transport) ||
       (this.construction.carried && this.carriedMaterial && !this.bot.enabled) ||
       (this.food.carryingHarvest && this.callumCargo) ||
-      this.usedCapacity > this.director.capacity) {
+      this.usedCapacity > this.director.capacity
+    ) {
       throw new Error('Invalid saved task ownership or queue capacity');
     }
     this.actors.validateReservations();
   }
 
-  get layoutId(): HomeLayout { return this.world.layoutId ?? 'home-v3'; }
+  get layoutId(): HomeLayout {
+    return this.world.layoutId ?? 'home-v3';
+  }
   get botAvailable(): boolean {
     return this.restoration.robotInstalled;
   }
-  get constructionAvailable(): boolean { return this.world.layoutId !== 'home-v4' || !this.world.lockedRooms?.has('makerLab'); }
-  get cargoRestored(): boolean { return !this.world.lockedRooms?.has('storage'); }
-  get furnaceRestored(): boolean { return !this.world.lockedRooms?.has('smelter'); }
-  get scrap() { return this.inventory.view('scrap'); }
+  get constructionAvailable(): boolean {
+    return this.world.layoutId !== 'home-v4' || !this.world.lockedRooms?.has('makerLab');
+  }
+  get cargoRestored(): boolean {
+    return !this.world.lockedRooms?.has('storage');
+  }
+  get furnaceRestored(): boolean {
+    return !this.world.lockedRooms?.has('smelter');
+  }
+  get scrap() {
+    return this.inventory.view('scrap');
+  }
 
-  roomReadout(id: string) { return this.restoration.readout(id); }
-  requestRestoration(id: string): boolean { return this.canOrder && this.restoration.request(id); }
-  cancelRestoration(id: string): boolean { return this.restoration.cancel(id); }
-  recoverRoomScrap(): boolean { return this.restoration.recoverScrap(); }
+  roomReadout(id: string) {
+    return this.restoration.readout(id);
+  }
+  requestRestoration(id: string): boolean {
+    return this.canOrder && this.restoration.request(id);
+  }
+  cancelRestoration(id: string): boolean {
+    return this.restoration.cancel(id);
+  }
+  recoverRoomScrap(): boolean {
+    return this.restoration.recoverScrap();
+  }
 
   get buildRows(): readonly BuildRow[] {
     return this.construction.rows.map((order) => ({
       id: order.id,
       label: buildCatalog[order.kind],
-      status: order.stage === 'carrying' ? 'Carrying iron bar' : order.stage === 'building' ?
-        `Building · ${Math.floor((order.progress ?? 0) * 10)}%` : order.reserved ?
-          (order.placement ? 'Reserved · awaiting collection' : 'Reserved · awaiting blueprint placement') :
-            order.placement ? 'Blueprint placed · waiting for iron bar' : 'Waiting for iron bar',
+      status:
+        order.stage === 'carrying'
+          ? 'Carrying iron bar'
+          : order.stage === 'building'
+            ? `Building · ${Math.floor((order.progress ?? 0) * 10)}%`
+            : order.reserved
+              ? order.placement
+                ? 'Reserved · awaiting collection'
+                : 'Reserved · awaiting blueprint placement'
+              : order.placement
+                ? 'Blueprint placed · waiting for iron bar'
+                : 'Waiting for iron bar',
       reserved: order.reserved,
       placed: !!order.placement,
       locked: !!order.stage,
@@ -308,8 +378,8 @@ export class CrewSession {
   }
 
   get foodPowered(): boolean {
-    const industrial = (this.production.furnaceWorking ? 60 : 0) +
-      (this.exploration.mining ? 40 : 0);
+    const industrial =
+      (this.production.furnaceWorking ? 60 : 0) + (this.exploration.mining ? 40 : 0);
     return this.systems.generation - industrial >= cultureWatts;
   }
 
@@ -325,12 +395,20 @@ export class CrewSession {
     const { systems } = this;
     const velocity = systems.velocity;
     const thrust = systems.thrust;
-    const direction = systems.speed > 0.001
-      ? `${(Math.round((Math.atan2(velocity.x, -velocity.y) * 180 / Math.PI + 360) % 360) % 360)}°`
-      : 'Stationary';
+    const direction =
+      systems.speed > 0.001
+        ? `${Math.round(((Math.atan2(velocity.x, -velocity.y) * 180) / Math.PI + 360) % 360) % 360}°`
+        : 'Stationary';
     const target = systems.autoTarget ? systems.target(systems.autoTarget) : undefined;
-    const mode = systems.autoTarget ? 'Autopilot' : this.manualFlightReady ? 'Manual' :
-      systems.manualRequested ? 'Awaiting pilot' : systems.speed > 0.001 ? 'Coasting' : 'Idle';
+    const mode = systems.autoTarget
+      ? 'Autopilot'
+      : this.manualFlightReady
+        ? 'Manual'
+        : systems.manualRequested
+          ? 'Awaiting pilot'
+          : systems.speed > 0.001
+            ? 'Coasting'
+            : 'Idle';
     return {
       mode,
       direction,
@@ -348,13 +426,27 @@ export class CrewSession {
 
   get furnaceReadout() {
     const order = this.production.pending.find((entry) => entry.status === 'smelting');
-    const condition = !this.furnaceRestored ? 'Unrestored' : this.systems.furnaceDamaged ? 'Damaged' : 'Operational';
+    const condition = !this.furnaceRestored
+      ? 'Unrestored'
+      : this.systems.furnaceDamaged
+        ? 'Damaged'
+        : 'Operational';
     return {
       condition,
-      state: this.systems.furnaceDamaged ? 'Waiting for repair' : order ?
-        this.systems.furnacePowered ? 'Smelting' : 'Waiting for power' :
-        this.production.furnaceBars ? 'Output ready' : 'Idle',
-      progress: order ? order.progressSeconds / smeltIron.durationSeconds : this.production.furnaceBars ? 1 : 0,
+      state: this.systems.furnaceDamaged
+        ? 'Waiting for repair'
+        : order
+          ? this.systems.furnacePowered
+            ? 'Smelting'
+            : 'Waiting for power'
+          : this.production.furnaceBars
+            ? 'Output ready'
+            : 'Idle',
+      progress: order
+        ? order.progressSeconds / smeltIron.durationSeconds
+        : this.production.furnaceBars
+          ? 1
+          : 0,
       ore: this.production.furnaceOre,
       bars: this.production.furnaceBars,
       demand: order ? 60 : 0,
@@ -381,7 +473,10 @@ export class CrewSession {
       remaining: this.systems.universe.remaining(id),
       inRange: this.systems.withinRange(id),
       stopped: this.systems.stopped,
-      canSalvage: this.cargoRestored && this.systems.stopped && this.exploration.canSalvage(this.systems.position, id),
+      canSalvage:
+        this.cargoRestored &&
+        this.systems.stopped &&
+        this.exploration.canSalvage(this.systems.position, id),
       canMine: this.canMineTarget(id),
       miningRequirement: target.kind === 'wreck' ? null : this.miningRequirement(id),
     };
@@ -390,35 +485,66 @@ export class CrewSession {
   get flightSummary(): string {
     const position = this.systems.position;
     const target = this.systems.autoTarget;
-    const mode = target ? 'Autopilot · ' + (this.systems.target(target)?.name ?? target) :
-      this.manualFlightReady ? 'WASD controls active' : this.systems.manualRequested ? 'Waiting for pilot' : this.systems.speed > 0.001 ? 'Coasting' : 'Flight idle';
+    const mode = target
+      ? 'Autopilot · ' + (this.systems.target(target)?.name ?? target)
+      : this.manualFlightReady
+        ? 'WASD controls active'
+        : this.systems.manualRequested
+          ? 'Waiting for pilot'
+          : this.systems.speed > 0.001
+            ? 'Coasting'
+            : 'Flight idle';
     return `${mode} · X ${Math.round(position.x)} Y ${Math.round(position.y)} · ${this.systems.speed.toFixed(1)} px/s · Engines ${this.systems.enginesOn ? 'on' : 'off'}`;
   }
 
-  get machinePriority(): MachinePriority { return this.production.automaticPriority; }
+  get machinePriority(): MachinePriority {
+    return this.production.automaticPriority;
+  }
 
   setMachinePriority(priority: MachinePriority): void {
     if (!machinePriorities.includes(priority) || !this.furnaceRestored) return;
     this.production.automaticPriority = priority;
     if (priority === 'off') {
       for (const order of this.production.pending) {
-        if (isAutomaticOrder(order.id) && canCancelProduction(order)) this.cancelProduction(order.id);
+        if (isAutomaticOrder(order.id) && canCancelProduction(order))
+          this.cancelProduction(order.id);
       }
     }
   }
 
   private automaticProduction(): void {
-    if (this.machinePriority === 'off' || !this.furnaceRestored || !this.cargoRestored || !this.exploration.coffinFound || !this.systems.furnacePowered ||
-      this.ironOre.available < 1 || this.production.pending.some((order) => isAutomaticOrder(order.id))) return;
-    if (this.machinePriority === 'low' && (this.production.manualPendingCount || this.director.queue.length || this.director.activeOrderId !== null || this.construction.active)) return;
+    if (
+      this.machinePriority === 'off' ||
+      !this.furnaceRestored ||
+      !this.cargoRestored ||
+      !this.exploration.coffinFound ||
+      !this.systems.furnacePowered ||
+      this.ironOre.available < 1 ||
+      this.production.pending.some((order) => isAutomaticOrder(order.id))
+    )
+      return;
+    if (
+      this.machinePriority === 'low' &&
+      (this.production.manualPendingCount ||
+        this.director.queue.length ||
+        this.director.activeOrderId !== null ||
+        this.construction.active)
+    )
+      return;
     let id: string;
-    do { id = `auto-iron-${this.nextProductionId++}`; } while (this.production.get(id));
+    do {
+      id = `auto-iron-${this.nextProductionId++}`;
+    } while (this.production.get(id));
     this.production.submit(id);
     this.director.refreshProduction();
   }
 
   get canSalvageWreck(): boolean {
-    return this.cargoRestored && this.systems.stopped && this.exploration.canSalvage(this.systems.position);
+    return (
+      this.cargoRestored &&
+      this.systems.stopped &&
+      this.exploration.canSalvage(this.systems.position)
+    );
   }
 
   get canRecoverCoffin(): boolean {
@@ -451,10 +577,17 @@ export class CrewSession {
   }
 
   get navigationSummary(): string {
-    const storage = this.exploration.coffinFound ? 'Storage recovered' : 'Find the Storage Coffin at Svale';
-    const wreck = this.exploration.wreckSalvaged ? 'Wreck salvaged' :
-      this.canSalvageWreck ? 'Wreck in range · ready to salvage' : 'Approach Svale wreck and stop';
-    const mining = this.exploration.mining ? `Mining · ${Math.floor(this.exploration.progress * 100)}%${this.systems.generation >= 40 ? '' : ' · no power'}` : `${this.exploration.asteroidOre} ore remaining`;
+    const storage = this.exploration.coffinFound
+      ? 'Storage recovered'
+      : 'Find the Storage Coffin at Svale';
+    const wreck = this.exploration.wreckSalvaged
+      ? 'Wreck salvaged'
+      : this.canSalvageWreck
+        ? 'Wreck in range · ready to salvage'
+        : 'Approach Svale wreck and stop';
+    const mining = this.exploration.mining
+      ? `Mining · ${Math.floor(this.exploration.progress * 100)}%${this.systems.generation >= 40 ? '' : ' · no power'}`
+      : `${this.exploration.asteroidOre} ore remaining`;
     return `${storage} · ${wreck} · ${mining}`;
   }
 
@@ -464,10 +597,15 @@ export class CrewSession {
       id: target.id,
       name: target.name,
       kind: target.kind,
-      distance: Math.round(Math.hypot(target.position.x - position.x, target.position.y - position.y)),
+      distance: Math.round(
+        Math.hypot(target.position.x - position.x, target.position.y - position.y),
+      ),
       remaining: this.systems.universe.remaining(target.id),
       inRange: this.systems.withinRange(target.id),
-      canSalvage: this.cargoRestored && this.systems.stopped && this.exploration.canSalvage(position, target.id),
+      canSalvage:
+        this.cargoRestored &&
+        this.systems.stopped &&
+        this.exploration.canSalvage(position, target.id),
       canMine: this.canMineTarget(target.id),
     }));
   }
@@ -478,15 +616,26 @@ export class CrewSession {
     return `Sector ${Math.floor(position.x / 4096)}:${Math.floor(position.y / 4096)} · Radar L${universe.radarLevel} / ${universe.radarRange} px · Collector L${universe.collectorLevel} · ${universe.knownIds.length} discoveries`;
   }
 
-  upgradeRadar(): boolean { return this.systems.universe.upgradeRadar(this.systems.position); }
+  upgradeRadar(): boolean {
+    return this.systems.universe.upgradeRadar(this.systems.position);
+  }
   upgradeCollector(): boolean {
     return this.collectorAvailable && this.systems.universe.upgradeCollector();
   }
 
   salvageTarget(id: SpaceTargetId): 'coffin' | 'ore' | null {
-    if (!this.cargoRestored || !this.systems.stopped || !this.exploration.canSalvage(this.systems.position, id)) return null;
+    if (
+      !this.cargoRestored ||
+      !this.systems.stopped ||
+      !this.exploration.canSalvage(this.systems.position, id)
+    )
+      return null;
     this.releaseManualControl();
-    return this.exploration.salvage(this.systems.position, () => this.production.receiveOre(wreckOre), id);
+    return this.exploration.salvage(
+      this.systems.position,
+      () => this.production.receiveOre(wreckOre),
+      id,
+    );
   }
 
   mineTarget(id: SpaceTargetId): boolean {
@@ -520,7 +669,8 @@ export class CrewSession {
   salvageWreck(): 'coffin' | 'ore' | null {
     if (!this.canSalvageWreck) return null;
     this.releaseManualControl();
-    return this.exploration.salvage(this.systems.position, () => this.production.receiveOre(wreckOre));
+    return this.exploration.salvage(this.systems.position, () =>
+      this.production.receiveOre(wreckOre));
   }
 
   mineOre(): boolean {
@@ -530,7 +680,11 @@ export class CrewSession {
   }
 
   beginExpedition(): void {
-    const fresh = new CrewSession(this.world.layoutId === 'home-v4' ? createModularHome() : createHome(), undefined, 0);
+    const fresh = new CrewSession(
+      this.world.layoutId === 'home-v4' ? createModularHome() : createHome(),
+      undefined,
+      0,
+    );
     fresh.exploration.begin();
     fresh.setTransportPolicy('auto');
     this.restore(fresh.snapshot());
@@ -539,18 +693,29 @@ export class CrewSession {
   get blueprints() {
     return this.construction.blueprints.map((blueprint) => {
       const plan = planConstruction(this.world, blueprint);
-      return { room: blueprintRoom(blueprint), door: plan?.door, valid: !!plan && this.systems.canInstall(plan.ship) };
+      return {
+        room: blueprintRoom(blueprint),
+        door: plan?.door,
+        valid: !!plan && this.systems.canInstall(plan.ship),
+      };
     });
   }
 
-  suggestBlueprint(id: string) { return this.construction.suggested(id); }
+  suggestBlueprint(id: string) {
+    return this.construction.suggested(id);
+  }
 
   blueprintPreview(id: string, placement: BlueprintPlacement) {
     const order = this.construction.rows.find((entry) => entry.id === id);
     if (!order) return null;
     const blueprint = { ...placement, id, kind: order.kind };
     const plan = planConstruction(this.world, blueprint);
-    return { room: blueprintRoom(blueprint), door: plan?.door, valid: !!plan && this.systems.canInstall(plan.ship) && this.construction.canPlace(id, placement) };
+    return {
+      room: blueprintRoom(blueprint),
+      door: plan?.door,
+      valid:
+        !!plan && this.systems.canInstall(plan.ship) && this.construction.canPlace(id, placement),
+    };
   }
 
   placeBlueprint(id: string, placement: BlueprintPlacement): boolean {
@@ -558,15 +723,26 @@ export class CrewSession {
   }
 
   get pilotSeated(): boolean {
-    return this.travel.state === 'arrived' && !this.travel.yielded &&
-      (this.travel.active?.id === 'pilotSeat' || this.manualFlightReady) && !this.callumCargo;
+    return (
+      this.travel.state === 'arrived' &&
+      !this.travel.yielded &&
+      (this.travel.active?.id === 'pilotSeat' || this.manualFlightReady) &&
+      !this.callumCargo
+    );
   }
 
   get manualFlightReady(): boolean {
     const seat = stationFor('pilotSeat', this.world);
-    return this.systems.manualRequested && this.director.phase === 'work' &&
-      this.travel.state === 'arrived' && this.travel.active?.id === 'manual-flight' && !this.travel.yielded &&
-      !!seat?.tiles.some((point) => point.x === this.travel.position.x && point.y === this.travel.position.y);
+    return (
+      this.systems.manualRequested &&
+      this.director.phase === 'work' &&
+      this.travel.state === 'arrived' &&
+      this.travel.active?.id === 'manual-flight' &&
+      !this.travel.yielded &&
+      !!seat?.tiles.some(
+        (point) => point.x === this.travel.position.x && point.y === this.travel.position.y,
+      )
+    );
   }
 
   toggleManualFlight(): void {
@@ -575,20 +751,30 @@ export class CrewSession {
     this.exploration.stopMining();
     this.systems.manualRequested = enable;
     this.systems.releaseKeys();
-    if (!this.systems.manualRequested && this.travel.active?.id === 'manual-flight') this.travel.cancel();
+    if (!this.systems.manualRequested && this.travel.active?.id === 'manual-flight')
+      this.travel.cancel();
   }
 
   private externalDestination() {
     if (this.carriedMaterial && !this.bot.enabled) return null;
     if (this.food.carryingHarvest) return this.food.destination(this.travel);
     const restore = this.restoration.destination(this.travel);
-    if (restore && !this.construction.carried && (!this.construction.active || this.restoration.cargo)) {
+    if (
+      restore &&
+      !this.construction.carried &&
+      (!this.construction.active || this.restoration.cargo)
+    ) {
       return restore;
     }
     if (this.restoration.cargo) return null;
     const construction = this.construction.destination(this.travel);
     if (this.construction.active && construction) return construction;
-    if (this.furnaceRestored && this.systems.furnaceDamaged && !this.construction.carried && !this.callumCargo) {
+    if (
+      this.furnaceRestored &&
+      this.systems.furnaceDamaged &&
+      !this.construction.carried &&
+      !this.callumCargo
+    ) {
       const furnace = stationFor('furnace', this.world);
       if (furnace && this.travel.canReach(furnace)) return { ...furnace, id: 'repair-furnace' };
     }
@@ -629,7 +815,13 @@ export class CrewSession {
   }
 
   requestBuild(kind: BuildKind): boolean {
-    if (!this.constructionAvailable || !this.exploration.coffinFound || !this.canOrder || !Object.hasOwn(buildCatalog, kind)) return false;
+    if (
+      !this.constructionAvailable ||
+      !this.exploration.coffinFound ||
+      !this.canOrder ||
+      !Object.hasOwn(buildCatalog, kind)
+    )
+      return false;
     this.construction.add(kind);
     return true;
   }
@@ -658,11 +850,19 @@ export class CrewSession {
     const next = this.production.nextTransport(() => true);
     if (this.carriedMaterial) {
       const journey = this.bot.enabled ? this.bot.travel : this.travel;
-      const reason = !this.bot.enabled && this.director.phase !== 'work' ? 'family/rest break' :
-        journey.state === 'blocked' || !next || !this.production.nextTransport((id) => {
-          const target = stationFor(id, this.world);
-          return !!target && journey.canReach(target);
-        }) ? 'route blocked' : journey.waitingForTraffic ? 'waiting for traffic' : 'load in transit';
+      const reason =
+        !this.bot.enabled && this.director.phase !== 'work'
+          ? 'family/rest break'
+          : journey.state === 'blocked' ||
+              !next ||
+              !this.production.nextTransport((id) => {
+                const target = stationFor(id, this.world);
+                return !!target && journey.canReach(target);
+              })
+            ? 'route blocked'
+            : journey.waitingForTraffic
+              ? 'waiting for traffic'
+              : 'load in transit';
       return `${this.transportWorker} · ${reason} (cargo locked)`;
     }
     if (next) {
@@ -672,13 +872,22 @@ export class CrewSession {
         const target = stationFor(id, this.world);
         return !!target && journey.canReach(target);
       });
-      if (!station || !reachable) return `${this.transportWorker} · route blocked · ${next.orderId}`;
-      if (!this.bot.enabled && this.director.phase !== 'work') return `Callum · family/rest break · ${next.orderId}`;
+      if (!station || !reachable)
+        return `${this.transportWorker} · route blocked · ${next.orderId}`;
+      if (!this.bot.enabled && this.director.phase !== 'work')
+        return `Callum · family/rest break · ${next.orderId}`;
       return `${this.transportWorker} · ${transportLabel(next)} · ${next.orderId}`;
     }
-    if (this.production.furnaceWorking) return this.systems.furnacePowered ? 'Furnace processing · next transport waits for output' : this.systems.furnaceDamaged ? 'Furnace paused · waiting for repair' : 'Furnace paused · waiting for solar power';
+    if (this.production.furnaceWorking)
+      return this.systems.furnacePowered
+        ? 'Furnace processing · next transport waits for output'
+        : this.systems.furnaceDamaged
+          ? 'Furnace paused · waiting for repair'
+          : 'Furnace paused · waiting for solar power';
     if (this.production.pendingCount) return 'Waiting for iron ore';
-    return this.botAvailable ? 'No transport pending · Pip explores when idle' : 'No robot installed';
+    return this.botAvailable
+      ? 'No transport pending · Pip explores when idle'
+      : 'No robot installed';
   }
 
   setTransportPolicy(mode: TransportMode): boolean {
@@ -690,8 +899,14 @@ export class CrewSession {
 
   assignTransport(id: string, mode: TransportMode | 'default'): boolean {
     const order = this.production.pending.find((entry) => entry.id === id);
-    if (!order || (!this.botAvailable && mode === 'pip') || (mode !== 'default' && !isTransportMode(mode)) ||
-      order.status === 'carrying-ore' || order.status === 'carrying-bar') return false;
+    if (
+      !order ||
+      (!this.botAvailable && mode === 'pip') ||
+      (mode !== 'default' && !isTransportMode(mode)) ||
+      order.status === 'carrying-ore' ||
+      order.status === 'carrying-bar'
+    )
+      return false;
     if (mode === 'default') this.assignments.delete(id);
     else this.assignments.set(id, mode);
     this.dispatchTransport();
@@ -707,11 +922,13 @@ export class CrewSession {
     // Once picked up, the same actor must deliver the actual carried unit.
     if (this.carriedMaterial || !this.botAvailable) return;
     const task = this.production.nextTransport(() => true);
-    const mode = task ? this.assignments.get(task.orderId) ?? this.policy : this.policy;
-    const canReach = (journey: Journey) => !!task && !!this.production.nextTransport((id) => {
-      const station = stationFor(id, this.world);
-      return !!station && journey.canReach(station);
-    });
+    const mode = task ? (this.assignments.get(task.orderId) ?? this.policy) : this.policy;
+    const canReach = (journey: Journey) =>
+      !!task &&
+      !!this.production.nextTransport((id) => {
+        const station = stationFor(id, this.world);
+        return !!station && journey.canReach(station);
+      });
     const worker = chooseTransportWorker(
       mode,
       !task || canReach(this.bot.travel),
@@ -724,7 +941,9 @@ export class CrewSession {
   }
 
   get callumCargo() {
-    return this.construction.carried ? 'ironBar' as const : this.restoration.cargo ?? (this.bot.enabled ? null : this.carriedMaterial);
+    return this.construction.carried
+      ? ('ironBar' as const)
+      : (this.restoration.cargo ?? (this.bot.enabled ? null : this.carriedMaterial));
   }
 
   get botCargo() {
@@ -732,30 +951,43 @@ export class CrewSession {
   }
 
   get televisionActive(): boolean {
-    return (this.travel.state === 'arrived' && this.travel.active?.id === 'television') ||
-      (this.ellie.arrived && this.ellie.goal === 'television');
+    return (
+      (this.travel.state === 'arrived' && this.travel.active?.id === 'television') ||
+      (this.ellie.arrived && this.ellie.goal === 'television')
+    );
   }
 
   get status(): string {
     const active = stationsFor(this.world).find((station) => station.id === this.travel.active?.id);
     if (this.manualFlightReady) return 'At pilot seat · WASD to fly';
-    if (this.travel.active?.id === 'repair-furnace') return this.travel.state === 'arrived' ? `Repairing furnace · ${Math.floor(this.systems.repairProgress * 100)}%` : 'Walking · furnace repair';
+    if (this.travel.active?.id === 'repair-furnace')
+      return this.travel.state === 'arrived'
+        ? `Repairing furnace · ${Math.floor(this.systems.repairProgress * 100)}%`
+        : 'Walking · furnace repair';
     if (this.travel.active?.id.startsWith('restore:')) return 'Restoration · ' + this.travel.state;
     if (this.travel.active?.id === 'food-delivery') {
       return 'Delivering garden food to the refrigerator';
     }
     if (this.travel.active?.id.startsWith('inspect:')) return 'Inspecting new room';
-    if (this.travel.active?.id.startsWith('build-')) return this.construction.carried ? 'Delivering construction metal' : 'Construction · ' + this.travel.state;
+    if (this.travel.active?.id.startsWith('build-'))
+      return this.construction.carried
+        ? 'Delivering construction metal'
+        : 'Construction · ' + this.travel.state;
     if (this.travel.state === 'blocked') return 'Path blocked';
     if (this.travel.waitingForTraffic) return 'Waiting for a clear aisle';
     if (this.director.transport) return transportLabel(this.director.transport);
     if (this.travel.state === 'walking') return 'Walking · ' + (active?.name ?? 'Aboard');
     switch (this.director.phase) {
-      case 'sleep': return 'Sleeping until 07:00';
-      case 'play-break': return this.ellie.arrived ? 'Play break with Ellie' : 'Waiting for Ellie to play';
-      case 'help-ellie': return this.ellie.arrived ? 'Helping Ellie get ready' : 'Waiting for Ellie at the sink';
-      case 'ellie-bedtime': return this.ellie.arrived ? 'Putting Ellie to bed' : 'Waiting for Ellie at her bunk';
-      case 'work': return active?.result ?? 'Idle';
+      case 'sleep':
+        return 'Sleeping until 07:00';
+      case 'play-break':
+        return this.ellie.arrived ? 'Play break with Ellie' : 'Waiting for Ellie to play';
+      case 'help-ellie':
+        return this.ellie.arrived ? 'Helping Ellie get ready' : 'Waiting for Ellie at the sink';
+      case 'ellie-bedtime':
+        return this.ellie.arrived ? 'Putting Ellie to bed' : 'Waiting for Ellie at her bunk';
+      case 'work':
+        return active?.result ?? 'Idle';
     }
   }
 
@@ -771,12 +1003,16 @@ export class CrewSession {
       label: stationFor(order.stationId, this.world)?.action ?? order.stationId,
       priority: order.priority,
       status: this.director.orderStatus(order),
-      progress: Math.round(order.progressSeconds / workDefinition(order.stationId).duration * 100),
+      progress: Math.round(
+        (order.progressSeconds / workDefinition(order.stationId).duration) * 100,
+      ),
     }));
   }
 
   get queueSummary(): string {
-    const name = this.director.current ? stationsFor(this.world).find((item) => item.id === this.director.current)?.name : null;
+    const name = this.director.current
+      ? stationsFor(this.world).find((item) => item.id === this.director.current)?.name
+      : null;
     return `Current: ${name ?? 'Idle'} · ${Math.round(this.director.progress * 100)}% · Completed: ${this.director.finished}`;
   }
 
@@ -796,8 +1032,13 @@ export class CrewSession {
   }
 
   get usedCapacity(): number {
-    return this.director.queue.length + Number(this.director.activeOrderId !== null) +
-      this.production.manualPendingCount + this.construction.rows.length + this.restoration.rows.length;
+    return (
+      this.director.queue.length +
+      Number(this.director.activeOrderId !== null) +
+      this.production.manualPendingCount +
+      this.construction.rows.length +
+      this.restoration.rows.length
+    );
   }
 
   get canOrder(): boolean {
@@ -825,8 +1066,12 @@ export class CrewSession {
   }
 
   get productionSummary(): string {
-    const carried = this.carriedMaterial === 'ironOre' ? '1 Iron ore' :
-      this.carriedMaterial === 'ironBar' ? '1 Iron bar' : 'Empty';
+    const carried =
+      this.carriedMaterial === 'ironOre'
+        ? '1 Iron ore'
+        : this.carriedMaterial === 'ironBar'
+          ? '1 Iron bar'
+          : 'Empty';
     return `Carrying: ${carried}${this.carriedMaterial && this.bot.enabled ? ' (Pip)' : ''} · Furnace: ${this.production.furnaceOre} ore / ${this.production.furnaceBars} bar · Delivered: ${this.production.completed}`;
   }
 
@@ -834,20 +1079,32 @@ export class CrewSession {
     return this.production.pending.map((order) => ({
       id: order.id,
       label: isAutomaticOrder(order.id) ? smeltIron.label + ' · Automatic' : smeltIron.label,
-      status: order.status === 'smelting'
-        ? `${this.systems.furnacePowered ? productionStatusLabels[order.status] : this.systems.furnaceDamaged ? 'Waiting for repair' : 'Waiting for solar power'} · ${Math.min(99, Math.floor(order.progressSeconds / smeltIron.durationSeconds * 100))}%`
-        : productionStatusLabels[order.status],
+      status:
+        order.status === 'smelting'
+          ? `${this.systems.furnacePowered ? productionStatusLabels[order.status] : this.systems.furnaceDamaged ? 'Waiting for repair' : 'Waiting for solar power'} · ${Math.min(99, Math.floor((order.progressSeconds / smeltIron.durationSeconds) * 100))}%`
+          : productionStatusLabels[order.status],
       canCancel: canCancelProduction(order),
       assignment: this.assignments.get(order.id) ?? 'default',
-      worker: order.status === 'smelting' ? 'Furnace' : this.production.nextTransport(() => true)?.orderId === order.id
-        ? this.transportWorker : transportModeLabels[this.assignments.get(order.id) ?? this.policy],
+      worker:
+        order.status === 'smelting'
+          ? 'Furnace'
+          : this.production.nextTransport(() => true)?.orderId === order.id
+            ? this.transportWorker
+            : transportModeLabels[this.assignments.get(order.id) ?? this.policy],
       locked: order.status === 'carrying-ore' || order.status === 'carrying-bar',
     }));
   }
 
   requestSmeltIron(id?: string): boolean {
     if (id !== undefined && this.production.get(id)) return true;
-    if (!this.furnaceRestored || !this.cargoRestored || !this.exploration.coffinFound || !this.canOrder || (id !== undefined && isAutomaticOrder(id))) return false;
+    if (
+      !this.furnaceRestored ||
+      !this.cargoRestored ||
+      !this.exploration.coffinFound ||
+      !this.canOrder ||
+      (id !== undefined && isAutomaticOrder(id))
+    )
+      return false;
     let orderId = id;
     if (orderId === undefined) {
       do {
@@ -959,16 +1216,22 @@ export class CrewSession {
       this.systems.stopped &&
       !this.systems.manualRequested &&
       (!miningTarget || !this.miningRequirement(miningTarget));
-    this.exploration.tick(dt, this.systems.position, miningPowered, () => this.production.receiveOre(1));
+    this.exploration.tick(dt, this.systems.position, miningPowered, () =>
+      this.production.receiveOre(1));
     this.construction.allocate();
     for (const id of this.assignments.keys()) {
       const order = this.production.get(id);
-      if (!order || order.status === 'completed' || order.status === 'cancelled') this.assignments.delete(id);
+      if (!order || order.status === 'completed' || order.status === 'cancelled')
+        this.assignments.delete(id);
     }
     this.actors.update();
   }
 
   start(changed: () => void): () => void {
-    return startSimulation((dt) => this.tick(dt), changed, () => this.systems.releaseKeys());
+    return startSimulation(
+      (dt) => this.tick(dt),
+      changed,
+      () => this.systems.releaseKeys(),
+    );
   }
 }

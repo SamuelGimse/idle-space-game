@@ -48,7 +48,8 @@ function run(session, seconds) {
   for (let i = 0; i < Math.round(seconds / simulationStep); i++) {
     session.tick(simulationStep);
     const reserved = new Set(session.travel.reservedTiles.map(tileKey));
-    for (const point of session.travel.reservedTiles) assert.ok(isWalkable(worlds.get(session), point));
+    for (const point of session.travel.reservedTiles)
+      assert.ok(isWalkable(worlds.get(session), point));
     for (const point of session.ellie.travel.reservedTiles) {
       assert.ok(!reserved.has(tileKey(point)), 'Actors overlap at ' + tileKey(point));
       assert.ok(isWalkable(worlds.get(session), point));
@@ -111,7 +112,9 @@ function setup() {
 // A blocked first order must not prevent a reachable later order from completing.
 {
   const { world, session } = setup();
-  const door = world.doors.find((item) => item.roomIds.includes('smelter') && item.roomIds.includes('storage'));
+  const door = world.doors.find(
+    (item) => item.roomIds.includes('smelter') && item.roomIds.includes('storage'),
+  );
   assert.equal(session.toggleDoor(door), true);
   const { director } = session;
   assert.ok(director.enqueue('furnace', 'high'));
@@ -123,7 +126,9 @@ function setup() {
   assert.equal(session.toggleDoor(door), true);
   run(session, 45);
   assert.equal(director.finished, 2);
-  console.log('Blocked queue: skips unreachable high-priority work and resumes it after reopening.');
+  console.log(
+    'Blocked queue: skips unreachable high-priority work and resumes it after reopening.',
+  );
 }
 
 // The order keeps its identity and progress during family time.
@@ -208,11 +213,15 @@ function setup() {
 {
   const clock = new SimulationClock(0);
   let simulated = 0;
-  let steps = clock.pump(30_000, (dt) => { simulated += dt; });
+  let steps = clock.pump(30_000, (dt) => {
+    simulated += dt;
+  });
   assert.equal(steps, 120);
   assert.ok(clock.backlog > 25);
   while (clock.backlog + 1e-9 >= simulationStep) {
-    steps += clock.pump(30_000, (dt) => { simulated += dt; });
+    steps += clock.pump(30_000, (dt) => {
+      simulated += dt;
+    });
   }
   assert.equal(steps, 900);
   assert.ok(Math.abs(simulated - 30) < 1e-7);
@@ -225,7 +234,12 @@ function bfsDistance(ship, start, goals) {
   for (let index = 0; index < queue.length; index++) {
     const { tile, distance } = queue[index];
     if (goals.has(tileKey(tile))) return distance;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
       const next = { x: tile.x + dx, y: tile.y + dy };
       const key = tileKey(next);
       if (seen.has(key) || !isWalkable(ship, next)) continue;
@@ -240,7 +254,9 @@ function bfsDistance(ship, start, goals) {
   const ship = createHome();
   let checks = 0;
   for (let mask = 0; mask < 2 ** ship.doors.length; mask++) {
-    ship.doors.forEach((door, index) => { door.open = Boolean(mask & (1 << index)); });
+    ship.doors.forEach((door, index) => {
+      door.open = Boolean(mask & (1 << index));
+    });
     for (const from of stations) {
       for (const to of stations) {
         const goals = new Set(to.tiles.map(tileKey));
@@ -256,13 +272,27 @@ function bfsDistance(ship, start, goals) {
   const route = shortestRoute(ship, stations[1].tiles[0], goals);
   route.pop();
   assert.ok(shortestRoute(ship, stations[1].tiles[0], goals).length > route.length);
-  console.log(`A* matches independent BFS on ${checks} routes (all 64 door combinations); cache isolation passed.`);
+  console.log(
+    `A* matches independent BFS on ${checks} routes (all 64 door combinations); cache isolation passed.`,
+  );
 }
 
 {
-  const ordered = depthOrder([{ depth: 10, id: 'ellie' }, { depth: 8, id: 'table' }, { depth: 6, id: 'callum' }]);
-  assert.deepEqual(ordered.map((item) => item.id), ['callum', 'table', 'ellie']);
-  const renderLight = buildLighting(16, 12, [{ x: 8, y: 5, radius: 7, rgb: [1, 0.7, 0.4], pulse: true }], []);
+  const ordered = depthOrder([
+    { depth: 10, id: 'ellie' },
+    { depth: 8, id: 'table' },
+    { depth: 6, id: 'callum' },
+  ]);
+  assert.deepEqual(
+    ordered.map((item) => item.id),
+    ['callum', 'table', 'ellie'],
+  );
+  const renderLight = buildLighting(
+    16,
+    12,
+    [{ x: 8, y: 5, radius: 7, rgb: [1, 0.7, 0.4], pulse: true }],
+    [],
+  );
   const full = new Uint8ClampedArray(16 * 12 * 4).fill(220);
   const crop = new Uint8ClampedArray(8 * 6 * 4).fill(220);
   renderLight(full, 2, 0.4, { x: 6, y: 5 });

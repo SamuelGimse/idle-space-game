@@ -14,14 +14,13 @@ import {
   computerCapacity,
 } from './equipment.ts';
 import {
-  FamilyRoutine,
   type FamilyEventId,
+  FamilyRoutine,
 } from './family.ts';
 import type {
   Destination,
   Journey,
 } from './journey.ts';
-
 import type {
   ProductionOrders,
   TransportTask,
@@ -160,13 +159,27 @@ export class CrewDirector {
   }
 
   restore(saved: ReturnType<CrewDirector['snapshot']>): void {
-    const scalars = [saved.nextId, saved.computerLevel, saved.minuteOfDay, saved.autoIndex,
-      saved.completedOrders, saved.elapsed, saved.nextGardenReadyAt, saved.gatheredHerbs,
-      saved.retryAfter, saved.nextChildChoice, saved.childChoice];
-    if (!scalars.every((value) => Number.isFinite(value) && value >= 0) ||
-      !Number.isSafeInteger(saved.computerLevel) || saved.computerLevel < 1 ||
-      saved.computerLevel > computer.maxLevel || saved.minuteOfDay >= dayMinutes ||
-      !['sleep', 'work', 'play-break', 'help-ellie', 'ellie-bedtime'].includes(saved.lastPhase)) {
+    const scalars = [
+      saved.nextId,
+      saved.computerLevel,
+      saved.minuteOfDay,
+      saved.autoIndex,
+      saved.completedOrders,
+      saved.elapsed,
+      saved.nextGardenReadyAt,
+      saved.gatheredHerbs,
+      saved.retryAfter,
+      saved.nextChildChoice,
+      saved.childChoice,
+    ];
+    if (
+      !scalars.every((value) => Number.isFinite(value) && value >= 0) ||
+      !Number.isSafeInteger(saved.computerLevel) ||
+      saved.computerLevel < 1 ||
+      saved.computerLevel > computer.maxLevel ||
+      saved.minuteOfDay >= dayMinutes ||
+      !['sleep', 'work', 'play-break', 'help-ellie', 'ellie-bedtime'].includes(saved.lastPhase)
+    ) {
       throw new Error('Invalid saved crew schedule');
     }
     const jobs = [
@@ -175,9 +188,15 @@ export class CrewDirector {
       ...saved.pausedBackground.map((entry) => entry[1].order),
     ];
     for (const job of jobs) {
-      if (!stationFor(job.stationId, this.travel.ship) || !Object.hasOwn(priorities, job.priority) ||
-        !Number.isSafeInteger(job.id) || job.id < 0 || !Number.isFinite(job.progressSeconds) ||
-        job.progressSeconds < 0 || job.progressSeconds > workDefinition(job.stationId).duration) {
+      if (
+        !stationFor(job.stationId, this.travel.ship) ||
+        !Object.hasOwn(priorities, job.priority) ||
+        !Number.isSafeInteger(job.id) ||
+        job.id < 0 ||
+        !Number.isFinite(job.progressSeconds) ||
+        job.progressSeconds < 0 ||
+        job.progressSeconds > workDefinition(job.stationId).duration
+      ) {
         throw new Error('Invalid saved work order');
       }
     }
@@ -199,7 +218,8 @@ export class CrewDirector {
     this.lastPhase = saved.lastPhase;
     this.autoIndex = saved.autoIndex;
     const leisureIndex = saved.leisureIndex ?? 0;
-    if (!Number.isSafeInteger(leisureIndex) || leisureIndex < 0) throw new Error('Invalid saved leisure state');
+    if (!Number.isSafeInteger(leisureIndex) || leisureIndex < 0)
+      throw new Error('Invalid saved leisure state');
     this.leisureIndex = leisureIndex;
     this.completedOrders = saved.completedOrders;
     this.computerRequested = saved.computerRequested;
@@ -239,8 +259,12 @@ export class CrewDirector {
   }
 
   get childSleeping(): boolean {
-    return this.childPhase === 'sleep' && this.child?.goal === 'bunk' && this.child.arrived &&
-      (this.phase !== 'ellie-bedtime' || this.family.complete);
+    return (
+      this.childPhase === 'sleep' &&
+      this.child?.goal === 'bunk' &&
+      this.child.arrived &&
+      (this.phase !== 'ellie-bedtime' || this.family.complete)
+    );
   }
 
   get clock(): string {
@@ -358,9 +382,27 @@ export class CrewDirector {
 
   enqueue(stationId: Station['id'], priority: OrderPriority = 'normal'): boolean {
     const station = stationFor(stationId, this.travel.ship);
-    if (!station || this.travel.ship.rooms.some((room) => this.travel.ship.lockedRooms?.has(room.id) && station.tiles.some((point) => point.x >= room.x && point.x < room.x + room.width && point.y >= room.y && point.y < room.y + room.height))) return false;
+    if (
+      !station ||
+      this.travel.ship.rooms.some(
+        (room) =>
+          this.travel.ship.lockedRooms?.has(room.id) &&
+          station.tiles.some(
+            (point) =>
+              point.x >= room.x &&
+              point.x < room.x + room.width &&
+              point.y >= room.y &&
+              point.y < room.y + room.height,
+          ),
+      )
+    )
+      return false;
     if (!Object.hasOwn(priorities, priority)) return false;
-    if (this.orders.length + Number(this.activeOrder !== null) + this.otherOrders() >= this.capacity) return false;
+    if (
+      this.orders.length + Number(this.activeOrder !== null) + this.otherOrders() >=
+      this.capacity
+    )
+      return false;
     this.orders = [...this.orders, { id: this.nextId++, stationId, priority, progressSeconds: 0 }];
     this.retryAfter = 0;
     return true;
@@ -368,7 +410,7 @@ export class CrewDirector {
 
   setPriority(id: number, priority: OrderPriority): void {
     if (!Object.hasOwn(priorities, priority)) return;
-    this.orders = this.orders.map((order) => order.id === id ? { ...order, priority } : order);
+    this.orders = this.orders.map((order) => (order.id === id ? { ...order, priority } : order));
     this.retryAfter = 0;
   }
 
@@ -380,7 +422,13 @@ export class CrewDirector {
   moveOrder(id: number, displacement: number): void {
     const index = this.orders.findIndex((order) => order.id === id);
     const target = index + displacement;
-    if (!Number.isSafeInteger(displacement) || index < 0 || target < 0 || target >= this.orders.length) return;
+    if (
+      !Number.isSafeInteger(displacement) ||
+      index < 0 ||
+      target < 0 ||
+      target >= this.orders.length
+    )
+      return;
     const next = [...this.orders];
     const [order] = next.splice(index, 1);
     if (!order) return;
@@ -389,7 +437,10 @@ export class CrewDirector {
   }
 
   refreshProduction(): void {
-    if (this.activeTransport && (!this.handlesTransport() || !this.production?.isCurrent(this.activeTransport))) {
+    if (
+      this.activeTransport &&
+      (!this.handlesTransport() || !this.production?.isCurrent(this.activeTransport))
+    ) {
       this.suspendJob();
     }
     this.retryAfter = 0;
@@ -451,8 +502,12 @@ export class CrewDirector {
   private finishJob(): void {
     const job = this.activeJob;
     if (!job) return;
-    if (workDefinition(job.order.stationId).effect === 'harvest' && this.gardenReady &&
-      (job.source === 'manual' || job.source === 'harvest') && this.harvest()) {
+    if (
+      workDefinition(job.order.stationId).effect === 'harvest' &&
+      this.gardenReady &&
+      (job.source === 'manual' || job.source === 'harvest') &&
+      this.harvest()
+    ) {
       this.gatheredHerbs++;
       this.gardenReady = false;
       this.nextGardenReadyAt = this.elapsed + 120;
@@ -470,7 +525,8 @@ export class CrewDirector {
       const { source, order } = this.activeJob;
       if (source === 'manual') this.orders = [order, ...this.orders];
       else if (source === 'computer') this.computerRequested = true;
-      else if (source !== 'leisure') this.pausedBackground.set(source + ':' + order.stationId, this.activeJob);
+      else if (source !== 'leisure')
+        this.pausedBackground.set(source + ':' + order.stationId, this.activeJob);
     }
     this.activeJob = null;
     this.travel.cancel();
@@ -507,11 +563,18 @@ export class CrewDirector {
       return;
     }
     // Blocked orders keep their identity and progress. They never monopolise the worker.
-    if (this.activeJob && (this.travel.state === 'blocked' ||
-      (this.activeJob.order.stationId === 'ellie' && (this.childPhase === 'sleep' ||
-        (this.child && !this.child.canReach('ellie')))))) this.suspendJob();
-    if (this.activeTransport && (!this.production?.isCurrent(this.activeTransport) ||
-      this.travel.state === 'blocked')) this.suspendJob();
+    if (
+      this.activeJob &&
+      (this.travel.state === 'blocked' ||
+        (this.activeJob.order.stationId === 'ellie' &&
+          (this.childPhase === 'sleep' || (this.child && !this.child.canReach('ellie')))))
+    )
+      this.suspendJob();
+    if (
+      this.activeTransport &&
+      (!this.production?.isCurrent(this.activeTransport) || this.travel.state === 'blocked')
+    )
+      this.suspendJob();
     if (this.prioritizeExternal()) {
       const target = this.externalDestination();
       if (target) {
@@ -525,10 +588,12 @@ export class CrewDirector {
     if (this.activeTransport || this.activeJob?.source === 'manual') return;
     const manualIndex = this.availableManual();
     const manual = this.orders[manualIndex];
-    const transport = this.handlesTransport() ? this.production?.nextTransport((id) => {
-      const station = stationFor(id, this.travel.ship);
-      return !!station && this.travel.canReach(station);
-    }) : undefined;
+    const transport = this.handlesTransport()
+      ? this.production?.nextTransport((id) => {
+        const station = stationFor(id, this.travel.ship);
+        return !!station && this.travel.canReach(station);
+      })
+      : undefined;
     if (transport && (!manual || manual.priority !== 'high' || this.production?.carriedMaterial)) {
       this.suspendJob();
       const destination = stationFor(transport.stationId, this.travel.ship);
@@ -560,7 +625,8 @@ export class CrewDirector {
       this.gardenReady &&
       this.canHarvest() &&
       this.startBackground('harvest', 'garden')
-    ) return;
+    )
+      return;
     if (this.computerRequested && this.startBackground('computer', 'desk')) {
       this.computerRequested = false;
       return;
@@ -615,8 +681,12 @@ export class CrewDirector {
       this.child.setActivity('desk');
       return;
     }
-    if (this.child.goal === 'bunk' || this.child.goal === 'desk' || this.child.goal === 'wash' ||
-      (this.child.arrived && this.elapsed >= this.nextChildChoice)) {
+    if (
+      this.child.goal === 'bunk' ||
+      this.child.goal === 'desk' ||
+      this.child.goal === 'wash' ||
+      (this.child.arrived && this.elapsed >= this.nextChildChoice)
+    ) {
       const activities: readonly ChildActivity[] = ['garden', 'ellie', 'television', 'garden'];
       const next = activities[this.childChoice % activities.length] ?? 'garden';
       this.childChoice++;

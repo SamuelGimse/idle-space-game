@@ -108,13 +108,15 @@ describe('corridor geometry proposal', () => {
         expect(isWalkable(ship, port.tile)).toBe(false);
         expect(isWalkable(plan.routePreview, port.tile)).toBe(true);
         expect(plan.routePreview.doors.slice(0, ship.doors.length)).toEqual(ship.doors);
-        expect(shortestRoute(plan.routePreview, port.approach, new Set([tileKey(plan.entry)])))
-          .toEqual([port.approach, port.tile, plan.entry]);
+        expect(
+          shortestRoute(plan.routePreview, port.approach, new Set([tileKey(plan.entry)])),
+        ).toEqual([port.approach, port.tile, plan.entry]);
         expect(plan.floor.every((point) => isWalkable(plan.routePreview, point))).toBe(true);
         expect(plan.walls.every((point) => !isWalkable(plan.routePreview, point))).toBe(true);
         plan.door.open = false;
-        expect(shortestRoute(plan.routePreview, port.approach, new Set([tileKey(plan.entry)])))
-          .toBeNull();
+        expect(
+          shortestRoute(plan.routePreview, port.approach, new Set([tileKey(plan.entry)])),
+        ).toBeNull();
       }
     }
     expect(JSON.stringify(ship)).toBe(before);

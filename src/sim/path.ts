@@ -32,7 +32,10 @@ const routeCaches = new WeakMap<Ship, RouteCache>();
 const maxCachedRoutes = 512;
 
 function routeCache(ship: Ship): Map<string, FloorTile[] | null> {
-  const topology = ship.doors.map((door) => Number(door.open)).join('') + ':' + [...(ship.lockedRooms ?? [])].sort().join(',');
+  const topology =
+    ship.doors.map((door) => Number(door.open)).join('') +
+    ':' +
+    [...(ship.lockedRooms ?? [])].sort().join(',');
   const cached = routeCaches.get(ship);
   if (cached?.geometry === ship.floorTiles && cached.topology === topology) return cached.routes;
   const routes = new Map<string, FloorTile[] | null>();
@@ -41,8 +44,10 @@ function routeCache(ship: Ship): Map<string, FloorTile[] | null> {
 }
 
 function before(left: Visit, right: Visit): boolean {
-  return left.estimate < right.estimate ||
-    (left.estimate === right.estimate && left.sequence < right.sequence);
+  return (
+    left.estimate < right.estimate ||
+    (left.estimate === right.estimate && left.sequence < right.sequence)
+  );
 }
 
 class Frontier {
@@ -129,12 +134,19 @@ function searchRoute(
   const targets = [...goals].flatMap((key) => {
     const [x, y] = key.split(',').map(Number);
     return x !== undefined && y !== undefined && !avoid.has(key) && isWalkable(ship, { x, y })
-      ? [{ x, y }] : [];
+      ? [{ x, y }]
+      : [];
   });
   if (targets.length === 0) return null;
   const frontier = new Frontier();
   let sequence = 0;
-  frontier.push({ tile: { ...start }, parent: null, distance: 0, estimate: heuristic(start, targets), sequence });
+  frontier.push({
+    tile: { ...start },
+    parent: null,
+    distance: 0,
+    estimate: heuristic(start, targets),
+    sequence,
+  });
   const best = new Map([[tileKey(start), 0]]);
   for (let visit = frontier.pop(); visit; visit = frontier.pop()) {
     const { tile, distance } = visit;
@@ -144,9 +156,16 @@ function searchRoute(
       const next = { x: tile.x + direction.x, y: tile.y + direction.y };
       const key = tileKey(next);
       const cost = distance + 1;
-      if (cost >= (best.get(key) ?? Infinity) || avoid.has(key) || !isWalkable(ship, next)) continue;
+      if (cost >= (best.get(key) ?? Infinity) || avoid.has(key) || !isWalkable(ship, next))
+        continue;
       best.set(key, cost);
-      frontier.push({ tile: next, parent: visit, distance: cost, estimate: cost + heuristic(next, targets), sequence: ++sequence });
+      frontier.push({
+        tile: next,
+        parent: visit,
+        distance: cost,
+        estimate: cost + heuristic(next, targets),
+        sequence: ++sequence,
+      });
     }
   }
   return null;

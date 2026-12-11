@@ -66,39 +66,55 @@ function drop(index: number): void {
           type="button"
           aria-label="Move blueprint left"
           @click="emit('nudge', -1, 0)"
-        >←</button>
+        >
+          ←
+        </button>
         <button
           type="button"
           aria-label="Move blueprint up"
           @click="emit('nudge', 0, -1)"
-        >↑</button>
+        >
+          ↑
+        </button>
         <button
           type="button"
           aria-label="Move blueprint down"
           @click="emit('nudge', 0, 1)"
-        >↓</button>
+        >
+          ↓
+        </button>
         <button
           type="button"
           aria-label="Move blueprint right"
           @click="emit('nudge', 1, 0)"
-        >→</button>
+        >
+          →
+        </button>
         <button
           type="button"
           @click="emit('rotate')"
-        >Rotate 90°</button>
+        >
+          Rotate 90°
+        </button>
         <button
           type="button"
           @click="emit('mirror')"
-        >Mirror</button>
+        >
+          Mirror
+        </button>
         <button
           type="button"
           :disabled="!placementValid"
           @click="emit('confirm')"
-        >Confirm blueprint</button>
+        >
+          Confirm blueprint
+        </button>
         <button
           type="button"
           @click="emit('dismiss')"
-        >Cancel placement</button>
+        >
+          Cancel placement
+        </button>
       </div>
     </div>
     <div
@@ -109,56 +125,68 @@ function drop(index: number): void {
         type="button"
         :disabled="!canOrder"
         @click="emit('add', 'workshop')"
-      >Queue workshop module</button>
+      >
+        Queue workshop module
+      </button>
       <button
         type="button"
         :disabled="!canOrder"
         @click="emit('add', 'storage')"
-      >Queue storage module</button>
+      >
+        Queue storage module
+      </button>
     </div>
     <div
       class="queue-list"
     >
-    <small
-      v-if="rows.length === 0"
-    >No build orders</small>
-    <div
-      v-for="(order, index) in rows"
-      :key="order.id"
-      class="build-order"
-      draggable="true"
-      @dragstart="startDrag($event, order.id)"
-      @dragover.prevent
-      @drop.prevent="drop(index)"
-      @dragend="dragging = null"
-    >
-      <span
-        class="build-label"
-      >{{ index + 1 }}. {{ order.label }}<small>{{ order.status }}</small></span>
-      <button
-        type="button"
-        :aria-label="'Move ' + order.id + ' up'"
-        :disabled="index === 0"
-        @click="emit('move', order.id, index - 1)"
-      >↑</button>
-      <button
-        type="button"
-        :aria-label="'Move ' + order.id + ' down'"
-        :disabled="index === rows.length - 1"
-        @click="emit('move', order.id, index + 1)"
-      >↓</button>
-      <button
-        v-if="!manageOnly"
-        type="button"
-        :disabled="order.locked"
-        @click="emit('place', order.id)"
-      >{{ order.placed ? 'Move blueprint' : 'Place' }}</button>
-      <button
-        type="button"
-        :disabled="order.locked"
-        @click="emit('cancel', order.id)"
-      >Cancel</button>
-    </div>
+      <small
+        v-if="rows.length === 0"
+      >No build orders</small>
+      <div
+        v-for="(order, index) in rows"
+        :key="order.id"
+        class="build-order"
+        draggable="true"
+        @dragstart="startDrag($event, order.id)"
+        @dragover.prevent
+        @drop.prevent="drop(index)"
+        @dragend="dragging = null"
+      >
+        <span
+          class="build-label"
+        >{{ index + 1 }}. {{ order.label }}<small>{{ order.status }}</small></span>
+        <button
+          type="button"
+          :aria-label="'Move ' + order.id + ' up'"
+          :disabled="index === 0"
+          @click="emit('move', order.id, index - 1)"
+        >
+          ↑
+        </button>
+        <button
+          type="button"
+          :aria-label="'Move ' + order.id + ' down'"
+          :disabled="index === rows.length - 1"
+          @click="emit('move', order.id, index + 1)"
+        >
+          ↓
+        </button>
+        <button
+          v-if="!manageOnly"
+          type="button"
+          :disabled="order.locked"
+          @click="emit('place', order.id)"
+        >
+          {{ order.placed ? 'Move blueprint' : 'Place' }}
+        </button>
+        <button
+          type="button"
+          :disabled="order.locked"
+          @click="emit('cancel', order.id)"
+        >
+          Cancel
+        </button>
+      </div>
     </div>
   </section>
 </template>

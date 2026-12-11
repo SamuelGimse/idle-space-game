@@ -242,16 +242,7 @@
       "x": 24,
       "y": 40
     },
-    "directionOrder": [
-      "n",
-      "ne",
-      "e",
-      "se",
-      "s",
-      "sw",
-      "w",
-      "nw"
-    ],
+    "directionOrder": ["n", "ne", "e", "se", "s", "sw", "w", "nw"],
     "status": "directional reference only; no complete animation; visual continuity and in-game anchor not yet approved",
     "lightLayers": "not separated in this reference"
   }

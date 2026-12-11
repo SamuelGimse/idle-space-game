@@ -2,9 +2,26 @@ import type {
   Station,
 } from '../content/home.ts';
 
-export type Panel = '' | 'furniture' | 'station' | 'computer' | 'construction' | 'production' |
-  'inventory' | 'robot' | 'cockpit' | 'radar' | 'target' | 'collector' | 'solar' |
-  'settings' | 'tasks' | 'doors' | 'lights' | 'room' | 'expansion';
+export type Panel =
+  | ''
+  | 'furniture'
+  | 'station'
+  | 'computer'
+  | 'construction'
+  | 'production'
+  | 'inventory'
+  | 'robot'
+  | 'cockpit'
+  | 'radar'
+  | 'target'
+  | 'collector'
+  | 'solar'
+  | 'settings'
+  | 'tasks'
+  | 'doors'
+  | 'lights'
+  | 'room'
+  | 'expansion';
 
 export const workTabs = [
   { id: 'work', label: 'Work' },
@@ -23,14 +40,20 @@ export type SettingsTab = (typeof settingsTabs)[number]['id'];
 
 export function stationPanelFor(id: Station['id']): Panel {
   switch (id) {
-    case 'desk': return 'computer';
-    case 'constructionPc': return 'construction';
-    case 'furnace': return 'production';
-    case 'coffin': return 'inventory';
+    case 'desk':
+      return 'computer';
+    case 'constructionPc':
+      return 'construction';
+    case 'furnace':
+      return 'production';
+    case 'coffin':
+      return 'inventory';
     case 'robotDock':
       return 'robot';
-    case 'pilotSeat': return 'cockpit';
-    default: return 'station';
+    case 'pilotSeat':
+      return 'cockpit';
+    default:
+      return 'station';
   }
 }
 

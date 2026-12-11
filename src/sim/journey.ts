@@ -8,8 +8,8 @@ import {
   type Door,
   type FloorTile,
   isWalkable,
-  tileKey,
   type Ship,
+  tileKey,
 } from './ship.ts';
 import {
   type GameState,
@@ -67,17 +67,35 @@ export class Journey {
   }
 
   restore(saved: ReturnType<Journey['snapshot']>): void {
-    if (!isWalkable(this.world, saved.position) || !Number.isFinite(saved.progress) ||
-      saved.progress < 0 || saved.progress >= 1 || ![-1, 1].includes(saved.leg) ||
-      !['north', 'south', 'west', 'east'].includes(saved.facing)) throw new Error('Invalid saved actor');
-    if (saved.stepEnd && (!isWalkable(this.world, saved.stepEnd) ||
-      Math.abs(saved.stepEnd.x - saved.position.x) + Math.abs(saved.stepEnd.y - saved.position.y) !== 1)) {
+    if (
+      !isWalkable(this.world, saved.position) ||
+      !Number.isFinite(saved.progress) ||
+      saved.progress < 0 ||
+      saved.progress >= 1 ||
+      ![-1, 1].includes(saved.leg) ||
+      !['north', 'south', 'west', 'east'].includes(saved.facing)
+    )
+      throw new Error('Invalid saved actor');
+    if (
+      saved.stepEnd &&
+      (!isWalkable(this.world, saved.stepEnd) ||
+        Math.abs(saved.stepEnd.x - saved.position.x) +
+          Math.abs(saved.stepEnd.y - saved.position.y) !==
+          1)
+    ) {
       throw new Error('Invalid saved movement edge');
     }
     if (!saved.stepEnd && saved.progress !== 0) throw new Error('Invalid saved movement progress');
-    if (saved.order && (typeof saved.order.id !== 'string' || !saved.order.tiles.length ||
-      !saved.order.tiles.every((point) => Number.isSafeInteger(point.x) && Number.isSafeInteger(point.y)) ||
-      !['north', 'south', 'west', 'east'].includes(saved.order.facing))) throw new Error('Invalid saved destination');
+    if (
+      saved.order &&
+      (typeof saved.order.id !== 'string' ||
+        !saved.order.tiles.length ||
+        !saved.order.tiles.every(
+          (point) => Number.isSafeInteger(point.x) && Number.isSafeInteger(point.y),
+        ) ||
+        !['north', 'south', 'west', 'east'].includes(saved.order.facing))
+    )
+      throw new Error('Invalid saved destination');
     this.actor.position = { ...saved.position };
     this.order = saved.order;
     this.stepEnd = saved.stepEnd;
@@ -196,11 +214,7 @@ export class Journey {
   refresh(): void {
     const target = this.yieldGoal ?? this.order;
     this.path = target
-      ? shortestRoute(
-        this.world,
-        this.actor.position,
-        new Set(target.tiles.map(tileKey)),
-      )
+      ? shortestRoute(this.world, this.actor.position, new Set(target.tiles.map(tileKey)))
       : null;
     this.traffic = false;
     this.turn();

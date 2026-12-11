@@ -3,41 +3,13 @@
   "base": "Production 0.1 · Steg 09 · Guides 2.0",
   "version": "0.2",
   "starter": [
-    [
-      "Engine Room",
-      "5 × 5",
-      "Motorreaktor med fri ring. Motorene festes utvendig akter."
-    ],
-    [
-      "Smelter",
-      "5 × 5",
-      "Ovnen bruker 3 × 3. Behold alle 16 ruter rundt den."
-    ],
-    [
-      "Storage",
-      "7 × 5",
-      "Plass til den unike kisten på 5 × 3 med fri gang rundt."
-    ],
-    [
-      "Workshop",
-      "6 × 4",
-      "PC, arbeidsbenk og adkomst til slusen. Hold midtgangen fri."
-    ],
-    [
-      "Cockpit",
-      "7 × 5",
-      "Pilotsete, autopilot og instrumenter. Fri vei til setet."
-    ],
-    [
-      "Cabin",
-      "6 × 5",
-      "Egen køye til Ellie og fri bruksside ved Callums seng."
-    ],
-    [
-      "Galley",
-      "5 × 4",
-      "Kaffe, vask og den første plantekassen. Behold plassen til Join Ellie."
-    ],
+    ["Engine Room", "5 × 5", "Motorreaktor med fri ring. Motorene festes utvendig akter."],
+    ["Smelter", "5 × 5", "Ovnen bruker 3 × 3. Behold alle 16 ruter rundt den."],
+    ["Storage", "7 × 5", "Plass til den unike kisten på 5 × 3 med fri gang rundt."],
+    ["Workshop", "6 × 4", "PC, arbeidsbenk og adkomst til slusen. Hold midtgangen fri."],
+    ["Cockpit", "7 × 5", "Pilotsete, autopilot og instrumenter. Fri vei til setet."],
+    ["Cabin", "6 × 5", "Egen køye til Ellie og fri bruksside ved Callums seng."],
+    ["Galley", "5 × 4", "Kaffe, vask og den første plantekassen. Behold plassen til Join Ellie."],
     [
       "Airlock",
       "5 × 4",
@@ -162,13 +134,7 @@
       "mount": "Skrog · 48 × 24 px",
       "overview": "Alle fem passer på ett utvendig feste. Første tall gjelder langt fra stjerner, det andre i fullt lys. Nye paneler gir reserve hvis ett blir skadet. Oppgrader når skrogplassen blir knapp.",
       "rule": "T03 åpnes ved å lese av merkeytelsen på et panel. Spilleren kan dermed forske i mørket. L5 er et valgfritt funn. To L3 gir like mye som én L5 og tåler tap av ett panel bedre.",
-      "links": [
-        "Solar Panel",
-        "Solar Array",
-        "Prism Array",
-        "Solar Cell",
-        "Light Harvest"
-      ],
+      "links": ["Solar Panel", "Solar Array", "Prism Array", "Solar Cell", "Light Harvest"],
       "levels": [
         {
           "name": "Solar Panel",
@@ -268,11 +234,7 @@
       "mount": "Inne · 2 × 1 · 32 × 22 px",
       "overview": "E angir hvor mye batteriet lagrer. P angir hvor mye det kan ta imot eller levere per sekund. Flere banker deler belastningen. Et batteri flytter energi i tid. Vedvarende underskudd krever mer kraft eller lavere forbruk.",
       "rule": "Oppgradering bevarer faktisk ladning. Har banken 55 E før ombygging, har den fortsatt 55 E etterpå. Slusen har egen manuell retur uavhengig av banken.",
-      "links": [
-        "Battery Bank",
-        "Solar Engineering",
-        "Core Power"
-      ],
+      "links": ["Battery Bank", "Solar Engineering", "Core Power"],
       "levels": [
         {
           "name": "Battery Bank",
@@ -370,13 +332,7 @@
       "mount": "Akter · 48 × 36 px",
       "overview": "Toppfart er en indeks med startmotoren lik 100. Første tall er elektrisk fart, andre er med boost. Antall motorer øker skyvekraften. Dobbel masse halverer akselerasjonen ved samme skyvekraft.",
       "rule": "Den beste aktive motoren setter fartsgrensen. Hver aktiv motor bruker 2 E/s fra Drive Reactor ved akselerasjon. Boost koster i tillegg 1 Drive Fuel per 30 s med ekstra skyv per motor. Ta vare på delvis brukt drivstoff. Ved tom tank faller farten gradvis til elektrisk nivå.",
-      "links": [
-        "Electric Engine",
-        "Boost Engine",
-        "Drive Fuel",
-        "Boost Flight",
-        "Warp Drive"
-      ],
+      "links": ["Electric Engine", "Boost Engine", "Drive Fuel", "Boost Flight", "Warp Drive"],
       "levels": [
         {
           "name": "Electric Engine",
@@ -475,12 +431,7 @@
       "mount": "Motorrom · 3 × 3 · 46 × 48 px",
       "overview": "Dette er motorens eget energilager. Tallene viser kapasitet og høyeste ladeeffekt. Nettet tildeler bare ledig kraft opp til valgt grense. Tallene i teksten gjelder én motor fra fullt lager uten ny lading.",
       "rule": "Behold alltid mulighet til å lade langsomt med 1 P. Bremsing, sikker stans og innhenting av Callum krever aldri et fullt energilager. Warp bruker et separat lager på 480 E og 2 Coolant per hopp.",
-      "links": [
-        "Drive Reactor",
-        "Electric Engine",
-        "Warp Drive",
-        "Coolant"
-      ],
+      "links": ["Drive Reactor", "Electric Engine", "Warp Drive", "Coolant"],
       "levels": [
         {
           "name": "Drive Reactor",
@@ -573,13 +524,7 @@
       "mount": "Skrog · 32 × 28 px",
       "overview": "Rekkevidden måles mot startskålen. Radar finner hvor et objekt er. Skanneren undersøker det på nært hold. Et aktivt sveip varer i 3 s. L1 bruker basisnettet. Alle nivåer beholder passiv nærvarsling.",
       "rule": "Et mål 1,3 ganger startavstanden unna dukker opp på L2. Lagre koordinat og objekt-ID ved første treff. L3 er valgfritt. L4 kan monteres direkte etter L2 og må kunne finne begge pulskildene til T23.",
-      "links": [
-        "Ship Scanner",
-        "Survey Radar",
-        "Deep Radar",
-        "Spectral Survey",
-        "Deep Survey"
-      ],
+      "links": ["Ship Scanner", "Survey Radar", "Deep Radar", "Spectral Survey", "Deep Survey"],
       "levels": [
         {
           "name": "Ship Scanner",
@@ -675,13 +620,7 @@
       "mount": "Verksted · på pult · 16 × 18 px",
       "overview": "Alle ordre starter på PC-en. Spilleren ser alltid hva som mangler og kan bestille et ferdig produkt. Oppgraderinger gir oversikt og nye valg. All data blir med videre når skjermen skiftes ut.",
       "rule": "PC-en planlegger. Processor har fire plasser for roboter. Research Lab krever en operatør. Autopiloten får evner av forskning uansett PC-nivå. En tegnefilm eller et spill på skjermen viker straks for et klikk.",
-      "links": [
-        "Ship Computer",
-        "Processor",
-        "Cargo Routing",
-        "Supply Search",
-        "Safe Passage"
-      ],
+      "links": ["Ship Computer", "Processor", "Cargo Routing", "Supply Search", "Safe Passage"],
       "levels": [
         {
           "name": "Ship Computer",
@@ -787,60 +726,20 @@
     "width": 5,
     "height": 4,
     "actor": "Callum Reid",
-    "innerDoor": [
-      2,
-      4
-    ],
-    "outerDoor": [
-      2,
-      -1
-    ],
-    "suitLocker": [
-      0,
-      2
-    ],
-    "reel": [
-      4,
-      0
-    ],
-    "suitSpot": [
-      1,
-      2
-    ],
-    "clipSpot": [
-      3,
-      0
-    ],
+    "innerDoor": [2, 4],
+    "outerDoor": [2, -1],
+    "suitLocker": [0, 2],
+    "reel": [4, 0],
+    "suitSpot": [1, 2],
+    "clipSpot": [3, 0],
     "clearPath": [
-      [
-        2,
-        0
-      ],
-      [
-        2,
-        1
-      ],
-      [
-        2,
-        2
-      ],
-      [
-        2,
-        3
-      ]
+      [2, 0],
+      [2, 1],
+      [2, 2],
+      [2, 3]
     ],
-    "blockedActors": [
-      "Ellie Reid",
-      "Robot",
-      "Drone"
-    ],
-    "blockedWhileAway": [
-      "Manual flight",
-      "Boost",
-      "Warp",
-      "Move room",
-      "Change hull"
-    ],
+    "blockedActors": ["Ellie Reid", "Robot", "Drone"],
+    "blockedWhileAway": ["Manual flight", "Boost", "Warp", "Move room", "Change hull"],
     "noPowerFallback": true,
     "normalRepairSeconds": 60,
     "kitRepairSeconds": 20,
@@ -865,11 +764,7 @@
       "pressure",
       "tetherAttached"
     ],
-    "tasks": [
-      "Repair outside",
-      "Install outside",
-      "Upgrade outside"
-    ],
+    "tasks": ["Repair outside", "Install outside", "Upgrade outside"],
     "sequence": [
       {
         "phase": "Prepare",
@@ -954,13 +849,7 @@
       "Reel and the emergency return do not depend on main power or inventory."
     ],
     "visuals": {
-      "existing": [
-        "suit",
-        "helmet",
-        "suitPack",
-        "repairTool",
-        "poseEquip"
-      ],
+      "existing": ["suit", "helmet", "suitPack", "repairTool", "poseEquip"],
       "proposed": [
         "airlockDeck",
         "airlockInner",
@@ -976,76 +865,16 @@
     }
   },
   "balance": {
-    "panelMinP": [
-      6,
-      9,
-      12,
-      18,
-      24
-    ],
-    "panelMaxP": [
-      12,
-      18,
-      24,
-      36,
-      48
-    ],
-    "batteryE": [
-      240,
-      360,
-      480,
-      720,
-      960
-    ],
-    "batteryMaxP": [
-      4,
-      6,
-      8,
-      10,
-      12
-    ],
-    "reactorE": [
-      120,
-      180,
-      240,
-      360,
-      480
-    ],
-    "reactorChargeP": [
-      3,
-      4,
-      5,
-      7,
-      9
-    ],
-    "electricSpeedIndex": [
-      100,
-      120,
-      140,
-      165,
-      190
-    ],
-    "boostSpeedIndex": [
-      null,
-      null,
-      210,
-      250,
-      300
-    ],
-    "radarRange": [
-      1,
-      1.5,
-      2,
-      2.8,
-      3.6
-    ],
-    "radarSweepP": [
-      0,
-      2,
-      3,
-      4,
-      5
-    ],
+    "panelMinP": [6, 9, 12, 18, 24],
+    "panelMaxP": [12, 18, 24, 36, 48],
+    "batteryE": [240, 360, 480, 720, 960],
+    "batteryMaxP": [4, 6, 8, 10, 12],
+    "reactorE": [120, 180, 240, 360, 480],
+    "reactorChargeP": [3, 4, 5, 7, 9],
+    "electricSpeedIndex": [100, 120, 140, 165, 190],
+    "boostSpeedIndex": [null, null, 210, 250, 300],
+    "radarRange": [1, 1.5, 2, 2.8, 3.6],
+    "radarSweepP": [0, 2, 3, 4, 5],
     "radarSweepSeconds": 3,
     "baseP": 1,
     "warpE": 480,
@@ -1069,18 +898,8 @@
     "host": "Galley",
     "optionalRoom": "Greenhouse",
     "actor": "Ellie Reid",
-    "visualMilestones": [
-      1,
-      5,
-      12,
-      25,
-      50
-    ],
-    "exampleFlowers": [
-      "Moon Daisy",
-      "Ember Bell",
-      "Blue Lantern"
-    ],
+    "visualMilestones": [1, 5, 12, 25, 50],
+    "exampleFlowers": ["Moon Daisy", "Ember Bell", "Blue Lantern"],
     "growth": "Advance one stage on a watered morning. Pause without wilting if dry. Keep the plot when moving. No work orders for Ellie."
   },
   "orderRules": {
@@ -1089,18 +908,9 @@
     "radar": "Active sweep spends power for 3 seconds. Store coordinates and stable object ID. Keep short-range sensing passive.",
     "computer": "All levels have an ordinary queue. Technology controls autopilot features. Robot capacity remains on Processor.",
     "roomShells": {
-      "R05": [
-        5,
-        5
-      ],
-      "R59": [
-        5,
-        5
-      ],
-      "R16": [
-        6,
-        5
-      ]
+      "R05": [5, 5],
+      "R59": [5, 5],
+      "R16": [6, 5]
     }
   },
   "catalog": {
@@ -1111,10 +921,7 @@
         "stage": 0,
         "kind": "Råstoff",
         "source": "Vanlige asteroider. Startfeltet har minst 6.",
-        "uses": [
-          "Iron Ingot",
-          "Titanium Alloy"
-        ],
+        "uses": ["Iron Ingot", "Titanium Alloy"],
         "storage": "Coffin"
       },
       {
@@ -1123,9 +930,7 @@
         "stage": 0,
         "kind": "Råstoff",
         "source": "Blandede asteroider nær start.",
-        "uses": [
-          "Copper Ingot"
-        ],
+        "uses": ["Copper Ingot"],
         "storage": "Coffin"
       },
       {
@@ -1134,12 +939,7 @@
         "stage": 0,
         "kind": "Råstoff",
         "source": "Lyse steinlag ved start og i månebeltet.",
-        "uses": [
-          "Glass",
-          "Heat Ceramic",
-          "Coolant",
-          "Prism Glass"
-        ],
+        "uses": ["Glass", "Heat Ceramic", "Coolant", "Prism Glass"],
         "storage": "Coffin"
       },
       {
@@ -1148,12 +948,7 @@
         "stage": 0,
         "kind": "Berging",
         "source": "Løst metall i vrak. Også ved vanlig berging.",
-        "uses": [
-          "Iron Ingot",
-          "Service Kit",
-          "Heat Sink",
-          "Field Service · forskning"
-        ],
+        "uses": ["Iron Ingot", "Service Kit", "Heat Sink", "Field Service · forskning"],
         "storage": "Coffin"
       },
       {
@@ -1162,9 +957,7 @@
         "stage": 0,
         "kind": "Berging",
         "source": "Defekte paneler i vanlige vrak.",
-        "uses": [
-          "Circuit"
-        ],
+        "uses": ["Circuit"],
         "storage": "Coffin"
       },
       {
@@ -1173,11 +966,7 @@
         "stage": 1,
         "kind": "Råstoff",
         "source": "Isfelt ved måner. Hentes som fast stoff.",
-        "uses": [
-          "Coolant",
-          "Drive Fuel",
-          "Fluid Systems · forskning"
-        ],
+        "uses": ["Coolant", "Drive Fuel", "Fluid Systems · forskning"],
         "storage": "Coffin"
       },
       {
@@ -1186,10 +975,7 @@
         "stage": 1,
         "kind": "Berging",
         "source": "Verkstedvrak. Bare generiske deler kan brukes.",
-        "uses": [
-          "Restored Bot",
-          "Drive Unit"
-        ],
+        "uses": ["Restored Bot", "Drive Unit"],
         "storage": "Coffin"
       },
       {
@@ -1198,12 +984,7 @@
         "stage": 2,
         "kind": "Råstoff",
         "source": "Dypere lag i fjellplaneter og asteroider.",
-        "uses": [
-          "Furnace II",
-          "Titanium Alloy",
-          "Heat Ceramic",
-          "High Heat · forskning"
-        ],
+        "uses": ["Furnace II", "Titanium Alloy", "Heat Ceramic", "High Heat · forskning"],
         "storage": "Coffin"
       },
       {
@@ -1212,10 +993,7 @@
         "stage": 2,
         "kind": "Gass",
         "source": "Øvre lag i gasskjemper. Egen tank.",
-        "uses": [
-          "Drive Fuel",
-          "Fusion Fuel"
-        ],
+        "uses": ["Drive Fuel", "Fusion Fuel"],
         "storage": "Tank"
       },
       {
@@ -1224,10 +1002,7 @@
         "stage": 3,
         "kind": "Råstoff",
         "source": "Dype lag som vises på et avansert radarsveip.",
-        "uses": [
-          "Reactor Cell",
-          "Core Power · forskning"
-        ],
+        "uses": ["Reactor Cell", "Core Power · forskning"],
         "storage": "Coffin"
       },
       {
@@ -1236,10 +1011,7 @@
         "stage": 3,
         "kind": "Plasma",
         "source": "Stjernekorona. Samles fra trygg bane.",
-        "uses": [
-          "Flux Coil",
-          "Fusion Fuel"
-        ],
+        "uses": ["Flux Coil", "Fusion Fuel"],
         "storage": "Tank"
       },
       {
@@ -1248,10 +1020,7 @@
         "stage": 4,
         "kind": "Råstoff",
         "source": "Spredte felt ved pulsarer og gamle samlere.",
-        "uses": [
-          "Prism Glass",
-          "Prism Optics · forskning"
-        ],
+        "uses": ["Prism Glass", "Prism Optics · forskning"],
         "storage": "Coffin"
       },
       {
@@ -1527,12 +1296,7 @@
         "stage": 2,
         "kind": "Materiale",
         "source": "Furnace II. Kan også berges fra varmeverksteder.",
-        "uses": [
-          "Heat Plaque",
-          "Heat Sink",
-          "Reactor Cell",
-          "Deep Survey · forskning"
-        ],
+        "uses": ["Heat Plaque", "Heat Sink", "Reactor Cell", "Deep Survey · forskning"],
         "storage": "Coffin"
       },
       {
@@ -1541,10 +1305,7 @@
         "stage": 2,
         "kind": "Væske",
         "source": "Refinery.",
-        "uses": [
-          "Flux Coil",
-          "Warp Drive · hopp"
-        ],
+        "uses": ["Flux Coil", "Warp Drive · hopp"],
         "storage": "Tank"
       },
       {
@@ -1553,9 +1314,7 @@
         "stage": 2,
         "kind": "Væske",
         "source": "Refinery.",
-        "uses": [
-          "Boost Engine · ekstra skyv"
-        ],
+        "uses": ["Boost Engine · ekstra skyv"],
         "storage": "Tank"
       },
       {
@@ -1587,9 +1346,7 @@
         "stage": 3,
         "kind": "Brensel",
         "source": "Fabricator.",
-        "uses": [
-          "Fission Plant · drift"
-        ],
+        "uses": ["Fission Plant · drift"],
         "storage": "Coffin"
       },
       {
@@ -1598,9 +1355,7 @@
         "stage": 3,
         "kind": "Væske",
         "source": "Refinery.",
-        "uses": [
-          "Fusion Plant · drift"
-        ],
+        "uses": ["Fusion Plant · drift"],
         "storage": "Tank"
       },
       {
@@ -1624,9 +1379,7 @@
         "stage": 4,
         "kind": "Materiale",
         "source": "Furnace III.",
-        "uses": [
-          "Phase Lens"
-        ],
+        "uses": ["Phase Lens"],
         "storage": "Coffin"
       },
       {
@@ -3549,18 +3302,14 @@
         "trigger": "Startskipets eksisterende systemer.",
         "inputs": {},
         "seconds": 0,
-        "unlocks": [
-          "Startskip, berging, grunnoppskrifter og første rom."
-        ]
+        "unlocks": ["Startskip, berging, grunnoppskrifter og første rom."]
       },
       {
         "id": "T01",
         "name": "Workshop Methods",
         "stage": 1,
         "skill": "Crafting",
-        "requires": [
-          "Ship Basics"
-        ],
+        "requires": ["Ship Basics"],
         "trigger": "Fullfør det første rommet.",
         "inputs": {},
         "seconds": 0,
@@ -3584,9 +3333,7 @@
         "name": "Field Service",
         "stage": 1,
         "skill": "Mechanics",
-        "requires": [
-          "Workshop Methods"
-        ],
+        "requires": ["Workshop Methods"],
         "trigger": "Undersøk løst skrap fra et vrak.",
         "inputs": {
           "Wreck Scrap": 1,
@@ -3608,30 +3355,21 @@
         "name": "Solar Engineering",
         "stage": 1,
         "skill": "Engineering",
-        "requires": [
-          "Workshop Methods"
-        ],
+        "requires": ["Workshop Methods"],
         "trigger": "Les av panelets maksytelse.",
         "inputs": {
           "Copper Ingot": 1,
           "Glass": 1
         },
         "seconds": 60,
-        "unlocks": [
-          "Mål for batterireserve",
-          "Solar Cell",
-          "Battery Bank",
-          "Solar Array"
-        ]
+        "unlocks": ["Mål for batterireserve", "Solar Cell", "Battery Bank", "Solar Array"]
       },
       {
         "id": "T04",
         "name": "Crew Automation",
         "stage": 1,
         "skill": "Robotics",
-        "requires": [
-          "Workshop Methods"
-        ],
+        "requires": ["Workshop Methods"],
         "trigger": "Registrer en utført levering.",
         "inputs": {
           "Frame": 1,
@@ -3651,66 +3389,49 @@
         "name": "Cargo Routing",
         "stage": 1,
         "skill": "Logistics",
-        "requires": [
-          "Crew Automation"
-        ],
+        "requires": ["Crew Automation"],
         "trigger": "Fullfør første robotlevering.",
         "inputs": {
           "Circuit": 2,
           "Iron Ingot": 1
         },
         "seconds": 60,
-        "unlocks": [
-          "Målbeholdning og samlast",
-          "Cargo Suit"
-        ]
+        "unlocks": ["Målbeholdning og samlast", "Cargo Suit"]
       },
       {
         "id": "T06",
         "name": "Spectral Survey",
         "stage": 1,
         "skill": "Exploration",
-        "requires": [
-          "Workshop Methods"
-        ],
+        "requires": ["Workshop Methods"],
         "trigger": "Skann et isfelt.",
         "inputs": {
           "Glass": 1,
           "Circuit": 1
         },
         "seconds": 60,
-        "unlocks": [
-          "Marker dype lag og gassfelt.",
-          "Survey Radar"
-        ]
+        "unlocks": ["Marker dype lag og gassfelt.", "Survey Radar"]
       },
       {
         "id": "T07",
         "name": "Orbital Mining",
         "stage": 2,
         "skill": "Mining",
-        "requires": [
-          "Spectral Survey"
-        ],
+        "requires": ["Spectral Survey"],
         "trigger": "Se et dypt metallag i bane.",
         "inputs": {
           "Frame": 1,
           "Drive Unit": 1
         },
         "seconds": 120,
-        "unlocks": [
-          "Riggen henter titan fra bane.",
-          "Mining Rig"
-        ]
+        "unlocks": ["Riggen henter titan fra bane.", "Mining Rig"]
       },
       {
         "id": "T08",
         "name": "High Heat",
         "stage": 2,
         "skill": "Crafting",
-        "requires": [
-          "Orbital Mining"
-        ],
+        "requires": ["Orbital Mining"],
         "trigger": "Hent første titanprøve.",
         "inputs": {
           "Titanium Ore": 1,
@@ -3730,9 +3451,7 @@
         "name": "Fluid Systems",
         "stage": 2,
         "skill": "Engineering",
-        "requires": [
-          "Spectral Survey"
-        ],
+        "requires": ["Spectral Survey"],
         "trigger": "Hent den første isprøven.",
         "inputs": {
           "Water Ice": 1,
@@ -3753,113 +3472,77 @@
         "name": "Boost Flight",
         "stage": 2,
         "skill": "Piloting",
-        "requires": [
-          "Fluid Systems"
-        ],
+        "requires": ["Fluid Systems"],
         "trigger": "Registrer første gassprøve.",
         "inputs": {
           "Circuit": 1,
           "Copper Ingot": 1
         },
         "seconds": 100,
-        "unlocks": [
-          "Drivstoff kan brukes til ekstra fart.",
-          "Boost Engine",
-          "Drive Fuel"
-        ]
+        "unlocks": ["Drivstoff kan brukes til ekstra fart.", "Boost Engine", "Drive Fuel"]
       },
       {
         "id": "T11",
         "name": "Remote Operations",
         "stage": 2,
         "skill": "Robotics",
-        "requires": [
-          "Crew Automation",
-          "Spectral Survey"
-        ],
+        "requires": ["Crew Automation", "Spectral Survey"],
         "trigger": "Skann et vrak med brukbare deler.",
         "inputs": {
           "Circuit": 2,
           "Drive Unit": 1
         },
         "seconds": 120,
-        "unlocks": [
-          "Droner returnerer før avreise.",
-          "Drone Dock",
-          "Mining Drone",
-          "Salvage Drone"
-        ]
+        "unlocks": ["Droner returnerer før avreise.", "Drone Dock", "Mining Drone", "Salvage Drone"]
       },
       {
         "id": "T12",
         "name": "Shared Tools",
         "stage": 2,
         "skill": "Robotics",
-        "requires": [
-          "Field Service",
-          "Crew Automation"
-        ],
+        "requires": ["Field Service", "Crew Automation"],
         "trigger": "Få en robot i drift.",
         "inputs": {
           "Service Kit": 1,
           "Drive Unit": 1
         },
         "seconds": 110,
-        "unlocks": [
-          "Flere arbeidsroller",
-          "Builder Bot",
-          "Repair Bot"
-        ]
+        "unlocks": ["Flere arbeidsroller", "Builder Bot", "Repair Bot"]
       },
       {
         "id": "T13",
         "name": "Lab Network",
         "stage": 2,
         "skill": "Research",
-        "requires": [
-          "Crew Automation",
-          "Spectral Survey"
-        ],
+        "requires": ["Crew Automation", "Spectral Survey"],
         "trigger": "Fullfør to ulike forsøk.",
         "inputs": {
           "Circuit": 2,
           "Glass": 1
         },
         "seconds": 135,
-        "unlocks": [
-          "Laboratorier deler data og unike mål.",
-          "Research Bot"
-        ]
+        "unlocks": ["Laboratorier deler data og unike mål.", "Research Bot"]
       },
       {
         "id": "T14",
         "name": "Supply Search",
         "stage": 2,
         "skill": "Logistics",
-        "requires": [
-          "Cargo Routing",
-          "Spectral Survey",
-          "Solar Engineering"
-        ],
+        "requires": ["Cargo Routing", "Spectral Survey", "Solar Engineering"],
         "trigger": "Sett en ordre på vent for en kjent råvare.",
         "inputs": {
           "Circuit": 2,
           "Solar Cell": 1
         },
         "seconds": 120,
-        "unlocks": [
-          "Autopiloten kan oppsøke manglende råstoff."
-        ]
+        "unlocks": ["Autopiloten kan oppsøke manglende råstoff."]
       },
       {
         "id": "T15",
         "name": "Deep Survey",
         "stage": 3,
         "skill": "Exploration",
-        "requires": [
-          "High Heat",
-          "Fluid Systems"
-        ],
+        "requires": ["High Heat", "Fluid Systems"],
         "trigger": "Skann en lagdelt planet fra bane.",
         "inputs": {
           "Heat Ceramic": 1,
@@ -3867,42 +3550,28 @@
           "Circuit": 1
         },
         "seconds": 180,
-        "unlocks": [
-          "Finn sjeldne mineraler og pulsspor.",
-          "Deep Radar",
-          "Deep Rig"
-        ]
+        "unlocks": ["Finn sjeldne mineraler og pulsspor.", "Deep Radar", "Deep Rig"]
       },
       {
         "id": "T16",
         "name": "Core Power",
         "stage": 3,
         "skill": "Engineering",
-        "requires": [
-          "Deep Survey"
-        ],
+        "requires": ["Deep Survey"],
         "trigger": "Analyser første kjerneprøve.",
         "inputs": {
           "Core Mineral": 1,
           "Heat Sink": 1
         },
         "seconds": 210,
-        "unlocks": [
-          "Kontinuerlig kraft langt fra stjerner.",
-          "Fission Plant",
-          "Reactor Cell"
-        ]
+        "unlocks": ["Kontinuerlig kraft langt fra stjerner.", "Fission Plant", "Reactor Cell"]
       },
       {
         "id": "T17",
         "name": "Stellar Harvest",
         "stage": 3,
         "skill": "Mining",
-        "requires": [
-          "Deep Survey",
-          "Boost Flight",
-          "Solar Engineering"
-        ],
+        "requires": ["Deep Survey", "Boost Flight", "Solar Engineering"],
         "trigger": "Kartlegg en stjernes ytre lag.",
         "inputs": {
           "Heat Sink": 1,
@@ -3910,20 +3579,14 @@
           "Circuit": 1
         },
         "seconds": 210,
-        "unlocks": [
-          "Oppsamling ved stjerner.",
-          "Star Collector",
-          "Flux Coil"
-        ]
+        "unlocks": ["Oppsamling ved stjerner.", "Star Collector", "Flux Coil"]
       },
       {
         "id": "T18",
         "name": "Fusion Power",
         "stage": 3,
         "skill": "Engineering",
-        "requires": [
-          "Stellar Harvest"
-        ],
+        "requires": ["Stellar Harvest"],
         "trigger": "Fyll første plasmatank.",
         "inputs": {
           "Heat Sink": 1,
@@ -3931,22 +3594,14 @@
           "Circuit": 1
         },
         "seconds": 240,
-        "unlocks": [
-          "Ny energikilde.",
-          "Fusion Plant",
-          "Fusion Fuel"
-        ]
+        "unlocks": ["Ny energikilde.", "Fusion Plant", "Fusion Fuel"]
       },
       {
         "id": "T19",
         "name": "Adaptive Tools",
         "stage": 3,
         "skill": "Robotics",
-        "requires": [
-          "Shared Tools",
-          "Lab Network",
-          "High Heat"
-        ],
+        "requires": ["Shared Tools", "Lab Network", "High Heat"],
         "trigger": "Registrer to ulike verktøy.",
         "inputs": {
           "Heat Sink": 1,
@@ -3954,61 +3609,42 @@
           "Circuit": 2
         },
         "seconds": 200,
-        "unlocks": [
-          "Bytt robotverktøy uten ny robot.",
-          "Universal Bot"
-        ]
+        "unlocks": ["Bytt robotverktøy uten ny robot.", "Universal Bot"]
       },
       {
         "id": "T20",
         "name": "Machine Memory",
         "stage": 3,
         "skill": "Mechanics",
-        "requires": [
-          "Field Service",
-          "Lab Network"
-        ],
+        "requires": ["Field Service", "Lab Network"],
         "trigger": "Skjult. Skann en robot med minne i et verkstedvrak.",
         "inputs": {
           "Service Kit": 1,
           "Circuit": 1
         },
         "seconds": 150,
-        "unlocks": [
-          "Valgfri restaurering. Behold serienummeret.",
-          "Restored Bot"
-        ]
+        "unlocks": ["Valgfri restaurering. Behold serienummeret.", "Restored Bot"]
       },
       {
         "id": "T21",
         "name": "Thermal Script",
         "stage": 3,
         "skill": "Research",
-        "requires": [
-          "High Heat",
-          "Lab Network"
-        ],
+        "requires": ["High Heat", "Lab Network"],
         "trigger": "Skjult. Logg et varmemønster fra et vrak.",
         "inputs": {
           "Glass": 1,
           "Copper Ingot": 1
         },
         "seconds": 160,
-        "unlocks": [
-          "Vis tegn ved ovnen.",
-          "Heat Plaque",
-          "Heat Sink"
-        ]
+        "unlocks": ["Vis tegn ved ovnen.", "Heat Plaque", "Heat Sink"]
       },
       {
         "id": "T22",
         "name": "Prism Optics",
         "stage": 4,
         "skill": "Research",
-        "requires": [
-          "Deep Survey",
-          "Lab Network"
-        ],
+        "requires": ["Deep Survey", "Lab Network"],
         "trigger": "Analyser støv ved et pulsfelt.",
         "inputs": {
           "Prism Dust": 1,
@@ -4027,115 +3663,81 @@
         "name": "Warp Navigation",
         "stage": 4,
         "skill": "Piloting",
-        "requires": [
-          "Prism Optics",
-          "Stellar Harvest"
-        ],
+        "requires": ["Prism Optics", "Stellar Harvest"],
         "trigger": "Mål to ulike pulskilder med radaren.",
         "inputs": {
           "Phase Lens": 1,
           "Flux Coil": 1
         },
         "seconds": 300,
-        "unlocks": [
-          "Langt hopp mellom kartlagte mål.",
-          "Warp Drive"
-        ]
+        "unlocks": ["Langt hopp mellom kartlagte mål.", "Warp Drive"]
       },
       {
         "id": "T24",
         "name": "Echo Transfer",
         "stage": 4,
         "skill": "Research",
-        "requires": [
-          "Prism Optics",
-          "Machine Memory",
-          "Stellar Harvest"
-        ],
+        "requires": ["Prism Optics", "Machine Memory", "Stellar Harvest"],
         "trigger": "Skjult. Registrer et kompatibelt Legendary-funn.",
         "inputs": {
           "Phase Lens": 1,
           "Circuit": 2
         },
         "seconds": 320,
-        "unlocks": [
-          "Én flyttbar effekt knyttet til originalen.",
-          "Echo Cradle"
-        ]
+        "unlocks": ["Én flyttbar effekt knyttet til originalen.", "Echo Cradle"]
       },
       {
         "id": "T25",
         "name": "Long Voyage",
         "stage": 4,
         "skill": "Engineering",
-        "requires": [
-          "Warp Navigation"
-        ],
+        "requires": ["Warp Navigation"],
         "trigger": "Lag en rute med to kartlagte mål.",
         "inputs": {
           "Flux Coil": 1,
           "Circuit": 1
         },
         "seconds": 360,
-        "unlocks": [
-          "Gjenta for bedre energiutnyttelse."
-        ]
+        "unlocks": ["Gjenta for bedre energiutnyttelse."]
       },
       {
         "id": "T26",
         "name": "Home Signal",
         "stage": 2,
         "skill": "Exploration",
-        "requires": [
-          "Workshop Methods"
-        ],
+        "requires": ["Workshop Methods"],
         "trigger": "Skjult. Løs lyssporet via opptak eller intakt kopi.",
         "inputs": {},
         "seconds": 0,
-        "unlocks": [
-          "Hjemmelys koblet til astronauten.",
-          "Home Light"
-        ]
+        "unlocks": ["Hjemmelys koblet til astronauten.", "Home Light"]
       },
       {
         "id": "T27",
         "name": "Safe Passage",
         "stage": 3,
         "skill": "Piloting",
-        "requires": [
-          "Supply Search",
-          "Boost Flight",
-          "High Heat"
-        ],
+        "requires": ["Supply Search", "Boost Flight", "High Heat"],
         "trigger": "Registrer en automatisk stans.",
         "inputs": {
           "Heat Sink": 1,
           "Circuit": 1
         },
         "seconds": 150,
-        "unlocks": [
-          "Unnvik farer, tilpass fart og vent ved sjeldne funn."
-        ]
+        "unlocks": ["Unnvik farer, tilpass fart og vent ved sjeldne funn."]
       },
       {
         "id": "T28",
         "name": "Light Harvest",
         "stage": 4,
         "skill": "Engineering",
-        "requires": [
-          "Prism Optics",
-          "Solar Engineering"
-        ],
+        "requires": ["Prism Optics", "Solar Engineering"],
         "trigger": "Skjult. Kartlegg en gammel solsamler.",
         "inputs": {
           "Phase Lens": 1,
           "Solar Cell": 1
         },
         "seconds": 210,
-        "unlocks": [
-          "Eksotisk kraft fra optikk.",
-          "Prism Array"
-        ]
+        "unlocks": ["Eksotisk kraft fra optikk.", "Prism Array"]
       }
     ],
     "sources": [
@@ -4191,156 +3793,58 @@
       "Battery Bank",
       "Airlock"
     ],
-    "intro": [
-      "Black Hole Storage Coffin"
-    ],
+    "intro": ["Black Hole Storage Coffin"],
     "sourceset": {
-      "Iron Ore": [
-        "Mining Laser"
-      ],
-      "Copper Ore": [
-        "Mining Laser"
-      ],
-      "Silicates": [
-        "Mining Laser"
-      ],
-      "Wreck Scrap": [
-        "Ship Scanner"
-      ],
-      "Broken Board": [
-        "Ship Scanner"
-      ],
-      "Water Ice": [
-        "Mining Laser"
-      ],
-      "Robot Parts": [
-        "Ship Scanner"
-      ],
-      "Titanium Ore": [
-        "Mining Rig"
-      ],
-      "Cloud Gas": [
-        "Gas Scoop",
-        "Fluid Tank",
-        "Pipe"
-      ],
-      "Core Mineral": [
-        "Deep Rig",
-        "Deep Radar"
-      ],
-      "Stellar Plasma": [
-        "Star Collector",
-        "Fluid Tank",
-        "Pipe"
-      ],
-      "Prism Dust": [
-        "Deep Radar",
-        "Deep Rig"
-      ]
+      "Iron Ore": ["Mining Laser"],
+      "Copper Ore": ["Mining Laser"],
+      "Silicates": ["Mining Laser"],
+      "Wreck Scrap": ["Ship Scanner"],
+      "Broken Board": ["Ship Scanner"],
+      "Water Ice": ["Mining Laser"],
+      "Robot Parts": ["Ship Scanner"],
+      "Titanium Ore": ["Mining Rig"],
+      "Cloud Gas": ["Gas Scoop", "Fluid Tank", "Pipe"],
+      "Core Mineral": ["Deep Rig", "Deep Radar"],
+      "Stellar Plasma": ["Star Collector", "Fluid Tank", "Pipe"],
+      "Prism Dust": ["Deep Radar", "Deep Rig"]
     },
     "gates": {
-      "Furnace II": [
-        "Furnace"
-      ],
-      "Furnace III": [
-        "Furnace II"
-      ],
-      "Survey Radar": [
-        "Ship Scanner"
-      ],
-      "Deep Radar": [
-        "Survey Radar"
-      ],
-      "Deep Rig": [
-        "Mining Rig"
-      ]
+      "Furnace II": ["Furnace"],
+      "Furnace III": ["Furnace II"],
+      "Survey Radar": ["Ship Scanner"],
+      "Deep Radar": ["Survey Radar"],
+      "Deep Rig": ["Mining Rig"]
     },
     "need": {
       "Ship Basics": [],
-      "Workshop Methods": [
-        "Hull Section"
-      ],
+      "Workshop Methods": ["Hull Section"],
       "Field Service": [],
-      "Solar Engineering": [
-        "Solar Panel"
-      ],
-      "Crew Automation": [
-        "Hull Section"
-      ],
-      "Cargo Routing": [
-        "Hauler Bot",
-        "Charger",
-        "Processor"
-      ],
-      "Spectral Survey": [
-        "Ship Scanner"
-      ],
-      "Orbital Mining": [
-        "Survey Radar"
-      ],
-      "High Heat": [
-        "Mining Rig"
-      ],
+      "Solar Engineering": ["Solar Panel"],
+      "Crew Automation": ["Hull Section"],
+      "Cargo Routing": ["Hauler Bot", "Charger", "Processor"],
+      "Spectral Survey": ["Ship Scanner"],
+      "Orbital Mining": ["Survey Radar"],
+      "High Heat": ["Mining Rig"],
       "Fluid Systems": [],
-      "Boost Flight": [
-        "Gas Scoop",
-        "Fluid Tank",
-        "Pipe"
-      ],
-      "Remote Operations": [
-        "Ship Scanner"
-      ],
-      "Shared Tools": [
-        "Hauler Bot",
-        "Charger",
-        "Processor"
-      ],
+      "Boost Flight": ["Gas Scoop", "Fluid Tank", "Pipe"],
+      "Remote Operations": ["Ship Scanner"],
+      "Shared Tools": ["Hauler Bot", "Charger", "Processor"],
       "Lab Network": [],
-      "Supply Search": [
-        "Survey Radar"
-      ],
-      "Deep Survey": [
-        "Survey Radar"
-      ],
+      "Supply Search": ["Survey Radar"],
+      "Deep Survey": ["Survey Radar"],
       "Core Power": [],
-      "Stellar Harvest": [
-        "Deep Radar"
-      ],
-      "Fusion Power": [
-        "Star Collector",
-        "Fluid Tank",
-        "Pipe"
-      ],
-      "Adaptive Tools": [
-        "Builder Bot",
-        "Repair Bot"
-      ],
-      "Machine Memory": [
-        "Ship Scanner"
-      ],
-      "Thermal Script": [
-        "Ship Scanner"
-      ],
-      "Prism Optics": [
-        "Deep Radar",
-        "Deep Rig"
-      ],
-      "Warp Navigation": [
-        "Deep Radar"
-      ],
-      "Echo Transfer": [
-        "Museum Case"
-      ],
-      "Long Voyage": [
-        "Warp Drive"
-      ],
-      "Home Signal": [
-        "Ship Scanner"
-      ],
+      "Stellar Harvest": ["Deep Radar"],
+      "Fusion Power": ["Star Collector", "Fluid Tank", "Pipe"],
+      "Adaptive Tools": ["Builder Bot", "Repair Bot"],
+      "Machine Memory": ["Ship Scanner"],
+      "Thermal Script": ["Ship Scanner"],
+      "Prism Optics": ["Deep Radar", "Deep Rig"],
+      "Warp Navigation": ["Deep Radar"],
+      "Echo Transfer": ["Museum Case"],
+      "Long Voyage": ["Warp Drive"],
+      "Home Signal": ["Ship Scanner"],
       "Safe Passage": [],
-      "Light Harvest": [
-        "Deep Radar"
-      ]
+      "Light Harvest": ["Deep Radar"]
     }
   }
 }

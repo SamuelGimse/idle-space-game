@@ -140,10 +140,34 @@ async function start(): Promise<void> {
   let saving = false;
   let draggingBuild: string | null = null;
   let panelPointerDown = false;
-  details.addEventListener('pointerdown', () => { panelPointerDown = true; }, { signal });
-  window.addEventListener('pointerup', () => { panelPointerDown = false; }, { signal });
-  window.addEventListener('pointercancel', () => { panelPointerDown = false; }, { signal });
-  window.addEventListener('blur', () => { panelPointerDown = false; }, { signal });
+  details.addEventListener(
+    'pointerdown',
+    () => {
+      panelPointerDown = true;
+    },
+    { signal },
+  );
+  window.addEventListener(
+    'pointerup',
+    () => {
+      panelPointerDown = false;
+    },
+    { signal },
+  );
+  window.addEventListener(
+    'pointercancel',
+    () => {
+      panelPointerDown = false;
+    },
+    { signal },
+  );
+  window.addEventListener(
+    'blur',
+    () => {
+      panelPointerDown = false;
+    },
+    { signal },
+  );
   let inventoryPageIndex = 0;
   let selectedSlot = 0;
   const itemIcons = {
@@ -157,7 +181,9 @@ async function start(): Promise<void> {
   function inform(message: string): void {
     note.textContent = message;
     window.clearTimeout(noteTimer);
-    noteTimer = window.setTimeout(() => { note.textContent = ''; }, 2400);
+    noteTimer = window.setTimeout(() => {
+      note.textContent = '';
+    }, 2400);
   }
 
   function setText(id: string, value: string): void {
@@ -178,7 +204,12 @@ async function start(): Promise<void> {
     setText('flight-direction', flight.direction);
     setText('flight-thrust', `${flight.thrust.toFixed(1)} px/s²`);
     setText('flight-engines', flight.enginesOn ? 'Thrust on' : 'Engines off');
-    setText('flight-target', flight.distance === null ? flight.target : `${flight.target} · ${Math.round(flight.distance)} px`);
+    setText(
+      'flight-target',
+      flight.distance === null
+        ? flight.target
+        : `${flight.target} · ${Math.round(flight.distance)} px`,
+    );
     element<HTMLProgressElement>('flight-speed-meter').value = flight.speed;
   }
 
@@ -200,9 +231,29 @@ async function start(): Promise<void> {
 
   function choose(station: Station | undefined): void {
     if (!station) return;
-    const room = world.rooms.find((entry) => world.lockedRooms?.has(entry.id) && station.tiles.some((point) => point.x >= entry.x && point.x < entry.x + entry.width && point.y >= entry.y && point.y < entry.y + entry.height));
-    if (room) { openRoom(room.id); return; }
-    if (station.id === 'coffin' && world.layoutId === 'home-v4' && !session.exploration.coffinFound) { openRoom('storage'); return; }
+    const room = world.rooms.find(
+      (entry) =>
+        world.lockedRooms?.has(entry.id) &&
+        station.tiles.some(
+          (point) =>
+            point.x >= entry.x &&
+            point.x < entry.x + entry.width &&
+            point.y >= entry.y &&
+            point.y < entry.y + entry.height,
+        ),
+    );
+    if (room) {
+      openRoom(room.id);
+      return;
+    }
+    if (
+      station.id === 'coffin' &&
+      world.layoutId === 'home-v4' &&
+      !session.exploration.coffinFound
+    ) {
+      openRoom('storage');
+      return;
+    }
     editor.cancel();
     selected = station;
     selectedSpaceTarget = null;
@@ -233,7 +284,10 @@ async function start(): Promise<void> {
   }
 
   function show(view: Panel): void {
-    if (panel === view) { close(); return; }
+    if (panel === view) {
+      close();
+      return;
+    }
     editor.cancel();
     selected = undefined;
     selectedSpaceTarget = null;
@@ -267,10 +321,24 @@ async function start(): Promise<void> {
   }
 
   function storageControls(container: HTMLElement): void {
-    const page = inventoryPage({ ironOre: session.ironOre, ironBar: session.ironBars, scrap: session.scrap }, inventoryPageIndex);
+    const page = inventoryPage(
+      { ironOre: session.ironOre, ironBar: session.ironBars, scrap: session.scrap },
+      inventoryPageIndex,
+    );
     inventoryPageIndex = page.page;
     const title = block('div', '', 'line');
-    title.append(block('strong', session.exploration.coffinFound ? 'Black Hole Storage Coffin' : 'Cargo hold · salvage crates'), block('small', `${session.exploration.coffinFound ? 'Unlimited' : 'Temporary storage'} · ${page.used} stacks`));
+    title.append(
+      block(
+        'strong',
+        session.exploration.coffinFound
+          ? 'Black Hole Storage Coffin'
+          : 'Cargo hold · salvage crates',
+      ),
+      block(
+        'small',
+        `${session.exploration.coffinFound ? 'Unlimited' : 'Temporary storage'} · ${page.used} stacks`,
+      ),
+    );
     container.append(title);
     const grid = block('div', '', 'inventory-grid');
     const description = block('small', 'Select an inventory slot', 'slot-info');
@@ -278,11 +346,14 @@ async function start(): Promise<void> {
       const label = slotDescription(slot);
       const cell = button('', () => {
         selectedSlot = slot.index;
-        grid.querySelectorAll('button').forEach((entry) => entry.setAttribute('aria-pressed', 'false'));
+        grid
+          .querySelectorAll('button')
+          .forEach((entry) => entry.setAttribute('aria-pressed', 'false'));
         cell.setAttribute('aria-pressed', 'true');
         description.textContent = label;
       });
-      cell.className = 'inventory-slot' + (slot.material ? '' : ' empty') + (slot.reserved ? ' reserved' : '');
+      cell.className =
+        'inventory-slot' + (slot.material ? '' : ' empty') + (slot.reserved ? ' reserved' : '');
       cell.title = label;
       cell.setAttribute('aria-label', label);
       cell.setAttribute('aria-pressed', String(selectedSlot === slot.index));
@@ -363,9 +434,13 @@ async function start(): Promise<void> {
     return tabs;
   }
 
-  function productionControls(container: HTMLElement, mode: 'production' | 'inventory' | 'computer' | 'robot'): void {
+  function productionControls(
+    container: HTMLElement,
+    mode: 'production' | 'inventory' | 'computer' | 'robot',
+  ): void {
     if (mode === 'inventory') {
-      if (world.layoutId === 'home-v4' ? session.cargoRestored : session.exploration.coffinFound) storageControls(container);
+      if (world.layoutId === 'home-v4' ? session.cargoRestored : session.exploration.coffinFound)
+        storageControls(container);
       else container.append(block('small', 'Storage not recovered. Navigate to Svale wreck.'));
       return;
     }
@@ -379,8 +454,15 @@ async function start(): Promise<void> {
         meter('Input', furnace.ore, 1, `${furnace.ore}/1 ore`),
         meter('Output', furnace.bars, 1, `${furnace.bars}/1 bar`),
       );
-      if (session.systems.furnaceDamaged) gauges.append(meter('Repair', furnace.repair, 1, `${Math.floor(furnace.repair * 100)}%`));
-      container.append(gauges, block('small', `Recipe: 1 Iron ore → 1 Iron bar · ${session.ironOre.available} ore available`));
+      if (session.systems.furnaceDamaged)
+        gauges.append(meter('Repair', furnace.repair, 1, `${Math.floor(furnace.repair * 100)}%`));
+      container.append(
+        gauges,
+        block(
+          'small',
+          `Recipe: 1 Iron ore → 1 Iron bar · ${session.ironOre.available} ore available`,
+        ),
+      );
       const actions = block('div', '', 'actions');
       const order = button('Smelt iron', () => {
         if (session.requestSmeltIron()) inform('Production order added');
@@ -388,7 +470,8 @@ async function start(): Promise<void> {
         renderPanel();
         updateStatus();
       });
-      order.disabled = !session.canOrder || !session.exploration.coffinFound || !session.furnaceRestored;
+      order.disabled =
+        !session.canOrder || !session.exploration.coffinFound || !session.furnaceRestored;
       const inspection = button('Inspect furnace', () => {
         const station = stationFor('furnace');
         if (station) queueOrder(station);
@@ -397,12 +480,23 @@ async function start(): Promise<void> {
       actions.append(order, inspection);
       container.append(actions);
       const priorities = block('label', 'Automatic priority', 'line');
-      priorities.append(optionSelect('Automatic machine priority', machinePriorities.map((id) => ({ id, label: id })), session.machinePriority, (priority) => {
-        session.setMachinePriority(priority);
-        renderPanel();
-      }));
-      container.append(priorities, block('small', 'Automatic orders reserve available ore without using manual queue slots.'));
-      if (!session.exploration.coffinFound) container.append(block('small', 'Waiting for storage recovery.'));
+      priorities.append(
+        optionSelect(
+          'Automatic machine priority',
+          machinePriorities.map((id) => ({ id, label: id })),
+          session.machinePriority,
+          (priority) => {
+            session.setMachinePriority(priority);
+            renderPanel();
+          },
+        ),
+      );
+      container.append(
+        priorities,
+        block('small', 'Automatic orders reserve available ore without using manual queue slots.'),
+      );
+      if (!session.exploration.coffinFound)
+        container.append(block('small', 'Waiting for storage recovery.'));
       if (!session.canOrder) container.append(block('small', 'Manual queue full.'));
     }
     container.append(block('strong', `Production queue · ${session.productionRows.length}`));
@@ -413,13 +507,20 @@ async function start(): Promise<void> {
       const row = block('div', '', 'queue-row');
       const label = block('span', order.label);
       label.append(block('small', `${order.status} · ${order.worker} · ${order.id}`));
-      const assignment = optionSelect(`Assign ${order.id}`, [
-        { id: 'default', label: 'Default' },
-        ...transportModes.map((id) => ({ id, label: transportModeLabels[id] })),
-      ], order.assignment, (mode) => {
-        if (!session.assignTransport(order.id, mode)) inform('Current cargo must be delivered first');
-        renderPanel();
-      }, order.locked);
+      const assignment = optionSelect(
+        `Assign ${order.id}`,
+        [
+          { id: 'default', label: 'Default' },
+          ...transportModes.map((id) => ({ id, label: transportModeLabels[id] })),
+        ],
+        order.assignment,
+        (mode) => {
+          if (!session.assignTransport(order.id, mode))
+            inform('Current cargo must be delivered first');
+          renderPanel();
+        },
+        order.locked,
+      );
       const cancel = button('Cancel', () => {
         if (session.cancelProduction(order.id)) inform('Production order cancelled');
         renderPanel();
@@ -439,16 +540,22 @@ async function start(): Promise<void> {
   function buildControls(container: HTMLElement, manageOnly = false): void {
     container.append(block('strong', `Build queue · ${session.buildRows.length}`));
     if (!manageOnly) {
-      container.append(block('small', '1 Iron bar per prototype room · place an outline before construction.'));
+      container.append(
+        block('small', '1 Iron bar per prototype room · place an outline before construction.'),
+      );
     }
     const actions = block('div', '', 'actions');
-    for (const [kind, label] of [['workshop', 'Queue workshop module'], ['storage', 'Queue storage module']] as const) {
+    for (const [kind, label] of [
+      ['workshop', 'Queue workshop module'],
+      ['storage', 'Queue storage module'],
+    ] as const) {
       const order = button(label, () => {
         if (session.requestBuild(kind)) inform('Blueprint queued');
         else inform('Storage unavailable or computer queue full.');
         renderPanel();
       });
-      order.disabled = !session.canOrder || !session.exploration.coffinFound || !session.furnaceRestored;
+      order.disabled =
+        !session.canOrder || !session.exploration.coffinFound || !session.furnaceRestored;
       actions.append(order);
     }
     if (!manageOnly) container.append(actions);
@@ -469,11 +576,20 @@ async function start(): Promise<void> {
         draggingBuild = null;
         renderPanel();
       });
-      row.addEventListener('dragend', () => { draggingBuild = null; renderPanel(); });
+      row.addEventListener('dragend', () => {
+        draggingBuild = null;
+        renderPanel();
+      });
       const title = block('span', `${index + 1}. ${order.label} · ${order.id}`);
       title.append(block('small', order.status));
-      const up = button('↑', () => { session.moveBuild(order.id, index - 1); renderPanel(); });
-      const down = button('↓', () => { session.moveBuild(order.id, index + 1); renderPanel(); });
+      const up = button('↑', () => {
+        session.moveBuild(order.id, index - 1);
+        renderPanel();
+      });
+      const down = button('↓', () => {
+        session.moveBuild(order.id, index + 1);
+        renderPanel();
+      });
       up.setAttribute('aria-label', 'Move ' + order.id + ' up');
       down.setAttribute('aria-label', 'Move ' + order.id + ' down');
       up.disabled = index === 0;
@@ -496,29 +612,49 @@ async function start(): Promise<void> {
       list.append(row);
     }
     container.append(list);
-    if (manageOnly) container.append(button('Open Construction PC', () => choose(stationFor('constructionPc'))));
+    if (manageOnly)
+      container.append(button('Open Construction PC', () => choose(stationFor('constructionPc'))));
   }
 
   function blueprintControls(container: HTMLElement): void {
     if (!editor.active) return;
     container.append(block('strong', 'Place blueprint · ' + editor.id));
     container.append(block('small', editor.description));
-    container.append(block('small', 'Click a floor-grid position or use the arrows. Gold square marks the new hatch.'));
+    container.append(
+      block(
+        'small',
+        'Click a floor-grid position or use the arrows. Gold square marks the new hatch.',
+      ),
+    );
     const actions = block('div', '', 'actions');
-    const edit = (action: () => void) => { action(); renderPanel(); };
-    for (const [label, dx, dy] of [['←', -1, 0], ['↑', 0, -1], ['↓', 0, 1], ['→', 1, 0]] as const) {
+    const edit = (action: () => void) => {
+      action();
+      renderPanel();
+    };
+    for (const [label, dx, dy] of [
+      ['←', -1, 0],
+      ['↑', 0, -1],
+      ['↓', 0, 1],
+      ['→', 1, 0],
+    ] as const) {
       const nudge = button(label, () => edit(() => editor.nudge(dx, dy)));
       nudge.setAttribute('aria-label', 'Move blueprint ' + label);
       actions.append(nudge);
     }
-    actions.append(button('Rotate 90°', () => edit(() => editor.rotate())), button('Mirror', () => edit(() => editor.mirror())));
+    actions.append(
+      button('Rotate 90°', () => edit(() => editor.rotate())),
+      button('Mirror', () => edit(() => editor.mirror())),
+    );
     const confirm = button('Confirm blueprint', () => {
       if (editor.confirm()) inform('Construction site placed');
       else inform('Invalid construction site');
       renderPanel();
     });
     confirm.disabled = !editor.preview?.valid;
-    actions.append(confirm, button('Cancel placement', () => edit(() => editor.cancel())));
+    actions.append(
+      confirm,
+      button('Cancel placement', () => edit(() => editor.cancel())),
+    );
     container.append(actions);
   }
 
@@ -527,11 +663,22 @@ async function start(): Promise<void> {
     container.append(block('small', session.bot.status));
     container.append(block('small', session.transportSummary));
     container.append(block('strong', 'Default transport worker'));
-    const modes = optionSelect('Default transport worker', transportModes.map((id) => ({ id, label: transportModeLabels[id] })), session.transportPolicy, (mode) => {
-      session.setTransportPolicy(mode);
-      renderPanel();
-    });
-    container.append(modes, block('small', 'Auto prefers Pip. Individual orders can override. Cargo stays with its carrier.'));
+    const modes = optionSelect(
+      'Default transport worker',
+      transportModes.map((id) => ({ id, label: transportModeLabels[id] })),
+      session.transportPolicy,
+      (mode) => {
+        session.setTransportPolicy(mode);
+        renderPanel();
+      },
+    );
+    container.append(
+      modes,
+      block(
+        'small',
+        'Auto prefers Pip. Individual orders can override. Cargo stays with its carrier.',
+      ),
+    );
     productionControls(container, 'robot');
   }
 
@@ -553,7 +700,10 @@ async function start(): Promise<void> {
     if (saving) return;
     saving = true;
     try {
-      if (!(await persistence.load())) { inform('No valid saved game'); return; }
+      if (!(await persistence.load())) {
+        inform('No valid saved game');
+        return;
+      }
       scene.resetAudio();
       stopSimulation?.();
       stopSimulation = session.start(update);
@@ -569,19 +719,45 @@ async function start(): Promise<void> {
   }
 
   function computerControls(container: HTMLElement): void {
-    container.append(meter('Manual queue', session.usedCapacity, director.capacity, `${session.usedCapacity}/${director.capacity}`));
-    container.append(tabBar(workTabs, workTab, (tab) => { workTab = tab; renderPanel(); }));
-    if (workTab === 'production') { productionControls(container, 'computer'); return; }
-    if (workTab === 'construction') { buildControls(container, true); return; }
+    container.append(
+      meter(
+        'Manual queue',
+        session.usedCapacity,
+        director.capacity,
+        `${session.usedCapacity}/${director.capacity}`,
+      ),
+    );
+    container.append(
+      tabBar(workTabs, workTab, (tab) => {
+        workTab = tab;
+        renderPanel();
+      }),
+    );
+    if (workTab === 'production') {
+      productionControls(container, 'computer');
+      return;
+    }
+    if (workTab === 'construction') {
+      buildControls(container, true);
+      return;
+    }
     if (workTab === 'upgrade') {
-      container.append(block('small', 'Work PC level ' + director.level + ' / 5 · Each upgrade adds two manual slots.'));
+      container.append(
+        block(
+          'small',
+          'Work PC level ' + director.level + ' / 5 · Each upgrade adds two manual slots.',
+        ),
+      );
       const upgrade = button(session.upgradeLabel, () => {
         director.upgradeComputer();
         renderPanel();
         updateStatus();
       });
       upgrade.disabled = !session.canUpgrade;
-      container.append(upgrade, block('small', 'Prototype upgrade: costs are not implemented yet.'));
+      container.append(
+        upgrade,
+        block('small', 'Prototype upgrade: costs are not implemented yet.'),
+      );
       return;
     }
     container.append(block('small', session.queueSummary));
@@ -589,7 +765,10 @@ async function start(): Promise<void> {
       const row = block('div', '', 'queue-row');
       row.append(meter(order.label, order.progress, 1, `${Math.floor(order.progress * 100)}%`));
       row.append(block('small', order.status + ' · Callum'));
-      const cancel = button('Cancel restoration', () => { if (!session.cancelRestoration(order.id)) inform('Materials already collected'); renderPanel(); });
+      const cancel = button('Cancel restoration', () => {
+        if (!session.cancelRestoration(order.id)) inform('Materials already collected');
+        renderPanel();
+      });
       cancel.disabled = !order.canCancel;
       row.append(cancel);
       container.append(row);
@@ -597,8 +776,20 @@ async function start(): Promise<void> {
     const active = director.activeOrder;
     if (active) {
       const activeRow = block('div', '', 'queue-row');
-      activeRow.append(meter('Active · ' + (stationFor(active.stationId)?.action ?? active.stationId), director.progress, 1, `${Math.round(director.progress * 100)}%`));
-      activeRow.append(button('Cancel active order', () => { director.cancel(active.id); renderPanel(); }));
+      activeRow.append(
+        meter(
+          'Active · ' + (stationFor(active.stationId)?.action ?? active.stationId),
+          director.progress,
+          1,
+          `${Math.round(director.progress * 100)}%`,
+        ),
+      );
+      activeRow.append(
+        button('Cancel active order', () => {
+          director.cancel(active.id);
+          renderPanel();
+        }),
+      );
       container.append(activeRow);
     }
     const list = block('div', '', 'queue-list');
@@ -608,17 +799,31 @@ async function start(): Promise<void> {
       const row = block('div', '', 'queue-row');
       row.append(meter(`${index + 1}. ${order.label}`, order.progress, 100, `${order.progress}%`));
       row.append(block('small', order.status + ' · Callum'));
-      const up = button('↑', () => { director.moveOrder(order.id, -1); renderPanel(); });
-      const down = button('↓', () => { director.moveOrder(order.id, 1); renderPanel(); });
+      const up = button('↑', () => {
+        director.moveOrder(order.id, -1);
+        renderPanel();
+      });
+      const down = button('↓', () => {
+        director.moveOrder(order.id, 1);
+        renderPanel();
+      });
       up.setAttribute('aria-label', `Move work ${order.id} up`);
       down.setAttribute('aria-label', `Move work ${order.id} down`);
       up.disabled = index === 0;
       down.disabled = index === director.queue.length - 1;
-      const priority = optionSelect(`Priority of work ${order.id}`, ['low', 'normal', 'high'].map((id) => ({ id: id as 'low' | 'normal' | 'high', label: id })), order.priority, (value) => {
-        director.setPriority(order.id, value);
+      const priority = optionSelect(
+        `Priority of work ${order.id}`,
+        ['low', 'normal', 'high'].map((id) => ({ id: id as 'low' | 'normal' | 'high', label: id })),
+        order.priority,
+        (value) => {
+          director.setPriority(order.id, value);
+          renderPanel();
+        },
+      );
+      const cancel = button('Cancel', () => {
+        director.cancel(order.id);
         renderPanel();
       });
-      const cancel = button('Cancel', () => { director.cancel(order.id); renderPanel(); });
       cancel.setAttribute('aria-label', `Cancel work ${order.id}`);
       const controls = block('div', '', 'row-controls');
       controls.append(up, down, priority, cancel);
@@ -629,60 +834,135 @@ async function start(): Promise<void> {
   }
 
   function settingsControls(container: HTMLElement): void {
-    container.append(tabBar(settingsTabs, settingsTab, (tab) => { settingsTab = tab; renderPanel(); }));
+    container.append(
+      tabBar(settingsTabs, settingsTab, (tab) => {
+        settingsTab = tab;
+        renderPanel();
+      }),
+    );
     const actions = block('div', '', 'actions');
     if (settingsTab === 'game') {
-      container.append(block('small', persistence.writable ? 'Local autosave: enabled' : 'Local save unavailable · portable file saves available'));
-      actions.append(button('Save', () => { void storeCheckpoint(); }), button('Load', () => { void loadCheckpoint(); }),
-        button('Save file', () => downloadCheckpoint(session)), button('Load file', () => element<HTMLInputElement>('load-file').click()));
+      container.append(
+        block(
+          'small',
+          persistence.writable
+            ? 'Local autosave: enabled'
+            : 'Local save unavailable · portable file saves available',
+        ),
+      );
+      actions.append(
+        button('Save', () => {
+          void storeCheckpoint();
+        }),
+        button('Load', () => {
+          void loadCheckpoint();
+        }),
+        button('Save file', () => downloadCheckpoint(session)),
+        button('Load file', () => element<HTMLInputElement>('load-file').click()),
+      );
     } else if (settingsTab === 'display') {
-      actions.append(button('Sound: ' + (soundOn ? 'On' : 'Off'), () => { soundOn = scene.toggleSound(); renderPanel(); }),
-        button('Light effects: ' + (reducedEffects ? 'Off' : 'On'), () => { reducedEffects = !reducedEffects; renderPanel(); }),
-        button('Route: ' + (routeMode ? 'On' : 'Off'), () => { toggleRoute(); renderPanel(); }),
-        button('Grid / hitbox: ' + (grid ? 'On' : 'Off'), () => { toggleGrid(); renderPanel(); }),
-        button('Doors', () => show('doors')), button('Lighting', () => show('lights')));
+      actions.append(
+        button('Sound: ' + (soundOn ? 'On' : 'Off'), () => {
+          soundOn = scene.toggleSound();
+          renderPanel();
+        }),
+        button('Light effects: ' + (reducedEffects ? 'Off' : 'On'), () => {
+          reducedEffects = !reducedEffects;
+          renderPanel();
+        }),
+        button('Route: ' + (routeMode ? 'On' : 'Off'), () => {
+          toggleRoute();
+          renderPanel();
+        }),
+        button('Grid / hitbox: ' + (grid ? 'On' : 'Off'), () => {
+          toggleGrid();
+          renderPanel();
+        }),
+        button('Doors', () => show('doors')),
+        button('Lighting', () => show('lights')),
+      );
     } else {
       container.append(block('small', 'Prototype clock and reset controls.'));
-      for (const { minute, label } of demoTimes) actions.append(button(label, () => { director.setClock(minute); updateStatus(); renderPanel(); }));
-      actions.append(button('New expedition (reset)', () => {
-        if (!window.confirm('Start a new expedition? This resets the current unsaved session.')) return;
-        session.beginExpedition();
-        scene.resetAudio();
-        scene.resetCamera();
-        stopSimulation?.();
-        stopSimulation = session.start(update);
-        close();
-        updateStatus();
-      }));
+      for (const { minute, label } of demoTimes)
+        actions.append(
+          button(label, () => {
+            director.setClock(minute);
+            updateStatus();
+            renderPanel();
+          }),
+        );
+      actions.append(
+        button('New expedition (reset)', () => {
+          if (!window.confirm('Start a new expedition? This resets the current unsaved session.'))
+            return;
+          session.beginExpedition();
+          scene.resetAudio();
+          scene.resetCamera();
+          stopSimulation?.();
+          stopSimulation = session.start(update);
+          close();
+          updateStatus();
+        }),
+      );
     }
     container.append(actions);
   }
 
   function cockpitControls(container: HTMLElement): void {
     const flight = session.flightReadout;
-    container.append(block('small', `${flight.mode} · ${flight.enginesOn ? 'Thrust active' : 'Engines off'}`));
+    container.append(
+      block('small', `${flight.mode} · ${flight.enginesOn ? 'Thrust active' : 'Engines off'}`),
+    );
     const gauges = block('div', '', 'gauges');
-    gauges.append(meter('Speed', flight.speed, flight.maxSpeed, `${flight.speed.toFixed(1)} px/s`),
-      meter('Acceleration', flight.thrust, flight.maxThrust, `${flight.thrust.toFixed(1)} px/s²`));
+    gauges.append(
+      meter('Speed', flight.speed, flight.maxSpeed, `${flight.speed.toFixed(1)} px/s`),
+      meter('Acceleration', flight.thrust, flight.maxThrust, `${flight.thrust.toFixed(1)} px/s²`),
+    );
     container.append(gauges);
     const readout = block('div', '', 'readout');
-    readout.append(block('small', 'Heading'), block('strong', flight.direction),
-      block('small', 'Velocity X/Y'), block('strong', `${flight.velocity.x.toFixed(1)} / ${flight.velocity.y.toFixed(1)}`),
-      block('small', 'Destination'), block('strong', flight.target),
-      block('small', 'Hull distance'), block('strong', flight.distance === null ? '—' : `${Math.round(flight.distance)} px`),
-      block('small', 'Position'), block('strong', `${Math.round(flight.position.x)}, ${Math.round(flight.position.y)}`));
+    readout.append(
+      block('small', 'Heading'),
+      block('strong', flight.direction),
+      block('small', 'Velocity X/Y'),
+      block('strong', `${flight.velocity.x.toFixed(1)} / ${flight.velocity.y.toFixed(1)}`),
+      block('small', 'Destination'),
+      block('strong', flight.target),
+      block('small', 'Hull distance'),
+      block('strong', flight.distance === null ? '—' : `${Math.round(flight.distance)} px`),
+      block('small', 'Position'),
+      block('strong', `${Math.round(flight.position.x)}, ${Math.round(flight.position.y)}`),
+    );
     container.append(readout);
     const actions = block('div', '', 'actions');
-    actions.append(button(session.systems.manualRequested ? 'Stop manual flight' : 'Start manual flight', () => {
-      session.toggleManualFlight(); renderPanel();
-    }), button('Brake / stop (Space)', () => { session.brakeFlight(); renderPanel(); }), button('Open radar', () => show('radar')));
-    container.append(actions, block('small', 'WASD thrust · Release to coast · Space brakes · Escape releases control.'));
+    actions.append(
+      button(session.systems.manualRequested ? 'Stop manual flight' : 'Start manual flight', () => {
+        session.toggleManualFlight();
+        renderPanel();
+      }),
+      button('Brake / stop (Space)', () => {
+        session.brakeFlight();
+        renderPanel();
+      }),
+      button('Open radar', () => show('radar')),
+    );
+    container.append(
+      actions,
+      block('small', 'WASD thrust · Release to coast · Space brakes · Escape releases control.'),
+    );
   }
 
   function radarControls(container: HTMLElement): void {
     const universe = session.systems.universe;
-    container.append(block('small', `Radar L${universe.radarLevel} · ${universe.radarRange} px · ${universe.knownIds.length} discoveries`));
-    const upgrade = button('Upgrade radar', () => { session.upgradeRadar(); renderPanel(); });
+    container.append(
+      block(
+        'small',
+        `Radar L${universe.radarLevel} · ${universe.radarRange} px · ${universe.knownIds.length} discoveries`,
+      ),
+    );
+    const upgrade = button('Upgrade radar', () => {
+      session.upgradeRadar();
+      renderPanel();
+    });
     upgrade.disabled = universe.radarLevel >= 3;
     container.append(upgrade, block('small', 'Prototype upgrade · no material cost yet.'));
     const list = block('div', '', 'queue-list');
@@ -691,10 +971,18 @@ async function start(): Promise<void> {
       const row = block('div', '', 'queue-row');
       const name = block('span', target.name);
       const readout = session.targetReadout(target.id);
-      name.append(block('small', `${target.kind} · ${readout?.distance ?? target.distance} px from hull · ${target.remaining} resources`));
+      name.append(
+        block(
+          'small',
+          `${target.kind} · ${readout?.distance ?? target.distance} px from hull · ${target.remaining} resources`,
+        ),
+      );
       const open = button('Inspect', () => openTarget(target.id));
       open.setAttribute('aria-label', `Inspect ${target.name}`);
-      const course = button('Course', () => { session.setCourse(target.id); renderPanel(); });
+      const course = button('Course', () => {
+        session.setCourse(target.id);
+        renderPanel();
+      });
       course.setAttribute('aria-label', `Course to ${target.name}`);
       const controls = block('div', '', 'row-controls');
       controls.append(open, course);
@@ -702,24 +990,45 @@ async function start(): Promise<void> {
       list.append(row);
     }
     if (!list.childElementCount) list.append(block('small', 'No discoveries yet'));
-    container.append(list, button('Open collector', () => show('collector')));
+    container.append(
+      list,
+      button('Open collector', () => show('collector')),
+    );
   }
 
   function targetControls(container: HTMLElement): void {
     const target = selectedSpaceTarget ? session.targetReadout(selectedSpaceTarget) : undefined;
-    if (!target) { container.append(block('small', 'Target is no longer available.')); return; }
-    const status = target.remaining === 0 ? 'Exhausted' : !target.inRange ? 'Approach target' : !target.stopped ? 'Brake before operation' : 'In range';
+    if (!target) {
+      container.append(block('small', 'Target is no longer available.'));
+      return;
+    }
+    const status =
+      target.remaining === 0
+        ? 'Exhausted'
+        : !target.inRange
+          ? 'Approach target'
+          : !target.stopped
+            ? 'Brake before operation'
+            : 'In range';
     container.append(block('small', `${target.kind} · ${status}`));
     const readout = block('div', '', 'readout');
-    readout.append(block('small', 'Distance from hull'), block('strong', `${target.distance} px`),
-      block('small', 'Resources remaining'), block('strong', String(target.remaining)));
+    readout.append(
+      block('small', 'Distance from hull'),
+      block('strong', `${target.distance} px`),
+      block('small', 'Resources remaining'),
+      block('strong', String(target.remaining)),
+    );
     container.append(readout);
-    const course = button('Set course', () => { session.setCourse(target.id); renderPanel(); });
+    const course = button('Set course', () => {
+      session.setCourse(target.id);
+      renderPanel();
+    });
     course.disabled = target.remaining === 0;
     const collect = button(targetAction(target.kind), () => {
       if (target.kind === 'wreck') {
         const result = session.salvageTarget(target.id);
-        if (result) inform(result === 'coffin' ? 'Storage Coffin recovered' : 'Recovered 1 iron ore');
+        if (result)
+          inform(result === 'coffin' ? 'Storage Coffin recovered' : 'Recovered 1 iron ore');
       } else session.mineTarget(target.id);
       renderPanel();
     });
@@ -729,61 +1038,131 @@ async function start(): Promise<void> {
     }
     const actions = block('div', '', 'actions');
     actions.append(course, collect);
-    container.append(actions, block('small', 'Prototype resource operation. Physical mining, EVA and probes are planned replacements.'));
+    container.append(
+      actions,
+      block(
+        'small',
+        'Prototype resource operation. Physical mining, EVA and probes are planned replacements.',
+      ),
+    );
   }
 
   function renderPanel(): void {
     lastProduction = `${session.productionRevision}:${session.canOrder}:${session.transportPolicy}:${session.machinePriority}:${session.exploration.coffinFound}:${JSON.stringify(session.productionRows)}`;
-    const panelKey = panel + (panel === 'computer' ? ':' + workTab : panel === 'settings' ? ':' + settingsTab : panel === 'target' ? ':' + selectedSpaceTarget : '');
+    const panelKey =
+      panel +
+      (panel === 'computer'
+        ? ':' + workTab
+        : panel === 'settings'
+          ? ':' + settingsTab
+          : panel === 'target'
+            ? ':' + selectedSpaceTarget
+            : '');
     const samePanel = details.dataset.panel === panelKey;
-    const savedScroll = new Map(Array.from(details.querySelectorAll<HTMLElement>('[data-scroll-key]')).map((item) => [item.dataset.scrollKey, item.scrollTop]));
+    const savedScroll = new Map(
+      Array.from(details.querySelectorAll<HTMLElement>('[data-scroll-key]')).map((item) => [
+        item.dataset.scrollKey,
+        item.scrollTop,
+      ]),
+    );
     const scrollTop = samePanel ? details.scrollTop : 0;
-    const focused = samePanel && details.contains(document.activeElement) &&
-      document.activeElement instanceof HTMLButtonElement ?
-      document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent : null;
+    const focused =
+      samePanel &&
+      details.contains(document.activeElement) &&
+      document.activeElement instanceof HTMLButtonElement
+        ? (document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent)
+        : null;
     details.dataset.panel = panelKey;
     details.hidden = !visible || panel === '';
     details.replaceChildren();
     if (!panel) return;
     const heading = block('div', '', 'heading');
     const titles: Record<Exclude<Panel, ''>, string> = {
-      furniture: selectedFurniture, tasks: 'Equipment directory', doors: 'Doors', lights: 'Lighting', computer: 'Work PC',
-      construction: 'Construction PC', station: selected?.name ?? 'Equipment', production: 'Smelter',
-      inventory: 'Black Hole Storage Coffin', robot: 'Pip · Cargo Bot', cockpit: 'Cockpit',
-      radar: 'Radar', target: selectedSpaceTarget ? session.targetReadout(selectedSpaceTarget)?.name ?? 'Target' : 'Target',
-      collector: 'Collector', solar: 'Solar array', settings: 'Settings',
-      room: roomNames[selectedRoomId] ?? 'Room', expansion: 'Expansion hatch',
+      furniture: selectedFurniture,
+      tasks: 'Equipment directory',
+      doors: 'Doors',
+      lights: 'Lighting',
+      computer: 'Work PC',
+      construction: 'Construction PC',
+      station: selected?.name ?? 'Equipment',
+      production: 'Smelter',
+      inventory: 'Black Hole Storage Coffin',
+      robot: 'Pip · Cargo Bot',
+      cockpit: 'Cockpit',
+      radar: 'Radar',
+      target: selectedSpaceTarget
+        ? (session.targetReadout(selectedSpaceTarget)?.name ?? 'Target')
+        : 'Target',
+      collector: 'Collector',
+      solar: 'Solar array',
+      settings: 'Settings',
+      room: roomNames[selectedRoomId] ?? 'Room',
+      expansion: 'Expansion hatch',
     };
-    const title = panel === 'computer' ? `${titles.computer} · Lv. ${director.level} · ${director.capacity} slots` : titles[panel];
+    const title =
+      panel === 'computer'
+        ? `${titles.computer} · Lv. ${director.level} · ${director.capacity} slots`
+        : titles[panel];
     heading.append(block('strong', title), button('Close', close));
     details.append(heading);
     const content = block('div', '', 'stack');
     if (panel === 'computer') computerControls(content);
     if (panel === 'construction') {
-      if (session.constructionAvailable) { blueprintControls(content); buildControls(content); }
-      else content.append(block('small', 'Construction PC is offline. Existing rooms are restored from their own menus.'));
+      if (session.constructionAvailable) {
+        blueprintControls(content);
+        buildControls(content);
+      } else
+        content.append(
+          block(
+            'small',
+            'Construction PC is offline. Existing rooms are restored from their own menus.',
+          ),
+        );
     }
     if (panel === 'expansion') {
-      content.append(block('small', selectedPort + ' · Sealed hull connection'), block('small', 'Attach future tunnels and modules here. Construction PC is required.'));
-      if (session.constructionAvailable) content.append(button('Open Construction PC', () => choose(stationFor('constructionPc'))));
+      content.append(
+        block('small', selectedPort + ' · Sealed hull connection'),
+        block('small', 'Attach future tunnels and modules here. Construction PC is required.'),
+      );
+      if (session.constructionAvailable)
+        content.append(button('Open Construction PC', () => choose(stationFor('constructionPc'))));
     }
     if (panel === 'room') {
       const room = session.roomReadout(selectedRoomId);
-      content.append(block('small', room.locked ? 'Offline · restoration required' : 'Operational'));
+      content.append(
+        block('small', room.locked ? 'Offline · restoration required' : 'Operational'),
+      );
       if (room.locked) {
         if (room.supported) {
-          content.append(meter('Restoration', room.progress, 1, `${Math.floor(room.progress * 100)}%`),
-            block('small', `${room.requirements} · ${room.seconds} s active work`));
+          content.append(
+            meter('Restoration', room.progress, 1, `${Math.floor(room.progress * 100)}%`),
+            block('small', `${room.requirements} · ${room.seconds} s active work`),
+          );
           if (room.prerequisites.length) {
             content.append(block('small', 'Restore first: ' + room.prerequisites.join(', ')));
           }
           content.append(block('small', room.service));
-          const restore = button(room.queued ? 'Restoration queued' : 'Restore Room', () => { if (!session.requestRestoration(room.roomId)) inform('Missing materials or queue full'); renderPanel(); });
+          const restore = button(room.queued ? 'Restoration queued' : 'Restore Room', () => {
+            if (!session.requestRestoration(room.roomId)) inform('Missing materials or queue full');
+            renderPanel();
+          });
           restore.disabled = !room.canOrder || !session.canOrder;
           content.append(restore);
-        } else content.append(block('small', 'Restoration requirements and equipment are planned for a later system.'));
+        } else
+          content.append(
+            block(
+              'small',
+              'Restoration requirements and equipment are planned for a later system.',
+            ),
+          );
       } else if (room.roomId === 'storage') {
-        if (room.canRecoverScrap) content.append(button('Recover scrap from cargo', () => { session.recoverRoomScrap(); renderPanel(); }));
+        if (room.canRecoverScrap)
+          content.append(
+            button('Recover scrap from cargo', () => {
+              session.recoverRoomScrap();
+              renderPanel();
+            }),
+          );
         storageControls(content);
       }
     }
@@ -791,23 +1170,34 @@ async function start(): Promise<void> {
     if (panel === 'radar') radarControls(content);
     if (panel === 'target') targetControls(content);
     if (panel === 'settings') settingsControls(content);
-    if (panel === 'furniture') content.append(block('small', 'No storage or equipment installed in this furniture yet.'));
+    if (panel === 'furniture')
+      content.append(block('small', 'No storage or equipment installed in this furniture yet.'));
     if (panel === 'solar') {
       const solar = session.solarReadout;
-      content.append(meter('Generation', solar.generation, solar.capacity, `${solar.generation} W`),
+      content.append(
+        meter('Generation', solar.generation, solar.capacity, `${solar.generation} W`),
         meter('Demand', solar.demand, solar.capacity, `${solar.demand} W`),
-        button(session.systems.solarEnabled ? 'Solar: On' : 'Solar: Off', () => { session.systems.solarEnabled = !session.systems.solarEnabled; renderPanel(); }));
+        button(session.systems.solarEnabled ? 'Solar: On' : 'Solar: Off', () => {
+          session.systems.solarEnabled = !session.systems.solarEnabled;
+          renderPanel();
+        }),
+      );
     }
     if (panel === 'collector') {
       const level = session.systems.universe.collectorLevel;
-      const upgrade = button('Upgrade collector', () => { session.upgradeCollector(); renderPanel(); });
+      const upgrade = button('Upgrade collector', () => {
+        session.upgradeCollector();
+        renderPanel();
+      });
       upgrade.disabled = level >= 3 || !session.collectorAvailable;
       if (!session.collectorAvailable) {
         content.append(button('Restore Collection Room', () => openRoom('collection')));
       }
-      content.append(block('small', `Collector level ${level} / 3`),
+      content.append(
+        block('small', `Collector level ${level} / 3`),
         upgrade,
-        block('small', 'Prototype upgrade. Physical collector and magnet are planned.'));
+        block('small', 'Prototype upgrade. Physical collector and magnet are planned.'),
+      );
     }
     if (panel === 'robot') {
       if (session.botAvailable) robotControls(content);
@@ -821,7 +1211,8 @@ async function start(): Promise<void> {
           content.append(block('small', 'Restore first: ' + pip.prerequisites.join(', ')));
         }
         const commission = button(pip.queued ? 'Commissioning queued' : 'Commission Pip', () => {
-          if (!session.requestRestoration('pip')) inform('Missing materials, prerequisites or queue full');
+          if (!session.requestRestoration('pip'))
+            inform('Missing materials, prerequisites or queue full');
           renderPanel();
         });
         commission.disabled = !pip.canOrder || !session.canOrder;
@@ -832,7 +1223,10 @@ async function start(): Promise<void> {
     if (panel === 'tasks') {
       const actions = block('div', '', 'actions');
       for (const station of stations) actions.append(button(station.action, () => choose(station)));
-      for (const room of world.rooms.filter((entry) => world.lockedRooms?.has(entry.id))) actions.append(button('Restore ' + (roomNames[room.id] ?? room.id), () => openRoom(room.id)));
+      for (const room of world.rooms.filter((entry) => world.lockedRooms?.has(entry.id)))
+        actions.append(
+          button('Restore ' + (roomNames[room.id] ?? room.id), () => openRoom(room.id)),
+        );
       content.append(actions);
     }
     if (panel === 'station' && selected) {
@@ -845,12 +1239,21 @@ async function start(): Promise<void> {
       const food = session.foodReadout;
       if (food.active && station.id === 'foodFridge') {
         content.append(
-          meter('Refrigerator', food.tomatoes, food.fridgeCapacity, `${food.tomatoes}/${food.fridgeCapacity} tomato portions`),
+          meter(
+            'Refrigerator',
+            food.tomatoes,
+            food.fridgeCapacity,
+            `${food.tomatoes}/${food.fridgeCapacity} tomato portions`,
+          ),
         );
         const slots = block('div', '', 'inventory-grid');
         slots.setAttribute('aria-label', 'Refrigerator slots');
         for (const slot of food.slots) {
-          const cell = block('div', slot.filled ? '1' : '', 'inventory-slot' + (slot.filled ? '' : ' empty'));
+          const cell = block(
+            'div',
+            slot.filled ? '1' : '',
+            'inventory-slot' + (slot.filled ? '' : ' empty'),
+          );
           cell.setAttribute('aria-label', slot.filled ? 'Tomato portion' : 'Empty slot');
           slots.append(cell);
         }
@@ -858,7 +1261,12 @@ async function start(): Promise<void> {
         if (food.carrying) content.append(block('small', 'A tomato is reserved for delivery.'));
       } else if (food.active && station.id === 'foodCultivator') {
         content.append(
-          meter('Culture tray', food.cultured, food.cultureCapacity, `${food.cultured}/${food.cultureCapacity} portions`),
+          meter(
+            'Culture tray',
+            food.cultured,
+            food.cultureCapacity,
+            `${food.cultured}/${food.cultureCapacity} portions`,
+          ),
           meter('Cultivation', food.progress, 1, food.state),
           block('small', food.demand + ' W demand'),
           button(food.enabled ? 'Turn off' : 'Turn on', () => {
@@ -867,17 +1275,31 @@ async function start(): Promise<void> {
           }),
         );
       } else if (station.id === 'foodFridge' || station.id === 'foodCultivator') {
-        content.append(block('small', 'Legacy furniture · food production is not active in this layout.'));
+        content.append(
+          block('small', 'Legacy furniture · food production is not active in this layout.'),
+        );
       }
       if (station.id === 'garden') {
-        const status = !director.plantsReady ? 'Growing' : !session.food.canHarvest
-          ? 'Waiting for refrigerator space or delivery' : 'Ready to harvest';
-        content.append(block('div', status + (food.active
-          ? ` · Tomatoes delivered: ${food.tomatoes}` : ` · Herbs: ${director.herbCount}`)));
-        content.append(button('Auto Harvest ' + (director.harvestAutomatically ? 'ON' : 'OFF'), () => {
-          director.toggleAutoHarvest();
-          renderPanel();
-        }));
+        const status = !director.plantsReady
+          ? 'Growing'
+          : !session.food.canHarvest
+            ? 'Waiting for refrigerator space or delivery'
+            : 'Ready to harvest';
+        content.append(
+          block(
+            'div',
+            status +
+              (food.active
+                ? ` · Tomatoes delivered: ${food.tomatoes}`
+                : ` · Herbs: ${director.herbCount}`),
+          ),
+        );
+        content.append(
+          button('Auto Harvest ' + (director.harvestAutomatically ? 'ON' : 'OFF'), () => {
+            director.toggleAutoHarvest();
+            renderPanel();
+          }),
+        );
       }
       content.append(button('Queue ' + station.action, () => queueOrder(station)));
     }
@@ -885,7 +1307,13 @@ async function start(): Promise<void> {
       const actions = block('div', '', 'actions');
       for (const [index, door] of world.doors.entries()) {
         if (door.passage) continue;
-        const name = world.layoutId === 'home-v4' ? door.roomIds.filter((id) => id !== 'main-corridor').map((id) => roomNames[id] ?? id).join(' / ') : doorNames[index] ?? door.roomIds.join(' / ');
+        const name =
+          world.layoutId === 'home-v4'
+            ? door.roomIds
+              .filter((id) => id !== 'main-corridor')
+              .map((id) => roomNames[id] ?? id)
+              .join(' / ')
+            : (doorNames[index] ?? door.roomIds.join(' / '));
         actions.append(button(`${name} · ${door.open ? 'Open' : 'Shut'}`, () => toggleDoor(door)));
       }
       content.append(actions);
@@ -898,12 +1326,18 @@ async function start(): Promise<void> {
       input.max = '75';
       input.value = String(ambient);
       const output = block('output', ambient + '%');
-      input.addEventListener('input', () => { ambient = Number(input.value); output.textContent = ambient + '%'; });
+      input.addEventListener('input', () => {
+        ambient = Number(input.value);
+        output.textContent = ambient + '%';
+      });
       label.append(input, output);
       content.append(label);
       const actions = block('div', '', 'actions');
       for (const light of lightControls) {
-        const control = button(light.label + ' · ' + light.key, () => { power[light.id] = !power[light.id]; renderPanel(); });
+        const control = button(light.label + ' · ' + light.key, () => {
+          power[light.id] = !power[light.id];
+          renderPanel();
+        });
         control.setAttribute('aria-pressed', String(power[light.id]));
         actions.append(control);
       }
@@ -911,12 +1345,14 @@ async function start(): Promise<void> {
     }
     details.append(content);
     details.scrollTop = scrollTop;
-    if (samePanel) for (const list of Array.from(details.querySelectorAll<HTMLElement>('[data-scroll-key]'))) {
-      list.scrollTop = savedScroll.get(list.dataset.scrollKey) ?? 0;
-    }
+    if (samePanel)
+      for (const list of Array.from(details.querySelectorAll<HTMLElement>('[data-scroll-key]'))) {
+        list.scrollTop = savedScroll.get(list.dataset.scrollKey) ?? 0;
+      }
     if (focused) {
-      Array.from(details.querySelectorAll('button')).find((entry) =>
-        (entry.getAttribute('aria-label') ?? entry.textContent) === focused)?.focus({ preventScroll: true });
+      Array.from(details.querySelectorAll('button'))
+        .find((entry) => (entry.getAttribute('aria-label') ?? entry.textContent) === focused)
+        ?.focus({ preventScroll: true });
     }
   }
 
@@ -926,9 +1362,10 @@ async function start(): Promise<void> {
   }
 
   function read(): SceneOptions {
-    const highlight = hovered?.action === 'select'
-      ? hovered.fixture
-      : world.fixtures.find((fixture) => fixture.id === selected?.id);
+    const highlight =
+      hovered?.action === 'select'
+        ? hovered.fixture
+        : world.fixtures.find((fixture) => fixture.id === selected?.id);
     return {
       power,
       ambient: ambient / 100,
@@ -951,7 +1388,10 @@ async function start(): Promise<void> {
       botActivity: session.bot.pose,
       furnaceWorking: session.furnaceWorking,
       televisionActive: session.televisionActive,
-      blueprints: [...session.blueprints.filter((entry) => entry.room.id !== 'module-' + editor.id), ...(editor.preview ? [editor.preview] : [])],
+      blueprints: [
+        ...session.blueprints.filter((entry) => entry.room.id !== 'module-' + editor.id),
+        ...(editor.preview ? [editor.preview] : []),
+      ],
       solarEnabled: session.systems.solarEnabled,
       flightPosition: session.systems.position,
       flightThrust: session.systems.thrust,
@@ -966,7 +1406,13 @@ async function start(): Promise<void> {
 
   function update(): void {
     updateStatus();
-    if (panelPointerDown || draggingBuild || (details.contains(document.activeElement) && document.activeElement instanceof HTMLSelectElement)) return;
+    if (
+      panelPointerDown ||
+      draggingBuild ||
+      (details.contains(document.activeElement) &&
+        document.activeElement instanceof HTMLSelectElement)
+    )
+      return;
     const productionKey = `${session.productionRevision}:${session.canOrder}:${session.transportPolicy}:${session.machinePriority}:${session.exploration.coffinFound}:${JSON.stringify(session.productionRows)}`;
     if (productionKey !== lastProduction) {
       lastProduction = productionKey;
@@ -975,7 +1421,22 @@ async function start(): Promise<void> {
     const key = session.queueRevision;
     if (key !== lastQueue) {
       lastQueue = key;
-      if (['computer', 'construction', 'robot', 'cockpit', 'radar', 'target', 'solar', 'collector', 'room'].includes(panel) || (panel === 'station' && ['garden', 'reactor', 'foodFridge', 'foodCultivator'].includes(selected?.id ?? ''))) renderPanel();
+      if (
+        [
+          'computer',
+          'construction',
+          'robot',
+          'cockpit',
+          'radar',
+          'target',
+          'solar',
+          'collector',
+          'room',
+        ].includes(panel) ||
+        (panel === 'station' &&
+          ['garden', 'reactor', 'foodFridge', 'foodCultivator'].includes(selected?.id ?? ''))
+      )
+        renderPanel();
     }
   }
 
@@ -988,44 +1449,70 @@ async function start(): Promise<void> {
     document.getElementById('route')?.setAttribute('aria-pressed', String(routeMode));
   }
 
-  function resize(): void { paintSpace(backdrop); }
+  function resize(): void {
+    paintSpace(backdrop);
+  }
   resize();
   window.addEventListener('resize', resize, { signal });
   const scene = startScene(canvas, world, art, travel, read, updateCamera);
   stopSimulation = session.start(update);
-  canvas.addEventListener('mousemove', (event) => {
-    hovered = visible ? scene.hit(event) : undefined;
-    canvas.classList.toggle('active', !!hovered);
-  }, { signal });
-  canvas.addEventListener('mouseleave', () => { hovered = undefined; }, { signal });
-  canvas.addEventListener('click', (event) => {
-    if (!visible) { toggleVisibility(); return; }
-    if (editor.active) { editor.point(scene.tileAt(event)); renderPanel(); return; }
-    const hit = scene.hit(event);
-    if (!hit) { close(); return; }
-    if (hit.action === 'solar') show('solar');
-    else if (hit.action === 'hatch') toggleDoor(hit.door);
-    else if (hit.action === 'room') openRoom(hit.roomId);
-    else if (hit.action === 'expansion') { selectedPort = hit.portId; show('expansion'); }
-    else if (hit.action === 'select') {
-      const station = stationFor(hit.fixture.id);
-      if (station) choose(station);
-      else {
-        close();
-        selectedFurniture = furnitureName(hit.fixture.id);
-        panel = 'furniture';
-        renderPanel();
+  canvas.addEventListener(
+    'mousemove',
+    (event) => {
+      hovered = visible ? scene.hit(event) : undefined;
+      canvas.classList.toggle('active', !!hovered);
+    },
+    { signal },
+  );
+  canvas.addEventListener(
+    'mouseleave',
+    () => {
+      hovered = undefined;
+    },
+    { signal },
+  );
+  canvas.addEventListener(
+    'click',
+    (event) => {
+      if (!visible) {
+        toggleVisibility();
+        return;
       }
-    }
-    else if (hit.action === 'space-target') {
-      openTarget(hit.targetId);
-    }
-    else if (hit.action === 'actor') {
-      if (hit.actorId === 'ellie') choose(stationFor('ellie'));
-      else if (hit.actorId === 'pip') show('robot');
-      else choose(stationFor('desk'));
-    } else power[hit.action] = !power[hit.action];
-  }, { signal });
+      if (editor.active) {
+        editor.point(scene.tileAt(event));
+        renderPanel();
+        return;
+      }
+      const hit = scene.hit(event);
+      if (!hit) {
+        close();
+        return;
+      }
+      if (hit.action === 'solar') show('solar');
+      else if (hit.action === 'hatch') toggleDoor(hit.door);
+      else if (hit.action === 'room') openRoom(hit.roomId);
+      else if (hit.action === 'expansion') {
+        selectedPort = hit.portId;
+        show('expansion');
+      } else if (hit.action === 'select') {
+        const station = stationFor(hit.fixture.id);
+        if (station) choose(station);
+        else {
+          close();
+          selectedFurniture = furnitureName(hit.fixture.id);
+          panel = 'furniture';
+          renderPanel();
+        }
+      } else if (hit.action === 'space-target') {
+        openTarget(hit.targetId);
+      } else if (hit.action === 'actor') {
+        if (hit.actorId === 'ellie') choose(stationFor('ellie'));
+        else if (hit.actorId === 'pip') show('robot');
+        else choose(stationFor('desk'));
+      } else power[hit.action] = !power[hit.action];
+    },
+    { signal },
+  );
   const controls: Record<string, () => void> = {
     'zoom-in': () => scene.zoom(1),
     'zoom-out': () => scene.zoom(-1),
@@ -1039,52 +1526,105 @@ async function start(): Promise<void> {
     settings: () => show('settings'),
     hide: toggleVisibility,
   };
-  for (const [id, action] of Object.entries(controls)) element(id).addEventListener('click', action, { signal });
-  window.addEventListener('keydown', (event) => {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) return;
-    if (session.systems.setKey(event.code, true)) { event.preventDefault(); return; }
-    if (event.code === 'Escape' && session.systems.manualRequested) { session.toggleManualFlight(); renderPanel(); return; }
-    if (event.repeat) return;
-    const light = lightControls.find((entry) => 'Key' + entry.key === event.code);
-    if (light) { power[light.id] = !power[light.id]; return; }
-    const keys: Record<string, () => void> = {
-      Equal: () => scene.zoom(1), Minus: () => scene.zoom(-1), Digit0: () => scene.resetCamera(),
-      KeyA: () => choose(stationFor('desk')), KeyR: toggleRoute, KeyG: toggleGrid,
-      KeyO: () => show('doors'), KeyL: () => show('lights'), KeyH: toggleVisibility,
-      KeyS: () => choose(stationFor('bed')), KeyJ: () => choose(stationFor('ellie')),
-      Escape: () => { if (!visible) toggleVisibility(); else close(); },
-    };
-    keys[event.code]?.();
-  }, { signal });
-  window.addEventListener('keyup', (event) => { session.systems.setKey(event.code, false); }, { signal });
+  for (const [id, action] of Object.entries(controls))
+    element(id).addEventListener('click', action, { signal });
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      if (
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.target instanceof HTMLInputElement ||
+        event.target instanceof HTMLTextAreaElement ||
+        event.target instanceof HTMLSelectElement
+      )
+        return;
+      if (session.systems.setKey(event.code, true)) {
+        event.preventDefault();
+        return;
+      }
+      if (event.code === 'Escape' && session.systems.manualRequested) {
+        session.toggleManualFlight();
+        renderPanel();
+        return;
+      }
+      if (event.repeat) return;
+      const light = lightControls.find((entry) => 'Key' + entry.key === event.code);
+      if (light) {
+        power[light.id] = !power[light.id];
+        return;
+      }
+      const keys: Record<string, () => void> = {
+        Equal: () => scene.zoom(1),
+        Minus: () => scene.zoom(-1),
+        Digit0: () => scene.resetCamera(),
+        KeyA: () => choose(stationFor('desk')),
+        KeyR: toggleRoute,
+        KeyG: toggleGrid,
+        KeyO: () => show('doors'),
+        KeyL: () => show('lights'),
+        KeyH: toggleVisibility,
+        KeyS: () => choose(stationFor('bed')),
+        KeyJ: () => choose(stationFor('ellie')),
+        Escape: () => {
+          if (!visible) toggleVisibility();
+          else close();
+        },
+      };
+      keys[event.code]?.();
+    },
+    { signal },
+  );
+  window.addEventListener(
+    'keyup',
+    (event) => {
+      session.systems.setKey(event.code, false);
+    },
+    { signal },
+  );
   window.addEventListener('blur', () => session.systems.releaseKeys(), { signal });
   const fileInput = element<HTMLInputElement>('load-file');
-  fileInput.addEventListener('change', () => {
-    const file = fileInput.files?.[0];
-    fileInput.value = '';
-    if (!file || saving) return;
-    saving = true;
-    void importCheckpoint(session, file).then(() => {
-      scene.resetAudio();
+  fileInput.addEventListener(
+    'change',
+    () => {
+      const file = fileInput.files?.[0];
+      fileInput.value = '';
+      if (!file || saving) return;
+      saving = true;
+      void importCheckpoint(session, file)
+        .then(() => {
+          scene.resetAudio();
+          stopSimulation?.();
+          stopSimulation = session.start(update);
+          close();
+          update();
+          inform('Save file loaded');
+        })
+        .catch((error: unknown) => {
+          inform('Invalid save file: ' + String(error));
+        })
+        .finally(() => {
+          saving = false;
+        });
+    },
+    { signal },
+  );
+  window.addEventListener(
+    'pagehide',
+    () => {
+      scene.stop();
       stopSimulation?.();
-      stopSimulation = session.start(update);
-      close();
-      update();
-      inform('Save file loaded');
-    }).catch((error: unknown) => {
-      inform('Invalid save file: ' + String(error));
-    }).finally(() => { saving = false; });
-  }, { signal });
-  window.addEventListener('pagehide', () => {
-    scene.stop();
-    stopSimulation?.();
-    persistence.dispose();
-    window.clearTimeout(noteTimer);
-    abort.abort();
-  }, { signal, once: true });
+      persistence.dispose();
+      window.clearTimeout(noteTimer);
+      abort.abort();
+    },
+    { signal, once: true },
+  );
   updateStatus();
   if (resumed) inform('Saved game resumed');
-  else if (!persistence.writable) inform('Local saves unavailable or another tab owns this slot. Save file is available.');
+  else if (!persistence.writable)
+    inform('Local saves unavailable or another tab owns this slot. Save file is available.');
 }
 
 void start().catch((error: unknown) => {

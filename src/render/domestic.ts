@@ -96,7 +96,12 @@ export function paintDomesticFixture(c: Surface, fixture: Fixture, art: Equipmen
   return true;
 }
 
-export function paintTelevision(c: Surface, time: number, active: boolean, reducedEffects: boolean): void {
+export function paintTelevision(
+  c: Surface,
+  time: number,
+  active: boolean,
+  reducedEffects: boolean,
+): void {
   if (!active) return;
   block(c, 5, 2, 15, 8, '#243447');
   block(c, 6, 3, 13, 6, '#304d5c');

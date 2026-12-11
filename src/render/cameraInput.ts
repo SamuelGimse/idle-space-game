@@ -13,7 +13,11 @@ export function connectCamera(canvas: HTMLCanvasElement, camera: ShipCamera, cha
     event.preventDefault();
     if (event.deltaY === 0 || event.timeStamp - lastWheel < 65) return;
     lastWheel = event.timeStamp;
-    const point = screenPoint({ x: event.clientX, y: event.clientY }, canvas.getBoundingClientRect(), canvas);
+    const point = screenPoint(
+      { x: event.clientX, y: event.clientY },
+      canvas.getBoundingClientRect(),
+      canvas,
+    );
     camera.zoomBy(-Math.sign(event.deltaY), point);
     changed();
   }
@@ -28,8 +32,8 @@ export function connectCamera(canvas: HTMLCanvasElement, camera: ShipCamera, cha
     if (!drag || event.pointerId !== drag.id) return;
     const bounds = canvas.getBoundingClientRect();
     camera.pan(
-      (event.clientX - drag.x) * canvas.width / bounds.width,
-      (event.clientY - drag.y) * canvas.height / bounds.height,
+      ((event.clientX - drag.x) * canvas.width) / bounds.width,
+      ((event.clientY - drag.y) * canvas.height) / bounds.height,
     );
     drag = { id: drag.id, x: event.clientX, y: event.clientY };
     changed();

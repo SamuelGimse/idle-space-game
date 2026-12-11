@@ -203,7 +203,12 @@ export class ShipAudio {
     const heatVolume = furnace
       ? volumeAt(state.listener, center(furnace, furnace.width, furnace.height), radius.furnace)
       : 0;
-    this.setLoop('machine', state.furnaceWorking ? 'furnace_work_loop_8s' : null, heatVolume, delta);
+    this.setLoop(
+      'machine',
+      state.furnaceWorking ? 'furnace_work_loop_8s' : null,
+      heatVolume,
+      delta,
+    );
     const robotVolume = state.pip ? volumeAt(state.listener, center(state.pip), radius.pip) : 0;
     this.setLoop('robot', state.pipMoving ? 'robot_roll_loop_4s' : null, robotVolume, delta);
     if (previous) {

@@ -73,7 +73,12 @@ export class ActorGroup {
   }
 
   toggleDoor(door: Door): boolean {
-    if (!this.ship.doors.includes(door) || door.passage || door.roomIds.some((id) => this.ship.lockedRooms?.has(id))) return false;
+    if (
+      !this.ship.doors.includes(door) ||
+      door.passage ||
+      door.roomIds.some((id) => this.ship.lockedRooms?.has(id))
+    )
+      return false;
     if (door.open && this.doorOccupant(door)) return false;
     door.open = !door.open;
     for (const journey of this.actors.values()) journey.refresh();
@@ -83,7 +88,8 @@ export class ActorGroup {
   update(): void {
     for (const [actor, record] of this.yielding) {
       const higher = record.forActor;
-      const stillNeeded = higher.reservedTiles.some((tile) => tileKey(tile) === record.conflict) ||
+      const stillNeeded =
+        higher.reservedTiles.some((tile) => tileKey(tile) === record.conflict) ||
         (higher.route?.some((tile) => tileKey(tile) === record.conflict) ?? false);
       if (!stillNeeded || actor.route === null) this.release(actor);
     }
@@ -109,8 +115,11 @@ export class ActorGroup {
 
   private allowStep(actor: Journey, next: FloorTile): boolean {
     const conflict = tileKey(next);
-    const blocker = [...this.actors.values()].find((other) => this.conflicts(actor, other) &&
-      other.reservedTiles.some((tile) => tileKey(tile) === conflict));
+    const blocker = [...this.actors.values()].find(
+      (other) =>
+        this.conflicts(actor, other) &&
+        other.reservedTiles.some((tile) => tileKey(tile) === conflict),
+    );
     if (!blocker) {
       if (this.kinds.get(actor.actorId) === 'bot') {
         const humanTiles = new Set<string>();
@@ -132,12 +141,15 @@ export class ActorGroup {
     const ordered = [...this.actors.values()];
     const actorPriority = this.priorities.get(actor.actorId)?.() ?? 0;
     const blockerPriority = this.priorities.get(blocker.actorId)?.() ?? 0;
-    const hasPriority = actorPriority > blockerPriority ||
+    const hasPriority =
+      actorPriority > blockerPriority ||
       (actorPriority === blockerPriority && ordered.indexOf(actor) < ordered.indexOf(blocker));
     // A stationary actor must also make space when a peer needs to pass through
     // its cell (for example Dad at the cabin entrance while Ellie is on her way).
-    const passStationaryPeer = actorPriority === blockerPriority &&
-      blocker.state === 'arrived' && (actor.route?.length ?? 0) > 2;
+    const passStationaryPeer =
+      actorPriority === blockerPriority &&
+      blocker.state === 'arrived' &&
+      (actor.route?.length ?? 0) > 2;
     if ((hasPriority || passStationaryPeer) && !blocker.yielded && !actor.yielded) {
       if (this.requestYield(blocker, actor, conflict)) return false;
     }
@@ -148,7 +160,9 @@ export class ActorGroup {
   private requestYield(actor: Journey, higher: Journey, conflict: string): boolean {
     const avoid = this.occupiedByOthers(actor);
     const mainRoute = new Set((higher.route ?? higher.reservedTiles).map(tileKey));
-    const safe = new Set(this.ship.floorTiles.map(tileKey).filter((key) => !mainRoute.has(key) && !avoid.has(key)));
+    const safe = new Set(
+      this.ship.floorTiles.map(tileKey).filter((key) => !mainRoute.has(key) && !avoid.has(key)),
+    );
     const route = shortestRoute(this.ship, actor.position, safe, avoid);
     if (!route || route.length < 2) return false;
     actor.yieldTo(route);

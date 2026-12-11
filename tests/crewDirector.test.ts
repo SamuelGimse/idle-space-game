@@ -8,8 +8,8 @@ import {
   createHome,
 } from '../src/content/home.ts';
 import {
-  crewPhase,
   CrewDirector,
+  crewPhase,
   elliePhase,
   queueCapacity,
 } from '../src/sim/crewDirector.ts';

@@ -42,8 +42,14 @@ function arriveOnce(orders, action) {
 }
 
 function assertBalance(orders, units) {
-  assert.equal(orders.stock('ironOre').total + orders.stock('ironBar').total +
-    Number(orders.carriedMaterial !== null) + orders.furnaceOre + orders.furnaceBars, units);
+  assert.equal(
+    orders.stock('ironOre').total +
+      orders.stock('ironBar').total +
+      Number(orders.carriedMaterial !== null) +
+      orders.furnaceOre +
+      orders.furnaceBars,
+    units,
+  );
 }
 
 function setup() {
@@ -63,8 +69,12 @@ function tick(world, session) {
   const summary = session.productionSummary;
   const inFurnace = /Furnace: (\d+) ore \/ (\d+) bar/.exec(summary);
   assert.ok(inFurnace);
-  const count = session.ironOre.total + session.ironBars.total +
-    Number(session.carriedMaterial !== null) + Number(inFurnace[1]) + Number(inFurnace[2]);
+  const count =
+    session.ironOre.total +
+    session.ironBars.total +
+    Number(session.carriedMaterial !== null) +
+    Number(inFurnace[1]) +
+    Number(inFurnace[2]);
   assert.equal(count, 1, 'Material conservation');
 }
 
@@ -81,7 +91,9 @@ function run(world, session, seconds) {
 }
 
 function between(world, a, b) {
-  const door = world.doors.find((candidate) => candidate.roomIds.includes(a) && candidate.roomIds.includes(b));
+  const door = world.doors.find(
+    (candidate) => candidate.roomIds.includes(a) && candidate.roomIds.includes(b),
+  );
   assert.ok(door);
   return door;
 }
@@ -93,7 +105,10 @@ test('14: only a reserved order can schedule collection, and both stations must 
   const stocked = new ProductionOrders();
   stocked.submit('A');
   stocked.submit('B');
-  assert.equal(stocked.nextTransport((id) => id === 'coffin'), null);
+  assert.equal(
+    stocked.nextTransport((id) => id === 'coffin'),
+    null,
+  );
   const task = next(stocked, 'collect-ore');
   assert.equal(task.orderId, 'A');
   assert.equal(stocked.arrive({ ...task, orderId: 'B' }), false);

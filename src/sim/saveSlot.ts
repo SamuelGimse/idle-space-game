@@ -72,12 +72,21 @@ export function nextCheckpoint(previous: Checkpoint | null, current: SavedSessio
 export function parseCheckpoint(value: unknown): Checkpoint | null {
   if (!value || typeof value !== 'object') return null;
   const record = value as Partial<Checkpoint>;
-  if (record.version !== 1 || !Number.isSafeInteger(record.revision) || (record.revision ?? 0) < 1 || !record.current) return null;
+  if (
+    record.version !== 1 ||
+    !Number.isSafeInteger(record.revision) ||
+    (record.revision ?? 0) < 1 ||
+    !record.current
+  )
+    return null;
   return record as Checkpoint;
 }
 
 /** Try newest current checkpoint, then its backup, without changing a running game on failure. */
-export function restoreCheckpoint(session: CrewSession, candidates: readonly Checkpoint[]): Checkpoint | null {
+export function restoreCheckpoint(
+  session: CrewSession,
+  candidates: readonly Checkpoint[],
+): Checkpoint | null {
   for (const candidate of [...candidates].sort((a, b) => b.revision - a.revision)) {
     for (const snapshot of [candidate.current, candidate.previous]) {
       if (!snapshot) continue;
@@ -115,27 +124,38 @@ export class SessionPersistence {
     this.lock = writerLock + suffix;
   }
 
-  get writable(): boolean { return this.owner && !this.disposed; }
+  get writable(): boolean {
+    return this.owner && !this.disposed;
+  }
 
   async open(): Promise<boolean> {
     if (this.disposed) return false;
     if (navigator.locks) {
       await new Promise<void>((resolve) => {
-        this.lockTask = navigator.locks.request(this.lock, { ifAvailable: true }, async (lock) => {
-          if (!lock || this.disposed) { resolve(); return; }
-          this.owner = true;
-          await new Promise<void>((release) => {
-            this.release = release;
+        this.lockTask = navigator.locks
+          .request(this.lock, { ifAvailable: true }, async (lock) => {
+            if (!lock || this.disposed) {
+              resolve();
+              return;
+            }
+            this.owner = true;
+            await new Promise<void>((release) => {
+              this.release = release;
+              resolve();
+            });
+          })
+          .catch(() => {
             resolve();
           });
-        }).catch(() => { resolve(); });
       });
     }
     const loaded = await this.load();
     if (this.writable) {
       this.automatic = true;
       this.timer = window.setInterval(() => {
-        void this.save().catch(() => { /* File export remains available. */ });
+        void this.save().catch(() => {
+          /* File export remains available. */
+        });
       }, autosaveInterval);
       window.addEventListener('pagehide', this.onPageHide);
       document.addEventListener('visibilitychange', this.onVisibility);
@@ -143,7 +163,9 @@ export class SessionPersistence {
     return loaded;
   }
 
-  private readonly onPageHide = (): void => { this.dispose(); };
+  private readonly onPageHide = (): void => {
+    this.dispose();
+  };
   private readonly onVisibility = (): void => {
     if (document.hidden && this.automatic && this.writable) {
       void this.save().catch(() => {});
@@ -156,16 +178,22 @@ export class SessionPersistence {
       const raw = localStorage.getItem(this.journal);
       const record = raw ? parseCheckpoint(JSON.parse(raw)) : null;
       if (record) candidates.push(record);
-    } catch { /* Some file and sandbox origins disable persistent storage. */ }
+    } catch {
+      /* Some file and sandbox origins disable persistent storage. */
+    }
     try {
       const record = parseCheckpoint(await readDatabase(this.slot));
       if (record) candidates.push(record);
-    } catch { /* Journal and file export remain available. */ }
+    } catch {
+      /* Journal and file export remain available. */
+    }
     if (!candidates.length && this.session.layoutId !== 'home-v4') {
       try {
-        const legacy = await readDatabase('home-v1') as SavedSession | null;
+        const legacy = (await readDatabase('home-v1')) as SavedSession | null;
         if (legacy) candidates.push(nextCheckpoint(null, legacy));
-      } catch { /* No compatible local checkpoint. */ }
+      } catch {
+        /* No compatible local checkpoint. */
+      }
     }
     const loaded = restoreCheckpoint(this.session, candidates);
     if (!loaded) return false;
@@ -180,13 +208,16 @@ export class SessionPersistence {
       // One synchronous setItem: both checkpoint and previous valid checkpoint are replaced together.
       localStorage.setItem(this.journal, JSON.stringify(record));
       journal = true;
-    } catch { /* Large saves or private contexts can still use IndexedDB. */ }
+    } catch {
+      /* Large saves or private contexts can still use IndexedDB. */
+    }
     this.record = record;
     return { record, journal };
   }
 
   async save(): Promise<void> {
-    if (!this.writable) throw new Error('Local save is locked or unavailable in this tab. Use Save file.');
+    if (!this.writable)
+      throw new Error('Local save is locked or unavailable in this tab. Use Save file.');
     const { record, journal } = this.capture();
     const commit = this.pending.catch(() => {}).then(() => writeDatabase(record, this.slot));
     this.pending = commit;

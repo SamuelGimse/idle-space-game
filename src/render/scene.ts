@@ -8,10 +8,6 @@ import {
 import {
   computerSprite,
 } from '../sim/equipment.ts';
-import {
-  spaceTargets,
-  type Universe,
-} from '../sim/universe.ts';
 import type {
   MaterialId,
 } from '../sim/inventory.ts';
@@ -32,6 +28,10 @@ import {
 import type {
   PipPose,
 } from '../sim/transportBot.ts';
+import {
+  spaceTargets,
+  type Universe,
+} from '../sim/universe.ts';
 import {
   type GameState,
 } from '../sim/world.ts';
@@ -71,8 +71,8 @@ import {
   tile,
 } from './deck.ts';
 import {
-  type DrawItem,
   depthOrder,
+  type DrawItem,
   intersects,
 } from './depth.ts';
 import {
@@ -112,12 +112,12 @@ import {
   surface,
 } from './pixels.ts';
 import {
+  paintRestorationFixture,
+} from './restoration.ts';
+import {
   paintGrid,
   paintRoute,
 } from './route.ts';
-import {
-  paintRestorationFixture,
-} from './restoration.ts';
 import {
   paintSelection,
 } from './selection.ts';
@@ -190,7 +190,6 @@ function paintDeck(c: Surface, world: GameState, art: SpriteSet) {
   }
   const bridge = world.rooms.find((room) => room.id === 'cockpit');
   if (bridge) paintAt(c, bridge, () => paintBridge(c, art.equipment));
-
 }
 
 function powered(c: Surface, world: GameState, power: Power) {
@@ -274,9 +273,10 @@ function drawMachine(
       block(c, part.x + 32, part.y + k, 8, 1, '#a88b63');
     }
   }
-  const image = part.id === 'shipComputer'
-    ? art.equipment[computerSprite(pcLevel)] ?? part.image
-    : part.image;
+  const image =
+    part.id === 'shipComputer'
+      ? (art.equipment[computerSprite(pcLevel)] ?? part.image)
+      : part.image;
   c.drawImage(image, part.x, part.y);
   if (part.id === 'coffeeMachine') {
     const x = part.x + 3;
@@ -327,19 +327,39 @@ function prepareFurniture(item: Fixture, art: SpriteSet): FurnitureLayer {
   return { item, image: cached.canvas, bounds };
 }
 
-function paintFixture(c: Surface, furniture: FurnitureLayer, part: Part | undefined, art: SpriteSet, state: SceneOptions, time: number): void {
+function paintFixture(
+  c: Surface,
+  furniture: FurnitureLayer,
+  part: Part | undefined,
+  art: SpriteSet,
+  state: SceneOptions,
+  time: number,
+): void {
   const { item, image, bounds } = furniture;
   c.drawImage(image, bounds.x, bounds.y);
   paintAt(c, item, () => {
     if (item.id === 'garden') {
       const modular = state.carriedFood !== undefined;
-      const plant = art.equipment[modular
-        ? state.plantsReady ? 'plantTomatoRipe' : 'plantTomatoSprout'
-        : state.plantsReady ? 'plantDaisyBloom' : 'plantSunflowerSprout'];
+      const plant =
+        art.equipment[
+          modular
+            ? state.plantsReady
+              ? 'plantTomatoRipe'
+              : 'plantTomatoSprout'
+            : state.plantsReady
+              ? 'plantDaisyBloom'
+              : 'plantSunflowerSprout'
+        ];
       if (plant) c.drawImage(plant, 0, -11);
     }
     if (item.id === 'console' && state.power.bridge) paintBridgeDisplays(c, time);
-    if (item.id === 'television') paintTelevision(c, time, !!state.televisionActive && state.power.ceiling, !!state.reducedEffects);
+    if (item.id === 'television')
+      paintTelevision(
+        c,
+        time,
+        !!state.televisionActive && state.power.ceiling,
+        !!state.reducedEffects,
+      );
     if (item.id === 'bunk' && state.ellieSleeping) {
       const head = art.equipment.ellieIdle;
       if (head) c.drawImage(head, 24, 12, 24, 11, 0, 3, 24, 11);
@@ -363,49 +383,73 @@ function depth(
   elliePose: ActorPose,
   botPose: ActorPose | undefined,
 ) {
-  const items: DrawItem[] = furniture.filter((entry) => state.coffinFound !== false || entry.item.id !== 'coffin' || world.layoutId === 'home-v4').map((entry) => ({
-    depth: position(entry.item).y + entry.item.height * tile,
-    bounds: entry.bounds,
-    paint: () => {
-      if (entry.item.id === 'coffin' && state.coffinFound === false) {
-        const crate = art.equipment.loadCrate;
-        if (crate) paintAt(c, entry.item, () => {
-          for (const x of [0, 24, 48]) c.drawImage(crate, x, 16);
-        });
-      } else paintFixture(c, entry, parts.get(entry.item), art, state, time);
-    },
-  }));
+  const items: DrawItem[] = furniture
+    .filter(
+      (entry) =>
+        state.coffinFound !== false || entry.item.id !== 'coffin' || world.layoutId === 'home-v4',
+    )
+    .map((entry) => ({
+      depth: position(entry.item).y + entry.item.height * tile,
+      bounds: entry.bounds,
+      paint: () => {
+        if (entry.item.id === 'coffin' && state.coffinFound === false) {
+          const crate = art.equipment.loadCrate;
+          if (crate)
+            paintAt(c, entry.item, () => {
+              for (const x of [0, 24, 48]) c.drawImage(crate, x, 16);
+            });
+        } else paintFixture(c, entry, parts.get(entry.item), art, state, time);
+      },
+    }));
   if (state.botFeet && botPose) {
     const feet = actorFeet(state.botFeet);
     const image = art.equipment.pip;
-    if (image) items.push({
-      depth: feet.y,
-      bounds: { x: feet.x - 12, y: feet.y - 24, width: 24, height: 27 },
-      paint: () => {
-        personShadow(c, feet.x, feet.y);
-        const states: readonly PipPose[] = ['idle', 'idle_look', 'move', 'carry', 'wait', 'inspect', 'curious', 'pickup', 'dropoff'];
-        const activity = state.botCargo ? 'carry' : botPose.moving ? 'move' : state.botActivity ?? 'idle';
-        const row = states.indexOf(activity) * 4 + directionRow(botPose.direction);
-        const frame = botPose.moving ? botPose.frame : Math.floor(time * 4) % 4;
-        const x = Math.round(feet.x) - 12;
-        const y = Math.round(feet.y) - 24;
-        c.drawImage(image, frame * 24, row * 24, 24, 24, x, y, 24, 24);
-        const glow = art.equipment.pipEmit;
-        if (glow) c.drawImage(glow, frame * 24, row * 24, 24, 24, x, y, 24, 24);
-      },
-    });
+    if (image)
+      items.push({
+        depth: feet.y,
+        bounds: { x: feet.x - 12, y: feet.y - 24, width: 24, height: 27 },
+        paint: () => {
+          personShadow(c, feet.x, feet.y);
+          const states: readonly PipPose[] = [
+            'idle',
+            'idle_look',
+            'move',
+            'carry',
+            'wait',
+            'inspect',
+            'curious',
+            'pickup',
+            'dropoff',
+          ];
+          const activity = state.botCargo
+            ? 'carry'
+            : botPose.moving
+              ? 'move'
+              : (state.botActivity ?? 'idle');
+          const row = states.indexOf(activity) * 4 + directionRow(botPose.direction);
+          const frame = botPose.moving ? botPose.frame : Math.floor(time * 4) % 4;
+          const x = Math.round(feet.x) - 12;
+          const y = Math.round(feet.y) - 24;
+          c.drawImage(image, frame * 24, row * 24, 24, 24, x, y, 24, 24);
+          const glow = art.equipment.pipEmit;
+          if (glow) c.drawImage(glow, frame * 24, row * 24, 24, 24, x, y, 24, 24);
+        },
+      });
   }
   const child = actorFeet(ellie);
-  if (!state.ellieSleeping) items.push({
-    depth: child.y,
-    bounds: { x: child.x - 16, y: child.y - 36, width: 32, height: 40 },
-    paint: () => {
-      personShadow(c, child.x, child.y);
-      drawActor(c, art.equipment, 'ellie', child.x, child.y, elliePose);
-    },
-  });
+  if (!state.ellieSleeping)
+    items.push({
+      depth: child.y,
+      bounds: { x: child.x - 16, y: child.y - 36, width: 32, height: 40 },
+      paint: () => {
+        personShadow(c, child.x, child.y);
+        drawActor(c, art.equipment, 'ellie', child.x, child.y, elliePose);
+      },
+    });
   if (travel.state !== 'arrived' || travel.active?.id !== 'bed') {
-    const seat = state.pilotSeated ? world.fixtures.find((item) => item.id === 'pilotSeat') : undefined;
+    const seat = state.pilotSeated
+      ? world.fixtures.find((item) => item.id === 'pilotSeat')
+      : undefined;
     const part = seat ? parts.get(seat) : undefined;
     if (seat && part) {
       items.push({
@@ -433,13 +477,15 @@ function depth(
   } else {
     const bed = world.fixtures.find((item) => item.id === 'bed');
     const part = bed ? parts.get(bed) : undefined;
-    if (bed && part) items.push({
-      depth: position(bed).y + bed.height * tile + 0.1,
-      bounds: { x: part.x - 8, y: part.y - 12, width: 48, height: 60 },
-      paint: () => sleeping(c, part, art, time),
-    });
+    if (bed && part)
+      items.push({
+        depth: position(bed).y + bed.height * tile + 0.1,
+        bounds: { x: part.x - 8, y: part.y - 12, width: 48, height: 60 },
+        paint: () => sleeping(c, part, art, time),
+      });
   }
-  for (const item of depthOrder(items.filter((entry) => intersects(entry.bounds, visible)))) item.paint();
+  for (const item of depthOrder(items.filter((entry) => intersects(entry.bounds, visible))))
+    item.paint();
 }
 
 export function startScene(
@@ -452,10 +498,13 @@ export function startScene(
 ) {
   const shipAnchor = shipAnchorFor(world);
   let { width, height } = expandedSceneSize(world.rooms, []);
-  const camera = new ShipCamera({ width, height }, {
-    width: Math.max(1, canvas.clientWidth),
-    height: Math.max(1, canvas.clientHeight),
-  });
+  const camera = new ShipCamera(
+    { width, height },
+    {
+      width: Math.max(1, canvas.clientWidth),
+      height: Math.max(1, canvas.clientHeight),
+    },
+  );
   const screen = surface(canvas);
   const audio = new ShipAudio(world);
   const composite = layer(width, height);
@@ -502,7 +551,13 @@ export function startScene(
   function refreshLayout(blueprints: readonly BlueprintVisual[]): void {
     const size = expandedSceneSize(world.rooms, blueprints);
     const lockState = [...(world.lockedRooms ?? [])].join(',');
-    if (geometry === world.rooms && locks === lockState && width === size.width && height === size.height) return;
+    if (
+      geometry === world.rooms &&
+      locks === lockState &&
+      width === size.width &&
+      height === size.height
+    )
+      return;
     const changed = geometry !== world.rooms || locks !== lockState;
     locks = lockState;
     geometry = world.rooms;
@@ -546,7 +601,8 @@ export function startScene(
       },
     };
     const time = now / 1000;
-    const key = Object.values(state.power).join() + world.doors.map((door) => door.open).join() + locks;
+    const key =
+      Object.values(state.power).join() + world.doors.map((door) => door.open).join() + locks;
     if (!lighting || key !== lightKey) {
       lightKey = key;
       lighting = illuminate(world, parts, state.power, width, height, barriers(world));
@@ -576,17 +632,36 @@ export function startScene(
     const childFeet = state.ellieFeet ?? { x: 14, y: 14 };
     const callumPose = callumMotion.update(travel.feet, time, travel.direction);
     const elliePose = ellieMotion.update(childFeet, time, state.ellieDirection);
-    const botPose = state.botFeet ? botMotion.update(state.botFeet, time, state.botDirection) : undefined;
-    depth(c, world, partByFixture, furniture, visible, art, travel, childFeet, state, time, callumPose, elliePose, botPose);
-    audio.update({
-      interior: !camera.exteriorView,
-      listener: camera.toWorld(camera.center),
-      callum: travel.feet,
-      ...(state.botFeet ? { pip: state.botFeet } : {}),
-      pipMoving: botPose?.moving ?? false,
-      furnaceWorking: state.power.furnace && (state.furnaceWorking ?? false),
-      coffee: travel.state === 'arrived' && travel.active?.id === 'coffee',
-    }, time);
+    const botPose = state.botFeet
+      ? botMotion.update(state.botFeet, time, state.botDirection)
+      : undefined;
+    depth(
+      c,
+      world,
+      partByFixture,
+      furniture,
+      visible,
+      art,
+      travel,
+      childFeet,
+      state,
+      time,
+      callumPose,
+      elliePose,
+      botPose,
+    );
+    audio.update(
+      {
+        interior: !camera.exteriorView,
+        listener: camera.toWorld(camera.center),
+        callum: travel.feet,
+        ...(state.botFeet ? { pip: state.botFeet } : {}),
+        pipMoving: botPose?.moving ?? false,
+        furnaceWorking: state.power.furnace && (state.furnaceWorking ?? false),
+        coffee: travel.state === 'arrived' && travel.active?.id === 'coffee',
+      },
+      time,
+    );
     const feet = actorFeet(travel.feet);
     const pixels = c.getImageData(left, top, viewWidth, viewHeight);
     const asleep = travel.state === 'arrived' && travel.active?.id === 'bed';
@@ -630,51 +705,77 @@ export function startScene(
     composite.clip();
     composite.clearRect(left, top, viewWidth, viewHeight);
     if (engine) {
-      paintAt(composite, engine, () => drawStern(composite, time, state.solarEnabled ?? true, state.flightThrust, world.layoutId === 'home-v4'));
+      paintAt(composite, engine, () =>
+        drawStern(
+          composite,
+          time,
+          state.solarEnabled ?? true,
+          state.flightThrust,
+          world.layoutId === 'home-v4',
+        ));
     }
-    if (world.layoutId === 'home-v4') drawSingleSolar(composite, modularSolarPosition.x, modularSolarPosition.y, state.solarEnabled ?? true);
+    if (world.layoutId === 'home-v4')
+      drawSingleSolar(
+        composite,
+        modularSolarPosition.x,
+        modularSolarPosition.y,
+        state.solarEnabled ?? true,
+      );
     composite.drawImage(raw, left, top, viewWidth, viewHeight, left, top, viewWidth, viewHeight);
     composite.restore();
     const flight = state.flightPosition ?? { x: 0, y: 0 };
     const origin = camera.toWorld({ x: 0, y: 0 });
-    drawStarfield(screen, canvas.width, canvas.height, { x: flight.x + origin.x, y: flight.y + origin.y });
+    drawStarfield(screen, canvas.width, canvas.height, {
+      x: flight.x + origin.x,
+      y: flight.y + origin.y,
+    });
     {
       const edge = camera.toWorld({ x: canvas.width, y: canvas.height });
-      const targets = state.universe?.inBounds({
-        x: flight.x + origin.x - shipAnchor.x,
-        y: flight.y + origin.y - shipAnchor.y,
-        width: edge.x - origin.x,
-        height: edge.y - origin.y,
-      }) ?? spaceTargets;
+      const targets =
+        state.universe?.inBounds({
+          x: flight.x + origin.x - shipAnchor.x,
+          y: flight.y + origin.y - shipAnchor.y,
+          width: edge.x - origin.x,
+          height: edge.y - origin.y,
+        }) ?? spaceTargets;
       for (const target of targets) {
-        const point = camera.toViewport({ x: shipAnchor.x + target.position.x - flight.x, y: shipAnchor.y + target.position.y - flight.y });
+        const point = camera.toViewport({
+          x: shipAnchor.x + target.position.x - flight.x,
+          y: shipAnchor.y + target.position.y - flight.y,
+        });
         const radius = target.radius * camera.zoom;
-        if (point.x + radius < 0 || point.y + radius < 0 || point.x - radius > canvas.width || point.y - radius > canvas.height) continue;
+        if (
+          point.x + radius < 0 ||
+          point.y + radius < 0 ||
+          point.x - radius > canvas.width ||
+          point.y - radius > canvas.height
+        )
+          continue;
         if (target.kind === 'planet') {
           paintPlanet(screen, target, point, radius);
         } else {
-        screen.save();
-        screen.translate(Math.round(point.x), Math.round(point.y));
-        screen.scale(radius / 16, radius / 16);
-        screen.beginPath();
-        screen.arc(0, 0, 16, 0, Math.PI * 2);
-        screen.clip();
-        if (target.kind === 'asteroid') {
-          block(screen, -12, -13, 22, 26, '#403936');
-          block(screen, -16, -7, 30, 15, '#63574e');
-          block(screen, -9, -11, 16, 19, '#786a5d');
-          block(screen, -4, -5, 6, 4, '#a88568');
-          block(screen, 4, 3, 6, 5, '#9a6346');
-          block(screen, -10, 6, 8, 6, '#342c30');
-        } else {
-          block(screen, -16, -5, 30, 10, '#413b40');
-          block(screen, -11, -10, 18, 20, '#61574e');
-          block(screen, 7, -8, 8, 16, '#443b36');
-          block(screen, -9, -6, 9, 11, '#29262e');
-          block(screen, 8, -3, 5, 4, '#9e7752');
-          block(screen, -14, 8, 5, 5, '#6b5241');
-        }
-        screen.restore();
+          screen.save();
+          screen.translate(Math.round(point.x), Math.round(point.y));
+          screen.scale(radius / 16, radius / 16);
+          screen.beginPath();
+          screen.arc(0, 0, 16, 0, Math.PI * 2);
+          screen.clip();
+          if (target.kind === 'asteroid') {
+            block(screen, -12, -13, 22, 26, '#403936');
+            block(screen, -16, -7, 30, 15, '#63574e');
+            block(screen, -9, -11, 16, 19, '#786a5d');
+            block(screen, -4, -5, 6, 4, '#a88568');
+            block(screen, 4, 3, 6, 5, '#9a6346');
+            block(screen, -10, 6, 8, 6, '#342c30');
+          } else {
+            block(screen, -16, -5, 30, 10, '#413b40');
+            block(screen, -11, -10, 18, 20, '#61574e');
+            block(screen, 7, -8, 8, 16, '#443b36');
+            block(screen, -9, -6, 9, 11, '#29262e');
+            block(screen, 8, -3, 5, 4, '#9e7752');
+            block(screen, -14, 8, 5, 5, '#6b5241');
+          }
+          screen.restore();
         }
         if (state.grid && camera.exteriorView) {
           screen.strokeStyle = '#dba36b';
@@ -683,19 +784,34 @@ export function startScene(
           screen.arc(point.x, point.y, radius, 0, Math.PI * 2);
           screen.stroke();
         }
-        if (!camera.exteriorView || (state.universe && !state.universe.isKnown(target.id))) continue;
+        if (!camera.exteriorView || (state.universe && !state.universe.isKnown(target.id)))
+          continue;
         screen.fillStyle = '#b4a18d';
         screen.font = '11px monospace';
         screen.textAlign = 'center';
         const remaining = state.universe?.remaining(target.id);
-        const label = target.kind === 'wreck' && (remaining === 0 || (target.id === 'wreck' && state.wreckSalvaged)) ? 'Salvaged wreck' :
-          target.id === 'wreck' && state.salvageReady ? 'Svale wreck · Salvage ready' : target.name;
+        const label =
+          target.kind === 'wreck' &&
+          (remaining === 0 || (target.id === 'wreck' && state.wreckSalvaged))
+            ? 'Salvaged wreck'
+            : target.id === 'wreck' && state.salvageReady
+              ? 'Svale wreck · Salvage ready'
+              : target.name;
         screen.fillText(label, point.x, point.y + radius + 14);
       }
     }
     const destination = camera.toViewport({ x: left, y: top });
-    screen.drawImage(composite.canvas, left, top, viewWidth, viewHeight,
-      destination.x, destination.y, viewWidth * camera.zoom, viewHeight * camera.zoom);
+    screen.drawImage(
+      composite.canvas,
+      left,
+      top,
+      viewWidth,
+      viewHeight,
+      destination.x,
+      destination.y,
+      viewWidth * camera.zoom,
+      viewHeight * camera.zoom,
+    );
     if (camera.exteriorView && state.grid) {
       screen.save();
       screen.fillStyle = '#64e3ac55';
@@ -710,35 +826,70 @@ export function startScene(
     const bounds = canvas.getBoundingClientRect();
     const { x, y } = actorFeet(travel.feet);
     if (bounds.width <= 0 || bounds.height <= 0) return undefined;
-    const local = camera.toWorld(screenPoint({ x: event.clientX, y: event.clientY }, bounds, canvas));
+    const local = camera.toWorld(
+      screenPoint({ x: event.clientX, y: event.clientY }, bounds, canvas),
+    );
     const area = areas.find((entry) => contains(entry, local));
     const state = read();
     if (camera.exteriorView && state.flightPosition) {
       const flight = state.flightPosition;
-      const location = { x: local.x - shipAnchor.x + flight.x, y: local.y - shipAnchor.y + flight.y };
+      const location = {
+        x: local.x - shipAnchor.x + flight.x,
+        y: local.y - shipAnchor.y + flight.y,
+      };
       for (const target of state.universe?.around(location, 220) ?? spaceTargets) {
         if (state.universe && !state.universe.isKnown(target.id)) continue;
         const x = shipAnchor.x + target.position.x - flight.x;
         const y = shipAnchor.y + target.position.y - flight.y;
         if (Math.hypot(local.x - x, local.y - y) <= target.radius) {
-          return { action: 'space-target', targetId: target.id, x: x - target.radius, y: y - target.radius, width: target.radius * 2, height: target.radius * 2 };
+          return {
+            action: 'space-target',
+            targetId: target.id,
+            x: x - target.radius,
+            y: y - target.radius,
+            width: target.radius * 2,
+            height: target.radius * 2,
+          };
         }
       }
     }
     const actors: Hotspot[] = [];
     if (!state.pilotSeated && (travel.state !== 'arrived' || travel.active?.id !== 'bed')) {
-      actors.push({ action: 'actor', actorId: 'callum', x: x - 9, y: y - 31, width: 18, height: 31 });
+      actors.push({
+        action: 'actor',
+        actorId: 'callum',
+        x: x - 9,
+        y: y - 31,
+        width: 18,
+        height: 31,
+      });
     }
     if (state.ellieFeet && !state.ellieSleeping) {
       const child = actorFeet(state.ellieFeet);
-      actors.push({ action: 'actor', actorId: 'ellie', x: child.x - 7, y: child.y - 20, width: 14, height: 20 });
+      actors.push({
+        action: 'actor',
+        actorId: 'ellie',
+        x: child.x - 7,
+        y: child.y - 20,
+        width: 14,
+        height: 20,
+      });
     }
     if (state.botFeet) {
       const bot = actorFeet(state.botFeet);
-      actors.push({ action: 'actor', actorId: 'pip', x: bot.x - 8, y: bot.y - 16, width: 16, height: 18 });
+      actors.push({
+        action: 'actor',
+        actorId: 'pip',
+        x: bot.x - 8,
+        y: bot.y - 16,
+        width: 16,
+        height: 18,
+      });
     }
     if (area?.action === 'hatch') return area;
-    const actor = actors.sort((a, b) => b.y + b.height - a.y - a.height).find((entry) => contains(entry, local));
+    const actor = actors
+      .sort((a, b) => b.y + b.height - a.y - a.height)
+      .find((entry) => contains(entry, local));
     return actor ?? area;
   }
   request = requestAnimationFrame(frame);
@@ -746,9 +897,14 @@ export function startScene(
     hit,
     tileAt: (event: MouseEvent) => {
       const bounds = canvas.getBoundingClientRect();
-      const local = camera.toWorld(screenPoint({ x: event.clientX, y: event.clientY }, bounds, canvas));
+      const local = camera.toWorld(
+        screenPoint({ x: event.clientX, y: event.clientY }, bounds, canvas),
+      );
       const start = position({ x: 0, y: 0 });
-      return { x: Math.floor((local.x - start.x) / tile), y: Math.floor((local.y - start.y) / tile) };
+      return {
+        x: Math.floor((local.x - start.x) / tile),
+        y: Math.floor((local.y - start.y) / tile),
+      };
     },
     toggleSound: () => audio.toggle(),
     resetAudio: () => audio.reset(),

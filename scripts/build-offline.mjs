@@ -24,40 +24,64 @@ function files(directory) {
 }
 const paths = ['assets', 'content', 'render', 'sim', 'preview', 'platform'].flatMap(files);
 const imports = {};
-const assets = Object.fromEntries(paths.filter((path) => path.endsWith('.png')).map((path) => [
-  '../' + path,
-  'data:image/png;base64,' + readFileSync(new URL(path, root)).toString('base64'),
-]));
+const assets = Object.fromEntries(
+  paths
+    .filter((path) => path.endsWith('.png'))
+    .map((path) => [
+      '../' + path,
+      'data:image/png;base64,' + readFileSync(new URL(path, root)).toString('base64'),
+    ]),
+);
 function moduleUrl(code) {
   return 'data:text/javascript;base64,' + Buffer.from(code).toString('base64');
 }
 for (const path of paths.filter((entry) => entry.endsWith('.ts') || entry.endsWith('.json'))) {
   let source = readFileSync(new URL(path, root), 'utf8');
   if (path === 'platform/shipAudio.ts') {
-    const pattern = source.match(/import\.meta\.glob<string>\(\s*'\.\.\/assets\/audio\/\{([^}]+)\}\.ogg'/);
+    const pattern = source.match(
+      /import\.meta\.glob<string>\(\s*'\.\.\/assets\/audio\/\{([^}]+)\}\.ogg'/,
+    );
     if (!pattern?.[1]) throw new Error('Audio glob must list the active sound IDs');
     const activePaths = new Set(pattern[1].split(',').map((id) => 'assets/audio/' + id + '.ogg'));
-    const audio = Object.fromEntries(paths.filter((entry) => activePaths.has(entry)).map((entry) => [
-      '../' + entry,
-      'data:audio/ogg;base64,' + readFileSync(new URL(entry, root)).toString('base64'),
-    ]));
-    if (Object.keys(audio).length !== activePaths.size) throw new Error('Missing active sound asset');
-    source = source.replace(/import\.meta\.glob<string>\([\s\S]*?\n\s*\}\s*,?\s*\);/, JSON.stringify(audio) + ';');
+    const audio = Object.fromEntries(
+      paths
+        .filter((entry) => activePaths.has(entry))
+        .map((entry) => [
+          '../' + entry,
+          'data:audio/ogg;base64,' + readFileSync(new URL(entry, root)).toString('base64'),
+        ]),
+    );
+    if (Object.keys(audio).length !== activePaths.size)
+      throw new Error('Missing active sound asset');
+    source = source.replace(
+      /import\.meta\.glob<string>\([\s\S]*?\n\s*\}\s*,?\s*\);/,
+      JSON.stringify(audio) + ';',
+    );
     if (source.includes('import.meta.glob')) throw new Error('Audio loader was not bundled');
   }
   if (path === 'render/crew.ts') {
-    source = source.replace(/import\.meta\.glob<string>\([\s\S]*?\n\s*\}\s*,?\s*\);/, JSON.stringify(assets) + ';');
+    source = source.replace(
+      /import\.meta\.glob<string>\([\s\S]*?\n\s*\}\s*,?\s*\);/,
+      JSON.stringify(assets) + ';',
+    );
     if (source.includes('import.meta.glob')) throw new Error('Sprite loader was not bundled');
   }
   if (path.endsWith('.json')) source = 'export default ' + source + ';';
-  else source = typescript.transpileModule(source, {
-    compilerOptions: { target: typescript.ScriptTarget.ES2022, module: typescript.ModuleKind.ESNext },
-  }).outputText;
-  source = source.replace(/(\bfrom\s+['"])(\.\.?\/[^'"]+)(['"])/g, (_match, prefix, relative, suffix) => {
-    const target = posix.normalize(posix.join(posix.dirname(path), relative));
-    if (!paths.includes(target)) throw new Error('Unknown module: ' + target);
-    return prefix + '@game/' + target + suffix;
-  });
+  else
+    source = typescript.transpileModule(source, {
+      compilerOptions: {
+        target: typescript.ScriptTarget.ES2022,
+        module: typescript.ModuleKind.ESNext,
+      },
+    }).outputText;
+  source = source.replace(
+    /(\bfrom\s+['"])(\.\.?\/[^'"]+)(['"])/g,
+    (_match, prefix, relative, suffix) => {
+      const target = posix.normalize(posix.join(posix.dirname(path), relative));
+      if (!paths.includes(target)) throw new Error('Unknown module: ' + target);
+      return prefix + '@game/' + target + suffix;
+    },
+  );
   imports['@game/' + path] = moduleUrl(source);
 }
 const template = readFileSync(new URL('preview/index.html', root), 'utf8');
@@ -66,4 +90,7 @@ const output = template.replace(
   '<script type="importmap">' + JSON.stringify({ imports }) + '</script>',
 );
 writeFileSync(new URL('../Idle-Space-Game-Steg-42c.html', root), output);
-writeFileSync(new URL('../Idle-Space-Game-Steg-42c-Legacy.html', root), output.replace('<html lang="en">', '<html lang="en" data-layout="legacy">'));
+writeFileSync(
+  new URL('../Idle-Space-Game-Steg-42c-Legacy.html', root),
+  output.replace('<html lang="en">', '<html lang="en" data-layout="legacy">'),
+);

@@ -59,10 +59,7 @@ function fixtureSession(layoutId = 'home-v4') {
 for (const [build, expectedHash] of Object.entries(expectedHashes)) {
   const path = resolve(recoveryRoot, build, 'sim/saveSlot.mjs');
   const bytes = await readFile(path);
-  const hash = createHash('sha1')
-    .update(`blob ${bytes.length}\0`)
-    .update(bytes)
-    .digest('hex');
+  const hash = createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
   equal(hash, expectedHash, `Unexpected recovery bytes for ${build}`);
   const {
     SessionPersistence,

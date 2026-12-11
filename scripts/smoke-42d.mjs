@@ -101,8 +101,11 @@ test('42d: all nine room recipes and separate Pip commissioning', () => {
   assert.equal(restoration.robotInstalled, true);
   assert.equal(restoration.request('pip'), false);
   assert.equal(inventory.view('ironBar').total, 0);
-  assert.ok(stationFor('robotDock', ship).tiles.some((tile) =>
-    tile.x === travel.position.x && tile.y === travel.position.y));
+  assert.ok(
+    stationFor('robotDock', ship).tiles.some(
+      (tile) => tile.x === travel.position.x && tile.y === travel.position.y,
+    ),
+  );
 });
 
 test('42d: reservation prevents double spending and is released before pickup', () => {

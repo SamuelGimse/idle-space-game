@@ -17,10 +17,7 @@
       "environment": "interior",
       "job": "Carries goods between storage, machines and construction sites.",
       "jobNb": "Bærer varer mellom kiste, maskin og byggeplass.",
-      "framePx": [
-        20,
-        20
-      ],
+      "framePx": [20, 20],
       "artPlan": [
         {
           "key": "haulBotL1",
@@ -75,10 +72,7 @@
       "environment": "interior",
       "job": "Assembles rooms and parts at reserved sites.",
       "jobNb": "Monterer rom og deler på reserverte plasser.",
-      "framePx": [
-        20,
-        24
-      ],
+      "framePx": [20, 24],
       "artPlan": [
         {
           "key": "buildBotL1",
@@ -133,10 +127,7 @@
       "environment": "interior",
       "job": "Services ship systems and repairs other bots.",
       "jobNb": "Vedlikeholder skipet og reparerer andre roboter.",
-      "framePx": [
-        18,
-        20
-      ],
+      "framePx": [18, 20],
       "artPlan": [
         {
           "key": "repairBotL1",
@@ -191,10 +182,7 @@
       "environment": "interior",
       "job": "Runs experiments and examines recovered artifacts at a lab.",
       "jobNb": "Utfører forsøk og leser av gamle funn i laboratoriet.",
-      "framePx": [
-        18,
-        22
-      ],
+      "framePx": [18, 22],
       "artPlan": [
         {
           "key": "researchBotL1",
@@ -249,10 +237,7 @@
       "environment": "interior",
       "job": "Selects one compatible tool per job.",
       "jobNb": "Velger ett kompatibelt verktøy per jobb.",
-      "framePx": [
-        20,
-        22
-      ],
+      "framePx": [20, 22],
       "artPlan": [
         {
           "key": "utilityBotL1",
@@ -307,10 +292,7 @@
       "environment": "exterior",
       "job": "Extracts ore and ice from accessible deposits outside the ship.",
       "jobNb": "Henter malm og is i åpne felt utenfor skipet.",
-      "framePx": [
-        20,
-        20
-      ],
+      "framePx": [20, 20],
       "artPlan": [
         {
           "key": "miningDroneL1",
@@ -365,10 +347,7 @@
       "environment": "exterior",
       "job": "Secures logs before dismantling wrecks and retrieving parts.",
       "jobNb": "Sikrer logger før den demonterer vrak og henter deler.",
-      "framePx": [
-        22,
-        20
-      ],
+      "framePx": [22, 20],
       "artPlan": [
         {
           "key": "salvageDroneL1",
@@ -427,11 +406,7 @@
       "artDirectionNb": "Blå emalje, gul teip, skjeve hjul. La den gamle delen beholde formen.",
       "referenceAssetKey": "civHuman",
       "narrativeBasis": "newConcept",
-      "profiles": [
-        "pip",
-        "kettle",
-        "spool"
-      ]
+      "profiles": ["pip", "kettle", "spool"]
     },
     {
       "id": "domestic",
@@ -446,11 +421,7 @@
       "artDirectionNb": "Runde hjørner, falmet plast og plass til et navneskilt. Bevegelsene følger en gammel rutetabell.",
       "referenceAssetKey": "storyBrackish",
       "narrativeBasis": "newConcept",
-      "profiles": [
-        "biscuit",
-        "flicker",
-        "punch"
-      ]
+      "profiles": ["biscuit", "flicker", "punch"]
     },
     {
       "id": "industrial",
@@ -465,11 +436,7 @@
       "artDirectionNb": "Mørkt stål, brede belter og avskallet gul maling. Kroppen gynger litt etter bremsing.",
       "referenceAssetKey": "siteMoon",
       "narrativeBasis": "newConcept",
-      "profiles": [
-        "rivet",
-        "sunday",
-        "knuckle"
-      ]
+      "profiles": ["rivet", "sunday", "knuckle"]
     },
     {
       "id": "modular",
@@ -484,11 +451,7 @@
       "artDirectionNb": "Lys keramisk lakk, mørke skjøter og dempede statuslys. Rent verktøy kan sitte på en slitt kropp.",
       "referenceAssetKey": "robotBayL4",
       "narrativeBasis": "newConcept",
-      "profiles": [
-        "glide",
-        "square",
-        "latch"
-      ]
+      "profiles": ["glide", "square", "latch"]
     },
     {
       "id": "prototype",
@@ -503,11 +466,7 @@
       "artDirectionNb": "Frie linser, åpne testporter og én savnet dekkplate. Ingen synlige skruer på de bevegelige leddene.",
       "referenceAssetKey": "robotBayL5",
       "narrativeBasis": "newConcept",
-      "profiles": [
-        "iris",
-        "flick",
-        "hush"
-      ]
+      "profiles": ["iris", "flick", "hush"]
     },
     {
       "id": "span",
@@ -522,11 +481,7 @@
       "artDirectionNb": "Elfenbenshvit keramikk, irrgrønne koblinger og en ring med en synlig åpning. Ringen lukker seg aldri helt.",
       "referenceAssetKey": "civSpanPort",
       "narrativeBasis": "existingLore",
-      "profiles": [
-        "twin",
-        "collar",
-        "gap"
-      ]
+      "profiles": ["twin", "collar", "gap"]
     },
     {
       "id": "weaver",
@@ -541,11 +496,7 @@
       "artDirectionNb": "Matt grafitt, tre ravtråder og en blå spiral. Bare én tråd skal gløde om gangen.",
       "referenceAssetKey": "civWeaver",
       "narrativeBasis": "existingLore",
-      "profiles": [
-        "cocoon",
-        "afterglow",
-        "hem"
-      ]
+      "profiles": ["cocoon", "afterglow", "hem"]
     },
     {
       "id": "haulers",
@@ -560,11 +511,7 @@
       "artDirectionNb": "Bredt løfteøye, to sidearmer og lav vektstang. Hele kroppen glir sidelengs mens blikket står stille.",
       "referenceAssetKey": "civCarrier",
       "narrativeBasis": "existingLore",
-      "profiles": [
-        "bend",
-        "nine",
-        "plough"
-      ]
+      "profiles": ["bend", "nine", "plough"]
     },
     {
       "id": "casters",
@@ -579,11 +526,7 @@
       "artDirectionNb": "Korte presser, det samme løfteøyet som hos Bærerne og skrog i flere aldre. Alle ledd stopper samtidig.",
       "referenceAssetKey": "civCaster",
       "narrativeBasis": "existingLore",
-      "profiles": [
-        "penta",
-        "jig",
-        "chime"
-      ]
+      "profiles": ["penta", "jig", "chime"]
     },
     {
       "id": "gardeners",
@@ -598,11 +541,7 @@
       "artDirectionNb": "Mørke solflak, messingledd og grønne arbeidslys. Armene åpner og lukker seg som blad i skiftende lys.",
       "referenceAssetKey": "civGardener",
       "narrativeBasis": "existingLore",
-      "profiles": [
-        "loop",
-        "canopy",
-        "mote"
-      ]
+      "profiles": ["loop", "canopy", "mote"]
     },
     {
       "id": "tide",
@@ -617,11 +556,7 @@
       "artDirectionNb": "Gjennomsiktige blærer, perlemor og mørke ribber. Én boble deler seg ved start og samles ved stopp.",
       "referenceAssetKey": "sectorMoon",
       "narrativeBasis": "newCulture",
-      "profiles": [
-        "brine",
-        "pearl",
-        "ripple"
-      ]
+      "profiles": ["brine", "pearl", "ripple"]
     },
     {
       "id": "seed",
@@ -636,11 +571,7 @@
       "artDirectionNb": "Mosegrønn bark, lyse porselensledd og én kobberrot. Grenene beveger seg før kroppen følger etter.",
       "referenceAssetKey": "civUnknown",
       "narrativeBasis": "newCulture",
-      "profiles": [
-        "trellis",
-        "burr",
-        "sprig"
-      ]
+      "profiles": ["trellis", "burr", "sprig"]
     },
     {
       "id": "resonant",
@@ -655,11 +586,7 @@
       "artDirectionNb": "Røykfarget krystall og spinkle stemmegafler. Vis vibrasjon som et lite utslag i spissen uten skjermblink.",
       "referenceAssetKey": "sectorBeat",
       "narrativeBasis": "newCulture",
-      "profiles": [
-        "chord",
-        "echo",
-        "reed"
-      ]
+      "profiles": ["chord", "echo", "reed"]
     },
     {
       "id": "unknown",
@@ -674,11 +601,7 @@
       "artDirectionNb": "En uventet detalj per maskin. Velg en løs skygge, et manglende hjørne eller et speilbilde med egen rytme.",
       "referenceAssetKey": "civUnknown",
       "narrativeBasis": "newConcept",
-      "profiles": [
-        "tomorrow",
-        "missing",
-        "elsewhere"
-      ]
+      "profiles": ["tomorrow", "missing", "elsewhere"]
     }
   ],
   "bots": [
@@ -1359,13 +1282,7 @@
     "machine": "M46",
     "recipe": "R47",
     "tech": "Machine Memory",
-    "preserve": [
-      "id",
-      "name",
-      "serial",
-      "originId",
-      "memories"
-    ],
+    "preserve": ["id", "name", "serial", "originId", "memories"],
     "type": "restoration"
   },
   "designNotesNb": [

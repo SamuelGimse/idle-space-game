@@ -67,7 +67,7 @@ export class ShipCamera {
   get zoomLabel(): string {
     if (this.fitted) return 'Fit';
     if (this.scale < this.fitScale) {
-      return `${Math.round(this.scale / this.fitScale * 1000) / 10}% Fit`;
+      return `${Math.round((this.scale / this.fitScale) * 1000) / 10}% Fit`;
     }
     return `${this.scale}×`;
   }
@@ -143,9 +143,10 @@ export class ShipCamera {
       fit,
       ...zoomLevels.filter((level) => level > fit),
     ];
-    const target = direction > 0
-      ? levels.find((level) => level > this.scale + 1e-8)
-      : [...levels].reverse().find((level) => level < this.scale - 1e-8);
+    const target =
+      direction > 0
+        ? levels.find((level) => level > this.scale + 1e-8)
+        : [...levels].reverse().find((level) => level < this.scale - 1e-8);
     if (target === undefined) return;
     const focus = this.toWorld(anchor);
     this.scale = target;
@@ -174,9 +175,8 @@ export class ShipCamera {
   }
 
   private offset(offset: number, content: number, viewport: number): number {
-    const bounded = content <= viewport
-      ? (viewport - content) / 2
-      : clamp(offset, viewport - content, 0);
+    const bounded =
+      content <= viewport ? (viewport - content) / 2 : clamp(offset, viewport - content, 0);
     // Integer zooms keep source pixels aligned to the viewport pixel grid.
     return Number.isInteger(this.scale) ? Math.round(bounded) : bounded;
   }
@@ -184,7 +184,7 @@ export class ShipCamera {
 
 export function screenPoint(point: FloorTile, display: DisplayBox, viewport: Size): FloorTile {
   return {
-    x: (point.x - display.left) * viewport.width / display.width,
-    y: (point.y - display.top) * viewport.height / display.height,
+    x: ((point.x - display.left) * viewport.width) / display.width,
+    y: ((point.y - display.top) * viewport.height) / display.height,
   };
 }

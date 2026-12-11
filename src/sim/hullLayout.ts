@@ -43,14 +43,23 @@ function mask(tile: FloorTile, occupied: ReadonlySet<string>): HullMask {
   };
 }
 
-function makePiece(tile: FloorTile, walls: ReadonlySet<string>, floor: ReadonlySet<string>): HullPiece {
+function makePiece(
+  tile: FloorTile,
+  walls: ReadonlySet<string>,
+  floor: ReadonlySet<string>,
+): HullPiece {
   const links = mask(tile, walls);
   const adjacent = mask(tile, floor);
   const horizontal = links.E || links.W;
   const vertical = links.N || links.S;
-  const side = horizontal && !vertical
-    ? adjacent.N && !adjacent.S ? 'S' : 'N'
-    : adjacent.W && !adjacent.E ? 'E' : 'W';
+  const side =
+    horizontal && !vertical
+      ? adjacent.N && !adjacent.S
+        ? 'S'
+        : 'N'
+      : adjacent.W && !adjacent.E
+        ? 'E'
+        : 'W';
   const shared = horizontal && !vertical ? adjacent.N && adjacent.S : adjacent.E && adjacent.W;
   return {
     tile,
@@ -70,7 +79,11 @@ function cornerFor(
   floor: ReadonlySet<string>,
 ): HullCorner | undefined {
   const connected = sides.filter((side) => piece.links[side]);
-  if (connected.length !== 2 || piece.links.N === piece.links.S || piece.links.E === piece.links.W) {
+  if (
+    connected.length !== 2 ||
+    piece.links.N === piece.links.S ||
+    piece.links.E === piece.links.W
+  ) {
     return undefined;
   }
   const { tile, links } = piece;
@@ -95,8 +108,12 @@ function cornerFor(
 
 export function composeHull(ship: Ship) {
   const floor = new Set(ship.floorTiles.map(tileKey));
-  const occupied = new Set([...ship.walls, ...ship.doors.flatMap((door) => door.tiles)].map(tileKey));
-  const pieces = new Map(ship.walls.map((tile) => [tileKey(tile), makePiece(tile, occupied, floor)]));
+  const occupied = new Set(
+    [...ship.walls, ...ship.doors.flatMap((door) => door.tiles)].map(tileKey),
+  );
+  const pieces = new Map(
+    ship.walls.map((tile) => [tileKey(tile), makePiece(tile, occupied, floor)]),
+  );
   const corners: HullCorner[] = [];
   const claimed = new Set<string>();
   const sorted = [...pieces.values()].sort((a, b) => a.tile.y - b.tile.y || a.tile.x - b.tile.x);

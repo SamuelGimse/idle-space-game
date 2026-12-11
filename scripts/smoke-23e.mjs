@@ -32,7 +32,9 @@ import {
   tileKey,
 } from '../src/sim/ship.ts';
 
-const legacy = JSON.parse(readFileSync(new URL('../tests/fixtures/legacy-23d.json', import.meta.url), 'utf8'));
+const legacy = JSON.parse(
+  readFileSync(new URL('../tests/fixtures/legacy-23d.json', import.meta.url), 'utf8'),
+);
 const mainRooms = ['engine', 'smelter', 'storage', 'workshop', 'cockpit'];
 
 function setup() {
@@ -42,7 +44,9 @@ function setup() {
 }
 
 function checkActors(ship, session) {
-  const reserved = [session.travel, session.ellie.travel, session.bot.travel].flatMap((journey) => journey.reservedTiles);
+  const reserved = [session.travel, session.ellie.travel, session.bot.travel].flatMap(
+    (journey) => journey.reservedTiles,
+  );
   const humans = [session.travel, session.ellie.travel].flatMap((actor) => actor.reservedTiles);
   assert.equal(new Set(humans.map(tileKey)).size, humans.length);
   assert.ok(reserved.every((point) => isWalkable(ship, point)));
@@ -64,10 +68,18 @@ test('Main deck shares both edges; cabin and galley match the cargo walls and ce
     const door = ship.doors.find((entry) => entry.roomIds.includes(id));
     assert.equal(door.tiles[0].x, cargo.x + Math.floor(cargo.width / 2));
   }
-  assert.deepEqual(ship.doors.filter((door) => !door.roomIds.includes('cabin') && !door.roomIds.includes('kitchen')).map((door) => door.tiles[0].y), [8, 8, 8, 8]);
+  assert.deepEqual(
+    ship.doors
+      .filter((door) => !door.roomIds.includes('cabin') && !door.roomIds.includes('kitchen'))
+      .map((door) => door.tiles[0].y),
+    [8, 8, 8, 8],
+  );
   assert.equal(ship.doors.length, 6);
   const rendered = composeHull(ship);
-  const pieces = [...rendered.pieces.map((piece) => piece.tile), ...rendered.corners.flatMap((corner) => corner.covered)];
+  const pieces = [
+    ...rendered.pieces.map((piece) => piece.tile),
+    ...rendered.corners.flatMap((corner) => corner.covered),
+  ];
   assert.equal(new Set(pieces.map(tileKey)).size, pieces.length);
   assert.deepEqual(new Set(pieces.map(tileKey)), new Set(ship.walls.map(tileKey)));
   for (const point of [...ship.floorTiles, ...ship.walls]) {
@@ -79,9 +91,14 @@ test('Main deck shares both edges; cabin and galley match the cargo walls and ce
 
 test('Every usable floor cell and station remains reachable in the aligned layout', () => {
   const ship = createHome();
-  const targets = [...ship.floorTiles, ...ship.doors.flatMap((door) => door.tiles)].filter((point) => isWalkable(ship, point));
+  const targets = [...ship.floorTiles, ...ship.doors.flatMap((door) => door.tiles)].filter(
+    (point) => isWalkable(ship, point),
+  );
   for (const target of targets) {
-    assert.ok(shortestRoute(ship, ship.astronaut.position, new Set([tileKey(target)])), tileKey(target));
+    assert.ok(
+      shortestRoute(ship, ship.astronaut.position, new Set([tileKey(target)])),
+      tileKey(target),
+    );
   }
   for (const start of stations) {
     for (const end of stations) {

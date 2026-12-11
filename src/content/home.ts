@@ -2,9 +2,9 @@ import {
   buildShip,
   type Fixture,
   type FloorTile,
+  isWalkable,
   type Room,
   type Ship,
-  isWalkable,
   tileKey,
 } from '../sim/ship.ts';
 import {
@@ -15,8 +15,8 @@ import {
 } from './restoredEquipment.ts';
 import {
   instantiateRooms,
-  roomTemplates,
   type RoomPlacement,
+  roomTemplates,
   type Station,
 } from './roomTemplates.ts';
 
@@ -113,10 +113,19 @@ export function createHome() {
   };
 }
 
-
 export const modularRoomIds = [
-  'storage', 'smelter', 'makerLab', 'researchLab', 'cabin', 'workshop',
-  'robotBay', 'collection', 'airlock', 'probeBay', 'greenhouse', 'kitchen',
+  'storage',
+  'smelter',
+  'makerLab',
+  'researchLab',
+  'cabin',
+  'workshop',
+  'robotBay',
+  'collection',
+  'airlock',
+  'probeBay',
+  'greenhouse',
+  'kitchen',
 ] as const;
 export const starterRooms = ['cabin', 'kitchen', 'workshop'] as const;
 const roomColumns = [6, 14, 25, 33, 44, 52] as const;
@@ -140,7 +149,11 @@ const modularPlacements = modularRoomIds.flatMap((id, index) => {
 });
 const modularEquipment = instantiateRooms([...endPlacements, ...modularPlacements]);
 const modularSlots: Room[] = modularRoomIds.map((id, index) => ({
-  id, x: roomColumn(index), y: index < 6 ? 4 : 15, width: 7, height: 7,
+  id,
+  x: roomColumn(index),
+  y: index < 6 ? 4 : 15,
+  width: 7,
+  height: 7,
 }));
 const installedEquipment = restoredEquipment.map((definition) => {
   const room = modularSlots.find((entry) => entry.id === definition.roomId);
@@ -168,7 +181,9 @@ const crossPassages: Room[] = crossColumns.flatMap((x, index) => [
 ]);
 export const modularRooms = [
   ...modularEquipment.rooms.filter((room) => room.id === 'engine' || room.id === 'cockpit'),
-  spine, ...modularSlots, ...crossPassages,
+  spine,
+  ...modularSlots,
+  ...crossPassages,
 ];
 // Smaller second seat, distinct from the adult's pilot interaction target.
 const childSeat: Fixture = { id: 'childPilotSeat', x: 67, y: 13, width: 1, height: 1 };
@@ -177,22 +192,50 @@ export const modularStations: readonly Station[] = [
     const station = modularEquipment.stations.find((entry) => entry.id === id);
     if (!station) throw new Error('Missing modular station ' + id);
     return id === 'garden'
-      ? { ...station, name: 'Tomato garden', action: 'Harvest tomato', result: 'Harvesting a tomato' }
+      ? {
+        ...station,
+        name: 'Tomato garden',
+        action: 'Harvest tomato',
+        result: 'Harvesting a tomato',
+      }
       : station;
   }),
   ...installedEquipment.map((entry) => entry.station),
-  { id: 'childPilotSeat', name: 'Ellie’s observation seat', action: 'Check observation seat', result: 'Looking into space', tiles: [{ x: 66, y: 13 }], facing: 'east' },
+  {
+    id: 'childPilotSeat',
+    name: 'Ellie’s observation seat',
+    action: 'Check observation seat',
+    result: 'Looking into space',
+    tiles: [{ x: 66, y: 13 }],
+    facing: 'east',
+  },
 ];
 
-export type ExpansionPort = { id: string; roomId: string; tile: FloorTile; approach: FloorTile; facing: 'north' | 'south' };
+export type ExpansionPort = {
+  id: string;
+  roomId: string;
+  tile: FloorTile;
+  approach: FloorTile;
+  facing: 'north' | 'south';
+};
 export function expansionPorts(ship: Ship): readonly ExpansionPort[] {
   if (ship.layoutId !== 'home-v4') return [];
-  return ship.rooms.filter((room) => room.id.startsWith('cross-')).flatMap((room) => {
-    const north = room.id.startsWith('cross-n');
-    const tile = { x: room.x, y: north ? room.y - 1 : room.y + room.height };
-    if (!ship.walls.some((wall) => tileKey(wall) === tileKey(tile))) return [];
-    return [{ id: 'port-' + room.id, roomId: room.id, tile, approach: { x: room.x, y: tile.y + (north ? 1 : -1) }, facing: north ? 'north' : 'south' }];
-  });
+  return ship.rooms
+    .filter((room) => room.id.startsWith('cross-'))
+    .flatMap((room) => {
+      const north = room.id.startsWith('cross-n');
+      const tile = { x: room.x, y: north ? room.y - 1 : room.y + room.height };
+      if (!ship.walls.some((wall) => tileKey(wall) === tileKey(tile))) return [];
+      return [
+        {
+          id: 'port-' + room.id,
+          roomId: room.id,
+          tile,
+          approach: { x: room.x, y: tile.y + (north ? 1 : -1) },
+          facing: north ? 'north' : 'south',
+        },
+      ];
+    });
 }
 
 export function createModularHome(locked = true): ReturnType<typeof createHome> {
@@ -205,10 +248,14 @@ export function createModularHome(locked = true): ReturnType<typeof createHome> 
   const daughter = modularStations.find((entry) => entry.id === 'ellie')?.tiles[0];
   if (!start || !daughter) throw new Error('Missing starting positions');
   for (const station of modularStations) {
-    if (!station.tiles.some((point) => isWalkable(ship, point))) throw new Error('Blocked modular interaction point: ' + station.id);
+    if (!station.tiles.some((point) => isWalkable(ship, point)))
+      throw new Error('Blocked modular interaction point: ' + station.id);
   }
-  const lockedRooms = new Set<string>(locked ? modularRoomIds.filter((id) => !(starterRooms as readonly string[]).includes(id)) : []);
-  for (const door of ship.doors) if (door.roomIds.some((id) => lockedRooms.has(id))) door.open = false;
+  const lockedRooms = new Set<string>(
+    locked ? modularRoomIds.filter((id) => !(starterRooms as readonly string[]).includes(id)) : [],
+  );
+  for (const door of ship.doors)
+    if (door.roomIds.some((id) => lockedRooms.has(id))) door.open = false;
   return {
     ...createWorld({ ...ship, lockedRooms }, start),
     daughter: { id: 'ellie', name: 'Ellie', speed: 1.5, position: { ...daughter } },
@@ -216,7 +263,8 @@ export function createModularHome(locked = true): ReturnType<typeof createHome> 
 }
 
 export function createSelectedHome(): ReturnType<typeof createHome> {
-  const legacy = (typeof location !== 'undefined' && location.hash === '#legacy') ||
+  const legacy =
+    (typeof location !== 'undefined' && location.hash === '#legacy') ||
     (typeof document !== 'undefined' && document.documentElement.dataset.layout === 'legacy');
   return legacy ? createHome() : createModularHome();
 }

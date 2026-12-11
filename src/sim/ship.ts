@@ -199,9 +199,17 @@ export function buildShip(
       const addedModule = pair.some((id) => id.startsWith('module-'));
       // Existing rooms only connect to the spine. Expansion connects at a cross-passage end.
       if (modular && !spine && !addedModule) continue;
-      const door = sharedDoor(neighbor, room, modular && spine && (cross || pair.includes('engine') || pair.includes('cockpit')) ? 2 : doorWidth, doorOffsets);
+      const door = sharedDoor(
+        neighbor,
+        room,
+        modular && spine && (cross || pair.includes('engine') || pair.includes('cockpit'))
+          ? 2
+          : doorWidth,
+        doorOffsets,
+      );
       if (door) {
-        const passage = modular && spine && (cross || pair.includes('engine') || pair.includes('cockpit'));
+        const passage =
+          modular && spine && (cross || pair.includes('engine') || pair.includes('cockpit'));
         doors.push(passage ? { ...door, passage: true } : door);
       }
     }
@@ -216,7 +224,12 @@ export function buildShip(
 
   checkFixtures(rooms, equipment);
   const fixtures = equipment.map((item) => ({ ...item }));
-  return { rooms, fixtures, floorTiles: rooms.flatMap(tilesIn), walls: [...walls.values()], doors,
+  return {
+    rooms,
+    fixtures,
+    floorTiles: rooms.flatMap(tilesIn),
+    walls: [...walls.values()],
+    doors,
     ...(layout.some((room) => room.id === 'main-corridor') ? { layoutId: 'home-v4' as const } : {}),
   };
 }
@@ -254,7 +267,8 @@ export function isWalkable(ship: Ship, point: FloorTile): boolean {
   const index = shipIndex(ship);
   const key = tileKey(point);
   if (ship.lockedRooms?.size) {
-    if (ship.rooms.some((room) => ship.lockedRooms?.has(room.id) && contains(room, point))) return false;
+    if (ship.rooms.some((room) => ship.lockedRooms?.has(room.id) && contains(room, point)))
+      return false;
     const door = index.doors.get(key);
     if (door?.roomIds.some((id) => ship.lockedRooms?.has(id))) return false;
   }

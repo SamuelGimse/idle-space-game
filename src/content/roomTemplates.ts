@@ -25,9 +25,7 @@ export const roomTemplates = {
   engine: {
     width: 5,
     height: 5,
-    fixtures: [
-      { id: 'reactor', x: 1, y: 1, width: 3, height: 3 },
-    ],
+    fixtures: [{ id: 'reactor', x: 1, y: 1, width: 3, height: 3 }],
     stations: [
       {
         id: 'reactor',
@@ -43,9 +41,7 @@ export const roomTemplates = {
   smelter: {
     width: 5,
     height: 5,
-    fixtures: [
-      { id: 'furnace', x: 1, y: 1, width: 3, height: 3 },
-    ],
+    fixtures: [{ id: 'furnace', x: 1, y: 1, width: 3, height: 3 }],
     stations: [
       {
         id: 'furnace',
@@ -61,9 +57,7 @@ export const roomTemplates = {
   storage: {
     width: 7,
     height: 5,
-    fixtures: [
-      { id: 'coffin', x: 1, y: 1, width: 5, height: 3 },
-    ],
+    fixtures: [{ id: 'coffin', x: 1, y: 1, width: 5, height: 3 }],
     stations: [
       {
         id: 'coffin',

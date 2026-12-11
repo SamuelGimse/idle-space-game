@@ -255,7 +255,6 @@ export function drawStern(
   }
 }
 
-
 export function drawSingleSolar(c: Surface, x: number, y: number, enabled: boolean): void {
   if (!solarWing) {
     const canvas = layer(164, 64);

@@ -42,7 +42,10 @@ function until(session, condition, seconds = 180) {
 test('42c: exactly twelve slots, six direct hatches and one entrance per room', () => {
   const ship = createModularHome();
   assert.equal(modularRoomIds.length, 12);
-  assert.deepEqual(modularRoomIds.filter((id) => !ship.lockedRooms.has(id)), [...modularRoomIds].filter((id) => starterRooms.includes(id)));
+  assert.deepEqual(
+    modularRoomIds.filter((id) => !ship.lockedRooms.has(id)),
+    [...modularRoomIds].filter((id) => starterRooms.includes(id)),
+  );
   assert.equal(ship.lockedRooms.size, 9);
   const spine = ship.rooms.find((room) => room.id === 'main-corridor');
   assert.equal(spine.height, 2);
@@ -72,7 +75,10 @@ test('42c: exactly twelve slots, six direct hatches and one entrance per room', 
 test('42c: all equipment approaches remain reachable in unlocked geometry', () => {
   const ship = createModularHome(false);
   for (const station of stationsFor(ship)) {
-    assert.ok(shortestRoute(ship, ship.astronaut.position, new Set(station.tiles.map(tileKey))), station.id);
+    assert.ok(
+      shortestRoute(ship, ship.astronaut.position, new Set(station.tiles.map(tileKey))),
+      station.id,
+    );
   }
 });
 
@@ -91,10 +97,26 @@ test('42c: modules attach at each of six hatches, not ordinary room walls', () =
     replaceGeometry(ship, plan.ship);
     assert.equal(expansionPorts(ship).length, 5);
     assert.equal(ship.lockedRooms.size, 9);
-    assert.ok(shortestRoute(ship, ship.astronaut.position, new Set([tileKey({ x: plan.room.x, y: plan.room.y })])));
+    assert.ok(
+      shortestRoute(
+        ship,
+        ship.astronaut.position,
+        new Set([tileKey({ x: plan.room.x, y: plan.room.y })]),
+      ),
+    );
   }
   const ship = createModularHome();
-  assert.equal(planConstruction(ship, { id: 'bad', kind: 'workshop', x: 6, y: 0, rotation: 0, mirrored: false }), null);
+  assert.equal(
+    planConstruction(ship, {
+      id: 'bad',
+      kind: 'workshop',
+      x: 6,
+      y: 0,
+      rotation: 0,
+      mirrored: false,
+    }),
+    null,
+  );
 });
 
 test('42d: cargo cleanup and reserved scrap restoration survive interruption and reload', () => {

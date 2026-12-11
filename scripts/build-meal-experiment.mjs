@@ -45,10 +45,7 @@ if (typeof saveUrl !== 'string' || !saveUrl.startsWith(prefix)) {
 
 const saveModule = Buffer.from(saveUrl.slice(prefix.length), 'base64').toString('utf8');
 const replacements = [
-  [
-    'const databaseName = \'idle-space-game\';',
-    'const databaseName = \'idle-space-game-42e-meals\';',
-  ],
+  ['const databaseName = \'idle-space-game\';', 'const databaseName = \'idle-space-game-42e-meals\';'],
   [
     'const journalKey = \'idle-space-game:home-checkpoint-v1\';',
     'const journalKey = \'idle-space-game:42e-meals:home-checkpoint-v1\';',
@@ -65,8 +62,10 @@ const isolatedSave = replacements.reduce(
 
 mapping.imports[saveKey] = prefix + Buffer.from(isolatedSave, 'utf8').toString('base64');
 
-const isolated = patched.replace(importMapPattern, () =>
-  match[1] + JSON.stringify(mapping) + match[3]);
+const isolated = patched.replace(
+  importMapPattern,
+  () => match[1] + JSON.stringify(mapping) + match[3],
+);
 const output = replaceOnce(
   isolated,
   '<title>Idle Space · Operations</title>',

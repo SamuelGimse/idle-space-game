@@ -17,10 +17,16 @@ export class BlueprintEditor {
     this.session = session;
   }
 
-  get active(): boolean { return this.orderId !== null && this.placement !== null; }
-  get id(): string | null { return this.orderId; }
+  get active(): boolean {
+    return this.orderId !== null && this.placement !== null;
+  }
+  get id(): string | null {
+    return this.orderId;
+  }
   get preview() {
-    return this.orderId && this.placement ? this.session.blueprintPreview(this.orderId, this.placement) : null;
+    return this.orderId && this.placement
+      ? this.session.blueprintPreview(this.orderId, this.placement)
+      : null;
   }
   get description(): string {
     const placement = this.placement;
@@ -62,7 +68,12 @@ export class BlueprintEditor {
   }
 
   confirm(): boolean {
-    if (!this.orderId || !this.placement || !this.session.placeBlueprint(this.orderId, this.placement)) return false;
+    if (
+      !this.orderId ||
+      !this.placement ||
+      !this.session.placeBlueprint(this.orderId, this.placement)
+    )
+      return false;
     this.cancel();
     return true;
   }

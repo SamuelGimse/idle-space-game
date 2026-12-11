@@ -35,8 +35,7 @@ export const restorationRecipes = {
     quantity: 2,
     seconds: 20,
     prerequisites: ['storage'],
-    service:
-      'Prototype extraction enabled; cannon and physical magnetic collection are planned.',
+    service: 'Prototype extraction enabled; cannon and physical magnetic collection are planned.',
   },
   makerLab: {
     name: 'Workshop',

@@ -32,12 +32,15 @@ export class EllieRoutine {
   private goalId: ChildActivity = 'garden';
 
   constructor(world: GameState, actor?: Actor) {
-    this.travel = new Journey(world, actor ?? {
-      id: 'ellie',
-      name: 'Ellie',
-      speed: 1.5,
-      position: { x: 14, y: 14 },
-    });
+    this.travel = new Journey(
+      world,
+      actor ?? {
+        id: 'ellie',
+        name: 'Ellie',
+        speed: 1.5,
+        position: { x: 14, y: 14 },
+      },
+    );
     this.travel.go(this.destination('garden'));
   }
 
@@ -65,19 +68,31 @@ export class EllieRoutine {
 
   get activity(): string {
     if (this.travel.state === 'blocked') return 'Waiting for a clear path';
-    if (!this.arrived) return 'Walking · ' + (stationFor(this.goalId === 'wash' ? 'sink' : this.goalId, this.travel.ship)?.name ?? 'Aboard');
+    if (!this.arrived)
+      return (
+        'Walking · ' +
+        (stationFor(this.goalId === 'wash' ? 'sink' : this.goalId, this.travel.ship)?.name ??
+          'Aboard')
+      );
     switch (this.goalId) {
-      case 'bunk': return 'In bed';
-      case 'desk': return 'Watching the computer';
-      case 'ellie': return 'Playing';
-      case 'wash': return 'Getting ready for bed';
-      case 'garden': return 'Tending her plants';
-      case 'television': return 'Watching television';
+      case 'bunk':
+        return 'In bed';
+      case 'desk':
+        return 'Watching the computer';
+      case 'ellie':
+        return 'Playing';
+      case 'wash':
+        return 'Getting ready for bed';
+      case 'garden':
+        return 'Tending her plants';
+      case 'television':
+        return 'Watching television';
     }
   }
 
   private destination(id: ChildActivity): Destination {
-    const room = id === 'bunk' || id === 'television' ? 'cabin' : id === 'desk' ? 'workshop' : 'kitchen';
+    const room =
+      id === 'bunk' || id === 'television' ? 'cabin' : id === 'desk' ? 'workshop' : 'kitchen';
     const goal = goals[id];
     return { ...goal, tiles: goal.tiles.map((point) => homePoint(this.travel.ship, room, point)) };
   }
