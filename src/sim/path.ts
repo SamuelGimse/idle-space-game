@@ -4,6 +4,7 @@ import {
   isWalkable,
   type Rectangle,
   type Ship,
+  shipIndex,
   tileKey,
 } from './ship.ts';
 
@@ -24,7 +25,7 @@ type Visit = {
 };
 
 type RouteCache = {
-  geometry: readonly FloorTile[];
+  index: ReturnType<typeof shipIndex>;
   topology: string;
   routes: Map<string, FloorTile[] | null>;
 };
@@ -36,10 +37,11 @@ function routeCache(ship: Ship): Map<string, FloorTile[] | null> {
     ship.doors.map((door) => Number(door.open)).join('') +
     ':' +
     [...(ship.lockedRooms ?? [])].sort().join(',');
+  const index = shipIndex(ship);
   const cached = routeCaches.get(ship);
-  if (cached?.geometry === ship.floorTiles && cached.topology === topology) return cached.routes;
+  if (cached?.index === index && cached.topology === topology) return cached.routes;
   const routes = new Map<string, FloorTile[] | null>();
-  routeCaches.set(ship, { geometry: ship.floorTiles, topology, routes });
+  routeCaches.set(ship, { index, topology, routes });
   return routes;
 }
 

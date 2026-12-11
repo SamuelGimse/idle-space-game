@@ -11,6 +11,7 @@ import {
   isWalkable,
   type Room,
   type Ship,
+  shipIndex,
   tileKey,
 } from './ship.ts';
 import {
@@ -149,7 +150,7 @@ function computePlan(world: Ship, blueprint: PlacedBlueprint): ConstructionPlan 
       });
       const ship: Ship = {
         ...geometry,
-        ...(world.lockedRooms ? { lockedRooms: world.lockedRooms } : {}),
+        ...(world.lockedRooms ? { lockedRooms: new Set(world.lockedRooms) } : {}),
       };
       const door = ship.doors.find((entry) => entry.id === connection.id);
       if (
@@ -180,23 +181,58 @@ function computePlan(world: Ship, blueprint: PlacedBlueprint): ConstructionPlan 
   return null;
 }
 
-const planCache = new WeakMap<
-  Ship,
-  { rooms: readonly Room[]; plans: Map<string, ConstructionPlan | null> }
->();
+type PlanCache = {
+  rooms: Ship['rooms'];
+  walls: Ship['walls'];
+  index: ReturnType<typeof shipIndex>;
+  locks: string;
+  plans: Map<string, ConstructionPlan | null>;
+};
+
+const planCache = new WeakMap<Ship, PlanCache>();
+
+// Cached plans describe structure only. Present a fresh door/lock snapshot on
+// every call so editing a preview cannot modify a live ship or the cache.
+function previewPlan(world: Ship, plan: ConstructionPlan): ConstructionPlan {
+  const previous = new Map(world.doors.map((door) => [door.id, door.open]));
+  const doors = plan.ship.doors.map((door) => ({
+    ...door,
+    open: previous.get(door.id) ?? door.open,
+  }));
+  const door = doors.find((entry) => entry.id === plan.door.id);
+  if (!door) throw new Error('Missing planned door');
+  return {
+    ...plan,
+    ship: {
+      ...plan.ship,
+      doors,
+      ...(world.lockedRooms ? { lockedRooms: new Set(world.lockedRooms) } : {}),
+    },
+    door,
+  };
+}
 
 export function planConstruction(world: Ship, blueprint: PlacedBlueprint): ConstructionPlan | null {
+  const index = shipIndex(world);
+  const locks = JSON.stringify([...(world.lockedRooms ?? [])].sort());
   let cache = planCache.get(world);
-  if (!cache || cache.rooms !== world.rooms) {
-    cache = { rooms: world.rooms, plans: new Map() };
+  if (
+    !cache ||
+    cache.rooms !== world.rooms ||
+    cache.walls !== world.walls ||
+    cache.index !== index ||
+    cache.locks !== locks
+  ) {
+    cache = { rooms: world.rooms, walls: world.walls, index, locks, plans: new Map() };
     planCache.set(world, cache);
   }
   const key = JSON.stringify(blueprint);
-  if (cache.plans.has(key)) return cache.plans.get(key) ?? null;
-  const plan = computePlan(world, blueprint);
-  if (cache.plans.size >= 32) cache.plans.clear();
-  cache.plans.set(key, plan);
-  return plan;
+  if (!cache.plans.has(key)) {
+    if (cache.plans.size >= 32) cache.plans.clear();
+    cache.plans.set(key, computePlan(world, blueprint));
+  }
+  const plan = cache.plans.get(key);
+  return plan ? previewPlan(world, plan) : null;
 }
 
 export function suggestedPlacement(
