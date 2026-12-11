@@ -1,0 +1,181 @@
+{
+  "schemaVersion": 1,
+  "baseline": "034f2fff3cfa46a4f1480f438adb886f906468a2",
+  "scope": "Current audit and proposed acceptance; not executed runtime tests.",
+  "cases": {
+    "manualWaiting": {
+      "tab": "work",
+      "setup": "Queue two reachable manual orders; move second above first and set high priority.",
+      "current": "moveOrder/setPriority exist; waiting rows only.",
+      "acceptance": "Pause first, verify same ID/priority/progress/capacity; second runs. Resume once; equal-priority stable order."
+    },
+    "manualActive": {
+      "tab": "work",
+      "setup": "Start a manual inspection; wait until progressSeconds is positive.",
+      "current": "Active row has cancel, no explicit pause; current automatic suspension preserves work.",
+      "acceptance": "Pause at valid movement boundary; progress does not advance; same ID resumes and completes exactly once."
+    },
+    "manualFamilyBreak": {
+      "tab": "work",
+      "setup": "Pause work, transition through 12:30 play, 18:00 bedtime and sleep.",
+      "current": "Schedule suspendJob is automatic, not user pause.",
+      "acceptance": "Explicit pause survives schedule transitions and save/load; family activities continue."
+    },
+    "manualBlocked": {
+      "tab": "work",
+      "setup": "Close a relevant door; queue work requiring its destination.",
+      "current": "orderStatus Path blocked; scheduler skips it.",
+      "acceptance": "Pause and cancel remain available; resume preserves blocker; no progress while blocked."
+    },
+    "manualGarden": {
+      "tab": "work",
+      "setup": "Enqueue garden with no fridge capacity; then free capacity.",
+      "current": "orderStatus reports waiting for food storage or cargo delivery.",
+      "acceptance": "No fabricated progress or harvest; paused work resumes only when physically eligible."
+    },
+    "manualCapacity": {
+      "tab": "work",
+      "setup": "Fill all manual slots across work/production/build/restoration, pause one.",
+      "current": "Capacity counts pending and active manual; no user pause yet.",
+      "acceptance": "Paused row consumes its slot; cancelled eligible row frees exactly one; no duplicate IDs."
+    },
+    "restoreWaiting": {
+      "tab": "work",
+      "setup": "Restore Cargo Hold, recover scrap, request smelter before pickup.",
+      "current": "Can cancel; reserved scrap belongs to restoration.",
+      "acceptance": "Pause preserves reservation; cancel releases only its material; no second scrap grant."
+    },
+    "restoreZeroCost": {
+      "tab": "work",
+      "setup": "Start Cargo Hold restoration and interrupt at positive work progress.",
+      "current": "Cancellation permitted for zero-material recipe.",
+      "acceptance": "Pause retains elapsed work and does not complete/reward; resume completes exactly once."
+    },
+    "restoreCarrying": {
+      "tab": "work",
+      "setup": "Request material restoration; pick up material before reaching room.",
+      "current": "collected plus progress 0 means cargo; cancel denied.",
+      "acceptance": "Pause/assign/cancel denied while carrying or defer safely; same Callum and no inventory jump."
+    },
+    "restoreInProgress": {
+      "tab": "work",
+      "setup": "Reach room with paid material, complete only part of work.",
+      "current": "Collected material cannot cancel; actual progress stored.",
+      "acceptance": "Safe pause if supported; no refund, duplicate cost or unlock until completion."
+    },
+    "pipCommission": {
+      "tab": "work",
+      "setup": "Robot Bay restored but Pip not commissioned; queue pip order.",
+      "current": "Pip has separate restoration order; not available until done.",
+      "acceptance": "Only Callum can commission; no Pip assignment early; save/load retains installation state."
+    },
+    "productionWaiting": {
+      "tab": "production",
+      "setup": "Submit iron order with no ore.",
+      "current": "waiting-materials; canCancel true.",
+      "acceptance": "Pause retains order ID; ore arrival does not dispatch until resumed; cancel has no material refund."
+    },
+    "productionReserved": {
+      "tab": "production",
+      "setup": "Submit order with ore available, before pickup.",
+      "current": "reserved; canCancel true; per-order transport assignment.",
+      "acceptance": "Pause keeps one ore reservation, no withdrawal; cancel releases exactly one."
+    },
+    "productionCarryingOre": {
+      "tab": "production",
+      "setup": "Collect ore; request assignment change, cancellation and pause.",
+      "current": "carrying-ore; assignment/cancel rejected.",
+      "acceptance": "All unsafe changes denied; same carrier delivers exactly one ore; no false reason."
+    },
+    "productionSmelting": {
+      "tab": "production",
+      "setup": "Reach furnace, smelt partially, turn power off and save.",
+      "current": "smelting; no cancel; power pauses tick; Furnace is worker.",
+      "acceptance": "Explicit pause distinct from power; input and progress retained, worker not selectable; resume only powered."
+    },
+    "productionReadyOutput": {
+      "tab": "production",
+      "setup": "Finish smelting but do not collect bar.",
+      "current": "ready-output; cancellation denied, future transport assignable.",
+      "acceptance": "Output stays in furnace until pickup; paused order cannot disappear or deposit directly."
+    },
+    "productionCarryingBar": {
+      "tab": "production",
+      "setup": "Pick up output bar; request different worker, pause and cancel.",
+      "current": "carrying-bar; assignment/cancel rejected.",
+      "acceptance": "Same actor delivers once; no duplicate bar or freed cargo slot mid-route."
+    },
+    "productionAuto": {
+      "tab": "production",
+      "setup": "Queue automatic smelt then turn automatic priority off.",
+      "current": "Cancellable automatic orders are cancelled; in-flight stays.",
+      "acceptance": "Off labelled as cancellation policy, not pause; no manual slots consumed by auto orders."
+    },
+    "productionPipMissing": {
+      "tab": "production",
+      "setup": "Modular fresh ship or uncommissioned Pip; select Pip for pending production in valid test setup.",
+      "current": "assignTransport rejects Pip; UI currently gives cargo-first message.",
+      "acceptance": "Pip option disabled with unavailable-worker reason; existing policy not altered."
+    },
+    "productionAutoFallback": {
+      "tab": "production",
+      "setup": "Before pickup, block Pip route while Callum can reach; compare Auto and explicit Pip.",
+      "current": "chooseTransportWorker Auto may fallback, explicit mode waits.",
+      "acceptance": "Requested/effective distinct; no fallback after pickup; save/load consistent."
+    },
+    "buildUnplaced": {
+      "tab": "construction",
+      "setup": "Queue workshop module before placement.",
+      "current": "Reserved/waiting bar; cancel, reorder allowed; manageOnly hides place.",
+      "acceptance": "Pause retains order/reservation; no ghost site; creation/placement only Construction PC."
+    },
+    "buildPlaced": {
+      "tab": "construction",
+      "setup": "Place valid blueprint before pickup, reorder competing eligible orders.",
+      "current": "BuildQueue.allocate recalculates FIFO reservations.",
+      "acceptance": "Preserve placed geometry, IDs and deterministic reservations; invalid target rejected."
+    },
+    "buildCarrying": {
+      "tab": "construction",
+      "setup": "Pick up bar toward blueprint, attempt drag/cancel/place.",
+      "current": "Stage carrying locks cancel/place, move UI remains available.",
+      "acceptance": "No site move, no reassignment or refund while loaded; same actor completes delivery."
+    },
+    "buildBuilding": {
+      "tab": "construction",
+      "setup": "Deliver bar and start work; save mid-build.",
+      "current": "Stage building locks cancel/place; progress preserved.",
+      "acceptance": "Pause only at supported safe stage; preserve paid bar and progress; geometry installed once."
+    },
+    "upgradePrototype": {
+      "tab": "upgrade",
+      "setup": "Upgrade Work PC below max and at max.",
+      "current": "Immediate +2 capacity prototype, no cost/queue; max disabled.",
+      "acceptance": "No artificial order, assignment or pause; label prototype and no invented material cost."
+    },
+    "staleCommand": {
+      "tab": "all",
+      "setup": "Render row then complete or cancel it before user action.",
+      "current": "Existing commands differ in return semantics.",
+      "acceptance": "Command resolves stable ID; stale action reports reason, no other row modified."
+    },
+    "saveRoundtrip": {
+      "tab": "all",
+      "setup": "Capture paused/reserved, carrying, machine, restoration and construction states separately.",
+      "current": "Current snapshots preserve stage but have no explicit user pause field.",
+      "acceptance": "Roundtrip preserves user pause, reservations, progress, custody, IDs; malformed fields rejected atomically."
+    },
+    "adapterParity": {
+      "tab": "all",
+      "setup": "Open Work PC in actual Vue and offline generated build; exercise same supported actions.",
+      "current": "Historical offline tests exist; current parity unverified.",
+      "acceptance": "Same stage/reason/actions and results; panel remains open, list scroll/focus stable, no fabricated gauges."
+    },
+    "ellieNeverIndustrial": {
+      "tab": "all",
+      "setup": "Inspect assignments for every work type during family and independent Ellie activities.",
+      "current": "Manual work Callum, production Pip/Callum; Ellie routine separate.",
+      "acceptance": "Ellie never industrial, no change to meals/sleep/child AI, no unsupported workers."
+    }
+  }
+}
