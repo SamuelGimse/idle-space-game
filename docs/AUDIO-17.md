@@ -1,0 +1,5 @@
+# Audio policy correction — issue #17
+
+The manager uses the existing manifest v0.2 values: furnace five tiles / 15 s ignition, Pip three tiles, doors four tiles / 4 s, coffee three tiles / 20 s and Callum footsteps two tiles / 0.35 s. Door open/close share one cooldown per stable door ID to suppress rapid door chatter; new/reordered doors are baselined rather than treated as transitions. Coffee is localized to its fixture; footstep variants share a single timer. Cooldowns persist across visibility, zoom, mute and save-load resets but do not create deferred cues. Existing gain, voice limits and fade behavior remain unchanged.
+
+No OGG, gameplay, shared session or published HTML change. The offline audio glob parser accepts multiline formatting of the same 13 asset IDs. Added manager-level Vitest scenarios; real playback, Node 24, full formatter, lint and build remain to be verified by #16/#2. The older requested rule files were not in main; inspected current ESLint/Prettier/TypeScript and entry rules.

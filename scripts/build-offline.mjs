@@ -34,7 +34,7 @@ function moduleUrl(code) {
 for (const path of paths.filter((entry) => entry.endsWith('.ts') || entry.endsWith('.json'))) {
   let source = readFileSync(new URL(path, root), 'utf8');
   if (path === 'platform/shipAudio.ts') {
-    const pattern = source.match(/import\.meta\.glob<string>\('\.\.\/assets\/audio\/\{([^}]+)\}\.ogg'/);
+    const pattern = source.match(/import\.meta\.glob<string>\(\s*'\.\.\/assets\/audio\/\{([^}]+)\}\.ogg'/);
     if (!pattern?.[1]) throw new Error('Audio glob must list the active sound IDs');
     const activePaths = new Set(pattern[1].split(',').map((id) => 'assets/audio/' + id + '.ogg'));
     const audio = Object.fromEntries(paths.filter((entry) => activePaths.has(entry)).map((entry) => [
@@ -42,7 +42,7 @@ for (const path of paths.filter((entry) => entry.endsWith('.ts') || entry.endsWi
       'data:audio/ogg;base64,' + readFileSync(new URL(entry, root)).toString('base64'),
     ]));
     if (Object.keys(audio).length !== activePaths.size) throw new Error('Missing active sound asset');
-    source = source.replace(/import\.meta\.glob<string>\([\s\S]*?\n\}\);/, JSON.stringify(audio) + ';');
+    source = source.replace(/import\.meta\.glob<string>\([\s\S]*?\n\s*\}\s*,?\s*\);/, JSON.stringify(audio) + ';');
     if (source.includes('import.meta.glob')) throw new Error('Audio loader was not bundled');
   }
   if (path === 'render/crew.ts') {
