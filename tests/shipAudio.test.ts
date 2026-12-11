@@ -115,6 +115,7 @@ describe('ship audio manifest policy', () => {
 
   afterEach(() => {
     audio.dispose();
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
@@ -331,5 +332,54 @@ describe('ship audio manifest policy', () => {
     expect(voices()).toHaveLength(1);
     audio.update({ ...initial, callum: { x: 1.8, y: 1 } }, 0.5);
     expect(voices()).toHaveLength(2);
+  });
+
+  test('failed loop playback retries no faster than the bounded interval', async () => {
+    vi.spyOn(FakeAudio.prototype, 'play').mockRejectedValueOnce(new Error('Playback denied'));
+    start();
+    await Promise.resolve();
+    for (let frame = 1; frame < 20; frame++) audio.update(initial, frame / 10);
+    expect(sounds('amb_cabin_24s')).toHaveLength(1);
+    audio.update(initial, 2);
+    expect(sounds('amb_cabin_24s')).toHaveLength(2);
+    expect(playing()).toHaveLength(1);
+  });
+
+  test('native media error releases the loop and allows a delayed retry', () => {
+    start();
+    const first = sounds('amb_cabin_24s')[0];
+    if (!first) throw new Error('Missing ambient loop');
+    first.dispatchEvent(new Event('error'));
+    expect(first.paused).toBe(true);
+    audio.update(initial, 1);
+    expect(sounds('amb_cabin_24s')).toHaveLength(1);
+    audio.update(initial, 2);
+    expect(sounds('amb_cabin_24s')).toHaveLength(2);
+    expect(playing()).toHaveLength(1);
+  });
+
+  test('rejected playback from a reset loop does not remove its replacement', async () => {
+    let rejectPlayback: ((reason: Error) => void) | undefined;
+    const pending = new Promise<void>((_resolve, reject) => {
+      rejectPlayback = reject;
+    });
+    vi.spyOn(FakeAudio.prototype, 'play').mockReturnValueOnce(pending);
+    start();
+    audio.reset();
+    audio.update(initial, 1);
+    rejectPlayback?.(new Error('Old playback rejected'));
+    await Promise.resolve();
+    audio.update(initial, 1.1);
+    expect(sounds('amb_cabin_24s')).toHaveLength(2);
+    expect(playing()).toHaveLength(1);
+  });
+
+  test('disposed manager cannot restart audio', () => {
+    start();
+    audio.dispose();
+    expect(audio.toggle()).toBe(false);
+    audio.update(initial, 10);
+    expect(playing()).toHaveLength(0);
+    expect(sounds('amb_cabin_24s')).toHaveLength(1);
   });
 });
