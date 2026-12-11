@@ -5,8 +5,13 @@
 | 42d | [Play](index.html) | Existing stable offline HTML, unchanged |
 | 42d legacy | [Play legacy](legacy.html) | Archived legacy layout |
 | 42e meals | [Play experiment](42e-meals.html) | Experimental offline HTML; browser acceptance pending |
+| Phase 4 Vue candidate | [Play test build](candidate.html) | Node 24 build and browser persistence smoke passed; separate saves, not stable |
 
 42e applies the existing meal patch to the actual 42d HTML rather than the older 42c TypeScript source. The patch introduces physical portion collection, scheduled meals, food reservation and return, and temporary food bonuses as documented in [the experiment](../experiments/42e-meals/README.md). The experimental IndexedDB database, local storage journal and writer lock have separate names. Export a stable save before testing. Do not import an experimental save back into the stable build.
+
+## Vue candidate
+
+The Pages root is a static launcher when served without Vite. The candidate is a snapshot of the green Phase 4 source commit `e2e977891cfc69e48d2a4c6e2749cf9a6087c800`, built in [workflow run 48874040579](https://github.com/SamuelGimse/idle-space-game/actions/runs/48874040579). The build-only persistence namespace `idle-space-game-candidate` is independent of stable and experimental saves. The generated HTML and [build metadata](candidate-build.json) are pinned to the exact artifact Git blob. Do not import candidate saves into stable. Later merges are not included automatically.
 
 ## Validation for this publication
 

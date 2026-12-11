@@ -1,0 +1,7 @@
+{
+  "status": "preview-not-stable",
+  "sourceCommit": "3c71fa4f435b630d4745492b08d38858f7ddabf4",
+  "artifactGitBlob": "7c56db07f7bfa0491762106bc8b4f6747d71fe52",
+  "persistenceNamespace": "idle-space-game-candidate",
+  "browserSmoke": "passed"
+}

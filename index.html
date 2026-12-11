@@ -17,10 +17,25 @@
     <title>Idle Space Game</title>
   </head>
   <body>
-    <div id="app"></div>
-    <script
-      type="module"
-      src="/src/main.ts"
-    ></script>
+    <div id="app">
+      <main id="pages-launcher">
+        <h1>Idle Space Game</h1>
+        <p>Choose a playable build. Each test build uses its own local save.</p>
+        <p>
+          <a href="./docs/candidate.html">Play current Vue test build</a>
+          <br />
+          <small>Phase 4 candidate, not a stable release.</small>
+        </p>
+        <p><a href="./docs/index.html">Play stable 42d</a></p>
+        <p><a href="./docs/42e-meals.html">Play experimental 42e meals</a></p>
+        <p><a href="./docs/legacy.html">Play legacy layout</a></p>
+      </main>
+    </div>
+    <script type="module">
+      // Vite supplies import.meta.env. Raw GitHub Pages serves the launcher only.
+      if (import.meta.env) {
+        void import('/src/main.ts');
+      }
+    </script>
   </body>
 </html>
