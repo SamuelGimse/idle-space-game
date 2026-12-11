@@ -520,6 +520,6 @@ select {
   background: #100e14;
 }
 .food-slot.filled {
-  background: #201c23 #a64032;
+  background: #a64032;
   image-rendering: pixelated;
 }
