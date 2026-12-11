@@ -123,11 +123,11 @@ describe('corridor geometry proposal', () => {
   test('corner, tee and cross attach when their mouth faces the hatch', () => {
     const { ship, port } = starter();
     for (const kind of kinds) {
-      const placements = rotations.flatMap((rotation) =>
-        [false, true].map((mirrored) =>
-          planHatchCorridor(ship, { ...blueprint(port.id), kind, rotation, mirrored }),
-        ),
-      );
+      const placements = rotations.flatMap((rotation) => {
+        return [false, true].map((mirrored) => {
+          return planHatchCorridor(ship, { ...blueprint(port.id), kind, rotation, mirrored });
+        });
+      });
       expect(placements.some((plan) => plan !== null)).toBe(true);
     }
   });
