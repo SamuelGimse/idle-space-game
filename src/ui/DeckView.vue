@@ -359,7 +359,21 @@ function changeTransportPolicy(event: Event): void {
               :maximum="food.fridgeCapacity"
               :description="`${food.tomatoes}/${food.fridgeCapacity} tomato portions`"
             />
-            <small v-if="food.carrying">A harvested tomato is reserved for delivery.</small>
+            <div
+              class="food-slots"
+              aria-label="Refrigerator slots"
+            >
+              <span
+                v-for="slot in food.slots"
+                :key="slot.index"
+                class="food-slot"
+                :class="{ filled: slot.filled }"
+                :aria-label="slot.filled ? 'Tomato portion' : 'Empty slot'"
+              />
+            </div>
+            <small
+              v-if="food.carrying"
+            >A harvested tomato is reserved for delivery.</small>
           </template>
           <template
             v-else-if="food.active && selection?.id === 'foodCultivator'"

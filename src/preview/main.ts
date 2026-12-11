@@ -842,6 +842,14 @@ async function start(): Promise<void> {
         content.append(
           meter('Refrigerator', food.tomatoes, food.fridgeCapacity, `${food.tomatoes}/${food.fridgeCapacity} tomato portions`),
         );
+        const slots = block('div', '', 'inventory-grid');
+        slots.setAttribute('aria-label', 'Refrigerator slots');
+        for (const slot of food.slots) {
+          const cell = block('div', slot.filled ? '1' : '', 'inventory-slot' + (slot.filled ? '' : ' empty'));
+          cell.setAttribute('aria-label', slot.filled ? 'Tomato portion' : 'Empty slot');
+          slots.append(cell);
+        }
+        content.append(slots);
         if (food.carrying) content.append(block('small', 'A tomato is reserved for delivery.'));
       } else if (food.active && station.id === 'foodCultivator') {
         content.append(

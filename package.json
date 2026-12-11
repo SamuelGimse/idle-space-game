@@ -15,7 +15,7 @@
     "test": "vitest run",
     "build": "vite build",
     "preview": "vite preview",
-    "verify": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run build && npm run smoke:13 && npm run smoke:19 && npm run smoke:23 && npm run smoke:23c && npm run smoke:23d && npm run smoke:23e && npm run smoke:28 && npm run smoke:32 && npm run smoke:32a && npm run smoke:42 && npm run smoke:42b && npm run smoke:42c",
+    "verify": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run build && npm run smoke:13 && npm run smoke:19 && npm run smoke:23 && npm run smoke:23c && npm run smoke:23d && npm run smoke:23e && npm run smoke:28 && npm run smoke:32 && npm run smoke:32a && npm run smoke:42 && npm run smoke:42b && npm run smoke:42c && npm run smoke:42d",
     "smoke:09b": "node --experimental-strip-types scripts/smoke-09b.mjs",
     "smoke:10": "node --experimental-strip-types scripts/smoke-10.mjs",
     "build:offline": "node scripts/build-offline.mjs",
@@ -32,7 +32,8 @@
     "smoke:32a": "node --experimental-strip-types --test scripts/smoke-32a.mjs",
     "smoke:42": "node --experimental-strip-types --test scripts/smoke-42.mjs",
     "smoke:42b": "node --experimental-strip-types --test scripts/smoke-42b.mjs",
-    "smoke:42c": "node --experimental-strip-types --test scripts/smoke-42c.mjs"
+    "smoke:42c": "node --experimental-strip-types --test scripts/smoke-42c.mjs",
+    "smoke:42d": "node --experimental-strip-types --test scripts/smoke-42d.mjs"
   },
   "dependencies": {
     "@fontsource/pixelify-sans": "5.3.1",

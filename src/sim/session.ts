@@ -52,9 +52,6 @@ import {
   ShipSystems,
 } from './flight.ts';
 import {
-  RoomRestoration,
-} from './roomRestoration.ts';
-import {
   type HomeLayout,
   migrateHomeJourneys,
 } from './homeMigration.ts';
@@ -73,6 +70,9 @@ import {
   productionStatusLabels,
   transportLabel,
 } from './production.ts';
+import {
+  RoomRestoration,
+} from './roomRestoration.ts';
 import type {
   Door,
 } from './ship.ts';

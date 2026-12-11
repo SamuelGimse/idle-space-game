@@ -303,6 +303,15 @@ export class RoomRestoration {
         throw new Error('Invalid restoration reservation');
       }
     }
+    const carriedOrders = saved.orders.filter(
+      (order) =>
+        order.collected &&
+        order.progress === 0 &&
+        restorationRecipes[order.roomId].quantity > 0,
+    );
+    if (carriedOrders.length > 1) {
+      throw new Error('Multiple carried restoration loads');
+    }
     if (saved.recoveredScrap && this.ship.lockedRooms?.has('storage')) {
       throw new Error('Scrap recovered before storage restoration');
     }
