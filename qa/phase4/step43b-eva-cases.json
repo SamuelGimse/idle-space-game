@@ -1,0 +1,285 @@
+{
+  "schemaVersion": 1,
+  "baseline": "95f2afe6cebabd93d3bdc069904bbec0ab8e1d16",
+  "status": "Proposed cases; reference interlock and forward-transition checks only.",
+  "phaseTransitions": {
+    "queued": "approach",
+    "approach": "suitUp",
+    "suitUp": "innerEnter",
+    "innerEnter": "depressurize",
+    "depressurize": "outerExit",
+    "outerExit": "outbound",
+    "outbound": "work",
+    "work": "inbound",
+    "inbound": "outerEnter",
+    "outerEnter": "repressurize",
+    "repressurize": "innerExit",
+    "innerExit": "unload",
+    "unload": "complete",
+    "complete": null
+  },
+  "interlockVectors": {
+    "safeInterior": {
+      "inner": true,
+      "outer": false,
+      "pressure": "normal",
+      "outside": false,
+      "suit": false,
+      "tether": false,
+      "locked": false,
+      "valid": true
+    },
+    "sealedNormal": {
+      "inner": false,
+      "outer": false,
+      "pressure": "normal",
+      "outside": false,
+      "suit": true,
+      "tether": true,
+      "locked": true,
+      "valid": true
+    },
+    "cycling": {
+      "inner": false,
+      "outer": false,
+      "pressure": "transition",
+      "outside": false,
+      "suit": true,
+      "tether": true,
+      "locked": true,
+      "valid": true
+    },
+    "safeOutside": {
+      "inner": false,
+      "outer": true,
+      "pressure": "vacuum",
+      "outside": true,
+      "suit": true,
+      "tether": true,
+      "locked": true,
+      "valid": true
+    },
+    "outsideSealed": {
+      "inner": false,
+      "outer": false,
+      "pressure": "vacuum",
+      "outside": true,
+      "suit": true,
+      "tether": true,
+      "locked": true,
+      "valid": true
+    },
+    "bothOpen": {
+      "inner": true,
+      "outer": true,
+      "pressure": "normal",
+      "outside": false,
+      "suit": true,
+      "tether": true,
+      "locked": true,
+      "valid": false
+    },
+    "outerPressurized": {
+      "inner": false,
+      "outer": true,
+      "pressure": "normal",
+      "outside": false,
+      "suit": true,
+      "tether": true,
+      "locked": true,
+      "valid": false
+    },
+    "innerVacuum": {
+      "inner": true,
+      "outer": false,
+      "pressure": "vacuum",
+      "outside": false,
+      "suit": true,
+      "tether": true,
+      "locked": true,
+      "valid": false
+    },
+    "hatchDuringCycle": {
+      "inner": false,
+      "outer": true,
+      "pressure": "transition",
+      "outside": false,
+      "suit": true,
+      "tether": true,
+      "locked": true,
+      "valid": false
+    },
+    "noTether": {
+      "inner": false,
+      "outer": true,
+      "pressure": "vacuum",
+      "outside": true,
+      "suit": true,
+      "tether": false,
+      "locked": true,
+      "valid": false
+    },
+    "noSuit": {
+      "inner": false,
+      "outer": true,
+      "pressure": "vacuum",
+      "outside": true,
+      "suit": false,
+      "tether": true,
+      "locked": true,
+      "valid": false
+    },
+    "driveUnlocked": {
+      "inner": false,
+      "outer": true,
+      "pressure": "vacuum",
+      "outside": true,
+      "suit": true,
+      "tether": true,
+      "locked": false,
+      "valid": false
+    }
+  },
+  "cases": {
+    "lockedAirlock": {
+      "setup": "Fresh modular ship",
+      "action": "Request EVA at known wreck",
+      "expected": "Reject; no target reservation or cargo changes."
+    },
+    "wrongHatch": {
+      "setup": "Any of six expansion ports",
+      "action": "Attempt EVA exit",
+      "expected": "Reject; dedicated Airlock only."
+    },
+    "unavailableWorker": {
+      "setup": "Callum carrying food/material or active probe; Ellie and Pip onboard",
+      "action": "Request EVA",
+      "expected": "Wait for safe release; no Ellie/Pip EVA."
+    },
+    "approachAndBrake": {
+      "setup": "Moving ship with valid wreck known",
+      "action": "Queue EVA and approach",
+      "expected": "Actual velocity zero before departure; no teleport; drive lock held."
+    },
+    "normalCycle": {
+      "setup": "Valid gear and clear route",
+      "action": "Run phases in order",
+      "expected": "Only valid interlock states; actual movement/arrival before work or unloading."
+    },
+    "blockedInner": {
+      "setup": "Actor/cargo in hatch or path blocked",
+      "action": "Close inner / advance pressure",
+      "expected": "Hold; never close on occupancy."
+    },
+    "blockedOuter": {
+      "setup": "Outer threshold obstructed",
+      "action": "Attempt departure",
+      "expected": "No exit; retain suit/tether and safe chamber state."
+    },
+    "targetMovement": {
+      "setup": "Wreck/target moves outside approved working envelope",
+      "action": "Advance work",
+      "expected": "Stop progress, safe return/replan; no teleport."
+    },
+    "routeTether": {
+      "setup": "Exterior route wraps hull corner",
+      "action": "Travel out/back",
+      "expected": "Cable anchors ordered, no hull crossing, unwind reverse."
+    },
+    "driveLock": {
+      "setup": "Callum in depressurize/outbound/work/return",
+      "action": "Manual/AUTO/course/geometry changes",
+      "expected": "Reject propulsion and conflicting hull edits at model boundary."
+    },
+    "recallBeforePickup": {
+      "setup": "Cancel queued/preparation or recall mid-work before item held",
+      "action": "Return safely",
+      "expected": "No item grant; release reservation only after safe state; preserve partial work per policy."
+    },
+    "recallWithCargo": {
+      "setup": "Unique coffin held externally",
+      "action": "Recall then return",
+      "expected": "Custody retained; safe delivery/install exactly once."
+    },
+    "powerLossOut": {
+      "setup": "Cut solar during outbound/work",
+      "action": "Recall",
+      "expected": "Manual fallback returns safely; no permanent loss."
+    },
+    "powerLossPressure": {
+      "setup": "Cut power while cycling chamber",
+      "action": "Use approved manual fallback",
+      "expected": "Both hatches closed until pressure safe; no teleport."
+    },
+    "blockedReturn": {
+      "setup": "Return corridor or hatch blocked",
+      "action": "Recall and clear route",
+      "expected": "Safe hold/replan; drive lock remains; resume same custody."
+    },
+    "fullStorage": {
+      "setup": "Ordinary salvage destination full",
+      "action": "Request pickup",
+      "expected": "Reject or wait before pickup; no overfill or discarded item."
+    },
+    "doubleReservation": {
+      "setup": "Two orders target Svale unit",
+      "action": "Reserve twice",
+      "expected": "One owner; no duplicate pickup."
+    },
+    "pendingUnique": {
+      "setup": "Svale coffin physically acquired, still outside",
+      "action": "Read archive/save",
+      "expected": "No installed coffin or recovered archive; unit unavailable for duplicate reservation."
+    },
+    "receiptReplay": {
+      "setup": "Deliver unique coffin at actual install anchor",
+      "action": "Replay receipt and reload",
+      "expected": "One stock depletion, coffin, archive; no ore for first wreck."
+    },
+    "internalRepair": {
+      "setup": "Furnace damaged, internal station accessible",
+      "action": "Repair",
+      "expected": "Existing interior repair; no EVA mission."
+    },
+    "externalRepair": {
+      "setup": "External solar/fixture work and partial progress",
+      "action": "Recall/reload/resume",
+      "expected": "Same repair progress/paid parts; effect/receipt once."
+    },
+    "familySchedule": {
+      "setup": "EVA overlaps meal, sleep and play break",
+      "action": "Tick onboard systems",
+      "expected": "Ellie remains aboard; Callum no parallel interior assignment; previous work preserved."
+    },
+    "allPhasesSave": {
+      "setup": "Save separate checkpoint during every named phase",
+      "action": "Restore then continue",
+      "expected": "Same state/ownership/pressure/cursor; no duplicate job or reward."
+    },
+    "invalidSave": {
+      "setup": "Outside without tether, dual hatch, invalid receipt or propulsion",
+      "action": "Import",
+      "expected": "Reject atomically; prior valid checkpoint unchanged."
+    },
+    "bootstrap": {
+      "setup": "Fresh zero-stock modular game; approved #23 Proposal A",
+      "action": "Physically collect first ore/bar, restore Airlock, recover Svale",
+      "expected": "No circular prerequisites/injected stock; one coffin; remaining asteroid units accounted."
+    },
+    "adapterParity": {
+      "setup": "Actual Vue and offline candidate same source",
+      "action": "Queue/recall/reload with true UI",
+      "expected": "Equivalent status, lock reason, no cue replay and no fake values."
+    },
+    "geometryLock": {
+      "setup": "Reserved return path; attempt module obstructing outer hatch",
+      "action": "Build/place",
+      "expected": "Reject invalidating geometry; safe return route remains."
+    },
+    "probeConflict": {
+      "setup": "Active EVA mission and restored probe bay",
+      "action": "Request launch",
+      "expected": "No conflicting exclusive hull/crew mission."
+    }
+  }
+}
