@@ -61,7 +61,7 @@ def run(context, origin, output):
     expect(button(first, 'Construction PC')).to_be_visible()
     button(first, 'Construction PC').click()
     expect(first.get_by_text('Construction PC is offline.', exact=False)).to_be_visible()
-    button(first, 'Close').click()
+    button(first, 'Close panel').click()
     settings(first)
     save(first, ':modular', 'home-v4')
     with first.expect_download() as download:
