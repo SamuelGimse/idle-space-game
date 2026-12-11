@@ -253,7 +253,9 @@ export function shipIndex(ship: Ship): ShipIndex {
     cached?.geometry === ship.floorTiles &&
     cached.fixtures === ship.fixtures &&
     cached.doorList === ship.doors
-  ) return cached;
+  ) {
+    return cached;
+  }
   const doors = new Map<string, Door>();
   for (const door of ship.doors) {
     for (const tile of door.tiles) doors.set(tileKey(tile), door);
