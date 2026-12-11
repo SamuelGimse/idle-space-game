@@ -1,0 +1,103 @@
+name: Build isolated Pages candidate
+
+on:
+  push:
+    branches: [task/pages-playable-preview]
+    paths: [.github/workflows/pages-candidate.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages-candidate-build
+  cancel-in-progress: false
+
+jobs:
+  candidate:
+    if: github.ref == 'refs/heads/task/pages-playable-preview'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - name: Isolate preview persistence in the temporary build checkout
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+
+          paths = [Path('src/sim/saveSlot.ts'), Path('qa/phase4/browser-vue.py')]
+          replacements = {
+              "'idle-space-game'": "'idle-space-game-candidate'",
+              'idle-space-game:home-checkpoint-v1': 'idle-space-game-candidate:home-checkpoint-v1',
+              'idle-space-game:home-writer': 'idle-space-game-candidate:home-writer',
+          }
+          for path in paths:
+              source = path.read_text(encoding='utf-8')
+              for old, new in replacements.items():
+                  if source.count(old) != 1:
+                      raise RuntimeError(f'Unexpected persistence anchor: {path}: {old}')
+                  source = source.replace(old, new)
+              path.write_text(source, encoding='utf-8')
+          PY
+      - run: npm run build -- --base=./
+      - run: python -m pip install playwright==1.55.0
+      - run: python -m playwright install --with-deps chromium
+      - name: Test candidate build and isolated local saves
+        run: python qa/phase4/browser-vue.py
+      - name: Stage only the verified candidate and pin its generated artifact hash
+        shell: bash
+        run: |
+          git restore -- src/sim/saveSlot.ts qa/phase4/browser-vue.py
+          cp dist/index.html docs/candidate.html
+          python - <<'PY'
+          import hashlib
+          import json
+          import subprocess
+          from pathlib import Path
+
+          candidate = Path('docs/candidate.html')
+          data = candidate.read_bytes()
+          for value in (
+              b'idle-space-game-candidate',
+              b'idle-space-game-candidate:home-checkpoint-v1',
+              b'idle-space-game-candidate:home-writer',
+          ):
+              if value not in data:
+                  raise RuntimeError(f'Missing isolated persistence name: {value}')
+          if b'idle-space-game:home-checkpoint-v1' in data or b'idle-space-game:home-writer' in data:
+              raise RuntimeError('Stable persistence keys leaked into candidate')
+          digest = hashlib.sha1(f'blob {len(data)}\0'.encode() + data).hexdigest()
+          path = Path('scripts/format.mjs')
+          source = path.read_text(encoding='utf-8')
+          anchor = 'const immutableArtifacts = {\n'
+          if source.count(anchor) != 1 or "'docs/candidate.html'" in source:
+              raise RuntimeError('Unexpected immutable artifact registry')
+          source = source.replace(anchor, anchor + f"  'docs/candidate.html': '{digest}',\n")
+          path.write_text(source, encoding='utf-8')
+          metadata = {
+              'status': 'preview-not-stable',
+              'sourceCommit': subprocess.check_output(
+                  ['git', 'rev-parse', 'HEAD'], text=True
+              ).strip(),
+              'artifactGitBlob': digest,
+              'persistenceNamespace': 'idle-space-game-candidate',
+              'browserSmoke': 'passed',
+          }
+          Path('docs/candidate-build.json').write_text(
+              json.dumps(metadata, indent=2) + '\n', encoding='utf-8'
+          )
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- docs/candidate.html docs/candidate-build.json scripts/format.mjs
+          git commit -m "Generate isolated playable Pages candidate"
+          git push origin HEAD:refs/heads/task/pages-playable-preview
