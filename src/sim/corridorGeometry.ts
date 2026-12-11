@@ -236,7 +236,8 @@ export function planHatchCorridor(
     rooms: [...ship.rooms, room],
     floorTiles: [...ship.floorTiles, ...floor],
     walls: [...ship.walls.filter((point) => tileKey(point) !== tileKey(port.tile)), ...walls],
-    doors: [...ship.doors, door],
+    doors: [...ship.doors.map((existing) => ({ ...existing })), door],
+    ...(ship.lockedRooms ? { lockedRooms: new Set(ship.lockedRooms) } : {}),
   };
   if (
     floor.some((point) => !shortestRoute(routePreview, port.approach, new Set([tileKey(point)])))

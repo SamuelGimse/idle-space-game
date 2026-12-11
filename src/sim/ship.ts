@@ -236,6 +236,8 @@ export function buildShip(
 
 type ShipIndex = {
   readonly geometry: readonly FloorTile[];
+  readonly fixtures: Ship['fixtures'];
+  readonly doorList: Ship['doors'];
   readonly floor: ReadonlySet<string>;
   readonly occupied: ReadonlySet<string>;
   readonly doors: ReadonlyMap<string, Door>;
@@ -247,13 +249,19 @@ const indices = new WeakMap<Ship, ShipIndex>();
 
 export function shipIndex(ship: Ship): ShipIndex {
   const cached = indices.get(ship);
-  if (cached?.geometry === ship.floorTiles) return cached;
+  if (
+    cached?.geometry === ship.floorTiles &&
+    cached.fixtures === ship.fixtures &&
+    cached.doorList === ship.doors
+  ) return cached;
   const doors = new Map<string, Door>();
   for (const door of ship.doors) {
     for (const tile of door.tiles) doors.set(tileKey(tile), door);
   }
   const index = {
     geometry: ship.floorTiles,
+    fixtures: ship.fixtures,
+    doorList: ship.doors,
     floor: new Set(ship.floorTiles.map(tileKey)),
     occupied: new Set(ship.fixtures.flatMap(tilesIn).map(tileKey)),
     doors,
