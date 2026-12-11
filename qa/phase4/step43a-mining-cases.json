@@ -228,35 +228,14 @@
   "bootstrap": {
     "proposedDependencies": {
       "cargo": [],
-      "scrap": [
-        "cargo"
-      ],
-      "smelter": [
-        "scrap"
-      ],
-      "collection": [
-        "scrap"
-      ],
-      "starterEquipment": [
-        "collection"
-      ],
-      "firstOre": [
-        "cargo",
-        "starterEquipment"
-      ],
-      "firstBar": [
-        "firstOre",
-        "smelter",
-        "cargo"
-      ],
-      "airlock": [
-        "firstBar",
-        "smelter"
-      ],
-      "coffin": [
-        "airlock",
-        "cargo"
-      ]
+      "scrap": ["cargo"],
+      "smelter": ["scrap"],
+      "collection": ["scrap"],
+      "starterEquipment": ["collection"],
+      "firstOre": ["cargo", "starterEquipment"],
+      "firstBar": ["firstOre", "smelter", "cargo"],
+      "airlock": ["firstBar", "smelter"],
+      "coffin": ["airlock", "cargo"]
     },
     "verifiedTopologicalOrder": "cargo -> scrap -> smelter -> collection -> starterEquipment -> firstOre -> firstBar -> airlock -> coffin",
     "currentCycle": "airlock -> coffin -> firstOre -> firstBar -> airlock",
