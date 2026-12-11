@@ -8,8 +8,8 @@ import {
   expansionPorts,
 } from '../src/content/home.ts';
 import {
-  planConstruction,
   type PlacedBlueprint,
+  planConstruction,
   replaceGeometry,
   suggestedPlacement,
 } from '../src/sim/constructionLayout.ts';
@@ -60,8 +60,8 @@ test('cached structural plan refreshes door state and revalidates room locks', (
   if (!neighbor || !live || !ship.lockedRooms) throw new Error('Missing starter geometry');
   const wasOpen = live.open;
   live.open = !wasOpen;
-  expect(planConstruction(ship, blueprint)?.ship.doors.find((door) => door.id === live.id)?.open)
-    .toBe(!wasOpen);
+  const refreshed = planConstruction(ship, blueprint);
+  expect(refreshed?.ship.doors.find((door) => door.id === live.id)?.open).toBe(!wasOpen);
   ship.lockedRooms.add(neighbor);
   expect(planConstruction(ship, blueprint)).toBeNull();
   ship.lockedRooms.delete(neighbor);
