@@ -17,7 +17,7 @@ concurrency:
 jobs:
   checks:
     name: ${{ matrix.check }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -37,7 +37,7 @@ jobs:
 
   verify:
     name: Full verification and smoke
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -50,9 +50,31 @@ jobs:
       - run: npm ci
       - run: npm run verify
 
+  smoke:
+    name: Independent simulation smoke tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Run every smoke included in verify
+        shell: bash
+        run: |
+          result=0
+          for step in 13 19 23 23c 23d 23e 28 32 32a 42 42b 42c 42d; do
+            npm run "smoke:$step" || result=1
+          done
+          exit "$result"
+
   browser:
     name: Vue HTTP and recovery persistence
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -94,7 +116,7 @@ jobs:
 
   offline:
     name: Candidate offline build and smoke
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
