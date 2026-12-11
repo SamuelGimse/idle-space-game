@@ -225,7 +225,9 @@ export function useDeckView(sprites: SpriteSet) {
   const gardenStatus = computed(() => {
     void minute.value;
     void queueRevision.value;
-    return director.plantsReady ? 'Ready to harvest' : 'Growing';
+    if (!director.plantsReady) return 'Growing';
+    if (!session.food.canHarvest) return 'Waiting for refrigerator space or delivery';
+    return 'Ready to harvest';
   });
   const stationPanel = computed(() => panel.value === 'station' && !!selection.value);
   const hoverItem = computed(() =>
@@ -287,6 +289,14 @@ export function useDeckView(sprites: SpriteSet) {
   const botAvailable = computed(() => { void queueRevision.value; return session.botAvailable; });
   const cargoRestored = computed(() => { void queueRevision.value; return session.cargoRestored; });
   const scrap = computed(() => { void queueRevision.value; return session.scrap; });
+  const food = computed(() => {
+    void queueRevision.value;
+    return session.foodReadout;
+  });
+  const pipRestoration = computed(() => {
+    void queueRevision.value;
+    return session.roomReadout('pip');
+  });
   const restorationRows = computed(() => { void queueRevision.value; return session.restoration.rows; });
   const selectedRoomId = ref('');
   const selectedPort = ref('');
@@ -309,7 +319,14 @@ export function useDeckView(sprites: SpriteSet) {
     const universe = session.systems.universe;
     return { level: universe.radarLevel, range: universe.radarRange, discoveries: universe.knownIds.length };
   });
-  const collectorLevel = computed(() => { void queueRevision.value; return session.systems.universe.collectorLevel; });
+  const collectorLevel = computed(() => {
+    void queueRevision.value;
+    return session.systems.universe.collectorLevel;
+  });
+  const collectorAvailable = computed(() => {
+    void queueRevision.value;
+    return session.collectorAvailable;
+  });
   const panelTitle = computed(() => {
     if (panel.value === 'target') return targetView.value?.name ?? 'Target';
     const titles: Record<Panel, string> = {
@@ -340,6 +357,7 @@ export function useDeckView(sprites: SpriteSet) {
     pcLevel: pcLevel.value,
     plantsReady: director.plantsReady,
     carriedMaterial: session.callumCargo,
+    ...(session.food.active ? { carriedFood: session.food.carryingHarvest } : {}),
     ...(session.botAvailable ? { botFeet: botFeet.value } : {}),
     botDirection: session.bot.travel.direction,
     botCargo: session.botCargo,
@@ -830,6 +848,16 @@ export function useDeckView(sprites: SpriteSet) {
     cargoRestored,
     scrap,
     restorationRows,
+    food,
+    pipRestoration,
+    toggleCultivator: () => {
+      session.food.toggle();
+      queueRevision.value++;
+    },
+    commissionPip: () => {
+      if (!session.requestRestoration('pip')) inform('Missing materials, prerequisites or queue full');
+      queueRevision.value++;
+    },
     restoreRoom,
     selectedPort,
     orderRestoration: () => { if (!session.requestRestoration(selectedRoomId.value)) inform('Missing materials or queue full'); queueRevision.value++; },
@@ -862,6 +890,8 @@ export function useDeckView(sprites: SpriteSet) {
     radar,
     radarTargets,
     collectorLevel,
+    collectorAvailable,
+    openRoom,
     targetView,
     openTarget,
     workTab,

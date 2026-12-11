@@ -49,6 +49,10 @@ const {
   cargoRestored,
   scrap,
   restorationRows,
+  food,
+  pipRestoration,
+  toggleCultivator,
+  commissionPip,
   restoreRoom,
   selectedPort,
   orderRestoration,
@@ -81,6 +85,8 @@ const {
   radar,
   radarTargets,
   collectorLevel,
+  collectorAvailable,
+  openRoom,
   targetView,
   openTarget,
   workTab,
@@ -345,10 +351,57 @@ function changeTransportPolicy(event: Event): void {
           <span
             v-if="isGarden"
             class="garden-info"
-          >{{ gardenStatus }} · Herbs: {{ director.herbCount }}</span>
+          >{{ gardenStatus }} · {{ food.active ? 'Tomatoes delivered: ' + food.tomatoes : 'Herbs: ' + director.herbCount }}</span>
+          <template
+            v-if="food.active && selection?.id === 'foodFridge'"
+          >
+            <ReadoutGauge
+              label="Refrigerator"
+              :value="food.tomatoes"
+              :maximum="food.fridgeCapacity"
+              :description="`${food.tomatoes}/${food.fridgeCapacity} tomato portions`"
+            />
+            <div
+              class="food-slots"
+              aria-label="Refrigerator slots"
+            >
+              <span
+                v-for="slot in food.slots"
+                :key="slot.index"
+                class="food-slot"
+                :class="{ filled: slot.filled }"
+                :aria-label="slot.filled ? 'Tomato portion' : 'Empty slot'"
+              />
+            </div>
+            <small
+              v-if="food.carrying"
+            >A harvested tomato is reserved for delivery.</small>
+          </template>
+          <template
+            v-else-if="food.active && selection?.id === 'foodCultivator'"
+          >
+            <ReadoutGauge
+              label="Culture tray"
+              :value="food.cultured"
+              :maximum="food.cultureCapacity"
+              :description="`${food.cultured}/${food.cultureCapacity} portions`"
+            />
+            <ReadoutGauge
+              label="Cultivation"
+              :value="food.progress"
+              :maximum="1"
+              :description="food.state"
+            />
+            <small>{{ food.demand }} W demand</small>
+            <button
+              type="button"
+              :aria-pressed="food.enabled"
+              @click="toggleCultivator"
+            >{{ food.enabled ? 'Turn off' : 'Turn on' }}</button>
+          </template>
           <small
-            v-if="selection?.id === 'foodFridge' || selection?.id === 'foodCultivator'"
-          >Prototype furniture · food storage and production are not active yet.</small>
+            v-else-if="selection?.id === 'foodFridge' || selection?.id === 'foodCultivator'"
+          >Legacy furniture · food production is not active in this layout.</small>
           <template
             v-if="selection?.id === 'reactor'"
           >
@@ -453,6 +506,7 @@ function changeTransportPolicy(event: Event): void {
                 <small>{{ order.status }} · Callum</small>
                 <button
                   type="button"
+                  :disabled="!order.canCancel"
                   @click="cancelRestoration(order.id)"
                 >Cancel restoration</button>
               </div>
@@ -553,7 +607,21 @@ function changeTransportPolicy(event: Event): void {
           <template
             v-else-if="panel === 'robot' && !botAvailable"
           >
-            <small>No robot installed · restore the Robot Bay and build a robot.</small>
+            <small>{{ pipRestoration.requirements }} · {{ pipRestoration.seconds }} s active work</small>
+            <small
+              v-if="pipRestoration.prerequisites.length"
+            >Restore first: {{ pipRestoration.prerequisites.join(', ') }}</small>
+            <ReadoutGauge
+              label="Pip commissioning"
+              :value="pipRestoration.progress"
+              :maximum="1"
+              :description="`${Math.floor(pipRestoration.progress * 100)}%`"
+            />
+            <button
+              type="button"
+              :disabled="!pipRestoration.canOrder || !canOrder"
+              @click="commissionPip"
+            >{{ pipRestoration.queued ? 'Commissioning queued' : 'Commission Pip' }}</button>
           </template>
           <template
             v-else-if="panel === 'robot'"
@@ -700,6 +768,9 @@ function changeTransportPolicy(event: Event): void {
                 @click="collectTarget(targetView.id, targetView.kind)"
               >{{ targetAction(targetView.kind) }}</button>
             </div>
+            <small
+              v-if="targetView.miningRequirement"
+            >{{ targetView.miningRequirement }}</small>
             <small>Prototype resource operation. Physical mining, EVA and probes are planned replacements.</small>
           </template>
           <template
@@ -713,7 +784,11 @@ function changeTransportPolicy(event: Event): void {
                 :maximum="1"
                 :description="`${Math.floor(restoreRoom.progress * 100)}%`"
               />
-              <small>{{ restoreRoom.required ? `${restoreRoom.required} Scrap required · ${restoreRoom.available} available` : 'No materials required' }} · {{ restoreRoom.seconds }} s active work</small>
+              <small>{{ restoreRoom.requirements }} · {{ restoreRoom.seconds }} s active work</small>
+              <small
+                v-if="restoreRoom.prerequisites.length"
+              >Restore first: {{ restoreRoom.prerequisites.join(', ') }}</small>
+              <small>{{ restoreRoom.service }}</small>
               <button
                 type="button"
                 :disabled="!restoreRoom.canOrder || !canOrder"
@@ -771,8 +846,13 @@ function changeTransportPolicy(event: Event): void {
           >
             <small>Collector level {{ collectorLevel }} / 3</small>
             <button
+              v-if="!collectorAvailable"
               type="button"
-              :disabled="collectorLevel >= 3"
+              @click="openRoom('collection')"
+            >Restore Collection Room</button>
+            <button
+              type="button"
+              :disabled="collectorLevel >= 3 || !collectorAvailable"
               @click="upgradeCollector"
             >Upgrade collector</button>
             <small>Prototype upgrade. Physical collector and magnet are planned.</small>

@@ -88,6 +88,8 @@ export class CrewDirector {
   private readonly externalWork: (dt: number) => void;
   private readonly productionPowered: () => boolean;
   private readonly prioritizeExternal: () => boolean;
+  private readonly canHarvest: () => boolean;
+  private readonly harvest: () => boolean;
   private lastPhase: CrewPhase = 'work';
   private autoIndex = 0;
   private leisureIndex = 0;
@@ -114,6 +116,8 @@ export class CrewDirector {
     externalWork: (dt: number) => void = () => {},
     productionPowered: () => boolean = () => true,
     prioritizeExternal: () => boolean = () => false,
+    canHarvest: () => boolean = () => true,
+    harvest: () => boolean = () => true,
   ) {
     this.travel = travel;
     this.child = child;
@@ -124,6 +128,8 @@ export class CrewDirector {
     this.externalWork = externalWork;
     this.productionPowered = productionPowered;
     this.prioritizeExternal = prioritizeExternal;
+    this.canHarvest = canHarvest;
+    this.harvest = harvest;
   }
 
   snapshot() {
@@ -294,7 +300,10 @@ export class CrewDirector {
 
   orderStatus(order: CrewOrder): string {
     const definition = workDefinition(order.stationId);
-    if (definition.requirement === 'garden-ready' && !this.gardenReady) return 'Waiting for growth';
+    if (definition.requirement === 'garden-ready') {
+      if (!this.gardenReady) return 'Waiting for growth';
+      if (!this.canHarvest()) return 'Waiting for food storage or cargo delivery';
+    }
     if (definition.requirement === 'child-awake') {
       if (this.childPhase === 'sleep') return 'Waiting for Ellie to wake';
       if (this.child && !this.child.canReach('ellie')) return 'Path blocked';
@@ -443,7 +452,7 @@ export class CrewDirector {
     const job = this.activeJob;
     if (!job) return;
     if (workDefinition(job.order.stationId).effect === 'harvest' && this.gardenReady &&
-      (job.source === 'manual' || job.source === 'harvest')) {
+      (job.source === 'manual' || job.source === 'harvest') && this.harvest()) {
       this.gatheredHerbs++;
       this.gardenReady = false;
       this.nextGardenReadyAt = this.elapsed + 120;
@@ -546,7 +555,12 @@ export class CrewDirector {
       return;
     }
     if (this.activeJob || this.elapsed < this.retryAfter) return;
-    if (this.autoHarvest && this.gardenReady && this.startBackground('harvest', 'garden')) return;
+    if (
+      this.autoHarvest &&
+      this.gardenReady &&
+      this.canHarvest() &&
+      this.startBackground('harvest', 'garden')
+    ) return;
     if (this.computerRequested && this.startBackground('computer', 'desk')) {
       this.computerRequested = false;
       return;

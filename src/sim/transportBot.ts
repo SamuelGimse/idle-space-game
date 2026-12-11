@@ -47,6 +47,25 @@ export class TransportBot {
     this.travel.go({ ...dock, tiles: [position] });
   }
 
+  commission(): void {
+    const station = stationFor('robotDock', this.world);
+    const position = station?.tiles[0];
+    if (!station || !position || !isWalkable(this.world, position)) {
+      throw new Error('Robot dock unavailable');
+    }
+    this.travel.restore({
+      position,
+      order: null,
+      stepEnd: null,
+      progress: 0,
+      facing: station.facing,
+      leg: 1,
+    });
+    this.idleSeconds = 0;
+    this.patrolIndex = 0;
+    this.retrySeconds = 0;
+  }
+
   get currentTask(): TransportTask | null {
     return this.task;
   }
@@ -97,7 +116,11 @@ export class TransportBot {
         { id: 'pip-look', tiles: [{ x: 16, y: 12 }], facing: 'east' },
         { id: 'pip-inspect', tiles: [{ x: 35, y: 13 }], facing: 'south' },
         { id: 'pip-explore', tiles: [{ x: 56, y: 12 }], facing: 'west' },
-        { id: 'pip-dock', tiles: [{ x: 10, y: 12 }], facing: 'north' },
+        {
+          id: 'pip-dock',
+          tiles: stationFor('robotDock', this.world)?.tiles ?? [{ x: 10, y: 12 }],
+          facing: 'south',
+        },
       ] as const : patrol;
       const destination = route[this.patrolIndex % route.length];
       this.patrolIndex++;

@@ -1272,6 +1272,54 @@
         32,
         16
       ]
+    },
+    {
+      "id": "gasCollectorL1",
+      "file": "restoration/gasCollectorL1.png",
+      "size": [
+        32,
+        24
+      ]
+    },
+    {
+      "id": "fabricatorL1",
+      "file": "restoration/fabricatorL1.png",
+      "size": [
+        32,
+        34
+      ]
+    },
+    {
+      "id": "suitL1",
+      "file": "restoration/suitL1.png",
+      "size": [
+        24,
+        32
+      ]
+    },
+    {
+      "id": "robotChargerL1",
+      "file": "restoration/robotChargerL1.png",
+      "size": [
+        16,
+        20
+      ]
+    },
+    {
+      "id": "gardenL1",
+      "file": "restoration/gardenL1.png",
+      "size": [
+        32,
+        22
+      ]
+    },
+    {
+      "id": "researchLabL1",
+      "file": "restoration/researchLabL1.png",
+      "size": [
+        32,
+        34
+      ]
     }
   ],
   "people": [

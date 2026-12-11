@@ -116,6 +116,9 @@ import {
   paintRoute,
 } from './route.ts';
 import {
+  paintRestorationFixture,
+} from './restoration.ts';
+import {
   paintSelection,
 } from './selection.ts';
 import {
@@ -138,6 +141,7 @@ export type SceneOptions = {
   pcLevel?: number;
   plantsReady?: boolean;
   carriedMaterial?: MaterialId | null;
+  carriedFood?: boolean;
   furnaceWorking?: boolean;
   botFeet?: FloorTile;
   botDirection?: Facing;
@@ -314,7 +318,10 @@ function prepareFurniture(item: Fixture, art: SpriteSet): FurnitureLayer {
   } else if (item.id === 'childPilotSeat') {
     const seat = art.equipment.pilotSeat;
     if (seat) cached.drawImage(seat, 0, -2, 16, 18);
-  } else if (!paintDomesticFixture(cached, item, art.equipment)) {
+  } else if (
+    !paintRestorationFixture(cached, item, art.equipment) &&
+    !paintDomesticFixture(cached, item, art.equipment)
+  ) {
     paintCabin(cached, item.id, item.width * tile);
   }
   return { item, image: cached.canvas, bounds };
@@ -325,7 +332,10 @@ function paintFixture(c: Surface, furniture: FurnitureLayer, part: Part | undefi
   c.drawImage(image, bounds.x, bounds.y);
   paintAt(c, item, () => {
     if (item.id === 'garden') {
-      const plant = art.equipment[state.plantsReady ? 'plantDaisyBloom' : 'plantSunflowerSprout'];
+      const modular = state.carriedFood !== undefined;
+      const plant = art.equipment[modular
+        ? state.plantsReady ? 'plantTomatoRipe' : 'plantTomatoSprout'
+        : state.plantsReady ? 'plantDaisyBloom' : 'plantSunflowerSprout'];
       if (plant) c.drawImage(plant, 0, -11);
     }
     if (item.id === 'console' && state.power.bridge) paintBridgeDisplays(c, time);
@@ -408,7 +418,16 @@ function depth(
       items.push({
         depth: feet.y,
         bounds: { x: feet.x - 24, y: feet.y - 48, width: 48, height: 56 },
-        paint: () => paintCallum(c, art, travel, callumPose, time, state.carriedMaterial ?? null),
+        paint: () => {
+          paintCallum(c, art, travel, callumPose, time, state.carriedMaterial ?? null);
+          if (state.carriedFood) {
+            const x = Math.round(feet.x);
+            const y = Math.round(feet.y) - 17;
+            block(c, x - 3, y - 2, 6, 5, '#a83230');
+            block(c, x - 1, y - 3, 3, 2, '#668b35');
+            block(c, x - 2, y - 1, 2, 1, '#f48b52');
+          }
+        },
       });
     }
   } else {
