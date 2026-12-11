@@ -7,6 +7,7 @@ import {
   ref,
   shallowReactive,
   shallowRef,
+  useTemplateRef,
 } from 'vue';
 
 import {
@@ -95,11 +96,11 @@ export function useDeckView(sprites: SpriteSet) {
   const botFeet = shallowRef(session.bot.travel.feet);
   const minute = ref(director.minute);
   const queueRevision = ref(0);
-  const canvas = ref<HTMLCanvasElement>();
+  const canvas = useTemplateRef<HTMLCanvasElement>('canvas');
   const zoomLabel = ref('Fit');
   const zoomInEnabled = ref(true);
   const zoomOutEnabled = ref(true);
-  const actionButton = ref<HTMLButtonElement>();
+  const actionButton = useTemplateRef<HTMLButtonElement>('actionButton');
   const controls = ref(true);
   const grid = ref(false);
   const routeMode = ref(false);
@@ -563,7 +564,7 @@ export function useDeckView(sprites: SpriteSet) {
   function releaseFlightKeys(): void { session.systems.releaseKeys(); }
 
   const saving = ref(false);
-  const loadFile = ref<HTMLInputElement>();
+  const loadFile = useTemplateRef<HTMLInputElement>('loadFile');
   function exportSave(): void {
     downloadCheckpoint(session);
   }

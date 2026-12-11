@@ -186,7 +186,7 @@ test('25: construction cannot consume metal when no access route exists; cancell
 });
 
 test('26: changed geometry can load a different build at the same ID without stale doors', () => {
-  let { world, session } = setup();
+  const { world, session } = setup();
   stockBar(session, 2);
   plan(session);
   until(world, session, () => world.rooms.length === 8);

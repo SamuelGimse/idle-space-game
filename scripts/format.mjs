@@ -2,6 +2,9 @@ import {
   error,
 } from 'node:console';
 import {
+  createHash,
+} from 'node:crypto';
+import {
   glob,
   readFile,
   writeFile,
@@ -50,6 +53,34 @@ async function checkSource(path) {
   process.exitCode = 1;
 }
 
+// Published builds and recovered graphics are immutable byte-for-byte artifacts,
+// not editable source. Validate their original Git blob hashes instead of
+// rewriting them with Prettier. Updating a release requires explicit review.
+const immutableArtifacts = {
+  'docs/42e-meals.html': '8950cc33948829828f2340b1f20aad94e44506e0',
+  'docs/index.html': '50b782823727bb5e69f3ef2c82278f5f2eba3ec6',
+  'docs/legacy.html': '78584222e6dd46fd095ec1f1cf43f3e39ce89c06',
+  'docs/characters/assets/Review.html': '214e246fa1a4e9692d11f3901f573767bfb12182',
+  'docs/characters/assets/actions.json': '4baf017e5a4c9f361f8711119ec0f5549a687fa1',
+  'docs/characters/assets/sprites.json': '5cc04f9e5723111792653fe410ff5c98648c0f5a',
+  'docs/design/assets/art-v2.1/Idle-Space-Art-Book.html': '24bcc14cd32d8353f1bd412e959814601df039d5',
+  'docs/characters/assets/walk-approved.png': 'e7433bc70fb7231ca6660d117e9814201755af09',
+  'docs/characters/assets/action-drafts.png': '6bccc35507d44a8b3628db9d71036eedaacaba9b',
+  'docs/design/assets/art-v2.1/atlas.png': '2597fa1ad27daec3045b3b25e14b14d44081fa2a',
+};
+
+for (const [path, expected] of Object.entries(immutableArtifacts)) {
+  const bytes = await readFile(path);
+  const actual = createHash('sha1')
+    .update(`blob ${bytes.length}\0`)
+    .update(bytes)
+    .digest('hex');
+  if (actual !== expected) {
+    error('Unexpected change to immutable artifact:', path);
+    process.exitCode = 1;
+  }
+}
+
 const patterns = ['**/*.{js,mjs,ts,vue,css,html,json}', '.prettierrc.json'];
 const exclude = [
   'node_modules/**',
@@ -57,6 +88,7 @@ const exclude = [
   'coverage/**',
   'package-lock.json',
   'Idle-Space-Game-Steg-*.html',
+  ...Object.keys(immutableArtifacts),
 ];
 for await (const path of glob(patterns, { exclude })) {
   await checkSource(path);

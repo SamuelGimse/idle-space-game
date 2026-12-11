@@ -25,6 +25,23 @@ export default defineConfig(
   globalIgnores(['dist/**', 'coverage/**']),
   javascript.configs.recommended,
   {
+    files: ['scripts/**/*.mjs', 'experiments/**/*.mjs', 'qa/**/*.mjs'],
+    languageOptions: {
+      globals: {
+        Buffer: 'readonly',
+        EventTarget: 'readonly',
+        File: 'readonly',
+        URL: 'readonly',
+        clearInterval: 'readonly',
+        console: 'readonly',
+        process: 'readonly',
+        setImmediate: 'readonly',
+        setInterval: 'readonly',
+        structuredClone: 'readonly',
+      },
+    },
+  },
+  {
     files: ['**/*.{ts,vue}'],
     extends: [typescript.configs.strict],
   },
@@ -34,10 +51,13 @@ export default defineConfig(
     languageOptions: {
       parser: vueParser,
       globals: {
+        DragEvent: 'readonly',
+        Event: 'readonly',
         getComputedStyle: 'readonly',
         HTMLButtonElement: 'readonly',
         HTMLCanvasElement: 'readonly',
         HTMLDivElement: 'readonly',
+        HTMLSelectElement: 'readonly',
         KeyboardEvent: 'readonly',
         MouseEvent: 'readonly',
         localStorage: 'readonly',

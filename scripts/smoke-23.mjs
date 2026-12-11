@@ -108,7 +108,7 @@ test('20: unsupported and overlapping saves leave current session unchanged', ()
 });
 
 test('21–23: shared PC capacity and build reservations follow queue priority after reload', () => {
-  let { world, session } = setup();
+  let { session } = setup();
   assert.equal(session.requestSmeltIron('A'), true);
   assert.equal(session.requestBuild('workshop'), true);
   assert.equal(session.requestBuild('storage'), true);
@@ -117,7 +117,9 @@ test('21–23: shared PC capacity and build reservations follow queue priority a
   assert.equal(session.director.enqueue('tools'), false);
   assert.deepEqual(session.buildRows.map((order) => order.reserved), [false, false]);
   session.moveBuild('build-2', 0);
-  ({ world, session } = restored(session));
+  const reloaded = restored(session);
+  const { world } = reloaded;
+  session = reloaded.session;
   assert.deepEqual(session.buildRows.map((order) => order.id), ['build-2', 'build-1']);
   until(world, session, () => session.ironBars.total === 1);
   assert.deepEqual(session.buildRows.map((order) => order.reserved), [true, false]);
@@ -125,7 +127,7 @@ test('21–23: shared PC capacity and build reservations follow queue priority a
   assert.equal(session.ironBars.available, 0);
   session.moveBuild('build-1', 0);
   assert.deepEqual(session.buildRows.map((order) => [order.id, order.reserved]), [['build-1', true], ['build-2', false]]);
-  ({ world, session } = restored(session));
+  session = restored(session).session;
   assert.equal(session.ironBars.total, 1);
   assert.equal(session.ironBars.reserved, 1);
   assert.equal(session.buildRows[0].id, 'build-1');

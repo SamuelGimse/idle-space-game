@@ -46,7 +46,7 @@ for (const path of paths.filter((entry) => entry.endsWith('.ts') || entry.endsWi
     if (source.includes('import.meta.glob')) throw new Error('Audio loader was not bundled');
   }
   if (path === 'render/crew.ts') {
-    source = source.replace(/import\.meta\.glob<string>\([\s\S]*?\n\}\);/, JSON.stringify(assets) + ';');
+    source = source.replace(/import\.meta\.glob<string>\([\s\S]*?\n\s*\}\s*,?\s*\);/, JSON.stringify(assets) + ';');
     if (source.includes('import.meta.glob')) throw new Error('Sprite loader was not bundled');
   }
   if (path.endsWith('.json')) source = 'export default ' + source + ';';

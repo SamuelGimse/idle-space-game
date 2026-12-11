@@ -42,7 +42,6 @@ import {
 
 const props = defineProps<{ sprites: SpriteSet }>();
 const {
-  canvas,
   stationFor,
   constructionAvailable,
   botAvailable,
@@ -111,7 +110,6 @@ const {
   saving,
   storeCheckpoint,
   loadCheckpoint,
-  loadFile,
   exportSave,
   selectSaveFile,
   importSave,
@@ -143,7 +141,6 @@ const {
   isGarden,
   gardenStatus,
   director,
-  actionButton,
   perform,
   queueActionText,
   autoHarvestEnabled,

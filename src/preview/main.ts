@@ -136,7 +136,6 @@ async function start(): Promise<void> {
   let lastQueue = '';
   let lastProduction = '';
   let noteTimer: number | undefined;
-  let scene: ReturnType<typeof startScene>;
   let stopSimulation: (() => void) | undefined;
   let saving = false;
   let draggingBuild: string | null = null;
@@ -992,7 +991,7 @@ async function start(): Promise<void> {
   function resize(): void { paintSpace(backdrop); }
   resize();
   window.addEventListener('resize', resize, { signal });
-  scene = startScene(canvas, world, art, travel, read, updateCamera);
+  const scene = startScene(canvas, world, art, travel, read, updateCamera);
   stopSimulation = session.start(update);
   canvas.addEventListener('mousemove', (event) => {
     hovered = visible ? scene.hit(event) : undefined;

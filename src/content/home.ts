@@ -126,15 +126,21 @@ const endPlacements = [
   { id: 'engine', x: 0, y: 10 },
   { id: 'cockpit', x: 63, y: 10 },
 ] as const satisfies readonly RoomPlacement[];
+function roomColumn(index: number): number {
+  const column = roomColumns[index % roomColumns.length];
+  if (column === undefined) throw new Error('Invalid modular room column');
+  return column;
+}
+
 const modularPlacements = modularRoomIds.flatMap((id, index) => {
-  const x = roomColumns[index % 6]!;
+  const x = roomColumn(index);
   const y = index < 6 ? 4 : 15;
   if (!Object.hasOwn(roomTemplates, id)) return [];
   return [{ id: id as RoomPlacement['id'], x, y }];
 });
 const modularEquipment = instantiateRooms([...endPlacements, ...modularPlacements]);
 const modularSlots: Room[] = modularRoomIds.map((id, index) => ({
-  id, x: roomColumns[index % 6]!, y: index < 6 ? 4 : 15, width: 7, height: 7,
+  id, x: roomColumn(index), y: index < 6 ? 4 : 15, width: 7, height: 7,
 }));
 const installedEquipment = restoredEquipment.map((definition) => {
   const room = modularSlots.find((entry) => entry.id === definition.roomId);

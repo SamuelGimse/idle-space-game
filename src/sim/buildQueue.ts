@@ -187,7 +187,13 @@ export class BuildQueue {
 
   snapshot(): BuildSnapshot {
     return {
-      orders: this.orders.map(({ reserved: _reserved, ...order }) => ({ ...order })),
+      orders: this.orders.map(({ id, kind, placement, stage, progress }) => ({
+        id,
+        kind,
+        ...(placement !== undefined ? { placement } : {}),
+        ...(stage !== undefined ? { stage } : {}),
+        ...(progress !== undefined ? { progress } : {}),
+      })),
       nextId: this.nextId,
       ...(this.completed.length ? { completed: this.completed.map((entry) => ({ ...entry })) } : {}),
       ...(this.inspection ? { inspection: this.inspection } : {}),
