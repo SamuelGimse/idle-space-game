@@ -360,11 +360,10 @@ describe('ship audio manifest policy', () => {
 
   test('rejected playback from a reset loop does not remove its replacement', async () => {
     let rejectPlayback: ((reason: Error) => void) | undefined;
-    vi.spyOn(FakeAudio.prototype, 'play').mockImplementationOnce(
-      () => new Promise<void>((_resolve, reject) => {
-        rejectPlayback = reject;
-      }),
-    );
+    const pending = new Promise<void>((_resolve, reject) => {
+      rejectPlayback = reject;
+    });
+    vi.spyOn(FakeAudio.prototype, 'play').mockReturnValueOnce(pending);
     start();
     audio.reset();
     audio.update(initial, 1);
