@@ -66,6 +66,7 @@ test('normal recovery retains the existing backup', () => {
 test('all corrupt candidates leave the running game unchanged', () => {
   const live = sessionWithOre(4);
   const before = live.snapshot();
-  expect(restoreCheckpoint(live, [corrupt(checkpoint(4, 8)), corrupt(checkpoint(3, 7))])).toBeNull();
+  const records = [corrupt(checkpoint(4, 8)), corrupt(checkpoint(3, 7))];
+  expect(restoreCheckpoint(live, records)).toBeNull();
   expect(live.snapshot()).toEqual(before);
 });
