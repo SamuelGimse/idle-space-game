@@ -1,0 +1,93 @@
+import type {
+  EquipmentArt,
+} from './crew.ts';
+import {
+  block,
+  type Surface,
+} from './pixels.ts';
+
+const ink = '#15101a';
+const steel = '#604439';
+
+function sprite(c: Surface, art: EquipmentArt, id: string, x: number, y: number): void {
+  const image = art[id];
+  if (!image) throw new Error('Missing cockpit art ' + id);
+  c.drawImage(image, x, y);
+}
+
+// Seven by five floor tiles. The bow faces east, opposite the exhaust.
+export function paintBridge(c: Surface, art: EquipmentArt): void {
+  c.clearRect(112, -16, 24, 112);
+  sprite(c, art, 'deckL1', 96, 0);
+  sprite(c, art, 'deckL1A', 96, 64);
+  sprite(c, art, 'wallL1NLong', 96, -16);
+  sprite(c, art, 'wallL1SLong', 96, 80);
+  sprite(c, art, 'cockpitWindowEast', 112, -16);
+
+  // Panoramic panes reveal the same space canvas behind the structural hull.
+  // Four forward side-wall segments on each side; the collision wall remains solid.
+  for (const y of [-16, 80]) {
+    c.clearRect(48, y + 3, 64, 10);
+    block(c, 48, y + 3, 64, 10, '#14243344');
+    block(c, 48, y + 2, 64, 1, '#a08460');
+    block(c, 48, y + 13, 64, 2, '#36242b');
+    for (const x of [48, 69, 90, 110]) {
+      block(c, x, y + 2, 2, 13, '#52392f');
+      block(c, x, y + 2, 1, 12, '#967759');
+    }
+  }
+
+  // Preserve the same two-by-two seat footprint and use point on its west side.
+  block(c, 46, 14, 36, 36, '#241821');
+  block(c, 47, 15, 34, 34, '#804332');
+  block(c, 49, 17, 30, 30, '#3b2227');
+  for (const y of [18, 45]) block(c, 49, y, 30, 1, '#b37a4b');
+  block(c, 14, 4, 9, 7, '#392529');
+  block(c, 15, 5, 7, 5, '#c1945b');
+  block(c, 16, 6, 5, 3, '#60505a');
+
+}
+
+export function paintBridgeFixture(c: Surface, id: string, art: EquipmentArt): void {
+  if (id === 'chest') {
+    sprite(c, art, 'loadCrate', 0, 0);
+    return;
+  }
+  if (id === 'locker') {
+    sprite(c, art, 'flightSideLocker', 0, -6);
+    return;
+  }
+  if (id !== 'console') return;
+  c.save();
+  c.translate(-96, -16);
+  // Top/front view of the east-facing control station; no rotated front-on monitors.
+  block(c, 94, 16, 18, 48, ink);
+  block(c, 95, 17, 16, 46, steel);
+  block(c, 96, 17, 15, 1, '#b89461');
+  for (const y of [19, 34, 49]) {
+    block(c, 97, y, 14, 13, '#251d25');
+    block(c, 98, y + 1, 12, 1, '#876b50');
+    block(c, 99, y + 2, 10, 8, '#112629');
+    block(c, 96, y + 10, 3, 2, '#bf965f');
+  }
+  block(c, 94, 37, 4, 6, '#94704e');
+  block(c, 93, 38, 3, 2, '#d5b479');
+  block(c, 94, 41, 3, 1, '#352227');
+
+  c.restore();
+}
+
+export function paintBridgeDisplays(c: Surface, time: number): void {
+  c.save();
+  c.translate(-96, -16);
+  for (const [index, y] of [19, 34, 49].entries()) {
+    block(c, 99, y + 2, 10, 8, '#123d32');
+    for (let x = 0; x < 8; x++) {
+      const height = Math.round(2 + 2 * Math.sin(time * 2 + x * 0.8 + index));
+      block(c, 100 + x, y + 7 - height, 1, 1, '#9be888');
+    }
+    block(c, 100, y + 8, 3, 1, '#4ea878');
+    block(c, 108, y + 1, 1, 1, '#f1bd64');
+  }
+  c.restore();
+}

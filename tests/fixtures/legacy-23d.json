@@ -1,0 +1,380 @@
+{
+  "actual": {
+    "version": 1,
+    "layout": "home-v2",
+    "doors": [
+      {
+        "id": "[\"engine\",\"smelter\"]",
+        "open": true
+      },
+      {
+        "id": "[\"smelter\",\"storage\"]",
+        "open": true
+      },
+      {
+        "id": "[\"storage\",\"workshop\"]",
+        "open": true
+      },
+      {
+        "id": "[\"workshop\",\"cockpit\"]",
+        "open": true
+      },
+      {
+        "id": "[\"cabin\",\"storage\"]",
+        "open": true
+      },
+      {
+        "id": "[\"storage\",\"kitchen\"]",
+        "open": true
+      }
+    ],
+    "production": {
+      "stock": {
+        "ironOre": 19,
+        "ironBar": 0
+      },
+      "orders": [
+        {
+          "id": "migration",
+          "recipeId": "smeltIron",
+          "stationId": "furnace",
+          "status": "carrying-ore",
+          "progressSeconds": 0
+        }
+      ]
+    },
+    "construction": {
+      "orders": [],
+      "nextId": 1
+    },
+    "director": {
+      "orders": [],
+      "pausedBackground": [],
+      "lastMaintenance": [],
+      "family": {
+        "eventId": null,
+        "secondsTogether": 0
+      },
+      "nextId": 1,
+      "computerLevel": 1,
+      "minuteOfDay": 422.79999999999745,
+      "activeJob": {
+        "source": "maintenance",
+        "order": {
+          "id": 0,
+          "stationId": "reactor",
+          "priority": "low",
+          "progressSeconds": 0
+        }
+      },
+      "activeTransport": null,
+      "lastPhase": "work",
+      "autoIndex": 1,
+      "leisureIndex": 0,
+      "completedOrders": 0,
+      "computerRequested": false,
+      "elapsed": 2.8,
+      "gardenReady": true,
+      "nextGardenReadyAt": 0,
+      "autoHarvest": false,
+      "gatheredHerbs": 0,
+      "retryAfter": 0,
+      "nextChildChoice": 18.7,
+      "childChoice": 1
+    },
+    "callum": {
+      "position": {
+        "x": 22,
+        "y": 9
+      },
+      "order": {
+        "id": "reactor",
+        "name": "Drive reactor",
+        "action": "Check reactor",
+        "result": "Reading the gauges",
+        "facing": "north",
+        "tiles": [
+          {
+            "x": 2,
+            "y": 10
+          }
+        ]
+      },
+      "stepEnd": {
+        "x": 21,
+        "y": 9
+      },
+      "progress": 0.4,
+      "facing": "west",
+      "leg": 1
+    },
+    "ellie": {
+      "goalId": "garden",
+      "travel": {
+        "position": {
+          "x": 14,
+          "y": 15
+        },
+        "order": {
+          "id": "garden",
+          "tiles": [
+            {
+              "x": 14,
+              "y": 15
+            }
+          ],
+          "facing": "west"
+        },
+        "stepEnd": null,
+        "progress": 0,
+        "facing": "west",
+        "leg": -1
+      }
+    },
+    "pip": {
+      "enabled": true,
+      "task": null,
+      "travel": {
+        "position": {
+          "x": 15,
+          "y": 10
+        },
+        "order": null,
+        "stepEnd": null,
+        "progress": 0,
+        "facing": "north",
+        "leg": -1
+      },
+      "idleSeconds": 0,
+      "patrolIndex": 0,
+      "retrySeconds": 0
+    },
+    "nextProductionId": 1,
+    "transportPolicy": "pip",
+    "transportAssignments": []
+  },
+  "boundary": {
+    "version": 1,
+    "layout": "home-v2",
+    "doors": [
+      {
+        "id": "[\"engine\",\"smelter\"]",
+        "open": true
+      },
+      {
+        "id": "[\"smelter\",\"storage\"]",
+        "open": true
+      },
+      {
+        "id": "[\"storage\",\"workshop\"]",
+        "open": true
+      },
+      {
+        "id": "[\"workshop\",\"cockpit\"]",
+        "open": true
+      },
+      {
+        "id": "[\"cabin\",\"storage\"]",
+        "open": true
+      },
+      {
+        "id": "[\"storage\",\"kitchen\"]",
+        "open": true
+      }
+    ],
+    "production": {
+      "stock": {
+        "ironOre": 19,
+        "ironBar": 0
+      },
+      "orders": [
+        {
+          "id": "migration",
+          "recipeId": "smeltIron",
+          "stationId": "furnace",
+          "status": "carrying-ore",
+          "progressSeconds": 0
+        }
+      ]
+    },
+    "construction": {
+      "orders": [],
+      "nextId": 1
+    },
+    "director": {
+      "orders": [],
+      "pausedBackground": [],
+      "lastMaintenance": [],
+      "family": {
+        "eventId": null,
+        "secondsTogether": 0
+      },
+      "nextId": 1,
+      "computerLevel": 1,
+      "minuteOfDay": 422.79999999999745,
+      "activeJob": {
+        "source": "maintenance",
+        "order": {
+          "id": 0,
+          "stationId": "reactor",
+          "priority": "low",
+          "progressSeconds": 0
+        }
+      },
+      "activeTransport": null,
+      "lastPhase": "work",
+      "autoIndex": 1,
+      "leisureIndex": 0,
+      "completedOrders": 0,
+      "computerRequested": false,
+      "elapsed": 2.8,
+      "gardenReady": true,
+      "nextGardenReadyAt": 0,
+      "autoHarvest": false,
+      "gatheredHerbs": 0,
+      "retryAfter": 0,
+      "nextChildChoice": 18.7,
+      "childChoice": 1
+    },
+    "callum": {
+      "position": {
+        "x": 11,
+        "y": 2
+      },
+      "order": {
+        "id": "bed",
+        "name": "Bed",
+        "action": "Rest",
+        "result": "Resting",
+        "facing": "east",
+        "tiles": [
+          {
+            "x": 15,
+            "y": 2
+          }
+        ]
+      },
+      "stepEnd": {
+        "x": 11,
+        "y": 3
+      },
+      "progress": 0.4,
+      "facing": "west",
+      "leg": 1
+    },
+    "ellie": {
+      "goalId": "garden",
+      "travel": {
+        "position": {
+          "x": 14,
+          "y": 5
+        },
+        "order": {
+          "id": "bunk",
+          "tiles": [
+            {
+              "x": 14,
+              "y": 4
+            }
+          ],
+          "facing": "west"
+        },
+        "stepEnd": null,
+        "progress": 0,
+        "facing": "west",
+        "leg": -1
+      }
+    },
+    "pip": {
+      "enabled": true,
+      "task": null,
+      "travel": {
+        "position": {
+          "x": 19,
+          "y": 14
+        },
+        "order": {
+          "id": "furnace",
+          "name": "Smelter",
+          "action": "Check furnace",
+          "result": "Inspecting the furnace",
+          "facing": "north",
+          "tiles": [
+            {
+              "x": 8,
+              "y": 10
+            }
+          ]
+        },
+        "stepEnd": null,
+        "progress": 0,
+        "facing": "north",
+        "leg": -1
+      },
+      "idleSeconds": 0,
+      "patrolIndex": 0,
+      "retrySeconds": 0
+    },
+    "nextProductionId": 1,
+    "transportPolicy": "pip",
+    "transportAssignments": []
+  },
+  "removedTiles": [
+    {
+      "x": 11,
+      "y": -2
+    },
+    {
+      "x": 16,
+      "y": -2
+    },
+    {
+      "x": 11,
+      "y": -1
+    },
+    {
+      "x": 11,
+      "y": 0
+    },
+    {
+      "x": 11,
+      "y": 1
+    },
+    {
+      "x": 11,
+      "y": 2
+    },
+    {
+      "x": 11,
+      "y": 3
+    },
+    {
+      "x": 11,
+      "y": 4
+    },
+    {
+      "x": 18,
+      "y": 12
+    },
+    {
+      "x": 19,
+      "y": 13
+    },
+    {
+      "x": 19,
+      "y": 14
+    },
+    {
+      "x": 19,
+      "y": 16
+    },
+    {
+      "x": 13,
+      "y": 17
+    },
+    {
+      "x": 14,
+      "y": 5
+    }
+  ]
+}

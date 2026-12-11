@@ -1,0 +1,71 @@
+{
+  "version": "0.2",
+  "identity": "near silence - worn ship, human home, eerie rare contact",
+  "defaultPreset": "near_silence",
+  "assetGainIsBaked": true,
+  "instructions": [
+    "Assets are remastered at near-silent levels. Do not reapply v0.1 suggestedGainDb.",
+    "No autoplay before a user gesture. User can mute all sound immediately.",
+    "The experience remains fully legible and playable with every sound muted.",
+    "Do not normalize/loudness-match these files to commercial music levels.",
+    "No soundtrack looping; music only on hand-authored narrative events, no more than once per 30 minutes.",
+    "Do not play any machinery sound solely due to a simulation tick or a GUI redraw.",
+    "Preserve empty space and dead-quiet gaps; do not fill silence with beeps.",
+    "External vacuum has no propagation. Inside EVA helmet only suit, radio and transmitted contact sounds.",
+    "A robot with zero battery returns to its registered bay and charges to full; no repeated warning sounds."
+  ],
+  "buses": {
+    "master": {
+      "defaultGainDb": 0
+    },
+    "ambience": {
+      "defaultGainDb": 0
+    },
+    "machinery": {
+      "defaultGainDb": 0
+    },
+    "ui": {
+      "defaultGainDb": 0
+    },
+    "music": {
+      "defaultGainDb": 0
+    },
+    "voice": {
+      "defaultGainDb": 0
+    }
+  },
+  "concurrency": {
+    "ambientLoops": 1,
+    "machineryLoops": 1,
+    "robotLoops": 1,
+    "shortSfxVoices": 2,
+    "musicTracks": 1
+  },
+  "crossFadeSeconds": 3.0,
+  "cameraRules": {
+    "interior": "One nearest room tone only; crossfade between rooms, never layer all room ambiences",
+    "exteriorView": "No ambient layer; dead silence except story-critical player UI, no asteroid-space explosions",
+    "evaPlayer": "Only helmet breathing, suit systems and direct/tether contact, quiet",
+    "remoteRobot": "Silent unless close and visually relevant",
+    "charging": "One low charging loop for the whole bay at most; not one per robot"
+  },
+  "specialRules": {
+    "routineRobotNotifications": "muted",
+    "routineProductionComplete": "muted",
+    "normalRadarSweeps": "muted",
+    "radarManualPingOnly": true,
+    "themeMusic": "one-shot only for a meaningful scripted story beat; not automatic idle ambiance",
+    "muteWhenTabHidden": true,
+    "cancelOrResumeAfterHidden": "on-visible resume only actual ongoing loops; never replay old one-shots",
+    "warnUserAudiblyOnlyForNewCriticalFault": true,
+    "replayEventsOnLoad": false
+  },
+  "testGoals": {
+    "musicInNormalIdleMinutesPerHour": 0,
+    "discreteSfxDuringIdle": 0,
+    "audibleSoundInExteriorCameraWithoutEVAOrUI": 0,
+    "backgroundAmbienceRmsDbFSApproxMax": -53,
+    "ordinaryEventPeakDbFSApproxMax": -32,
+    "neverClip": true
+  }
+}

@@ -1,0 +1,8 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+*.local
+npm-debug.log*
+.DS_Store
+Idle-Space-Game-Steg-10c.html

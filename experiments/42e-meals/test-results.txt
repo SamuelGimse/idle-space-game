@@ -1,0 +1,88 @@
+TAP version 13
+# Subtest: garden food comes first; mixed meal requires two physical pickups
+ok 1 - garden food comes first; mixed meal requires two physical pickups
+  ---
+  duration_ms: 5.438961
+  type: 'test'
+  ...
+# Subtest: no eating if Ellie is walking, yielded, or not at her actual stool
+ok 2 - no eating if Ellie is walking, yielded, or not at her actual stool
+  ---
+  duration_ms: 0.378952
+  type: 'test'
+  ...
+# Subtest: one portion serves Ellie first; Callum can eat later in the same slot
+ok 3 - one portion serves Ellie first; Callum can eat later in the same slot
+  ---
+  duration_ms: 0.631052
+  type: 'test'
+  ...
+# Subtest: cancel after pickup refunds once and grants no bonus
+ok 4 - cancel after pickup refunds once and grants no bonus
+  ---
+  duration_ms: 0.43078
+  type: 'test'
+  ...
+# Subtest: save/load with held food preserves all portions and progress
+ok 5 - save/load with held food preserves all portions and progress
+  ---
+  duration_ms: 0.935282
+  type: 'test'
+  ...
+# Subtest: save/load rejects duplicate recipients, invalid source and completed active order
+ok 6 - save/load rejects duplicate recipients, invalid source and completed active order
+  ---
+  duration_ms: 1.015618
+  type: 'test'
+  ...
+# Subtest: old saves default to empty meal history, and legacy stays inactive
+ok 7 - old saves default to empty meal history, and legacy stays inactive
+  ---
+  duration_ms: 0.292372
+  type: 'test'
+  ...
+# Subtest: blocked access falls back to reachable food; closed routes stop progress
+ok 8 - blocked access falls back to reachable food; closed routes stop progress
+  ---
+  duration_ms: 0.508067
+  type: 'test'
+  ...
+# Subtest: new day opens fresh meal slots, clock rewind cannot double-feed within the day
+ok 9 - new day opens fresh meal slots, clock rewind cannot double-feed within the day
+  ---
+  duration_ms: 0.873088
+  type: 'test'
+  ...
+# Subtest: meal cannot continue beyond its own window or after midnight
+ok 10 - meal cannot continue beyond its own window or after midnight
+  ---
+  duration_ms: 0.693887
+  type: 'test'
+  ...
+# Subtest: patch changes only the five target modules, adds meal service and preserves markup
+ok 11 - patch changes only the five target modules, adds meal service and preserves markup
+  ---
+  duration_ms: 4.130816
+  type: 'test'
+  ...
+# Subtest: patch rejects already patched HTML
+ok 12 - patch rejects already patched HTML
+  ---
+  duration_ms: 1.781799
+  type: 'test'
+  ...
+# Subtest: patch rejects an unexpected source version or duplicate anchor
+ok 13 - patch rejects an unexpected source version or duplicate anchor
+  ---
+  duration_ms: 0.425512
+  type: 'test'
+  ...
+1..13
+# tests 13
+# suites 0
+# pass 13
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 107.774564

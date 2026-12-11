@@ -1,0 +1,47 @@
+import {
+  default as manifest,
+} from '../assets/sprites.json';
+import {
+  type CrewActor,
+  drawActor,
+} from './people.ts';
+import {
+  layer,
+} from './pixels.ts';
+
+const urls = import.meta.glob<string>('../assets/*/*.png', {
+  eager: true,
+  query: '?inline',
+  import: 'default',
+});
+export type EquipmentArt = Record<string, HTMLCanvasElement>;
+export type SpriteSet = { equipment: EquipmentArt; callum: string; ellie: string };
+
+async function loadImage(file: string) {
+  const url = urls['../assets/' + file];
+  if (!url) throw new Error('Missing sprite ' + file);
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  const c = layer(img.width, img.height);
+  c.drawImage(img, 0, 0);
+  return c.canvas;
+}
+
+function portrait(art: EquipmentArt, actor: CrewActor): string {
+  const c = layer(24, 32);
+  drawActor(c, art, actor, 12, 32, { direction: 'south', moving: false, frame: 0 });
+  return c.canvas.toDataURL();
+}
+
+export async function loadSprites(): Promise<SpriteSet> {
+  const entries = await Promise.all(
+    manifest.files.map(async (f) => [f.id, await loadImage(f.file)] as const),
+  );
+  const equipment = Object.fromEntries(entries);
+  return {
+    equipment,
+    callum: portrait(equipment, 'callum'),
+    ellie: portrait(equipment, 'ellie'),
+  };
+}

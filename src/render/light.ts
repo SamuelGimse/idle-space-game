@@ -1,0 +1,196 @@
+import {
+  type Rectangle,
+} from '../sim/ship.ts';
+
+export type Light = {
+  readonly x: number;
+  readonly y: number;
+  readonly radius: number;
+  readonly rgb: readonly [number, number, number];
+  readonly pulse?: boolean;
+  readonly driftPhase?: number;
+};
+
+type Occluder = {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+  width: number;
+  height: number;
+};
+
+function inside(box: Occluder, x: number, y: number) {
+  return x >= box.left && x < box.right && y >= box.top && y < box.bottom;
+}
+
+function nearbyBlockers(source: Light, blockers: readonly Rectangle[]) {
+  const boxes: Occluder[] = [];
+  for (const { x, y, width, height } of blockers) {
+    if (width <= 0 || height <= 0) {
+      continue;
+    }
+    // Rays travel between pixel centres. Edges sit half a pixel to either side.
+    const left = x - source.x - 0.5;
+    const top = y - source.y - 0.5;
+    const right = left + width;
+    const bottom = top + height;
+    const nearestX = Math.max(left, -right, 0);
+    const nearestY = Math.max(top, -bottom, 0);
+    if (nearestX ** 2 + nearestY ** 2 >= source.radius ** 2) {
+      continue;
+    }
+    const box = { left, top, right, bottom, width, height };
+    if (!inside(box, 0, 0)) {
+      boxes.push(box);
+    }
+  }
+  return boxes;
+}
+
+function inShadow(dx: number, dy: number, boxes: readonly Occluder[]) {
+  const left = Math.min(dx, 0);
+  const right = Math.max(dx, 0);
+  const top = Math.min(dy, 0);
+  const bottom = Math.max(dy, 0);
+  for (const box of boxes) {
+    if (right < box.left || left >= box.right || bottom < box.top || top >= box.bottom) {
+      continue;
+    }
+    if (inside(box, dx, dy)) {
+      continue;
+    }
+    // X and Y overlap. The last separating axis is perpendicular to the ray.
+    const cross = dx * (box.top + box.bottom) - dy * (box.left + box.right);
+    if (Math.abs(cross) <= Math.abs(dx) * box.height + Math.abs(dy) * box.width) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function accumulate(
+  buffer: Float32Array,
+  width: number,
+  height: number,
+  source: Light,
+  blockers: readonly Rectangle[],
+) {
+  const { x, y, radius, rgb } = source;
+  if (radius <= 0) {
+    return;
+  }
+  const boxes = nearbyBlockers(source, blockers);
+  const firstRow = Math.max(0, Math.ceil(y - radius));
+  const lastRow = Math.min(height - 1, Math.floor(y + radius));
+  for (let row = firstRow; row <= lastRow; row++) {
+    const dy = row - y;
+    const span = Math.sqrt(radius * radius - dy * dy);
+    const firstColumn = Math.max(0, Math.ceil(x - span));
+    const lastColumn = Math.min(width - 1, Math.floor(x + span));
+    for (let column = firstColumn; column <= lastColumn; column++) {
+      const dx = column - x;
+      if (inShadow(dx, dy, boxes)) {
+        continue;
+      }
+      const falloff = (1 - Math.sqrt(dx * dx + dy * dy) / radius) ** 2;
+      const index = (row * width + column) * 3;
+      buffer[index] = (buffer[index] ?? 0) + rgb[0] * falloff;
+      buffer[index + 1] = (buffer[index + 1] ?? 0) + rgb[1] * falloff;
+      buffer[index + 2] = (buffer[index + 2] ?? 0) + rgb[2] * falloff;
+    }
+  }
+}
+
+// Build once per light or geometry change. Apply to fresh RGBA pixels each frame.
+export function buildLighting(
+  width: number,
+  height: number,
+  sources: readonly Light[],
+  blockers: readonly Rectangle[],
+) {
+  const size = width * height * 3;
+  const steady = new Float32Array(size);
+  const pulses = new Float32Array(size);
+  const driftSine = new Float32Array(size);
+  const driftCosine = new Float32Array(size);
+  for (const source of sources) {
+    accumulate(source.pulse ? pulses : steady, width, height, source, blockers);
+    if (source.driftPhase !== undefined) {
+      const sine = Math.cos(source.driftPhase) * 0.045;
+      const cosine = Math.sin(source.driftPhase) * 0.045;
+      accumulate(driftSine, width, height, {
+        ...source,
+        rgb: [source.rgb[0] * sine, source.rgb[1] * sine, source.rgb[2] * sine],
+      }, blockers);
+      accumulate(driftCosine, width, height, {
+        ...source,
+        rgb: [source.rgb[0] * cosine, source.rgb[1] * cosine, source.rgb[2] * cosine],
+      }, blockers);
+    }
+  }
+  const local = new Float32Array(size);
+  let lastX = -100;
+  let lastY = -100;
+  const clearLocal = () => {
+    const left = Math.max(0, lastX - 44);
+    const right = Math.min(width, lastX + 45);
+    for (let y = Math.max(0, lastY - 44); y < Math.min(height, lastY + 45); y++) {
+      local.fill(0, 3 * (y * width + left), 3 * (y * width + right));
+    }
+  };
+  return (
+    data: Uint8ClampedArray,
+    time: number,
+    ambient: number,
+    torch?: { x: number; y: number },
+    region: Rectangle = { x: 0, y: 0, width, height },
+    reducedEffects = false,
+  ): void => {
+    if (![region.x, region.y, region.width, region.height].every(Number.isSafeInteger) ||
+      region.x < 0 || region.y < 0 || region.width < 1 || region.height < 1 ||
+      region.x + region.width > width || region.y + region.height > height ||
+      data.length !== region.width * region.height * 4) {
+      throw new Error('Invalid lighting region');
+    }
+    const x = torch?.x ?? -100;
+    const y = torch?.y ?? -100;
+    if (x !== lastX || y !== lastY) {
+      clearLocal();
+      if (torch)
+        accumulate(local, width, height, { x, y, radius: 42, rgb: [1.04, 0.91, 0.69] }, blockers);
+      lastX = x;
+      lastY = y;
+    }
+    const variation = reducedEffects ? 1 : 1 + 0.04 * Math.sin(time * 2.5);
+    const sine = reducedEffects ? 0 : Math.sin(time * 0.85);
+    const cosine = reducedEffects ? 0 : Math.cos(time * 0.85);
+    const drift = (channel: number) => (driftSine[channel] ?? 0) * sine + (driftCosine[channel] ?? 0) * cosine;
+    const skyRed = ambient * 0.91;
+    const skyGreen = ambient * 1.03;
+    const skyBlue = ambient * 1.36;
+    for (let row = 0; row < region.height; row++) {
+      const start = 3 * ((row + region.y) * width + region.x);
+      for (let column = 0; column < region.width; column++) {
+        const pixel = 4 * (row * region.width + column);
+        const channel = start + column * 3;
+        if (data[pixel + 3] === 0) {
+          continue;
+        }
+        const red =
+          (steady[channel] ?? 0) + (local[channel] ?? 0) + (pulses[channel] ?? 0) * variation + drift(channel);
+        const green =
+          (steady[channel + 1] ?? 0) +
+          (local[channel + 1] ?? 0) +
+          (pulses[channel + 1] ?? 0) * variation + drift(channel + 1);
+        const blue =
+          (steady[channel + 2] ?? 0) +
+          (local[channel + 2] ?? 0) +
+          (pulses[channel + 2] ?? 0) * variation + drift(channel + 2);
+        data[pixel] = (data[pixel] ?? 0) * (skyRed + red * 0.67) + red * 11;
+        data[pixel + 1] = (data[pixel + 1] ?? 0) * (skyGreen + green * 0.72) + green * 9;
+        data[pixel + 2] = (data[pixel + 2] ?? 0) * (skyBlue + blue * 0.8) + blue * 10;
+      }
+    }
+  };
+}

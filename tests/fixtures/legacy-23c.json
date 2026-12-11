@@ -1,0 +1,675 @@
+{
+  "snapshot": {
+    "version": 1,
+    "layout": "home-v1",
+    "doors": [
+      {
+        "id": "[\"engine\",\"smelter\"]",
+        "open": true
+      },
+      {
+        "id": "[\"smelter\",\"storage\"]",
+        "open": true
+      },
+      {
+        "id": "[\"storage\",\"workshop\"]",
+        "open": true
+      },
+      {
+        "id": "[\"workshop\",\"cockpit\"]",
+        "open": true
+      },
+      {
+        "id": "[\"cabin\",\"storage\"]",
+        "open": true
+      },
+      {
+        "id": "[\"storage\",\"kitchen\"]",
+        "open": true
+      }
+    ],
+    "production": {
+      "stock": {
+        "ironOre": 19,
+        "ironBar": 0
+      },
+      "orders": [
+        {
+          "id": "legacy",
+          "recipeId": "smeltIron",
+          "stationId": "furnace",
+          "status": "carrying-ore",
+          "progressSeconds": 0
+        }
+      ]
+    },
+    "construction": {
+      "orders": [],
+      "nextId": 1
+    },
+    "director": {
+      "orders": [],
+      "pausedBackground": [],
+      "lastMaintenance": [],
+      "family": {
+        "eventId": null,
+        "secondsTogether": 0
+      },
+      "nextId": 1,
+      "computerLevel": 1,
+      "minuteOfDay": 422.79999999999745,
+      "activeJob": {
+        "source": "maintenance",
+        "order": {
+          "id": 0,
+          "stationId": "reactor",
+          "priority": "low",
+          "progressSeconds": 0
+        }
+      },
+      "activeTransport": null,
+      "lastPhase": "work",
+      "autoIndex": 1,
+      "completedOrders": 0,
+      "computerRequested": false,
+      "elapsed": 2.8,
+      "gardenReady": true,
+      "nextGardenReadyAt": 0,
+      "autoHarvest": false,
+      "gatheredHerbs": 0,
+      "retryAfter": 0,
+      "nextChildChoice": 18.7,
+      "childChoice": 1
+    },
+    "callum": {
+      "position": {
+        "x": 22,
+        "y": 9
+      },
+      "order": {
+        "id": "reactor",
+        "name": "Drive reactor",
+        "action": "Check reactor",
+        "result": "Reading the gauges",
+        "facing": "north",
+        "tiles": [
+          {
+            "x": 2,
+            "y": 10
+          }
+        ]
+      },
+      "stepEnd": {
+        "x": 21,
+        "y": 9
+      },
+      "progress": 0.4,
+      "facing": "west",
+      "leg": 1
+    },
+    "ellie": {
+      "goalId": "garden",
+      "travel": {
+        "position": {
+          "x": 14,
+          "y": 15
+        },
+        "order": {
+          "id": "garden",
+          "tiles": [
+            {
+              "x": 14,
+              "y": 15
+            }
+          ],
+          "facing": "west"
+        },
+        "stepEnd": null,
+        "progress": 0,
+        "facing": "west",
+        "leg": -1
+      }
+    },
+    "pip": {
+      "enabled": true,
+      "task": null,
+      "travel": {
+        "position": {
+          "x": 15,
+          "y": 10
+        },
+        "order": null,
+        "stepEnd": null,
+        "progress": 0,
+        "facing": "north",
+        "leg": -1
+      },
+      "idleSeconds": 0,
+      "patrolIndex": 0,
+      "retrySeconds": 0
+    },
+    "nextProductionId": 1
+  },
+  "walkable": [
+    {
+      "x": 0,
+      "y": 6
+    },
+    {
+      "x": 1,
+      "y": 6
+    },
+    {
+      "x": 2,
+      "y": 6
+    },
+    {
+      "x": 3,
+      "y": 6
+    },
+    {
+      "x": 4,
+      "y": 6
+    },
+    {
+      "x": 0,
+      "y": 7
+    },
+    {
+      "x": 4,
+      "y": 7
+    },
+    {
+      "x": 0,
+      "y": 8
+    },
+    {
+      "x": 4,
+      "y": 8
+    },
+    {
+      "x": 0,
+      "y": 9
+    },
+    {
+      "x": 4,
+      "y": 9
+    },
+    {
+      "x": 0,
+      "y": 10
+    },
+    {
+      "x": 1,
+      "y": 10
+    },
+    {
+      "x": 2,
+      "y": 10
+    },
+    {
+      "x": 3,
+      "y": 10
+    },
+    {
+      "x": 4,
+      "y": 10
+    },
+    {
+      "x": 6,
+      "y": 6
+    },
+    {
+      "x": 7,
+      "y": 6
+    },
+    {
+      "x": 8,
+      "y": 6
+    },
+    {
+      "x": 9,
+      "y": 6
+    },
+    {
+      "x": 10,
+      "y": 6
+    },
+    {
+      "x": 6,
+      "y": 7
+    },
+    {
+      "x": 10,
+      "y": 7
+    },
+    {
+      "x": 6,
+      "y": 8
+    },
+    {
+      "x": 10,
+      "y": 8
+    },
+    {
+      "x": 6,
+      "y": 9
+    },
+    {
+      "x": 10,
+      "y": 9
+    },
+    {
+      "x": 6,
+      "y": 10
+    },
+    {
+      "x": 7,
+      "y": 10
+    },
+    {
+      "x": 8,
+      "y": 10
+    },
+    {
+      "x": 9,
+      "y": 10
+    },
+    {
+      "x": 10,
+      "y": 10
+    },
+    {
+      "x": 12,
+      "y": 6
+    },
+    {
+      "x": 13,
+      "y": 6
+    },
+    {
+      "x": 14,
+      "y": 6
+    },
+    {
+      "x": 15,
+      "y": 6
+    },
+    {
+      "x": 16,
+      "y": 6
+    },
+    {
+      "x": 17,
+      "y": 6
+    },
+    {
+      "x": 18,
+      "y": 6
+    },
+    {
+      "x": 12,
+      "y": 7
+    },
+    {
+      "x": 18,
+      "y": 7
+    },
+    {
+      "x": 12,
+      "y": 8
+    },
+    {
+      "x": 18,
+      "y": 8
+    },
+    {
+      "x": 12,
+      "y": 9
+    },
+    {
+      "x": 18,
+      "y": 9
+    },
+    {
+      "x": 12,
+      "y": 10
+    },
+    {
+      "x": 13,
+      "y": 10
+    },
+    {
+      "x": 14,
+      "y": 10
+    },
+    {
+      "x": 15,
+      "y": 10
+    },
+    {
+      "x": 16,
+      "y": 10
+    },
+    {
+      "x": 17,
+      "y": 10
+    },
+    {
+      "x": 18,
+      "y": 10
+    },
+    {
+      "x": 20,
+      "y": 7
+    },
+    {
+      "x": 25,
+      "y": 7
+    },
+    {
+      "x": 20,
+      "y": 8
+    },
+    {
+      "x": 25,
+      "y": 8
+    },
+    {
+      "x": 20,
+      "y": 9
+    },
+    {
+      "x": 21,
+      "y": 9
+    },
+    {
+      "x": 22,
+      "y": 9
+    },
+    {
+      "x": 23,
+      "y": 9
+    },
+    {
+      "x": 24,
+      "y": 9
+    },
+    {
+      "x": 25,
+      "y": 9
+    },
+    {
+      "x": 20,
+      "y": 10
+    },
+    {
+      "x": 21,
+      "y": 10
+    },
+    {
+      "x": 22,
+      "y": 10
+    },
+    {
+      "x": 23,
+      "y": 10
+    },
+    {
+      "x": 24,
+      "y": 10
+    },
+    {
+      "x": 25,
+      "y": 10
+    },
+    {
+      "x": 27,
+      "y": 6
+    },
+    {
+      "x": 28,
+      "y": 6
+    },
+    {
+      "x": 29,
+      "y": 6
+    },
+    {
+      "x": 30,
+      "y": 6
+    },
+    {
+      "x": 31,
+      "y": 6
+    },
+    {
+      "x": 32,
+      "y": 6
+    },
+    {
+      "x": 28,
+      "y": 7
+    },
+    {
+      "x": 29,
+      "y": 7
+    },
+    {
+      "x": 32,
+      "y": 7
+    },
+    {
+      "x": 27,
+      "y": 8
+    },
+    {
+      "x": 28,
+      "y": 8
+    },
+    {
+      "x": 29,
+      "y": 8
+    },
+    {
+      "x": 32,
+      "y": 8
+    },
+    {
+      "x": 27,
+      "y": 9
+    },
+    {
+      "x": 28,
+      "y": 9
+    },
+    {
+      "x": 29,
+      "y": 9
+    },
+    {
+      "x": 30,
+      "y": 9
+    },
+    {
+      "x": 31,
+      "y": 9
+    },
+    {
+      "x": 32,
+      "y": 9
+    },
+    {
+      "x": 27,
+      "y": 10
+    },
+    {
+      "x": 28,
+      "y": 10
+    },
+    {
+      "x": 29,
+      "y": 10
+    },
+    {
+      "x": 30,
+      "y": 10
+    },
+    {
+      "x": 31,
+      "y": 10
+    },
+    {
+      "x": 32,
+      "y": 10
+    },
+    {
+      "x": 33,
+      "y": 10
+    },
+    {
+      "x": 12,
+      "y": 2
+    },
+    {
+      "x": 13,
+      "y": 2
+    },
+    {
+      "x": 14,
+      "y": 2
+    },
+    {
+      "x": 15,
+      "y": 2
+    },
+    {
+      "x": 14,
+      "y": 3
+    },
+    {
+      "x": 15,
+      "y": 3
+    },
+    {
+      "x": 16,
+      "y": 3
+    },
+    {
+      "x": 17,
+      "y": 3
+    },
+    {
+      "x": 14,
+      "y": 4
+    },
+    {
+      "x": 15,
+      "y": 4
+    },
+    {
+      "x": 16,
+      "y": 4
+    },
+    {
+      "x": 17,
+      "y": 4
+    },
+    {
+      "x": 13,
+      "y": 12
+    },
+    {
+      "x": 14,
+      "y": 12
+    },
+    {
+      "x": 15,
+      "y": 12
+    },
+    {
+      "x": 13,
+      "y": 13
+    },
+    {
+      "x": 14,
+      "y": 13
+    },
+    {
+      "x": 15,
+      "y": 13
+    },
+    {
+      "x": 14,
+      "y": 14
+    },
+    {
+      "x": 15,
+      "y": 14
+    },
+    {
+      "x": 14,
+      "y": 15
+    },
+    {
+      "x": 15,
+      "y": 15
+    }
+  ],
+  "doors": [
+    {
+      "id": "[\"engine\",\"smelter\"]",
+      "tiles": [
+        {
+          "x": 5,
+          "y": 8
+        }
+      ]
+    },
+    {
+      "id": "[\"smelter\",\"storage\"]",
+      "tiles": [
+        {
+          "x": 11,
+          "y": 8
+        }
+      ]
+    },
+    {
+      "id": "[\"storage\",\"workshop\"]",
+      "tiles": [
+        {
+          "x": 19,
+          "y": 8
+        }
+      ]
+    },
+    {
+      "id": "[\"workshop\",\"cockpit\"]",
+      "tiles": [
+        {
+          "x": 26,
+          "y": 8
+        }
+      ]
+    },
+    {
+      "id": "[\"cabin\",\"storage\"]",
+      "tiles": [
+        {
+          "x": 14,
+          "y": 5
+        }
+      ]
+    },
+    {
+      "id": "[\"storage\",\"kitchen\"]",
+      "tiles": [
+        {
+          "x": 15,
+          "y": 11
+        }
+      ]
+    }
+  ]
+}

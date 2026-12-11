@@ -1,0 +1,204 @@
+<script setup lang="ts">
+import {
+  ref,
+} from 'vue';
+
+import type {
+  BuildKind,
+} from '../sim/buildQueue.ts';
+import type {
+  BuildRow,
+} from '../sim/session.ts';
+
+defineProps<{
+  rows: readonly BuildRow[];
+  canOrder: boolean;
+  placementActive: boolean;
+  placementDescription: string;
+  placementValid: boolean;
+  manageOnly?: boolean;
+}>();
+
+const emit = defineEmits<{
+  add: [kind: BuildKind];
+  move: [id: string, index: number];
+  cancel: [id: string];
+  place: [id: string];
+  nudge: [dx: number, dy: number];
+  rotate: [];
+  mirror: [];
+  confirm: [];
+  dismiss: [];
+}>();
+const dragging = ref<string | null>(null);
+
+function startDrag(event: DragEvent, id: string): void {
+  dragging.value = id;
+  event.dataTransfer?.setData('text/plain', id);
+}
+
+function drop(index: number): void {
+  if (dragging.value) emit('move', dragging.value, index);
+  dragging.value = null;
+}
+</script>
+
+<template>
+  <section
+    class="build-queue"
+    aria-label="Construction orders"
+  >
+    <strong>Build queue</strong>
+    <small
+      v-if="!manageOnly"
+    >1 Iron bar per prototype room · place an outline before construction.</small>
+    <div
+      v-if="placementActive && !manageOnly"
+      class="placement"
+    >
+      <strong>Place blueprint</strong>
+      <small>{{ placementDescription }}</small>
+      <small>Click a grid position or use the arrows. Gold marks the hatch.</small>
+      <div
+        class="build-actions"
+      >
+        <button
+          type="button"
+          aria-label="Move blueprint left"
+          @click="emit('nudge', -1, 0)"
+        >←</button>
+        <button
+          type="button"
+          aria-label="Move blueprint up"
+          @click="emit('nudge', 0, -1)"
+        >↑</button>
+        <button
+          type="button"
+          aria-label="Move blueprint down"
+          @click="emit('nudge', 0, 1)"
+        >↓</button>
+        <button
+          type="button"
+          aria-label="Move blueprint right"
+          @click="emit('nudge', 1, 0)"
+        >→</button>
+        <button
+          type="button"
+          @click="emit('rotate')"
+        >Rotate 90°</button>
+        <button
+          type="button"
+          @click="emit('mirror')"
+        >Mirror</button>
+        <button
+          type="button"
+          :disabled="!placementValid"
+          @click="emit('confirm')"
+        >Confirm blueprint</button>
+        <button
+          type="button"
+          @click="emit('dismiss')"
+        >Cancel placement</button>
+      </div>
+    </div>
+    <div
+      v-if="!manageOnly"
+      class="build-actions"
+    >
+      <button
+        type="button"
+        :disabled="!canOrder"
+        @click="emit('add', 'workshop')"
+      >Queue workshop module</button>
+      <button
+        type="button"
+        :disabled="!canOrder"
+        @click="emit('add', 'storage')"
+      >Queue storage module</button>
+    </div>
+    <div
+      class="queue-list"
+    >
+    <small
+      v-if="rows.length === 0"
+    >No build orders</small>
+    <div
+      v-for="(order, index) in rows"
+      :key="order.id"
+      class="build-order"
+      draggable="true"
+      @dragstart="startDrag($event, order.id)"
+      @dragover.prevent
+      @drop.prevent="drop(index)"
+      @dragend="dragging = null"
+    >
+      <span
+        class="build-label"
+      >{{ index + 1 }}. {{ order.label }}<small>{{ order.status }}</small></span>
+      <button
+        type="button"
+        :aria-label="'Move ' + order.id + ' up'"
+        :disabled="index === 0"
+        @click="emit('move', order.id, index - 1)"
+      >↑</button>
+      <button
+        type="button"
+        :aria-label="'Move ' + order.id + ' down'"
+        :disabled="index === rows.length - 1"
+        @click="emit('move', order.id, index + 1)"
+      >↓</button>
+      <button
+        v-if="!manageOnly"
+        type="button"
+        :disabled="order.locked"
+        @click="emit('place', order.id)"
+      >{{ order.placed ? 'Move blueprint' : 'Place' }}</button>
+      <button
+        type="button"
+        :disabled="order.locked"
+        @click="emit('cancel', order.id)"
+      >Cancel</button>
+    </div>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.queue-list {
+  display: grid;
+  gap: 4px;
+  max-height: 220px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+.build-queue {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+}
+.placement {
+  display: grid;
+  gap: 6px;
+  border: 1px solid #457583;
+  padding: 8px;
+}
+.build-actions,
+.build-order {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.build-order {
+  padding: 5px;
+  border-bottom: 1px solid #5a4136;
+  cursor: grab;
+}
+.build-label {
+  flex: 1 1 140px;
+}
+small {
+  display: block;
+  color: #b2a18a;
+}
+</style>

@@ -1,0 +1,961 @@
+import {
+  computed,
+  nextTick,
+  onMounted,
+  onUnmounted,
+  reactive,
+  ref,
+  shallowReactive,
+  shallowRef,
+} from 'vue';
+
+import {
+  createSelectedHome,
+  roomNames,
+  type Station,
+  stationFor as findStation,
+  stationsFor,
+} from '../content/home.ts';
+import type {
+  ShipCamera,
+} from '../render/camera.ts';
+import {
+  type SpriteSet,
+} from '../render/crew.ts';
+import {
+  type Circuit,
+  type Hotspot,
+  lightControls,
+  type Power,
+} from '../render/fixtures.ts';
+import {
+  type SceneOptions,
+  startScene,
+} from '../render/scene.ts';
+import {
+  BlueprintEditor,
+} from '../sim/blueprintEditor.ts';
+import type {
+  BuildKind,
+} from '../sim/buildQueue.ts';
+import {
+  type SpaceTargetId,
+} from '../sim/exploration.ts';
+import {
+  Journey,
+} from '../sim/journey.ts';
+import {
+  furnitureName,
+  type Panel,
+  type SettingsTab,
+  type WorkTab,
+} from '../sim/panels.ts';
+import {
+  shortestRoute,
+} from '../sim/path.ts';
+import type {
+  MachinePriority,
+} from '../sim/production.ts';
+import {
+  downloadCheckpoint,
+  importCheckpoint,
+  SessionPersistence,
+} from '../sim/saveSlot.ts';
+import {
+  CrewSession,
+  doorNames,
+  stationPanelFor,
+} from '../sim/session.ts';
+import {
+  contains,
+  type Door,
+  tileKey,
+} from '../sim/ship.ts';
+import type {
+  TransportMode,
+} from '../sim/transportPolicy.ts';
+
+export function useDeckView(sprites: SpriteSet) {
+  const home = createSelectedHome();
+  const world = {
+    ...home,
+    astronaut: shallowReactive(home.astronaut),
+    doors: home.doors.map((entry) => shallowReactive(entry)),
+  };
+  const travel = shallowReactive(new Journey(world));
+  const stations = stationsFor(world);
+  const stationFor = (id: Station['id']) => findStation(id, world);
+  const session = new CrewSession(world, travel, 20);
+  session.setTransportPolicy('auto');
+  const persistence = new SessionPersistence(session);
+  const editor = new BlueprintEditor(session);
+  const flightPosition = shallowRef(session.systems.position);
+  const { director, ellie } = session;
+  const ellieFeet = shallowRef(ellie.feet);
+  const botFeet = shallowRef(session.bot.travel.feet);
+  const minute = ref(director.minute);
+  const queueRevision = ref(0);
+  const canvas = ref<HTMLCanvasElement>();
+  const zoomLabel = ref('Fit');
+  const zoomInEnabled = ref(true);
+  const zoomOutEnabled = ref(true);
+  const actionButton = ref<HTMLButtonElement>();
+  const controls = ref(true);
+  const grid = ref(false);
+  const routeMode = ref(false);
+  const ambient = ref(44);
+  const reducedEffects = ref(window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const soundEnabled = ref(false);
+  const power = reactive<Power>({
+    ceiling: true,
+    torch: true,
+    bed: true,
+    terminal: true,
+    bridge: true,
+    furnace: true,
+    coffin: true,
+    reactor: true,
+  });
+  const panel = ref<Panel>('');
+  const workTab = ref<WorkTab>('work');
+  const settingsTab = ref<SettingsTab>('game');
+  const selection = shallowRef<Station>();
+  const hovered = shallowRef<Hotspot>();
+  const note = ref('');
+  const active = computed(() => stations.find((station) => station.id === travel.active?.id));
+  const phase = computed(() => travel.state);
+  const selectedItem = computed(() => world.fixtures.find((obj) => obj.id === selection.value?.id));
+  const destination = computed(() => selection.value ?? active.value ?? stationFor('bed'));
+  const route = computed(() => {
+    const goal = destination.value;
+    if (!goal) return null;
+    if (!selection.value && travel.active) return travel.route;
+    return shortestRoute(world, world.astronaut.position, new Set(goal.tiles.map(tileKey)));
+  });
+  const switches = computed(() => {
+    void queueRevision.value;
+    return world.doors.filter((door) => !door.passage).map((door, index) => ({
+      name: world.layoutId === 'home-v4' ? door.roomIds.filter((id) => id !== 'main-corridor').map((id) => roomNames[id] ?? id).join(' / ') : doorNames[index] ?? door.roomIds.join(' / '),
+      door,
+      open: door.open,
+      state: door.open ? 'Open' : 'Shut',
+    }));
+  });
+  const ellieStatus = computed(() => {
+    void minute.value;
+    void queueRevision.value;
+    return session.childStatus;
+  });
+  const timeText = computed(() => {
+    void minute.value;
+    return director.clock;
+  });
+  const taskQueue = computed(() => {
+    void queueRevision.value;
+    return session.queueRows;
+  });
+  const productionRows = computed(() => {
+    void queueRevision.value;
+    return session.productionRows;
+  });
+  const productionSummary = computed(() => {
+    void queueRevision.value;
+    return session.productionSummary;
+  });
+  const ironOre = computed(() => {
+    void queueRevision.value;
+    return session.ironOre;
+  });
+  const ironBars = computed(() => {
+    void queueRevision.value;
+    return session.ironBars;
+  });
+  const canOrder = computed(() => {
+    void queueRevision.value;
+    return session.canOrder;
+  });
+  const pcLevel = computed(() => {
+    void queueRevision.value;
+    return director.level;
+  });
+  const canUpgrade = computed(() => {
+    void queueRevision.value;
+    return session.canUpgrade;
+  });
+  const upgradeLabel = computed(() => {
+    void queueRevision.value;
+    return session.upgradeLabel;
+  });
+  const queueSummary = computed(() => {
+    void queueRevision.value;
+    return session.queueSummary;
+  });
+  const activeOrderId = computed(() => {
+    void queueRevision.value;
+    return director.activeOrderId;
+  });
+  const usedCapacity = computed(() => {
+    void queueRevision.value;
+    return session.usedCapacity;
+  });
+  const selectedRoom = computed(() => {
+    const obj = selectedItem.value;
+    const room = world.rooms.find((entry) => obj && contains(entry, obj));
+    return room ? roomNames[room.id] : '';
+  });
+  const status = computed(() => {
+    void queueRevision.value;
+    void minute.value;
+    void ellieFeet.value;
+    return session.status;
+  });
+  const destinationStatus = computed(() => {
+    if (!route.value) return 'Path blocked';
+    if (route.value.length === 1) return 'Here';
+    return steps(route.value.length - 1);
+  });
+  const isBed = computed(() => selection.value?.id === 'bed');
+  const isGarden = computed(() => selection.value?.id === 'garden');
+  const queueActionText = computed(() => `Queue ${selection.value?.action ?? 'task'}`);
+  const autoHarvestEnabled = computed(() => {
+    void queueRevision.value;
+    return director.harvestAutomatically;
+  });
+  const autoHarvestText = computed(() => autoHarvestEnabled.value ? 'Auto Harvest ON' : 'Auto Harvest OFF');
+  const gardenStatus = computed(() => {
+    void minute.value;
+    void queueRevision.value;
+    return director.plantsReady ? 'Ready to harvest' : 'Growing';
+  });
+  const stationPanel = computed(() => panel.value === 'station' && !!selection.value);
+  const hoverItem = computed(() =>
+    hovered.value?.action === 'select' ? hovered.value.fixture : undefined);
+  const marked = computed(() => hoverItem.value ?? selectedItem.value);
+  const roomTip = computed(() => {
+    const target = hovered.value;
+    if (!controls.value || !target) return '';
+    if (target.action === 'solar') return 'Solar array';
+    if (target.action === 'room') return roomNames[target.roomId] ?? target.roomId;
+    if (target.action === 'expansion') return 'Sealed expansion hatch';
+    if (target.action === 'hatch') return doorText(target.door);
+    if (target.action === 'select') return stationFor(target.fixture.id)?.name ?? furnitureName(target.fixture.id);
+    if (target.action === 'space-target') return session.systems.target(target.targetId)?.name ?? '';
+    if (target.action === 'actor') return target.actorId === 'ellie' ? 'Ellie' : target.actorId === 'pip' ? 'Pip' : 'Callum';
+    return lightControls.find((item) => item.id === target.action)?.label ?? '';
+  });
+  const showRoute = computed(() => routeMode.value || stationPanel.value);
+  const activeRoute = computed(
+    () => showRoute.value && (phase.value !== 'arrived' || stationPanel.value),
+  );
+  const showHelp = computed(
+    () => !panel.value && !active.value && !hovered.value && !grid.value && !routeMode.value,
+  );
+  const hint = computed(() => {
+    if (note.value) return note.value;
+    if (phase.value === 'blocked') {
+      const closed = switches.value.filter((entry) => !entry.open);
+      if (closed.length === 1) return 'Open the ' + closed[0]?.name?.toLowerCase() + ' door';
+      return 'Check the closed doors';
+    }
+    if (roomTip.value) return roomTip.value;
+    if (grid.value) return 'Mint · floor     Gold · use point     Red · closed door';
+    if (routeMode.value && !stationPanel.value && !active.value)
+      return 'Bed · ' + destinationStatus.value;
+    if (showHelp.value) return 'Click equipment to manage it. Callum works automatically.';
+    return '';
+  });
+  const hasHint = computed(() => !!hint.value && panel.value === '');
+  const blocked = computed(() => phase.value === 'blocked');
+  const actions = computed(() =>
+    stations.map((station) => ({ station, active: station.id === active.value?.id })));
+  const placementActive = computed(() => { void queueRevision.value; return editor.active; });
+  const placementDescription = computed(() => { void queueRevision.value; return editor.description; });
+  const placementValid = computed(() => { void queueRevision.value; return editor.preview?.valid ?? false; });
+  const solarEnabled = computed(() => { void queueRevision.value; return session.systems.solarEnabled; });
+  const powerSummary = computed(() => { void queueRevision.value; return session.powerSummary; });
+  const manualFlight = computed(() => { void queueRevision.value; return session.systems.manualRequested; });
+  const flight = computed(() => {
+    void flightPosition.value;
+    void queueRevision.value;
+    return session.flightReadout;
+  });
+  const furnace = computed(() => { void queueRevision.value; return session.furnaceReadout; });
+  const solar = computed(() => { void queueRevision.value; return session.solarReadout; });
+  const machinePriority = computed(() => { void queueRevision.value; return session.machinePriority; });
+  const storageReady = computed(() => { void queueRevision.value; return session.exploration.coffinFound; });
+  const constructionAvailable = computed(() => { void queueRevision.value; return session.constructionAvailable; });
+  const botAvailable = computed(() => { void queueRevision.value; return session.botAvailable; });
+  const cargoRestored = computed(() => { void queueRevision.value; return session.cargoRestored; });
+  const scrap = computed(() => { void queueRevision.value; return session.scrap; });
+  const restorationRows = computed(() => { void queueRevision.value; return session.restoration.rows; });
+  const selectedRoomId = ref('');
+  const selectedPort = ref('');
+  const restoreRoom = computed(() => { void queueRevision.value; return session.roomReadout(selectedRoomId.value); });
+  const selectedSpaceTarget = ref<SpaceTargetId | null>(null);
+  const selectedFurniture = ref('');
+  const targetView = computed(() => {
+    void queueRevision.value;
+    return selectedSpaceTarget.value ? session.targetReadout(selectedSpaceTarget.value) : undefined;
+  });
+  const radarTargets = computed(() => {
+    void queueRevision.value;
+    return session.radarTargets.slice(0, 30).flatMap((target) => {
+      const readout = session.targetReadout(target.id);
+      return readout ? [readout] : [];
+    });
+  });
+  const radar = computed(() => {
+    void queueRevision.value;
+    const universe = session.systems.universe;
+    return { level: universe.radarLevel, range: universe.radarRange, discoveries: universe.knownIds.length };
+  });
+  const collectorLevel = computed(() => { void queueRevision.value; return session.systems.universe.collectorLevel; });
+  const panelTitle = computed(() => {
+    if (panel.value === 'target') return targetView.value?.name ?? 'Target';
+    const titles: Record<Panel, string> = {
+      '': '', furniture: selectedFurniture.value, station: selection.value?.name ?? 'Equipment', computer: 'Work PC',
+      construction: 'Construction PC', production: 'Smelter', inventory: 'Black Hole Storage Coffin',
+      robot: 'Pip · Cargo Bot', cockpit: 'Cockpit', radar: 'Radar', target: 'Target',
+      collector: 'Collector', solar: 'Solar array', settings: 'Settings', tasks: 'Equipment directory',
+      doors: 'Doors', lights: 'Lighting', room: roomNames[selectedRoomId.value] ?? 'Room', expansion: 'Expansion hatch',
+    };
+    return titles[panel.value];
+  });
+  const activeProgress = computed(() => { void queueRevision.value; return director.progress; });
+  const options = computed<SceneOptions>(() => {
+    void queueRevision.value;
+    void minute.value;
+    return {
+    power,
+    ambient: ambient.value / 100,
+    reducedEffects: reducedEffects.value,
+    route: route.value,
+    showRoute: controls.value && activeRoute.value,
+    grid: controls.value && grid.value,
+    highlight: controls.value ? marked.value : undefined,
+    selected: stationPanel.value,
+    ellieFeet: ellieFeet.value,
+    ellieSleeping: director.childSleeping,
+    ellieDirection: ellie.travel.direction,
+    pcLevel: pcLevel.value,
+    plantsReady: director.plantsReady,
+    carriedMaterial: session.callumCargo,
+    ...(session.botAvailable ? { botFeet: botFeet.value } : {}),
+    botDirection: session.bot.travel.direction,
+    botCargo: session.botCargo,
+    botActivity: session.bot.pose,
+    furnaceWorking: session.furnaceWorking,
+      televisionActive: session.televisionActive,
+      blueprints: [...session.blueprints.filter((entry) => entry.room.id !== 'module-' + editor.id), ...(editor.preview ? [editor.preview] : [])],
+      solarEnabled: solarEnabled.value,
+      flightPosition: flightPosition.value,
+      flightThrust: session.systems.thrust,
+      universe: session.systems.universe,
+      pilotSeated: session.pilotSeated,
+      coffinFound: session.exploration.coffinFound,
+      asteroidOre: session.exploration.asteroidOre,
+      wreckSalvaged: session.exploration.wreckSalvaged,
+      salvageReady: session.canSalvageWreck,
+    };
+  });
+  let scene: ReturnType<typeof startScene> | undefined;
+  let messageTimer: number | undefined;
+
+  function steps(count: number) {
+    return count + (count === 1 ? ' step' : ' steps');
+  }
+  function inform(text: string) {
+    note.value = text;
+    window.clearTimeout(messageTimer);
+    messageTimer = window.setTimeout(() => {
+      note.value = '';
+    }, 2100);
+  }
+  function doorText(door: Door) {
+    const name = doorNames[world.doors.indexOf(door)] ?? '';
+    return (door.open ? 'Close ' : 'Open ') + name.toLowerCase() + ' door';
+  }
+  let lastQueue = '';
+  let stopSimulation: (() => void) | undefined;
+  function update() {
+    const key = session.queueRevision;
+    if (lastQueue !== key) {
+      lastQueue = key;
+      queueRevision.value++;
+    }
+    if (minute.value !== director.minute) minute.value = director.minute;
+    const feet = ellie.feet;
+    if (feet.x !== ellieFeet.value.x || feet.y !== ellieFeet.value.y) ellieFeet.value = feet;
+    const position = session.systems.position;
+    if (position.x !== flightPosition.value.x || position.y !== flightPosition.value.y) flightPosition.value = position;
+    const robot = session.bot.travel.feet;
+    if (robot.x !== botFeet.value.x || robot.y !== botFeet.value.y) botFeet.value = robot;
+  }
+  function close() {
+    editor.cancel();
+    queueRevision.value++;
+    panel.value = '';
+    session.setComputerOpen(false);
+    selection.value = undefined;
+    selectedSpaceTarget.value = null;
+    hovered.value = undefined;
+  }
+  function show(view: Panel) {
+    const visible = panel.value === view;
+    close();
+    controls.value = true;
+    if (!visible) panel.value = view;
+  }
+  function openRoom(id: string): void {
+    close();
+    controls.value = true;
+    selectedRoomId.value = id;
+    panel.value = 'room';
+    queueRevision.value++;
+  }
+  function select(station: Station | undefined) {
+    if (!station) return;
+    const room = world.rooms.find((entry) => world.lockedRooms?.has(entry.id) && station.tiles.some((point) => contains(entry, point)));
+    if (room) { openRoom(room.id); return; }
+    if (station.id === 'coffin' && world.layoutId === 'home-v4' && !session.exploration.coffinFound) { openRoom('storage'); return; }
+    editor.cancel();
+    queueRevision.value++;
+    controls.value = true;
+    selection.value = station;
+    selectedSpaceTarget.value = null;
+    hovered.value = undefined;
+    panel.value = stationPanelFor(station.id);
+    if (panel.value === 'computer') workTab.value = 'work';
+    session.setComputerOpen(station.id === 'desk');
+    void nextTick(() => actionButton.value?.focus({ preventScroll: true }));
+  }
+  function openTarget(id: SpaceTargetId): void {
+    close();
+    controls.value = true;
+    session.systems.universe.observe(id);
+    selectedSpaceTarget.value = id;
+    panel.value = 'target';
+    queueRevision.value++;
+  }
+  function cancel() {
+    director.skipCurrent();
+    routeMode.value = false;
+    close();
+  }
+  function run(station: Station | undefined) {
+    if (!station) return;
+    if (director.enqueue(station.id)) {
+      inform('Added to the work queue');
+      queueRevision.value++;
+    } else {
+      inform('Computer queue full. Upgrade the PC for more slots.');
+    }
+    close();
+  }
+  const buildRows = computed(() => {
+    void queueRevision.value;
+    return session.buildRows;
+  });
+  const botStatus = computed(() => {
+    void queueRevision.value;
+    return session.botAvailable ? session.bot.status : 'Not installed';
+  });
+  const transportPolicy = computed(() => {
+    void queueRevision.value;
+    return session.transportPolicy;
+  });
+  const transportSummary = computed(() => {
+    void queueRevision.value;
+    return session.transportSummary;
+  });
+  function setTransportPolicy(mode: TransportMode): void {
+    session.setTransportPolicy(mode);
+    queueRevision.value++;
+  }
+  function assignTransport(id: string, mode: TransportMode | 'default'): void {
+    if (!session.assignTransport(id, mode)) inform('Current cargo must be delivered first');
+    queueRevision.value++;
+  }
+  function addBuild(kind: BuildKind): void {
+    if (session.requestBuild(kind)) inform('Blueprint queued');
+    else inform('Storage unavailable or computer queue full.');
+    queueRevision.value++;
+  }
+  function moveBuild(id: string, index: number): void {
+    session.moveBuild(id, index);
+    queueRevision.value++;
+  }
+  function cancelBuild(id: string): void {
+    if (session.cancelBuild(id) && editor.id === id) editor.cancel();
+    queueRevision.value++;
+  }
+  function beginBlueprint(id: string): void {
+    if (!editor.begin(id)) inform('No valid blueprint placement');
+    queueRevision.value++;
+  }
+  function nudgeBlueprint(dx: number, dy: number): void {
+    editor.nudge(dx, dy);
+    queueRevision.value++;
+  }
+  function rotateBlueprint(): void { editor.rotate(); queueRevision.value++; }
+  function mirrorBlueprint(): void { editor.mirror(); queueRevision.value++; }
+  function cancelBlueprint(): void { editor.cancel(); queueRevision.value++; }
+  function confirmBlueprint(): void {
+    if (editor.confirm()) inform('Construction site placed');
+    else inform('Invalid construction site');
+    queueRevision.value++;
+  }
+  function toggleSolar(): void {
+    session.systems.solarEnabled = !session.systems.solarEnabled;
+    queueRevision.value++;
+  }
+  function toggleManualFlight(): void {
+    session.toggleManualFlight();
+    queueRevision.value++;
+  }
+  function setMachinePriority(priority: MachinePriority): void {
+    session.setMachinePriority(priority);
+    update();
+  }
+  function setCourse(target: SpaceTargetId | null): void {
+    session.setCourse(target);
+    update();
+  }
+  function brakeFlight(): void { session.brakeFlight(); update(); }
+  function upgradeRadar(): void { session.upgradeRadar(); update(); }
+  function upgradeCollector(): void { session.upgradeCollector(); update(); }
+  function collectTarget(id: SpaceTargetId, kind: string): void {
+    if (kind === 'wreck') {
+      const result = session.salvageTarget(id);
+      if (result) inform(result === 'coffin' ? 'Storage Coffin recovered' : 'Recovered 1 iron ore');
+    } else session.mineTarget(id);
+    update();
+  }
+  function beginExpedition(): void {
+    if (!window.confirm('Start a new expedition? This resets the current unsaved session.')) return;
+    session.beginExpedition();
+    scene?.resetAudio();
+    scene?.resetCamera();
+    stopSimulation?.();
+    stopSimulation = session.start(update);
+    close();
+    update();
+  }
+  function releaseFlightKey(event: KeyboardEvent): void { session.systems.setKey(event.code, false); }
+  function releaseFlightKeys(): void { session.systems.releaseKeys(); }
+
+  const saving = ref(false);
+  const loadFile = ref<HTMLInputElement>();
+  function exportSave(): void {
+    downloadCheckpoint(session);
+  }
+  function selectSaveFile(): void {
+    loadFile.value?.click();
+  }
+  async function importSave(event: Event): Promise<void> {
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement)) return;
+    const file = target.files?.[0];
+    target.value = '';
+    if (!file || saving.value) return;
+    saving.value = true;
+    try {
+      await importCheckpoint(session, file);
+      scene?.resetAudio();
+      stopSimulation?.();
+      stopSimulation = session.start(update);
+      close();
+      update();
+      inform('Save file loaded');
+    } catch (error: unknown) {
+      inform('Invalid save file: ' + String(error));
+    } finally {
+      saving.value = false;
+    }
+  }
+  async function storeCheckpoint(): Promise<void> {
+    if (saving.value) return;
+    saving.value = true;
+    try {
+      await persistence.save();
+      inform('Game saved locally');
+    } catch (error: unknown) {
+      inform('Local save locked or unavailable. Use Save file in Settings.');
+      console.warn(error);
+    } finally {
+      saving.value = false;
+    }
+  }
+  async function loadCheckpoint(): Promise<void> {
+    if (saving.value) return;
+    saving.value = true;
+    try {
+      if (!(await persistence.load())) { inform('No valid saved game'); return; }
+      scene?.resetAudio();
+      stopSimulation?.();
+      stopSimulation = session.start(update);
+      close();
+      update();
+      inform('Saved game loaded');
+    } catch (error: unknown) {
+      inform('Local load unavailable. Use Load file in Settings.');
+      console.warn(error);
+    } finally {
+      saving.value = false;
+    }
+  }
+  function orderIron() {
+    if (session.requestSmeltIron()) {
+      queueRevision.value++;
+      inform('Production order added');
+    } else {
+      inform('Computer queue full. Upgrade the PC for more slots.');
+    }
+  }
+  function cancelProduction(id: string) {
+    if (session.cancelProduction(id)) {
+      queueRevision.value++;
+      inform('Production order cancelled');
+    }
+  }
+  function upgradePc() {
+    director.upgradeComputer();
+    queueRevision.value++;
+    inform('Prototype PC upgrade applied');
+  }
+  function removeOrder(id: number) {
+    director.cancel(id);
+    queueRevision.value++;
+  }
+  function cyclePriority(id: number) {
+    session.cyclePriority(id);
+    queueRevision.value++;
+  }
+  function reorder(id: number, displacement: number) {
+    director.moveOrder(id, displacement);
+    queueRevision.value++;
+  }
+  function toggleAutoHarvest() {
+    director.toggleAutoHarvest();
+    queueRevision.value++;
+  }
+  function demoClock(targetMinute: number) {
+    director.setClock(targetMinute);
+    minute.value = director.minute;
+    queueRevision.value++;
+  }
+
+  function perform() {
+    run(selection.value);
+  }
+  function toggleDoor(door: Door | undefined) {
+    if (!door) return;
+    if (!session.toggleDoor(door)) {
+      inform('An actor is in or approaching the doorway');
+      return;
+    }
+  }
+  function toggleLight(id: Circuit) {
+    power[id] = !power[id];
+  }
+  function toggleRoute() {
+    routeMode.value = !routeMode.value;
+    controls.value = true;
+  }
+  function toggleGrid() {
+    grid.value = !grid.value;
+    controls.value = true;
+  }
+  function toggleControls() {
+    controls.value = !controls.value;
+    hovered.value = undefined;
+  }
+  function toggleSound(): void {
+    soundEnabled.value = scene?.toggleSound() ?? false;
+  }
+
+  function syncCamera(camera: ShipCamera): void {
+    zoomLabel.value = camera.zoomLabel;
+    zoomInEnabled.value = camera.canZoomIn;
+    zoomOutEnabled.value = camera.canZoomOut;
+    hovered.value = undefined;
+  }
+  function zoomCamera(direction: number): void {
+    scene?.zoom(direction);
+  }
+  function resetCamera(): void {
+    scene?.resetCamera();
+  }
+  function point(event: MouseEvent) {
+    hovered.value = controls.value ? scene?.hit(event) : undefined;
+  }
+  function interact(event: MouseEvent) {
+    if (!controls.value) {
+      toggleControls();
+      return;
+    }
+    if (editor.active && scene) { editor.point(scene.tileAt(event)); queueRevision.value++; return; }
+    const hit = scene?.hit(event);
+    if (!hit) {
+      close();
+      return;
+    }
+    if (hit.action === 'solar') {
+      show('solar');
+      return;
+    }
+    if (hit.action === 'room') { openRoom(hit.roomId); return; }
+    if (hit.action === 'expansion') { selectedPort.value = hit.portId; show('expansion'); return; }
+    if (hit.action === 'hatch') {
+      toggleDoor(hit.door);
+      return;
+    }
+    if (hit.action === 'select') {
+      const station = stationFor(hit.fixture.id);
+      if (station) select(station);
+      else {
+        close();
+        selectedFurniture.value = furnitureName(hit.fixture.id);
+        panel.value = 'furniture';
+      }
+      return;
+    }
+    if (hit.action === 'space-target') {
+      openTarget(hit.targetId);
+      return;
+    }
+    if (hit.action === 'actor') {
+      if (hit.actorId === 'ellie') select(stationFor('ellie'));
+      else if (hit.actorId === 'pip') show('robot');
+      else select(stationFor('desk'));
+      return;
+    }
+    toggleLight(hit.action);
+  }
+  function keyboard(event: KeyboardEvent) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) return;
+    if (session.systems.setKey(event.code, true)) { event.preventDefault(); return; }
+    if (event.code === 'Escape' && session.systems.manualRequested) { toggleManualFlight(); return; }
+    if (event.repeat) return;
+    const light = lightControls.find((item) => 'Key' + item.key === event.code);
+    if (light) {
+      toggleLight(light.id);
+      return;
+    }
+    switch (event.code) {
+      case 'Equal':
+      case 'NumpadAdd':
+        zoomCamera(1);
+        break;
+      case 'Minus':
+      case 'NumpadSubtract':
+        zoomCamera(-1);
+        break;
+      case 'Digit0':
+      case 'Numpad0':
+        resetCamera();
+        break;
+      case 'KeyS':
+        select(stationFor('bed'));
+        break;
+      case 'KeyJ':
+        select(stationFor('ellie'));
+        break;
+      case 'KeyD':
+        toggleDoor(world.doors.find((d) => d.roomIds.includes('cabin')));
+        break;
+      case 'KeyE':
+        toggleDoor(world.doors.find((d) => d.roomIds.includes('cockpit')));
+        break;
+      case 'KeyR':
+        toggleRoute();
+        break;
+      case 'KeyG':
+        toggleGrid();
+        break;
+      case 'KeyH':
+        toggleControls();
+        break;
+      case 'KeyL':
+        show('lights');
+        break;
+      case 'KeyA':
+        select(stationFor('desk'));
+        break;
+      case 'KeyO':
+        show('doors');
+        break;
+      case 'Escape':
+        if (!controls.value) {
+          controls.value = true;
+        } else close();
+        break;
+    }
+  }
+  onMounted(async () => {
+    const resumed = await persistence.open();
+    if (resumed) update();
+    if (canvas.value)
+      scene = startScene(
+        canvas.value,
+        world,
+        sprites,
+        travel,
+        () => options.value,
+        syncCamera,
+      );
+    stopSimulation = session.start(update);
+    window.addEventListener('keydown', keyboard);
+    window.addEventListener('keyup', releaseFlightKey);
+    window.addEventListener('blur', releaseFlightKeys);
+    if (resumed) inform('Saved game resumed');
+    else if (!persistence.writable) inform('Local saves unavailable or another tab owns this slot.');
+  });
+  onUnmounted(() => {
+    scene?.stop();
+    stopSimulation?.();
+    persistence.dispose();
+    window.clearTimeout(messageTimer);
+    window.removeEventListener('keydown', keyboard);
+    window.removeEventListener('keyup', releaseFlightKey);
+    window.removeEventListener('blur', releaseFlightKeys);
+    releaseFlightKeys();
+  });
+
+  return {
+    canvas,
+    stationFor,
+    constructionAvailable,
+    botAvailable,
+    cargoRestored,
+    scrap,
+    restorationRows,
+    restoreRoom,
+    selectedPort,
+    orderRestoration: () => { if (!session.requestRestoration(selectedRoomId.value)) inform('Missing materials or queue full'); queueRevision.value++; },
+    cancelRestoration: (id: string) => { if (!session.cancelRestoration(id)) inform('Materials already collected'); queueRevision.value++; },
+    recoverScrap: () => { session.recoverRoomScrap(); queueRevision.value++; },
+    soundEnabled,
+    toggleSound,
+    reducedEffects,
+    toggleEffects: () => { reducedEffects.value = !reducedEffects.value; },
+    buildRows,
+    placementActive,
+    placementDescription,
+    placementValid,
+    beginBlueprint,
+    nudgeBlueprint,
+    rotateBlueprint,
+    mirrorBlueprint,
+    cancelBlueprint,
+    confirmBlueprint,
+    solarEnabled,
+    powerSummary,
+    toggleSolar,
+    manualFlight,
+    machinePriority,
+    setMachinePriority,
+    storageReady,
+    flight,
+    furnace,
+    solar,
+    radar,
+    radarTargets,
+    collectorLevel,
+    targetView,
+    openTarget,
+    workTab,
+    settingsTab,
+    panelTitle,
+    activeProgress,
+    brakeFlight,
+    upgradeRadar,
+    upgradeCollector,
+    collectTarget,
+    setCourse,
+    beginExpedition,
+    toggleManualFlight,
+    addBuild,
+    moveBuild,
+    cancelBuild,
+    botStatus,
+    transportPolicy,
+    transportSummary,
+    setTransportPolicy,
+    assignTransport,
+    saving,
+    storeCheckpoint,
+    loadCheckpoint,
+    loadFile,
+    exportSave,
+    selectSaveFile,
+    importSave,
+    hovered,
+    point,
+    interact,
+    controls,
+    zoomOutEnabled,
+    zoomCamera,
+    resetCamera,
+    zoomLabel,
+    zoomInEnabled,
+    show,
+    status,
+    blocked,
+    timeText,
+    select,
+    ellieStatus,
+    active,
+    cancel,
+    hasHint,
+    hint,
+    stationPanel,
+    isBed,
+    selectedRoom,
+    selection,
+    route,
+    destinationStatus,
+    isGarden,
+    gardenStatus,
+    director,
+    actionButton,
+    perform,
+    queueActionText,
+    autoHarvestEnabled,
+    toggleAutoHarvest,
+    autoHarvestText,
+    power,
+    toggleLight,
+    close,
+    panel,
+    pcLevel,
+    usedCapacity,
+    ambient,
+    taskQueue,
+    productionRows,
+    productionSummary,
+    ironOre,
+    ironBars,
+    canOrder,
+    orderIron,
+    cancelProduction,
+    queueSummary,
+    activeOrderId,
+    canUpgrade,
+    upgradeLabel,
+    reorder,
+    removeOrder,
+    cyclePriority,
+    upgradePc,
+    demoClock,
+    actions,
+    switches,
+    toggleDoor,
+    note,
+    routeMode,
+    toggleRoute,
+    grid,
+    toggleGrid,
+    toggleControls,
+  };
+}
