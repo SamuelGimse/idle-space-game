@@ -73,6 +73,46 @@ Opprettet 11. desember 2026. Fase 4 har fortsatt forrang. Ingen av de nye sakene
 - PR #14/#15 inneholder draft-assets; merge er kun bevaring, ikke kunstgodkjenning. Ingen integrasjon før review. PR #9/#11 inneholder forslag; ingen ny balanse/kanon eller Home Light er automatisk godkjent.
 - Ny fase 5-kode venter på eksplisitt fase 4-akseptanse. Forarbeid til #22–25 skal ikke lage konkurrerende roadmap. Behold 01–66, 43a–c og eksisterende release-entrypoints.
 
+
+## Arbeidsrunde 3 — status og neste avgrensede leveranser
+
+Oppdatert 11. desember 2026, etter verifisering av main `ea4c7e2956969933c69709862a1ddbb494d6fe20` og [grønn CI-run 48880818069](https://github.com/SamuelGimse/idle-space-game/actions/runs/48880818069). Denne seksjonen oppdaterer status og startbetingelser fra tidligere runder; eldre avsnitt og domenerapporter er historiske når de avviker. Fase 4-akseptansen er fortsatt åpen, selv om CI er grønn.
+
+### Verifiserte leveranser og restarbeid
+
+| Sak | Levert / status | Gjenstår |
+| --- | --- | --- |
+| #1/#2/#16 | Typed 42d på main. PR #32 reparerte CI; 9/9 jobber, Node 24, full verify, Vue/HTTP-lagring. | #2 eier full feature-/art-akseptanse. Ikke likestill CI med ferdig fase 4. |
+| #8 | Klarsignal og teknisk forarbeid. Ingen `src/sim/domesticMeals.ts` på main ved kontroll. | Prioriter typed 42e-måltidsport og reell kandidatverifikasjon. |
+| #17/#37/#44 | Audio-policy, native Chromium og loop recovery merget i PR #28/#41/#47. | Full lytting, skjult fane og godkjent familie-eventintegrasjon. |
+| #18/#38 | Isolert korridorgeometri og preview/cache-isolasjon merget i PR #29/#39. | #59 bygger videre på modellkontrakten; live construction/session/render/save etter koordinering og art-akseptanse. |
+| #19 | Ingen handoff funnet. | Draft 02 og visuell godkjenning; ikke integrer draft 01 som godkjent. |
+| #20/#43 | Migreringskontrakt/fixtures og checkpoint-recovery merget i PR #27/#46. | #51 snapshotvalidering, #57 detached preflight; tapsfri cross-layout implementasjon og review. |
+| #21 | Arbeidskøkontrakt/fixtures merget i PR #30. | #58 isolert capability-read-model, senere kontroller i begge adaptere. |
+| #22–25 | Tekniske spesifikasjoner og referansefixtures merget i PR #33/#34/#48/#49. | Fase 4-akseptanse, #60 felles bootstrap, godkjente designvalg og faktisk runtime. |
+| #36 | Reell Vue-start, Cargo Hold, scrap, Smelter/Collection Room og midtordre-persistens merget i PR #40. | #52 full progresjon videre til Workshop/Pip, #53 matproduksjon. |
+| #42 | Énfinger touch-pan merget i PR #45. | #50 pinch-zoom; #62 mobil HUD/menyer. |
+| Pages | Isolert spillbar Vue-kandidat fra `e2e977891cfc69e48d2a4c6e2749cf9a6087c800`, ikke siste main automatisk. | #61 reproducerbart kandidatbevis; separat autorisasjon for ny publisering. |
+
+Merget betyr leveranse på main, ikke automatisk lukking av sak eller full akseptanse. #50 og #51 ble opprettet parallelt av en annen arbeidschat og er kanoniske for sine avgrensninger. #54 ble lukket som duplikat av #50; detaljert pinch-akseptanse ble sendt til #50. #62 erstatter duplikatet i denne arbeidsrunden.
+
+### Nye oppgaver og startbetingelser
+
+| Sak | Prioritet | Start / scope |
+| --- | --- | --- |
+| [#52 — Vue-progresjon til Pip](https://github.com/SamuelGimse/idle-space-game/issues/52) | P0 | Start nå; test videre fra #36 uten injiserte ressurser. |
+| [#53 — Fysisk matproduksjon](https://github.com/SamuelGimse/idle-space-game/issues/53) | P1 | Start nå; eksisterende 42d-food, ikke dupliser #8. |
+| [#55 — Radar-/navigasjonskart](https://github.com/SamuelGimse/idle-space-game/issues/55) | P2 | Start isolert read-model/komponent. Adapterintegrasjon koordineres med #8/#21. |
+| [#56 — Visuell renderer-QA](https://github.com/SamuelGimse/idle-space-game/issues/56) | P2 | Start nå; reelle captures, ikke automatisk kunstgodkjenning. |
+| [#57 — Migreringspreflight](https://github.com/SamuelGimse/idle-space-game/issues/57) | P1 | Start ren modul/test under #20; ikke konkurrer med #51 eller #43/saveSlot. |
+| [#58 — Typed work-order capabilities](https://github.com/SamuelGimse/idle-space-game/issues/58) | P1 | Start read-only modul/test under #21; ingen ny ordre-/sessionmutasjon. |
+| [#59 — Korridorcommit/topologi](https://github.com/SamuelGimse/idle-space-game/issues/59) | P1 | Start isolert modell/test under #18; ikke aktiver live eller endre delt save før handoff. |
+| [#60 — Fase 5 bootstrap](https://github.com/SamuelGimse/idle-space-game/issues/60) | P2 | Start felles økonomi-/avhengighetsreview av #7/#22–25. Ingen ny runtimebalanse eller fase 5-kode. |
+| [#61 — Kandidatbygg og metadata](https://github.com/SamuelGimse/idle-space-game/issues/61) | P2 | Start CI/artefaktvalidering; ingen automatisk deploy. |
+| [#62 — Mobil HUD og popovers](https://github.com/SamuelGimse/idle-space-game/issues/62) | P1 | Start responsive UI-test/fiks; ikke rør kamera/gesture #50. |
+
+**Arbeidsrekkefølge:** #8 (42e-port) og #52 (full startakseptanse) er førsteprioritet; #50/#51/#53/#56 og isolerte #57–59 kan gå parallelt. Koordiner delte workflow-/Vue-/session-filer. #19 og #3/#4 venter på faktisk asset-review/godkjenning før runtime-integrasjon. #60 kan løse beslutningsgrunnlag mens #2-gate er åpen. Alle nye saker krever faktisk teststatus, verifisert remote og avgrenset diff. Ingen ny fase 5-runtime eller promotering av kandidat før den avtalte godkjenningen.
+
 ---
 
 ## Tidligere arbeidsplan (historikk)
