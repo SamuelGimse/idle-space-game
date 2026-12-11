@@ -27,7 +27,8 @@ export type AudioState = {
 };
 
 type LoopName = 'room' | 'machine' | 'robot';
-type Loop = { id: string; audio: HTMLAudioElement; volume: number };
+type Loop = { id: string; audio: HTMLAudioElement; volume: number; release: () => void };
+const loopRetrySeconds = 2;
 const stepIds = ['step_metal_a', 'step_metal_b', 'step_metal_c', 'step_metal_d'] as const;
 const tilePixels = 16;
 
@@ -70,9 +71,11 @@ function clip(id: string, loop = false): HTMLAudioElement {
 export class ShipAudio {
   private readonly ship: Ship;
   private readonly loops = new Map<LoopName, Loop>();
+  private readonly loopRetries = new Map<LoopName, { id: string; until: number }>();
   private readonly voices = new Map<HTMLAudioElement, () => void>();
   private readonly cooldowns = new Map<string, number>();
   private active = false;
+  private disposed = false;
   private baseline: AudioState | null = null;
   private doorStates = new Map<string, boolean>();
   private stepDistance = 0;
@@ -90,14 +93,15 @@ export class ShipAudio {
   }
 
   toggle(): boolean {
+    if (this.disposed) return false;
     this.active = !this.active;
     this.reset();
     return this.active;
   }
 
   reset(): void {
-    for (const loop of this.loops.values()) loop.audio.pause();
-    this.loops.clear();
+    for (const [name, loop] of this.loops) this.stopLoop(name, loop);
+    this.loopRetries.clear();
     for (const [voice, release] of this.voices) {
       voice.pause();
       release();
@@ -110,6 +114,8 @@ export class ShipAudio {
   }
 
   dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
     this.reset();
     this.active = false;
     this.cooldowns.clear();
@@ -139,6 +145,13 @@ export class ShipAudio {
     void audio.play().catch(release);
   }
 
+  private stopLoop(name: LoopName, loop: Loop): void {
+    if (this.loops.get(name) !== loop) return;
+    this.loops.delete(name);
+    loop.release();
+    loop.audio.pause();
+  }
+
   private setLoop(name: LoopName, id: string | null, volume: number, delta: number): void {
     const current = this.loops.get(name);
     const change = delta / 1.5;
@@ -146,8 +159,7 @@ export class ShipAudio {
       current.volume = Math.max(0, current.volume - change);
       current.audio.volume = current.volume;
       if (current.volume > 0) return;
-      current.audio.pause();
-      this.loops.delete(name);
+      this.stopLoop(name, current);
     }
     if (!id || volume <= 0.001) return;
     const existing = this.loops.get(name);
@@ -156,16 +168,25 @@ export class ShipAudio {
       existing.audio.volume = Math.max(0, Math.min(1, existing.volume));
       return;
     }
+    const retry = this.loopRetries.get(name);
+    if (retry?.id === id && this.previousTime < retry.until) return;
+    this.loopRetries.delete(name);
     const audio = clip(id, true);
     audio.volume = 0;
-    this.loops.set(name, { id, audio, volume: 0 });
-    void audio.play().catch(() => {
-      if (this.loops.get(name)?.audio === audio) this.loops.delete(name);
-    });
+    const release = () => audio.removeEventListener('error', failed);
+    const loop: Loop = { id, audio, volume: 0, release };
+    const failed = () => {
+      if (this.loops.get(name) !== loop) return;
+      this.loopRetries.set(name, { id, until: this.previousTime + loopRetrySeconds });
+      this.stopLoop(name, loop);
+    };
+    this.loops.set(name, loop);
+    audio.addEventListener('error', failed, { once: true });
+    void audio.play().catch(failed);
   }
 
   update(state: AudioState, seconds: number): void {
-    if (!Number.isFinite(seconds)) return;
+    if (this.disposed || !Number.isFinite(seconds)) return;
     if (seconds < this.previousTime) {
       this.reset();
       this.cooldowns.clear();
