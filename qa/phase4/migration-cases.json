@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "baseline": "034f2fff3cfa46a4f1480f438adb886f906468a2",
+  "cases": {
+    "legacyV1Cargo": {
+      "seed": "tests/fixtures/legacy-23c.json#/snapshot",
+      "target": "legacy",
+      "setup": "Restore historical snapshot into createHome().",
+      "current": "Accept; normalize layout to home-v3. Pip carries one ironOre; inventory ironOre remains 19.",
+      "future": "Explicit modular conversion either preserves custody and route or rejects without altering original."
+    },
+    "legacyV2Cargo": {
+      "seed": "tests/fixtures/legacy-23d.json#/actual",
+      "target": "legacy",
+      "setup": "Restore historical snapshot into createHome().",
+      "current": "Accept; preserve production, construction, Callum and Pip travel. Deliver one bar, keep 19 ore.",
+      "future": "Retain production order ID migration and Pip ownership on conversion."
+    },
+    "legacyV2Boundary": {
+      "seed": "tests/fixtures/legacy-23d.json#/boundary",
+      "target": "legacy",
+      "setup": "Restore historical boundary snapshot into createHome().",
+      "current": "Accept; Ellie relocates to (15,5), Callum stepEnd null and progress 0, doors and production unchanged.",
+      "future": "Reject if target mapping cannot preserve ownership or legal route."
+    },
+    "legacyV3Roundtrip": {
+      "seed": "generated:legacy-v3",
+      "target": "legacy",
+      "setup": "Load legacyV2Cargo into createHome(), capture snapshot; restore it into a fresh createHome().",
+      "current": "Accept; snapshot layout home-v3 and all normalized production and custody state preserved.",
+      "future": "Legacy slot stays available after any separate conversion."
+    },
+    "legacyToModularBlocked": {
+      "seed": "tests/fixtures/legacy-23d.json#/actual",
+      "target": "modular",
+      "setup": "Import directly into createModularHome() with a separate pre-import live snapshot.",
+      "current": "Reject different ship layout; live snapshot unchanged.",
+      "future": "Only explicit validated conversion may accept; never direct import."
+    },
+    "invalidLegacyMovement": {
+      "seed": "tests/fixtures/legacy-23d.json#/actual",
+      "target": "legacy",
+      "setup": "Apply replace to the detached historical snapshot.",
+      "replace": {
+        "/callum/progress": 1
+      },
+      "current": "Reject invalid legacy movement edge; source and live snapshot unchanged.",
+      "future": "Reject SOURCE_INVALID before conversion."
+    },
+    "invalidLegacyReservation": {
+      "seed": "tests/fixtures/legacy-23d.json#/actual",
+      "target": "legacy",
+      "setup": "Apply replace to the detached historical snapshot.",
+      "replace": {
+        "/production/stock/ironOre": -1
+      },
+      "current": "Reject invalid saved stock; source and live snapshot unchanged.",
+      "future": "Reject LEDGER_CONFLICT or SOURCE_INVALID."
+    },
+    "modular42cDefaults": {
+      "seed": "generated:modular-fresh",
+      "target": "modular",
+      "setup": "Capture new CrewSession(createModularHome()).snapshot(); delete food and restoration.pipCommissioned.",
+      "remove": "/food; /restoration/pipCommissioned",
+      "current": "Accept; cultured 2, tomatoes 0, botAvailable false; no stock reward.",
+      "future": "Defaults only for absent older fields; distinguish legacy from new modular."
+    },
+    "modular42dCarryingFood": {
+      "seed": "generated:modular-harvest",
+      "target": "modular",
+      "setup": "Set clock 480, enqueue garden, tick simulationStep until foodReadout.carrying; save before delivery.",
+      "current": "Accept roundtrip; tomatoes 0 while carrying, then exactly 1 after physical delivery.",
+      "future": "Same custody and no extra food after conversion."
+    },
+    "modular42dReservedRestore": {
+      "seed": "generated:modular-reserved",
+      "target": "modular",
+      "setup": "Restore storage by ticks at clock 480, recover scrap once, request smelter before pickup; save.",
+      "current": "Accept; stock scrap 5, smelter reserved 3, available 2; cancel before pickup releases exactly 3.",
+      "future": "Preserve reservation owner and recoveredScrap, never award scrap twice."
+    },
+    "modular42dInvalidPlacement": {
+      "seed": "generated:modular-fresh",
+      "target": "modular",
+      "setup": "Set construction.nextId to 2; insert completed blueprint build-1 kind workshop at x=6 y=4 rotation=0 mirrored=false, overlapping storage.",
+      "current": "Reject invalid completed room geometry; live state unchanged.",
+      "future": "Reject GEOMETRY_CONFLICT, report old placement, preserve original."
+    },
+    "modular42dConflictingActors": {
+      "seed": "generated:modular-fresh",
+      "target": "modular",
+      "setup": "Copy Callum position into Ellie travel.position, set both stepEnd null and progress 0; retain other fields.",
+      "current": "Reject overlapping human reservations; live state unchanged.",
+      "future": "Reject invalid source before mapping."
+    },
+    "experimental42eGuard": {
+      "seed": "generated:modular-fresh",
+      "target": "modular",
+      "setup": "Add own meals property to food with an empty object (sentinel, not a valid full meal state).",
+      "add": {
+        "/food/meals": {}
+      },
+      "current": "Reject Experimental meal save; unchanged live snapshot.",
+      "future": "Use 42e-specific validation and explicit isolated slot; never strip meals."
+    },
+    "experimental42eMealInFlight": {
+      "seed": "generated:recovery-42e-meal",
+      "target": "experiment",
+      "setup": "Capture real recovered 42e meal snapshot while plates are held and order.progress is nonzero, using actual food.meals fields.",
+      "current": "Not a typed 42d load; reject stable import. Recovered 42e expected to preserve held portions and consumption state.",
+      "future": "Validate served/order/bonuses/consumed and resume exactly once; requires #8."
+    },
+    "migrationInvalidBlueprint": {
+      "seed": "generated:legacy-v3-built",
+      "target": "modular",
+      "setup": "Build a valid legacy module with actual APIs; choose a target attachment that overlaps a permanent room or solar hull.",
+      "current": "Cross-layout direct import rejected.",
+      "future": "Reject GEOMETRY_CONFLICT; keep source bytes, old build ID and paid cost."
+    },
+    "migrationAtomicWrite": {
+      "seed": "generated:legacy-v3",
+      "target": "modular",
+      "setup": "After valid candidate, deny destination writer lock or fail write; preserve previous destination checkpoint and export.",
+      "current": "No cross-layout transaction implemented.",
+      "future": "Reject DESTINATION_LOCKED or WRITE_FAILED; source, destination and both slot revisions remain intact."
+    }
+  }
+}
