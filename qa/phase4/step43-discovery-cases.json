@@ -1,0 +1,146 @@
+{
+  "schemaVersion": 1,
+  "baseline": "43da09b88d3bc236210c3116fd258db8eb76b145",
+  "status": "Proposed acceptance scenarios; not executed runtime tests.",
+  "targetId": "wreck",
+  "cases": {
+    "signalAtStart": {
+      "setup": "Fresh modular expedition; Universe already knows wreck.",
+      "action": "Initialize signal twice and tick.",
+      "expected": "Exactly one svale.signal; discovered IDs unchanged, no forced course or audio.",
+      "contentId": "svale.signal"
+    },
+    "signalDuringAuto": {
+      "setup": "AUTO is already navigating to another known target.",
+      "action": "Register first eligible signal while AUTO runs.",
+      "expected": "autoTarget and route unchanged; one unread indicator.",
+      "contentId": "svale.signal"
+    },
+    "remoteDecode": {
+      "setup": "Known wreck, signal available, outside near range.",
+      "action": "Decode if approved; attempt near inspection.",
+      "expected": "Broadcast available; near inspection rejected, no stock change.",
+      "contentId": "svale.broadcast"
+    },
+    "inspectUnrestored": {
+      "setup": "Fresh ship; fly into valid inspection range of wreck without Cargo Hold or Airlock.",
+      "action": "Inspect without salvage.",
+      "expected": "Inspection and located IDs become available; coffinFound false; remaining wreck 1.",
+      "contentId": "svale.inspect"
+    },
+    "repeatInspect": {
+      "setup": "Wreck inspected, no recovery.",
+      "action": "Inspect ten times, reopen panel and save/load.",
+      "expected": "No duplicate content or resource; same coordinates.",
+      "contentId": "svale.coffinLocated"
+    },
+    "detourReturn": {
+      "setup": "Signal inspected; travel across >256 distinct generated sectors to exercise bounded cache.",
+      "action": "Return via original target ID wreck, not name; save/load en route.",
+      "expected": "Same target ID and position, same record and stock; no deadline.",
+      "contentId": "svale.signal"
+    },
+    "depletedCourse": {
+      "setup": "Wreck recovered, remaining wreck 0.",
+      "action": "Set course from radar or archive link.",
+      "expected": "Navigation to known wreck remains available; salvage disabled.",
+      "contentId": "svale.coffinRecovered"
+    },
+    "nearestLimit": {
+      "setup": "Known targets >30; wreck outside nearest 30.",
+      "action": "Open tracked signal and navigate.",
+      "expected": "Wreck lookup still reachable by stable ID; no re-discovery reward.",
+      "contentId": "svale.signal"
+    },
+    "pendingEva": {
+      "setup": "Physical recovery reserved or cargo carried under #24.",
+      "action": "Inspect/read/reload while pending.",
+      "expected": "No installed coffin or recovered archive before authoritative delivery.",
+      "contentId": "svale.coffinLocated"
+    },
+    "commitOnce": {
+      "setup": "Valid #24 physical recovery delivery receipt.",
+      "action": "Apply commit once; replay same receipt after save/load.",
+      "expected": "Exactly one installed coffin, one wreck depletion, one archive; no duplicate ore.",
+      "contentId": "svale.archiveRecovered"
+    },
+    "rejectReceipt": {
+      "setup": "Unrelated target or malformed/duplicate receipt.",
+      "action": "Attempt recovery transition.",
+      "expected": "Reject invalid transition without changing stock, jobs or lore.",
+      "contentId": "svale.coffinRecovered"
+    },
+    "archivePure": {
+      "setup": "Recovered archive available; ship AUTO and ongoing production.",
+      "action": "Open same log twice.",
+      "expected": "Read flag once; inventory, elapsed, route, jobs, RNG unchanged by read action.",
+      "contentId": "svale.log.manifest"
+    },
+    "lastDayAB": {
+      "setup": "Archive available, neither prerequisite read.",
+      "action": "Open floor611 then unaRule.",
+      "expected": "lastDay unlocks after second; same IDs as reversed order.",
+      "contentId": "svale.log.lastDay"
+    },
+    "lastDayBA": {
+      "setup": "Archive available, neither prerequisite read.",
+      "action": "Open unaRule then floor611.",
+      "expected": "Identical eligible IDs to lastDayAB.",
+      "contentId": "svale.log.lastDay"
+    },
+    "lockedRead": {
+      "setup": "Archive available but lastDay prerequisites missing.",
+      "action": "Attempt to open lastDay and drawing.",
+      "expected": "Unavailable; no read flag or physical reward.",
+      "contentId": "svale.homeLightBlueprint"
+    },
+    "keyOnce": {
+      "setup": "Installed coffin; key not revealed.",
+      "action": "Deliver physical load; replay receipt; perform eligible handling.",
+      "expected": "Only one key fact, material ledger unchanged by reveal.",
+      "contentId": "svale.key14"
+    },
+    "homeLightOptional": {
+      "setup": "Read private note and drawing.",
+      "action": "Continue normal play without constructing Home Light.",
+      "expected": "No added resource, forced family scene or progression gate.",
+      "contentId": "svale.homeLightBlueprint"
+    },
+    "legacyRecovered": {
+      "setup": "Valid old expedition=true, coffinFound=true, wreck exhausted, no lore.",
+      "action": "Convert via approved detached migration twice.",
+      "expected": "Readable retrospective archive, unread; no new coffin, key, loot or popup.",
+      "contentId": "svale.archiveRecovered"
+    },
+    "legacyPreexisting": {
+      "setup": "Legacy/test non-expedition, coffinFound=true; wreck not exhausted or prototype-depleted.",
+      "action": "Load then inspect; evaluate archive-only proposal.",
+      "expected": "Storage retained; no invented recovery proof or second coffin.",
+      "contentId": "svale.coffinRecovered"
+    },
+    "invalidLore": {
+      "setup": "Valid base save with duplicate/unknown ID, read-not-available or contradictory receipt.",
+      "action": "Import into existing live session.",
+      "expected": "Reject atomically; original checkpoint and running snapshot unchanged.",
+      "contentId": "svale.log.manifest"
+    },
+    "editionIsolation": {
+      "setup": "42e experimental save with meals and lore state.",
+      "action": "Attempt stable load, then compatible load.",
+      "expected": "Stable rejects; compatible preserves meal and lore state without duplicate triggers.",
+      "contentId": "svale.signal"
+    },
+    "adapterParity": {
+      "setup": "Same approved candidate SHA, real Vue and generated offline build.",
+      "action": "Use signal, inspect, archive and repeated save/reopen.",
+      "expected": "Equivalent state, accessible archive, no forced audio, no resource side effects.",
+      "contentId": "svale.broadcast"
+    },
+    "resetExplicit": {
+      "setup": "Existing read/recovered state with active expedition.",
+      "action": "Open panels, change sector, then confirm explicit new expedition.",
+      "expected": "Only confirmed reset clears expedition lore and stock with existing reset semantics.",
+      "contentId": "svale.signal"
+    }
+  }
+}
