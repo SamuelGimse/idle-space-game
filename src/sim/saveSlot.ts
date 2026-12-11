@@ -87,7 +87,7 @@ export function restoreCheckpoint(
   session: CrewSession,
   candidates: readonly Checkpoint[],
 ): Checkpoint | null {
-  const latestRevision = candidates.reduce((latest, record) => Math.max(latest, record.revision), 0);
+  const latestRevision = Math.max(0, ...candidates.map((record) => record.revision));
   const snapshots = candidates
     .flatMap((record) => [
       { record, snapshot: record.current, revision: record.revision, current: true },
