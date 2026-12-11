@@ -37,12 +37,19 @@ class FakeCanvas extends EventTarget {
     this.captured.delete(id);
   }
 
-  pointer(type: string, x: number, y: number, pointerType = 'touch', button = 0): void {
+  pointer(
+    type: string,
+    x: number,
+    y: number,
+    pointerType = 'touch',
+    button = 0,
+    pointerId = 1,
+  ): void {
     this.dispatchEvent(
       Object.assign(new Event(type, { cancelable: true }), {
-        pointerId: 1,
+        pointerId,
         pointerType,
-        isPrimary: true,
+        isPrimary: pointerId === 1,
         button,
         clientX: x,
         clientY: y,
@@ -114,4 +121,61 @@ test('desktop right drag, cancellation and disconnect release pointer capture', 
   expect(canvas.classes.size).toBe(0);
   canvas.pointer('pointermove', 190, 150);
   expect(changed).toHaveBeenCalledTimes(1);
+});
+
+test('two fingers zoom using discrete levels and never select an object', () => {
+  const { canvas, camera, disconnect, selected } = setup();
+  const before = camera.zoom;
+  canvas.pointer('pointerdown', 150, 150);
+  canvas.pointer('pointerdown', 250, 150, 'touch', 0, 2);
+  canvas.pointer('pointermove', 290, 150, 'touch', 0, 2);
+  expect(camera.zoom).toBeGreaterThan(before);
+  canvas.pointer('pointermove', 250, 150, 'touch', 0, 2);
+  expect(camera.zoom).toBe(before);
+  canvas.pointer('pointerup', 250, 150, 'touch', 0, 2);
+  const display = camera.display;
+  canvas.pointer('pointermove', 180, 150);
+  expect(camera.display).toEqual(display);
+  canvas.pointer('pointerup', 180, 150);
+  canvas.click();
+  canvas.click();
+  expect(selected).not.toHaveBeenCalled();
+  expect(canvas.captured.size).toBe(0);
+  canvas.pointer('pointerdown', 150, 150);
+  canvas.pointer('pointerup', 150, 150);
+  canvas.click();
+  expect(selected).toHaveBeenCalledTimes(1);
+  disconnect();
+});
+
+test('pinch midpoint movement pans without changing scale below zoom threshold', () => {
+  const { canvas, camera, disconnect } = setup();
+  const before = camera.display;
+  canvas.pointer('pointerdown', 150, 150);
+  canvas.pointer('pointerdown', 250, 150, 'touch', 0, 2);
+  canvas.pointer('pointermove', 160, 150);
+  canvas.pointer('pointermove', 260, 150, 'touch', 0, 2);
+  expect(camera.zoom).toBe(2);
+  expect(camera.display.left).toBe(before.left + 20);
+  disconnect();
+  expect(canvas.captured.size).toBe(0);
+  expect(canvas.classes.size).toBe(0);
+});
+
+test('third contact cancels pinch until all fingers lift', () => {
+  const { canvas, camera, disconnect, selected } = setup();
+  canvas.pointer('pointerdown', 150, 150);
+  canvas.pointer('pointerdown', 250, 150, 'touch', 0, 2);
+  canvas.pointer('pointerdown', 200, 170, 'touch', 0, 3);
+  const before = camera.display;
+  canvas.pointer('pointercancel', 200, 170, 'touch', 0, 3);
+  canvas.pointer('pointermove', 300, 150, 'touch', 0, 2);
+  expect(camera.display).toEqual(before);
+  canvas.pointer('pointerup', 300, 150, 'touch', 0, 2);
+  canvas.pointer('pointerup', 150, 150);
+  canvas.click();
+  expect(selected).not.toHaveBeenCalled();
+  expect(canvas.captured.size).toBe(0);
+  expect(canvas.classes.size).toBe(0);
+  disconnect();
 });
