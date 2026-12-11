@@ -41,6 +41,61 @@ type BuildSnapshot = {
   inspection?: string;
 };
 
+function validateSnapshot(saved: BuildSnapshot): void {
+  if (
+    !saved ||
+    !Array.isArray(saved.orders) ||
+    (saved.completed !== undefined && !Array.isArray(saved.completed)) ||
+    !Number.isSafeInteger(saved.nextId) ||
+    saved.nextId < 1
+  ) {
+    throw new Error('Invalid construction snapshot');
+  }
+  const ids = new Set<string>();
+  for (const order of [...saved.orders, ...(saved.completed ?? [])]) {
+    if (!order || typeof order.id !== 'string') throw new Error('Invalid saved blueprint');
+    const number = Number(order.id.slice(6));
+    if (
+      order.id !== `build-${number}` ||
+      !Number.isSafeInteger(number) ||
+      number < 1 ||
+      number >= saved.nextId ||
+      ids.has(order.id) ||
+      !Object.hasOwn(buildCatalog, order.kind)
+    ) {
+      throw new Error('Invalid saved blueprint');
+    }
+    ids.add(order.id);
+  }
+  if (saved.orders.filter((order) => order.placement !== undefined).length > 1)
+    throw new Error('Multiple saved construction sites');
+  for (const order of saved.orders) {
+    if (order.placement !== undefined && !order.placement)
+      throw new Error('Invalid saved construction site');
+    if (order.stage === undefined) {
+      if (order.progress !== undefined && order.progress !== 0)
+        throw new Error('Invalid saved construction progress');
+      continue;
+    }
+    if (
+      !order.placement ||
+      !['carrying', 'building'].includes(order.stage) ||
+      !Number.isFinite(order.progress) ||
+      (order.progress ?? -1) < 0 ||
+      (order.progress ?? 0) >= buildDuration ||
+      (order.stage === 'carrying' && order.progress !== 0)
+    ) {
+      throw new Error('Invalid saved construction progress');
+    }
+  }
+  if (
+    saved.inspection !== undefined &&
+    !saved.completed?.some((entry) => 'module-' + entry.id === saved.inspection)
+  ) {
+    throw new Error('Invalid inspection');
+  }
+}
+
 export class BuildQueue {
   private readonly inventory: Inventory;
   private readonly base: Ship | undefined;
@@ -247,7 +302,7 @@ export class BuildQueue {
       orders: this.orders.map(({ id, kind, placement, stage, progress }) => ({
         id,
         kind,
-        ...(placement !== undefined ? { placement } : {}),
+        ...(placement !== undefined ? { placement: { ...placement } } : {}),
         ...(stage !== undefined ? { stage } : {}),
         ...(progress !== undefined ? { progress } : {}),
       })),
@@ -260,6 +315,7 @@ export class BuildQueue {
   }
 
   restoreGeometry(saved: BuildSnapshot): void {
+    validateSnapshot(saved);
     if (!this.world || !this.base) return;
     let geometry = this.base;
     for (const blueprint of saved.completed ?? []) {
@@ -273,49 +329,23 @@ export class BuildQueue {
   }
 
   restore(saved: BuildSnapshot): void {
-    if (!Number.isSafeInteger(saved.nextId) || saved.nextId < 1)
-      throw new Error('Invalid build ID');
-    const ids = new Set<string>();
-    for (const order of [...saved.orders, ...(saved.completed ?? [])]) {
-      const number = Number(order.id.slice(6));
-      if (
-        !/^build-\d+$/.test(order.id) ||
-        !Number.isSafeInteger(number) ||
-        number < 1 ||
-        number >= saved.nextId ||
-        ids.has(order.id) ||
-        !Object.hasOwn(buildCatalog, order.kind)
-      )
-        throw new Error('Invalid saved blueprint');
-      ids.add(order.id);
-    }
-    if (saved.orders.filter((order) => order.placement).length > 1)
-      throw new Error('Multiple saved construction sites');
+    validateSnapshot(saved);
     for (const order of saved.orders) {
       if (
         order.placement &&
         (!this.world ||
           !planConstruction(this.world, { ...order.placement, id: order.id, kind: order.kind }))
-      )
+      ) {
         throw new Error('Invalid saved construction site');
-      if (
-        order.stage &&
-        (!order.placement ||
-          !['carrying', 'building'].includes(order.stage) ||
-          !Number.isFinite(order.progress) ||
-          (order.progress ?? -1) < 0 ||
-          (order.progress ?? 0) >= buildDuration)
-      )
-        throw new Error('Invalid saved construction progress');
+      }
     }
     for (const order of this.orders) this.inventory.release('construction:' + order.id);
-    this.orders = saved.orders.map((order) => ({ ...order, reserved: false }));
+    this.orders = saved.orders.map((order) => ({
+      ...order,
+      ...(order.placement ? { placement: { ...order.placement } } : {}),
+      reserved: false,
+    }));
     this.completed = (saved.completed ?? []).map((entry) => ({ ...entry }));
-    if (
-      saved.inspection &&
-      !this.completed.some((entry) => 'module-' + entry.id === saved.inspection)
-    )
-      throw new Error('Invalid inspection');
     this.inspection = saved.inspection ?? null;
     this.nextId = saved.nextId;
     this.allocate();
