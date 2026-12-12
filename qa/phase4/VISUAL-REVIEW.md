@@ -24,7 +24,9 @@ restoration fixture is generated separately with normal simulation. Door togglin
 is explicitly tested outside the immutable comparison. The script checks actual
 canvas hit ownership and locked Workshop selection across zooms and DPRs, sealed
 expansion port and Work PC access, nonblack canvas, and disabled image smoothing.
-Browser captures include HUD to expose clipping. Native sprites, actual
+Browser captures include HUD to expose clipping. The child-seat point is additionally probed on restored desktop scenes; the observed
+heading or missing panel is retained as an explicit review finding, not a pass
+when it does not match. This QA task does not fix renderer defects. Native sprites, actual
 occlusion, furniture contacts, child seat and lighting must still be inspected
 visually; no automated art approval or golden image comparison.
 

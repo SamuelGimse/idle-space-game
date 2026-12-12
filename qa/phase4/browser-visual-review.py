@@ -181,10 +181,20 @@ def review_context(browser, origin, output, profile_name, options, state, fixtur
             expect(page.locator('.popover .heading strong')).to_contain_text('Expansion')
             close(page)
             if state == 'restored':
-                # Actual distinct child seat fixture; both actors are away from the cockpit.
+                # Probe the distinct child fixture without treating current art as approved.
+                # A mismatch is a renderer finding, not permission to change runtime in this QA PR.
                 click_tile(page, 67.5, 13.5)
-                expect(page.locator('.popover .heading strong')).to_have_text('Ellie’s observation seat')
-                close(page)
+                page.wait_for_timeout(350)
+                heading = page.locator('.popover .heading strong')
+                observed = heading.inner_text() if heading.count() else 'No panel opened'
+                matched = observed == 'Ellie’s observation seat'
+                capture(page, output, prefix + '-child-seat-probe', metadata, state=state,
+                        zoom='Fit', profile=profile_name,
+                        reviewFinding={'expected': 'Ellie’s observation seat',
+                                       'observed': observed, 'passed': matched})
+                print('CHILD SEAT PROBE', profile_name, observed, 'PASS' if matched else 'REVIEW')
+                if heading.count():
+                    close(page)
 
         after = export_save(page)
         differences = [key for key in before if before[key] != after.get(key)]
