@@ -120,8 +120,19 @@ def run(context, url, output, offline):
     assert initial['production']['stock'].get('ironOre', 0) == 0
     assert initial['production']['stock'].get('ironBar', 0) == 0
     assert len(initial['restoration']['locked']) == 9
-    for name in ('storage', 'smelter', 'collection'):
+    for name in ('storage', 'smelter'):
         restore_room(page, name, offline)
+    click_tile(page, 16.5, 6.5, offline)
+    expect(button(page, 'Smelt iron')).to_be_disabled()
+    expect(page.get_by_text(
+        'Use scrap to restore the Collection Room, then gather iron ore for smelting.', exact=True,
+    )).to_be_visible()
+    expect(page.get_by_text('No production orders', exact=True)).to_be_visible()
+    close(page, offline)
+    before_collection = export(page, offline)
+    assert before_collection['production']['stock'].get('scrap', 0) == 2
+    assert before_collection['production']['stock'].get('ironBar', 0) == 0
+    restore_room(page, 'collection', offline)
     assert page.evaluate('window.workEffects.weld > 0 && window.workEffects.progress > 0')
 
     ready = export(page, offline)

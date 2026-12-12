@@ -630,7 +630,11 @@ export class CrewSession {
   }
 
   roomReadout(id: string) {
-    return this.restoration.readout(id);
+    const readout = this.restoration.readout(id);
+    return {
+      ...readout,
+      queueRequirement: readout.canOrder && !this.canOrder ? this.queueFullReason : null,
+    };
   }
   requestRestoration(id: string): boolean {
     return this.canOrder && this.restoration.request(id);
@@ -817,6 +821,7 @@ export class CrewSession {
     return {
       condition,
       state,
+      orderRequirement: this.smeltIronRequirement,
       progress: order
         ? order.progressSeconds / smeltIron.durationSeconds
         : this.production.furnaceBars
@@ -1745,6 +1750,31 @@ export class CrewSession {
     return this.usedCapacity < this.director.capacity;
   }
 
+  private get queueFullReason(): string {
+    const waitingSmelt = this.production.pending.some(
+      (order) =>
+        order.recipeId === smeltIron.id &&
+        order.status === 'waiting-materials' &&
+        !isAutomaticOrder(order.id),
+    );
+    return waitingSmelt
+      ? 'Cancel a waiting smelting order in Work PC to free a slot.'
+      : 'Work queue full. Cancel a waiting order to free a slot.';
+  }
+
+  get smeltIronRequirement(): string | null {
+    if (!this.furnaceRestored) return 'Restore the Smelter first.';
+    if (!this.cargoRestored || !this.storageReady) return 'Recover storage before smelting iron.';
+    if (!this.canOrder) return this.queueFullReason;
+    if (
+      this.layoutId === 'home-v4' &&
+      !this.collectorAvailable &&
+      this.ironOre.available < smeltIron.input.quantity
+    )
+      return 'Use scrap to restore the Collection Room, then gather iron ore for smelting.';
+    return null;
+  }
+
   get productionRevision(): number {
     return this.production.revision + this.construction.revision;
   }
@@ -1854,14 +1884,7 @@ export class CrewSession {
   requestSmeltIron(id?: string): boolean {
     if (id !== undefined && this.production.get(id))
       return this.production.get(id)?.recipeId === smeltIron.id;
-    if (
-      !this.furnaceRestored ||
-      !this.cargoRestored ||
-      !this.storageReady ||
-      !this.canOrder ||
-      (id !== undefined && isAutomaticOrder(id))
-    )
-      return false;
+    if (this.smeltIronRequirement || (id !== undefined && isAutomaticOrder(id))) return false;
     let orderId = id;
     if (orderId === undefined) {
       do {

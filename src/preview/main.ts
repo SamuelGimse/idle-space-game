@@ -527,11 +527,11 @@ async function start(): Promise<void> {
       const actions = block('div', '', 'actions');
       const order = button('Smelt iron', () => {
         if (session.requestSmeltIron()) inform('Production order added');
-        else inform('Storage unavailable or computer queue full.');
+        else if (session.smeltIronRequirement) inform(session.smeltIronRequirement);
         renderPanel();
         updateStatus();
       });
-      order.disabled = !session.canOrder || !session.storageReady || !session.furnaceRestored;
+      order.disabled = furnace.orderRequirement !== null;
       const inspection = button('Inspect furnace', () => {
         const station = stationFor('furnace');
         if (station) queueOrder(station);
@@ -555,8 +555,7 @@ async function start(): Promise<void> {
         priorities,
         block('small', 'Automatic orders reserve available ore without using manual queue slots.'),
       );
-      if (!session.storageReady) container.append(block('small', 'Waiting for storage recovery.'));
-      if (!session.canOrder) container.append(block('small', 'Manual queue full.'));
+      if (furnace.orderRequirement) container.append(block('small', furnace.orderRequirement));
     }
     container.append(
       block('strong', `Production queue · ${session.productionRows.length}`),
@@ -1403,6 +1402,7 @@ async function start(): Promise<void> {
             content.append(block('small', 'Restore first: ' + room.prerequisites.join(', ')));
           }
           content.append(block('small', room.service));
+          if (room.queueRequirement) content.append(block('small', room.queueRequirement));
           const restore = button(room.queued ? 'Restoration queued' : 'Restore Room', () => {
             if (!session.requestRestoration(room.roomId)) inform('Missing materials or queue full');
             renderPanel();

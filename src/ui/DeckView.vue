@@ -1084,6 +1084,9 @@ function changeTransportPolicy(event: Event): void {
                 v-if="restoreRoom.prerequisites.length"
               >Restore first: {{ restoreRoom.prerequisites.join(', ') }}</small>
               <small>{{ restoreRoom.service }}</small>
+              <small
+                v-if="restoreRoom.queueRequirement"
+              >{{ restoreRoom.queueRequirement }}</small>
               <button
                 type="button"
                 :disabled="!restoreRoom.canOrder || !canOrder"

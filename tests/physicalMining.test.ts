@@ -55,6 +55,38 @@ function restoreRoom(session: CrewSession, id: string): void {
   until(session, () => !session.roomReadout(id).locked);
 }
 
+test('starter scrap remains available for repairs and old smelting queues can be cleared', () => {
+  const session = fresh();
+  restoreRoom(session, 'storage');
+  ok(session.recoverRoomScrap());
+  restoreRoom(session, 'smelter');
+  equal(session.scrap.total, 2);
+  equal(session.requestSmeltIron('empty-ore'), false);
+  equal(session.productionRows.length, 0);
+  const ready = session.snapshot();
+
+  session.production.receiveOre(1);
+  equal(session.requestSmeltIron('real-ore'), true);
+  equal(session.ironOre.reserved, 1);
+  equal(session.scrap.total, 2);
+  session.restore(ready);
+
+  for (let index = 0; index < session.director.capacity; index++) {
+    session.production.submit(`previous-smelt-${index}`);
+  }
+  const loaded = fresh();
+  loaded.restore(session.snapshot());
+  equal(loaded.requestRestoration('collection'), false);
+  equal(
+    loaded.roomReadout('collection').queueRequirement,
+    'Cancel a waiting smelting order in Work PC to free a slot.',
+  );
+  equal(loaded.cancelProduction('previous-smelt-0'), true);
+  restoreRoom(loaded, 'collection');
+  equal(loaded.scrap.total, 0);
+  equal(loaded.requestSmeltIron('preorder-after-collection'), true);
+});
+
 test('fresh physical mining candidate delivers ore and bars before coffin and pays for upgrade', () => {
   let session = fresh();
   ok(session.mining);

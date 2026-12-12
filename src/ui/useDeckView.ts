@@ -884,9 +884,7 @@ export function useDeckView(sprites: SpriteSet) {
     if (session.requestSmeltIron()) {
       queueRevision.value++;
       inform('Production order added');
-    } else {
-      inform('Computer queue full. Upgrade the PC for more slots.');
-    }
+    } else if (session.smeltIronRequirement) inform(session.smeltIronRequirement);
   }
   function cancelProduction(id: string) {
     if (session.cancelProduction(id)) {
