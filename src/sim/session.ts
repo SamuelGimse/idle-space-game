@@ -39,6 +39,7 @@ import {
 } from './ellieRoutine.ts';
 import {
   computer,
+  terminalAvailable,
 } from './equipment.ts';
 import {
   Exploration,
@@ -206,7 +207,11 @@ export class CrewSession {
       machinePriority: this.machinePriority,
       layout: (this.world.layoutId ?? 'home-v3') as HomeLayout,
       ...(this.world.layoutId === 'home-v4'
-        ? { restoration: this.restoration.snapshot(), food: this.food.snapshot() }
+        ? {
+          bridgeRevision: 2 as const,
+          restoration: this.restoration.snapshot(),
+          food: this.food.snapshot(),
+        }
         : {}),
       doors: this.world.doors.map((door) => ({ id: door.id, open: door.open })),
       production: this.production.snapshot(),
@@ -229,6 +234,10 @@ export class CrewSession {
     if ((saved.layout === 'home-v4') !== (this.world.layoutId === 'home-v4'))
       throw new Error(
         'Different ship layout. Open the matching Modular or Legacy edition to load this file.',
+      );
+    if (this.world.layoutId === 'home-v4' && saved.bridgeRevision !== 2)
+      throw new Error(
+        'Previous modular bridge layout. Start a new expedition; older saves are preserved.',
       );
     const checked = new CrewSession(
       this.world.layoutId === 'home-v4' ? createModularHome() : createHome(),
@@ -340,8 +349,11 @@ export class CrewSession {
   get botAvailable(): boolean {
     return this.restoration.robotInstalled;
   }
+  get workPcAvailable(): boolean {
+    return terminalAvailable(this.world, 'desk');
+  }
   get constructionAvailable(): boolean {
-    return this.world.layoutId !== 'home-v4' || !this.world.lockedRooms?.has('makerLab');
+    return terminalAvailable(this.world, 'constructionPc');
   }
   get cargoRestored(): boolean {
     return !this.world.lockedRooms?.has('storage');
@@ -1034,7 +1046,7 @@ export class CrewSession {
   }
 
   get canUpgrade(): boolean {
-    return this.director.level < computer.maxLevel;
+    return this.workPcAvailable && this.director.level < computer.maxLevel;
   }
 
   get upgradeLabel(): string {

@@ -58,7 +58,7 @@ with sync_playwright() as playwright:
     click('Restore Room')
     click('Close')
     click('Work PC')
-    expect(details).to_contain_text('Restore Cargo hold')
+    expect(details).to_contain_text('Work PC is offline')
     click('Close')
     room(9.5, 7.5)
     until(lambda: details.get_by_role('button', name='Recover scrap from cargo', exact=True).count() > 0)

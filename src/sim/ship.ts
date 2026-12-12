@@ -11,6 +11,7 @@ export type Rectangle = FloorTile & {
 
 export type Room = Rectangle & {
   readonly id: string;
+  readonly roundedBow?: true;
 };
 
 export type Fixture = Rectangle & {
@@ -74,12 +75,30 @@ export function tileKey(tile: FloorTile): string {
   return `${tile.x},${tile.y}`;
 }
 
+/** Shared source-pixel envelope of the full-beam east-facing bridge. */
+export function roundedBowRight(room: Room, row: number): number {
+  const height = room.height * 16;
+  const distance = Math.min(row + 16.5, height + 15.5 - row);
+  const curve = Math.max(0, Math.min(1, 1 - distance / 64));
+  return room.width * 16 + 16 - Math.ceil(48 * (1 - Math.sqrt(1 - curve * curve)));
+}
+
+export function roundedBowFloorWidth(room: Room, row: number): number {
+  if (row < 0 || row >= room.height) return 0;
+  if (!room.roundedBow) return room.width;
+  const edge = Math.min(roundedBowRight(room, row * 16), roundedBowRight(room, row * 16 + 15));
+  return Math.max(0, Math.min(room.width, Math.floor((edge - 16) / 16)));
+}
+
 export function contains(bounds: Rectangle, tile: FloorTile): boolean {
   return (
     tile.x >= bounds.x &&
     tile.x < bounds.x + bounds.width &&
     tile.y >= bounds.y &&
-    tile.y < bounds.y + bounds.height
+    tile.y < bounds.y + bounds.height &&
+    (!('roundedBow' in bounds) ||
+      bounds.roundedBow !== true ||
+      tile.x < bounds.x + roundedBowFloorWidth(bounds as Room, Math.floor(tile.y - bounds.y)))
   );
 }
 
@@ -87,7 +106,7 @@ export function tilesIn(bounds: Rectangle): FloorTile[] {
   return Array.from({ length: bounds.width * bounds.height }, (_, index) => ({
     x: bounds.x + (index % bounds.width),
     y: bounds.y + Math.floor(index / bounds.width),
-  }));
+  })).filter((point) => contains(bounds, point));
 }
 
 function checkRoom(room: Room, others: readonly Room[]) {
@@ -115,7 +134,12 @@ function wallTiles(room: Room): FloorTile[] {
     width: room.width + 2,
     height: room.height + 2,
   };
-  return tilesIn(border).filter((tile) => !contains(room, tile));
+  return tilesIn(border).filter((tile) => {
+    if (contains(room, tile)) return false;
+    if (!room.roundedBow) return true;
+    return [-1, 0, 1].some((dy) =>
+      [-1, 0, 1].some((dx) => contains(room, { x: tile.x + dx, y: tile.y + dy })));
+  });
 }
 
 function sharedDoor(
@@ -163,8 +187,7 @@ function checkFixtures(rooms: readonly Room[], fixtures: readonly Fixture[]) {
     ) {
       throw new Error('Invalid fixture size or position');
     }
-    const end = { x: item.x + item.width - 1, y: item.y + item.height - 1 };
-    if (!rooms.some((room) => contains(room, item) && contains(room, end))) {
+    if (!rooms.some((room) => tilesIn(item).every((point) => contains(room, point)))) {
       throw new Error('Fixture must fit within one room');
     }
     for (const tile of tilesIn(item)) {

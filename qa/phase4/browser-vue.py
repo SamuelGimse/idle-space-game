@@ -63,7 +63,7 @@ def run(context, origin, output):
     expect(first.get_by_text('Construction PC is offline.', exact=False)).to_be_visible()
     button(first, 'Close panel').click()
     settings(first)
-    save(first, ':modular', 'home-v4')
+    save(first, ':modular:bridge-v2', 'home-v4')
     with first.expect_download() as download:
         button(first, 'Save file').click()
     exported = json.loads(Path(download.value.path()).read_text(encoding='utf-8'))
@@ -84,7 +84,7 @@ def run(context, origin, output):
     button(second, 'Save').click()
     expect(second.get_by_text('Local save locked or unavailable.', exact=False)).to_be_visible()
     locks = second.evaluate('async () => (await navigator.locks.query()).held.map(lock => lock.name)')
-    assert locks.count(LOCK + ':modular') == 1, locks
+    assert locks.count(LOCK + ':modular:bridge-v2') == 1, locks
 
     legacy = open_game(context, origin, errors, legacy=True)
     settings(legacy)
@@ -96,7 +96,7 @@ def run(context, origin, output):
     reopened = open_game(context, origin, errors)
     expect(reopened.get_by_text('Saved game resumed', exact=True)).to_be_visible()
     settings(reopened)
-    save(reopened, ':modular', 'home-v4')
+    save(reopened, ':modular:bridge-v2', 'home-v4')
     reopened.screenshot(path=str(output / 'vue-reopened.png'))
     reopened.close()
     assert not errors, errors

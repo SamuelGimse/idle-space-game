@@ -1,6 +1,7 @@
 import {
   type FloorTile,
   type Room,
+  roundedBowFloorWidth,
 } from '../sim/ship.ts';
 import {
   deckOrigin,
@@ -107,6 +108,13 @@ function serviceFloor(c: Surface, w: number, h: number) {
 export function paintFloor(c: Surface, room: Room, art: EquipmentArt) {
   const w = room.width * tile;
   const h = room.height * tile;
+  c.save();
+  if (room.roundedBow) {
+    c.beginPath();
+    for (let row = 0; row < room.height; row++)
+      c.rect(0, row * tile, roundedBowFloorWidth(room, row) * tile, tile);
+    c.clip();
+  }
   const random = generator(921 + room.x);
   const cabin = room.id === 'cabin';
   for (let row = 0; row < room.height; row++) {
@@ -142,4 +150,5 @@ export function paintFloor(c: Surface, room: Room, art: EquipmentArt) {
     block(c, w - i - 1, 0, 1, h, '#09080d');
   }
   c.globalAlpha = 1;
+  c.restore();
 }
