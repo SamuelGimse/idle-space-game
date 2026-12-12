@@ -695,6 +695,23 @@
       "id": "researchLabL1",
       "file": "restoration/researchLabL1.png",
       "size": [32, 34]
+    },
+    {
+      "id": "evaCrew",
+      "file": "eva/evaCrew.png",
+      "size": [128, 128],
+      "anchor": [16, 32],
+      "type": "characterAtlas"
+    },
+    {
+      "id": "evaAirlock",
+      "file": "eva/evaAirlock.png",
+      "size": [64, 64]
+    },
+    {
+      "id": "evaProps",
+      "file": "eva/evaProps.png",
+      "size": [64, 64]
     }
   ],
   "people": ["Callum", "Ellie"],

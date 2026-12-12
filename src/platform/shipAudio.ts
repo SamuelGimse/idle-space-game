@@ -7,7 +7,7 @@ import type {
 } from '../sim/ship.ts';
 
 const urls = import.meta.glob<string>(
-  '../assets/audio/{amb_cabin_24s,amb_cockpit_24s,amb_engine_room_24s,furnace_work_loop_8s,robot_roll_loop_4s,door_slide_open,door_slide_close,furnace_ignite,coffee_brew,step_metal_a,step_metal_b,step_metal_c,step_metal_d}.ogg',
+  '../assets/audio/{amb_cabin_24s,amb_cockpit_24s,amb_engine_room_24s,amb_eva_inside_suit_24s,furnace_work_loop_8s,robot_roll_loop_4s,door_slide_open,door_slide_close,furnace_ignite,coffee_brew,step_metal_a,step_metal_b,step_metal_c,step_metal_d}.ogg',
   {
     eager: true,
     query: '?inline',
@@ -17,6 +17,7 @@ const urls = import.meta.glob<string>(
 
 export type AudioState = {
   readonly interior: boolean;
+  readonly helmet?: boolean;
   readonly listener: FloorTile;
   readonly callum: FloorTile;
   readonly ellie?: FloorTile;
@@ -196,12 +197,17 @@ export class ShipAudio {
     for (const [source, until] of this.cooldowns) {
       if (until <= seconds) this.cooldowns.delete(source);
     }
-    if (!this.active || document.hidden || !state.interior) {
+    if (!this.active || document.hidden || (!state.interior && !state.helmet)) {
       if (this.loops.size || this.voices.size || this.baseline) this.reset();
       return;
     }
+    if (!!state.helmet !== !!this.baseline?.helmet) this.reset();
     const previous = this.baseline;
     this.baseline = { ...state, callum: { ...state.callum } };
+    if (state.helmet) {
+      this.setLoop('room', 'amb_eva_inside_suit_24s', 1, delta);
+      return;
+    }
     const room = this.ship.rooms.find((entry) => {
       const start = position(entry);
       return (
