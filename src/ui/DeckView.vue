@@ -583,7 +583,7 @@ function changeTransportPolicy(event: Event): void {
                 <small
                   v-if="miningReadout.buffered || miningReadout.carrying"
                 >Mining delivery · {{ miningReadout.buffered }} buffered ·
-                  {{ miningReadout.carrying }} carried</small>
+                  {{ miningReadout.carrying }} carried · {{ miningReadout.carrierLabel }}</small>
                 <small
                   v-if="miningReadout.upgrade"
                 >Cannon upgrade · {{ miningReadout.upgrade.stage }} · Callum</small>
@@ -1044,12 +1044,7 @@ function changeTransportPolicy(event: Event): void {
                 {{ miningReadout.next.upgradeSeconds }} s active work</small>
               <button
                 type="button"
-                :disabled="
-                  !miningReadout.canUpgrade ||
-                    !!miningReadout.upgrade ||
-                    !!miningReadout.collectorUpgrade ||
-                    ironBars.available < miningReadout.next.upgradeBars
-                "
+                :disabled="!miningReadout.canUpgradeCannon"
                 @click="upgradeCannon"
               >
                 Upgrade cannon
@@ -1083,6 +1078,7 @@ function changeTransportPolicy(event: Event): void {
               <small>Buffer</small><strong>{{ miningReadout.buffered }} / {{ miningReadout.collector.capacity }}</strong>
               <small>Incoming</small><strong>{{ miningReadout.incoming }}</strong>
               <small>Delivered</small><strong>{{ miningReadout.delivered }}</strong>
+              <small>Carrier</small><strong>{{ miningReadout.carrierLabel }}</strong>
               <small>Power</small><strong>{{ miningReadout.power.collector }} / {{ miningReadout.collector.watts }} W</strong>
             </div>
             <button
@@ -1112,12 +1108,7 @@ function changeTransportPolicy(event: Event): void {
                 {{ miningReadout.collectorNext.seconds }} s active work</small>
               <button
                 type="button"
-                :disabled="
-                  !miningReadout.canUpgrade ||
-                    !!miningReadout.upgrade ||
-                    !!miningReadout.collectorUpgrade ||
-                    ironBars.available < miningReadout.collectorNext.bars
-                "
+                :disabled="!miningReadout.canUpgradeCollector"
                 @click="upgradeCollector"
               >
                 Upgrade collector
@@ -1136,8 +1127,23 @@ function changeTransportPolicy(event: Event): void {
                 Cancel upgrade
               </button>
             </template>
-            <small>Callum delivers captured ore to storage. Full buffer or storage stops new
-              pickups.</small>
+            <small>Callum or commissioned Pip delivers captured ore. Full buffer or storage stops new pickups.</small>
+            <template
+              v-if="miningReadout.debrisSites.length"
+            >
+              <strong>Outstanding debris sites</strong>
+              <button
+                v-for="site in miningReadout.debrisSites"
+                :key="site.id"
+                type="button"
+                @click="setCourse(site.id)"
+              >
+                Return to {{ site.name }} · {{ site.count }} fragments
+              </button>
+              <small
+                v-if="miningReadout.omittedDebrisSites"
+              >{{ miningReadout.omittedDebrisSites }} more sites</small>
+            </template>
           </template>
           <template
             v-else-if="panel === 'collector'"

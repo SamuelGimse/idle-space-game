@@ -201,6 +201,17 @@ export class MiningCannon {
     return this.debris.length + this.collected.size;
   }
 
+  get fragmentCount(): number {
+    return this.debris.length;
+  }
+
+  get debrisSources(): readonly { id: SpaceTargetId; count: number }[] {
+    const counts = new Map<SpaceTargetId, number>();
+    for (const fragment of this.debris)
+      counts.set(fragment.parentId, (counts.get(fragment.parentId) ?? 0) + 1);
+    return [...counts.entries()].map(([id, count]) => ({ id, count }));
+  }
+
   get shotSequence(): number {
     return this.nextShotId;
   }

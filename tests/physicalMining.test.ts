@@ -222,3 +222,24 @@ test('commissioned Pip collects ore and retains custody after policy switch and 
   equal(session.mining?.readout.delivered, 1);
   equal(session.mining?.oreCarrier, null);
 }, 30_000);
+
+test('depleted asteroid remains reachable for outstanding physical debris', () => {
+  const session = new CrewSession(createModularHome(false), undefined, 0, false, true);
+  const mining = session.mining;
+  ok(mining);
+  session.director.setClock(420);
+  mining.collectorEnabled = false;
+  session.setCourse('asteroid');
+  until(session, () => session.systems.universe.remaining('asteroid') === 0, 720);
+  equal(mining.readout.fragments, 8);
+  equal(session.miningReadout?.debrisSites[0]?.id, 'asteroid');
+  session.setCourse('wreck');
+  until(session, () => session.systems.stopped && session.systems.withinRange('wreck'));
+  equal(mining.readout.fragments, 8);
+  session.setCourse('asteroid');
+  until(session, () => session.systems.stopped && session.systems.withinRange('asteroid'));
+  mining.collectorEnabled = true;
+  until(session, () => session.ironOre.total > 0);
+  equal(session.systems.collisions, 0);
+  equal(session.systems.universe.remaining('asteroid'), 0);
+}, 30_000);

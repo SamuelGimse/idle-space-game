@@ -217,8 +217,9 @@ export class ShipSystems {
           segmentDistance(item.position, this.location, destination.position) <=
           extent + item.radius + 1000,
       );
-    if (!obstacles.some((item) => item.id === target)) return [];
-    return planFlight(this.location, target, this.hull, obstacles, this.miningDock(destination));
+    const dock = this.miningDock(destination);
+    if (!dock && !obstacles.some((item) => item.id === target)) return [];
+    return planFlight(this.location, target, this.hull, obstacles, dock);
   }
 
   setAuto(target: SpaceTargetId | null): void {

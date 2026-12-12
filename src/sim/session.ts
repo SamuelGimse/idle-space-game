@@ -422,10 +422,25 @@ export class CrewSession {
   get miningReadout() {
     const mining = this.mining;
     if (!mining) return null;
+    const readout = mining.readout;
+    const ready = this.collectorAvailable && this.cargoRestored;
+    const canUpgrade = this.canOrder && ready && this.storageReady && !mining.pendingCount;
+    const position = this.systems.position;
+    const sites = mining.debrisSites.map((site) => ({
+      ...site,
+      distance: Math.round(Math.hypot(site.position.x - position.x, site.position.y - position.y)),
+    }));
+    sites.sort((a, b) => a.distance - b.distance || a.id.localeCompare(b.id));
     return {
-      ...mining.readout,
-      ready: this.collectorAvailable && this.cargoRestored,
-      canUpgrade: this.canOrder && this.collectorAvailable && this.storageReady,
+      ...readout,
+      ready,
+      canUpgrade,
+      canUpgradeCannon: canUpgrade && !!readout.next && this.ironBars.available >= readout.next.upgradeBars,
+      canUpgradeCollector: canUpgrade && !!readout.collectorNext && !mining.carriedMaterial &&
+        this.ironBars.available >= readout.collectorNext.bars,
+      carrierLabel: mining.oreCarrier === 'pip' ? 'Pip' : mining.oreCarrier === 'callum' ? 'Callum' : 'Waiting',
+      debrisSites: sites.slice(0, 30),
+      omittedDebrisSites: Math.max(0, sites.length - 30),
       storageUsed: this.temporaryUsed,
       storageCapacity: this.exploration.coffinFound ? null : 8,
     };
@@ -482,7 +497,7 @@ export class CrewSession {
   get foodPowered(): boolean {
     const industrial =
       (this.production.furnaceWorking ? 60 : 0) + (this.exploration.mining ? 40 : 0);
-    const mining = this.mining?.readout.power;
+    const mining = this.mining?.powerAllocation;
     return (
       this.systems.generation - industrial - (mining?.cannon ?? 0) - (mining?.collector ?? 0) >=
       cultureWatts
@@ -498,7 +513,10 @@ export class CrewSession {
   }
 
   get powerSummary(): string {
-    return `Solar: ${this.systems.generation} W · Furnace: ${this.systems.furnaceDamaged ? `Damaged · repair ${Math.floor(this.systems.repairProgress * 100)}%` : this.production.furnaceWorking ? '60 W demand' : 'idle'} · Mining: ${this.exploration.mining ? '40 W demand' : 'idle'}`;
+    const power = this.mining?.powerAllocation;
+    const mining = power ? `${power.cannon + power.collector} W supplied` :
+      this.exploration.mining ? '40 W demand' : 'idle';
+    return `Solar: ${this.systems.generation} W · Furnace: ${this.systems.furnaceDamaged ? `Damaged · repair ${Math.floor(this.systems.repairProgress * 100)}%` : this.production.furnaceWorking ? '60 W demand' : 'idle'} · Mining: ${mining}`;
   }
 
   get flightReadout() {
@@ -568,7 +586,7 @@ export class CrewSession {
   get solarReadout() {
     const demand =
       this.furnaceReadout.demand + (this.exploration.mining ? 40 : 0) + this.foodReadout.demand;
-    const mining = this.mining?.readout.power;
+    const mining = this.mining?.powerAllocation;
     return {
       generation: this.systems.generation,
       capacity: 100,
@@ -735,7 +753,7 @@ export class CrewSession {
   get radarSummary(): string {
     const universe = this.systems.universe;
     const position = this.systems.position;
-    return `Sector ${Math.floor(position.x / 4096)}:${Math.floor(position.y / 4096)} · Radar L${universe.radarLevel} / ${universe.radarRange} px · Collector L${universe.collectorLevel} · ${universe.knownIds.length} discoveries`;
+    return `Sector ${Math.floor(position.x / 4096)}:${Math.floor(position.y / 4096)} · Radar L${universe.radarLevel} / ${universe.radarRange} px · Collector L${this.mining?.collector.level ?? universe.collectorLevel} · ${universe.knownIds.length} discoveries`;
   }
 
   upgradeRadar(): boolean {
@@ -1030,6 +1048,8 @@ export class CrewSession {
   }
 
   get transportSummary(): string {
+    if (this.mining?.oreCarrier)
+      return `${this.mining.oreCarrier === 'pip' ? 'Pip' : 'Callum'} · Delivering collected ore (cargo locked)`;
     const next = this.production.nextTransport(() => true);
     if (this.carriedMaterial) {
       const journey = this.bot.enabled ? this.bot.travel : this.travel;

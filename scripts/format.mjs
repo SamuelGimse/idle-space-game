@@ -50,6 +50,9 @@ async function checkSource(path) {
   }
 
   error('Run npm run format for', path);
+  for (let offset = 0; offset < formatted.length; offset += 1500) {
+    error('FORMAT-CONTENT ' + JSON.stringify([path, offset, formatted.slice(offset, offset + 1500)]));
+  }
   process.exitCode = 1;
 }
 

@@ -222,7 +222,7 @@ export class PhysicalMining {
       delivered: this.delivered.length + this.cannon.retiredDelivered,
       oreCarrier: this.oreCarrier,
       activeFragments: this.cannon.activeFragments,
-      fragments: this.cannon.fragments.length,
+      fragments: this.cannon.fragmentCount,
     };
   }
 
@@ -231,6 +231,17 @@ export class PhysicalMining {
     return mounts
       ? { ...mounts, projectiles: this.cannon.projectiles, fragments: this.cannon.fragments }
       : null;
+  }
+
+  get powerAllocation(): PowerAllocation {
+    return this.power;
+  }
+
+  get debrisSites() {
+    return this.cannon.debrisSources.flatMap(({ id, count }) => {
+      const target = this.universe.target(id);
+      return target ? [{ id, count, name: target.name, position: target.position }] : [];
+    });
   }
 
   requestCannon(operational: boolean): boolean {

@@ -1263,6 +1263,7 @@ async function start(): Promise<void> {
               'small',
               `Buffer ${info.buffered} / ${info.collector.capacity} · Incoming ${info.incoming} · Delivered ${info.delivered}`,
             ),
+            block('small', `Carrier: ${info.carrierLabel}`),
             button(info.collectorEnabled ? 'Magnet: On' : 'Magnet: Off', () => {
               mining.collectorEnabled = !mining.collectorEnabled;
               renderPanel();
@@ -1275,6 +1276,16 @@ async function start(): Promise<void> {
             renderPanel();
           }),
         );
+        if (!cannon && info.debrisSites.length) {
+          content.append(block('strong', 'Outstanding debris sites'));
+          for (const site of info.debrisSites)
+            content.append(button(`Return to ${site.name} · ${site.count} fragments`, () => {
+              session.setCourse(site.id);
+              renderPanel();
+            }));
+          if (info.omittedDebrisSites)
+            content.append(block('small', `${info.omittedDebrisSites} more sites`));
+        }
         const next = cannon ? info.next : info.collectorNext;
         const upgrade = cannon ? info.upgrade : info.collectorUpgrade;
         if (next) {
@@ -1286,10 +1297,7 @@ async function start(): Promise<void> {
             renderPanel();
           });
           order.disabled =
-            !info.canUpgrade ||
-            !!info.upgrade ||
-            !!info.collectorUpgrade ||
-            session.ironBars.available < bars;
+            cannon ? !info.canUpgradeCannon : !info.canUpgradeCollector;
           content.append(
             block('small', `Next level: ${bars} iron bars · ${seconds} s work`),
             order,

@@ -18,6 +18,8 @@ Portable checkpoints are edition-specific and cross-edition imports reject.
    finite four-unit buffer, one inbound reservation and no direct inventory
    deposit. Callum or commissioned Pip physically picks up one unit and
    delivers to the crate. The carrier cannot change until delivery.
+   The Collector menu lists outstanding debris sources with a return-course
+   command, even after their asteroid is depleted.
 5. Smelt ore using the existing furnace and physical production queue.
    Temporary storage reserves the furnace's return slot and incoming ore;
    eight material units maximum until the unique coffin is recovered.
