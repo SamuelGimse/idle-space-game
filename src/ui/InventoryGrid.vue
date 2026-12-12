@@ -23,9 +23,11 @@ const props = defineProps<{
   components?: Partial<Record<ComponentId, StockView>> | undefined;
   metals?: Partial<Record<AdvancedMetalId, StockView>> | undefined;
   temporary?: boolean;
+  docked?: boolean;
 }>();
 const page = ref(0);
 const selected = ref(0);
+const pageSize = computed(() => (props.docked ? 8 : slotsPerPage));
 const grid = computed(() =>
   inventoryPage(
     {
@@ -37,6 +39,7 @@ const grid = computed(() =>
       ...props.metals,
     },
     page.value,
+    pageSize.value,
   ));
 const description = computed(() => {
   const slot = grid.value.slots.find((entry) => entry.index === selected.value);
@@ -44,13 +47,14 @@ const description = computed(() => {
 });
 function changePage(displacement: number): void {
   page.value = grid.value.page + displacement;
-  selected.value = page.value * slotsPerPage;
+  selected.value = page.value * pageSize.value;
 }
 </script>
 
 <template>
   <section
     class="inventory"
+    :class="{ docked }"
     aria-label="Storage inventory"
   >
     <header
@@ -121,6 +125,13 @@ function changePage(displacement: number): void {
 .inventory {
   display: grid;
   gap: 6px;
+}
+.docked .inventory-grid {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  max-width: 282px;
+}
+.docked .inventory-slot {
+  max-height: 30px;
 }
 .grid-title {
   display: flex;

@@ -1275,8 +1275,12 @@ export function startScene(
         if (contains(bounds, local)) return { action: 'cannon', cannonId: id, ...bounds };
       }
     }
-    if (camera.exteriorView && state.flightPosition) {
-      const flight = state.flightPosition;
+    const flight = state.flightPosition;
+    const overHull =
+      flight &&
+      collisionParts(world).some((part) =>
+        contains(part, { x: local.x - shipAnchor.x, y: local.y - shipAnchor.y }));
+    if (flight && !area && !overHull) {
       const location = {
         x: local.x - shipAnchor.x + flight.x,
         y: local.y - shipAnchor.y + flight.y,

@@ -93,6 +93,12 @@ import type {
 import type {
   SpaceKind,
 } from '../sim/universe.ts';
+import type {
+  WorkAction,
+} from '../sim/workCapabilities.ts';
+import type {
+  BeltRow,
+} from './workBelt.ts';
 
 export function useDeckView(sprites: SpriteSet) {
   const home = createSelectedHome();
@@ -491,6 +497,10 @@ export function useDeckView(sprites: SpriteSet) {
       const readout = session.targetReadout(target.id);
       return readout ? [readout] : [];
     }));
+  function selectRadarTarget(id: SpaceTargetId): void {
+    if (session.targetReadout(id)) radarSelection.value = id;
+  }
+
   function inspectRadarTarget(id: SpaceTargetId): void {
     if (!session.targetReadout(id)) return;
     radarSelection.value = id;
@@ -889,8 +899,9 @@ export function useDeckView(sprites: SpriteSet) {
     update();
   }
   function requestEvaCannonRepair(id: BowCannonId): void {
-    if (!session.requestEvaCannonRepair(id))
-      inform('Park the ship and make sure Callum can reach the Airlock');
+    if (session.requestEvaCannonRepair(id)) inform('Callum is heading to the Airlock for repairs.');
+    else
+      inform(session.cannonRepairRequirement ?? 'No clear EVA route. Check access to the Airlock.');
     update();
   }
   function testEvaSolarFault(): void {
@@ -987,6 +998,20 @@ export function useDeckView(sprites: SpriteSet) {
       inform('Production order added');
     } else if (session.smeltIronRequirement) inform(session.smeltIronRequirement);
   }
+  function sendCallumToFurnace(): void {
+    const result = session.requestFurnaceInspection();
+    const messages = {
+      ready: 'Callum assigned to the smelter',
+      cargo: 'Smelter next, after this delivery',
+      restore: 'Restore the Smelter first',
+      blocked: 'Route to the smelter is blocked. Check the hatches.',
+      busy: 'Finish manual flight or exterior work first',
+      full: 'Work queue full. Clear a slot first.',
+    };
+    queueRevision.value++;
+    inform(messages[result]);
+  }
+
   function cancelProduction(id: string) {
     if (session.cancelProduction(id)) {
       queueRevision.value++;
@@ -1027,6 +1052,97 @@ export function useDeckView(sprites: SpriteSet) {
     director.toggleAutoHarvest();
     queueRevision.value++;
   }
+  const beltRows = computed<readonly BeltRow[]>(() => {
+    const active = director.activeOrder;
+    const activeCapability = activeWorkCapability.value;
+    return [
+      ...(active && activeCapability
+        ? [
+          {
+            kind: 'manual' as const,
+            id: active.id,
+            label: stationFor(active.stationId)?.action ?? active.stationId,
+            text: status.value,
+            progress: activeProgress.value,
+            priority: active.priority,
+            capabilities: activeCapability,
+          },
+        ]
+        : []),
+      ...taskQueue.value.map((row) => ({
+        kind: 'manual' as const,
+        id: row.id,
+        label: row.label,
+        text: row.status,
+        progress: row.progress / 100,
+        priority: row.priority,
+        capabilities: row.capabilities,
+      })),
+      ...restorationRows.value.map((row) => ({
+        kind: 'restoration' as const,
+        id: row.id,
+        label: row.label,
+        text: row.status,
+        progress: row.progress,
+        priority: row.priority,
+        capabilities: row.capabilities,
+      })),
+      ...productionRows.value.map((row) => ({
+        kind: 'production' as const,
+        id: row.id,
+        label: row.label,
+        text: row.status,
+        progress: row.progress,
+        priority: row.priority,
+        capabilities: row.capabilities,
+      })),
+      ...buildRows.value.map((row) => ({
+        kind: 'construction' as const,
+        id: row.id,
+        label: row.label,
+        text: row.status,
+        progress: row.progress,
+        capabilities: row.capabilities,
+      })),
+    ];
+  });
+
+  function applyBeltAction(row: BeltRow, action: WorkAction): void {
+    if (!row.capabilities.actions[action].allowed) return;
+    const displacement = action === 'moveUp' ? -1 : action === 'moveDown' ? 1 : 0;
+    const paused = action === 'pause';
+    switch (row.kind) {
+      case 'manual':
+        if (action === 'cancel') removeOrder(row.id);
+        else if (action === 'priority') cyclePriority(row.id);
+        else if (displacement) reorder(row.id, displacement);
+        else pauseWork(row.id, paused);
+        break;
+      case 'restoration':
+        if (action === 'cancel') session.cancelRestoration(row.id);
+        else if (action === 'priority') cycleRestorationPriority(row.id);
+        else if (displacement) moveRestoration(row.id, displacement);
+        else pauseRestoration(row.id, paused);
+        break;
+      case 'production':
+        if (action === 'cancel') cancelProduction(row.id);
+        else if (action === 'priority') cycleProductionPriority(row.id);
+        else if (displacement) moveProduction(row.id, displacement);
+        else pauseProduction(row.id, paused);
+        break;
+      case 'construction':
+        if (action === 'cancel') cancelBuild(row.id);
+        else if (displacement)
+          moveBuild(
+            row.id,
+            buildRows.value.findIndex((entry) => entry.id === row.id) + displacement,
+          );
+        else pauseBuild(row.id, paused);
+        break;
+    }
+    queueRevision.value++;
+  }
+
   function demoClock(targetMinute: number) {
     director.setClock(targetMinute);
     minute.value = director.minute;
@@ -1346,6 +1462,7 @@ export function useDeckView(sprites: SpriteSet) {
     radar,
     radarMap,
     radarTargets,
+    selectRadarTarget,
     inspectRadarTarget,
     setRadarCourse,
     collectorLevel,
@@ -1423,6 +1540,8 @@ export function useDeckView(sprites: SpriteSet) {
     usedCapacity,
     ambient,
     taskQueue,
+    beltRows,
+    applyBeltAction,
     activeWorkCapability,
     pauseWork,
     pauseProduction,
@@ -1434,6 +1553,7 @@ export function useDeckView(sprites: SpriteSet) {
     ironBars,
     canOrder,
     orderSmelt,
+    sendCallumToFurnace,
     cancelProduction,
     queueSummary,
     activeOrderId,

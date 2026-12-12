@@ -41,6 +41,14 @@ export const smeltingRecipes = [
   { ...smeltIron, level: 1 },
   {
     ...smeltIron,
+    id: 'reclaimScrap',
+    label: 'Reclaim scrap',
+    level: 1,
+    durationSeconds: 14,
+    input: { material: 'scrap', quantity: 2 },
+  },
+  {
+    ...smeltIron,
     id: 'smeltCopper',
     label: 'Smelt copper',
     level: 10,
