@@ -167,14 +167,10 @@ export class ProductionOrders {
       )
         throw new Error('Invalid saved production order');
       seen.add(order.id);
-      const recipe = recipeFor(order.recipeId);
+      const { input } = recipeFor(order.recipeId);
       if (
         order.status === 'reserved' &&
-        !this.inventory.reserve(
-          'production:' + order.id,
-          recipe.input.material,
-          recipe.input.quantity,
-        )
+        !this.inventory.reserve('production:' + order.id, input.material, input.quantity)
       )
         throw new Error('Invalid saved production reservation');
       this.orders.set(order.id, { ...order });
@@ -320,16 +316,10 @@ export class ProductionOrders {
     if (!this.isCurrent(task)) return false;
     const order = this.orders.get(task.orderId);
     if (!order) return false;
-    const recipe = recipeFor(order.recipeId);
+    const { input, output } = recipeFor(order.recipeId);
     switch (task.action) {
       case 'collect-ore':
-        if (
-          !this.inventory.withdraw(
-            'production:' + order.id,
-            recipe.input.material,
-            recipe.input.quantity,
-          )
-        ) {
+        if (!this.inventory.withdraw('production:' + order.id, input.material, input.quantity)) {
           throw new Error('Reserved material missing at collection');
         }
         this.transition(order, 'carrying-ore');
@@ -341,7 +331,7 @@ export class ProductionOrders {
         this.transition(order, 'carrying-bar');
         return true;
       case 'deliver-bar':
-        this.inventory.deposit(recipe.output.material, recipe.output.quantity);
+        this.inventory.deposit(output.material, output.quantity);
         this.transition(order, 'completed');
         this.completedCount++;
         this.allocateWaiting();
