@@ -423,10 +423,11 @@ export class CrewSession {
         this.systems.universe,
         starterDroneId,
         {
-          position: () => droneDockExterior(this.world, this.systems.position)?.position ?? null,
+          position: () => droneDockExterior(this.world, this.systems.position, this.systems.heading)?.position ?? null,
           space: () => ({
             ship: this.world,
             shipPosition: this.systems.position,
+            heading: this.systems.heading,
             targets: this.systems.universe.around(
               this.systems.position,
               starterDroneSettings.range + 720,

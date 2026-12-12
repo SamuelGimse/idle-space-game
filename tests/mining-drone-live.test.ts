@@ -13,6 +13,9 @@ import {
   simulationStep,
 } from '../src/sim/clock.ts';
 import {
+  droneDockExterior,
+} from '../src/sim/droneDock.ts';
+import {
   CrewSession,
 } from '../src/sim/session.ts';
 
@@ -50,6 +53,10 @@ test('a paid compact Drone Dock queues behind Pip, launches after processor inst
 
   build(session, 'corridor-straight');
   build(session, 'droneDock');
+  const dock = droneDockExterior(session.travel.ship, { x: 0, y: 0 });
+  const rotatedDock = droneDockExterior(session.travel.ship, { x: 0, y: 0 }, 1);
+  if (!dock || !rotatedDock) throw new Error('Expected a valid drone exit at both headings');
+  expect(rotatedDock.position).toEqual({ x: -dock.position.y, y: dock.position.x });
   build(session, 'corridor-straight');
   build(session, 'robotBay');
   expect(session.droneReadout?.phase).toBe('idle');
