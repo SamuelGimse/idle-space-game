@@ -769,8 +769,8 @@ function changeTransportPolicy(event: Event): void {
               v-if="!legacyLayout"
             >
               <strong>Equipment upgrades</strong>
-              <small>Components are reserved, delivered and installed at the equipment. Manage orders
-                at the Work PC.</small>
+              <small>Components are reserved, delivered and installed at the equipment. Manage orders at
+                the Work PC.</small>
               <div
                 v-for="option in upgradeOptions"
                 :key="option.id"

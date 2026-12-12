@@ -173,8 +173,7 @@ test('installation has no output and cannot apply an effect twice', () => {
   expect(effects).toBe(1);
   const order = saved.orders[0];
   if (!order) throw new Error('Missing installation');
-  expect(() =>
-    copy.restore({ ...saved, orders: [{ ...order, status: 'ready-output' }] })).toThrow(
+  expect(() => copy.restore({ ...saved, orders: [{ ...order, status: 'ready-output' }] })).toThrow(
     'Invalid saved production order',
   );
 });
@@ -214,9 +213,11 @@ test('physical installation survives cargo, pause and saved progress without los
   expect(session.botCargo).toBe('metalPlate');
   expect(session.components.metalPlate.total).toBe(1);
   advanceUntil(session, () =>
-    session.snapshot().production.orders.some(
-      (entry) => entry.id === installation.id && entry.progressSeconds >= 1,
-    ));
+    session
+      .snapshot()
+      .production.orders.some(
+        (entry) => entry.id === installation.id && entry.progressSeconds >= 1,
+      ));
   expect(session.setProductionPaused(installation.id, true)).toBe(true);
   const paused = session.snapshot();
   for (let step = 0; step < 30; step++) session.tick(0.1);

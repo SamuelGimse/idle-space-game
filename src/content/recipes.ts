@@ -4,7 +4,8 @@ import type {
 
 export type Recipe = {
   readonly id: string;
-  readonly stationId: 'furnace' | 'craftBench' | 'makerBench' | 'desk' | 'pilotSeat' | 'collectorIntake';
+  readonly stationId:
+    'furnace' | 'craftBench' | 'makerBench' | 'desk' | 'pilotSeat' | 'collectorIntake';
   readonly label: string;
   readonly input: { readonly material: MaterialId; readonly quantity: number };
   readonly durationSeconds: number;
