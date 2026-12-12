@@ -26,7 +26,7 @@ def run(browser, origin, output, vue):
     page = context.new_page()
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
-    # Freeze the simulation clock between explicit advances; no state injection.
+    # Use the existing test clock without changing game state.
     page.clock.install()
     page.goto(origin + ('/dist/index.html' if vue else '/Idle-Space-Game-Steg-42c.html'))
     canvas = page.locator('canvas.deck' if vue else '#deck')
@@ -56,7 +56,7 @@ def run(browser, origin, output, vue):
     expect(region.get_by_text('Current course', exact=False)).to_have_count(0)
 
     # Pointer/touch on the plotted marker opens the same target detail.
-    marker = region.locator('g.marker' if vue else 'g.radar-marker').first.locator('circle')
+    marker = region.locator('g.marker' if vue else 'g.radar-marker').first
     if vue:
         marker.tap()
     else:

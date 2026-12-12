@@ -201,6 +201,9 @@ const rows = computed(() =>
 .marker {
   cursor: pointer;
 }
+.marker text {
+  pointer-events: none;
+}
 .marker circle {
   fill: #305b54;
   stroke: #8dd6a2;
