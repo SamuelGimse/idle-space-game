@@ -32,9 +32,9 @@ import {
   collisionParts,
   miningRoomControls,
   shipAnchorFor,
+  type ShipTurn,
   solarPositionFor,
   sternOffsetFor,
-  type ShipTurn,
 } from '../sim/shipGeometry.ts';
 import type {
   PipPose,
@@ -857,7 +857,7 @@ export function startScene(
     notifyCamera();
   }
   const flightView = new FlightView();
-  let displayedHeading = (read().shipHeading ?? 0) * Math.PI / 2;
+  let displayedHeading = ((read().shipHeading ?? 0) * Math.PI) / 2;
   let renderedFlight: FloorTile | undefined;
   let renderedAt: number | undefined;
   let previous = 0;
@@ -869,11 +869,19 @@ export function startScene(
   function shipRegion(): Rectangle {
     if (displayedHeading === 0) return camera.visibleRegion;
     const corners = [
-      { x: 0, y: 0 }, { x: canvas.width, y: 0 },
-      { x: 0, y: canvas.height }, { x: canvas.width, y: canvas.height },
+      { x: 0, y: 0 },
+      { x: canvas.width, y: 0 },
+      { x: 0, y: canvas.height },
+      { x: canvas.width, y: canvas.height },
     ].map((point) => rotateAround(camera.toWorld(point), shipAnchor, -displayedHeading));
-    const x = Math.min(width, Math.max(0, Math.floor(Math.min(...corners.map((point) => point.x)))));
-    const y = Math.min(height, Math.max(0, Math.floor(Math.min(...corners.map((point) => point.y)))));
+    const x = Math.min(
+      width,
+      Math.max(0, Math.floor(Math.min(...corners.map((point) => point.x)))),
+    );
+    const y = Math.min(
+      height,
+      Math.max(0, Math.floor(Math.min(...corners.map((point) => point.y)))),
+    );
     const right = Math.min(width, Math.ceil(Math.max(...corners.map((point) => point.x))));
     const bottom = Math.min(height, Math.ceil(Math.max(...corners.map((point) => point.y))));
     return { x, y, width: Math.max(0, right - x), height: Math.max(0, bottom - y) };
@@ -911,8 +919,10 @@ export function startScene(
       },
     };
     const time = now / 1000;
-    const heading = (state.shipHeading ?? 0) * Math.PI / 2;
-    displayedHeading = state.reducedEffects ? heading : easeHeading(displayedHeading, heading, frameSeconds);
+    const heading = ((state.shipHeading ?? 0) * Math.PI) / 2;
+    displayedHeading = state.reducedEffects
+      ? heading
+      : easeHeading(displayedHeading, heading, frameSeconds);
     const thrust = rotateAround(state.flightThrust ?? { x: 0, y: 0 }, { x: 0, y: 0 }, -heading);
     const visible = shipRegion();
     const { x: left, y: top, width: viewWidth, height: viewHeight } = visible;
@@ -1069,7 +1079,14 @@ export function startScene(
       composite.drawImage(raw, left, top, viewWidth, viewHeight, left, top, viewWidth, viewHeight);
       if (engine && world.starterDeck)
         paintAt(composite, engine, () =>
-          drawReverseThruster(composite, engine.width * tile - 30, engine.height * tile + 13, -thrust.x, time, !!state.reducedEffects));
+          drawReverseThruster(
+            composite,
+            engine.width * tile - 30,
+            engine.height * tile + 13,
+            -thrust.x,
+            time,
+            !!state.reducedEffects,
+          ));
       composite.restore();
     }
     audio.update(
@@ -1096,10 +1113,16 @@ export function startScene(
     const mining = state.mining?.visuals;
     const relativePoint = (point: FloorTile) =>
       camera.toViewport({ x: shipAnchor.x + point.x, y: shipAnchor.y + point.y });
-    drawStarfield(screen, canvas.width, canvas.height, {
-      x: flight.x + origin.x,
-      y: flight.y + origin.y,
-    }, world.starterDeck === true);
+    drawStarfield(
+      screen,
+      canvas.width,
+      canvas.height,
+      {
+        x: flight.x + origin.x,
+        y: flight.y + origin.y,
+      },
+      world.starterDeck === true,
+    );
     if (camera.exteriorView && state.flightRoute?.length) {
       screen.save();
       screen.strokeStyle = '#73bacab0';
@@ -1159,12 +1182,15 @@ export function startScene(
       const edge = camera.toWorld({ x: canvas.width, y: canvas.height });
       const margin = spaceObjectPadding(camera.zoom);
       const targets =
-        state.universe?.inBounds({
-          x: flight.x + origin.x - shipAnchor.x - margin,
-          y: flight.y + origin.y - shipAnchor.y - margin,
-          width: edge.x - origin.x + 2 * margin,
-          height: edge.y - origin.y + 2 * margin,
-        }, display.time) ?? spaceTargets;
+        state.universe?.inBounds(
+          {
+            x: flight.x + origin.x - shipAnchor.x - margin,
+            y: flight.y + origin.y - shipAnchor.y - margin,
+            width: edge.x - origin.x + 2 * margin,
+            height: edge.y - origin.y + 2 * margin,
+          },
+          display.time,
+        ) ?? spaceTargets;
       screen.save();
       screen.imageSmoothingEnabled = true;
       screen.imageSmoothingQuality = 'low';
@@ -1262,8 +1288,14 @@ export function startScene(
           y: shipAnchor.y + point.y - flight.y,
         });
       const zoom = camera.zoom;
-      paintEvaTether(screen, art.equipment, eva.tether, toScreen, zoom,
-        world.starterDeck && !state.reducedEffects ? time : undefined);
+      paintEvaTether(
+        screen,
+        art.equipment,
+        eva.tether,
+        toScreen,
+        zoom,
+        world.starterDeck && !state.reducedEffects ? time : undefined,
+      );
       const point = toScreen(eva.position);
       const direction =
         eva.working && eva.workPoint ? evaFacing(eva.position, eva.workPoint, 'south') : undefined;
@@ -1278,7 +1310,10 @@ export function startScene(
       const floating = world.starterDeck && !eva.working;
       if (floating) {
         const bank = pose.direction === 'west' ? -1 : 1;
-        screen.rotate(bank * (pose.moving ? 0.18 : 0.04) + (state.reducedEffects ? 0 : Math.sin(time * 2) * 0.05));
+        screen.rotate(
+          bank * (pose.moving ? 0.18 : 0.04) +
+            (state.reducedEffects ? 0 : Math.sin(time * 2) * 0.05),
+        );
         if (pose.moving && !state.reducedEffects)
           drawVentParticles(screen, -bank * 9, -3, time, '#9bd5e2', 11, 4);
       }
@@ -1372,7 +1407,9 @@ export function startScene(
     });
     const workProgress = state.restorationWeld?.progress ?? state.buildingProgress;
     if (workProgress !== undefined && !state.eva?.outside && !camera.exteriorView) {
-      const head = camera.toViewport(rotateAround({ x: feet.x, y: feet.y - 32 }, shipAnchor, displayedHeading));
+      const head = camera.toViewport(
+        rotateAround({ x: feet.x, y: feet.y - 32 }, shipAnchor, displayedHeading),
+      );
       paintWorkProgress(screen, head, camera.zoom, workProgress);
     }
   }
@@ -1423,7 +1460,8 @@ export function startScene(
         y: spacePoint.y - shipAnchor.y + flight.y,
       };
       const zoom = camera.zoom;
-      const targets = state.universe?.around(location, spaceObjectPadding(zoom), renderedAt) ?? spaceTargets;
+      const targets =
+        state.universe?.around(location, spaceObjectPadding(zoom), renderedAt) ?? spaceTargets;
       let closest: Hotspot | undefined;
       let closestDistance = Infinity;
       for (const target of targets) {

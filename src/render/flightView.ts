@@ -12,9 +12,12 @@ export class FlightView {
 
   frame(now: number, sample: Sample): Sample {
     const current = this.current;
-    if (!current || sample.time < current.time ||
+    if (
+      !current ||
+      sample.time < current.time ||
       sample.time - current.time > 0.25 ||
-      Math.hypot(sample.position.x - current.position.x, sample.position.y - current.position.y) > 32
+      Math.hypot(sample.position.x - current.position.x, sample.position.y - current.position.y) >
+        32
     ) {
       this.previous = null;
       this.current = sample;
@@ -29,7 +32,10 @@ export class FlightView {
     const before = this.previous;
     const after = this.current ?? sample;
     if (!before) return after;
-    const ratio = Math.min(1, Math.max(0, (now - this.arrivedAt) / (1000 * (after.time - before.time))));
+    const ratio = Math.min(
+      1,
+      Math.max(0, (now - this.arrivedAt) / (1000 * (after.time - before.time))),
+    );
     return {
       time: before.time + (after.time - before.time) * ratio,
       position: {

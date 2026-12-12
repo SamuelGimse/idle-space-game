@@ -734,9 +734,11 @@ export function useDeckView(sprites: SpriteSet) {
   function run(station: Station | undefined) {
     if (!station) return;
     if (director.enqueue(station.id)) {
-      inform(session.starterDeck && session.systems.manualRequested
-        ? 'Queued for after manual flight'
-        : 'Added to the work queue');
+      inform(
+        session.starterDeck && session.systems.manualRequested
+          ? 'Queued for after manual flight'
+          : 'Added to the work queue',
+      );
       queueRevision.value++;
     } else {
       inform('Computer queue full. Upgrade the PC for more slots.');
@@ -835,11 +837,13 @@ export function useDeckView(sprites: SpriteSet) {
   }
   function setCourse(target: SpaceTargetId | null): void {
     if (!session.setCourse(target))
-      inform(session.systems.manualRequested
-        ? 'Stop manual flight before setting a course.'
-        : session.exclusiveExteriorWork
-          ? 'Finish the exterior mission before setting a course.'
-          : 'No clear course to that target.');
+      inform(
+        session.systems.manualRequested
+          ? 'Stop manual flight before setting a course.'
+          : session.exclusiveExteriorWork
+            ? 'Finish the exterior mission before setting a course.'
+            : 'No clear course to that target.',
+      );
     update();
   }
   function brakeFlight(): void {
@@ -1277,11 +1281,18 @@ export function useDeckView(sprites: SpriteSet) {
       event.target instanceof HTMLSelectElement
     )
       return;
-    if (session.starterDeck && session.systems.manualRequested &&
-      (event.code === 'KeyQ' || event.code === 'KeyE')) {
+    if (
+      session.starterDeck &&
+      session.systems.manualRequested &&
+      (event.code === 'KeyQ' || event.code === 'KeyE')
+    ) {
       event.preventDefault();
       if (!event.repeat && !session.turnShip(event.code === 'KeyQ' ? -1 : 1))
-        inform(session.manualFlightReady ? 'Move clear of nearby objects to turn.' : 'Callum is heading to the pilot seat.');
+        inform(
+          session.manualFlightReady
+            ? 'Move clear of nearby objects to turn.'
+            : 'Callum is heading to the pilot seat.',
+        );
       update();
       return;
     }

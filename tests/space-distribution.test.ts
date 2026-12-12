@@ -136,11 +136,12 @@ test('compact asteroid fields leave multi-sector gaps and previously charted cop
     generateSector(8 + (index % size), 8 + Math.floor(index / size), true));
   const rocks = sectors.flat().filter(({ kind }) => kind === 'asteroid');
   expect(rocks.length).toBeGreaterThan(30);
-  expect(rocks.length).toBeLessThanOrEqual(size * size / 4);
+  expect(rocks.length).toBeLessThanOrEqual((size * size) / 4);
   for (const [index, rock] of rocks.entries()) {
     for (const other of rocks.slice(index + 1)) {
-      expect(Math.hypot(rock.position.x - other.position.x, rock.position.y - other.position.y))
-        .toBeGreaterThan(4700);
+      expect(
+        Math.hypot(rock.position.x - other.position.x, rock.position.y - other.position.y),
+      ).toBeGreaterThan(4700);
     }
   }
   const original = 'sector:0:0:mineral';
@@ -148,7 +149,11 @@ test('compact asteroid fields leave multi-sector gaps and previously charted cop
   expect(fresh.target(original)).toBeUndefined();
   expect(fresh.target('sector:1:0:mineral')?.ore).toBe('copperOre');
   const snapshot = fresh.snapshot();
-  fresh.restore({ ...snapshot, discovered: [...snapshot.discovered, original], extracted: [[original, 1]] });
+  fresh.restore({
+    ...snapshot,
+    discovered: [...snapshot.discovered, original],
+    extracted: [[original, 1]],
+  });
   const charted = fresh.target(original);
   ok(charted);
   expect(fresh.remaining(original)).toBe(charted.stock - 1);

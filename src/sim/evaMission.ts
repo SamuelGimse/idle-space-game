@@ -354,7 +354,8 @@ export class EvaMission {
     // The one authorized opening is through the selected wall tile. The
     // normal hull remains solid for flight and for every external route.
     return space.targets.every((target) => {
-      const projection = ((target.position.x - start.x) * dx + (target.position.y - start.y) * dy) / length;
+      const projection =
+        ((target.position.x - start.x) * dx + (target.position.y - start.y) * dy) / length;
       const ratio = Math.max(0, Math.min(1, projection));
       const closest = { x: start.x + dx * ratio, y: start.y + dy * ratio };
       return evaDistance(closest, target.position) > target.radius + clearance;
@@ -536,12 +537,16 @@ export class EvaMission {
       mission.phase === 'outside' || mission.phase === 'reentry' || mission.crossing > 0;
     const work = mission.plan.work;
     const repair = work.kind === 'repair' ? this.repairPoint(work.targetId) : undefined;
-    const toolOffset = rotateShipPoint(work.targetId === 'solar'
-      ? { x: 0, y: -clearance - 2 }
-      : { x: -8, y: 0 }, this.systems.heading);
-    const workPoint = work.kind === 'repair'
-      ? repair ? { x: repair.x + toolOffset.x, y: repair.y + toolOffset.y } : null
-      : this.systems.target(work.targetId)?.position ?? null;
+    const toolOffset = rotateShipPoint(
+      work.targetId === 'solar' ? { x: 0, y: -clearance - 2 } : { x: -8, y: 0 },
+      this.systems.heading,
+    );
+    const workPoint =
+      work.kind === 'repair'
+        ? repair
+          ? { x: repair.x + toolOffset.x, y: repair.y + toolOffset.y }
+          : null
+        : (this.systems.target(work.targetId)?.position ?? null);
     const working =
       mission.excursion?.phase === 'work' &&
       this.available(work) &&

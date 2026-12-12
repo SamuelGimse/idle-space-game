@@ -128,7 +128,12 @@ export class PhysicalMining {
 
   private readonly heading: () => ShipTurn;
 
-  constructor(world: Ship, universe: Universe, inventory: Inventory, heading: () => ShipTurn = () => 0) {
+  constructor(
+    world: Ship,
+    universe: Universe,
+    inventory: Inventory,
+    heading: () => ShipTurn = () => 0,
+  ) {
     this.world = world;
     this.universe = universe;
     this.inventory = inventory;

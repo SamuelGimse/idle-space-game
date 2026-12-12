@@ -1605,7 +1605,12 @@ export class CrewSession {
   }
 
   setCruise(course: CruiseCourse): boolean {
-    if (this.exclusiveExteriorWork || this.systems.manualRequested || !this.systems.setCruise(course)) return false;
+    if (
+      this.exclusiveExteriorWork ||
+      this.systems.manualRequested ||
+      !this.systems.setCruise(course)
+    )
+      return false;
     if (this.travel.active?.id === 'manual-flight') this.travel.cancel();
     this.exploration.stopMining();
     return true;
@@ -1625,14 +1630,20 @@ export class CrewSession {
   }
 
   enterOrbit(id: SpaceTargetId): boolean {
-    if (this.exclusiveExteriorWork || (this.starterDeck && this.systems.manualRequested) || !this.systems.enterOrbit(id)) return false;
+    if (
+      this.exclusiveExteriorWork ||
+      (this.starterDeck && this.systems.manualRequested) ||
+      !this.systems.enterOrbit(id)
+    )
+      return false;
     if (this.travel.active?.id === 'manual-flight') this.travel.cancel();
     this.exploration.stopMining();
     return true;
   }
 
   setCourse(target: SpaceTargetId | null): boolean {
-    if (this.exclusiveExteriorWork || (this.starterDeck && this.systems.manualRequested)) return false;
+    if (this.exclusiveExteriorWork || (this.starterDeck && this.systems.manualRequested))
+      return false;
     if (!this.systems.setAuto(target)) return false;
     if (this.travel.active?.id === 'manual-flight') this.travel.cancel();
     this.systems.manualRequested = false;
@@ -2109,9 +2120,10 @@ export class CrewSession {
     if (this.probe?.active) return 'Probe · ' + this.probe.readout.status;
     if (this.eva?.active) return 'EVA · ' + this.eva.readout.phase;
     const active = stationsFor(this.world).find((station) => station.id === this.travel.active?.id);
-    if (this.manualFlightReady) return this.starterDeck
-      ? 'At pilot seat · WASD thrust · Q/E turn'
-      : 'At pilot seat · WASD to fly';
+    if (this.manualFlightReady)
+      return this.starterDeck
+        ? 'At pilot seat · WASD thrust · Q/E turn'
+        : 'At pilot seat · WASD to fly';
     if (this.travel.active?.id === 'repair-furnace')
       return this.travel.state === 'arrived'
         ? `Repairing furnace · ${Math.floor(this.systems.repairProgress * 100)}%`

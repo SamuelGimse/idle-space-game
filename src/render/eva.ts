@@ -332,7 +332,10 @@ export function paintEvaTether(
     const drift = Math.min(2.2 * zoom, length * 0.085);
     for (let step = 1; step <= 6; step++) {
       const fraction = step / 6;
-      const wave = drift * Math.sin(fraction * Math.PI) ** 2 * Math.sin(driftTime * 2 + index * 0.9 - fraction);
+      const wave =
+        drift *
+        Math.sin(fraction * Math.PI) ** 2 *
+        Math.sin(driftTime * 2 + index * 0.9 - fraction);
       c.lineTo(
         start.x + (point.x - start.x) * fraction + normal.x * wave,
         start.y + (point.y - start.y) * fraction + normal.y * wave,

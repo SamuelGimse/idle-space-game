@@ -551,11 +551,23 @@ function paintCobweb(c: Surface, x: number, y: number, flipX: boolean, flipY = f
   c.save();
   c.translate(x, y);
   c.scale(flipX ? -1 : 1, flipY ? -1 : 1);
-  const ends = [[16, 1], [13, 7], [7, 13], [1, 16]] as const;
+  const ends = [
+    [16, 1],
+    [13, 7],
+    [7, 13],
+    [1, 16],
+  ] as const;
   for (const [endX, endY] of ends) {
     const length = Math.max(endX, endY);
     for (let index = 0; index <= length; index++)
-      block(c, Math.round((index * endX) / length), Math.round((index * endY) / length), 1, 1, '#bac8cb69');
+      block(
+        c,
+        Math.round((index * endX) / length),
+        Math.round((index * endY) / length),
+        1,
+        1,
+        '#bac8cb69',
+      );
   }
   for (const scale of [0.42, 0.72]) {
     for (const [index, end] of ends.slice(1).entries()) {

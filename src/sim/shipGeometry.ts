@@ -179,10 +179,14 @@ export function isShipTurn(value: number): value is ShipTurn {
 
 export function rotateShipPoint(point: FloorTile, turn: ShipTurn): FloorTile {
   switch (turn) {
-    case 1: return { x: -point.y, y: point.x };
-    case 2: return { x: -point.x, y: -point.y };
-    case 3: return { x: point.y, y: -point.x };
-    default: return point;
+    case 1:
+      return { x: -point.y, y: point.x };
+    case 2:
+      return { x: -point.x, y: -point.y };
+    case 3:
+      return { x: point.y, y: -point.x };
+    default:
+      return point;
   }
 }
 

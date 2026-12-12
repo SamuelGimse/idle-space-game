@@ -253,19 +253,25 @@ function roundCorners(route: FloorTile[], blocked: Obstacles): FloorTile[] {
       const phase = step / 6;
       return interpolate(interpolate(start, corner, phase), interpolate(corner, end, phase), phase);
     });
-    if (arc.slice(1).every((point, step) => {
-      const previous = arc[step];
-      return !!previous && clear(previous, point, blocked);
-    })) rounded.push(...arc);
+    if (
+      arc.slice(1).every((point, step) => {
+        const previous = arc[step];
+        return !!previous && clear(previous, point, blocked);
+      })
+    )
+      rounded.push(...arc);
     else rounded.push(corner);
   }
   const last = route.at(-1);
   if (!last) return route;
   rounded.push(last);
-  return validEvaRoute(rounded) && rounded.slice(1).every((point, index) => {
-    const before = rounded[index];
-    return !!before && clear(before, point, blocked);
-  }) ? rounded : route;
+  return validEvaRoute(rounded) &&
+    rounded.slice(1).every((point, index) => {
+      const before = rounded[index];
+      return !!before && clear(before, point, blocked);
+    })
+    ? rounded
+    : route;
 }
 
 /** World-pixel route from a reviewed external guide to an external work point. */
@@ -276,7 +282,9 @@ export function planEvaRoute(
   clearance: number,
 ): EvaRoute | null {
   const blocked = obstacles(space, clearance);
-  return blocked ? shortestClearRoute(start, [goal], blocked, space.ship.starterDeck === true) : null;
+  return blocked
+    ? shortestClearRoute(start, [goal], blocked, space.ship.starterDeck === true)
+    : null;
 }
 
 /** Use actual wreck identity and geometry; do not introduce a second world object. */

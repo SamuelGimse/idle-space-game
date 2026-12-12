@@ -1058,7 +1058,11 @@ function changeTransportPolicy(event: Event): void {
                 class="readout"
               >
                 <small>Heading</small><strong>{{ flight.direction }}</strong>
-                <small v-if="starterDeck">Bow</small><strong v-if="starterDeck">{{ flight.heading }}°</strong>
+                <small
+                  v-if="starterDeck"
+                >Bow</small><strong
+                  v-if="starterDeck"
+                >{{ flight.heading }}°</strong>
                 <small>Velocity X/Y</small><strong>{{ flight.velocity.x.toFixed(1) }} / {{ flight.velocity.y.toFixed(1) }}</strong>
                 <small>Destination</small><strong>{{ flight.target }}</strong>
                 <small>Hull distance</small><strong>{{
@@ -1066,7 +1070,11 @@ function changeTransportPolicy(event: Event): void {
                 }}</strong>
                 <small>Position</small><strong>{{ Math.round(flight.position.x) }}, {{ Math.round(flight.position.y) }}</strong>
               </div>
-              <small>{{ starterDeck ? 'WASD thrust · Q/E turn · Space brakes · Escape releases control.' : 'WASD thrust · Release to coast · Space brakes · Escape releases control.' }}</small>
+              <small>{{
+                starterDeck
+                  ? 'WASD thrust · Q/E turn · Space brakes · Escape releases control.'
+                  : 'WASD thrust · Release to coast · Space brakes · Escape releases control.'
+              }}</small>
             </template>
             <template
               v-else-if="panel === 'radar'"

@@ -87,7 +87,8 @@ export function validEvaExcursion(state: EvaExcursion): boolean {
     !Number.isFinite(state.distance) ||
     !Number.isFinite(state.progress) ||
     (state.plan.drifting
-      ? state.driftSpeed === undefined || !Number.isFinite(state.driftSpeed) ||
+      ? state.driftSpeed === undefined ||
+        !Number.isFinite(state.driftSpeed) ||
         Math.abs(state.driftSpeed) > state.plan.speed + 1e-8
       : state.driftSpeed !== undefined) ||
     state.distance < 0 ||
@@ -206,13 +207,16 @@ export function tickEvaExcursion(
   const after = plan.drifting
     ? before + Math.max(-acceleration * seconds, Math.min(acceleration * seconds, target - before))
     : before;
-  const distance = Math.min(length, Math.max(0, current.distance + ((before + after) / 2) * seconds));
+  const distance = Math.min(
+    length,
+    Math.max(0, current.distance + ((before + after) / 2) * seconds),
+  );
   if (
     !evaTravelClear(environment, plan.route, current.distance, distance, plan.clearance) ||
     !evaTravelClear(environment, plan.route, 0, distance, plan.clearance)
   )
     const stopped = plan.drifting ? { ...current, driftSpeed: 0 } : current;
-    return outbound ? recallEvaExcursion(stopped) : stopped;
+  return outbound ? recallEvaExcursion(stopped) : stopped;
   const phase = outbound
     ? distance === length
       ? 'work'

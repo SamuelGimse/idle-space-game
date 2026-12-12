@@ -414,13 +414,20 @@ test('automatic course detours around an intermediate wreck and stops at the ast
   const mounts = miningMounts(ship);
   assert.ok(wreck && asteroid && mounts?.bow.length === 2);
   const destination = {
-    x: asteroid.position.x - Math.max(...mounts.bow.map((mount) => mount.muzzle.x)) - asteroid.radius - 80,
+    x:
+      asteroid.position.x -
+      Math.max(...mounts.bow.map((mount) => mount.muzzle.x)) -
+      asteroid.radius -
+      80,
     y: asteroid.position.y - (mounts.bow[0].muzzle.y + mounts.bow[1].muzzle.y) / 2,
   };
   const dx = destination.x - wreck.position.x;
   const dy = destination.y - wreck.position.y;
   const length = Math.hypot(dx, dy);
-  const position = { x: wreck.position.x - (dx * 720) / length, y: wreck.position.y - (dy * 720) / length };
+  const position = {
+    x: wreck.position.x - (dx * 720) / length,
+    y: wreck.position.y - (dy * 720) / length,
+  };
   systems.restore({ ...systems.snapshot(), position });
   assert.ok(systems.setAuto(asteroid.id));
   assert.ok(systems.waypoints.length > 1);
@@ -437,7 +444,10 @@ test('the starter furnace survives a gentle contact, and an actual fast impact d
     const asteroid = systems.target('asteroid');
     assert.ok(asteroid);
     const right = Math.max(...systems.hull.map((part) => part.x + part.width));
-    const position = { x: asteroid.position.x - asteroid.radius - right - 2, y: asteroid.position.y };
+    const position = {
+      x: asteroid.position.x - asteroid.radius - right - 2,
+      y: asteroid.position.y,
+    };
     systems.restore({ ...systems.snapshot(), position, velocity: { x: speed, y: 0 } });
     systems.tick(1, false);
     assert.equal(systems.collisions, 1);

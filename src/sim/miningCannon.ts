@@ -288,7 +288,11 @@ export class MiningCannon {
       .filter(
         (target) =>
           target.kind === 'asteroid' &&
-          forwardProjection(direction, target.position.x - muzzle.x, target.position.y - muzzle.y) >= 0 &&
+          forwardProjection(
+            direction,
+            target.position.x - muzzle.x,
+            target.position.y - muzzle.y,
+          ) >= 0 &&
           gap(muzzle, target) <= range &&
           this.debris.length + this.collected.size + this.universe.remaining(target.id) <=
             maxFragments,
@@ -464,7 +468,8 @@ export class MiningCannon {
       return captured;
     this.cooldown = Math.max(0, this.cooldown - dt);
     if (this.cooldown > epsilon) return captured;
-    const facing = context.forward ?? (context.eastFacing ? 'east' : context.southFacing ? 'south' : null);
+    const facing =
+      context.forward ?? (context.eastFacing ? 'east' : context.southFacing ? 'south' : null);
     const target = this.nearest(context.muzzle, facing);
     if (target && this.nextShotId < Number.MAX_SAFE_INTEGER)
       this.fire(context.muzzle, target, facing);
