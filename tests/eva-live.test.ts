@@ -93,7 +93,7 @@ test('physical EVA bootstrap, recall, checkpoint custody and solar repair', () =
   const rejected = structuredClone(cargo);
   ok(rejected.eva?.mission);
   rejected.eva.mission.crossing = 2;
-  throws(() => session.restore(rejected), /Invalid EVA/);
+  throws(() => session.restore(rejected), /Invalid active EVA mission/);
   deepStrictEqual(session.snapshot().eva, cargo.eva);
   const loaded = fresh();
   loaded.restore(cargo);

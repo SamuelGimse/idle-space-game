@@ -1062,17 +1062,23 @@ async function start(): Promise<void> {
       renderPanel();
     });
     course.disabled = target.remaining === 0 || !!session.eva?.active;
-    const collect = button(session.evaEnabled && target.kind === 'wreck' ? 'Order EVA salvage' : targetAction(target.kind), () => {
-      if (target.kind === 'wreck' && session.evaEnabled) {
-        if (!session.requestEvaSalvage(target.id)) inform('EVA unavailable: check route, Airlock and Callum');
-        else inform('EVA ordered');
-      } else if (target.kind === 'wreck') {
-        const result = session.salvageTarget(target.id);
-        if (result)
-          inform(result === 'coffin' ? 'Storage Coffin recovered' : 'Recovered 1 iron ore');
-      } else session.mineTarget(target.id);
-      renderPanel();
-    });
+    const collect = button(
+      session.evaEnabled && target.kind === 'wreck'
+        ? 'Order EVA salvage'
+        : targetAction(target.kind),
+      () => {
+        if (target.kind === 'wreck' && session.evaEnabled) {
+          if (!session.requestEvaSalvage(target.id))
+            inform('EVA unavailable: check route, Airlock and Callum');
+          else inform('EVA ordered');
+        } else if (target.kind === 'wreck') {
+          const result = session.salvageTarget(target.id);
+          if (result)
+            inform(result === 'coffin' ? 'Storage Coffin recovered' : 'Recovered 1 iron ore');
+        } else session.mineTarget(target.id);
+        renderPanel();
+      },
+    );
     collect.disabled = target.kind === 'wreck' ? !target.canSalvage : !target.canMine;
     if (target.miningRequirement) {
       container.append(block('small', target.miningRequirement));
@@ -1164,7 +1170,10 @@ async function start(): Promise<void> {
         block('small', 'Drive locked · ' + Math.round(eva.cableLength) + ' px tether'),
         meter('Airlock pressure', eva.pressure, 1, Math.round(eva.pressure * 100) + '%'),
         meter('Exterior work', eva.progress, 1, Math.round(eva.progress * 100) + '%'),
-        block('small', eva.holdingCargo ? 'Cargo secured · deliver to storage' : 'No recovered cargo'),
+        block(
+          'small',
+          eva.holdingCargo ? 'Cargo secured · deliver to storage' : 'No recovered cargo',
+        ),
       );
       const recall = button('Recall EVA', () => {
         session.recallEva();
@@ -1250,12 +1259,17 @@ async function start(): Promise<void> {
         }),
       );
       if (eva) {
-        content.append(block('small', eva.solarDamaged ? 'Solar array damaged' : 'Solar array operational'));
-        const repair = button(eva.solarDamaged ? 'Order exterior repair' : 'Test solar fault (EVA)', () => {
-          const ok = eva.solarDamaged ? session.requestEvaRepair() : session.testEvaSolarFault();
-          if (!ok) inform('EVA repair unavailable');
-          renderPanel();
-        });
+        content.append(
+          block('small', eva.solarDamaged ? 'Solar array damaged' : 'Solar array operational'),
+        );
+        const repair = button(
+          eva.solarDamaged ? 'Order exterior repair' : 'Test solar fault (EVA)',
+          () => {
+            const ok = eva.solarDamaged ? session.requestEvaRepair() : session.testEvaSolarFault();
+            if (!ok) inform('EVA repair unavailable');
+            renderPanel();
+          },
+        );
         repair.disabled = !eva.canStart;
         content.append(repair);
       }

@@ -5,12 +5,12 @@ import {
 import {
   ShipAudio,
 } from '../platform/shipAudio.ts';
-import type {
-  EvaVisuals,
-} from '../sim/evaMission.ts';
 import {
   computerSprite,
 } from '../sim/equipment.ts';
+import type {
+  EvaVisuals,
+} from '../sim/evaMission.ts';
 import type {
   MaterialId,
 } from '../sim/inventory.ts';
@@ -680,7 +680,10 @@ export function startScene(
     const feet = actorFeet(travel.feet);
     const pixels = c.getImageData(left, top, viewWidth, viewHeight);
     const asleep = travel.state === 'arrived' && travel.active?.id === 'bed';
-    const torch = state.power.torch && !asleep && !state.eva?.outside ? { x: feet.x, y: feet.y - 14 } : undefined;
+    const torch =
+      state.power.torch && !asleep && !state.eva?.outside
+        ? { x: feet.x, y: feet.y - 14 }
+        : undefined;
     lighting(pixels.data, time, state.ambient, torch, visible, state.reducedEffects ?? false);
     c.putImageData(pixels, left, top);
     for (const room of world.rooms) {
@@ -831,9 +834,19 @@ export function startScene(
     if (eva) {
       const wall = camera.toViewport(position(eva.wall));
       const zoom = camera.zoom;
-      block(screen, wall.x + 3 * zoom, wall.y, 10 * zoom, 16 * zoom, eva.outerOpen ? '#080e15' : '#84624d');
+      block(
+        screen,
+        wall.x + 3 * zoom,
+        wall.y,
+        10 * zoom,
+        16 * zoom,
+        eva.outerOpen ? '#080e15' : '#84624d',
+      );
       const toScreen = (point: FloorTile) =>
-        camera.toViewport({ x: shipAnchor.x + point.x - flight.x, y: shipAnchor.y + point.y - flight.y });
+        camera.toViewport({
+          x: shipAnchor.x + point.x - flight.x,
+          y: shipAnchor.y + point.y - flight.y,
+        });
       if (eva.tether.length > 1) {
         screen.strokeStyle = '#d3b67d';
         screen.lineWidth = Math.max(1, zoom);
@@ -848,7 +861,8 @@ export function startScene(
       if (eva.position) {
         const point = toScreen(eva.position);
         const suit = art.equipment.suitL1;
-        if (suit) screen.drawImage(suit, point.x - 12 * zoom, point.y - 24 * zoom, 24 * zoom, 32 * zoom);
+        if (suit)
+          screen.drawImage(suit, point.x - 12 * zoom, point.y - 24 * zoom, 24 * zoom, 32 * zoom);
         if (eva.holdingCargo)
           block(screen, point.x + 4 * zoom, point.y - 5 * zoom, 9 * zoom, 8 * zoom, '#72777d');
       }
@@ -947,7 +961,11 @@ export function startScene(
       }
     }
     const actors: Hotspot[] = [];
-    if (!state.eva?.outside && !state.pilotSeated && (travel.state !== 'arrived' || travel.active?.id !== 'bed')) {
+    if (
+      !state.eva?.outside &&
+      !state.pilotSeated &&
+      (travel.state !== 'arrived' || travel.active?.id !== 'bed')
+    ) {
       actors.push({
         action: 'actor',
         actorId: 'callum',
