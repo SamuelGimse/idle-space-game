@@ -87,6 +87,7 @@ import {
 } from './equipment.ts';
 import {
   EvaMission,
+  evaSalvageRange,
 } from './evaMission.ts';
 import {
   Exploration,
@@ -399,11 +400,7 @@ export class CrewSession {
                     isBowCannonId(work.targetId) &&
                     (this.mining?.cannonNeedsRepair(work.targetId) ?? false)
                 );
-              return (
-                this.cargoRestored &&
-                  this.exploration.canSalvage(this.systems.position, work.targetId) &&
-                  (work.targetId !== 'wreck' || !this.exploration.coffinFound)
-              );
+              return this.cargoRestored && this.evaWreckAvailable(work.targetId);
             },
             deliver: (work) => {
               if (work.kind === 'repair')
@@ -416,6 +413,8 @@ export class CrewSession {
                   this.systems.position,
                   () => this.production.receiveOre(wreckOre),
                   work.targetId,
+                  this.systems.hull,
+                  evaSalvageRange,
                 ) !== null
               );
             },
@@ -910,10 +909,19 @@ export class CrewSession {
       !this.exclusiveExteriorWork &&
       this.cargoRestored &&
       this.canOrder &&
-      this.systems.canHoldForEva(allowOrbit) &&
+      (allowOrbit || !this.systems.orbitTarget) &&
+      !this.systems.evaLocked &&
       !this.callumCargo &&
       !this.food.carryingHarvest &&
       this.director.canStartExclusiveWork
+    );
+  }
+
+  private evaWreckAvailable(id: SpaceTargetId): boolean {
+    return (
+      this.systems.universe.isKnown(id) &&
+      this.exploration.canSalvage(this.systems.position, id, this.systems.hull, evaSalvageRange) &&
+      (id !== 'wreck' || !this.exploration.coffinFound)
     );
   }
 
@@ -950,9 +958,6 @@ export class CrewSession {
   get cannonRepairRequirement(): string | null {
     if (this.exclusiveExteriorWork) return 'Finish the current exterior mission first.';
     if (!this.eva?.ready) return 'Restore the Airlock first.';
-    if (this.systems.manualRequested) return 'Leave manual flight to repair a cannon.';
-    if (!this.systems.canHoldForEva(true))
-      return 'Stop the ship or enter orbit to repair a cannon.';
     if (this.callumCargo || this.food.carryingHarvest)
       return 'Callum must deliver the cargo he is carrying.';
     return null;
@@ -977,7 +982,7 @@ export class CrewSession {
   }
 
   testEvaSolarFault(): boolean {
-    return this.canStartEva && !!this.eva?.testSolarFault();
+    return this.canStartEva && this.systems.stopped && !!this.eva?.testSolarFault();
   }
 
   get storageReady(): boolean {
@@ -1047,7 +1052,7 @@ export class CrewSession {
       collectorBlocked: this.collectorBlocked,
       cannonOperational: ready && mining.canOperateCannon,
       repairRequirement: this.cannonRepairRequirement,
-      repairNeedsPark: !this.systems.evaLocked && !this.systems.canHoldForEva(true),
+      repairNeedsPark: false,
       moveNeedsPark: !this.systems.evaLocked && !this.systems.canHoldForEva(),
       canMoveCannon: this.canMoveCannon,
       canUpgrade,
@@ -1436,7 +1441,10 @@ export class CrewSession {
       kind: target.kind,
       distance: Math.round(distance),
       remaining,
-      inRange: this.systems.withinRange(id) || this.systems.orbitTarget === id,
+      inRange:
+        this.evaEnabled && target.kind === 'wreck'
+          ? distance <= evaSalvageRange
+          : this.systems.withinRange(id) || this.systems.orbitTarget === id,
       stopped: this.systems.stopped,
       orbit:
         target.kind === 'planet'
@@ -1450,9 +1458,7 @@ export class CrewSession {
           }
           : null,
       canSalvage: this.evaEnabled
-        ? this.canStartEva &&
-          this.exploration.canSalvage(this.systems.position, id) &&
-          (id !== 'wreck' || !this.exploration.coffinFound)
+        ? this.canStartEva && this.evaWreckAvailable(id)
         : this.cargoRestored &&
           this.systems.stopped &&
           this.exploration.canSalvage(this.systems.position, id),
@@ -1569,12 +1575,11 @@ export class CrewSession {
   }
 
   get canSalvageWreck(): boolean {
-    return (
-      (!this.evaEnabled || this.canStartEva) &&
-      this.cargoRestored &&
-      this.systems.stopped &&
-      this.exploration.canSalvage(this.systems.position)
-    );
+    return this.evaEnabled
+      ? this.canStartEva && this.evaWreckAvailable('wreck')
+      : this.cargoRestored &&
+          this.systems.stopped &&
+          this.exploration.canSalvage(this.systems.position);
   }
 
   get canRecoverCoffin(): boolean {
@@ -1655,7 +1660,9 @@ export class CrewSession {
       ? 'Wreck salvaged'
       : this.canSalvageWreck
         ? 'Wreck in range · ready to salvage'
-        : 'Approach Svale wreck and stop';
+        : this.evaEnabled
+          ? `Approach Svale wreck (EVA range ${evaSalvageRange} px)`
+          : 'Approach Svale wreck and stop';
     const mining = this.mining
       ? `Automatic cannon L${this.mining.cannon.level} · ${this.mining.readout.buffered} ore buffered`
       : this.exploration.mining
@@ -1674,11 +1681,12 @@ export class CrewSession {
         Math.hypot(target.position.x - position.x, target.position.y - position.y),
       ),
       remaining: this.systems.universe.remaining(target.id),
-      inRange: this.systems.withinRange(target.id),
+      inRange:
+        this.evaEnabled && target.kind === 'wreck'
+          ? this.systems.gapTo(target.id) <= evaSalvageRange
+          : this.systems.withinRange(target.id),
       canSalvage: this.evaEnabled
-        ? this.canStartEva &&
-          this.exploration.canSalvage(position, target.id) &&
-          (target.id !== 'wreck' || !this.exploration.coffinFound)
+        ? this.canStartEva && this.evaWreckAvailable(target.id)
         : this.cargoRestored &&
           this.systems.stopped &&
           this.exploration.canSalvage(position, target.id),

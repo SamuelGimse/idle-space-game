@@ -1329,7 +1329,9 @@ async function start(): Promise<void> {
         : !target.inRange
           ? 'Approach target'
           : !target.stopped
-            ? 'Brake before operation'
+            ? target.kind === 'wreck' && session.evaEnabled
+              ? 'In EVA range · automatic braking'
+              : 'Brake before operation'
             : 'In range';
     container.append(block('small', `${target.kind} · ${status}`));
     const readout = block('div', '', 'readout');
@@ -1465,7 +1467,10 @@ async function start(): Promise<void> {
       );
     if (session.evaEnabled && target.kind === 'wreck')
       container.append(
-        block('small', 'Physical EVA · restore Airlock and stop in range before ordering salvage.'),
+        block(
+          'small',
+          'Physical EVA · restore Airlock and approach within 240 px. The ship brakes automatically.',
+        ),
       );
     container.append(button('Back to radar', () => show('radar')));
   }
@@ -1531,6 +1536,7 @@ async function start(): Promise<void> {
     details.append(heading);
     const content = block('div', '', 'stack');
     const eva = session.evaReadout;
+    if (eva?.failure) content.append(block('small', eva.failure));
     if (eva?.active) {
       content.append(
         block('strong', 'EVA · ' + eva.phase),

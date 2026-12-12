@@ -219,3 +219,81 @@ test('cannon and solar repairs follow the hull in orbit and resume from a saved 
   restored.brakeFlight();
   equal(restored.systems.orbitTarget, null);
 });
+
+test('moving manual and automatic EVA requests brake, reload and begin only when stopped', () => {
+  for (const manualRequested of [true, false]) {
+    const start = () => new CrewSession(createStarterHome(false), undefined, 0);
+    const session = start();
+    session.exploration.begin();
+    session.systems.universe.observe('wreck');
+    const target = session.systems.target('wreck');
+    ok(target);
+    const approach = planFlight(
+      { x: target.position.x - target.radius - 900, y: target.position.y },
+      target.id,
+      session.systems.hull,
+      [target],
+    ).at(-1);
+    ok(approach);
+    session.systems.restore({
+      ...session.systems.snapshot(),
+      position: approach,
+      velocity: { x: -20, y: 0 },
+      manualRequested,
+    });
+    session.director.setClock(9 * 60);
+    if (!manualRequested) ok(session.systems.setAuto('asteroid'));
+    ok(
+      session.targetReadout('wreck')?.canSalvage,
+      JSON.stringify({
+        manualRequested,
+        ready: session.canStartEva,
+        exclusive: session.director.canStartExclusiveWork,
+        cargo: session.callumCargo,
+        gap: session.systems.gapTo('wreck'),
+        target: session.targetReadout('wreck'),
+      }),
+    );
+    ok(session.requestEvaSalvage('wreck'));
+    equal(session.evaReadout?.phase, 'braking');
+    equal(session.systems.manualRequested, false);
+    equal(session.systems.autoTarget, null);
+    ok(session.systems.evaLocked);
+    equal(session.systems.speed, 20);
+    equal(session.evaVisuals, null);
+    equal(session.systems.setAuto('asteroid'), false);
+    session.systems.manualRequested = true;
+    equal(session.systems.manualRequested, false);
+    session.tick(0.1);
+    ok(session.systems.speed > 0 && session.systems.speed < 20);
+    equal(session.evaReadout?.phase, 'braking');
+    const checkpoint = session.snapshot();
+    ok(checkpoint.eva?.pending);
+    equal(checkpoint.eva.mission, null);
+    const loaded = start();
+    loaded.restore(checkpoint);
+    deepStrictEqual(loaded.snapshot().eva, checkpoint.eva);
+    ok(loaded.systems.evaLocked);
+    until(loaded, () => loaded.evaReadout?.phase === 'suit', 10);
+    equal(loaded.systems.speed, 0);
+    ok(loaded.systems.stopped);
+    ok(loaded.systems.evaLocked);
+    until(loaded, () => loaded.evaVisuals?.outside === true);
+    loaded.recallEva();
+    until(loaded, () => !loaded.eva?.active);
+    equal(loaded.systems.evaLocked, false);
+    equal(loaded.exploration.coffinFound, false);
+  }
+});
+
+test('an EVA target outside operating range cannot reserve the drive', () => {
+  const session = new CrewSession(createStarterHome(false), undefined, 0);
+  session.exploration.begin();
+  session.systems.universe.observe('wreck');
+  session.director.setClock(420);
+  session.systems.manualRequested = true;
+  equal(session.targetReadout('wreck')?.canSalvage, false);
+  equal(session.requestEvaSalvage('wreck'), false);
+  equal(session.systems.manualRequested, true);
+  equal(session.systems.evaLocked, false);
+});
