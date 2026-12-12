@@ -1,0 +1,202 @@
+name: Build verified isolated Pages candidate
+
+on:
+  push:
+    branches: [task/publish-candidate-0fc78f5]
+    paths: [.github/workflows/pages-candidate.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    if: github.ref == 'refs/heads/task/publish-candidate-0fc78f5'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      SOURCE_COMMIT: 0fc78f517b1eb678a58e656848bee28a1b7dca91
+      SOURCE_CI_RUN: '48882860865'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify exact green source
+        run: |
+          test "$(git rev-parse HEAD^)" = "$SOURCE_COMMIT"
+          test "$(git diff --name-only "$SOURCE_COMMIT" HEAD)" = '.github/workflows/pages-candidate.yml'
+          node --version
+          npm --version
+      - run: npm ci
+      - name: Isolate candidate persistence in temporary build checkout
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+
+          paths = [Path('src/sim/saveSlot.ts'), Path('qa/phase4/browser-vue.py')]
+          replacements = {
+              "'idle-space-game'": "'idle-space-game-candidate'",
+              'idle-space-game:home-checkpoint-v1': 'idle-space-game-candidate:home-checkpoint-v1',
+              'idle-space-game:home-writer': 'idle-space-game-candidate:home-writer',
+          }
+          for path in paths:
+              source = path.read_text(encoding='utf-8')
+              for old, new in replacements.items():
+                  if source.count(old) != 1:
+                      raise RuntimeError(f'Unexpected persistence anchor: {path}: {old}')
+                  source = source.replace(old, new)
+              path.write_text(source, encoding='utf-8')
+          PY
+      - run: npm run build -- --base=./
+      - run: python -m pip install playwright==1.55.0
+      - run: python -m playwright install --with-deps chromium
+      - name: Test generated isolated candidate
+        run: |
+          python qa/phase4/browser-vue.py
+          python qa/phase4/browser-restoration.py
+          python qa/phase4/browser-touch.py
+          python qa/phase4/browser-audio.py
+      - name: Verify candidate does not open or write stable or experimental save slots
+        run: |
+          python - <<'PY'
+          import json
+          from functools import partial
+          from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+          from threading import Thread
+          from playwright.sync_api import expect, sync_playwright
+
+          server = ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory='dist'))
+          worker = Thread(target=server.serve_forever, daemon=True)
+          worker.start()
+          try:
+              with sync_playwright() as playwright:
+                  browser = playwright.chromium.launch(headless=True)
+                  page = browser.new_page()
+                  errors = []
+                  page.on('pageerror', lambda error: errors.append(str(error)))
+                  page.add_init_script("""() => {
+                    window.openedDatabases = [];
+                    const nativeOpen = IDBFactory.prototype.open;
+                    IDBFactory.prototype.open = function(name, ...args) {
+                      window.openedDatabases.push(name);
+                      return nativeOpen.call(this, name, ...args);
+                    };
+                    for (const key of [
+                      'idle-space-game:home-checkpoint-v1:modular',
+                      'idle-space-game:42e-meals:home-checkpoint-v1'
+                    ]) localStorage.setItem(key, JSON.stringify({marker: key}));
+                  }""".replace('() => {', '(' + '() => {', 1) + ')()')
+                  page.goto(f'http://127.0.0.1:{server.server_port}/')
+                  expect(page.locator('canvas.deck')).to_be_visible()
+                  page.get_by_role('button', name='Settings', exact=True).click()
+                  page.get_by_role('button', name='Game', exact=True).click()
+                  page.get_by_role('button', name='Save', exact=True).click()
+                  expect(page.get_by_text('Game saved locally', exact=True)).to_be_visible()
+                  opened = page.evaluate('window.openedDatabases')
+                  assert opened and set(opened) == {'idle-space-game-candidate'}, opened
+                  for key in ['idle-space-game:home-checkpoint-v1:modular', 'idle-space-game:42e-meals:home-checkpoint-v1']:
+                      assert json.loads(page.evaluate('(key) => localStorage.getItem(key)', key)) == {'marker': key}
+                  held = page.evaluate('async () => (await navigator.locks.query()).held.map(lock => lock.name)')
+                  assert held == ['idle-space-game-candidate:home-writer:modular'], held
+                  assert not errors, errors
+                  browser.close()
+          finally:
+              server.shutdown()
+              server.server_close()
+              worker.join()
+          print('PASS candidate namespace: native IndexedDB, journal and writer lock isolated')
+          PY
+      - name: Stage verified candidate and provenance
+        run: |
+          git restore -- src/sim/saveSlot.ts qa/phase4/browser-vue.py
+          cp dist/index.html docs/candidate.html
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          import re
+          import subprocess
+          from pathlib import Path
+
+          data = Path('docs/candidate.html').read_bytes()
+          for value in (
+              b'idle-space-game-candidate',
+              b'idle-space-game-candidate:home-checkpoint-v1',
+              b'idle-space-game-candidate:home-writer',
+          ):
+              if value not in data:
+                  raise RuntimeError(f'Missing isolated persistence name: {value}')
+          if b'idle-space-game:home-checkpoint-v1' in data or b'idle-space-game:home-writer' in data:
+              raise RuntimeError('Stable persistence keys leaked into candidate')
+          digest = hashlib.sha1(f'blob {len(data)}\0'.encode() + data).hexdigest()
+          path = Path('scripts/format.mjs')
+          source = path.read_text(encoding='utf-8')
+          source, count = re.subn(
+              r"('docs/candidate\.html': ')[0-9a-f]{40}(')",
+              lambda match: match[1] + digest + match[2],
+              source,
+          )
+          if count != 1:
+              raise RuntimeError('Unexpected candidate hash registry')
+          path.write_text(source, encoding='utf-8')
+          source_commit = os.environ['SOURCE_COMMIT']
+          ci_run = os.environ['SOURCE_CI_RUN']
+          build_run = os.environ['GITHUB_RUN_ID']
+          metadata = {
+              'status': 'preview-not-stable',
+              'sourceCommit': source_commit,
+              'sourceCiRun': ci_run,
+              'buildRun': build_run,
+              'nodeVersion': subprocess.check_output(['node', '--version'], text=True).strip(),
+              'npmVersion': subprocess.check_output(['npm', '--version'], text=True).strip(),
+              'packageLockSha256': hashlib.sha256(Path('package-lock.json').read_bytes()).hexdigest(),
+              'artifactGitBlob': digest,
+              'artifactSha256': hashlib.sha256(data).hexdigest(),
+              'persistenceNamespace': 'idle-space-game-candidate',
+              'browserSmoke': 'passed',
+          }
+          Path('docs/candidate-build.json').write_text(json.dumps(metadata, indent=2) + '\n', encoding='utf-8')
+          release = Path('docs/RELEASES.md')
+          before = release.read_text(encoding='utf-8')
+          start = before.index('The Pages root is a static launcher')
+          end = before.index('\n\n## Validation for this publication', start)
+          paragraph = (
+              f'The Pages root is a static launcher when served without Vite. The candidate is a snapshot of the green Phase 4 source commit `{source_commit}`, '
+              f'verified in [source CI {ci_run}](https://github.com/SamuelGimse/idle-space-game/actions/runs/{ci_run}) and built in [candidate run {build_run}](https://github.com/SamuelGimse/idle-space-game/actions/runs/{build_run}). '
+              'The build-only persistence namespace `idle-space-game-candidate` remains independent of stable and experimental saves, and retains the previous candidate namespace. '
+              'The generated HTML and [build metadata](candidate-build.json) pin the source, dependencies and exact artifact hashes. '
+              'Candidate browser checks cover persistence, restoration, touch pinch zoom, audio and namespace isolation. '
+              'Do not import candidate saves into stable. Later merges are not included automatically.'
+          )
+          release.write_text(before[:start] + paragraph + before[end:], encoding='utf-8')
+          PY
+          npm run format:check
+          git diff --check
+          git add -- docs/candidate.html docs/candidate-build.json docs/RELEASES.md scripts/format.mjs
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Publish verified isolated Vue candidate from $SOURCE_COMMIT"
+      - name: Push only generated candidate changes to publication branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" push origin HEAD:refs/heads/task/publish-candidate-0fc78f5
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: candidate-publication-evidence
+          path: |
+            dist/index.html
+            docs/candidate-build.json
+            qa-output/
+          if-no-files-found: ignore
+          retention-days: 7
