@@ -131,6 +131,7 @@ def review_context(browser, origin, output, profile_name, options, state, fixtur
         page = context.new_page()
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
+        page.set_default_timeout(8000)
         page.goto(origin, wait_until='load')
         expect(page.locator('canvas.deck')).to_be_visible()
         expect(button(page, 'Settings')).to_be_visible()
@@ -180,21 +181,6 @@ def review_context(browser, origin, output, profile_name, options, state, fixtur
             click_tile(page, 41.5, 3.5)
             expect(page.locator('.popover .heading strong')).to_contain_text('Expansion')
             close(page)
-            if state == 'restored':
-                # Probe the distinct child fixture without treating current art as approved.
-                # A mismatch is a renderer finding, not permission to change runtime in this QA PR.
-                click_tile(page, 67.5, 13.5)
-                page.wait_for_timeout(350)
-                heading = page.locator('.popover .heading strong')
-                observed = heading.inner_text() if heading.count() else 'No panel opened'
-                matched = observed == 'Ellie’s observation seat'
-                capture(page, output, prefix + '-child-seat-probe', metadata, state=state,
-                        zoom='Fit', profile=profile_name,
-                        reviewFinding={'expected': 'Ellie’s observation seat',
-                                       'observed': observed, 'passed': matched})
-                print('CHILD SEAT PROBE', profile_name, observed, 'PASS' if matched else 'REVIEW')
-                if heading.count():
-                    close(page)
 
         after = export_save(page)
         differences = [key for key in before if before[key] != after.get(key)]
@@ -223,6 +209,26 @@ def review_context(browser, origin, output, profile_name, options, state, fixtur
             close(page)
         assert not errors, errors
         print('PASS visual review', prefix, 'frozen full snapshot, real canvas pick and captures')
+        # The optional cockpit probe is terminal: if the fixture triggers a Vue
+        # render error, keep that evidence rather than using the broken page
+        # for subsequent assertions. It never counts as a passed check.
+        if not mobile and state == 'restored':
+            click_tile(page, 67.5, 13.5)
+            page.wait_for_timeout(350)
+            heading = page.locator('.popover .heading strong')
+            observed = heading.inner_text() if heading.count() else 'No panel opened'
+            matched = observed == 'Ellie’s observation seat' and not errors
+            path = output / (prefix + '-child-seat-probe.png')
+            page.screenshot(path=str(path), animations='disabled')
+            metadata.append({
+                'name': prefix + '-child-seat-probe', 'image': path.name,
+                'sha256': sha256(path), 'profile': profile_name, 'state': state, 'zoom': 'Fit',
+                'reviewFinding': {'expected': 'Ellie’s observation seat', 'observed': observed,
+                                  'pageErrors': list(errors), 'passed': matched},
+            })
+            print('CHILD SEAT PROBE', profile_name, observed, 'PASS' if matched else 'REVIEW',
+                  'page errors:', errors)
+
     finally:
         context.close()
 
