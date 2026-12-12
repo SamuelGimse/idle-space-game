@@ -559,10 +559,6 @@ function changeTransportPolicy(event: Event): void {
               />
             </button>
           </div>
-          <small
-            v-if="panel === 'computer' && !workPcAvailable"
-          >Work PC is offline. Restore Cargo hold to bring it online. Room repairs do not require
-            a computer.</small>
           <section
             v-if="evaReadout?.active"
             class="eva-status"
@@ -591,6 +587,10 @@ function changeTransportPolicy(event: Event): void {
               "
             />
           </section>
+          <small
+            v-if="panel === 'computer' && !workPcAvailable"
+          >Work PC is offline. Restore Cargo hold to bring it online. Room repairs do not require
+            a computer.</small>
           <template
             v-else-if="panel === 'computer'"
           >
