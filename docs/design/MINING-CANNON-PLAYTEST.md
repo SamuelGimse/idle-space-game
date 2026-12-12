@@ -4,6 +4,10 @@ Run the Vue or generated offline build with `?mining=1` (modular layout).
 The ordinary Phase 4 game does not activate the new model. The mining
 candidate uses a separate IndexedDB database, slot, journal and writer lock.
 Portable checkpoints are edition-specific and cross-edition imports reject.
+Bridge v2 uses the new modular layout and `:modular:bridge-v2` save suffix.
+Pre-bridge mining checkpoints remain preserved but cannot load into the new hull;
+start a new expedition as authorized for the development layout update.
+The mining v1-to-v2 migration applies to checkpoints with matching bridge geometry.
 
 ## Play loop
 

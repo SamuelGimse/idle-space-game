@@ -1,3 +1,7 @@
+import type {
+  Ship,
+} from './ship.ts';
+
 export const computer = {
   maxLevel: 5,
   baseCapacity: 3,
@@ -15,4 +19,12 @@ export function computerCapacity(level: number): number {
 export function computerSprite(level: number): string {
   computerCapacity(level);
   return `${computer.baseSprite}L${level}`;
+}
+
+/** Terminal unlocks are derived from actual restoration progress, not the UI. */
+export function terminalAvailable(ship: Ship, id: string): boolean {
+  if (ship.layoutId !== 'home-v4') return true;
+  if (id === 'desk') return !ship.lockedRooms?.has('storage');
+  if (id === 'constructionPc') return !ship.lockedRooms?.has('makerLab');
+  return true;
 }

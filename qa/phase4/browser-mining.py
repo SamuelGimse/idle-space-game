@@ -151,7 +151,7 @@ def run(context, url, output, offline):
     close(page, offline)
     databases = page.evaluate('async () => (await indexedDB.databases()).map(db => db.name)')
     assert 'idle-space-game' in databases and 'idle-space-game-phase5-mining' in databases
-    assert page.evaluate('Object.keys(localStorage).some(key => key.endsWith(":phase5-mining:modular"))')
+    assert page.evaluate('Object.keys(localStorage).some(key => key.endsWith(":phase5-mining:modular:bridge-v2"))')
     import_save(stable, mined, valid=False)
     assert 'mining' not in export(stable, offline)
     assert not errors, errors

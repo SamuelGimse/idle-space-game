@@ -95,6 +95,8 @@ export class EllieRoutine {
   }
 
   private destination(id: ChildActivity): Destination {
+    if (id === 'desk' && this.travel.ship.layoutId === 'home-v4')
+      return { ...goals.desk, tiles: [{ x: 66, y: 8 }] };
     if (id === 'childStool') {
       return stationFor(id, this.travel.ship) ?? goals.childStool;
     }

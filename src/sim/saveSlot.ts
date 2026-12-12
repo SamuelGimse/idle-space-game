@@ -132,7 +132,7 @@ export class SessionPersistence {
     const suffix =
       (session.mealsEnabled ? ':42e-meals' : '') +
       (session.miningEnabled ? ':phase5-mining' : '') +
-      (session.layoutId === 'home-v4' ? ':modular' : '');
+      (session.layoutId === 'home-v4' ? ':modular:bridge-v2' : '');
     this.database =
       databaseName +
       (session.mealsEnabled ? '-42e-meals' : '') +

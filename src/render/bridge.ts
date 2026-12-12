@@ -1,3 +1,8 @@
+import {
+  type Room,
+  roundedBowFloorWidth,
+  roundedBowRight,
+} from '../sim/ship.ts';
 import type {
   EquipmentArt,
 } from './crew.ts';
@@ -15,8 +20,35 @@ function sprite(c: Surface, art: EquipmentArt, id: string, x: number, y: number)
   c.drawImage(image, x, y);
 }
 
-// Seven by five floor tiles. The bow faces east, opposite the exhaust.
-export function paintBridge(c: Surface, art: EquipmentArt): void {
+function paintRoundedBridge(c: Surface, room: Room): void {
+  const height = room.height * 16;
+  const end = (room.width + 2) * 16;
+  // Draw exactly the same outline used by the collision model. The shared
+  // aft partition lies west of x=0 and is retained.
+  for (let row = -16; row < height + 16; row++) {
+    const edge = roundedBowRight(room, row);
+    const floor = roundedBowFloorWidth(room, Math.floor(row / 16)) * 16;
+    c.clearRect(edge, row, end - edge, 1);
+    block(c, floor, row, edge - floor, 1, ink);
+    if (edge - floor > 5) block(c, floor + 2, row, edge - floor - 4, 1, '#574238');
+    const glass = row >= -12 && row < height + 12 && (row + 16) % 32 > 3;
+    if (glass) {
+      c.clearRect(edge - 12, row, 9, 1);
+      block(c, edge - 12, row, 9, 1, '#17344288');
+      block(c, edge - 13, row, 1, 1, '#8e9c92');
+      block(c, edge - 3, row, 1, 1, '#426a75');
+    }
+    block(c, edge - 2, row, 1, 1, '#a18468');
+    block(c, edge - 1, row, 1, 1, ink);
+  }
+}
+
+// Legacy seven by five deck remains unchanged.
+export function paintBridge(c: Surface, art: EquipmentArt, room?: Room): void {
+  if (room?.roundedBow) {
+    paintRoundedBridge(c, room);
+    return;
+  }
   c.clearRect(112, -16, 24, 112);
   sprite(c, art, 'deckL1', 96, 0);
   sprite(c, art, 'deckL1A', 96, 64);

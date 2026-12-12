@@ -238,6 +238,17 @@ def run(page, origin, output):
     assert full_fridge['food']['tomatoes'] == fridge_capacity
     assert not full_fridge['food']['carrying']
 
+    # Bridge v2: inspect the existing queued work only after the labor-only
+    # Cargo Hold restoration unlocks Work PC. Do not inject stock or change food.
+    clock(page, '07:00 Work')
+    button(page, 'Fit ship').click()
+    page.clock.run_for(100)
+    BASE['open_room'](page, 'storage')
+    button(page, 'Restore Room').click()
+    BASE['until'](page, lambda: BASE['operational'](page), seconds=240)
+    close(page)
+    assert 'storage' not in export_save(page)['restoration']['locked']
+
     garden(page)
     advance_until(page, lambda: 'Waiting for refrigerator space or delivery' in page.locator('.selection').inner_text(),
                   seconds=180, step_ms=4000)
