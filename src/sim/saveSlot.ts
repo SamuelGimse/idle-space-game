@@ -132,11 +132,13 @@ export class SessionPersistence {
     const suffix =
       (session.mealsEnabled ? ':42e-meals' : '') +
       (session.miningEnabled ? ':phase5-mining' : '') +
+      (session.evaEnabled ? ':eva' : '') +
       (session.layoutId === 'home-v4' ? ':modular' : '');
     this.database =
       databaseName +
       (session.mealsEnabled ? '-42e-meals' : '') +
-      (session.miningEnabled ? '-phase5-mining' : '');
+      (session.miningEnabled ? '-phase5-mining' : '') +
+      (session.evaEnabled ? '-eva' : '');
     this.slot = slotName + suffix;
     this.journal = journalKey + suffix;
     this.lock = writerLock + suffix;

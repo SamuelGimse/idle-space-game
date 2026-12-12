@@ -526,7 +526,7 @@ export class EvaMission {
         plan.orderId !== 'eva:' + (saved.nextId - 1) ||
         plan.clearance !== clearance || plan.speed !== speed || plan.workSeconds !== workSeconds ||
         !same(plan.shipPosition, this.systems.position) ||
-        !same(plan.route[0]!, canonical.guide) ||
+        !plan.route[0] || !same(plan.route[0], canonical.guide) ||
         JSON.stringify(hatch) !== JSON.stringify(canonical) ||
         !same(mission.exit, expectedExit) ||
         !evaTravelClear({ ...this.space(), targets: [] }, plan.route, 0, evaRouteLength(plan.route), clearance) ||

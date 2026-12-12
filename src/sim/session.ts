@@ -42,6 +42,9 @@ import {
   computer,
 } from './equipment.ts';
 import {
+  EvaMission,
+} from './evaMission.ts';
+import {
   Exploration,
   type SpaceTargetId,
   wreckOre,
@@ -145,6 +148,7 @@ export class CrewSession {
   readonly food: DomesticFood;
   readonly exploration: Exploration;
   readonly mining: PhysicalMining | null;
+  readonly eva: EvaMission | null;
   private nextProductionId = 1;
   private policy: TransportMode = 'callum';
   private readonly assignments = new Map<string, TransportMode>();
@@ -155,6 +159,7 @@ export class CrewSession {
     starterOre = 1,
     mealsEnabled = false,
     miningEnabled = false,
+    evaEnabled = false,
   ) {
     this.inventory = new Inventory({
       ironOre: world.layoutId === 'home-v4' && world.lockedRooms?.size ? 0 : starterOre,
@@ -165,7 +170,7 @@ export class CrewSession {
     this.production = new ProductionOrders(undefined, this.inventory);
     this.construction = new BuildQueue(this.inventory, world);
     this.world = world;
-    const physicalMining = miningEnabled && world.layoutId === 'home-v4';
+    const physicalMining = (miningEnabled || evaEnabled) && world.layoutId === 'home-v4';
     this.systems = new ShipSystems(world, physicalMining);
     this.mining = physicalMining
       ? new PhysicalMining(world, this.systems.universe, this.inventory)
@@ -183,7 +188,7 @@ export class CrewSession {
         this.production.manualPendingCount +
         this.construction.rows.length +
         this.restoration.rows.length +
-        (this.mining?.pendingCount ?? 0),
+        (this.mining?.pendingCount ?? 0) + Number(this.eva?.active ?? false),
       this.production,
       () =>
         !this.bot.enabled &&
@@ -205,6 +210,7 @@ export class CrewSession {
       () => this.food.harvest(),
       this.food.meals,
       () => !this.callumCargo && !this.food.carryingHarvest && !this.systems.manualRequested,
+      () => this.eva?.active ?? false,
     );
     this.actors.add(travel, () =>
       this.callumCargo || this.food.carryingHarvest ? 3 : this.director.transport ? 2 : 1);
@@ -214,6 +220,22 @@ export class CrewSession {
       () => (this.botCargo ? 3 : this.bot.currentTask ? 2 : 0),
       'bot',
     );
+    this.eva = evaEnabled && physicalMining
+      ? new EvaMission(world, this.systems, travel, this.actors, [this.ellie.travel, this.bot.travel], {
+          available: (work) =>
+            work.kind === 'salvage' &&
+            this.cargoRestored &&
+            this.exploration.canSalvage(this.systems.position, work.targetId) &&
+            (work.targetId !== 'wreck' || !this.exploration.coffinFound),
+          deliver: (work) =>
+            work.kind === 'salvage' &&
+            this.exploration.salvage(
+              this.systems.position,
+              () => this.production.receiveOre(wreckOre),
+              work.targetId,
+            ) !== null,
+        })
+      : null;
   }
 
   snapshot() {
@@ -222,6 +244,7 @@ export class CrewSession {
       systems: this.systems.snapshot(),
       exploration: this.exploration.snapshot(),
       ...(this.mining ? { mining: this.mining.snapshot() } : {}),
+      ...(this.eva ? { eva: this.eva.snapshot() } : {}),
       machinePriority: this.machinePriority,
       layout: (this.world.layoutId ?? 'home-v3') as HomeLayout,
       ...(this.world.layoutId === 'home-v4'
@@ -249,6 +272,8 @@ export class CrewSession {
       throw new Error(
         'Different ship layout. Open the matching Modular or Legacy edition to load this file.',
       );
+    if (!!saved.eva !== this.evaEnabled)
+      throw new Error('Different EVA edition. Use the matching game edition.');
     if (!!saved.mining !== this.miningEnabled)
       throw new Error('Different mining edition. Use the matching game edition.');
     const checked = new CrewSession(
@@ -257,6 +282,7 @@ export class CrewSession {
       1,
       this.mealsEnabled,
       this.miningEnabled,
+      this.evaEnabled,
     );
     const detached = JSON.parse(JSON.stringify(saved)) as typeof saved;
     checked.applySnapshot(detached);
@@ -356,6 +382,7 @@ export class CrewSession {
     this.travel.restore(saved.callum);
     this.ellie.restore(saved.ellie);
     this.director.restore(saved.director);
+    if (this.eva && saved.eva) this.eva.restore(saved.eva);
     this.food.meals?.validateActors(this.travel, this.ellie, this.director.elapsedMinutes);
     if (
       (this.bot.enabled && this.director.transport) ||
@@ -370,6 +397,9 @@ export class CrewSession {
           this.food.carryingHarvest ||
           this.director.transport !== null ||
           saved.director.activeJob !== null)) ||
+      (this.eva?.active && (this.callumCargo || this.food.carryingHarvest ||
+        this.food.meals?.active || saved.director.activeJob || saved.director.activeTransport ||
+        !this.systems.evaLocked)) ||
       this.usedCapacity > this.director.capacity
     ) {
       throw new Error('Invalid saved task ownership or queue capacity');
@@ -391,6 +421,58 @@ export class CrewSession {
   }
   get miningEnabled(): boolean {
     return this.mining !== null;
+  }
+
+  get evaEnabled(): boolean {
+    return this.eva !== null;
+  }
+
+  get canStartEva(): boolean {
+    return (
+      !!this.eva?.ready &&
+      !this.eva.active &&
+      this.cargoRestored &&
+      this.canOrder &&
+      this.systems.stopped &&
+      !this.systems.manualRequested &&
+      !this.callumCargo &&
+      !this.food.carryingHarvest &&
+      this.director.canStartExclusiveWork
+    );
+  }
+
+  get evaReadout() {
+    return this.eva
+      ? { ...this.eva.readout, canStart: this.canStartEva }
+      : null;
+  }
+
+  get evaVisuals() {
+    return this.eva?.visuals ?? null;
+  }
+
+  requestEvaSalvage(id: SpaceTargetId): boolean {
+    if (!this.eva || !this.canStartEva) return false;
+    return this.eva.requestSalvage(id, () => {
+      this.director.suspendForExclusiveWork();
+      this.exploration.stopMining();
+    });
+  }
+
+  requestEvaRepair(): boolean {
+    if (!this.eva || !this.canStartEva) return false;
+    return this.eva.requestRepair(() => {
+      this.director.suspendForExclusiveWork();
+      this.exploration.stopMining();
+    });
+  }
+
+  recallEva(): void {
+    this.eva?.recall();
+  }
+
+  testEvaSolarFault(): boolean {
+    return this.canStartEva && !!this.eva?.testSolarFault();
   }
 
   get storageReady(): boolean {
@@ -586,10 +668,10 @@ export class CrewSession {
       remaining: this.systems.universe.remaining(id),
       inRange: this.systems.withinRange(id),
       stopped: this.systems.stopped,
-      canSalvage:
-        this.cargoRestored &&
-        this.systems.stopped &&
-        this.exploration.canSalvage(this.systems.position, id),
+      canSalvage: this.evaEnabled
+        ? this.canStartEva && this.exploration.canSalvage(this.systems.position, id) &&
+          (id !== 'wreck' || !this.exploration.coffinFound)
+        : this.cargoRestored && this.systems.stopped && this.exploration.canSalvage(this.systems.position, id),
       canMine: this.canMineTarget(id),
       miningRequirement: target.kind === 'wreck' ? null : this.miningRequirement(id),
       health: this.mining?.cannon.health(id) ?? null,
@@ -655,6 +737,7 @@ export class CrewSession {
 
   get canSalvageWreck(): boolean {
     return (
+      (!this.evaEnabled || this.canStartEva) &&
       this.cargoRestored &&
       this.systems.stopped &&
       this.exploration.canSalvage(this.systems.position)
@@ -684,6 +767,7 @@ export class CrewSession {
 
   canMineTarget(id: SpaceTargetId): boolean {
     return (
+      !this.eva?.active &&
       !this.miningRequirement(id) &&
       this.systems.stopped &&
       this.exploration.canMine(this.systems.position, id)
@@ -722,10 +806,10 @@ export class CrewSession {
       ),
       remaining: this.systems.universe.remaining(target.id),
       inRange: this.systems.withinRange(target.id),
-      canSalvage:
-        this.cargoRestored &&
-        this.systems.stopped &&
-        this.exploration.canSalvage(position, target.id),
+      canSalvage: this.evaEnabled
+        ? this.canStartEva && this.exploration.canSalvage(position, target.id) &&
+          (target.id !== 'wreck' || !this.exploration.coffinFound)
+        : this.cargoRestored && this.systems.stopped && this.exploration.canSalvage(position, target.id),
       canMine: this.canMineTarget(target.id),
     }));
   }
@@ -748,6 +832,7 @@ export class CrewSession {
   }
 
   salvageTarget(id: SpaceTargetId): 'coffin' | 'ore' | null {
+    if (this.evaEnabled) return null;
     if (
       !this.cargoRestored ||
       !this.systems.stopped ||
@@ -774,6 +859,7 @@ export class CrewSession {
   }
 
   setCourse(target: SpaceTargetId | null): void {
+    if (this.eva?.active) return;
     if (this.travel.active?.id === 'manual-flight') this.travel.cancel();
     this.systems.manualRequested = false;
     this.systems.setAuto(target);
@@ -785,12 +871,14 @@ export class CrewSession {
   }
 
   recoverCoffin(): boolean {
+    if (this.evaEnabled) return false;
     if (!this.canRecoverCoffin) return false;
     this.releaseManualControl();
     return this.exploration.recover(this.systems.position);
   }
 
   salvageWreck(): 'coffin' | 'ore' | null {
+    if (this.evaEnabled) return null;
     if (!this.canSalvageWreck) return null;
     this.releaseManualControl();
     return this.exploration.salvage(this.systems.position, () =>
@@ -804,12 +892,14 @@ export class CrewSession {
   }
 
   beginExpedition(): void {
+    if (this.eva?.active) return;
     const fresh = new CrewSession(
       this.world.layoutId === 'home-v4' ? createModularHome() : createHome(),
       undefined,
       0,
       this.mealsEnabled,
       this.miningEnabled,
+      this.evaEnabled,
     );
     fresh.exploration.begin();
     fresh.setTransportPolicy('auto');
@@ -872,6 +962,7 @@ export class CrewSession {
   }
 
   toggleManualFlight(): void {
+    if (this.eva?.active) return;
     const enable = !this.systems.manualRequested;
     this.systems.setAuto(null);
     this.exploration.stopMining();
@@ -1058,6 +1149,7 @@ export class CrewSession {
   }
 
   private dispatchTransport(): void {
+    if (this.eva?.active) return;
     // Once picked up, the same actor must deliver the actual carried unit.
     if (this.carriedMaterial || !this.botAvailable) return;
     const task = this.production.nextTransport(() => true);
@@ -1100,6 +1192,7 @@ export class CrewSession {
   }
 
   get status(): string {
+    if (this.eva?.active) return 'EVA · ' + this.eva.readout.phase;
     const active = stationsFor(this.world).find((station) => station.id === this.travel.active?.id);
     if (this.manualFlightReady) return 'At pilot seat · WASD to fly';
     if (this.travel.active?.id === 'repair-furnace')
@@ -1183,7 +1276,7 @@ export class CrewSession {
       this.production.manualPendingCount +
       this.construction.rows.length +
       this.restoration.rows.length +
-      (this.mining?.pendingCount ?? 0)
+      (this.mining?.pendingCount ?? 0) + Number(this.eva?.active ?? false)
     );
   }
 
@@ -1307,6 +1400,8 @@ export class CrewSession {
       this.systems.universe.snapshot().extracted,
       this.navigationSummary,
       this.miningReadout,
+      this.evaReadout,
+      this.evaVisuals,
       this.mining?.cannon.snapshot().nextShotId,
       this.mining?.cannon.health('asteroid'),
       this.canRecoverCoffin,
@@ -1337,6 +1432,7 @@ export class CrewSession {
   }
 
   toggleDoor(door: Door): boolean {
+    if (this.eva?.blocksDoor(door.id)) return false;
     if (!this.world.doors.includes(door)) return false;
     const changed = this.actors.toggleDoor(door);
     if (changed) {
@@ -1353,12 +1449,26 @@ export class CrewSession {
 
   tick(dt: number): void {
     if (!Number.isFinite(dt) || dt <= 0) return;
+    if (this.evaEnabled && dt > simulationStep) {
+      let remaining = dt;
+      while (remaining > 1e-9) {
+        const step = Math.min(simulationStep, remaining);
+        this.tickStep(step);
+        remaining -= step;
+      }
+      return;
+    }
+    this.tickStep(dt);
+  }
+
+  private tickStep(dt: number): void {
     this.actors.update();
     this.automaticProduction();
     this.dispatchTransport();
     this.director.tick(dt);
     if (this.botAvailable) this.bot.tick(dt);
     this.systems.tick(dt, this.manualFlightReady);
+    this.eva?.tick(dt);
     if (this.mining) {
       const available =
         this.systems.generation -
@@ -1371,7 +1481,8 @@ export class CrewSession {
         this.mining.tick(
           step,
           this.systems.position,
-          this.cargoRestored &&
+          !this.eva?.active &&
+            this.cargoRestored &&
             this.collectorAvailable &&
             this.systems.stopped &&
             !this.systems.manualRequested,

@@ -71,8 +71,10 @@ function segmentDistance(point: FloorTile, start: FloorTile, end: FloorTile): nu
 
 export class ShipSystems {
   solarEnabled = true;
-  manualRequested = false;
-  autoTarget: SpaceTargetId | null = null;
+  private manualControl = false;
+  private autoDestination: SpaceTargetId | null = null;
+  private evaHold = false;
+  private evaSolarDamaged = false;
   readonly universe = new Universe();
   private autoRoute: FloorTile[] = [];
   private location: FloorTile = zero();
@@ -94,6 +96,41 @@ export class ShipSystems {
     this.geometry = ship.rooms;
   }
 
+  get manualRequested(): boolean {
+    return this.manualControl;
+  }
+
+  set manualRequested(requested: boolean) {
+    this.manualControl = !this.evaHold && requested;
+  }
+
+  get autoTarget(): SpaceTargetId | null {
+    return this.autoDestination;
+  }
+
+  set autoTarget(target: SpaceTargetId | null) {
+    this.autoDestination = this.evaHold ? null : target;
+  }
+
+  get evaLocked(): boolean {
+    return this.evaHold;
+  }
+
+  lockEva(): boolean {
+    if (!this.stopped || this.manualRequested) return false;
+    this.brake();
+    this.evaHold = true;
+    return true;
+  }
+
+  unlockEva(): void {
+    this.evaHold = false;
+  }
+
+  setEvaSolarDamage(damaged: boolean): void {
+    this.evaSolarDamaged = damaged;
+  }
+
   get position(): FloorTile {
     return { ...this.location };
   }
@@ -110,7 +147,7 @@ export class ShipSystems {
     return length(this.force) > epsilon;
   }
   get generation(): number {
-    return this.solarEnabled ? 100 : 0;
+    return this.solarEnabled && !this.evaSolarDamaged ? 100 : 0;
   }
   get furnaceDamaged(): boolean {
     return this.damaged;
@@ -166,6 +203,7 @@ export class ShipSystems {
     return this.navigationReady(this.location, id);
   }
   canInstall(ship: Ship): boolean {
+    if (this.evaHold) return false;
     const parts = collisionParts(ship);
     return canOccupy(
       this.location,
@@ -175,6 +213,7 @@ export class ShipSystems {
   }
 
   setKey(code: string, down: boolean): boolean {
+    if (this.evaHold) return flightKeys.some((key) => key === code) || code === 'Space';
     if (
       code === 'Space' &&
       down &&
@@ -222,6 +261,7 @@ export class ShipSystems {
   }
 
   setAuto(target: SpaceTargetId | null): void {
+    if (this.evaHold) return;
     if (target === null) {
       this.brake();
       return;
@@ -362,6 +402,11 @@ export class ShipSystems {
   }
 
   private advance(dt: number, atPilot: boolean): void {
+    if (this.evaHold) {
+      this.force = zero();
+      this.universe.advance(dt, this.location);
+      return;
+    }
     if (this.geometry !== this.ship.rooms) {
       this.geometry = this.ship.rooms;
       if (this.autoTarget) this.setAuto(this.autoTarget);
@@ -458,6 +503,8 @@ export class ShipSystems {
           (!damage.furnace && damage.repairSeconds !== 0)))
     )
       throw new Error('Invalid velocity or damage');
+    this.evaHold = false;
+    this.evaSolarDamaged = false;
     this.universe.restore(saved?.universe);
     this.solarEnabled = saved?.solarEnabled ?? true;
     this.manualRequested = saved?.manualRequested ?? false;
