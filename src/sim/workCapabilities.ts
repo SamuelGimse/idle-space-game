@@ -29,8 +29,7 @@ export type DisabledReason =
   | 'unavailable-worker'
   | 'queue-boundary';
 export type Capability =
-  | { readonly allowed: true }
-  | { readonly allowed: false; readonly reason: DisabledReason };
+  { readonly allowed: true } | { readonly allowed: false; readonly reason: DisabledReason };
 
 type WorkAction = 'pause' | 'resume' | 'cancel' | 'priority' | 'moveUp' | 'moveDown';
 type Actions = Readonly<Record<WorkAction, Capability>>;
