@@ -933,7 +933,10 @@ export function useDeckView(sprites: SpriteSet) {
   function collectTarget(id: SpaceTargetId, kind: SpaceKind): void {
     if (kind === 'comet') {
       const result = session.searchComet(id);
-      if (result) inform(cometSearchLabels[result]);
+      if (result)
+        inform(session.targetReadout(id)?.cometSearch?.released
+          ? 'Frozen seed released. Collect it with the magnet.'
+          : cometSearchLabels[result]);
     } else if (kind === 'wreck' && session.evaEnabled) {
       if (!session.requestEvaSalvage(id))
         inform('EVA unavailable: check route, Airlock and Callum');

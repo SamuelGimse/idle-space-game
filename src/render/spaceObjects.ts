@@ -108,6 +108,24 @@ export function spaceObjectPadding(zoom: number): number {
   return Math.max(largestWreckRadius, (3 * overviewRadius(zoom)) / zoom);
 }
 
+export function paintTargetHealth(
+  c: Surface,
+  target: SpaceTarget,
+  point: FloorTile,
+  radius: number,
+  remaining: number,
+): void {
+  const width = Math.round(Math.max(34, Math.min(78, radius * 1.15)));
+  const left = Math.round(point.x - width / 2);
+  const top = Math.round(point.y - radius - 9);
+  block(c, left - 1, top - 1, width + 2, 7, '#101820');
+  block(c, left, top, width, 5, '#806454');
+  block(c, left + 1, top + 1, width - 2, 3, '#251d21');
+  const filled = Math.round((width - 2) * remaining);
+  if (filled > 0)
+    block(c, left + 1, top + 1, filled, 3, target.kind === 'comet' ? '#88dfe7' : '#f2b176');
+}
+
 function paintDrift(c: Surface, art: SpaceSprite, wreck: boolean, time: number, pixel: number) {
   const colors = wreck ? panels : rocks;
   for (const [index, particle] of art.particles.entries()) {
@@ -222,6 +240,17 @@ export function paintSpaceObject(
   c.restore();
 }
 
+export function paintFrozenSeed(c: Surface, point: FloorTile, size: number): void {
+  const pixel = Math.max(1, Math.round(size / 6));
+  const x = Math.round(point.x) - 3 * pixel;
+  const y = Math.round(point.y) - 3 * pixel;
+  block(c, x + pixel, y, 4 * pixel, 6 * pixel, '#8ed6e6');
+  block(c, x, y + pixel, 6 * pixel, 4 * pixel, '#8ed6e6');
+  block(c, x + pixel, y + pixel, 4 * pixel, 4 * pixel, '#375d79');
+  block(c, x + 2 * pixel, y + 2 * pixel, 2 * pixel, 2 * pixel, '#bcdb9b');
+  block(c, x + pixel, y + pixel, 2 * pixel, pixel, '#e0faf3');
+}
+
 export function paintMiningImpact(
   c: Surface,
   impact: MiningImpact,
@@ -232,8 +261,11 @@ export function paintMiningImpact(
   const random = generator(impact.id + 491);
   const scale = Math.max(0.6, zoom);
   const count = impact.shattered ? 18 : 9;
+  const colors: readonly [string, string, string] =
+    impact.ice ? ['#e3faff', '#a5d9e9', '#5893b5'] : ['#ffe2b1', '#cd946a', '#88776d'];
   c.save();
-  if (age < 0.45) halo(c, point.x, point.y, (7 + age * 20) * scale, '#e7af77', 0.4 * (1 - age));
+  if (age < 0.45)
+    halo(c, point.x, point.y, (7 + age * 20) * scale, impact.ice ? '#83cee8' : '#e7af77', 0.4 * (1 - age));
   for (let i = 0; i < count; i++) {
     const angle = random() * twoPi;
     const distance = (3 + random() * (impact.shattered ? 46 : 21)) * (1 - (1 - age) ** 2) * scale;
@@ -241,7 +273,8 @@ export function paintMiningImpact(
     const y = point.y + Math.sin(angle) * distance;
     c.globalAlpha = (1 - age) * (0.35 + random() * 0.65);
     const size = Math.max(1, scale * (i % 3 === 0 ? 2 : 1));
-    block(c, x, y, size, size, i % 4 === 0 ? '#ffe2b1' : i % 2 === 0 ? '#cd946a' : '#88776d');
+    const color = i % 4 === 0 ? colors[0] : i % 2 === 0 ? colors[1] : colors[2];
+    block(c, x, y, size, size, color);
   }
   c.restore();
 }

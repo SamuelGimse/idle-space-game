@@ -5,6 +5,7 @@ import type {
 } from './ship.ts';
 import {
   orientedHull,
+  segmentTouchesRectangle,
   type ShipTurn,
 } from './shipGeometry.ts';
 import type {
@@ -91,27 +92,6 @@ function obstacles(space: EvaSpace, clearance: number): Obstacles | null {
   };
 }
 
-// Closed slabs: contact with the clearance envelope is rejected.
-function hitsRectangle(start: FloorTile, end: FloorTile, rectangle: Rectangle): boolean {
-  let entry = 0;
-  let exit = 1;
-  for (const axis of ['x', 'y'] as const) {
-    const minimum = rectangle[axis];
-    const maximum = minimum + (axis === 'x' ? rectangle.width : rectangle.height);
-    const delta = end[axis] - start[axis];
-    if (delta === 0) {
-      if (start[axis] < minimum || start[axis] > maximum) return false;
-      continue;
-    }
-    const first = (minimum - start[axis]) / delta;
-    const second = (maximum - start[axis]) / delta;
-    entry = Math.max(entry, Math.min(first, second));
-    exit = Math.min(exit, Math.max(first, second));
-    if (entry > exit) return false;
-  }
-  return true;
-}
-
 function hitsCircle(start: FloorTile, end: FloorTile, circle: Circle): boolean {
   const dx = end.x - start.x;
   const dy = end.y - start.y;
@@ -126,7 +106,7 @@ function hitsCircle(start: FloorTile, end: FloorTile, circle: Circle): boolean {
 
 function clear(start: FloorTile, end: FloorTile, blocked: Obstacles): boolean {
   return (
-    !blocked.hull.some((part) => hitsRectangle(start, end, part)) &&
+    !blocked.hull.some((part) => segmentTouchesRectangle(start, end, part)) &&
     !blocked.circles.some((circle) => hitsCircle(start, end, circle))
   );
 }
