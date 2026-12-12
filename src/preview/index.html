@@ -225,6 +225,63 @@
       .queue-row small {
         display: block;
       }
+      .radar-map {
+        display: grid;
+        gap: 6px;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .radar-plot {
+        width: 100%;
+        max-width: 280px;
+        justify-self: center;
+        background: #0e191a;
+        border: 1px solid #455e59;
+      }
+      .radar-ring {
+        fill: none;
+        stroke: #54716a;
+      }
+      .radar-velocity {
+        stroke: #8dd6a2;
+        stroke-width: 2;
+      }
+      .radar-ship {
+        fill: #ffe2ac;
+      }
+      .radar-marker {
+        cursor: pointer;
+      }
+      .radar-marker text {
+        pointer-events: none;
+      }
+      .radar-marker circle {
+        fill: #305b54;
+        stroke: #8dd6a2;
+      }
+      .radar-marker.outside circle {
+        fill: #433327;
+        stroke: #d7aa72;
+        stroke-dasharray: 2 2;
+      }
+      .radar-marker.course circle,
+      .radar-marker.selected circle {
+        stroke: #ffe2ac;
+        stroke-width: 2;
+      }
+      .radar-plot text {
+        fill: #ffe2ac;
+        text-anchor: middle;
+        font-size: 9px;
+      }
+      .radar-map .queue-list {
+        max-height: 170px;
+        overscroll-behavior: contain;
+      }
+      .radar-map button {
+        min-height: 44px;
+        white-space: normal;
+      }
       .row-controls {
         display: flex;
         align-items: center;

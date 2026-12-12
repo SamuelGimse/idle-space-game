@@ -12,8 +12,14 @@ import type {
   SpaceTargetId,
 } from '../sim/universe.ts';
 
-const props = defineProps<{ map: RadarMap }>();
-const emit = defineEmits<{ inspect: [id: SpaceTargetId] }>();
+const props = defineProps<{
+  map: RadarMap;
+  details?: readonly { id: SpaceTargetId; distance: number; remaining: number }[];
+}>();
+const emit = defineEmits<{
+  inspect: [id: SpaceTargetId];
+  course: [id: SpaceTargetId];
+}>();
 const sector = computed(() => {
   const point = props.map.sector;
   return point ? point.x + ':' + point.y : 'Unknown';
@@ -27,6 +33,7 @@ const rows = computed(() =>
     number: index + 1,
     label: target.name + ' · ' + Math.round(target.distance) + ' px from center',
     state: target.outsideRange ? 'Outside radar range' : 'Within radar range',
+    detail: props.details?.find((detail) => detail.id === target.id),
   })));
 </script>
 
@@ -89,7 +96,9 @@ const rows = computed(() =>
         :key="target.id"
         class="marker"
         :class="{ outside: target.outsideRange, course: target.course, selected: target.selected }"
+        @click="emit('inspect', target.id)"
       >
+        <title>{{ target.name }}</title>
         <circle
           :cx="target.point.x"
           :cy="target.point.y"
@@ -115,18 +124,36 @@ const rows = computed(() =>
       v-else
       class="targets"
     >
-      <button
+      <div
         v-for="target in rows"
         :key="target.id"
-        type="button"
-        :aria-pressed="target.selected"
-        @click="emit('inspect', target.id)"
+        class="target-row"
       >
-        <strong>{{ target.number }}. {{ target.label }}</strong>
-        <small>{{ target.state }}<template
-          v-if="target.course"
-        > · Current course</template></small>
-      </button>
+        <button
+          type="button"
+          :aria-label="'Inspect ' + target.name"
+          :aria-pressed="target.selected"
+          @click="emit('inspect', target.id)"
+        >
+          <strong>{{ target.number }}. {{ target.label }}</strong>
+          <small>{{ target.state }}<template
+            v-if="target.course"
+          > · Current course</template></small>
+          <small
+            v-if="target.detail"
+          >{{ target.detail.distance }} px from hull ·
+            {{ target.detail.remaining }} resources</small>
+        </button>
+        <button
+          v-if="target.detail"
+          type="button"
+          :aria-label="'Course to ' + target.name"
+          :disabled="target.detail.remaining === 0"
+          @click="emit('course', target.id)"
+        >
+          Course
+        </button>
+      </div>
     </div>
     <small
       v-if="map.omittedCount"
@@ -171,6 +198,12 @@ const rows = computed(() =>
   stroke: #8dd6a2;
   stroke-width: 2;
 }
+.marker {
+  cursor: pointer;
+}
+.marker text {
+  pointer-events: none;
+}
 .marker circle {
   fill: #305b54;
   stroke: #8dd6a2;
@@ -197,6 +230,14 @@ text {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+.target-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.target-row button:first-child {
+  flex: 1 1 160px;
+}
 button {
   display: grid;
   gap: 3px;
@@ -209,6 +250,10 @@ button {
   background: #211e25;
   color: inherit;
   padding: 6px;
+}
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 button:focus-visible,
 button[aria-pressed='true'] {
