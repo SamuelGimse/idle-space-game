@@ -50,6 +50,9 @@ def open_game(context, url, errors, offline=False):
     page.clock.install()
     page.goto(url, wait_until='load')
     expect(page.locator('#deck' if offline else 'canvas.deck')).to_be_visible()
+    if offline:
+        # The standalone controls exist before its async asset/save bootstrap binds listeners.
+        expect(page.locator('#callum-status')).not_to_have_text('Loading', timeout=20000)
     expect(button(page, 'Settings')).to_be_visible()
     return page
 
@@ -135,15 +138,15 @@ def run(context, url, output, offline):
     settings(page)
     button(page, 'Save').click()
     expect(page.get_by_text('Game saved locally', exact=True)).to_be_visible()
-    suffix = ':42e-meals:modular'
-    stable_key = JOURNAL + ':modular'
+    suffix = ':42e-meals:modular:bridge-v2'
+    stable_key = JOURNAL + ':modular:bridge-v2'
     meal_key = JOURNAL + suffix
     assert page.evaluate('(key) => JSON.parse(localStorage.getItem(key)).current.food.meals.consumed.ellie', meal_key) == 1
     assert not page.evaluate('(key) => Object.hasOwn(JSON.parse(localStorage.getItem(key)).current.food, "meals")', stable_key)
     databases = page.evaluate('async () => (await indexedDB.databases()).map(db => db.name)')
     assert 'idle-space-game' in databases and 'idle-space-game-42e-meals' in databases
     locks = page.evaluate('async () => (await navigator.locks.query()).held.map(lock => lock.name)')
-    assert LOCK + ':modular' in locks and LOCK + suffix in locks
+    assert LOCK + ':modular:bridge-v2' in locks and LOCK + suffix in locks
     competing = open_game(context, experimental_url, errors, offline)
     settings(competing)
     button(competing, 'Save').click()

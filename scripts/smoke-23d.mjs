@@ -87,6 +87,8 @@ test('Grid is a paginated projection of the single reservation ledger', () => {
     ironOre: inventory.view('ironOre'),
     ironBar: inventory.view('ironBar'),
     scrap: inventory.view('scrap'),
+    metalPlate: inventory.view('metalPlate'),
+    mechanicalPart: inventory.view('mechanicalPart'),
   });
   assert.deepEqual(gridTotals(stock()), stock());
   assert.equal(inventoryPage(stock(), 0).pages, 2);

@@ -46,13 +46,14 @@ type Upgrade = {
 };
 
 export type CannonSnapshot = {
-  readonly version: 1;
+  readonly version: 1 | 2;
   readonly level: number;
   readonly automatic: boolean;
   readonly cooldown: number;
   readonly nextShotId: number;
   readonly damage: readonly (readonly [SpaceTargetId, number])[];
   readonly emitted: readonly (readonly [SpaceTargetId, number])[];
+  readonly retired?: readonly (readonly [SpaceTargetId, number])[];
   readonly projectiles: readonly Projectile[];
   readonly fragments: readonly Fragment[];
   readonly collected: readonly string[];
@@ -134,6 +135,8 @@ export class MiningCannon {
   private nextShotId = 1;
   private readonly damage = new Map<SpaceTargetId, number>();
   private readonly emitted = new Map<SpaceTargetId, number>();
+  private readonly retired = new Map<SpaceTargetId, number>();
+  private retiredTotal = 0;
   private shots: Projectile[] = [];
   private debris: Fragment[] = [];
   private collected = new Set<string>();
@@ -190,6 +193,44 @@ export class MiningCannon {
     return [...this.collected].sort(compareId);
   }
 
+  get retiredDelivered(): number {
+    return this.retiredTotal;
+  }
+
+  get activeFragments(): number {
+    return this.debris.length + this.collected.size;
+  }
+
+  get fragmentCount(): number {
+    return this.debris.length;
+  }
+
+  get debrisSources(): readonly { id: SpaceTargetId; count: number }[] {
+    const counts = new Map<SpaceTargetId, number>();
+    for (const fragment of this.debris)
+      counts.set(fragment.parentId, (counts.get(fragment.parentId) ?? 0) + 1);
+    return [...counts.entries()].map(([id, count]) => ({ id, count }));
+  }
+
+  get shotSequence(): number {
+    return this.nextShotId;
+  }
+
+  /** Drop individual identities only after every fragment of this source was delivered. */
+  retireDelivered(id: string, delivered: ReadonlySet<string>): readonly string[] {
+    const parent = /^fragment:(.+):(\d+)$/.exec(id)?.[1];
+    if (!parent) return [];
+    const quantity = this.emitted.get(parent);
+    if (!quantity) return [];
+    const ids = Array.from({ length: quantity }, (_, ordinal) => fragmentId(parent, ordinal));
+    if (!ids.every((entry) => this.collected.has(entry) && delivered.has(entry))) return [];
+    for (const entry of ids) this.collected.delete(entry);
+    this.emitted.delete(parent);
+    this.retired.set(parent, quantity);
+    this.retiredTotal += quantity;
+    return ids;
+  }
+
   wantsPower(muzzle: FloorTile, southFacing = false): boolean {
     return this.automatic && !this.pending && !!this.nearest(muzzle, southFacing);
   }
@@ -225,7 +266,6 @@ export class MiningCannon {
       remainingRange: settings.range,
       damage: settings.damage,
     });
-    this.cooldown = settings.cooldownSeconds;
   }
 
   private hit(target: SpaceTarget, shot: Projectile): void {
@@ -409,13 +449,14 @@ export class MiningCannon {
 
   snapshot(): CannonSnapshot {
     return {
-      version: 1,
+      version: 2,
       level: this.level,
       automatic: this.automatic,
       cooldown: this.cooldown,
       nextShotId: this.nextShotId,
       damage: [...this.damage.entries()].sort(([a], [b]) => compareId(a, b)),
       emitted: [...this.emitted.entries()].sort(([a], [b]) => compareId(a, b)),
+      retired: [...this.retired.entries()].sort(([a], [b]) => compareId(a, b)),
       projectiles: this.projectiles,
       fragments: this.fragments,
       collected: this.collectedIds,
@@ -428,7 +469,10 @@ export class MiningCannon {
     const cannon = new MiningCannon(universe, inventory);
     const settings = cannonLevel(saved.level);
     if (
-      saved.version !== 1 ||
+      (saved.version !== 1 && saved.version !== 2) ||
+      (saved.version === 1 && saved.retired !== undefined) ||
+      (saved.version === 2 && !Array.isArray(saved.retired)) ||
+      (saved.retired?.length ?? 0) > 100_000 ||
       typeof saved.automatic !== 'boolean' ||
       !Number.isFinite(saved.cooldown) ||
       saved.cooldown < 0 ||
@@ -459,6 +503,20 @@ export class MiningCannon {
         throw new Error('Invalid asteroid health');
       cannon.damage.set(id, health);
     }
+    for (const [id, quantity] of saved.retired ?? []) {
+      const target = universe.target(id);
+      if (
+        target?.kind !== 'asteroid' ||
+        universe.remaining(id) !== 0 ||
+        cannon.retired.has(id) ||
+        !Number.isSafeInteger(quantity) ||
+        quantity <= 0 ||
+        quantity > target.stock
+      )
+        throw new Error('Invalid retired asteroid');
+      cannon.retired.set(id, quantity);
+      cannon.retiredTotal += quantity;
+    }
     let total = 0;
     for (const [id, quantity] of saved.emitted) {
       const target = universe.target(id);
@@ -466,6 +524,7 @@ export class MiningCannon {
         target?.kind !== 'asteroid' ||
         universe.remaining(id) !== 0 ||
         cannon.emitted.has(id) ||
+        cannon.retired.has(id) ||
         !Number.isSafeInteger(quantity) ||
         quantity <= 0 ||
         quantity > target.stock

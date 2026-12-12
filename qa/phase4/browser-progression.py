@@ -223,10 +223,38 @@ def run(page, origin, output):
     assert dict(final['systems']['universe']['extracted'])['wreck'] == 1
     assert dict(final['systems']['universe']['extracted'])['asteroid'] == 6
     assert final['restoration']['pipCommissioned']
+    # Craft the two remaining asteroid units after the original progression assertions.
+    for label, material in [('Craft metal plate', 'metalPlate'),
+                            ('Craft mechanical part', 'mechanicalPart')]:
+        clock(page, '07:00 Work')
+        target(page, 'Iron asteroid')
+        mine = button(page, 'Mine iron ore')
+        until(page, lambda: mine.is_enabled(), seconds=240, increment=4)
+        mine.click()
+        page.clock.run_for(60000)
+        close(page)
+        smelter(page)
+        button(page, 'Smelt iron').click()
+        until(page, lambda: panel.get_by_text('No production orders', exact=True).is_visible(),
+              seconds=240, increment=4)
+        close(page)
+        open_room(page, 28.5, 7.5, 'Workshop')
+        expect(button(page, label)).to_be_enabled()
+        button(page, label).click()
+        expect(button(page, label)).to_be_disabled()
+        close(page)
+        smelter(page)
+        until(page, lambda: panel.get_by_text('No production orders', exact=True).is_visible(),
+              seconds=240, increment=4)
+        close(page)
+        crafted = export_save(page)
+        assert stock(crafted, material) == 1
+        assert stock(crafted, 'ironBar') == 0
+
     assert not errors, errors
-    (output / 'vue-progression-ledger.json').write_text(json.dumps(final, indent=2), encoding='utf-8')
+    (output / 'vue-progression-ledger.json').write_text(json.dumps(crafted, indent=2), encoding='utf-8')
     page.screenshot(path=str(output / 'vue-progression.png'))
-    print('PASS Vue 42d: Svale, six ore, physical smelting with interruption/reload, Workshop, Pip and construction')
+    print('PASS Vue 42d: Svale, six ore, physical smelting with interruption/reload, Workshop, Pip, construction and both crafting recipes')
 
 
 def main():

@@ -5,13 +5,27 @@ import type {
 
 export const stackLimit = 99;
 export const slotsPerPage = 24;
-export const materialIds = ['ironOre', 'ironBar', 'scrap'] as const satisfies readonly MaterialId[];
+export const materialIds = [
+  'ironOre',
+  'ironBar',
+  'scrap',
+  'metalPlate',
+  'mechanicalPart',
+] as const satisfies readonly MaterialId[];
 export const materialNames: Record<MaterialId, string> = {
   ironOre: 'Iron ore',
   ironBar: 'Iron bar',
   scrap: 'Scrap',
+  metalPlate: 'Metal plate',
+  mechanicalPart: 'Mechanical part',
 };
-export type GridStock = Readonly<{ ironOre: StockView; ironBar: StockView; scrap?: StockView }>;
+export type GridStock = Readonly<{
+  ironOre: StockView;
+  ironBar: StockView;
+  scrap?: StockView;
+  metalPlate?: StockView;
+  mechanicalPart?: StockView;
+}>;
 export type InventorySlot = {
   readonly index: number;
   readonly material: MaterialId | null;

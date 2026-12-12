@@ -28,6 +28,7 @@ import {
   miningMounts,
 } from '../src/sim/shipGeometry.ts';
 import {
+  generateSector,
   Universe,
 } from '../src/sim/universe.ts';
 
@@ -91,7 +92,12 @@ test('fresh physical mining candidate delivers ore and bars before coffin and pa
   equal(session.mining.readout.delivered, session.ironOre.total);
   equal(session.systems.universe.remaining('asteroid'), 0);
   const before = session.mining.snapshot();
-  equal(before.cannon.fragments.length + before.cannon.collected.length, 8);
+  equal(
+    before.cannon.fragments.length +
+      before.cannon.collected.length +
+      session.mining.cannon.retiredDelivered,
+    8,
+  );
   ok(session.requestSmeltIron('first'));
   until(session, () => session.ironBars.total >= 1, 300);
   ok(session.requestSmeltIron('second'));
@@ -141,3 +147,101 @@ test('collector reserves finite capacity, preserves power-off custody and restor
     /Invalid mining custody/,
   );
 });
+
+test('v1 lifetime registry compacts without replaying a single delivered unit', () => {
+  const world = createModularHome(false);
+  const universe = new Universe();
+  const inventory = new Inventory({ ironOre: 0, ironBar: 0 });
+  const mining = new PhysicalMining(world, universe, inventory);
+  const fresh = mining.snapshot();
+  const emitted: [string, number][] = [];
+  const delivered: string[] = [];
+  for (let sector = 2; delivered.length < 4096; sector++) {
+    const asteroid = generateSector(sector, 0).find((target) => target.kind === 'asteroid');
+    ok(asteroid);
+    const count = Math.min(asteroid.stock, 4096 - delivered.length);
+    emitted.push([asteroid.id, count]);
+    for (let index = 0; index < asteroid.stock; index++) ok(universe.consume(asteroid.id));
+    for (let index = 0; index < count; index++)
+      delivered.push('fragment:' + asteroid.id + ':' + index);
+  }
+  const { retired: oldRetired, ...oldCannon } = fresh.cannon;
+  equal(oldRetired?.length, 0);
+  const { oreCarrier: oldCarrier, ...oldMining } = fresh;
+  equal(oldCarrier, null);
+  mining.restore({
+    ...oldMining,
+    version: 1,
+    cannon: { ...oldCannon, version: 1, emitted, collected: delivered },
+    delivered,
+  });
+  equal(mining.readout.delivered, 4096);
+  equal(mining.cannon.activeFragments, 0);
+  equal(mining.snapshot().delivered.length, 0);
+  equal(inventory.view('ironOre').total, 0);
+  const mounts = miningMounts(world);
+  ok(mounts);
+  const position = { x: 1900 - mounts.cannon.x, y: 700 - mounts.cannon.y - 136 };
+  for (let step = 0; step < 30 * 720; step++) {
+    mining.tick(simulationStep, position, true, 95);
+    if (mining.readout.buffered > 0) break;
+  }
+  ok(mining.readout.buffered > 0);
+  equal(universe.remaining('asteroid'), 0);
+  const saved = mining.snapshot();
+  const restored = new PhysicalMining(world, universe, inventory);
+  restored.restore(saved);
+  deepStrictEqual(restored.snapshot(), saved);
+  equal(restored.readout.delivered, 4096);
+  throws(() => {
+    restored.restore({
+      ...saved,
+      cannon: { ...saved.cannon, retired: [['asteroid', 8], ...(saved.cannon.retired ?? [])] },
+    });
+  }, /Invalid emitted ore/);
+});
+
+test('commissioned Pip collects ore and retains custody after policy switch and reload', () => {
+  let session = new CrewSession(createModularHome(false), undefined, 0, false, true);
+  ok(session.mining);
+  ok(session.botAvailable);
+  ok(session.setTransportPolicy('pip'));
+  session.director.setClock(420);
+  session.setCourse('asteroid');
+  until(session, () => session.mining?.oreCarrier === 'pip', 900);
+  equal(session.botCargo, 'ironOre');
+  equal(session.callumCargo, null);
+  equal(session.ironOre.total, 0);
+  const checkpoint = session.snapshot();
+  const loaded = new CrewSession(createModularHome(false), undefined, 0, false, true);
+  loaded.restore(checkpoint);
+  session = loaded;
+  equal(session.mining?.oreCarrier, 'pip');
+  ok(session.setTransportPolicy('callum'));
+  equal(session.mining?.oreCarrier, 'pip');
+  until(session, () => session.ironOre.total >= 1, 300);
+  equal(session.ironOre.total, 1);
+  equal(session.mining?.readout.delivered, 1);
+  equal(session.mining?.oreCarrier, null);
+}, 30_000);
+
+test('depleted asteroid remains reachable for outstanding physical debris', () => {
+  const session = new CrewSession(createModularHome(false), undefined, 0, false, true);
+  const mining = session.mining;
+  ok(mining);
+  session.director.setClock(420);
+  mining.collectorEnabled = false;
+  session.setCourse('asteroid');
+  until(session, () => session.systems.universe.remaining('asteroid') === 0, 720);
+  equal(mining.readout.fragments, 8);
+  equal(session.miningReadout?.debrisSites[0]?.id, 'asteroid');
+  session.setCourse('wreck');
+  until(session, () => session.systems.stopped && session.systems.withinRange('wreck'));
+  equal(mining.readout.fragments, 8);
+  session.setCourse('asteroid');
+  until(session, () => session.systems.stopped && session.systems.withinRange('asteroid'));
+  mining.collectorEnabled = true;
+  until(session, () => session.ironOre.total > 0);
+  equal(session.systems.collisions, 0);
+  equal(session.systems.universe.remaining('asteroid'), 0);
+}, 30_000);

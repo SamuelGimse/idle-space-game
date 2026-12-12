@@ -146,7 +146,7 @@ function production(ref: WorkOrderRef, context: Context): WorkCapabilities {
   }
   const carrying = order.status === 'carrying-ore' || order.status === 'carrying-bar';
   let worker: WorkCapabilities['effectiveWorker'] = null;
-  if (order.status === 'smelting') worker = 'furnace';
+  if (order.status === 'smelting') worker = order.stationId === 'furnace' ? 'furnace' : 'callum';
   if (carrying) worker = context.botEnabled ? 'pip' : 'callum';
   const row = makeRow(
     ref,

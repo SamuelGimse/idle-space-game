@@ -19,7 +19,7 @@ export const restorationRecipes = {
     quantity: 0,
     seconds: 10,
     prerequisites: [],
-    service: 'Storage and scrap recovery',
+    service: 'Storage, scrap recovery and Work PC activation',
   },
   smelter: {
     name: 'Smelter',
@@ -43,7 +43,7 @@ export const restorationRecipes = {
     quantity: 2,
     seconds: 24,
     prerequisites: ['smelter'],
-    service: 'Construction PC online; fabrication recipes are planned.',
+    service: 'Crafting workshop and fabricator restored; Build PC online.',
   },
   airlock: {
     name: 'Airlock',

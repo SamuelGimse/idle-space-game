@@ -184,6 +184,8 @@ async function start(): Promise<void> {
     ironOre: art.equipment.stockIronOre?.toDataURL() ?? '',
     ironBar: art.equipment.stockIronIngot?.toDataURL() ?? '',
     scrap: art.equipment.stockIronOre?.toDataURL() ?? '',
+    metalPlate: art.equipment.stockIronIngot?.toDataURL() ?? '',
+    mechanicalPart: art.equipment.stockIronIngot?.toDataURL() ?? '',
   };
   element<HTMLImageElement>('callum').src = art.callum;
   element<HTMLImageElement>('ellie').src = art.ellie;
@@ -241,6 +243,10 @@ async function start(): Promise<void> {
 
   function choose(station: Station | undefined): void {
     if (!station) return;
+    if (station.id === 'makerBench' || station.id === 'craftBench') {
+      openRoom('makerLab');
+      return;
+    }
     const room = world.rooms.find(
       (entry) =>
         world.lockedRooms?.has(entry.id) &&
@@ -335,7 +341,12 @@ async function start(): Promise<void> {
 
   function storageControls(container: HTMLElement): void {
     const page = inventoryPage(
-      { ironOre: session.ironOre, ironBar: session.ironBars, scrap: session.scrap },
+      {
+        ironOre: session.ironOre,
+        ironBar: session.ironBars,
+        scrap: session.scrap,
+        ...session.components,
+      },
       inventoryPageIndex,
     );
     inventoryPageIndex = page.page;
@@ -1182,7 +1193,16 @@ async function start(): Promise<void> {
       recall.disabled = eva.recalling;
       content.append(recall);
     }
-    if (panel === 'computer') computerControls(content);
+    if (panel === 'computer') {
+      if (session.workPcAvailable) computerControls(content);
+      else
+        content.append(
+          block(
+            'small',
+            'Work PC is offline. Restore Cargo hold to bring it online. Room repairs do not require a computer.',
+          ),
+        );
+    }
     if (panel === 'construction') {
       if (session.constructionAvailable) {
         blueprintControls(content);
@@ -1191,7 +1211,7 @@ async function start(): Promise<void> {
         content.append(
           block(
             'small',
-            'Construction PC is offline. Existing rooms are restored from their own menus.',
+            'Construction PC is offline. Restore Workshop to bring it online. Existing rooms are restored from their own menus.',
           ),
         );
     }
@@ -1231,6 +1251,25 @@ async function start(): Promise<void> {
               'Restoration requirements and equipment are planned for a later system.',
             ),
           );
+      } else if (room.roomId === 'makerLab') {
+        content.append(block('small', 'Crafting workshop · Workbench and Fabricator'));
+        content.append(block('small', `Iron bars available: ${session.ironBars.available}`));
+        for (const recipe of session.craftingRecipes) {
+          const order = button(recipe.label, () => {
+            if (!session.requestCraft(recipe.id))
+              inform('Missing materials, prerequisites or queue full');
+            renderPanel();
+          });
+          order.disabled = !recipe.canOrder;
+          content.append(block('small', recipe.detail), order);
+        }
+        content.append(
+          block(
+            'small',
+            `Metal plates: ${session.components.metalPlate.total} · Mechanical parts: ${session.components.mechanicalPart.total}`,
+          ),
+          block('small', 'Components are delivered to storage. Manage orders at the Work PC.'),
+        );
       } else if (room.roomId === 'storage') {
         if (room.canRecoverScrap)
           content.append(
@@ -1309,6 +1348,7 @@ async function start(): Promise<void> {
               'small',
               `Buffer ${info.buffered} / ${info.collector.capacity} · Incoming ${info.incoming} · Delivered ${info.delivered}`,
             ),
+            block('small', `Carrier: ${info.carrierLabel}`),
             button(info.collectorEnabled ? 'Magnet: On' : 'Magnet: Off', () => {
               mining.collectorEnabled = !mining.collectorEnabled;
               renderPanel();
@@ -1321,6 +1361,18 @@ async function start(): Promise<void> {
             renderPanel();
           }),
         );
+        if (!cannon && info.debrisSites.length) {
+          content.append(block('strong', 'Outstanding debris sites'));
+          for (const site of info.debrisSites)
+            content.append(
+              button(`Return to ${site.name} · ${site.count} fragments`, () => {
+                session.setCourse(site.id);
+                renderPanel();
+              }),
+            );
+          if (info.omittedDebrisSites)
+            content.append(block('small', `${info.omittedDebrisSites} more sites`));
+        }
         const next = cannon ? info.next : info.collectorNext;
         const upgrade = cannon ? info.upgrade : info.collectorUpgrade;
         if (next) {
@@ -1331,11 +1383,7 @@ async function start(): Promise<void> {
             else session.upgradeCollector();
             renderPanel();
           });
-          order.disabled =
-            !info.canUpgrade ||
-            !!info.upgrade ||
-            !!info.collectorUpgrade ||
-            session.ironBars.available < bars;
+          order.disabled = cannon ? !info.canUpgradeCannon : !info.canUpgradeCollector;
           content.append(
             block('small', `Next level: ${bars} iron bars · ${seconds} s work`),
             order,

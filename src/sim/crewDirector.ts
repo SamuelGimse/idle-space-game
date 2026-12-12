@@ -15,6 +15,7 @@ import type {
 import {
   computer,
   computerCapacity,
+  terminalAvailable,
 } from './equipment.ts';
 import {
   type FamilyEventId,
@@ -202,6 +203,7 @@ export class CrewDirector {
     for (const job of jobs) {
       if (
         !stationFor(job.stationId, this.travel.ship) ||
+        !terminalAvailable(this.travel.ship, job.stationId) ||
         !Object.hasOwn(priorities, job.priority) ||
         !Number.isSafeInteger(job.id) ||
         job.id < 0 ||
@@ -335,6 +337,7 @@ export class CrewDirector {
   }
 
   orderStatus(order: CrewOrder): string {
+    if (!terminalAvailable(this.travel.ship, order.stationId)) return 'Terminal offline';
     const definition = workDefinition(order.stationId);
     if (definition.requirement === 'garden-ready') {
       if (!this.gardenReady) return 'Waiting for growth';
@@ -385,21 +388,24 @@ export class CrewDirector {
   }
 
   setComputerOpen(open: boolean): void {
-    this.computerOpen = open;
+    this.computerOpen = open && terminalAvailable(this.travel.ship, 'desk');
   }
 
   visitComputerWhenAvailable(): void {
+    if (!terminalAvailable(this.travel.ship, 'desk')) return;
     this.computerRequested = true;
     this.retryAfter = 0;
     if (this.phase === 'work' && this.activeJob?.source === 'leisure') this.suspendJob();
   }
 
   upgradeComputer(): number {
+    if (!terminalAvailable(this.travel.ship, 'desk')) return this.capacity;
     this.computerLevel = Math.min(computer.maxLevel, this.computerLevel + 1);
     return this.capacity;
   }
 
   enqueue(stationId: Station['id'], priority: OrderPriority = 'normal'): boolean {
+    if (!terminalAvailable(this.travel.ship, stationId)) return false;
     const station = stationFor(stationId, this.travel.ship);
     if (
       !station ||
@@ -728,6 +734,7 @@ export class CrewDirector {
   }
 
   private startBackground(source: Job['source'], stationId: Station['id']): boolean {
+    if (!terminalAvailable(this.travel.ship, stationId)) return false;
     const destination = stationFor(stationId, this.travel.ship);
     if (!destination || !this.travel.canReach(destination)) return false;
     const key = source + ':' + stationId;

@@ -134,12 +134,16 @@ def run(context, url, output, offline):
     page.screenshot(path=str(output / ('mining-offline.png' if offline else 'mining-vue.png')))
     close(page, offline)
     mined = export(page, offline)
-    assert mined['mining']['delivered']
-    assert mined['production']['stock']['ironOre'] == len(mined['mining']['delivered'])
+    def delivered_total(snapshot):
+        mining = snapshot['mining']
+        return len(mining['delivered']) + sum(count for _, count in mining['cannon']['retired'])
+
+    assert delivered_total(mined) >= 1
+    assert mined['production']['stock']['ironOre'] == delivered_total(mined)
     assert not mined['exploration']['coffinFound']
     import_save(page, mined)
     loaded = export(page, offline)
-    assert set(mined['mining']['delivered']).issubset(loaded['mining']['delivered'])
+    assert delivered_total(loaded) >= delivered_total(mined)
 
     MEALS['settings'](page)
     button(page, 'Save').click()
@@ -147,7 +151,7 @@ def run(context, url, output, offline):
     close(page, offline)
     databases = page.evaluate('async () => (await indexedDB.databases()).map(db => db.name)')
     assert 'idle-space-game' in databases and 'idle-space-game-phase5-mining' in databases
-    assert page.evaluate('Object.keys(localStorage).some(key => key.endsWith(":phase5-mining:modular"))')
+    assert page.evaluate('Object.keys(localStorage).some(key => key.endsWith(":phase5-mining:modular:bridge-v2"))')
     import_save(stable, mined, valid=False)
     assert 'mining' not in export(stable, offline)
     assert not errors, errors
