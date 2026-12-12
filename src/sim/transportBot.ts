@@ -97,7 +97,8 @@ export class TransportBot {
     if (this.travel.waitingForTraffic || this.travel.state === 'blocked')
       return 'Waiting for a clear path';
     if (this.externalCargo()) return 'Delivering collected ore';
-    if (this.travel.active?.id === 'mining:ore-pickup') return 'Collecting ore from magnetic intake';
+    if (this.travel.active?.id === 'mining:ore-pickup')
+      return 'Collecting ore from magnetic intake';
     if (this.task) return transportLabel(this.task);
     if (this.assigned && this.production.carriedMaterial)
       return 'Holding cargo · waiting for route';

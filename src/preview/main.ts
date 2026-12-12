@@ -1279,10 +1279,12 @@ async function start(): Promise<void> {
         if (!cannon && info.debrisSites.length) {
           content.append(block('strong', 'Outstanding debris sites'));
           for (const site of info.debrisSites)
-            content.append(button(`Return to ${site.name} · ${site.count} fragments`, () => {
-              session.setCourse(site.id);
-              renderPanel();
-            }));
+            content.append(
+              button(`Return to ${site.name} · ${site.count} fragments`, () => {
+                session.setCourse(site.id);
+                renderPanel();
+              }),
+            );
           if (info.omittedDebrisSites)
             content.append(block('small', `${info.omittedDebrisSites} more sites`));
         }
@@ -1296,8 +1298,7 @@ async function start(): Promise<void> {
             else session.upgradeCollector();
             renderPanel();
           });
-          order.disabled =
-            cannon ? !info.canUpgradeCannon : !info.canUpgradeCollector;
+          order.disabled = cannon ? !info.canUpgradeCannon : !info.canUpgradeCollector;
           content.append(
             block('small', `Next level: ${bars} iron bars · ${seconds} s work`),
             order,

@@ -523,7 +523,8 @@ export class MiningCannon {
       if (
         target?.kind !== 'asteroid' ||
         universe.remaining(id) !== 0 ||
-        (cannon.emitted.has(id) || cannon.retired.has(id)) ||
+        cannon.emitted.has(id) ||
+        cannon.retired.has(id) ||
         !Number.isSafeInteger(quantity) ||
         quantity <= 0 ||
         quantity > target.stock

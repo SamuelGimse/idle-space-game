@@ -93,7 +93,9 @@ test('fresh physical mining candidate delivers ore and bars before coffin and pa
   equal(session.systems.universe.remaining('asteroid'), 0);
   const before = session.mining.snapshot();
   equal(
-    before.cannon.fragments.length + before.cannon.collected.length + session.mining.cannon.retiredDelivered,
+    before.cannon.fragments.length +
+      before.cannon.collected.length +
+      session.mining.cannon.retiredDelivered,
     8,
   );
   ok(session.requestSmeltIron('first'));

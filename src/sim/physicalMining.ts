@@ -286,7 +286,12 @@ export class PhysicalMining {
       }
       return this.job(travel, 'mining:' + kind + '-work', 'collectorIntake');
     }
-    if (!allowOre || !this.buffer.length || !storageSpace || !this.job(travel, 'mining:check', 'coffin'))
+    if (
+      !allowOre ||
+      !this.buffer.length ||
+      !storageSpace ||
+      !this.job(travel, 'mining:check', 'coffin')
+    )
       return null;
     return this.job(travel, 'mining:ore-pickup', 'collectorIntake');
   }
@@ -385,9 +390,7 @@ export class PhysicalMining {
       saved.buffer.length + Number(saved.inbound !== null) > level.capacity
     )
       throw new Error('Invalid collector save');
-    const carrier = saved.version === 1
-      ? (saved.carrying ? 'callum' : null)
-      : saved.oreCarrier;
+    const carrier = saved.version === 1 ? (saved.carrying ? 'callum' : null) : saved.oreCarrier;
     if (
       (saved.carrying && carrier !== 'callum' && carrier !== 'pip') ||
       (!saved.carrying && carrier !== null)

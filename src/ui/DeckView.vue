@@ -1127,7 +1127,8 @@ function changeTransportPolicy(event: Event): void {
                 Cancel upgrade
               </button>
             </template>
-            <small>Callum or commissioned Pip delivers captured ore. Full buffer or storage stops new pickups.</small>
+            <small>Callum or commissioned Pip delivers captured ore. Full buffer or storage stops new
+              pickups.</small>
             <template
               v-if="miningReadout.debrisSites.length"
             >

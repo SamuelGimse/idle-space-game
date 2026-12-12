@@ -360,7 +360,8 @@ export class CrewSession {
     this.food.meals?.validateActors(this.travel, this.ellie, this.director.elapsedMinutes);
     if (
       (this.bot.enabled && this.director.transport) ||
-      (this.mining?.pipCargo && (!this.botAvailable || saved.pip.task || (this.bot.enabled && this.carriedMaterial))) ||
+      (this.mining?.pipCargo &&
+        (!this.botAvailable || saved.pip.task || (this.bot.enabled && this.carriedMaterial))) ||
       (this.construction.carried && this.carriedMaterial && !this.bot.enabled) ||
       (this.mining?.callumCargo &&
         (this.construction.carried ||
@@ -435,10 +436,15 @@ export class CrewSession {
       ...readout,
       ready,
       canUpgrade,
-      canUpgradeCannon: canUpgrade && !!readout.next && this.ironBars.available >= readout.next.upgradeBars,
-      canUpgradeCollector: canUpgrade && !!readout.collectorNext && !mining.carriedMaterial &&
+      canUpgradeCannon:
+        canUpgrade && !!readout.next && this.ironBars.available >= readout.next.upgradeBars,
+      canUpgradeCollector:
+        canUpgrade &&
+        !!readout.collectorNext &&
+        !mining.carriedMaterial &&
         this.ironBars.available >= readout.collectorNext.bars,
-      carrierLabel: mining.oreCarrier === 'pip' ? 'Pip' : mining.oreCarrier === 'callum' ? 'Callum' : 'Waiting',
+      carrierLabel:
+        mining.oreCarrier === 'pip' ? 'Pip' : mining.oreCarrier === 'callum' ? 'Callum' : 'Waiting',
       debrisSites: sites.slice(0, 30),
       omittedDebrisSites: Math.max(0, sites.length - 30),
       storageUsed: this.temporaryUsed,
@@ -514,8 +520,11 @@ export class CrewSession {
 
   get powerSummary(): string {
     const power = this.mining?.powerAllocation;
-    const mining = power ? `${power.cannon + power.collector} W supplied` :
-      this.exploration.mining ? '40 W demand' : 'idle';
+    const mining = power
+      ? `${power.cannon + power.collector} W supplied`
+      : this.exploration.mining
+        ? '40 W demand'
+        : 'idle';
     return `Solar: ${this.systems.generation} W · Furnace: ${this.systems.furnaceDamaged ? `Damaged · repair ${Math.floor(this.systems.repairProgress * 100)}%` : this.production.furnaceWorking ? '60 W demand' : 'idle'} · Mining: ${mining}`;
   }
 
@@ -914,10 +923,13 @@ export class CrewSession {
       this.botAvailable &&
       !this.bot.currentTask &&
       !(this.bot.enabled && this.carriedMaterial) &&
-      !(this.bot.enabled && this.production.nextTransport((id) => {
-        const station = stationFor(id, this.world);
-        return !!station && this.bot.travel.canReach(station);
-      })) &&
+      !(
+        this.bot.enabled &&
+        this.production.nextTransport((id) => {
+          const station = stationFor(id, this.world);
+          return !!station && this.bot.travel.canReach(station);
+        })
+      ) &&
       !!this.mining?.destination(this.bot.travel, this.miningStorageSpace, 'pip')
     );
   }
@@ -927,14 +939,22 @@ export class CrewSession {
     if (
       mining &&
       (mining.pipCargo ||
-        (this.collectorAvailable && this.storageReady && this.miningOreWorker === 'pip' && this.pipMiningReady))
+        (this.collectorAvailable &&
+          this.storageReady &&
+          this.miningOreWorker === 'pip' &&
+          this.pipMiningReady))
     ) {
       this.bot.tick(dt, {
         holding: !!mining.pipCargo,
         destination: mining.destination(this.bot.travel, this.miningStorageSpace, 'pip'),
         arrive: () =>
-          mining.work(this.bot.travel, dt, this.miningStorageSpace, () =>
-            this.production.receiveOre(1), 'pip'),
+          mining.work(
+            this.bot.travel,
+            dt,
+            this.miningStorageSpace,
+            () => this.production.receiveOre(1),
+            'pip',
+          ),
       });
     } else this.bot.tick(dt);
   }
@@ -970,9 +990,14 @@ export class CrewSession {
     }
     if (construction) return construction;
     if (this.collectorAvailable && this.storageReady && !this.systems.manualRequested)
-      return this.mining?.destination(
-        this.travel, this.miningStorageSpace, 'callum', this.miningOreWorker === 'callum',
-      ) ?? null;
+      return (
+        this.mining?.destination(
+          this.travel,
+          this.miningStorageSpace,
+          'callum',
+          this.miningOreWorker === 'callum',
+        ) ?? null
+      );
     return null;
   }
 
@@ -981,8 +1006,12 @@ export class CrewSession {
     if (this.travel.active?.id.startsWith('mining:')) {
       if (
         this.mining?.work(
-          this.travel, dt, this.miningStorageSpace, () => this.production.receiveOre(1),
-          'callum', this.miningOreWorker === 'callum',
+          this.travel,
+          dt,
+          this.miningStorageSpace,
+          () => this.production.receiveOre(1),
+          'callum',
+          this.miningOreWorker === 'callum',
         )
       )
         this.travel.cancel();
