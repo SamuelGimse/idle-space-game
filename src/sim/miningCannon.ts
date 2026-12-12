@@ -288,6 +288,7 @@ export class MiningCannon {
       .filter(
         (target) =>
           target.kind === 'asteroid' &&
+          !this.universe.hasExtractionReservation(target.id) &&
           forwardProjection(
             direction,
             target.position.x - muzzle.x,
@@ -331,7 +332,7 @@ export class MiningCannon {
   }
 
   private hit(target: SpaceTarget, shot: Projectile): void {
-    if (target.kind !== 'asteroid') return;
+    if (target.kind !== 'asteroid' || this.universe.hasExtractionReservation(target.id)) return;
     const health = this.health(target.id);
     const quantity = this.universe.remaining(target.id);
     if (health === null || health <= 0 || quantity <= 0) return;
@@ -533,7 +534,9 @@ export class MiningCannon {
       automatic: this.automatic,
       cooldown: this.cooldown,
       nextShotId: this.nextShotId,
-      damage: [...this.damage.entries()].sort(([a], [b]) => compareId(a, b)),
+      damage: [...this.damage.entries()]
+        .filter(([id]) => this.universe.remaining(id) > 0)
+        .sort(([a], [b]) => compareId(a, b)),
       emitted: [...this.emitted.entries()].sort(([a], [b]) => compareId(a, b)),
       retired: [...this.retired.entries()].sort(([a], [b]) => compareId(a, b)),
       projectiles: this.projectiles,

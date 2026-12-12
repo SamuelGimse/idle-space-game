@@ -61,6 +61,7 @@ jobs:
           )
           PY
           python qa/phase4/browser-starter.py /starter-deck.html
+          python qa/phase4/browser-starter-progression.py
       - name: Package the verified page and provenance
         run: |
           cp dist/starter-deck.html docs/starter-deck.html

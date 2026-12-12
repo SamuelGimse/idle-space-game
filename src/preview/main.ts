@@ -645,12 +645,15 @@ async function start(): Promise<void> {
     for (const [kind, label] of [
       ['workshop', 'Queue workshop module'],
       ['storage', 'Queue storage module'],
+      ['robotBay', 'Queue Robot Bay'],
+      ['droneDock', 'Queue Drone Dock · 2 mechanical parts'],
       ['corridor-straight', 'Queue Straight corridor'],
       ['corridor-corner', 'Queue Corner corridor'],
       ['corridor-tee', 'Queue T-junction corridor'],
       ['corridor-cross', 'Queue Cross corridor'],
     ] as const) {
       if (session.layoutId !== 'home-v4' && kind.startsWith('corridor-')) continue;
+      if ((kind === 'droneDock' || kind === 'robotBay') && !session.starterDeck) continue;
       const order = button(label, () => {
         if (session.requestBuild(kind)) inform('Blueprint queued');
         else inform('Storage unavailable or computer queue full.');
@@ -734,6 +737,19 @@ async function start(): Promise<void> {
       list.append(row);
     }
     container.append(list);
+    if (!manageOnly && session.builtSections.length) {
+      const sections = block('div', '', 'actions');
+      sections.append(block('strong', 'Built sections'));
+      for (const section of session.builtSections) {
+        sections.append(
+          button(`Relocate ${section.label} · ${section.id}`, () => {
+            if (!editor.begin(section.id)) inform('Section unavailable');
+            renderPanel();
+          }),
+        );
+      }
+      container.append(sections);
+    }
     if (manageOnly)
       container.append(button('Open Construction PC', () => choose(stationFor('constructionPc'))));
   }
@@ -788,9 +804,12 @@ async function start(): Promise<void> {
     container.append(block('small', session.bot.status));
     container.append(block('small', session.transportSummary));
     container.append(block('strong', 'Default transport worker'));
+    const building = session.builderAssignment?.assigned;
     const modes = optionSelect(
       'Default transport worker',
-      transportModes.map((id) => ({ id, label: transportModeLabels[id] })),
+      transportModes
+        .filter((id) => id !== 'pip' || !building)
+        .map((id) => ({ id, label: transportModeLabels[id] })),
       session.transportPolicy,
       (mode) => {
         session.setTransportPolicy(mode);
@@ -801,7 +820,9 @@ async function start(): Promise<void> {
       modes,
       block(
         'small',
-        'Auto prefers Pip. Individual orders can override. Cargo stays with its carrier.',
+        building
+          ? 'Pip is assigned to construction.'
+          : 'Auto prefers Pip. Individual orders can override. Cargo stays with its carrier.',
       ),
     );
     productionControls(container, 'robot');
@@ -1080,6 +1101,38 @@ async function start(): Promise<void> {
     container.append(
       block('small', `${flight.mode} · ${flight.enginesOn ? 'Thrust active' : 'Engines off'}`),
     );
+    if (flight.propulsion) {
+      container.append(
+        block(
+          'small',
+          `${flight.propulsion.electricDrives} electric drive(s) · Mass ${flight.propulsion.mass}`,
+        ),
+      );
+    }
+    if (flight.driveEquipment?.tankInstalled) {
+      const drive = flight.driveEquipment;
+      container.append(block('small', `Drive fuel: ${drive.fuel.toFixed(2)}`));
+      if (drive.pipeInstalled) {
+        const pipe = button(
+          drive.pipeConnected ? 'Disconnect fuel pipe' : 'Connect fuel pipe',
+          () => {
+            session.toggleDrivePipe();
+            renderPanel();
+          },
+        );
+        const boost = button(
+          drive.boostRequested ? 'Disable drive boost' : 'Enable drive boost',
+          () => {
+            session.toggleDriveBoost();
+            renderPanel();
+          },
+        );
+        pipe.disabled = !!session.eva?.active || !!session.probe?.active;
+        boost.disabled =
+          pipe.disabled || (!drive.boostRequested && (!drive.pipeConnected || drive.fuel <= 0));
+        container.append(pipe, boost);
+      }
+    }
     const gauges = block('div', '', 'gauges');
     gauges.append(
       meter('Speed', flight.speed, flight.maxSpeed, `${flight.speed.toFixed(1)} px/s`),
@@ -1170,6 +1223,31 @@ async function start(): Promise<void> {
       radarSelection = id;
       openTarget(id);
     };
+    const drone = session.droneReadout;
+    if (drone?.queued || drone?.active) {
+      container.append(
+        block(
+          'small',
+          drone.queued
+            ? 'Mining drone waiting for a processor slot'
+            : 'Mining drone · ' + drone.phase,
+        ),
+      );
+      if (drone.queued || drone.phase === 'outbound' || drone.phase === 'mining') {
+        container.append(
+          button(drone.queued ? 'Cancel drone launch' : 'Recall mining drone', () => {
+            session.recallMiningDrone();
+            renderPanel();
+          }),
+        );
+      }
+    }
+    const svaleLog = session.svaleLog;
+    if (svaleLog) {
+      const unread = svaleLog.find((entry) => entry.available && !entry.read);
+      if (unread) container.append(block('small', unread.title + ' · Svale'));
+      container.append(button('Open Svale log', () => inspect('wreck')));
+    }
     const sector = map.sector ? map.sector.x + ':' + map.sector.y : 'Unknown';
     const heading = map.heading === null ? 'Stationary' : (Math.round(map.heading) % 360) + '°';
     region.append(
@@ -1205,11 +1283,10 @@ async function start(): Promise<void> {
       open.setAttribute('aria-pressed', String(target.selected));
       const course = button('Course', () => {
         const current = session.targetReadout(target.id);
-        if (current && (current.orbit || current.cometSearch || current.remaining > 0))
-          session.setCourse(target.id);
+        if (current?.canSetCourse) session.setCourse(target.id);
         renderPanel();
       });
-      course.disabled = !readout.orbit && !readout.cometSearch && readout.remaining === 0;
+      course.disabled = !readout.canSetCourse;
       course.setAttribute('aria-label', `Course to ${target.name}`);
       const controls = block('div', '', 'row-controls');
       controls.append(open, course);
@@ -1264,9 +1341,7 @@ async function start(): Promise<void> {
       session.setCourse(target.id);
       renderPanel();
     });
-    course.disabled =
-      (!target.orbit && !target.cometSearch && target.remaining === 0) ||
-      session.exclusiveExteriorWork;
+    course.disabled = !target.canSetCourse;
     const probe = target.kind === 'planet' ? session.probeReadout : null;
     const collect = button(
       session.evaEnabled && target.kind === 'wreck'
@@ -1350,6 +1425,30 @@ async function start(): Promise<void> {
       return;
     }
     container.append(actions);
+    const drone = session.droneReadout;
+    if (drone && target.kind === 'asteroid' && !drone.active && !drone.queued) {
+      const launch = button('Launch mining drone', () => {
+        if (!session.requestMiningDrone(target.id)) inform('No clear route from the Drone Dock');
+        renderPanel();
+      });
+      launch.disabled = !!target.droneRequirement;
+      container.append(launch);
+      if (target.droneRequirement) container.append(block('small', target.droneRequirement));
+    }
+    if (target.svaleLog) {
+      const log = block('section', '');
+      log.setAttribute('aria-label', 'Svale log');
+      for (const entry of target.svaleLog) {
+        if (entry.read) log.append(block('strong', entry.title), block('p', entry.text));
+        else if (entry.available)
+          log.append(
+            button(entry.title, () => {
+              if (session.readSvaleLog(entry.id)) renderPanel();
+            }),
+          );
+      }
+      container.append(log);
+    }
     if (session.miningEnabled && target.kind === 'asteroid')
       container.append(
         block('small', 'Automatic physical mining. Set course and stop within cannon range.'),
@@ -1452,6 +1551,18 @@ async function start(): Promise<void> {
     }
     if (panel === 'construction') {
       if (session.constructionAvailable) {
+        const assignment = session.builderAssignment;
+        if (assignment) {
+          const assign = button(
+            assignment.assigned ? 'Return construction to Callum' : 'Assign Pip to construction',
+            () => {
+              session.setBuilderAssignment(!assignment.assigned);
+              renderPanel();
+            },
+          );
+          assign.disabled = !assignment.canChange;
+          content.append(assign);
+        }
         blueprintControls(content);
         buildControls(content);
         if (session.layoutId === 'home-v4') upgradeControls(content);
@@ -1552,6 +1663,14 @@ async function start(): Promise<void> {
       );
       if (solar.battery) {
         content.append(meter('Battery charge', solar.battery.percent, 100, solar.battery.status));
+      }
+      if (solar.powerPriority) {
+        content.append(
+          button(`Power priority · ${solar.powerPriority}`, () => {
+            session.togglePowerPriority();
+            renderPanel();
+          }),
+        );
       }
       content.append(
         button(session.systems.solarEnabled ? 'Solar: On' : 'Solar: Off', () => {
@@ -1678,8 +1797,12 @@ async function start(): Promise<void> {
       );
     }
     if (panel === 'robot') {
-      if (session.botAvailable) robotControls(content);
-      else {
+      if (session.botAvailable) {
+        robotControls(content);
+        const capacity = session.robotCapacity;
+        if (capacity)
+          content.append(block('small', `Processor slots ${capacity.active}/${capacity.maximum}`));
+      } else {
         const pip = session.roomReadout('pip');
         content.append(
           block('small', pip.requirements),
@@ -1861,6 +1984,7 @@ async function start(): Promise<void> {
     const { accessRoom } = session.restoration;
     const probe = session.probeReadout;
     const probePosition = session.probePosition;
+    const dronePosition = session.droneReadout?.position;
     const highlight =
       hovered?.action === 'select'
         ? hovered.fixture
@@ -1906,6 +2030,7 @@ async function start(): Promise<void> {
       ...(session.evaVisuals ? { eva: session.evaVisuals } : {}),
       ...(probe?.bayId ? { probeCradle: probe.bayId, probeFloorOpen: probe.floorOpen } : {}),
       ...(probePosition ? { probePosition } : {}),
+      ...(dronePosition ? { dronePosition } : {}),
       pilotSeated: session.pilotSeated,
       coffinFound: session.exploration.coffinFound,
       asteroidOre: session.exploration.asteroidOre,

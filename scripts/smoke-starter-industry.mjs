@@ -182,12 +182,13 @@ test('smelter rod output pays for a Robot Bay through CrewSession and survives r
   assert.deepEqual(restored.snapshot(), session.snapshot());
 });
 
-test('level ten smelter consumes a physical copper batch and resumes in-flight work', () => {
+test('level ten smelter unlocks copper and preserves the original queued iron batch', () => {
   const setup = () => new CrewSession(createStarterHome(false), undefined, 0);
   let session = setup();
   const seed = session.snapshot();
   seed.equipmentLevels.smelter = 9;
   seed.production.stock.ironBar = 4;
+  seed.production.stock.ironOre = 2;
   seed.production.stock.copperOre = 2;
   session.restore(seed);
   session.director.setClock(60);
@@ -198,9 +199,16 @@ test('level ten smelter consumes a physical copper batch and resumes in-flight w
 
   assert.equal(session.director.phase, 'sleep');
   assert.equal(session.requestSmelting('smeltCopper'), false);
+  assert.ok(session.requestSmeltIron('pre-evolution-iron'));
+  assert.ok(session.setProductionPaused('pre-evolution-iron', true));
+  const paused = session.production.get('pre-evolution-iron');
+  assert.equal(paused.status, 'reserved');
+  assert.equal(session.ironOre.reserved, 1);
   assert.ok(session.requestUpgrade('smelter'));
   until(() => session.furnaceReadout.batch === 2);
   assert.equal(session.ironBars.total, 0);
+  assert.deepEqual(session.production.get('pre-evolution-iron'), paused);
+  assert.equal(session.ironOre.reserved, 1);
   assert.equal(session.requestSmelting('smeltTitanium'), false);
   assert.ok(session.requestSmelting('smeltCopper'));
   until(() => session.furnaceReadout.progress > 0.3);
@@ -214,6 +222,15 @@ test('level ten smelter consumes a physical copper batch and resumes in-flight w
   until(() => session.metals.copperBar.total === 2);
   assert.equal(session.metals.copperOre.total, 0);
   assert.equal(session.metals.copperBar.total, 2);
+
+  assert.deepEqual(session.production.get('pre-evolution-iron'), paused);
+  assert.equal(session.ironOre.total, 2);
+  assert.equal(session.ironOre.reserved, 1);
+  assert.ok(session.setProductionPaused('pre-evolution-iron', false));
+  until(() => session.production.get('pre-evolution-iron')?.status === 'completed');
+  assert.equal(session.ironOre.total, 1);
+  assert.equal(session.ironOre.reserved, 0);
+  assert.equal(session.ironBars.total, 1);
 });
 
 test('manual flight wakes Callum at night and he returns to bed after leaving the controls', () => {

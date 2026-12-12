@@ -1,3 +1,6 @@
+import {
+  default as crewAtlas,
+} from '../../docs/characters/assets/sprites.json';
 import type {
   MaterialId,
 } from '../sim/inventory.ts';
@@ -17,6 +20,15 @@ import {
 export type CrewActor = 'callum' | 'ellie';
 const width = 24;
 const height = 32;
+const approvedFrames = new Map(
+  crewAtlas.frames.map((frame) => [
+    `${frame.character}:${frame.direction}:${frame.state}:${frame.frame}`,
+    frame.rect,
+  ]),
+);
+
+export const approvedWalkCycles = crewAtlas.walkCycleDistanceDisplayPx;
+export const approvedWalkFrames = crewAtlas.walkFrames;
 
 export function drawActor(
   c: Surface,
@@ -26,11 +38,44 @@ export function drawActor(
   y: number,
   pose: ActorPose,
 ): void {
+  const approved = art.approvedCrew;
+  const state = pose.moving ? 'walk' : 'idle';
+  const frame = approvedFrames.get(
+    `${actor}:${pose.direction}:${state}:${pose.moving ? pose.frame : 0}`,
+  );
+  if (approved && frame) {
+    const [sourceX, sourceY, sourceWidth, sourceHeight] = frame;
+    const [anchorX, anchorY] = crewAtlas.anchor;
+    if (
+      sourceX === undefined ||
+      sourceY === undefined ||
+      sourceWidth === undefined ||
+      sourceHeight === undefined ||
+      anchorX === undefined ||
+      anchorY === undefined
+    ) {
+      throw new Error('Invalid approved crew atlas');
+    }
+    // Scale onto the current deck's sprite grid without smoothing or moving the feet.
+    const scale = actor === 'callum' ? height / sourceHeight : 19 / sourceHeight;
+    c.drawImage(
+      approved,
+      sourceX,
+      sourceY,
+      sourceWidth,
+      sourceHeight,
+      Math.round(x - anchorX * scale),
+      Math.round(y - anchorY * scale),
+      Math.round(sourceWidth * scale),
+      Math.round(sourceHeight * scale),
+    );
+    return;
+  }
   const image = art[actor + (pose.moving ? 'Walk' : 'Idle')];
   if (!image) throw new Error('Missing character atlas for ' + actor);
   c.drawImage(
     image,
-    pose.frame * width,
+    (pose.moving ? pose.frame % 4 : pose.frame) * width,
     directionRow(pose.direction) * height,
     width,
     height,

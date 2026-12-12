@@ -168,8 +168,11 @@ def run(context, url, output, offline):
     expect(page.get_by_role('button', name=re.compile(r'^Priority: .* first$'))).to_have_count(0)
     expect(collector_readout(page, 'Caught total', offline)).to_have_text(re.compile(r'0 ore$'))
     expect(collector_readout(page, 'Field', offline)).to_have_text(re.compile(r'Inactive$'))
-    assert page.evaluate('window.magnetRangeDraws') == 0
     close(page, offline)
+    # The equipment panel can preview range even with no powered field.
+    page.evaluate('window.magnetRangeDraws = 0')
+    page.clock.run_for(250)
+    assert page.evaluate('window.magnetRangeDraws') == 0
     page.screenshot(path=str(output / ('mining-equipment-offline.png' if offline else 'mining-equipment-vue.png')))
 
     button(page, 'Radar').click()
@@ -178,18 +181,21 @@ def run(context, url, output, offline):
     expect(button(page, 'Mine iron ore')).to_have_count(0)
     button(page, 'Set course').click()
     close(page, offline)
+    page.evaluate('window.magnetRangeDraws = 0')
+    until(page, lambda: page.evaluate('window.magnetRangeDraws') > 0, seconds=1080, increment=2)
     collector(page)
     expect(button(page, 'Magnet: On')).to_be_visible()
     expect(button(page, 'Upgrade collector')).to_have_count(0)
     expect(button(page, 'Open Construction PC')).to_be_visible()
-    until(page, lambda: page.evaluate('window.magnetRangeDraws') > 0, seconds=1080, increment=2)
     expect(collector_readout(page, 'Field', offline)).to_have_text(re.compile(r'\bActive$'))
     button(page, 'Magnet: On').click()
     page.clock.run_for(100)
     expect(collector_readout(page, 'Field', offline)).to_have_text(re.compile(r'Inactive$'))
+    close(page, offline)
     page.evaluate('window.magnetRangeDraws = 0')
     page.clock.run_for(250)
     assert page.evaluate('window.magnetRangeDraws') == 0
+    collector(page)
     button(page, 'Magnet: Off').click()
     until(page, lambda: delivered(page, offline) >= 1, seconds=1080)
     expect(collector_readout(page, 'Caught total', offline)).to_have_text(re.compile(r'[1-9]\d* ore$'))

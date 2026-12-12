@@ -14,6 +14,11 @@ import {
   safeFlight,
   targetGap,
 } from './exploration.ts';
+import {
+  FluidFeed,
+  type FluidFeedSave,
+  fluidTankCapacity,
+} from './fluidFeed.ts';
 import type {
   FloorTile,
   Rectangle,
@@ -48,6 +53,24 @@ const cruiseClearance = 28;
 const dockingClearance = 48;
 const damagingContactSpeed = 23;
 const turnClearance = 36;
+const boostElectricSpeed = maximumSpeed * 1.4;
+const boostedSpeed = maximumSpeed * 2.1;
+const boostFuelPerSecond = 1 / 30;
+const boostThrustBonus = 0.5;
+
+type DriveStep = {
+  readonly acceleration: number;
+  readonly maximumSpeed: number;
+  readonly fuel: number;
+};
+
+type PropulsionSave = {
+  readonly auxiliaryElectricDrive?: boolean;
+  readonly boostRequested?: boolean;
+  readonly driveFuel?: FluidFeedSave;
+  readonly fuelTankInstalled?: boolean;
+  readonly fuelPipeInstalled?: boolean;
+};
 
 export type CruiseCourse = {
   heading: number;
@@ -55,7 +78,7 @@ export type CruiseCourse = {
   obstacles: 'avoid' | 'stop';
 };
 
-function validCruise(course: CruiseCourse): boolean {
+function validCruise(course: CruiseCourse, speedLimit: number): boolean {
   return (
     !!course &&
     Number.isFinite(course.heading) &&
@@ -63,7 +86,7 @@ function validCruise(course: CruiseCourse): boolean {
     course.heading < 360 &&
     Number.isFinite(course.speed) &&
     course.speed >= 1 &&
-    course.speed <= maximumSpeed &&
+    course.speed <= speedLimit &&
     (course.obstacles === 'avoid' || course.obstacles === 'stop')
   );
 }
@@ -131,14 +154,27 @@ export class ShipSystems {
   private batteryCharge: number | null;
   private batteryWatts = 0;
   private batteryLoadWatts = 0;
+  private auxiliaryElectricDrive = false;
+  private boostRequested = false;
+  private boostFuel: FluidFeed | null = null;
+  private fuelTankInstalled = false;
+  private fuelPipeInstalled = false;
+  private readonly referenceHullMass: number;
+  private readonly cargoMass: () => number;
 
   private readonly physicalMining: boolean;
 
-  constructor(ship: Ship = createHome(), physicalMining = false) {
+  constructor(
+    ship: Ship = createHome(),
+    physicalMining = false,
+    cargoMass: () => number = () => 0,
+  ) {
     this.universe = new Universe(ship.starterDeck === true);
     this.physicalMining = physicalMining;
     this.ship = ship;
     this.geometry = ship.rooms;
+    this.referenceHullMass = Math.max(1, ship.floorTiles.length);
+    this.cargoMass = cargoMass;
     this.batteryCharge = ship.starterDeck ? starterBatteryCapacity : null;
   }
 
@@ -197,6 +233,123 @@ export class ShipSystems {
   get enginesOn(): boolean {
     return length(this.force) > epsilon;
   }
+
+  private get mass(): number {
+    if (!this.ship.starterDeck) return this.referenceHullMass;
+    // One floor tile and one carried inventory unit each add one normalized mass unit.
+    return Math.max(1, this.ship.floorTiles.length) + this.cargoMass();
+  }
+
+  private get electricDrives(): number {
+    return this.auxiliaryElectricDrive || this.boostFuel ? 2 : 1;
+  }
+
+  private get canInstallAuxiliaryDrive(): boolean {
+    return (
+      this.ship.starterDeck === true && !this.evaHold && this.stopped && this.electricDrives === 1
+    );
+  }
+
+  get propulsion() {
+    const mass = this.mass;
+    const drive = this.driveStep(simulationStep, mass);
+    return {
+      electricDrives: this.electricDrives,
+      mass,
+      acceleration: drive.acceleration,
+      maximumSpeed: drive.maximumSpeed,
+    };
+  }
+
+  installAuxiliaryElectricDrive(): boolean {
+    if (!this.canInstallAuxiliaryDrive) return false;
+    this.auxiliaryElectricDrive = true;
+    return true;
+  }
+
+  installAuxiliaryBoostDrive(): boolean {
+    if (!this.ship.starterDeck || this.evaHold || !this.stopped || this.boostFuel) return false;
+    this.auxiliaryElectricDrive = false;
+    this.boostFuel = new FluidFeed('driveFuel', 1, boostFuelPerSecond);
+    return true;
+  }
+
+  get driveFuelFeed(): FluidFeed | null {
+    return this.boostFuel;
+  }
+
+  get basicPropulsion() {
+    const feed = this.boostFuel?.snapshot();
+    return {
+      auxiliary: this.boostFuel ? 'boost' : this.auxiliaryElectricDrive ? 'electric' : 'empty',
+      tankInstalled: this.fuelTankInstalled,
+      pipeInstalled: this.fuelPipeInstalled,
+      pipeConnected: this.fuelPipeInstalled && !!feed?.connected,
+      fuel: (feed?.tank ?? 0) + (feed?.machine ?? 0),
+      canRefine: this.fuelTankInstalled && !!feed && feed.tank <= fluidTankCapacity - 1,
+      boostRequested: this.boostRequested,
+    };
+  }
+
+  installBasicFuelTank(): boolean {
+    if (!this.boostFuel || this.evaHold || !this.stopped || this.fuelTankInstalled) return false;
+    this.fuelTankInstalled = true;
+    return true;
+  }
+
+  installBasicFuelPipe(): boolean {
+    if (!this.fuelTankInstalled || this.evaHold || !this.stopped || this.fuelPipeInstalled)
+      return false;
+    this.fuelPipeInstalled = true;
+    this.boostFuel?.setConnected(true);
+    return true;
+  }
+
+  toggleDrivePipe(): boolean {
+    if (!this.boostFuel || !this.fuelPipeInstalled || this.evaHold) return false;
+    this.boostFuel.setConnected(!this.boostFuel.snapshot().connected);
+    return true;
+  }
+
+  refineBasicDriveFuel(): boolean {
+    if (!this.basicPropulsion.canRefine || this.evaHold) return false;
+    return this.boostFuel?.fill('driveFuel', 1) === 1;
+  }
+
+  requestBoost(requested: boolean): boolean {
+    if (!this.boostFuel || this.evaHold) return false;
+    this.boostRequested = requested;
+    return true;
+  }
+
+  private driveStep(dt: number, mass = this.mass): DriveStep {
+    const engineAcceleration = (acceleration * this.referenceHullMass) / mass;
+    const electricAcceleration = engineAcceleration * this.electricDrives;
+    const requestedFuel = dt * boostFuelPerSecond;
+    const fuel = this.boostRequested
+      ? Math.min(requestedFuel, this.boostFuel?.snapshot().machine ?? 0)
+      : 0;
+    if (fuel <= epsilon || !this.boostFuel?.canConsume(fuel)) {
+      return {
+        acceleration: electricAcceleration,
+        maximumSpeed: this.boostFuel ? boostElectricSpeed : maximumSpeed,
+        fuel: 0,
+      };
+    }
+    return {
+      acceleration:
+        electricAcceleration + (engineAcceleration * boostThrustBonus * fuel) / requestedFuel,
+      maximumSpeed: boostedSpeed,
+      fuel,
+    };
+  }
+
+  private burnFuel(drive: DriveStep, velocityChange: number, dt: number): void {
+    if (drive.fuel > 0 && velocityChange > epsilon) {
+      this.boostFuel?.consume(drive.fuel * Math.min(1, velocityChange / (drive.acceleration * dt)));
+    }
+  }
+
   get generation(): number {
     return this.solarEnabled && !this.evaSolarDamaged ? solarArrayWatts : 0;
   }
@@ -448,7 +601,7 @@ export class ShipSystems {
       destination.kind === 'comet'
         ? (this.universe.target(
           target,
-          this.universe.time + Math.max(0, (distance - extent) / maximumSpeed),
+          this.universe.time + Math.max(0, (distance - extent) / this.propulsion.maximumSpeed),
         ) ?? destination)
         : destination;
     const obstacles = nearby
@@ -503,7 +656,8 @@ export class ShipSystems {
   }
 
   setCruise(course: CruiseCourse): boolean {
-    if (!this.ship.starterDeck || this.evaHold || !validCruise(course)) return false;
+    const speedLimit = this.boostFuel ? boostedSpeed : maximumSpeed;
+    if (!this.ship.starterDeck || this.evaHold || !validCruise(course, speedLimit)) return false;
     this.orbitDestination = null;
     this.manualRequested = false;
     this.autoTarget = null;
@@ -557,7 +711,7 @@ export class ShipSystems {
     return [];
   }
 
-  private cruiseStep(dt: number): void {
+  private cruiseStep(dt: number, drive: DriveStep): void {
     const course = this.course;
     if (!course) return;
     if (!this.autoRoute.length) this.autoRoute = this.planCruise(course);
@@ -572,14 +726,19 @@ export class ShipSystems {
     const halt = this.courseStopsAtEnd || this.autoRoute.length > 1;
     const direction = distance > epsilon ? scaled(delta, 1 / distance) : zero();
     const before = this.speed;
+    const courseSpeed = Math.min(course.speed, drive.maximumSpeed);
     const desired = halt
-      ? Math.min(course.speed, Math.sqrt(2 * brakingAcceleration * distance))
-      : course.speed;
+      ? Math.min(courseSpeed, Math.sqrt(2 * brakingAcceleration * distance))
+      : courseSpeed;
     const speed = Math.max(
       0,
-      Math.min(before + acceleration * dt, Math.max(before - brakingAcceleration * dt, desired)),
+      Math.min(
+        before + drive.acceleration * dt,
+        Math.max(before - brakingAcceleration * dt, desired),
+      ),
     );
     const travel = ((before + speed) * dt) / 2;
+    this.burnFuel(drive, speed - before, dt);
     this.force = scaled(direction, (speed - before) / dt);
     this.motion = scaled(direction, speed);
     if (travel < distance - epsilon) {
@@ -690,7 +849,7 @@ export class ShipSystems {
     }
   }
 
-  private autoStep(dt: number): void {
+  private autoStep(dt: number, drive: DriveStep): void {
     const destination = this.autoTarget;
     if (!destination) return;
     if (!this.autoRoute.length) this.autoRoute = this.plan(destination);
@@ -729,12 +888,16 @@ export class ShipSystems {
       }
     }
     // Bounded acceleration and a conservative stopping-distance speed envelope.
-    const desired = Math.min(maximumSpeed, Math.sqrt(2 * brakingAcceleration * distance));
+    const desired = Math.min(drive.maximumSpeed, Math.sqrt(2 * brakingAcceleration * distance));
     const speed = Math.max(
       0,
-      Math.min(before + acceleration * dt, Math.max(before - brakingAcceleration * dt, desired)),
+      Math.min(
+        before + drive.acceleration * dt,
+        Math.max(before - brakingAcceleration * dt, desired),
+      ),
     );
     const travel = ((before + speed) * dt) / 2;
+    this.burnFuel(drive, speed - before, dt);
     this.force = scaled(direction, (speed - before) / dt);
     this.motion = scaled(direction, speed);
     if (travel >= distance - epsilon) {
@@ -759,7 +922,9 @@ export class ShipSystems {
     }
     const offset = difference(this.location, planet.position);
     const radius = length(offset);
-    const speed = Math.min(orbitSpeed, this.speed + acceleration * dt);
+    const electricAcceleration =
+      (acceleration * this.electricDrives * this.referenceHullMass) / this.mass;
+    const speed = Math.min(orbitSpeed, this.speed + electricAcceleration * dt);
     const travel = speed * dt;
     const radiusChange = Math.max(-travel, Math.min(travel, this.orbitRadius(planet) - radius));
     const nextRadius = radius + radiusChange;
@@ -776,6 +941,7 @@ export class ShipSystems {
   }
 
   private advance(dt: number, atPilot: boolean): void {
+    this.boostFuel?.tick(dt);
     if (this.evaHold) {
       this.force = zero();
       this.universe.advance(dt, this.location);
@@ -792,21 +958,20 @@ export class ShipSystems {
     } else if (this.orbitDestination) {
       this.orbitStep(this.orbitDestination, dt);
     } else if (this.autoTarget && !this.manualRequested) {
-      this.autoStep(dt);
+      this.autoStep(dt, this.driveStep(dt));
     } else if (this.course && !this.manualRequested) {
-      this.cruiseStep(dt);
+      this.cruiseStep(dt, this.driveStep(dt));
     } else {
       const before = this.motion;
+      const drive = this.driveStep(dt);
+      const limit = Math.max(drive.maximumSpeed, length(before) - brakingAcceleration * dt);
       if (this.manualRequested && atPilot) {
         const x = Number(this.pressed.has('KeyD')) - Number(this.pressed.has('KeyA'));
         const y = Number(this.pressed.has('KeyS')) - Number(this.pressed.has('KeyW'));
         const direction = { x, y };
         const magnitude = length(direction);
         if (magnitude) {
-          const next = plus(before, scaled(direction, (acceleration * dt) / magnitude));
-          this.motion =
-            length(next) > maximumSpeed ? scaled(next, maximumSpeed / length(next)) : next;
-          this.force = scaled(difference(this.motion, before), 1 / dt);
+          this.motion = plus(before, scaled(direction, (drive.acceleration * dt) / magnitude));
         }
       } else if (this.manualRequested && !atPilot && this.speed > epsilon) {
         this.braking = true;
@@ -815,6 +980,12 @@ export class ShipSystems {
         this.advanceUniverse(dt);
         return;
       }
+      const speed = length(this.motion);
+      const thrustApplied = length(difference(this.motion, before)) > epsilon;
+      if (speed > limit) this.motion = scaled(this.motion, limit / speed);
+      const velocityChange = difference(this.motion, before);
+      if (thrustApplied) this.burnFuel(drive, length(velocityChange), dt);
+      this.force = scaled(velocityChange, 1 / dt);
       // No control input means coasting; no implicit drag and no engine flame.
       this.move(plus(this.location, scaled(plus(before, this.motion), dt / 2)), dt);
     }
@@ -842,6 +1013,16 @@ export class ShipSystems {
   }
 
   snapshot() {
+    const propulsion: PropulsionSave | undefined = this.boostFuel
+      ? {
+        boostRequested: this.boostRequested,
+        driveFuel: this.boostFuel.snapshot(),
+        ...(this.fuelTankInstalled ? { fuelTankInstalled: true } : {}),
+        ...(this.fuelPipeInstalled ? { fuelPipeInstalled: true } : {}),
+      }
+      : this.auxiliaryElectricDrive
+        ? { auxiliaryElectricDrive: true }
+        : undefined;
     return {
       solarEnabled: this.solarEnabled,
       manualRequested: this.manualRequested,
@@ -862,6 +1043,7 @@ export class ShipSystems {
         collisions: this.collisionCount,
       },
       ...(this.batteryCharge === null ? {} : { batteryCharge: this.batteryCharge }),
+      ...(propulsion ? { propulsion } : {}),
     };
   }
 
@@ -876,6 +1058,41 @@ export class ShipSystems {
     const velocity = saved?.velocity ?? zero();
     const damage = saved?.damage;
     const battery = saved?.batteryCharge;
+    const propulsion = saved?.propulsion;
+    let boost: FluidFeed | null = null;
+    let boostRequested = false;
+    let auxiliaryElectricDrive = false;
+    let fuelTankInstalled = false;
+    let fuelPipeInstalled = false;
+    if (propulsion !== undefined) {
+      if (!this.ship.starterDeck || !propulsion)
+        throw new Error('Invalid propulsion configuration');
+      if (
+        propulsion.driveFuel &&
+        typeof propulsion.boostRequested === 'boolean' &&
+        propulsion.auxiliaryElectricDrive === undefined
+      ) {
+        if (
+          (propulsion.fuelTankInstalled !== undefined && propulsion.fuelTankInstalled !== true) ||
+          (propulsion.fuelPipeInstalled !== undefined &&
+            (propulsion.fuelPipeInstalled !== true || !propulsion.fuelTankInstalled))
+        )
+          throw new Error('Invalid fuel hardware configuration');
+        boost = new FluidFeed('driveFuel', 1, boostFuelPerSecond);
+        boost.restore(propulsion.driveFuel);
+        boostRequested = propulsion.boostRequested;
+        fuelTankInstalled = propulsion.fuelTankInstalled === true;
+        fuelPipeInstalled = propulsion.fuelPipeInstalled === true;
+      } else if (
+        propulsion.auxiliaryElectricDrive === true &&
+        propulsion.driveFuel === undefined &&
+        propulsion.boostRequested === undefined &&
+        propulsion.fuelTankInstalled === undefined &&
+        propulsion.fuelPipeInstalled === undefined
+      ) {
+        auxiliaryElectricDrive = true;
+      } else throw new Error('Invalid propulsion configuration');
+    }
     if (
       battery !== undefined &&
       (!this.ship.starterDeck ||
@@ -886,7 +1103,7 @@ export class ShipSystems {
       throw new Error('Invalid battery charge');
     if (
       !pointValid(velocity) ||
-      length(velocity) > maximumSpeed + epsilon ||
+      length(velocity) > (boost ? boostedSpeed : maximumSpeed) + epsilon ||
       (saved?.braking !== undefined && typeof saved.braking !== 'boolean') ||
       (damage &&
         (typeof damage.furnace !== 'boolean' ||
@@ -905,6 +1122,11 @@ export class ShipSystems {
     this.nextCourseCheck = 0;
     this.evaHold = false;
     this.evaSolarDamaged = false;
+    this.auxiliaryElectricDrive = auxiliaryElectricDrive;
+    this.boostFuel = boost;
+    this.boostRequested = boostRequested;
+    this.fuelTankInstalled = fuelTankInstalled;
+    this.fuelPipeInstalled = fuelPipeInstalled;
     this.batteryCharge = this.ship.starterDeck ? (battery ?? starterBatteryCapacity) : null;
     this.batteryWatts = 0;
     this.batteryLoadWatts = 0;
@@ -951,7 +1173,7 @@ export class ShipSystems {
         target ||
         orbit !== undefined ||
         this.manualRequested ||
-        !validCruise(course) ||
+        !validCruise(course, boost ? boostedSpeed : maximumSpeed) ||
         typeof saved?.cruiseStop !== 'boolean' ||
         (saved.cruiseStop && course.obstacles !== 'stop'))
     )

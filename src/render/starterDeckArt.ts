@@ -406,6 +406,7 @@ export function paintStarterFixture(c: Surface, fixture: Fixture): boolean {
     case 'robotDock':
     case 'robotDockTwo':
     case 'bayRobotDock':
+    case 'droneDock':
     case 'batteryBank':
     case 'warpFuelTank':
       utility(c, fixture);

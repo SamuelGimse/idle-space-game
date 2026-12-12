@@ -22,7 +22,12 @@ function files(directory) {
     return entry.isDirectory() ? files(path) : [path];
   });
 }
-const paths = ['assets', 'content', 'render', 'sim', 'preview', 'platform'].flatMap(files);
+const approvedCrewAtlas = '../docs/characters/assets/walk-approved.png';
+const approvedCrewAsset = approvedCrewAtlas + '?inline';
+const paths = [
+  ...['assets', 'content', 'render', 'sim', 'preview', 'platform'].flatMap(files),
+  '../docs/characters/assets/sprites.json',
+];
 const imports = {};
 const assets = Object.fromEntries(
   paths
@@ -35,6 +40,11 @@ const assets = Object.fromEntries(
 function moduleUrl(code) {
   return 'data:text/javascript;base64,' + Buffer.from(code).toString('base64');
 }
+const crewData =
+  'data:image/png;base64,' + readFileSync(new URL(approvedCrewAtlas, root)).toString('base64');
+imports['@game/' + approvedCrewAsset] = moduleUrl(
+  'export default ' + JSON.stringify(crewData) + ';',
+);
 for (const path of paths.filter((entry) => entry.endsWith('.ts') || entry.endsWith('.json'))) {
   let source = readFileSync(new URL(path, root), 'utf8');
   if (path === 'platform/shipAudio.ts') {
@@ -78,7 +88,8 @@ for (const path of paths.filter((entry) => entry.endsWith('.ts') || entry.endsWi
     /(\bfrom\s+['"])(\.\.?\/[^'"]+)(['"])/g,
     (_match, prefix, relative, suffix) => {
       const target = posix.normalize(posix.join(posix.dirname(path), relative));
-      if (!paths.includes(target)) throw new Error('Unknown module: ' + target);
+      if (target !== approvedCrewAsset && !paths.includes(target))
+        throw new Error('Unknown module: ' + target);
       return prefix + '@game/' + target + suffix;
     },
   );

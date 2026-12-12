@@ -32,6 +32,7 @@ const props = defineProps<{
   corridorsAvailable?: boolean;
   placementCorridor?: boolean;
   roomExpansion?: CrewSession['roomExpansion'];
+  builtSections?: CrewSession['builtSections'];
 }>();
 
 const emit = defineEmits<{
@@ -52,7 +53,7 @@ const orderHelp = computed(() =>
   props.advancedModulesAvailable
     ? 'Corridors open after material delivery. Rooms take 180 seconds of active work to seal.'
     : '1 Iron bar per prototype module · place an outline before construction.');
-const expansionKinds = ['advancedWorkshop', 'robotBay', 'probeBay'] as const;
+const expansionKinds = ['advancedWorkshop', 'robotBay', 'probeBay', 'droneDock'] as const;
 const corridors = [
   { kind: 'corridor-straight', label: 'Straight corridor' },
   { kind: 'corridor-corner', label: 'Corner corridor' },
@@ -199,7 +200,12 @@ function drop(index: number): void {
           :disabled="!canOrder"
           @click="emit('add', kind)"
         >
-          Queue {{ expansionModuleNames[kind] }}
+          Queue {{ expansionModuleNames[kind]
+          }}<template
+            v-if="kind === 'droneDock'"
+          >
+            · 2 mechanical parts
+          </template>
         </button>
       </template>
       <template
@@ -294,6 +300,20 @@ function drop(index: number): void {
           :description="`${Math.floor(order.progress * 100)}%`"
         />
       </div>
+    </div>
+    <div
+      v-if="!manageOnly && builtSections?.length"
+      class="build-actions"
+    >
+      <strong>Built sections</strong>
+      <button
+        v-for="section in builtSections"
+        :key="section.id"
+        type="button"
+        @click="emit('place', section.id)"
+      >
+        Relocate {{ section.label }} · {{ section.id }}
+      </button>
     </div>
   </section>
 </template>

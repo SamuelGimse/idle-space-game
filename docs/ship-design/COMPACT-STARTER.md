@@ -50,8 +50,39 @@ and speed and can either go around an obstacle or stop with clearance.
    Workshop or Probe Bay at an expansion hatch as materials allow.
 
 The compact layout starts with a solar panel and a small chargeable battery.
-The opposite engine bay
-mount reserves physical space for a future warp fuel installation.
+
+## Basic drive equipment
+
+After restoring Workshop, order the auxiliary electric drive at Construction PC
+for three iron bars. Two mechanical parts refit that installed drive for boost.
+The basic tank uses two metal plates and its pipe uses two iron bars. These are
+the compact prototype costs for R04, R34 and the basic fluid hardware.
+
+One iron ore can be processed into one unit of basic drive fuel at the tank.
+This prototype charge is an early alternative to the gas-based refinery recipe.
+Fuel stays in the tank and machine feed. The Navigation panel shows the reserve
+and controls the installed pipe and boost. Boost spends fuel only under thrust.
+
+## Construction, power and robotics
+
+Construction PC can place independent sites and relocate an unoccupied completed
+section. A move keeps the section ID and its equipment, and leaves the fleet's
+material reservations intact. Pause an assembled site to let the next reachable
+job proceed. The solar panel lets the player give production or mining equipment
+first claim on the available power. Pip only charges from power left over after
+ship systems draw their share.
+
+After commissioning Pip and building Robot Bay, order the basic Processor for
+one mechanical part and the Pip builder tool for one metal rod. Callum brings
+the components to the service dock and installs them. The Processor provides
+four active slots. The builder tool lets Pip handle construction while Callum
+uses the Work PC and production equipment.
+
+A Drone Dock costs two mechanical parts and includes the first basic mining
+drone. Open a known asteroid on Radar to order a sortie. A full Processor queues
+the order until a slot is free. Once launched, the drone locks drive motion until
+it returns, and deposits the ore at the dock. These basic orders are available in
+M7. Advanced fluid equipment, propulsion and robot roles follow research.
 
 ## Exploration
 

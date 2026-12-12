@@ -101,6 +101,7 @@ test('physical EVA bootstrap, recall, checkpoint custody and solar repair', () =
   equal(session.evaVisuals?.working, false);
   equal(session.exploration.coffinFound, false);
   equal(session.systems.universe.remaining('wreck'), 1);
+  equal(session.readSvaleLog('logbook'), false);
   const cargo = session.snapshot();
   const rejected = structuredClone(cargo);
   ok(rejected.eva?.mission);
@@ -118,7 +119,19 @@ test('physical EVA bootstrap, recall, checkpoint custody and solar repair', () =
   equal(session.evaReadout?.completed, 1);
   equal(session.systems.evaLocked, false);
   equal(session.requestEvaSalvage('wreck'), false);
+  const delivered = session.snapshot();
+  ok(session.readSvaleLog('logbook'));
+  ok(session.readSvaleLog('logbook'));
+  equal(session.targetReadout('wreck')?.canSetCourse, true);
   const saved = session.snapshot();
+  deepStrictEqual(saved, {
+    ...delivered,
+    exploration: { ...delivered.exploration, svaleRead: ['logbook'] },
+  });
+  const archive = fresh();
+  archive.restore(saved);
+  equal(archive.svaleLog?.find(({ id }) => id === 'logbook')?.read, true);
+  equal(archive.systems.universe.remaining('wreck'), 0);
   throws(() => new CrewSession(createModularHome()).restore(saved), /Different EVA edition/);
   throws(
     () => new CrewSession(createModularHome(), undefined, 0, false, true).restore(saved),

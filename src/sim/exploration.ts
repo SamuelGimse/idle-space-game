@@ -1,3 +1,8 @@
+import {
+  svaleLogContent,
+  svaleLogEntries,
+  type SvaleLogEntry,
+} from '../content/svaleLog.ts';
 import type {
   FloorTile,
   Rectangle,
@@ -217,6 +222,7 @@ export type ExplorationSave = {
   readonly miningSeconds: number;
   readonly miningTarget?: SpaceTargetId | null;
   readonly orbitalProbe?: true;
+  readonly svaleRead?: readonly SvaleLogEntry[];
 };
 
 export class Exploration {
@@ -225,6 +231,7 @@ export class Exploration {
   private activeTarget: SpaceTargetId | null = null;
   private orbitalProbe = false;
   private miningSeconds = 0;
+  private svaleRead = new Set<SvaleLogEntry>();
   private readonly ship: Ship;
   private readonly universe: Universe;
 
@@ -267,6 +274,7 @@ export class Exploration {
   begin(): void {
     this.expeditionStarted = true;
     this.recovered = false;
+    this.svaleRead.clear();
     this.stopMining();
     this.universe.restore();
   }
@@ -274,6 +282,24 @@ export class Exploration {
   private inRange(position: FloorTile, id: SpaceTargetId): boolean {
     const target = this.universe.target(id);
     return !!target && inInteractionRange(position, id, collisionParts(this.ship), [target]);
+  }
+
+  svaleLog(position: FloorTile, stopped: boolean) {
+    if (!this.expeditionStarted || !this.universe.isKnown('wreck')) return null;
+    const nearby = stopped && this.inRange(position, 'wreck');
+    const archive = this.coffinFound && this.wreckSalvaged;
+    return svaleLogEntries.map((id) => {
+      const read = this.svaleRead.has(id);
+      const available = read || id === 'signal' || (id === 'inspection' ? nearby : archive);
+      return { id, read, available, ...svaleLogContent[id] };
+    });
+  }
+
+  readSvaleLog(id: SvaleLogEntry, position: FloorTile, stopped: boolean): boolean {
+    if (!this.svaleLog(position, stopped)?.some((entry) => entry.id === id && entry.available))
+      return false;
+    this.svaleRead.add(id);
+    return true;
   }
 
   canSalvage(position: FloorTile, id = 'wreck'): boolean {
@@ -358,12 +384,24 @@ export class Exploration {
       miningSeconds: this.miningSeconds,
       miningTarget: this.activeTarget,
       ...(this.orbitalProbe ? { orbitalProbe: true } : {}),
+      ...(this.svaleRead.size
+        ? { svaleRead: svaleLogEntries.filter((id) => this.svaleRead.has(id)) }
+        : {}),
     };
   }
 
   restore(saved?: ExplorationSave, migrate = true): void {
     if (!saved) return;
     const salvaged = saved.wreckSalvaged ?? (saved.expedition && saved.coffinFound);
+    const read = saved.svaleRead === undefined ? [] : saved.svaleRead;
+    if (
+      !Array.isArray(read) ||
+      new Set(read).size !== read.length ||
+      read.some((entry) => !svaleLogEntries.includes(entry)) ||
+      (read.length > 0 && !saved.expedition) ||
+      (read.includes('logbook') && (!saved.coffinFound || !salvaged))
+    )
+      throw new Error('Invalid Svale log');
     const id = saved.mining ? (saved.miningTarget ?? 'asteroid') : null;
     const kind = id ? this.universe.target(id)?.kind : undefined;
     const probing = saved.orbitalProbe === true;
@@ -390,6 +428,7 @@ export class Exploration {
       throw new Error('Inconsistent world stock');
     if (id && ((kind !== 'asteroid' && kind !== 'planet') || this.universe.remaining(id) < 1))
       throw new Error('Invalid mining target');
+    this.svaleRead = new Set(read);
     this.expeditionStarted = saved.expedition;
     this.recovered = saved.coffinFound;
     this.activeTarget = id;
