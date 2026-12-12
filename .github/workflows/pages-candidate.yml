@@ -1,0 +1,308 @@
+name: Build verified isolated Pages candidate
+
+on:
+  push:
+    branches: [task/publish-candidate-84331a3]
+    paths: [.github/workflows/pages-candidate.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    if: github.ref == 'refs/heads/task/publish-candidate-84331a3'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      actions: read
+    env:
+      SOURCE_COMMIT: 84331a38ed831204483bffb99e3c3891253e12bd
+      SOURCE_CI_RUN: '48989717281'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify exact green source
+        run: |
+          git merge-base --is-ancestor "$SOURCE_COMMIT" HEAD
+          test "$(git diff --name-only "$SOURCE_COMMIT" HEAD)" = '.github/workflows/pages-candidate.yml'
+          node --version
+          npm --version
+      - run: npm ci
+      - name: Isolate candidate persistence in temporary build checkout
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+
+          paths = [Path('src/sim/saveSlot.ts'), Path('qa/phase4/browser-vue.py')]
+          replacements = {
+              "'idle-space-game'": "'idle-space-game-candidate'",
+              'idle-space-game:home-checkpoint-v1': 'idle-space-game-candidate:home-checkpoint-v1',
+              'idle-space-game:home-writer': 'idle-space-game-candidate:home-writer',
+          }
+          for path in paths:
+              source = path.read_text(encoding='utf-8')
+              for old, new in replacements.items():
+                  if source.count(old) != 1:
+                      raise RuntimeError(f'Unexpected persistence anchor: {path}: {old}')
+                  source = source.replace(old, new)
+              path.write_text(source, encoding='utf-8')
+          for path in [Path('qa/phase4/browser-meals.py'), Path('qa/phase4/browser-mining.py')]:
+              source = path.read_text(encoding='utf-8')
+              for old, new in replacements.items():
+                  source = source.replace(old, new)
+              for edition in ('42e-meals', 'phase5-mining'):
+                  source = source.replace(
+                      "'idle-space-game-" + edition + "'",
+                      "'idle-space-game-candidate-" + edition + "'",
+                  )
+              path.write_text(source, encoding='utf-8')
+          PY
+      - run: npm run build -- --base=./
+      - run: python -m pip install playwright==1.55.0
+      - run: python -m playwright install --with-deps chromium
+      - name: Test generated isolated candidate
+        run: |
+          python qa/phase4/browser-vue.py
+          python qa/phase4/browser-restoration.py
+          python qa/phase4/browser-progression.py
+          python qa/phase4/browser-corridors.py
+          python qa/phase4/browser-food.py
+          python qa/phase4/browser-touch.py
+          python qa/phase4/browser-mobile-hud.py
+          python qa/phase4/browser-radar-live.py --vue
+          python qa/phase4/browser-audio.py
+          python qa/phase4/browser-meals.py
+          python qa/phase4/browser-mining.py
+          python qa/phase4/browser-eva.py
+      - name: Verify candidate does not open or write stable or experimental save slots
+        run: |
+          python - <<'PY'
+          from functools import partial
+          from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+          from threading import Thread
+          from playwright.sync_api import expect, sync_playwright
+
+          server = ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory='dist'))
+          worker = Thread(target=server.serve_forever, daemon=True)
+          worker.start()
+          foreign = [
+              'idle-space-game:home-checkpoint-v1',
+              'idle-space-game:home-checkpoint-v1:modular',
+              'idle-space-game:42e-meals:home-checkpoint-v1',
+              'idle-space-game:42e-meals:home-checkpoint-v1:modular',
+              'idle-space-game:home-checkpoint-v1:42e-meals:modular',
+              'idle-space-game:home-checkpoint-v1:modular:bridge-v2',
+              'idle-space-game:home-checkpoint-v1:42e-meals:modular:bridge-v2',
+              'idle-space-game:home-checkpoint-v1:phase5-mining:modular:bridge-v2',
+              'idle-space-game:home-checkpoint-v1:phase5-mining:eva:modular:bridge-v2',
+              'idle-space-game:home-checkpoint-v1:42e-meals:phase5-mining:eva:modular:bridge-v2',
+          ]
+          editions = {
+              '': '',
+              'meals=1': '42e-meals',
+              'mining=1': 'phase5-mining',
+              'eva=1': 'phase5-mining:eva',
+              'meals=1&eva=1': '42e-meals:phase5-mining:eva',
+          }
+          journals = {
+              edition: 'idle-space-game-candidate:home-checkpoint-v1' +
+              (':' + edition if edition else '') + ':modular:bridge-v2'
+              for edition in editions.values()
+          }
+          try:
+              with sync_playwright() as playwright:
+                  browser = playwright.chromium.launch(headless=True)
+                  context = browser.new_context(viewport={'width': 1440, 'height': 900})
+                  context.add_init_script("""(() => {
+                    window.openedDatabases = [];
+                    window.requestedLocks = [];
+                    const nativeOpen = IDBFactory.prototype.open;
+                    IDBFactory.prototype.open = function(name, ...args) {
+                      window.openedDatabases.push(name);
+                      return nativeOpen.call(this, name, ...args);
+                    };
+                    const nativeRequest = LockManager.prototype.request;
+                    LockManager.prototype.request = function(name, ...args) {
+                      window.requestedLocks.push(name);
+                      return nativeRequest.call(this, name, ...args);
+                    };
+                  })()""")
+                  origin = f'http://127.0.0.1:{server.server_port}/'
+                  for query, edition in editions.items():
+                      page = context.new_page()
+                      errors = []
+                      page.on('pageerror', lambda error: errors.append(str(error)))
+                      page.goto(origin + ('?' + query if query else ''))
+                      expect(page.locator('canvas.deck')).to_be_visible()
+                      page.evaluate('(keys) => keys.forEach(key => localStorage.setItem(key, key))', foreign)
+                      previous = {
+                          other: page.evaluate('(key) => localStorage.getItem(key)', journal)
+                          for other, journal in journals.items() if other != edition
+                      }
+                      page.get_by_role('button', name='Settings', exact=True).click()
+                      page.get_by_role('button', name='Game', exact=True).click()
+                      page.get_by_role('button', name='Save', exact=True).click()
+                      expect(page.get_by_text('Game saved locally', exact=True)).to_be_visible()
+                      database = 'idle-space-game-candidate' + ('-' + edition.replace(':', '-') if edition else '')
+                      lock = 'idle-space-game-candidate:home-writer' + (
+                          ':' + edition if edition else '') + ':modular:bridge-v2'
+                      journal = journals[edition]
+                      assert set(page.evaluate('window.openedDatabases')) == {database}
+                      assert set(page.evaluate('window.requestedLocks')) == {lock}
+                      assert page.evaluate('(key) => !!localStorage.getItem(key)', journal)
+                      assert page.evaluate('async () => (await navigator.locks.query()).held.some(lock => lock.name === ' + repr(lock) + ')')
+                      for key in foreign:
+                          assert page.evaluate('(key) => localStorage.getItem(key)', key) == key
+                      for other, before in previous.items():
+                          assert page.evaluate('(key) => localStorage.getItem(key)', journals[other]) == before
+                      assert not errors, errors
+                      page.close()
+                  context.close()
+                  browser.close()
+          finally:
+              server.shutdown()
+              server.server_close()
+              worker.join()
+          print('PASS normal, meals, mining, EVA and combined candidate namespaces: native database, journal and writer lock isolated')
+          PY
+      - name: Confirm exact source CI succeeded before publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run watch "$SOURCE_CI_RUN" --repo SamuelGimse/idle-space-game --exit-status --interval 10
+          python - <<'PY'
+          import json
+          import os
+          import subprocess
+
+          run = json.loads(subprocess.check_output([
+              'gh', 'api', 'repos/SamuelGimse/idle-space-game/actions/runs/' + os.environ['SOURCE_CI_RUN']
+          ]))
+          if not (run['head_sha'] == os.environ['SOURCE_COMMIT'] and
+                  run['head_branch'] == 'main' and run['event'] == 'push' and
+                  run['path'] == '.github/workflows/phase4.yml' and
+                  run['status'] == 'completed' and run['conclusion'] == 'success'):
+              raise RuntimeError('Exact source CI is not successful; refusing publication')
+          print('PASS exact main source CI')
+          PY
+      - name: Stage verified candidate and provenance
+        run: |
+          git restore -- src/sim/saveSlot.ts qa/phase4/browser-vue.py qa/phase4/browser-meals.py qa/phase4/browser-mining.py
+          cp dist/index.html docs/candidate.html
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          import re
+          import subprocess
+          from pathlib import Path
+
+          data = Path('docs/candidate.html').read_bytes()
+          for value in (
+              b'idle-space-game-candidate',
+              b'idle-space-game-candidate:home-checkpoint-v1',
+              b'idle-space-game-candidate:home-writer',
+          ):
+              if value not in data:
+                  raise RuntimeError(f'Missing isolated persistence name: {value}')
+          if b'idle-space-game:home-checkpoint-v1' in data or b'idle-space-game:home-writer' in data:
+              raise RuntimeError('Stable persistence keys leaked into candidate')
+          digest = hashlib.sha1(f'blob {len(data)}\0'.encode() + data).hexdigest()
+          path = Path('scripts/format.mjs')
+          source = path.read_text(encoding='utf-8')
+          source, count = re.subn(
+              r"('docs/candidate\.html': ')[0-9a-f]{40}(')",
+              lambda match: match[1] + digest + match[2],
+              source,
+          )
+          if count != 1:
+              raise RuntimeError('Unexpected candidate hash registry')
+          path.write_text(source, encoding='utf-8')
+          source_commit = os.environ['SOURCE_COMMIT']
+          ci_run = os.environ['SOURCE_CI_RUN']
+          build_run = os.environ['GITHUB_RUN_ID']
+          metadata = {
+              'status': 'preview-not-stable',
+              'sourceCommit': source_commit,
+              'sourceCiRun': ci_run,
+              'buildRun': build_run,
+              'nodeVersion': subprocess.check_output(['node', '--version'], text=True).strip(),
+              'npmVersion': subprocess.check_output(['npm', '--version'], text=True).strip(),
+              'packageLockSha256': hashlib.sha256(Path('package-lock.json').read_bytes()).hexdigest(),
+              'artifactGitBlob': digest,
+              'artifactSha256': hashlib.sha256(data).hexdigest(),
+              'persistenceNamespace': 'idle-space-game-candidate',
+              'browserSmoke': 'passed',
+          }
+          Path('docs/candidate-build.json').write_text(json.dumps(metadata, indent=2) + '\n', encoding='utf-8')
+          release = Path('docs/RELEASES.md')
+          before = release.read_text(encoding='utf-8')
+          start = before.index('The Pages root is a static launcher')
+          end = before.index('\n\n## Validation for this publication', start)
+          paragraph = (
+              f'The Pages root is a static launcher when served without Vite. The candidate is a snapshot of the green Phase 4 source commit `{source_commit}`, '
+              f'verified in [source CI {ci_run}](https://github.com/SamuelGimse/idle-space-game/actions/runs/{ci_run}) and built in [candidate run {build_run}](https://github.com/SamuelGimse/idle-space-game/actions/runs/{build_run}). '
+              'The build-only persistence namespace `idle-space-game-candidate` remains independent of stable and experimental saves, and retains the previous candidate namespace. '
+              'The generated HTML and [build metadata](candidate-build.json) pin the source, dependencies and exact artifact hashes. '
+              'Candidate browser checks cover persistence, the full-width bridge and restoration, powered Workshop crafting, physical paid Build PC installations, persistent pause and priority controls, physical corridor construction and save/load, Pip, physical food, touch pinch zoom, mobile HUD, radar navigation, audio, physical EVA and independent normal/meal/mining/EVA namespace isolation. '
+              'The opt-in typed meal experiment is available at [candidate.html?meals=1](candidate.html?meals=1), the physical mining playtest at [candidate.html?mining=1](candidate.html?mining=1), and the physical EVA playtest at [candidate.html?eva=1](candidate.html?eva=1). New bridge-v2 saves start separately from older layouts. '
+              'Do not import candidate saves into stable. Later merges are not included automatically.'
+          )
+          updated = before[:start] + paragraph + before[end:]
+          updated = updated.replace(
+              'The repository TypeScript/Vue source is still 42c.',
+              'The repository TypeScript/Vue source now includes 42d and the opt-in typed 42e meal implementation.',
+          )
+          updated = updated.replace(
+              'Use that recovery to port 42d and then the meal implementation to the typed source and Vue adapter, verify saves, real routes, cargo interruptions, work resumption and bonuses, then run the complete Node 24 lint/typecheck/test/build suite.',
+              'The typed port is merged; full meal-mode route, interruption, bonus and persistence acceptance and approved artwork integration remain open.',
+          )
+          release.write_text(updated, encoding='utf-8')
+          PY
+          python qa/phase4/verify_candidate.py --expected-source "$SOURCE_COMMIT" --browser
+          # Generated test reports are evidence, not source. Preserve their bytes
+          # outside the formatter's traversal, then restore for artifact upload.
+          evidence="$(mktemp -d "$RUNNER_TEMP/candidate-evidence.XXXXXX")"
+          if [ -d qa-output ]; then
+            mv qa-output "$evidence/qa-output"
+          fi
+          restore_evidence() {
+            if [ -d "$evidence/qa-output" ]; then
+              mv "$evidence/qa-output" qa-output
+            fi
+            rmdir "$evidence"
+          }
+          trap restore_evidence EXIT
+          npm run format:check
+          git diff --check
+          git add -- docs/candidate.html docs/candidate-build.json docs/RELEASES.md scripts/format.mjs
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Publish verified isolated Vue candidate from $SOURCE_COMMIT"
+      - name: Push only generated candidate changes to publication branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" push origin HEAD:refs/heads/task/publish-candidate-84331a3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: candidate-publication-evidence
+          path: |
+            dist/index.html
+            docs/candidate-build.json
+            qa-output/
+          if-no-files-found: ignore
+          retention-days: 7
+          overwrite: true
