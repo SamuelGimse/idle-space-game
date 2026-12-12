@@ -100,7 +100,9 @@ export function contains(bounds: Rectangle, tile: FloorTile): boolean {
   const corridor = (bounds as Room).corridor;
   return (
     (!corridor ||
-      corridor.floor.some((point) => point.x === Math.floor(tile.x) && point.y === Math.floor(tile.y))) &&
+      corridor.floor.some(
+        (point) => point.x === Math.floor(tile.x) && point.y === Math.floor(tile.y),
+      )) &&
     tile.x >= bounds.x &&
     tile.x < bounds.x + bounds.width &&
     tile.y >= bounds.y &&
@@ -258,8 +260,11 @@ export function buildShip(
       !attachment.roomIds.every((id) => rooms.some((entry) => entry.id === id)) ||
       attachment.tiles.length !== 1 ||
       attachment.tiles.some((point) => !walls.has(tileKey(point))) ||
-      doors.some((door) => door.id === attachment.id || door.tiles.some((point) =>
-        attachment.tiles.some((tile) => tileKey(tile) === tileKey(point))))
+      doors.some(
+        (door) =>
+          door.id === attachment.id ||
+          door.tiles.some((point) => attachment.tiles.some((tile) => tileKey(tile) === tileKey(point))),
+      )
     )
       throw new Error('Invalid corridor attachment: ' + room.id);
     doors.push({ ...attachment });

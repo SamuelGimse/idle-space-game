@@ -5,8 +5,8 @@ import {
   type BlueprintPlacement,
   validPlacement,
 } from './blueprintPlacement.ts';
-import {
-  type CorridorKind,
+import type {
+  CorridorKind,
 } from './corridorGeometry.ts';
 import {
   commitCorridor,
@@ -31,8 +31,12 @@ import {
   tilePosition,
 } from './shipGeometry.ts';
 
-export type { BlueprintPlacement } from './blueprintPlacement.ts';
-export { validPlacement } from './blueprintPlacement.ts';
+export type {
+  BlueprintPlacement,
+} from './blueprintPlacement.ts';
+export {
+  validPlacement,
+} from './blueprintPlacement.ts';
 
 export const corridorKinds = {
   'corridor-straight': 'straight',
@@ -122,14 +126,16 @@ function corridorPlan(
   if (!port) return null;
   // The Vue world contains reactive objects. Copy only serializable ship geometry;
   // the topology planner must not clone actors or reactive door proxies.
-  const base = JSON.parse(JSON.stringify({
-    rooms: world.rooms,
-    fixtures: world.fixtures,
-    floorTiles: world.floorTiles,
-    walls: world.walls,
-    doors: world.doors,
-    layoutId: world.layoutId,
-  })) as Ship;
+  const base = JSON.parse(
+    JSON.stringify({
+      rooms: world.rooms,
+      fixtures: world.fixtures,
+      floorTiles: world.floorTiles,
+      walls: world.walls,
+      doors: world.doors,
+      layoutId: world.layoutId,
+    }),
+  ) as Ship;
   if (world.lockedRooms) Object.assign(base, { lockedRooms: new Set(world.lockedRooms) });
   const topology = emptyCorridorTopology();
   const proposal = previewCorridor(base, topology, {
@@ -145,7 +151,8 @@ function corridorPlan(
   const module = committed?.topology.modules[0];
   if (!module) return null;
   // Unused mouths become physical bulkheads within the original footprint.
-  const caps = module.connectors.filter((connector) => connector.sealed)
+  const caps = module.connectors
+    .filter((connector) => connector.sealed)
     .flatMap((connector) => connector.tiles);
   const capKeys = new Set(caps.map(tileKey));
   const room: Room = {
@@ -166,8 +173,12 @@ function corridorPlan(
       ...(world.lockedRooms ? { lockedRooms: new Set(world.lockedRooms) } : {}),
     };
     const door = ship.doors.find((entry) => entry.id === module.door.id);
-    if (!door || !room.corridor?.floor.every((point) =>
-      shortestRoute(ship, module.approach, new Set([tileKey(point)])))) return null;
+    if (
+      !door ||
+      !room.corridor?.floor.every((point) =>
+        shortestRoute(ship, module.approach, new Set([tileKey(point)])))
+    )
+      return null;
     return { ship, room, door, approach: module.approach };
   } catch {
     return null;

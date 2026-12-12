@@ -52,8 +52,12 @@ export class BlueprintEditor {
   point(tile: FloorTile): void {
     if (!this.placement) return;
     if (this.corridor) {
-      const port = this.session.corridorHatches.toSorted((a, b) =>
-        Math.hypot(a.x - tile.x, a.y - tile.y) - Math.hypot(b.x - tile.x, b.y - tile.y)).at(0);
+      const port = this.session.corridorHatches
+        .toSorted(
+          (a, b) =>
+            Math.hypot(a.x - tile.x, a.y - tile.y) - Math.hypot(b.x - tile.x, b.y - tile.y),
+        )
+        .at(0);
       if (port) this.placement = { ...this.placement, ...port };
       return;
     }
@@ -68,10 +72,14 @@ export class BlueprintEditor {
     const placement = this.placement;
     if (!placement) return;
     if (this.corridor) {
-      const port = this.session.corridorHatches.filter((point) =>
-        (point.x - placement.x) * dx + (point.y - placement.y) * dy > 0)
-        .toSorted((a, b) => Math.hypot(a.x - placement.x, a.y - placement.y) -
-          Math.hypot(b.x - placement.x, b.y - placement.y)).at(0);
+      const port = this.session.corridorHatches
+        .filter((point) => (point.x - placement.x) * dx + (point.y - placement.y) * dy > 0)
+        .toSorted(
+          (a, b) =>
+            Math.hypot(a.x - placement.x, a.y - placement.y) -
+            Math.hypot(b.x - placement.x, b.y - placement.y),
+        )
+        .at(0);
       if (port) this.placement = { ...placement, ...port };
       return;
     }
