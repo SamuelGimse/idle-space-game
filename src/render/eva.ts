@@ -77,18 +77,14 @@ export function evaCrewFrame(pose: ActorPose, cargo: EvaCargo, working: boolean)
     if (working) return pose.direction === 'east' ? 14 : 15;
     if (cargo === 'ore') return pose.direction === 'east' ? 12 : 13;
   }
-  return pose.moving
-    ? walkCells[pose.direction] + pose.frame % 2
-    : idleCells[pose.direction];
+  return pose.moving ? walkCells[pose.direction] + (pose.frame % 2) : idleCells[pose.direction];
 }
 
 export function evaFacing(first: FloorTile, second: FloorTile, fallback: Facing): Facing {
   const dx = second.x - first.x;
   const dy = second.y - first.y;
   if (!dx && !dy) return fallback;
-  return Math.abs(dx) >= Math.abs(dy)
-    ? (dx > 0 ? 'east' : 'west')
-    : (dy > 0 ? 'south' : 'north');
+  return Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'east' : 'west') : dy > 0 ? 'south' : 'north';
 }
 
 function cell(
@@ -136,11 +132,12 @@ export function paintEvaFloor(c: Surface, room: Room, art: EquipmentArt): void {
   const middle = Math.floor(room.width / 2);
   for (let row = 0; row < room.height; row++) {
     for (let column = 0; column < room.width; column++) {
-      const index = column === middle && row === room.height - 1
-        ? airlockCells.threshold
-        : column === middle && row === Math.floor(room.height / 2)
-          ? airlockCells.chamber
-          : airlockCells.floor;
+      const index =
+        column === middle && row === room.height - 1
+          ? airlockCells.threshold
+          : column === middle && row === Math.floor(room.height / 2)
+            ? airlockCells.chamber
+            : airlockCells.floor;
       airlock(c, art, index, column * tile, row * tile);
     }
   }
@@ -174,7 +171,13 @@ export function paintEvaAirlock(
   for (const offset of [-1, 1]) {
     const next = { x: wall.x + offset, y: wall.y };
     if (ship.walls.some((point) => tileKey(point) === tileKey(next))) {
-      airlock(c, art, offset === 1 ? airlockCells.guide : airlockCells.wall, at.x + offset * tile, at.y);
+      airlock(
+        c,
+        art,
+        offset === 1 ? airlockCells.guide : airlockCells.wall,
+        at.x + offset * tile,
+        at.y,
+      );
     }
   }
   if (open) {
@@ -228,9 +231,10 @@ export function drawEvaCrew(
     drawEvaCargo(c, art, x, y, pose.direction, cargo);
   if (working) {
     const east = pose.direction !== 'west';
-    const spark = !reducedEffects && Math.floor(time * 5) % 2 === 1
-      ? evaPropCells.sparkLarge
-      : evaPropCells.spark;
+    const spark =
+      !reducedEffects && Math.floor(time * 5) % 2 === 1
+        ? evaPropCells.sparkLarge
+        : evaPropCells.spark;
     const horizontal = pose.direction === 'east' || pose.direction === 'west';
     if (!horizontal) prop(c, art, evaPropCells.tool, x + 3, y - 21, 10);
     prop(c, art, spark, x + (east ? 10 : -22), y - 21, 12);
@@ -247,8 +251,15 @@ export function drawEvaCargo(
 ): void {
   if (!cargo) return;
   const offset = facing === 'west' ? -21 : 5;
-  prop(c, art, cargo === 'coffin' ? evaPropCells.coffin : evaPropCells.crate,
-    x + offset, y - 22, 16, cargo === 'coffin' ? 24 : 16);
+  prop(
+    c,
+    art,
+    cargo === 'coffin' ? evaPropCells.coffin : evaPropCells.crate,
+    x + offset,
+    y - 22,
+    16,
+    cargo === 'coffin' ? 24 : 16,
+  );
 }
 
 export function paintEvaTether(
@@ -283,12 +294,7 @@ export function paintEvaTether(
 }
 
 /** Preserve the original array footprint and mounting; change only its damaged cells. */
-export function paintEvaSolarDamage(
-  c: Surface,
-  art: EquipmentArt,
-  x: number,
-  y: number,
-): void {
+export function paintEvaSolarDamage(c: Surface, art: EquipmentArt, x: number, y: number): void {
   block(c, x + 65, y + 27, 30, 30, '#0d1421');
   prop(c, art, evaPropCells.solarDamaged, x + 65, y + 27, 30);
   prop(c, art, evaPropCells.debris, x + 82, y + 44, 12);

@@ -29,7 +29,11 @@ import {
 
 describe('EVA native art contract', () => {
   test('registers all three real indexed PNG atlases with exact native dimensions', () => {
-    for (const [id, size] of [['evaCrew', 128], ['evaAirlock', 64], ['evaProps', 64]] as const) {
+    for (const [id, size] of [
+      ['evaCrew', 128],
+      ['evaAirlock', 64],
+      ['evaProps', 64],
+    ] as const) {
       const entry = manifest.files.find((item) => item.id === id);
       expect(entry).toBeDefined();
       if (!entry) throw new Error('Missing atlas');
@@ -57,7 +61,9 @@ describe('EVA native art contract', () => {
       frames.add(evaCrewFrame({ direction, moving: true, frame: 0 }, 'ore', false));
       frames.add(evaCrewFrame({ direction, moving: false, frame: 0 }, null, true));
     }
-    expect([...frames].sort((a, b) => a - b)).toEqual(Array.from({ length: 16 }, (_, index) => index));
+    expect([...frames].sort((a, b) => a - b)).toEqual(
+      Array.from({ length: 16 }, (_, index) => index),
+    );
     expect(evaCrewFrame({ direction: 'north', moving: true, frame: 1 }, 'coffin', false)).toBe(9);
     expect(evaFacing({ x: 0, y: 0 }, { x: -3, y: 1 }, 'south')).toBe('west');
     expect(evaFacing({ x: 0, y: 0 }, { x: 0, y: -4 }, 'south')).toBe('north');
@@ -69,6 +75,9 @@ describe('EVA native art contract', () => {
     const wall = evaOuterWall(ship);
     expect(wall).toEqual({ x: 28, y: 22 });
     expect(ship.walls).toContainEqual(wall);
-    expect(ship.doors.some((door) => door.tiles.some((point) => point.x === wall?.x && point.y === wall.y))).toBe(false);
+    expect(
+      ship.doors.some((door) =>
+        door.tiles.some((point) => point.x === wall?.x && point.y === wall.y)),
+    ).toBe(false);
   });
 });

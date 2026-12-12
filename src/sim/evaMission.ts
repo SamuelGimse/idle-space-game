@@ -523,10 +523,12 @@ export class EvaMission {
     const outside =
       mission.phase === 'outside' || mission.phase === 'reentry' || mission.crossing > 0;
     const work = mission.plan.work;
-    const workPoint = work.kind === 'repair'
-      ? { ...this.repairPoint(), y: this.repairPoint().y - clearance - 2 }
-      : this.systems.target(work.targetId)?.position ?? null;
-    const working = mission.excursion?.phase === 'work' &&
+    const workPoint =
+      work.kind === 'repair'
+        ? { ...this.repairPoint(), y: this.repairPoint().y - clearance - 2 }
+        : (this.systems.target(work.targetId)?.position ?? null);
+    const working =
+      mission.excursion?.phase === 'work' &&
       this.available(work) &&
       (work.kind === 'repair' || this.systems.generation > 0) &&
       evaTravelClear(

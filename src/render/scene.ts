@@ -508,11 +508,27 @@ function depth(
         bounds: { x: feet.x - 24, y: feet.y - 48, width: 48, height: 56 },
         paint: () => {
           if (state.eva?.suited) {
-            drawEvaCrew(c, art.equipment, feet.x, feet.y, callumPose, state.eva.cargo, false,
-              time, !!state.reducedEffects);
+            drawEvaCrew(
+              c,
+              art.equipment,
+              feet.x,
+              feet.y,
+              callumPose,
+              state.eva.cargo,
+              false,
+              time,
+              !!state.reducedEffects,
+            );
           } else {
             paintCallum(c, art, travel, callumPose, time, state.carriedMaterial ?? null);
-            drawEvaCargo(c, art.equipment, feet.x, feet.y, callumPose.direction, state.eva?.cargo ?? null);
+            drawEvaCargo(
+              c,
+              art.equipment,
+              feet.x,
+              feet.y,
+              callumPose.direction,
+              state.eva?.cargo ?? null,
+            );
           }
           if (state.carriedFood) {
             const x = Math.round(feet.x);
@@ -683,7 +699,13 @@ export function startScene(
       } else doorFrame(c, door, ratio, world.rooms, art.equipment);
     }
     if (evaMode)
-      paintEvaAirlock(c, art.equipment, world, state.eva, (state.solarEnabled ?? true) && !state.evaSolarDamaged);
+      paintEvaAirlock(
+        c,
+        art.equipment,
+        world,
+        state.eva,
+        (state.solarEnabled ?? true) && !state.evaSolarDamaged,
+      );
     powered(c, world, state.power);
     const childFeet = state.ellieFeet ?? { x: 14, y: 14 };
     const callumPose = callumMotion.update(travel.feet, time, travel.direction);
@@ -782,7 +804,12 @@ export function startScene(
         (state.solarEnabled ?? true) && !state.evaSolarDamaged,
       );
       if (evaMode && state.evaSolarDamaged)
-        paintEvaSolarDamage(composite, art.equipment, modularSolarPosition.x, modularSolarPosition.y);
+        paintEvaSolarDamage(
+          composite,
+          art.equipment,
+          modularSolarPosition.x,
+          modularSolarPosition.y,
+        );
     }
     composite.drawImage(raw, left, top, viewWidth, viewHeight, left, top, viewWidth, viewHeight);
     composite.restore();
@@ -885,14 +912,27 @@ export function startScene(
       const zoom = camera.zoom;
       paintEvaTether(screen, art.equipment, eva.tether, toScreen, zoom);
       const point = toScreen(eva.position);
-      const direction = eva.working && eva.workPoint
-        ? evaFacing(eva.position, eva.workPoint, 'south')
-        : undefined;
-      const pose = evaMotion.update({ x: eva.position.x / tile, y: eva.position.y / tile }, time, direction);
+      const direction =
+        eva.working && eva.workPoint ? evaFacing(eva.position, eva.workPoint, 'south') : undefined;
+      const pose = evaMotion.update(
+        { x: eva.position.x / tile, y: eva.position.y / tile },
+        time,
+        direction,
+      );
       screen.save();
       screen.translate(Math.round(point.x), Math.round(point.y));
       screen.scale(zoom, zoom);
-      drawEvaCrew(screen, art.equipment, 0, 6, pose, eva.cargo, eva.working, time, !!state.reducedEffects);
+      drawEvaCrew(
+        screen,
+        art.equipment,
+        0,
+        6,
+        pose,
+        eva.cargo,
+        eva.working,
+        time,
+        !!state.reducedEffects,
+      );
       screen.restore();
     } else if (evaMode) evaMotion = new CrewMotion(2);
     const mining = state.mining?.visuals;
