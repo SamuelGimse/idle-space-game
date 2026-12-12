@@ -104,6 +104,12 @@ jobs:
         run: python qa/phase4/browser-progression.py
       - name: Native touch pinch and selection
         run: python qa/phase4/browser-touch.py
+      - name: Mobile HUD and popover regression
+        run: python qa/phase4/browser-mobile-hud.py
+      - name: Live Vue radar navigation
+        run: python qa/phase4/browser-radar-live.py --vue
+      - name: Isolated radar component regression
+        run: python qa/phase4/browser-radar-map.py
       - uses: actions/checkout@v4
         if: always()
         with:
@@ -124,6 +130,8 @@ jobs:
         run: python qa/phase4/browser-meals.py
       - name: Native Vue audio playback and exterior silence
         run: python qa/phase4/browser-audio.py
+      - name: Actual ship renderer visual review
+        run: python qa/phase4/browser-visual-review.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -155,10 +163,14 @@ jobs:
         run: python tests/browser-42c.py
       - name: Opt-in standalone meals and isolated persistence
         run: python qa/phase4/browser-meals.py --offline
+      - name: Generated offline radar navigation
+        run: python qa/phase4/browser-radar-live.py --offline
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: offline-browser-evidence
-          path: test-output-42c/
+          path: |
+            test-output-42c/
+            qa-output/
           if-no-files-found: ignore
           retention-days: 7
