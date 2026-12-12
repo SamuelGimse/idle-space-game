@@ -1,5 +1,8 @@
 # Mining Cannon — isolated model handoff (#23)
 
+Historical first-model handoff. The integrated opt-in candidate is described in
+[MINING-CANNON-PLAYTEST.md](MINING-CANNON-PLAYTEST.md).
+
 User decisions, 12 December 2026: automatic firing; deliberately slow initial
 cadence, low precision and short range; upgrades require progressively more
 material and actual work time. Publish only when the feature is complete.
