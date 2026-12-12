@@ -1980,7 +1980,7 @@ async function start(): Promise<void> {
   }
 
   function read(): SceneOptions {
-    const { buildingProgress, restorationWeld } = session;
+    const { buildingProgress, restorationWeld, damagedPip } = session;
     const { accessRoom } = session.restoration;
     const probe = session.probeReadout;
     const probePosition = session.probePosition;
@@ -2007,7 +2007,11 @@ async function start(): Promise<void> {
       plantsReady: director.plantsReady,
       carriedMaterial: session.callumCargo,
       ...(session.food.active ? { carriedFood: session.food.carryingHarvest } : {}),
-      ...(session.botAvailable ? { botFeet: session.bot.travel.feet } : {}),
+      ...(session.botAvailable
+        ? { botFeet: session.bot.travel.feet, botCharging: session.bot.charging }
+        : damagedPip
+          ? { botFeet: damagedPip.position, botDamaged: true, botCarried: damagedPip.carried }
+          : {}),
       botDirection: session.bot.travel.direction,
       botCargo: session.botCargo,
       botActivity: session.bot.pose,
@@ -2025,7 +2029,9 @@ async function start(): Promise<void> {
       flightOrbit: session.systems.orbitPath,
       flightThrust: session.systems.thrust,
       universe: session.systems.universe,
-      ...(session.miningVisuals ? { mining: session.miningVisuals } : {}),
+      ...(session.miningVisuals
+        ? { mining: session.miningVisuals, collectorBlocked: session.collectorBlocked }
+        : {}),
       evaMode: session.evaEnabled,
       evaSolarDamaged: session.evaReadout?.solarDamaged ?? false,
       ...(session.evaVisuals ? { eva: session.evaVisuals } : {}),

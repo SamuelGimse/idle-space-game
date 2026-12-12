@@ -25,7 +25,7 @@ const props = defineProps<{
   state: string;
   powered?: boolean;
   value?: number;
-  maximum?: number;
+  maximum?: number | undefined;
   meter?: string;
 }>();
 const lit = computed(() => Math.ceil(10 * Math.min(1, (props.value ?? 0) / (props.maximum || 1))));

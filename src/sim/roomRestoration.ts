@@ -7,6 +7,7 @@ import {
 import {
   isRestorationId,
   type RestorationId,
+  restorationOrderRecipe,
   restorationRecipe,
   restorationRecipes,
   starterEquipmentStation,
@@ -51,6 +52,7 @@ type RestorationOrder = {
   collected: boolean;
   paused?: boolean;
   priority?: OrderPriority;
+  pipRepair?: 'cargo' | 'carried' | 'workshop';
 };
 
 export function restorationCarrying(order: RestorationOrder): boolean {
@@ -95,21 +97,38 @@ export class RoomRestoration {
     );
   }
 
+  get pipRepair() {
+    if (!this.starterDeck || this.robotInstalled) return null;
+    return this.orders.find((order) => order.roomId === 'pip')?.pipRepair ?? 'cargo';
+  }
+
+  get pipRepairPosition() {
+    if (this.pipRepair === 'workshop') {
+      const bench = this.equipmentStation('pip', true)?.tiles[0];
+      return bench ? { x: bench.x, y: bench.y + 1 } : undefined;
+    }
+    return stationFor('robotDock', this.ship)?.tiles[0];
+  }
+
   get rows() {
     return prioritizedOrders(this.orders).map((order) => ({
       id: order.roomId,
       priority: priorityOf(order),
       label:
-        (order.roomId === 'pip' ? 'Commission ' : 'Restore ') +
+        (order.roomId === 'pip' ? (order.pipRepair ? 'Repair ' : 'Commission ') : 'Restore ') +
         restorationRecipes[order.roomId].name,
-      progress: order.progress / restorationRecipes[order.roomId].seconds,
+      progress: order.progress / restorationOrderRecipe(order, this.starterDeck).seconds,
       status: order.paused
         ? 'Paused by player'
         : !order.collected
           ? 'Awaiting collection'
-          : this.carriedOrder === order
-            ? 'Carrying materials'
-            : 'Restoring',
+          : order.pipRepair === 'carried'
+            ? 'Carrying Pip to Workshop'
+            : this.carriedOrder === order
+              ? 'Carrying materials'
+              : order.pipRepair === 'workshop'
+                ? 'Welding Pip'
+                : 'Restoring',
       canCancel: !order.collected || restorationRecipes[order.roomId].quantity === 0,
     }));
   }
@@ -126,8 +145,8 @@ export class RoomRestoration {
     return this.ship.starterDeck === true;
   }
 
-  private equipmentStation(id: RestorationId) {
-    if (id === 'pip') return stationFor('robotDock', this.ship);
+  private equipmentStation(id: RestorationId, workshopRepair = false) {
+    if (id === 'pip') return stationFor(workshopRepair ? 'makerBench' : 'robotDock', this.ship);
     if (!this.starterDeck) return undefined;
     const stationId = starterEquipmentStation(id);
     return stationId ? stationFor(stationId, this.ship) : undefined;
@@ -136,8 +155,10 @@ export class RoomRestoration {
   readout(roomId: string) {
     const locked =
       roomId === 'pip' ? !this.robotInstalled : (this.ship.lockedRooms?.has(roomId) ?? false);
-    const recipe = restorationRecipe(roomId, this.starterDeck);
     const order = this.orders.find((entry) => entry.roomId === roomId);
+    const recipe = order
+      ? restorationOrderRecipe(order, this.starterDeck)
+      : restorationRecipe(roomId, this.starterDeck);
     const material = recipe?.material ?? 'scrap';
     const available = this.inventory.view(material).available;
     const prerequisites = (recipe?.prerequisites ?? [])
@@ -176,14 +197,21 @@ export class RoomRestoration {
 
   request(roomId: string): boolean {
     if (!isRestorationId(roomId) || !this.readout(roomId).canOrder) return false;
-    const recipe = restorationRecipes[roomId];
+    const pipRepair = this.starterDeck && roomId === 'pip' ? 'cargo' : undefined;
+    const entry: RestorationOrder = {
+      roomId,
+      progress: 0,
+      collected: false,
+      ...(pipRepair ? { pipRepair } : {}),
+    };
+    const recipe = restorationOrderRecipe(entry, this.starterDeck);
     if (
       recipe.quantity &&
       !this.inventory.reserve(orderKey(roomId), recipe.material, recipe.quantity)
     ) {
       return false;
     }
-    this.orders.push({ roomId, progress: 0, collected: recipe.quantity === 0 });
+    this.orders.push({ ...entry, collected: recipe.quantity === 0 });
     return true;
   }
 
@@ -302,6 +330,20 @@ export class RoomRestoration {
   }
 
   welding(travel: Journey): { progress: number } | null {
+    if (travel.active?.id === 'restore:pip:work' && travel.state === 'arrived' && !travel.yielded) {
+      const order = this.orders.find(
+        (entry) => entry.roomId === 'pip' && entry.pipRepair === 'workshop',
+      );
+      const workshop = this.equipmentStation('pip', true);
+      if (
+        order &&
+        !order.paused &&
+        workshop?.tiles.some((point) => tileKey(point) === tileKey(travel.position))
+      )
+        return {
+          progress: order.progress / restorationOrderRecipe(order, this.starterDeck).seconds,
+        };
+    }
     const roomId = this.enteredRoom;
     if (
       !roomId ||
@@ -343,10 +385,11 @@ export class RoomRestoration {
         }
         continue;
       }
-      const equipment = this.equipmentStation(order.roomId);
+      const pickupPip = order.pipRepair === 'cargo';
+      const equipment = this.equipmentStation(order.roomId, !!order.pipRepair && !pickupPip);
       if (equipment || order.roomId === 'pip') {
         if (equipment && travel.canReach(equipment)) {
-          return { ...equipment, id: orderKey(order.roomId) + ':work' };
+          return { ...equipment, id: orderKey(order.roomId) + (pickupPip ? ':pickup' : ':work') };
         }
         continue;
       }
@@ -379,7 +422,7 @@ export class RoomRestoration {
     }
     const order = this.orders.find((entry) => target.id.startsWith(orderKey(entry.roomId) + ':'));
     if (!order) return false;
-    const recipe = restorationRecipes[order.roomId];
+    const recipe = restorationOrderRecipe(order, this.starterDeck);
     if (!order.collected) {
       if (!this.inventory.withdraw(orderKey(order.roomId), recipe.material, recipe.quantity)) {
         return false;
@@ -404,6 +447,12 @@ export class RoomRestoration {
       this.enteredRoom = null;
       return false;
     }
+    if (order.pipRepair === 'cargo') {
+      order.pipRepair = 'carried';
+      travel.cancel();
+      return true;
+    }
+    if (order.pipRepair === 'carried') order.pipRepair = 'workshop';
     order.progress = Math.min(recipe.seconds, order.progress + seconds);
     if (order.progress < recipe.seconds - 1e-8) return false;
     if (order.roomId === 'pip') {
@@ -475,8 +524,15 @@ export class RoomRestoration {
     }
     const seen = new Set<string>();
     for (const order of saved.orders) {
+      if (!isRestorationId(order.roomId)) throw new Error('Invalid restoration order');
+      const recipe = restorationOrderRecipe(order, this.starterDeck);
       if (
-        !isRestorationId(order.roomId) ||
+        (order.pipRepair !== undefined &&
+          (!this.starterDeck ||
+            order.roomId !== 'pip' ||
+            !['cargo', 'carried', 'workshop'].includes(order.pipRepair) ||
+            (order.pipRepair !== 'cargo' && !order.collected) ||
+            (order.pipRepair !== 'workshop' && order.progress !== 0))) ||
         seen.has(order.roomId) ||
         (this.starterDeck && order.roomId === 'collection') ||
         !this.pending(order.roomId) ||
@@ -489,17 +545,12 @@ export class RoomRestoration {
           restorationRecipes[order.roomId].quantity > 0) ||
         !Number.isFinite(order.progress) ||
         order.progress < 0 ||
-        order.progress >= restorationRecipes[order.roomId].seconds ||
-        (!order.collected &&
-          (order.progress !== 0 || restorationRecipes[order.roomId].quantity === 0))
+        order.progress >= recipe.seconds ||
+        (!order.collected && (order.progress !== 0 || recipe.quantity === 0))
       ) {
         throw new Error('Invalid restoration order');
       }
-      const recipe = restorationRecipes[order.roomId];
-      if (
-        restorationRecipe(order.roomId, this.starterDeck)?.prerequisites.some((id) =>
-          this.ship.lockedRooms?.has(id))
-      ) {
+      if (recipe.prerequisites.some((id) => this.ship.lockedRooms?.has(id))) {
         throw new Error('Invalid restoration prerequisites');
       }
       seen.add(order.roomId);

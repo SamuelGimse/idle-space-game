@@ -579,7 +579,7 @@ export function useDeckView(sprites: SpriteSet) {
   const options = computed<SceneOptions>(() => {
     void queueRevision.value;
     void minute.value;
-    const { buildingProgress, restorationWeld } = session;
+    const { buildingProgress, restorationWeld, damagedPip } = session;
     const { accessRoom } = session.restoration;
     const probe = session.probeReadout;
     const probePosition = session.probePosition;
@@ -611,7 +611,11 @@ export function useDeckView(sprites: SpriteSet) {
       selectedBow: panel.value === 'cannon' ? selectedBow.value : null,
       carriedMaterial: session.callumCargo,
       ...(session.food.active ? { carriedFood: session.food.carryingHarvest } : {}),
-      ...(session.botAvailable ? { botFeet: botFeet.value } : {}),
+      ...(session.botAvailable
+        ? { botFeet: botFeet.value, botCharging: session.bot.charging }
+        : damagedPip
+          ? { botFeet: damagedPip.position, botDamaged: true, botCarried: damagedPip.carried }
+          : {}),
       botDirection: session.bot.travel.direction,
       botCargo: session.botCargo,
       botActivity: session.bot.pose,
@@ -631,7 +635,9 @@ export function useDeckView(sprites: SpriteSet) {
       flightOrbit: session.systems.orbitPath,
       flightThrust: session.systems.thrust,
       universe: session.systems.universe,
-      ...(session.miningVisuals ? { mining: session.miningVisuals } : {}),
+      ...(session.miningVisuals
+        ? { mining: session.miningVisuals, collectorBlocked: session.collectorBlocked }
+        : {}),
       evaMode: session.evaEnabled,
       evaSolarDamaged: session.evaReadout?.solarDamaged ?? false,
       ...(session.evaVisuals ? { eva: session.evaVisuals } : {}),

@@ -312,6 +312,63 @@ test('a moving comet releases one frozen seed that survives reload and reaches s
   equal(session.searchComet(cometId), null);
 }, 30_000);
 
+test('the compact magnet keeps collecting into an unlimited buffer when Cargo is full', () => {
+  const world = createStarterHome(false);
+  const session = new CrewSession(world, undefined, 0, false, true, true);
+  session.exploration.begin();
+  const mining = session.mining;
+  const asteroid = session.systems.target('asteroid');
+  const mounts = miningMounts(world);
+  const port = mounts?.bow[0];
+  ok(mining && asteroid && mounts && port);
+  ok(mining.repairCannon(port.id));
+  mining.collectorEnabled = false;
+  session.systems.restore({
+    ...session.systems.snapshot(),
+    position: {
+      x: asteroid.position.x - port.muzzle.x - asteroid.radius - 82,
+      y: asteroid.position.y - port.muzzle.y,
+    },
+  });
+  until(session, () => mining.cannon.fragments.length === asteroid.stock, 240);
+  const saved = session.snapshot();
+  ok(saved.mining);
+  const intake = {
+    x: saved.systems.position.x + mounts.collector.x,
+    y: saved.systems.position.y + mounts.collector.y,
+  };
+  session.restore({
+    ...saved,
+    production: { ...saved.production, stock: { ...saved.production.stock, ironBar: 8 } },
+    mining: {
+      ...saved.mining,
+      collectorEnabled: true,
+      cannon: {
+        ...saved.mining.cannon,
+        fragments: saved.mining.cannon.fragments.map((fragment) => ({
+          ...fragment,
+          position: intake,
+        })),
+      },
+    },
+  });
+  session.tick(simulationStep);
+  equal(mining.readout.bufferCapacity, null);
+  equal(mining.readout.buffered, asteroid.stock);
+  ok(mining.readout.buffered > mining.collector.capacity);
+  equal(session.collectorBlocked, true);
+  const full = session.snapshot();
+  session.restore(full);
+  deepStrictEqual(session.snapshot().mining, full.mining);
+  equal(session.collectorBlocked, true);
+  session.restore({
+    ...full,
+    production: { ...full.production, stock: { ...full.production.stock, ironBar: 7 } },
+  });
+  equal(session.collectorBlocked, false);
+  equal(mining.readout.buffered, asteroid.stock);
+});
+
 test('compact magnet activates around loose ore while flying and respects Off', () => {
   const world = createStarterHome(false);
   const session = new CrewSession(world, undefined, 0, false, true, true);

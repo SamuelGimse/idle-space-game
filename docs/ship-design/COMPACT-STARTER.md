@@ -6,10 +6,10 @@ EVA systems together. It has its own save namespace and geometry revision.
 
 ## Rooms and access
 
-| Side | Aft | Middle | Forward |
-| --- | --- | --- | --- |
-| North | Cargo and Collection | Greenhouse Galley | Living Quarters |
-| South | EVA and Probe | Smelter | Workshop and Research |
+| Side  | Aft                  | Middle            | Forward               |
+| ----- | -------------------- | ----------------- | --------------------- |
+| North | Cargo and Collection | Greenhouse Galley | Living Quarters       |
+| South | EVA and Probe        | Smelter           | Workshop and Research |
 
 All six rooms have a five-by-five interior. The short two-tile spine links the full-width engine bay and cockpit. Four blank
 bulkheads accept corridor blueprints in the Construction PC. Build a corridor
@@ -23,8 +23,7 @@ cockpit corners. The storage room includes two starter robot chargers.
 
 ## Equipment progression
 
-The smelter, greenhouse, workshop, mining probe, cannons and magnet reach level
-100. Standard levels improve speed or reach. Every 10 levels adds capacity or
+The smelter, greenhouse, workshop, mining probe, cannons and magnet reach level 100. Standard levels improve speed or reach. Every 10 levels adds capacity or
 another shot per cannon salvo. The first smelter evolution unlocks copper and
 two-bar batches. Level 20 unlocks titanium. Look for separate mineral asteroids
 on the radar. The advanced modules still require physical transport and assembly.
@@ -46,8 +45,14 @@ and speed and can either go around an obstacle or stop with clearance.
    Build PC with the existing bar-based restoration.
 5. Install the sheet press and rod machine after restoring the basic Workshop.
    The manual workbench and fabricator continue to support initial crafting.
-6. Commission Pip at the Cargo charger. Build a dedicated Robot Bay, Advanced
-   Workshop or Probe Bay at an expansion hatch as materials allow.
+6. Pip starts damaged in Cargo. Restore the Workshop and order the repair
+   for three iron bars. Callum carries Pip to the Workshop and welds for
+   one minute of active work. Pip blinks blue while charging.
+7. Build a dedicated Robot Bay, Advanced Workshop or Probe Bay at an expansion
+   hatch as materials allow.
+
+The magnet's buffer has no capacity limit. It blinks red when there is cargo
+waiting in the buffer and the hold has no space to unload it.
 
 The compact layout starts with a solar panel and a small chargeable battery.
 

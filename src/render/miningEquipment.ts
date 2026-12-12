@@ -90,7 +90,7 @@ export function paintMagneticReceiver(
     readonly active: boolean;
     readonly northFacing: boolean;
     readonly enabled: boolean;
-    readonly ready: boolean;
+    readonly signal: 'red' | 'green' | null;
     readonly scale?: number;
     readonly early?: boolean;
   },
@@ -104,7 +104,7 @@ export function paintMagneticReceiver(
       c.translate(16, 19);
       paintHorseshoeMagnet(c, state.active);
       paintLamp(c, -11, -5, state.enabled ? 'green' : 'red');
-      if (state.ready) paintLamp(c, 6, -5, 'green');
+      if (state.signal) paintLamp(c, 6, -5, state.signal);
       c.restore();
       return;
     }
@@ -115,13 +115,14 @@ export function paintMagneticReceiver(
     block(c, 22, 1, 5, 9, '#a58b69');
     block(c, 10, 5, 12, 4, state.active ? '#89dcb4' : '#293742');
     block(c, 10, 10, 12, 2, '#304247');
-    if (state.ready) paintLamp(c, 3, 10, 'green');
+    if (state.signal) paintLamp(c, 3, 10, state.signal);
     else block(c, 3, 10, 6, 4, '#244b3d');
     paintLamp(c, 23, 10, state.enabled ? 'green' : 'red');
     c.restore();
     return;
   }
   c.drawImage(texture(art, 'magnetFloor'), 0, 0, 24, 32, 0, 0, 24, 32);
+  if (state.signal === 'red') paintLamp(c, 3, 4, state.signal);
   if (state.active) {
     block(c, 9, 5, 5, 1, '#c3f6d0');
     block(c, 8, 12, 1, 15, '#7ac9b0');
@@ -253,7 +254,7 @@ export function paintMiningExterior(
   active: boolean,
   magnet?: {
     readonly enabled: boolean;
-    readonly ready: boolean;
+    readonly signal: 'red' | 'green' | null;
     readonly scale: number;
     readonly early: boolean;
   },
@@ -275,7 +276,7 @@ export function paintMiningExterior(
   if (magnet) {
     const y = magnet.early ? -9 : -13;
     paintLamp(c, -9, y, magnet.enabled ? 'green' : 'red');
-    if (magnet.ready) paintLamp(c, 3, y, 'green');
+    if (magnet.signal) paintLamp(c, 3, y, magnet.signal);
   }
   c.restore();
 }

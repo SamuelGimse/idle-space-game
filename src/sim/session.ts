@@ -800,6 +800,12 @@ export class CrewSession {
   get botAvailable(): boolean {
     return this.restoration.robotInstalled;
   }
+
+  get damagedPip() {
+    const stage = this.restoration.pipRepair;
+    const position = stage === 'carried' ? this.travel.feet : this.restoration.pipRepairPosition;
+    return stage && position ? { position, carried: stage === 'carried' } : null;
+  }
   get workPcAvailable(): boolean {
     return terminalAvailable(this.world, 'desk');
   }
@@ -999,6 +1005,14 @@ export class CrewSession {
     return this.miningStorageSlots > 0;
   }
 
+  get collectorBlocked(): boolean {
+    const mining = this.mining;
+    if (!mining?.bufferedCount) return false;
+    return mining.bufferCapacity === null
+      ? !this.miningStorageSpace
+      : mining.bufferedCount >= mining.bufferCapacity;
+  }
+
   get miningVisuals() {
     return this.world.starterDeck || this.collectorAvailable ? this.mining : null;
   }
@@ -1023,6 +1037,7 @@ export class CrewSession {
     return {
       ...readout,
       ready,
+      collectorBlocked: this.collectorBlocked,
       cannonOperational: ready && mining.canOperateCannon,
       repairRequirement: this.cannonRepairRequirement,
       repairNeedsPark: this.systems.manualRequested || !this.systems.stopped,
@@ -1082,6 +1097,7 @@ export class CrewSession {
     const readout = this.restoration.readout(id);
     return {
       ...readout,
+      pipRepair: id === 'pip' ? this.restoration.pipRepair : null,
       queueRequirement: readout.canOrder && !this.canOrder ? this.queueFullReason : null,
     };
   }
@@ -2540,9 +2556,11 @@ export class CrewSession {
     }
     if (this.travel.active?.id.startsWith('restore:')) {
       const wasAvailable = this.botAvailable;
+      const workshopPosition =
+        this.restoration.pipRepair === 'workshop' ? this.restoration.pipRepairPosition : undefined;
       if (this.restoration.work(this.travel, dt)) {
         if (!wasAvailable && this.botAvailable) {
-          this.bot.commission();
+          this.bot.commission(workshopPosition);
           if (this.starterDeck) this.robotProcessor.reserve('pip', 'haulBot');
         }
         this.travel.refresh();

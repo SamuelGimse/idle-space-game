@@ -132,6 +132,12 @@ export function starterEquipmentStation(id: RestorationId): Fixture['id'] | unde
   return starterEquipment.find(([restoration]) => restoration === id)?.[1];
 }
 
+const previousStarterPipRecipe: RestorationRecipe = {
+  ...restorationRecipes.pip,
+  prerequisites: ['storage', 'smelter'],
+  service: 'Commission Pip at the first charger in Cargo + Collection.',
+};
+
 const starterRecipes: Partial<Record<RestorationId, RestorationRecipe>> = {
   storage: {
     ...restorationRecipes.storage,
@@ -150,8 +156,10 @@ const starterRecipes: Partial<Record<RestorationId, RestorationRecipe>> = {
   },
   pip: {
     ...restorationRecipes.pip,
-    prerequisites: ['storage', 'smelter'],
-    service: 'Commission Pip at the first charger in Cargo + Collection.',
+    quantity: 3,
+    seconds: 60,
+    prerequisites: ['storage', 'makerLab'],
+    service: 'Bring the damaged Pip from Cargo to the Workshop for welding.',
   },
 };
 
@@ -163,4 +171,15 @@ export function restorationRecipe(id: string, starterDeck = false): RestorationR
   return isRestorationId(id)
     ? ((starterDeck ? starterRecipes[id] : undefined) ?? restorationRecipes[id])
     : undefined;
+}
+
+export function restorationOrderRecipe(
+  order: { roomId: RestorationId; pipRepair?: string },
+  starterDeck: boolean,
+): RestorationRecipe {
+  if (starterDeck && order.roomId === 'pip' && order.pipRepair === undefined)
+    return previousStarterPipRecipe;
+  return (
+    (starterDeck ? starterRecipes[order.roomId] : undefined) ?? restorationRecipes[order.roomId]
+  );
 }

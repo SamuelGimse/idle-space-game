@@ -42,20 +42,74 @@ function commissionPip(session: CrewSession): void {
   session.director.setClock(420);
   expect(session.botAvailable).toBe(false);
   expect(session.requestRestoration('pip')).toBe(false);
-  expect(session.requestSmeltIron('commission-material')).toBe(true);
-  until(session, () => session.ironBars.total === 1);
+  for (let count = 1; count <= 3; count++) {
+    expect(session.requestSmeltIron('repair-material-' + count)).toBe(true);
+    until(session, () => session.ironBars.total === count);
+    expect(session.roomReadout('pip').canOrder).toBe(count === 3);
+  }
   expect(session.requestRestoration('pip')).toBe(true);
   expect(session.requestRestoration('pip')).toBe(false);
   until(session, () => session.botAvailable);
   expect(session.ironBars.total).toBe(0);
 }
 
-it('commissions Pip at the physical dock and keeps its ore under single custody across low-charge reload', () => {
-  let session = compactSession(2);
-  commissionPip(session);
+it('starts with damaged Pip in Cargo and resumes a paid 60-second Workshop repair', () => {
+  const fresh = new CrewSession(createStarterHome());
+  const cargo = stationFor('robotDock', fresh.bot.travel.ship);
+  expect(fresh.damagedPip?.position).toEqual(cargo?.tiles[0]);
+  expect(fresh.roomReadout('pip').prerequisites).toContain('Workshop');
+
+  let session = compactSession();
+  const initial = session.snapshot();
+  session.restore({
+    ...initial,
+    production: { ...initial.production, stock: { ...initial.production.stock, ironBar: 3 } },
+  });
+  session.director.setClock(540);
+  expect(session.roomReadout('pip')).toMatchObject({ seconds: 60, required: 3 });
+  expect(session.requestRestoration('pip')).toBe(true);
+  expect(session.ironBars.reserved).toBe(3);
+  until(session, () => session.damagedPip?.carried === true);
+  expect(session.ironBars.total).toBe(0);
+  const inTransit = session.snapshot();
+  session = compactSession();
+  session.restore(inTransit);
+  expect(session.damagedPip?.carried).toBe(true);
+  until(session, () => (session.restorationWeld?.progress ?? 0) >= 0.25);
+  const midWeld = session.snapshot();
+  expect(session.damagedPip?.position).toEqual({ x: 20, y: 22 });
+  session = compactSession();
+  session.restore(midWeld);
+  expect(session.snapshot()).toEqual(midWeld);
+  until(session, () => (session.restorationWeld?.progress ?? 0) >= 59 / 60);
+  expect(session.botAvailable).toBe(false);
+  until(session, () => session.botAvailable);
+  expect(session.ironBars.total).toBe(0);
+  expect(session.damagedPip).toBeNull();
+});
+
+it('keeps the cost and destination of a legacy Pip job already in a checkpoint', () => {
+  const session = compactSession();
+  const old = session.snapshot();
+  if (!old.restoration) throw new Error('Missing restoration state');
+  session.restore({
+    ...old,
+    production: { ...old.production, stock: { ...old.production.stock, ironBar: 1 } },
+    restoration: { ...old.restoration, orders: [{ roomId: 'pip', progress: 0, collected: false }] },
+  });
+  session.director.setClock(540);
+  expect(session.roomReadout('pip')).toMatchObject({ seconds: 18, required: 1 });
+  expect(session.ironBars.reserved).toBe(1);
+  until(session, () => session.botAvailable);
   expect(session.bot.travel.position).toEqual(
-    stationFor('robotDock', session.bot.travel.ship)?.tiles[0],
+    stationFor('robotDock', session.travel.ship)?.tiles[0],
   );
+});
+
+it('repairs Pip in the Workshop and keeps its ore under single custody across low-charge reload', () => {
+  let session = compactSession(4);
+  commissionPip(session);
+  expect(session.bot.travel.position).toEqual({ x: 20, y: 22 });
   expect(session.bot.status).toContain('Battery 100%');
   expect(session.setTransportPolicy('auto')).toBe(true);
   expect(session.requestSmeltIron('pip-load')).toBe(true);
@@ -80,7 +134,7 @@ it('commissions Pip at the physical dock and keeps its ore under single custody 
 });
 
 it('brings low-charge Pip to the nearest reachable charger, waits for power and resumes an old save', () => {
-  const session = compactSession(1);
+  const session = compactSession(3);
   commissionPip(session);
   const nearestDock = stationFor('robotDockTwo', session.bot.travel.ship);
   const chargerTile = nearestDock?.tiles[0];
@@ -101,11 +155,13 @@ it('brings low-charge Pip to the nearest reachable charger, waits for power and 
   expect(session.bot.travel.position).toEqual(chargerTile);
   expect(session.bot.canTakeLoad).toBe(false);
   expect(session.bot.status).toContain('Waiting for charger power');
+  expect(session.bot.charging).toBe(false);
   expect(session.snapshot().pip.batteryCharge).toBe(15);
 
   session.systems.solarEnabled = true;
   session.tick(1);
   expect(session.bot.status).toContain('Charging');
+  expect(session.bot.charging).toBe(true);
   expect(session.snapshot().pip.batteryCharge).toBeCloseTo(17);
   const charging = session.snapshot();
   const restored = compactSession();
@@ -113,6 +169,7 @@ it('brings low-charge Pip to the nearest reachable charger, waits for power and 
   expect(restored.snapshot()).toEqual(charging);
   expect(restored.bot.canTakeLoad).toBe(false);
   until(restored, () => restored.bot.canTakeLoad);
+  expect(restored.bot.charging).toBe(false);
   expect(restored.bot.status).toContain('Battery 100%');
 
   const previousVersion = structuredClone(charging);
@@ -124,7 +181,7 @@ it('brings low-charge Pip to the nearest reachable charger, waits for power and 
 });
 
 it('waits outside a sealed charger room and walks in once a route opens', () => {
-  const session = compactSession(1);
+  const session = compactSession(3);
   commissionPip(session);
   const ship = session.bot.travel.ship;
   const cargoDoor = ship.doors.find((door) => door.roomIds.includes('storage'));

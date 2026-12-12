@@ -156,6 +156,10 @@ export class PhysicalMining {
     return this.buffer.length;
   }
 
+  get bufferCapacity(): number | null {
+    return this.collectorNorth ? null : this.collector.capacity;
+  }
+
   get collectorNorth(): boolean {
     return this.world.starterDeck === true;
   }
@@ -268,9 +272,9 @@ export class PhysicalMining {
   }
 
   private captureCandidates(intake: FloorTile): string[] {
-    const { capacity, range } = this.collector;
-    const free = capacity - this.buffer.length;
-    if (!this.collectorEnabled || this.magnetUpgrade || free === 0) return [];
+    const { range } = this.collector;
+    const free = (this.bufferCapacity ?? Infinity) - this.buffer.length;
+    if (!this.collectorEnabled || this.magnetUpgrade || free <= 0) return [];
     const eligible = this.cannon.fragments.flatMap(({ id, position }) => {
       if (!this.world.starterDeck && position.y < intake.y) return [];
       const distance = Math.hypot(position.x - intake.x, position.y - intake.y);
@@ -279,8 +283,9 @@ export class PhysicalMining {
     const inRange = new Set(eligible.map(({ id }) => id));
     const selected = this.inbound.filter((id) => inRange.has(id));
     if (selected.length === free) return selected;
+    const selectedIds = new Set(selected);
     const waiting = eligible
-      .filter(({ id }) => !selected.includes(id))
+      .filter(({ id }) => !selectedIds.has(id))
       .sort((a, b) => a.distance - b.distance || compareId(a.id, b.id));
     return [...selected, ...waiting.slice(0, free - selected.length).map(({ id }) => id)];
   }
@@ -361,6 +366,7 @@ export class PhysicalMining {
       power: this.power,
       incoming: this.inbound.length,
       buffered: this.buffer.length,
+      bufferCapacity: this.bufferCapacity,
       bowCannons: this.world.starterDeck
         ? bowCannonIds.map((id) => ({
           id,
@@ -621,7 +627,7 @@ export class PhysicalMining {
       !Array.isArray(saved.buffer) ||
       !Array.isArray(saved.delivered) ||
       !Array.isArray(inbound) ||
-      saved.buffer.length + inbound.length > level.capacity ||
+      (!this.collectorNorth && saved.buffer.length + inbound.length > level.capacity) ||
       !Array.isArray(damaged) ||
       damaged.some((id) => typeof id !== 'string' || !isBowCannonId(id)) ||
       new Set(damaged).size !== damaged.length ||

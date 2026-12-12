@@ -169,13 +169,13 @@ def run(page, origin, output):
     control(page, 'Return to Iron asteroid ·', exact=False).click()
     delivered = page.locator('.popover .readout').get_by_text('Delivered', exact=True)
     delivered = delivered.locator('xpath=following-sibling::strong[1]')
-    until(page, lambda: int(delivered.inner_text()) >= 7, seconds=1080, increment=4)
+    until(page, lambda: int(delivered.inner_text()) >= 8, seconds=1080, increment=4)
     close(page)
 
-    # Two bars restore the workshop, one commissions Pip, one builds a
-    # corridor, and three become the plates placed in the first hull room.
+    # Two bars restore the Workshop, three repair Pip, one builds a
+    # corridor, and three become hull plates. Reclaim the spare scrap for the ninth bar.
     mined = export_save(page)
-    assert mined['production']['stock']['ironOre'] >= 7
+    assert mined['production']['stock']['ironOre'] >= 8
     work_shift(page)
     open_station(page, 13.5, 23.5, 'Smelter')
     oven = page.get_by_role('region', name='Furnace chamber')
@@ -188,12 +188,16 @@ def run(page, origin, output):
     expect(load.get_by_role('button', name='Reclaim scrap', exact=True)).to_be_visible()
     feed.select_option('smeltIron')
     expect(oven.get_by_role('combobox', name='Automatic machine priority')).to_be_hidden()
-    for index in range(7):
+    for index in range(8):
         if index:
             open_station(page, 13.5, 23.5, 'Smelter')
         control(page, 'Smelt iron').click()
         finish_production(page)
-    assert export_save(page)['production']['stock']['ironBar'] == 7
+    open_station(page, 13.5, 23.5, 'Smelter')
+    feed.select_option('reclaimScrap')
+    control(page, 'Reclaim scrap').click()
+    finish_production(page)
+    assert export_save(page)['production']['stock']['ironBar'] == 9
 
     work_shift(page)
     open_station(page, 18.5, 21.5, 'Workshop')
@@ -202,10 +206,10 @@ def run(page, origin, output):
     close(page)
     workshop = export_save(page)
     assert 'makerLab' not in workshop['restoration']['locked']
-    assert workshop['production']['stock']['ironBar'] == 5
+    assert workshop['production']['stock']['ironBar'] == 7
 
     button(page, 'Pip').click()
-    control(page, 'Commission Pip').click()
+    control(page, 'Repair Pip').click()
     until(page, lambda: page.get_by_text('Default transport worker', exact=False).is_visible())
     close(page)
     commissioned = export_save(page)

@@ -230,6 +230,10 @@ export type SceneOptions = {
   carriedFood?: boolean;
   furnaceWorking?: boolean;
   botFeet?: FloorTile;
+  botDamaged?: boolean;
+  botCarried?: boolean;
+  botCharging?: boolean;
+  collectorBlocked?: boolean;
   botDirection?: Facing;
   botCargo?: MaterialId | null;
   botActivity?: PipPose;
@@ -523,6 +527,12 @@ function drawVentParticles(
   c.restore();
 }
 
+function collectorSignal(state: SceneOptions, time: number): 'red' | 'green' | null {
+  if (!state.reducedEffects && Math.floor(time * 2) % 2 !== 0) return null;
+  if (state.collectorBlocked) return 'red';
+  return state.mining?.bufferedCount ? 'green' : null;
+}
+
 function paintFixture(
   c: Surface,
   furniture: FurnitureLayer,
@@ -535,8 +545,6 @@ function paintFixture(
   const { item, image, bounds, starterArt } = furniture;
   const mining = state.mining;
   if (item.id === 'collectorIntake' && mining) {
-    const ready =
-      mining.bufferedCount > 0 && (state.reducedEffects || Math.floor(time * 2) % 2 === 0);
     paintAt(c, item, () =>
       paintMagneticReceiver(c, art.equipment, {
         active: mining.powerAllocation.collector > 0,
@@ -544,7 +552,7 @@ function paintFixture(
         enabled: mining.collectorOn,
         scale: mining.visuals?.collector.scale ?? 1,
         early: mining.collector.level < 10,
-        ready,
+        signal: collectorSignal(state, time),
       }));
   } else {
     c.drawImage(image, bounds.x, bounds.y);
@@ -681,10 +689,10 @@ function depth(
     const image = art.equipment.pip;
     if (image)
       items.push({
-        depth: feet.y,
-        bounds: { x: feet.x - 12, y: feet.y - 24, width: 24, height: 27 },
+        depth: feet.y + (state.botCarried ? 2 : 0),
+        bounds: { x: feet.x - 15, y: feet.y - 31, width: 38, height: 34 },
         paint: () => {
-          personShadow(c, feet.x, feet.y);
+          if (!state.botCarried) personShadow(c, feet.x, feet.y);
           const states: readonly PipPose[] = [
             'idle',
             'idle_look',
@@ -696,18 +704,34 @@ function depth(
             'pickup',
             'dropoff',
           ];
-          const activity = state.botCargo
-            ? 'carry'
-            : botPose.moving
-              ? 'move'
-              : (state.botActivity ?? 'idle');
+          const activity = state.botDamaged
+            ? 'idle'
+            : state.botCargo
+              ? 'carry'
+              : botPose.moving
+                ? 'move'
+                : (state.botActivity ?? 'idle');
           const row = states.indexOf(activity) * 4 + directionRow(botPose.direction);
-          const frame = botPose.moving ? botPose.frame : Math.floor(time * 4) % 4;
-          const x = Math.round(feet.x) - 12;
-          const y = Math.round(feet.y) - 24;
+          const frame = state.botDamaged
+            ? 0
+            : botPose.moving
+              ? botPose.frame
+              : Math.floor(time * 4) % 4;
+          const x = Math.round(feet.x) - 12 + (state.botCarried ? 8 : 0);
+          const y = Math.round(feet.y) - 24 - (state.botCarried ? 6 : 0);
+          c.save();
+          if (state.botDamaged) c.filter = 'saturate(0.45) brightness(0.83)';
           c.drawImage(image, frame * 24, row * 24, 24, 24, x, y, 24, 24);
+          c.restore();
           const glow = art.equipment.pipEmit;
-          if (glow) c.drawImage(glow, frame * 24, row * 24, 24, 24, x, y, 24, 24);
+          if (state.botCharging) {
+            if (state.reducedEffects || Math.floor(time * 3) % 2 === 0) {
+              block(c, x + 9, y + 9, 6, 4, '#429bf7');
+              block(c, x + 10, y + 10, 4, 2, '#b5e9ff');
+            }
+          } else if (!state.botDamaged && glow) {
+            c.drawImage(glow, frame * 24, row * 24, 24, 24, x, y, 24, 24);
+          }
         },
       });
   }
@@ -1034,7 +1058,7 @@ export function startScene(
       const botPose = state.botFeet
         ? botMotion.update(state.botFeet, time, state.botDirection)
         : undefined;
-      lastPipMoving = botPose?.moving ?? false;
+      lastPipMoving = !state.botDamaged && (botPose?.moving ?? false);
       depth(
         c,
         world,
@@ -1444,9 +1468,7 @@ export function startScene(
               enabled: mining.collector.enabled,
               scale: mining.collector.scale,
               early: (state.mining?.collector.level ?? 1) < 10,
-              ready:
-                mining.collector.buffered &&
-                  (state.reducedEffects || Math.floor(time * 2) % 2 === 0),
+              signal: collectorSignal(state, time),
             }
             : undefined,
         );

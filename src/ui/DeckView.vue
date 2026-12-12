@@ -1106,13 +1106,22 @@ function changeTransportPolicy(event: Event): void {
             <template
               v-else-if="panel === 'robot' && !botAvailable"
             >
-              <small>{{ pipRestoration.requirements }} · {{ pipRestoration.seconds }} s active
-                work</small>
+              <strong
+                v-if="pipRestoration.pipRepair"
+              >{{
+                pipRestoration.pipRepair === 'cargo'
+                  ? 'Damaged · Cargo hold'
+                  : pipRestoration.pipRepair === 'carried'
+                    ? 'Being carried to the Workshop'
+                    : 'At the Workshop'
+              }}</strong>
+              <small>{{ pipRestoration.requirements }} · {{ pipRestoration.seconds }} s
+                {{ starterDeck ? 'welding' : 'active work' }}</small>
               <small
                 v-if="pipRestoration.prerequisites.length"
               >Restore first: {{ pipRestoration.prerequisites.join(', ') }}</small>
               <ReadoutGauge
-                label="Pip commissioning"
+                :label="starterDeck ? 'Pip repair' : 'Pip commissioning'"
                 :value="pipRestoration.progress"
                 :maximum="1"
                 :description="`${Math.floor(pipRestoration.progress * 100)}%`"
@@ -1122,7 +1131,15 @@ function changeTransportPolicy(event: Event): void {
                 :disabled="!pipRestoration.canOrder || !canOrder"
                 @click="commissionPip"
               >
-                {{ pipRestoration.queued ? 'Commissioning queued' : 'Commission Pip' }}
+                {{
+                  starterDeck
+                    ? pipRestoration.queued
+                      ? 'Repair queued'
+                      : 'Repair Pip'
+                    : pipRestoration.queued
+                      ? 'Commissioning queued'
+                      : 'Commission Pip'
+                }}
               </button>
             </template>
             <template
@@ -1506,6 +1523,18 @@ function changeTransportPolicy(event: Event): void {
             <template
               v-else-if="panel === 'room'"
             >
+              <button
+                v-if="
+                  starterDeck &&
+                    restoreRoom.roomId === 'makerLab' &&
+                    !restoreRoom.locked &&
+                    !botAvailable
+                "
+                type="button"
+                @click="show('robot')"
+              >
+                Pip repair
+              </button>
               <div
                 class="room-service"
                 :class="{ offline: restoreRoom.locked }"
@@ -1782,13 +1811,17 @@ function changeTransportPolicy(event: Event): void {
                 :state="
                   !miningReadout.ready
                     ? 'Offline'
-                    : miningReadout.collectorActive
-                      ? 'Pulling ore'
-                      : 'Standby'
+                    : miningReadout.collectorBlocked
+                      ? starterDeck
+                        ? 'Cargo full'
+                        : 'Buffer full'
+                      : miningReadout.collectorActive
+                        ? 'Pulling ore'
+                        : 'Standby'
                 "
                 :powered="miningReadout.collectorActive"
                 :value="miningReadout.buffered"
-                :maximum="miningReadout.collector.capacity"
+                :maximum="miningReadout.bufferCapacity ?? undefined"
                 meter="Buffer"
               >
                 <EquipmentLevel
@@ -1802,7 +1835,11 @@ function changeTransportPolicy(event: Event): void {
                 <small>Range</small><strong>{{ miningReadout.collector.range }} px</strong>
                 <small>Field</small><strong>{{ miningReadout.collectorActive ? 'Active' : 'Inactive' }}</strong>
                 <small>Caught total</small><strong>{{ miningReadout.captured }} items</strong>
-                <small>Buffer</small><strong>{{ miningReadout.buffered }} / {{ miningReadout.collector.capacity }}</strong>
+                <small>Buffer</small><strong>{{ miningReadout.buffered
+                }}<template
+                  v-if="miningReadout.bufferCapacity !== null"
+                >
+                  / {{ miningReadout.bufferCapacity }}</template></strong>
                 <small>Incoming</small><strong>{{ miningReadout.incoming }}</strong>
                 <small>Delivered</small><strong>{{ miningReadout.delivered }}</strong>
                 <small>Carrier</small><strong>{{ miningReadout.carrierLabel }}</strong>

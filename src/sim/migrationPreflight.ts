@@ -4,7 +4,7 @@ import {
   stationsFor,
 } from '../content/home.ts';
 import {
-  restorationRecipes,
+  restorationOrderRecipe,
 } from '../content/restorationCatalog.ts';
 import {
   buildMaterial,
@@ -208,7 +208,7 @@ function readLedger(session: CrewSession, saved: Snapshot): MigrationLedger {
     });
   }
   for (const order of saved.restoration?.orders ?? []) {
-    const recipe = restorationRecipes[order.roomId];
+    const recipe = restorationOrderRecipe(order, session.starterDeck);
     if (!recipe.quantity) continue;
     entries.push({
       owner: 'restore:' + order.roomId,

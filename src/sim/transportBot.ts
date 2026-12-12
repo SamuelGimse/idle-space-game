@@ -12,6 +12,7 @@ import {
   type TransportTask,
 } from './production.ts';
 import {
+  type FloorTile,
   isWalkable,
   tileKey,
 } from './ship.ts';
@@ -81,9 +82,9 @@ export class TransportBot {
     this.travel.go({ ...dock, tiles: [position] });
   }
 
-  commission(): void {
-    const station = stationFor('robotDock', this.world);
-    const position = station?.tiles[0];
+  commission(workshopPosition?: FloorTile): void {
+    const station = stationFor(workshopPosition ? 'makerBench' : 'robotDock', this.world);
+    const position = workshopPosition ?? station?.tiles[0];
     if (!station || !position || !isWalkable(this.world, position)) {
       throw new Error('Robot dock unavailable');
     }
@@ -92,7 +93,7 @@ export class TransportBot {
       order: null,
       stepEnd: null,
       progress: 0,
-      facing: station.facing,
+      facing: station?.facing ?? 'south',
       leg: 1,
     });
     this.idleSeconds = 0;
@@ -130,6 +131,10 @@ export class TransportBot {
         chargers.has(station.id) &&
         station.tiles.some((tile) => tile.x === position.x && tile.y === position.y),
     );
+  }
+
+  get charging(): boolean {
+    return this.atCharger && this.suppliedWatts > 0;
   }
 
   get pose(): PipPose {
