@@ -306,7 +306,7 @@ export class CrewSession {
       () => this.exclusiveExteriorWork,
       () => equipmentSpeed(this.equipmentLevels.smelter),
       () => 120 / equipmentSpeed(this.equipmentLevels.greenhouse),
-      () => this.systems.manualRequested,
+      () => this.starterDeck && this.systems.manualRequested,
     );
     this.actors.add(travel, () =>
       this.callumCargo || this.food.carryingHarvest ? 3 : this.director.transport ? 2 : 1);

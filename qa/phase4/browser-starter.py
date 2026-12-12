@@ -79,6 +79,18 @@ def main():
             expect(page.get_by_role('region', name='Storage inventory')).to_be_visible()
             (ROOT / 'qa-output').mkdir(exist_ok=True)
             page.screenshot(path=ROOT / 'qa-output' / 'starter-deck.png')
+            page.get_by_role('button', name='Close panel', exact=True).click()
+            page.get_by_role('button', name='Navigation', exact=True).click()
+            cruise = page.get_by_role('form', name='Cruise control', exact=True)
+            expect(cruise).to_be_visible()
+            cruise.get_by_label('Heading (°)', exact=True).fill('270')
+            cruise.get_by_label('Speed (px/s)', exact=True).fill('30')
+            cruise.get_by_label('Obstacles', exact=True).select_option('stop')
+            cruise.get_by_role('button', name='Engage cruise', exact=True).click()
+            expect(cruise.get_by_role('button', name='Update cruise course', exact=True)).to_be_visible()
+            expect(page.get_by_text('Heading 270°', exact=True)).to_be_visible()
+            page.get_by_role('button', name='Brake / stop (Space)', exact=True).click()
+            expect(cruise.get_by_role('button', name='Engage cruise', exact=True)).to_be_visible()
             assert not errors, errors
             browser.close()
     finally:
