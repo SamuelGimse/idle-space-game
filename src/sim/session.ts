@@ -144,13 +144,13 @@ export class CrewSession {
   private policy: TransportMode = 'callum';
   private readonly assignments = new Map<string, TransportMode>();
 
-  constructor(world: Home, travel = new Journey(world), starterOre = 1) {
+  constructor(world: Home, travel = new Journey(world), starterOre = 1, mealsEnabled = false) {
     this.inventory = new Inventory({
       ironOre: world.layoutId === 'home-v4' && world.lockedRooms?.size ? 0 : starterOre,
       ironBar: 0,
     });
     this.restoration = new RoomRestoration(world, this.inventory);
-    this.food = new DomesticFood(world);
+    this.food = new DomesticFood(world, mealsEnabled);
     this.production = new ProductionOrders(undefined, this.inventory);
     this.construction = new BuildQueue(this.inventory, world);
     this.world = world;
@@ -185,6 +185,8 @@ export class CrewSession {
         this.food.carryingHarvest,
       () => this.food.canHarvest && (!this.food.active || !this.callumCargo),
       () => this.food.harvest(),
+      this.food.meals,
+      () => !this.callumCargo && !this.food.carryingHarvest && !this.systems.manualRequested,
     );
     this.actors.add(travel, () =>
       this.callumCargo || this.food.carryingHarvest ? 3 : this.director.transport ? 2 : 1);
@@ -230,6 +232,9 @@ export class CrewSession {
       );
     const checked = new CrewSession(
       this.world.layoutId === 'home-v4' ? createModularHome() : createHome(),
+      undefined,
+      1,
+      this.mealsEnabled,
     );
     const detached = JSON.parse(JSON.stringify(saved)) as typeof saved;
     checked.applySnapshot(detached);
@@ -316,6 +321,8 @@ export class CrewSession {
       (this.bot.enabled && this.director.transport) ||
       (this.construction.carried && this.carriedMaterial && !this.bot.enabled) ||
       (this.food.carryingHarvest && this.callumCargo) ||
+      (this.food.meals?.active &&
+        (this.callumCargo || this.food.carryingHarvest || this.director.transport !== null)) ||
       this.usedCapacity > this.director.capacity
     ) {
       throw new Error('Invalid saved task ownership or queue capacity');
@@ -383,8 +390,12 @@ export class CrewSession {
     return this.systems.generation - industrial >= cultureWatts;
   }
 
+  get mealsEnabled(): boolean {
+    return this.food.meals !== null;
+  }
+
   get foodReadout() {
-    return this.food.readout(this.foodPowered);
+    return this.food.readout(this.foodPowered, this.director.elapsedMinutes);
   }
 
   get powerSummary(): string {
@@ -684,6 +695,7 @@ export class CrewSession {
       this.world.layoutId === 'home-v4' ? createModularHome() : createHome(),
       undefined,
       0,
+      this.mealsEnabled,
     );
     fresh.exploration.begin();
     fresh.setTransportPolicy('auto');
@@ -965,6 +977,7 @@ export class CrewSession {
         ? `Repairing furnace · ${Math.floor(this.systems.repairProgress * 100)}%`
         : 'Walking · furnace repair';
     if (this.travel.active?.id.startsWith('restore:')) return 'Restoration · ' + this.travel.state;
+    if (this.food.meals?.active) return this.foodReadout.meal?.state ?? 'Meal';
     if (this.travel.active?.id === 'food-delivery') {
       return 'Delivering garden food to the refrigerator';
     }
@@ -1143,6 +1156,7 @@ export class CrewSession {
       food.carrying,
       food.enabled,
       food.state,
+      food.meal,
       Math.floor(food.progress * 100),
       this.systems.solarEnabled,
       this.systems.manualRequested,

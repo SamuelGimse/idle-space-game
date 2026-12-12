@@ -16,10 +16,12 @@ import type {
   GameState,
 } from './world.ts';
 
-export type ChildActivity = 'bunk' | 'desk' | 'ellie' | 'garden' | 'wash' | 'television';
+export type ChildActivity =
+  'bunk' | 'childStool' | 'desk' | 'ellie' | 'garden' | 'wash' | 'television';
 
 const goals: Record<ChildActivity, Destination> = {
   bunk: { id: 'bunk', tiles: [{ x: 14, y: 4 }], facing: 'west' },
+  childStool: { id: 'childStool', tiles: [], facing: 'north' },
   desk: { id: 'desk', tiles: [{ x: 24, y: 9 }], facing: 'north' },
   ellie: { id: 'ellie', tiles: [{ x: 14, y: 14 }], facing: 'east' },
   garden: { id: 'garden', tiles: [{ x: 14, y: 15 }], facing: 'west' },
@@ -77,6 +79,8 @@ export class EllieRoutine {
     switch (this.goalId) {
       case 'bunk':
         return 'In bed';
+      case 'childStool':
+        return 'At the dining stool';
       case 'desk':
         return 'Watching the computer';
       case 'ellie':
@@ -91,6 +95,9 @@ export class EllieRoutine {
   }
 
   private destination(id: ChildActivity): Destination {
+    if (id === 'childStool') {
+      return stationFor(id, this.travel.ship) ?? goals.childStool;
+    }
     const room =
       id === 'bunk' || id === 'television' ? 'cabin' : id === 'desk' ? 'workshop' : 'kitchen';
     const goal = goals[id];

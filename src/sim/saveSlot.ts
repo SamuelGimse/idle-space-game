@@ -17,9 +17,9 @@ const writerLock = 'idle-space-game:home-writer';
 const autosaveInterval = 5000;
 const maxFileSize = 5_000_000;
 
-function openDatabase(): Promise<IDBDatabase> {
+function openDatabase(name = databaseName): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(databaseName, 1);
+    const request = indexedDB.open(name, 1);
     request.onupgradeneeded = () => {
       const database = request.result;
       if (!database.objectStoreNames.contains(storeName)) database.createObjectStore(storeName);
@@ -30,8 +30,8 @@ function openDatabase(): Promise<IDBDatabase> {
   });
 }
 
-async function readDatabase(key: string): Promise<unknown> {
-  const database = await openDatabase();
+async function readDatabase(key: string, name = databaseName): Promise<unknown> {
+  const database = await openDatabase(name);
   try {
     return await new Promise<unknown>((resolve, reject) => {
       const transaction = database.transaction(storeName, 'readonly');
@@ -45,8 +45,8 @@ async function readDatabase(key: string): Promise<unknown> {
   }
 }
 
-async function writeDatabase(record: Checkpoint, key: string): Promise<void> {
-  const database = await openDatabase();
+async function writeDatabase(record: Checkpoint, key: string, name = databaseName): Promise<void> {
+  const database = await openDatabase(name);
   try {
     await new Promise<void>((resolve, reject) => {
       const transaction = database.transaction(storeName, 'readwrite');
@@ -125,10 +125,14 @@ export class SessionPersistence {
   private readonly slot: string;
   private readonly journal: string;
   private readonly lock: string;
+  private readonly database: string;
 
   constructor(session: CrewSession) {
     this.session = session;
-    const suffix = session.layoutId === 'home-v4' ? ':modular' : '';
+    const suffix =
+      (session.mealsEnabled ? ':42e-meals' : '') +
+      (session.layoutId === 'home-v4' ? ':modular' : '');
+    this.database = databaseName + (session.mealsEnabled ? '-42e-meals' : '');
     this.slot = slotName + suffix;
     this.journal = journalKey + suffix;
     this.lock = writerLock + suffix;
@@ -192,7 +196,7 @@ export class SessionPersistence {
       /* Some file and sandbox origins disable persistent storage. */
     }
     try {
-      const record = parseCheckpoint(await readDatabase(this.slot));
+      const record = parseCheckpoint(await readDatabase(this.slot, this.database));
       if (record) candidates.push(record);
     } catch {
       /* Journal and file export remain available. */
@@ -229,7 +233,9 @@ export class SessionPersistence {
     if (!this.writable)
       throw new Error('Local save is locked or unavailable in this tab. Use Save file.');
     const { record, journal } = this.capture();
-    const commit = this.pending.catch(() => {}).then(() => writeDatabase(record, this.slot));
+    const commit = this.pending
+      .catch(() => {})
+      .then(() => writeDatabase(record, this.slot, this.database));
     this.pending = commit;
     try {
       await commit;

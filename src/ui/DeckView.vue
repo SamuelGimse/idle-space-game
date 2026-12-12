@@ -389,6 +389,14 @@ function changeTransportPolicy(event: Event): void {
             <small
               v-if="food.carrying"
             >A harvested tomato is reserved for delivery.</small>
+            <template
+              v-if="food.meal"
+            >
+              <small>{{ food.meal.state }}</small>
+              <small>Reserved tomatoes: {{ food.meal.heldTomatoes }}</small>
+              <small>Meals: Ellie {{ food.meal.consumed.ellie }} · Callum
+                {{ food.meal.consumed.callum }}</small>
+            </template>
           </template>
           <template
             v-else-if="food.active && selection?.id === 'foodCultivator'"
@@ -406,6 +414,12 @@ function changeTransportPolicy(event: Event): void {
               :description="food.state"
             />
             <small>{{ food.demand }} W demand</small>
+            <template
+              v-if="food.meal"
+            >
+              <small>{{ food.meal.state }}</small>
+              <small>Reserved cultured portions: {{ food.meal.heldCultured }}</small>
+            </template>
             <button
               type="button"
               :aria-pressed="food.enabled"
