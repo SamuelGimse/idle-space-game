@@ -18,8 +18,8 @@ from threading import Thread
 ROOT = Path(__file__).resolve().parents[2]
 REPO = 'SamuelGimse/idle-space-game'
 NAMESPACE = 'idle-space-game-candidate'
-JOURNAL = f'{NAMESPACE}:home-checkpoint-v1:modular'
-LOCK = f'{NAMESPACE}:home-writer:modular'
+JOURNAL = f'{NAMESPACE}:home-checkpoint-v1'
+LOCK = f'{NAMESPACE}:home-writer'
 
 
 def require(condition, message):
@@ -115,7 +115,7 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         super().end_headers()
 
 
-def browser_check():
+def browser_check(suffix):
     """Serve real repository Pages paths in a disposable Chromium context."""
     from playwright.sync_api import expect, sync_playwright
 
@@ -130,7 +130,11 @@ def browser_check():
         'idle-space-game:home-checkpoint-v1:modular',
         'idle-space-game:42e-meals:home-checkpoint-v1',
         'idle-space-game:42e-meals:home-checkpoint-v1:modular',
+        'idle-space-game:home-checkpoint-v1:modular:bridge-v2',
+        'idle-space-game:home-checkpoint-v1:42e-meals:modular:bridge-v2',
     ]
+    if suffix == ':modular:bridge-v2':
+        foreign_keys.append(JOURNAL + ':modular')
     try:
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
@@ -166,8 +170,8 @@ def browser_check():
             page.get_by_role('button', name='Save', exact=True).click()
             expect(page.get_by_text('Game saved locally', exact=True)).to_be_visible()
             require(set(page.evaluate('window.databaseNames')) == {NAMESPACE}, 'Foreign DB access')
-            require(set(page.evaluate('window.lockNames')) == {LOCK}, 'Foreign lock access')
-            require(page.evaluate('(key) => !!localStorage.getItem(key)', JOURNAL), 'Missing candidate journal')
+            require(set(page.evaluate('window.lockNames')) == {LOCK + suffix}, 'Foreign lock access')
+            require(page.evaluate('(key) => !!localStorage.getItem(key)', JOURNAL + suffix), 'Missing candidate journal')
             for key in foreign_keys:
                 require(page.evaluate('(key) => localStorage.getItem(key)', key) == key,
                         f'Foreign journal overwritten: {key}')
@@ -194,7 +198,9 @@ def main():
     if args.github:
         verify_github(manifest, html)
     if args.browser:
-        browser_check()
+        source = git_bytes('show', args.expected_source + ':src/sim/saveSlot.ts')
+        suffix = ':modular:bridge-v2' if b':modular:bridge-v2' in source else ':modular'
+        browser_check(suffix)
     print(f'PASS candidate integrity for {args.expected_source}')
     print(f'GitHub artifact evidence: {"checked" if args.github else "NOT CHECKED"}')
     print(f'HTTP browser isolation: {"checked" if args.browser else "NOT CHECKED"}')
