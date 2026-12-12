@@ -1,0 +1,20 @@
+name: Isolated issue 8 format diagnostics
+on:
+  push:
+    branches:
+      - issue-8-format-helper
+permissions:
+  contents: read
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run format
+      - name: Print formatter diff
+        run: git diff --no-ext-diff -- src
