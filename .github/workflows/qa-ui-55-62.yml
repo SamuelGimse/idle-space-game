@@ -1,0 +1,80 @@
+name: Verify isolated radar and mobile HUD
+on:
+  push:
+    branches: [qa/55-62-ui-verification]
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - task: radar
+            branch: task/55-radar-map
+            sha: f369f11b9ea0a54578a0da465c520387c07fa7d4
+          - task: mobile
+            branch: task/62-mobile-hud
+            sha: 199abf7802fc5e7316afe424e822c7dd3c296fd4
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - name: Apply exact repository formatter to task files only
+        shell: bash
+        env:
+          TASK: ${{ matrix.task }}
+          TASK_BRANCH: ${{ matrix.branch }}
+        run: |
+          npm run format
+          if [ "$TASK" = radar ]; then
+            git add -- src/sim/radarMap.ts src/ui/RadarMap.vue tests/radar-map.test.ts
+          else
+            git add -- src/ui/DeckView.vue src/ui/deckView.css
+          fi
+          git diff --exit-code
+          git diff --cached --check
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m "Apply exact project formatter to $TASK task"
+            git push origin "HEAD:refs/heads/$TASK_BRANCH"
+          fi
+          git rev-parse HEAD
+      - run: npm run verify
+      - run: python -m pip install playwright==1.55.0
+      - run: python -m playwright install --with-deps chromium
+      - name: Reproduce old mobile layout before testing fix
+        if: matrix.task == 'mobile'
+        run: |
+          git checkout 510432e906cc6843d24670fb463f1f2b19076c0c -- src/ui/DeckView.vue src/ui/deckView.css
+          npm run build
+          python qa/phase4/browser-mobile-hud.py --baseline
+          git restore --source=HEAD --staged --worktree -- src/ui/DeckView.vue src/ui/deckView.css
+          npm run build
+      - name: Test mobile HUD
+        if: matrix.task == 'mobile'
+        run: python qa/phase4/browser-mobile-hud.py
+      - name: Test isolated radar component
+        if: matrix.task == 'radar'
+        run: python qa/phase4/browser-radar-map.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-${{ matrix.task }}-evidence
+          path: qa-output/
+          if-no-files-found: ignore
+          retention-days: 7
