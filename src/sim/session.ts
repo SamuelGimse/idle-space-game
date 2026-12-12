@@ -400,9 +400,7 @@ export class CrewSession {
                     isBowCannonId(work.targetId) &&
                     (this.mining?.cannonNeedsRepair(work.targetId) ?? false)
                 );
-              return (
-                this.cargoRestored && this.evaWreckAvailable(work.targetId)
-              );
+              return this.cargoRestored && this.evaWreckAvailable(work.targetId);
             },
             deliver: (work) => {
               if (work.kind === 'repair')
@@ -1666,7 +1664,9 @@ export class CrewSession {
       ? 'Wreck salvaged'
       : this.canSalvageWreck
         ? 'Wreck in range · ready to salvage'
-        : this.evaEnabled ? 'Approach Svale wreck (EVA range 240 px)' : 'Approach Svale wreck and stop';
+        : this.evaEnabled
+          ? `Approach Svale wreck (EVA range ${evaSalvageRange} px)`
+          : 'Approach Svale wreck and stop';
     const mining = this.mining
       ? `Automatic cannon L${this.mining.cannon.level} · ${this.mining.readout.buffered} ore buffered`
       : this.exploration.mining

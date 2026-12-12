@@ -1533,6 +1533,7 @@ async function start(): Promise<void> {
     details.append(heading);
     const content = block('div', '', 'stack');
     const eva = session.evaReadout;
+    if (eva?.failure) content.append(block('small', eva.failure));
     if (eva?.active) {
       content.append(
         block('strong', 'EVA · ' + eva.phase),

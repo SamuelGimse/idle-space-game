@@ -799,6 +799,10 @@ function changeTransportPolicy(event: Event): void {
             :docked="docked && panel !== 'production'"
             :layout-key="hudPageKey"
           >
+            <small
+              v-if="evaReadout?.failure && !docked"
+              role="status"
+            >{{ evaReadout.failure }}</small>
             <section
               v-if="evaReadout?.active && !docked"
               class="eva-status"
