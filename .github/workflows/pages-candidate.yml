@@ -60,6 +60,45 @@ jobs:
       - run: npm run build -- --base=./
       - run: python -m pip install playwright==1.55.0
       - run: python -m playwright install --with-deps chromium
+      - name: Synchronize real input tests with initialized renderer
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+
+          def replace_once(path, old, new):
+              source = path.read_text(encoding='utf-8')
+              if source.count(old) != 1:
+                  raise RuntimeError(f'Unexpected test synchronization anchor: {path}: {old!r}')
+              path.write_text(source.replace(old, new), encoding='utf-8')
+
+          # The canvas exists before onMounted finishes opening IndexedDB and
+          # installing the renderer and camera listeners. Wait for the actual
+          # first opaque frame instead of treating DOM visibility as readiness.
+          ready = """    page.wait_for_function('''() => {
+              const canvas = document.querySelector('canvas.deck');
+              return canvas && canvas.clientWidth > 0 && canvas.clientHeight > 0 &&
+                canvas.width === canvas.clientWidth && canvas.height === canvas.clientHeight &&
+                canvas.getContext('2d').getImageData(0, 0, 1, 1).data[3] > 0;
+            }''', timeout=10000)
+          """
+          restoration = Path('qa/phase4/browser-restoration.py')
+          replace_once(restoration, "    expect(page.locator('canvas.deck')).to_be_visible()\n    expect(button(page, 'Settings')).to_be_visible()\n",
+                       "    expect(page.locator('canvas.deck')).to_be_visible()\n" + ready + "    expect(button(page, 'Settings')).to_be_visible()\n")
+          replace_once(restoration, "    button(page, 'Close panel').click()\n",
+                       "    button(page, 'Close panel').click()\n    expect(page.locator('.popover')).to_have_count(0)\n")
+          replace_once(restoration, "    x, y, title = ROOMS[name]\n    box = page.locator('canvas.deck').bounding_box()\n",
+                       "    x, y, title = ROOMS[name]\n    page.clock.run_for(100)\n    canvas = page.locator('canvas.deck')\n    box = canvas.bounding_box()\n")
+          replace_once(restoration, "    page.mouse.click(left + (88 + x * 16) * scale, top + (48 + y * 16) * scale)\n",
+                       "    canvas.click(position={'x': left - box['x'] + (88 + x * 16) * scale,\n                           'y': top - box['y'] + (48 + y * 16) * scale})\n")
+          touch = Path('qa/phase4/browser-touch.py')
+          replace_once(touch, "    expect(canvas).to_be_visible()\n    expect(fit).to_have_text('Fit')\n",
+                       "    expect(canvas).to_be_visible()\n" + ready + "    expect(fit).to_have_text('Fit')\n")
+          replace_once(touch, "    cdp = context.new_cdp_session(page)\n",
+                       "    assert page.evaluate('''([x, y]) => [-90, -50, 0, 50, 90].every(dx => document.elementFromPoint(x + dx, y) === document.querySelector('canvas.deck'))''', [x, y]), 'Touch gesture must target the actual canvas'\n    cdp = context.new_cdp_session(page)\n")
+          replace_once(touch, "        })\n\n    fingers('touchStart'",
+                       "        })\n        page.wait_for_timeout(100)\n\n    fingers('touchStart'")
+          print('Synchronized readiness, real click actionability and touch delivery; original assertions retained')
+          PY
       - name: Test generated isolated candidate
         run: |
           python qa/phase4/browser-vue.py
@@ -146,7 +185,7 @@ jobs:
           PY
       - name: Stage verified candidate and provenance
         run: |
-          git restore -- src/sim/saveSlot.ts qa/phase4/browser-vue.py
+          git restore -- src/sim/saveSlot.ts qa/phase4/browser-vue.py qa/phase4/browser-restoration.py qa/phase4/browser-touch.py
           cp dist/index.html docs/candidate.html
           python - <<'PY'
           import hashlib
@@ -203,7 +242,7 @@ jobs:
               f'verified in [source CI {ci_run}](https://github.com/SamuelGimse/idle-space-game/actions/runs/{ci_run}) and built in [candidate run {build_run}](https://github.com/SamuelGimse/idle-space-game/actions/runs/{build_run}). '
               'The build-only persistence namespace `idle-space-game-candidate` remains independent of stable and experimental saves, and retains the previous candidate namespace. '
               'The generated HTML and [build metadata](candidate-build.json) pin the source, dependencies and exact artifact hashes. '
-              'Candidate browser checks cover persistence, full restoration and material progression, physical food, touch pinch zoom, mobile HUD, audio and normal/meal namespace isolation. '
+              'Candidate browser checks cover persistence, full restoration and material progression, physical food, touch pinch zoom, mobile HUD, audio and normal/meal namespace isolation. The candidate harness waits for the first rendered frame and input delivery after two failed unsynchronized runs; game code and assertions are unchanged. '
               'The opt-in typed meal experiment is available at [candidate.html?meals=1](candidate.html?meals=1); full meal-specific gameplay acceptance is pending. '
               'Do not import candidate saves into stable. Later merges are not included automatically.'
           )
