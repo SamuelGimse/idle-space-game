@@ -25,7 +25,9 @@ describe('read-only radar map', () => {
     expect(readRadarMap(systems).targets.some((target) => target.kind === 'planet')).toBe(true);
     expect(systems.universe.upgradeRadar(systems.position)).toBe(true);
     expect(readRadarMap(systems).range).toBe(3600);
-    expect(readRadarMap(systems).targets.find((target) => target.id === 'asteroid')?.outsideRange).toBe(false);
+    expect(
+      readRadarMap(systems).targets.find((target) => target.id === 'asteroid')?.outsideRange,
+    ).toBe(false);
   });
 
   it('uses north-up world-relative projection and clips distant targets to the rim', () => {
@@ -55,7 +57,13 @@ describe('read-only radar map', () => {
       velocity: { x: 0, y: 0 },
       range: 100,
       known: [
-        { id: 'bad', name: 'Bad', kind: 'wreck' as const, position: { x: Infinity, y: 0 }, radius: 0 },
+        {
+          id: 'bad',
+          name: 'Bad',
+          kind: 'wreck' as const,
+          position: { x: Infinity, y: 0 },
+          radius: 0,
+        },
       ],
       courseId: null,
       selectedId: null,

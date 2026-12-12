@@ -90,9 +90,9 @@ export function projectRadarMap(input: RadarInput): RadarMap {
     : null;
   const velocityTip = moving
     ? {
-        x: radarMapCenter + (input.velocity.x / speed) * 26,
-        y: radarMapCenter + (input.velocity.y / speed) * 26,
-      }
+      x: radarMapCenter + (input.velocity.x / speed) * 26,
+      y: radarMapCenter + (input.velocity.y / speed) * 26,
+    }
     : null;
   const seen = new Set<SpaceTargetId>();
   const targets: RadarMarker[] = [];
@@ -106,12 +106,19 @@ export function projectRadarMap(input: RadarInput): RadarMap {
     }
   }
   // Keep the currently selected/course objects even when many sectors are known.
-  targets.sort((a, b) => Number(b.course || b.selected) - Number(a.course || a.selected) ||
-    a.distance - b.distance || a.id.localeCompare(b.id));
+  targets.sort(
+    (a, b) =>
+      Number(b.course || b.selected) - Number(a.course || a.selected) ||
+      a.distance - b.distance ||
+      a.id.localeCompare(b.id),
+  );
   return {
     position: validPosition ? { ...input.position } : null,
     sector: validPosition
-      ? { x: Math.floor(input.position.x / sectorSize), y: Math.floor(input.position.y / sectorSize) }
+      ? {
+        x: Math.floor(input.position.x / sectorSize),
+        y: Math.floor(input.position.y / sectorSize),
+      }
       : null,
     range: validRange ? input.range : null,
     velocity: Number.isFinite(speed) ? { ...input.velocity } : null,

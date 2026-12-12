@@ -18,14 +18,16 @@ const sector = computed(() => {
   const point = props.map.sector;
   return point ? point.x + ':' + point.y : 'Unknown';
 });
-const heading = computed(() => props.map.heading === null ? 'Stationary' : Math.round(props.map.heading) % 360 + '°');
-const range = computed(() => props.map.range === null ? 'Unavailable' : props.map.range + ' px');
-const rows = computed(() => props.map.targets.map((target, index) => ({
-  ...target,
-  number: index + 1,
-  label: target.name + ' · ' + Math.round(target.distance) + ' px from center',
-  state: target.outsideRange ? 'Outside radar range' : 'Within radar range',
-})));
+const heading = computed(() =>
+  props.map.heading === null ? 'Stationary' : (Math.round(props.map.heading) % 360) + '°');
+const range = computed(() => (props.map.range === null ? 'Unavailable' : props.map.range + ' px'));
+const rows = computed(() =>
+  props.map.targets.map((target, index) => ({
+    ...target,
+    number: index + 1,
+    label: target.name + ' · ' + Math.round(target.distance) + ' px from center',
+    state: target.outsideRange ? 'Outside radar range' : 'Within radar range',
+  })));
 </script>
 
 <template>
@@ -64,7 +66,9 @@ const rows = computed(() => props.map.targets.map((target, index) => ({
       <text
         x="120"
         y="14"
-      >N</text>
+      >
+        N
+      </text>
       <line
         v-if="map.velocityTip"
         :x1="radarMapCenter"
@@ -95,13 +99,18 @@ const rows = computed(() => props.map.targets.map((target, index) => ({
           :x="target.point.x"
           :y="target.point.y"
           dy=".35em"
-        >{{ target.number }}</text>
+        >
+          {{ target.number }}
+        </text>
       </g>
     </svg>
-    <small>North up · range ring uses world pixels · distant targets stay on the rim. Green line: movement, not bow heading.</small>
+    <small>North up · range ring uses world pixels · distant targets stay on the rim. Green line:
+      movement, not bow heading.</small>
     <p
       v-if="rows.length === 0"
-    >No known targets to display.</p>
+    >
+      No known targets to display.
+    </p>
     <div
       v-else
       class="targets"
@@ -114,7 +123,9 @@ const rows = computed(() => props.map.targets.map((target, index) => ({
         @click="emit('inspect', target.id)"
       >
         <strong>{{ target.number }}. {{ target.label }}</strong>
-        <small>{{ target.state }}<template v-if="target.course"> · Current course</template></small>
+        <small>{{ target.state }}<template
+          v-if="target.course"
+        > · Current course</template></small>
       </button>
     </div>
     <small
