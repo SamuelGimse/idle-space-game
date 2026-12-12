@@ -1,13 +1,13 @@
 {
   "status": "preview-not-stable",
-  "sourceCommit": "f968b7aa56a9fe4173f3cf93e050bdc682e04365",
-  "sourceCiRun": "49000826184",
-  "buildRun": "49000858027",
+  "sourceCommit": "bdbe624ef469b31fd74451de9598825cfbc7d940",
+  "sourceCiRun": "49001826069",
+  "buildRun": "49001880463",
   "nodeVersion": "v24.22.3",
   "npmVersion": "11.19.1",
   "packageLockSha256": "23d5516a56c8fbe03c9725a933e6720c42a4045eb7ddc1b2770b3e63fcbee5bb",
-  "artifactGitBlob": "23ae453a91e1bbb4f6b3c220ea1059b8981d4789",
-  "artifactSha256": "3446cda0675cd1435759e2f161801f5bb4a98fc22d11727bef4642587ae5e7fe",
+  "artifactGitBlob": "e955a1037c11e5dc06675f1a43b3bec5ca7a47aa",
+  "artifactSha256": "abf74aff8aaec585c19a86599d70d79493118abf0b6e3abf9ddace0a3b27fef9",
   "persistenceNamespace": "idle-space-game-candidate",
   "browserSmoke": "passed"
 }
