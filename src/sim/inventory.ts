@@ -55,6 +55,10 @@ export class Inventory {
     };
   }
 
+  get totalUnits(): number {
+    return Object.values(this.stock).reduce((total, quantity) => total + quantity, 0);
+  }
+
   snapshot(): MaterialStock {
     const stock = { ironOre: this.stock.ironOre, ironBar: this.stock.ironBar };
     return {

@@ -27,6 +27,8 @@ const props = defineProps<{
   level: number;
   discoveries: number;
   targets: readonly NonNullable<ReturnType<CrewSession['targetReadout']>>[];
+  svaleNotice: string | undefined;
+  svaleLogAvailable: boolean;
 }>();
 const emit = defineEmits<{
   close: [];
@@ -39,10 +41,6 @@ const emit = defineEmits<{
 
 const offset = ref(0);
 const target = computed(() => props.targets[offset.value]);
-const canSetCourse = computed(() => {
-  const entry = target.value;
-  return !!entry && (entry.kind === 'planet' || entry.kind === 'comet' || entry.remaining > 0);
-});
 const displayIndex = computed(() =>
   props.targets.length ? `${offset.value + 1}/${props.targets.length}` : '0');
 const telemetryLabel = computed(() => `Radar L${props.level} · ${props.discoveries} known`);
@@ -102,6 +100,16 @@ function step(direction: number): void {
           Collector
         </button>
       </div>
+      <small
+        v-if="svaleNotice"
+      >{{ svaleNotice }} · Svale</small>
+      <button
+        v-if="svaleLogAvailable"
+        type="button"
+        @click="emit('inspect', 'wreck')"
+      >
+        Open Svale log
+      </button>
     </section>
     <aside
       class="radar-instrument telemetry-corner"
@@ -165,7 +173,7 @@ function step(direction: number): void {
         </button>
         <button
           type="button"
-          :disabled="!canSetCourse"
+          :disabled="!target.canSetCourse"
           :aria-label="'Course to ' + target.name"
           @click="emit('course', target.id)"
         >

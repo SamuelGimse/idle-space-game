@@ -41,7 +41,7 @@ export class BlueprintEditor {
 
   begin(id: string): boolean {
     const row = this.session.buildRows.find((entry) => entry.id === id);
-    if (!row || row.locked) return false;
+    if (row?.locked) return false;
     const placement = this.session.suggestBlueprint(id);
     if (!placement) return false;
     this.orderId = id;

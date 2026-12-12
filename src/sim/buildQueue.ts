@@ -10,6 +10,7 @@ import {
   type BlueprintPlacement,
   compactRoomCount,
   compactRoomLimit,
+  type ConstructionPlan,
   isCorridorKind,
   type PlacedBlueprint,
   planConstruction,
@@ -103,8 +104,8 @@ function validateSnapshot(saved: BuildSnapshot, compact: boolean): void {
     }
     ids.add(order.id);
   }
-  if (saved.orders.filter((order) => order.placement !== undefined).length > 1)
-    throw new Error('Multiple saved construction sites');
+  if (saved.orders.filter((order) => order.stage === 'carrying').length > 1)
+    throw new Error('Multiple saved construction loads');
   for (const order of saved.orders) {
     if (
       (order.paused !== undefined && typeof order.paused !== 'boolean') ||
@@ -177,6 +178,65 @@ export class BuildQueue {
       order.placement ? [{ ...order.placement, id: order.id, kind: order.kind }] : []);
   }
 
+  get sections() {
+    return this.completed.map(({ id, kind }) => ({ id, label: buildCatalog[kind] }));
+  }
+
+  sectionPlacement(id: string): BlueprintPlacement | undefined {
+    const section = this.completed.find((entry) => entry.id === id);
+    if (!section) return undefined;
+    const { x, y, rotation, mirrored, lane } = section;
+    return { x, y, rotation, mirrored, ...(lane === undefined ? {} : { lane }) };
+  }
+
+  relocationPreview(id: string, placement: BlueprintPlacement): ConstructionPlan | null {
+    const section = this.completed.find((entry) => entry.id === id);
+    if (!section || !this.base || !this.world) return null;
+    let ship = this.base;
+    let relocated: ConstructionPlan | null = null;
+    for (const blueprint of this.completed) {
+      const plan = planConstruction(
+        ship,
+        blueprint.id === id ? { ...section, ...placement } : blueprint,
+      );
+      if (!plan) return null;
+      if (blueprint.id === id) relocated = plan;
+      ship = plan.ship;
+    }
+    // Check against current access, which may differ from the initial locked-room set.
+    if (this.world.lockedRooms) ship = { ...ship, lockedRooms: this.world.lockedRooms };
+    const previous = new Map(this.world.doors.map((door) => [door.id, door]));
+    ship = {
+      ...ship,
+      doors: ship.doors.map((door) => ({
+        ...door,
+        open: previous.get(door.id)?.open ?? door.open,
+      })),
+    };
+    const pending = this.blueprints;
+    if (
+      !relocated ||
+      pending.some((blueprint, index) => !this.fitsSites(ship, blueprint, pending.slice(index + 1)))
+    )
+      return null;
+    const door = ship.doors.find((entry) => entry.id === relocated?.door.id);
+    return door ? { ...relocated, ship, door } : null;
+  }
+
+  relocate(
+    id: string,
+    placement: BlueprintPlacement,
+    allowed: (plan: ConstructionPlan) => boolean,
+  ): boolean {
+    const plan = this.relocationPreview(id, placement);
+    if (!plan || !this.world || !allowed(plan)) return false;
+    replaceGeometry(this.world, plan.ship);
+    this.completed = this.completed.map((entry) =>
+      entry.id === id ? { ...entry, ...placement } : entry);
+    this.changeCount++;
+    return true;
+  }
+
   canAdd(kind: BuildKind): boolean {
     if (!Object.hasOwn(buildCatalog, kind) || (kind === 'hullRoom' && !this.world?.starterDeck))
       return false;
@@ -202,16 +262,52 @@ export class BuildQueue {
   suggested(id: string): BlueprintPlacement | null {
     const order = this.orders.find((entry) => entry.id === id);
     const world = this.world;
-    return order && world ? suggestedPlacement(world, order.kind, id) : null;
+    if (!order || order.stage || !world) return null;
+    return (
+      order.placement ??
+      suggestedPlacement(world, order.kind, id, (placement) => this.canPlace(id, placement))
+    );
   }
 
   canPlace(id: string, placement: BlueprintPlacement): boolean {
     const order = this.orders.find((entry) => entry.id === id);
-    if (!order || order.stage || !this.world) return false;
-    const plan = planConstruction(this.world, { ...placement, id, kind: order.kind });
-    if (!plan) return false;
-    // Only one pending physical site at a time. Other orders can still reserve material.
-    return !this.orders.some((entry) => entry.id !== id && entry.placement);
+    const world = this.world;
+    return (
+      !!order &&
+      !order.stage &&
+      !!world &&
+      this.fitsSites(world, { ...placement, id, kind: order.kind }, this.blueprints)
+    );
+  }
+
+  private fitsSites(
+    world: Ship,
+    blueprint: PlacedBlueprint,
+    others: readonly PlacedBlueprint[],
+  ): boolean {
+    const plan = planConstruction(world, blueprint);
+    return (
+      !!plan &&
+      others.every(
+        (other) =>
+          other.id === blueprint.id || this.independentSites(world, blueprint, plan, other),
+      )
+    );
+  }
+
+  private independentSites(
+    world: Ship,
+    blueprint: PlacedBlueprint,
+    plan: ConstructionPlan,
+    other: PlacedBlueprint,
+  ): boolean {
+    const otherPlan = planConstruction(world, other);
+    // Either site may finish first, regardless of queue changes or a pause.
+    return (
+      !!otherPlan &&
+      !!planConstruction(plan.ship, other) &&
+      !!planConstruction(otherPlan.ship, blueprint)
+    );
   }
 
   place(id: string, placement: BlueprintPlacement): boolean {
@@ -289,6 +385,8 @@ export class BuildQueue {
   }
 
   destination(travel: Journey): Destination | null {
+    const load = this.orders.find((entry) => entry.stage === 'carrying');
+    if (load) return this.siteDestination(load, travel);
     if (this.inspection && this.world) {
       const room = this.world.rooms.find((entry) => entry.id === this.inspection);
       if (room) {
@@ -303,10 +401,22 @@ export class BuildQueue {
         if (travel.canReach(goal)) return goal;
       }
     }
-    const order =
-      this.orders.find((entry) => entry.stage && !entry.paused) ??
-      this.orders.find((entry) => entry.placement && entry.reserved && !entry.paused);
-    if (!order?.placement || !this.world) return null;
+    for (const order of this.orders) {
+      if (order.stage !== 'building' || order.paused) continue;
+      const site = this.siteDestination(order, travel);
+      if (site) return site;
+    }
+    if (!this.world) return null;
+    const coffin = stationFor('coffin', this.world);
+    if (!coffin || !travel.canReach(coffin)) return null;
+    const order = this.orders.find(
+      (entry) => entry.reserved && !entry.paused && this.siteDestination(entry, travel),
+    );
+    return order ? { ...coffin, id: order.id + ':collect' } : null;
+  }
+
+  private siteDestination(order: BuildOrder, travel: Journey): Destination | null {
+    if (!order.placement || !this.world) return null;
     const plan = planConstruction(this.world, {
       ...order.placement,
       id: order.id,
@@ -318,10 +428,7 @@ export class BuildQueue {
       tiles: [plan.approach],
       facing: 'north',
     };
-    if (!travel.canReach(buildPoint)) return null;
-    if (order.stage) return buildPoint;
-    const coffin = stationFor('coffin', this.world);
-    return coffin && travel.canReach(coffin) ? { ...coffin, id: order.id + ':collect' } : null;
+    return travel.canReach(buildPoint) ? buildPoint : null;
   }
 
   work(travel: Journey, seconds: number, canInstall: (ship: Ship) => boolean = () => true): void {
@@ -438,14 +545,11 @@ export class BuildQueue {
         compactRoomLimit
     )
       throw new Error('Compact room limit exceeded');
-    for (const order of saved.orders) {
-      if (
-        order.placement &&
-        (!this.world ||
-          !planConstruction(this.world, { ...order.placement, id: order.id, kind: order.kind }))
-      ) {
+    const placed = saved.orders.flatMap(({ id, kind, placement }) =>
+      placement ? [{ ...placement, id, kind }] : []);
+    for (const [index, blueprint] of placed.entries()) {
+      if (!this.world || !this.fitsSites(this.world, blueprint, placed.slice(index + 1)))
         throw new Error('Invalid saved construction site');
-      }
     }
     for (const order of this.orders) this.inventory.release('construction:' + order.id);
     this.orders = saved.orders.map((order) => ({

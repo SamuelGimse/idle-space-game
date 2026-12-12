@@ -15,7 +15,12 @@ import type {
 const props = defineProps<{
   map: RadarMap;
   mapOnly?: boolean;
-  details?: readonly { id: SpaceTargetId; distance: number; remaining: number }[];
+  details?: readonly {
+    id: SpaceTargetId;
+    distance: number;
+    remaining: number;
+    canSetCourse: boolean;
+  }[];
 }>();
 const emit = defineEmits<{
   inspect: [id: SpaceTargetId];
@@ -158,9 +163,7 @@ const rows = computed(() =>
           v-if="target.detail"
           type="button"
           :aria-label="'Course to ' + target.name"
-          :disabled="
-            target.kind !== 'comet' && target.kind !== 'planet' && target.detail.remaining === 0
-          "
+          :disabled="!target.detail.canSetCourse"
           @click="emit('course', target.id)"
         >
           Course

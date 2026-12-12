@@ -734,6 +734,19 @@ async function start(): Promise<void> {
       list.append(row);
     }
     container.append(list);
+    if (!manageOnly && session.builtSections.length) {
+      const sections = block('div', '', 'actions');
+      sections.append(block('strong', 'Built sections'));
+      for (const section of session.builtSections) {
+        sections.append(
+          button(`Relocate ${section.label} · ${section.id}`, () => {
+            if (!editor.begin(section.id)) inform('Section unavailable');
+            renderPanel();
+          }),
+        );
+      }
+      container.append(sections);
+    }
     if (manageOnly)
       container.append(button('Open Construction PC', () => choose(stationFor('constructionPc'))));
   }
@@ -1080,6 +1093,14 @@ async function start(): Promise<void> {
     container.append(
       block('small', `${flight.mode} · ${flight.enginesOn ? 'Thrust active' : 'Engines off'}`),
     );
+    if (flight.propulsion) {
+      container.append(
+        block(
+          'small',
+          `${flight.propulsion.electricDrives} electric drive(s) · Mass ${flight.propulsion.mass}`,
+        ),
+      );
+    }
     const gauges = block('div', '', 'gauges');
     gauges.append(
       meter('Speed', flight.speed, flight.maxSpeed, `${flight.speed.toFixed(1)} px/s`),
@@ -1170,6 +1191,12 @@ async function start(): Promise<void> {
       radarSelection = id;
       openTarget(id);
     };
+    const svaleLog = session.svaleLog;
+    if (svaleLog) {
+      const unread = svaleLog.find((entry) => entry.available && !entry.read);
+      if (unread) container.append(block('small', unread.title + ' · Svale'));
+      container.append(button('Open Svale log', () => inspect('wreck')));
+    }
     const sector = map.sector ? map.sector.x + ':' + map.sector.y : 'Unknown';
     const heading = map.heading === null ? 'Stationary' : (Math.round(map.heading) % 360) + '°';
     region.append(
@@ -1205,11 +1232,10 @@ async function start(): Promise<void> {
       open.setAttribute('aria-pressed', String(target.selected));
       const course = button('Course', () => {
         const current = session.targetReadout(target.id);
-        if (current && (current.orbit || current.cometSearch || current.remaining > 0))
-          session.setCourse(target.id);
+        if (current?.canSetCourse) session.setCourse(target.id);
         renderPanel();
       });
-      course.disabled = !readout.orbit && !readout.cometSearch && readout.remaining === 0;
+      course.disabled = !readout.canSetCourse;
       course.setAttribute('aria-label', `Course to ${target.name}`);
       const controls = block('div', '', 'row-controls');
       controls.append(open, course);
@@ -1264,9 +1290,7 @@ async function start(): Promise<void> {
       session.setCourse(target.id);
       renderPanel();
     });
-    course.disabled =
-      (!target.orbit && !target.cometSearch && target.remaining === 0) ||
-      session.exclusiveExteriorWork;
+    course.disabled = !target.canSetCourse;
     const probe = target.kind === 'planet' ? session.probeReadout : null;
     const collect = button(
       session.evaEnabled && target.kind === 'wreck'
@@ -1350,6 +1374,20 @@ async function start(): Promise<void> {
       return;
     }
     container.append(actions);
+    if (target.svaleLog) {
+      const log = block('section', '');
+      log.setAttribute('aria-label', 'Svale log');
+      for (const entry of target.svaleLog) {
+        if (entry.read) log.append(block('strong', entry.title), block('p', entry.text));
+        else if (entry.available)
+          log.append(
+            button(entry.title, () => {
+              if (session.readSvaleLog(entry.id)) renderPanel();
+            }),
+          );
+      }
+      container.append(log);
+    }
     if (session.miningEnabled && target.kind === 'asteroid')
       container.append(
         block('small', 'Automatic physical mining. Set course and stop within cannon range.'),
@@ -1452,6 +1490,18 @@ async function start(): Promise<void> {
     }
     if (panel === 'construction') {
       if (session.constructionAvailable) {
+        const assignment = session.builderAssignment;
+        if (assignment) {
+          const assign = button(
+            assignment.assigned ? 'Return construction to Callum' : 'Assign Pip to construction',
+            () => {
+              session.setBuilderAssignment(!assignment.assigned);
+              renderPanel();
+            },
+          );
+          assign.disabled = !assignment.canChange;
+          content.append(assign);
+        }
         blueprintControls(content);
         buildControls(content);
         if (session.layoutId === 'home-v4') upgradeControls(content);
@@ -1552,6 +1602,14 @@ async function start(): Promise<void> {
       );
       if (solar.battery) {
         content.append(meter('Battery charge', solar.battery.percent, 100, solar.battery.status));
+      }
+      if (solar.powerPriority) {
+        content.append(
+          button(`Power priority · ${solar.powerPriority}`, () => {
+            session.togglePowerPriority();
+            renderPanel();
+          }),
+        );
       }
       content.append(
         button(session.systems.solarEnabled ? 'Solar: On' : 'Solar: Off', () => {
@@ -1678,8 +1736,12 @@ async function start(): Promise<void> {
       );
     }
     if (panel === 'robot') {
-      if (session.botAvailable) robotControls(content);
-      else {
+      if (session.botAvailable) {
+        robotControls(content);
+        const capacity = session.robotCapacity;
+        if (capacity)
+          content.append(block('small', `Processor slots ${capacity.active}/${capacity.maximum}`));
+      } else {
         const pip = session.roomReadout('pip');
         content.append(
           block('small', pip.requirements),

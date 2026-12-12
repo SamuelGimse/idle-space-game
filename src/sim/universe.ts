@@ -280,6 +280,16 @@ function historicalTarget(
     : undefined;
 }
 
+type ExtractionClaim = {
+  readonly owner: string;
+  readonly targetId: SpaceTargetId;
+  readonly cargo: boolean;
+};
+
+function validExtractionOwner(owner: string): boolean {
+  return typeof owner === 'string' && owner.length > 0 && owner.length <= 128;
+}
+
 export type UniverseSave = {
   readonly version: 1;
   readonly seed: number;
@@ -289,6 +299,7 @@ export type UniverseSave = {
   readonly extracted: readonly (readonly [SpaceTargetId, number])[];
   readonly discovered: readonly SpaceTargetId[];
   readonly retainedTargets?: readonly SpaceTargetId[];
+  readonly extractionClaims?: readonly ExtractionClaim[];
 };
 
 export class Universe {
@@ -296,6 +307,8 @@ export class Universe {
   private radar = 1;
   private collector = 1;
   private readonly extracted = new Map<SpaceTargetId, number>();
+  private readonly claims = new Map<string, ExtractionClaim>();
+  private readonly delivering = new Set<string>();
   private readonly discoveries = new Set<SpaceTargetId>(['wreck', 'asteroid']);
   private readonly sectors = new Map<string, readonly SpaceTarget[]>();
   private retained = new Map<SpaceTargetId, SpaceTarget>();
@@ -374,10 +387,71 @@ export class Universe {
     return !!target && target.kind === 'asteroid' && this.remaining(id) === 0;
   }
 
-  consume(id: SpaceTargetId): boolean {
-    if (this.remaining(id) < 1) return false;
+  hasExtractionReservation(id: SpaceTargetId): boolean {
+    for (const claim of this.claims.values()) {
+      if (claim.targetId === id && !claim.cargo) return true;
+    }
+    return false;
+  }
+
+  available(id: SpaceTargetId): number {
+    return this.remaining(id) - Number(this.hasExtractionReservation(id));
+  }
+
+  extractionClaim(owner: string): Readonly<ExtractionClaim> | undefined {
+    const claim = this.claims.get(owner);
+    return claim && { ...claim };
+  }
+
+  reserveExtraction(owner: string, targetId: SpaceTargetId): boolean {
+    if (
+      !validExtractionOwner(owner) ||
+      this.claims.has(owner) ||
+      !this.isKnown(targetId) ||
+      this.base(targetId)?.kind !== 'asteroid' ||
+      this.hasExtractionReservation(targetId) ||
+      this.remaining(targetId) < 1
+    )
+      return false;
+    this.claims.set(owner, { owner, targetId, cargo: false });
+    return true;
+  }
+
+  releaseExtraction(owner: string): boolean {
+    const claim = this.claims.get(owner);
+    return !!claim && !claim.cargo && this.claims.delete(owner);
+  }
+
+  takeExtraction(owner: string): boolean {
+    const claim = this.claims.get(owner);
+    if (!claim || claim.cargo || this.remaining(claim.targetId) < 1) return false;
+    this.recordExtraction(claim.targetId);
+    this.claims.set(owner, { ...claim, cargo: true });
+    return true;
+  }
+
+  deliverExtraction(owner: string, receive: (ore: OreId) => boolean): boolean {
+    const claim = this.claims.get(owner);
+    if (!claim?.cargo || this.delivering.has(owner)) return false;
+    const ore = this.base(claim.targetId)?.ore ?? 'ironOre';
+    this.delivering.add(owner);
+    try {
+      if (!receive(ore)) return false;
+      this.claims.delete(owner);
+      return true;
+    } finally {
+      this.delivering.delete(owner);
+    }
+  }
+
+  private recordExtraction(id: SpaceTargetId): void {
     this.extracted.set(id, (this.extracted.get(id) ?? 0) + 1);
     this.discoveries.add(id);
+  }
+
+  consume(id: SpaceTargetId): boolean {
+    if (this.available(id) < 1) return false;
+    this.recordExtraction(id);
     return true;
   }
 
@@ -507,12 +581,20 @@ export class Universe {
       extracted: [...this.extracted.entries()].sort(([a], [b]) => a.localeCompare(b)),
       discovered: this.knownIds,
       retainedTargets: [...this.retained.keys()].sort(),
+      ...(this.claims.size
+        ? {
+          extractionClaims: [...this.claims.values()]
+            .sort((first, second) => first.owner.localeCompare(second.owner))
+            .map((claim) => ({ ...claim })),
+        }
+        : {}),
     };
   }
 
   restore(saved?: UniverseSave): void {
     const retained = new Map<SpaceTargetId, SpaceTarget>();
     const blockedPlanets = new Set<SpaceTargetId>();
+    const claims = new Map<string, ExtractionClaim>();
     if (saved) {
       if (
         saved.version !== 1 ||
@@ -554,30 +636,66 @@ export class Universe {
         }
       }
       const resolve = (id: SpaceTargetId) => retained.get(id) ?? this.generatedTarget(id);
-      const unique = new Set<string>();
+      const depletion = new Map<SpaceTargetId, number>();
       for (const [id, count] of saved.extracted) {
         const target = resolve(id);
         if (
           !target ||
-          unique.has(id) ||
+          depletion.has(id) ||
           !Number.isInteger(count) ||
           count < 1 ||
           count > target.stock + (saved.collectorLevel >= 2 ? target.deepStock : 0)
         )
           throw new Error('Invalid world depletion');
-        unique.add(id);
+        depletion.set(id, count);
       }
       if (
         new Set(saved.discovered).size !== saved.discovered.length ||
         saved.discovered.some((id) => !resolve(id))
       )
         throw new Error('Invalid discoveries');
+      const savedClaims = saved.extractionClaims === undefined ? [] : saved.extractionClaims;
+      if (!Array.isArray(savedClaims) || savedClaims.length > maxRecords)
+        throw new Error('Invalid extraction claims');
+      const reserved = new Set<SpaceTargetId>();
+      const carried = new Map<SpaceTargetId, number>();
+      const discovered = new Set(saved.discovered);
+      for (const claim of savedClaims) {
+        const target = claim && resolve(claim.targetId);
+        if (
+          !claim ||
+          !validExtractionOwner(claim.owner) ||
+          typeof claim.cargo !== 'boolean' ||
+          claims.has(claim.owner) ||
+          !discovered.has(claim.targetId) ||
+          target?.kind !== 'asteroid'
+        )
+          throw new Error('Invalid extraction claim');
+        const removed = depletion.get(target.id) ?? 0;
+        if (claim.cargo) {
+          const count = (carried.get(target.id) ?? 0) + 1;
+          if (count > removed) throw new Error('Invalid carried ore');
+          carried.set(target.id, count);
+        } else {
+          const capacity = target.stock + (saved.collectorLevel >= 2 ? target.deepStock : 0);
+          if (reserved.has(target.id) || removed >= capacity)
+            throw new Error('Invalid reserved ore');
+          reserved.add(target.id);
+        }
+        claims.set(claim.owner, {
+          owner: claim.owner,
+          targetId: claim.targetId,
+          cargo: claim.cargo,
+        });
+      }
     }
     this.elapsed = saved?.elapsed ?? 0;
     this.radar = saved?.radarLevel ?? 1;
     this.collector = saved?.collectorLevel ?? 1;
     this.extracted.clear();
     for (const [id, count] of saved?.extracted ?? []) this.extracted.set(id, count);
+    this.claims.clear();
+    for (const [owner, claim] of claims) this.claims.set(owner, claim);
     this.discoveries.clear();
     for (const id of saved?.discovered ?? ['wreck', 'asteroid']) this.discoveries.add(id);
     this.retained = retained;

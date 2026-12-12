@@ -86,6 +86,8 @@ const {
   smelterUpgrade,
   selectedEquipment,
   roomExpansion,
+  builtSections,
+  builderAssignment,
   roomRecipes,
   starterDeck,
   legacyLayout,
@@ -117,6 +119,7 @@ const {
   placementDescription,
   placementValid,
   beginBlueprint,
+  toggleBuilderAssignment,
   nudgeBlueprint,
   rotateBlueprint,
   mirrorBlueprint,
@@ -126,6 +129,7 @@ const {
   solarEnabled,
   powerSummary,
   toggleSolar,
+  togglePowerPriority,
   manualFlight,
   machinePriority,
   setMachinePriority,
@@ -161,6 +165,7 @@ const {
   activeProgress,
   brakeFlight,
   enterOrbit,
+  readSvaleLog,
   upgradeRadar,
   upgradeCollector,
   collectTarget,
@@ -172,6 +177,7 @@ const {
   cancelBuild,
   pauseBuild,
   botStatus,
+  robotCapacity,
   transportPolicy,
   transportSummary,
   setTransportPolicy,
@@ -460,6 +466,8 @@ function changeTransportPolicy(event: Event): void {
         :level="radar.level"
         :discoveries="radar.discoveries"
         :targets="radarTargets"
+        :svale-notice="radar.svaleNotice"
+        :svale-log-available="!!radar.svaleLog"
         @close="close"
         @select="selectRadarTarget"
         @cannon="show('cannon')"
@@ -874,6 +882,18 @@ function changeTransportPolicy(event: Event): void {
             <template
               v-else-if="panel === 'construction'"
             >
+              <button
+                v-if="builderAssignment"
+                type="button"
+                :disabled="!builderAssignment.canChange"
+                @click="toggleBuilderAssignment"
+              >
+                {{
+                  builderAssignment.assigned
+                    ? 'Return construction to Callum'
+                    : 'Assign Pip to construction'
+                }}
+              </button>
               <BuildQueuePanel
                 :rows="buildRows"
                 :can-order="canOrder && storageReady"
@@ -882,6 +902,7 @@ function changeTransportPolicy(event: Event): void {
                 :corridors-available="!legacyLayout"
                 :advanced-modules-available="starterDeck"
                 :room-expansion="roomExpansion"
+                :built-sections="builtSections"
                 :placement-description="placementDescription"
                 :placement-valid="placementValid"
                 @add="addBuild"
@@ -976,6 +997,9 @@ function changeTransportPolicy(event: Event): void {
               v-else-if="panel === 'robot'"
             >
               <strong>{{ botStatus }}</strong>
+              <small
+                v-if="robotCapacity"
+              >Processor slots {{ robotCapacity.active }}/{{ robotCapacity.maximum }}</small>
               <small>{{ transportSummary }}</small>
               <label>
                 Default transport worker
@@ -1014,6 +1038,10 @@ function changeTransportPolicy(event: Event): void {
             <template
               v-else-if="panel === 'cockpit'"
             >
+              <small
+                v-if="flight.propulsion"
+              >{{ flight.propulsion.electricDrives }} electric drive(s) · Mass
+                {{ flight.propulsion.mass }}</small>
               <small>{{ flight.mode }} · {{ flight.enginesOn ? 'Thrust active' : 'Engines off' }}</small>
               <div
                 class="choices"
@@ -1093,6 +1121,16 @@ function changeTransportPolicy(event: Event): void {
               >
                 Open Construction PC
               </button>
+              <small
+                v-if="radar.svaleNotice"
+              >{{ radar.svaleNotice }} · Svale</small>
+              <button
+                v-if="radar.svaleLog"
+                type="button"
+                @click="inspectRadarTarget('wreck')"
+              >
+                Open Svale log
+              </button>
               <RadarMap
                 :map="radarMap"
                 :details="radarTargets"
@@ -1160,11 +1198,7 @@ function changeTransportPolicy(event: Event): void {
               >
                 <button
                   type="button"
-                  :disabled="
-                    (targetView.remaining === 0 && !targetView.cometSearch && !targetView.orbit) ||
-                      !!evaReadout?.active ||
-                      !!probeReadout?.active
-                  "
+                  :disabled="!targetView.canSetCourse"
                   @click="setCourse(targetView.id)"
                 >
                   Set course
@@ -1203,6 +1237,29 @@ function changeTransportPolicy(event: Event): void {
                   Mining Cannon
                 </button>
               </div>
+              <section
+                v-if="targetView.svaleLog"
+                aria-label="Svale log"
+              >
+                <div
+                  v-for="entry in targetView.svaleLog"
+                  :key="entry.id"
+                >
+                  <template
+                    v-if="entry.read"
+                  >
+                    <strong>{{ entry.title }}</strong>
+                    <p>{{ entry.text }}</p>
+                  </template>
+                  <button
+                    v-else-if="entry.available"
+                    type="button"
+                    @click="readSvaleLog(entry.id)"
+                  >
+                    {{ entry.title }}
+                  </button>
+                </div>
+              </section>
               <small
                 v-if="targetView.orbit?.requirement"
               >{{ targetView.orbit.requirement }}</small>
@@ -1428,6 +1485,13 @@ function changeTransportPolicy(event: Event): void {
                 @click="toggleSolar"
               >
                 {{ solarEnabled ? 'Solar: On' : 'Solar: Off' }}
+              </button>
+              <button
+                v-if="solar.powerPriority"
+                type="button"
+                @click="togglePowerPriority"
+              >
+                Power priority · {{ solar.powerPriority }}
               </button>
               <template
                 v-if="evaReadout"

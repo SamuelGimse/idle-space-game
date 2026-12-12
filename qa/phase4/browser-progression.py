@@ -55,7 +55,7 @@ def target(page, title):
     button(page, 'Radar').click()
     button(page, 'Inspect ' + title).click()
     expect(page.locator('.popover .heading strong')).to_have_text(title)
-    expect(page.locator('.popover')).to_contain_text('Prototype resource operation')
+    expect(button(page, 'Set course')).to_be_visible()
 
 
 def smelter(page):

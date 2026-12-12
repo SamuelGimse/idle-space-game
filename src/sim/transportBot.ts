@@ -1,5 +1,6 @@
 import {
   stationFor,
+  stationsFor,
 } from '../content/home.ts';
 import {
   type Destination,
@@ -12,10 +13,17 @@ import {
 } from './production.ts';
 import {
   isWalkable,
+  tileKey,
 } from './ship.ts';
 import type {
   GameState,
 } from './world.ts';
+
+const batteryCapacity = 120;
+const lowBattery = 40;
+const rechargeWatts = 2;
+const rechargeDestination = 'pip-recharge';
+const chargers = new Set(['robotDock', 'robotDockTwo', 'bayRobotDock']);
 
 const dock: Destination = { id: 'pip-dock', tiles: [{ x: 12, y: 6 }], facing: 'south' };
 const patrol: readonly Destination[] = [
@@ -28,6 +36,13 @@ const patrol: readonly Destination[] = [
 
 export type PipPose =
   'idle' | 'idle_look' | 'move' | 'carry' | 'wait' | 'inspect' | 'curious' | 'pickup' | 'dropoff';
+
+function isExternalDestination(id: string | undefined): boolean {
+  return (
+    !!id &&
+    (id.startsWith('mining:') || id.startsWith('build-') || id.startsWith('inspect:module-build-'))
+  );
+}
 
 type ExternalTransport = {
   destination: Destination | null;
@@ -45,12 +60,15 @@ export class TransportBot {
   private idleSeconds = 0;
   private patrolIndex = 0;
   private retrySeconds = 0;
+  private batteryCharge: number | null;
+  private suppliedWatts = 0;
   private readonly externalCargo: () => boolean;
 
   constructor(world: GameState, production: ProductionOrders, externalCargo = () => false) {
     this.externalCargo = externalCargo;
     this.world = world;
     this.production = production;
+    this.batteryCharge = world.starterDeck ? batteryCapacity : null;
     const spine = world.starterDeck
       ? world.rooms.find((room) => room.id === 'main-corridor')
       : undefined;
@@ -80,6 +98,8 @@ export class TransportBot {
     this.idleSeconds = 0;
     this.patrolIndex = 0;
     this.retrySeconds = 0;
+    if (this.batteryCharge !== null) this.batteryCharge = batteryCapacity;
+    this.suppliedWatts = 0;
   }
 
   get currentTask(): TransportTask | null {
@@ -88,6 +108,28 @@ export class TransportBot {
 
   get enabled(): boolean {
     return this.assigned;
+  }
+
+  private get needsCharge(): boolean {
+    return (
+      this.batteryCharge !== null &&
+      (this.batteryCharge <= lowBattery || this.travel.active?.id === rechargeDestination)
+    );
+  }
+
+  get canTakeLoad(): boolean {
+    return !this.needsCharge;
+  }
+
+  private get atCharger(): boolean {
+    if (this.travel.active?.id !== rechargeDestination || this.travel.state !== 'arrived')
+      return false;
+    const position = this.travel.position;
+    return stationsFor(this.world).some(
+      (station) =>
+        chargers.has(station.id) &&
+        station.tiles.some((tile) => tile.x === position.x && tile.y === position.y),
+    );
   }
 
   get pose(): PipPose {
@@ -101,14 +143,32 @@ export class TransportBot {
   }
 
   get status(): string {
+    const activity = this.activity;
+    if (this.batteryCharge === null) return activity;
+    const percent = Math.round((this.batteryCharge * 100) / batteryCapacity);
+    return activity + ' · Battery ' + percent + '%';
+  }
+
+  private get activity(): string {
     if (this.travel.waitingForTraffic || this.travel.state === 'blocked')
       return 'Waiting for a clear path';
-    if (this.externalCargo()) return 'Delivering collected ore';
+    if (this.externalCargo()) {
+      return this.travel.active?.id.startsWith('mining:')
+        ? 'Delivering collected ore'
+        : 'Delivering cargo';
+    }
     if (this.travel.active?.id === 'mining:ore-pickup')
       return 'Collecting ore from magnetic intake';
     if (this.task) return transportLabel(this.task);
+    if (this.travel.active?.id.startsWith('build-')) return 'Working on construction';
     if (this.assigned && this.production.carriedMaterial)
       return 'Holding cargo · waiting for route';
+    if (this.needsCharge) {
+      if (this.atCharger) return this.suppliedWatts > 0 ? 'Charging' : 'Waiting for charger power';
+      return this.travel.active?.id === rechargeDestination
+        ? 'Returning to charger'
+        : 'Waiting for a reachable charger';
+    }
     if (this.travel.state === 'walking') return 'Exploring the ship';
     if (this.pose === 'inspect') return 'Inspecting the hull';
     if (this.pose === 'curious' || this.pose === 'idle_look') return 'Looking around';
@@ -122,7 +182,7 @@ export class TransportBot {
     this.assigned = enabled;
     this.task = null;
     this.idleSeconds = 0;
-    this.travel.cancel();
+    if (this.travel.active?.id !== rechargeDestination) this.travel.cancel();
   }
 
   refresh(): void {
@@ -187,20 +247,86 @@ export class TransportBot {
     }
   }
 
+  private move(delta: number): void {
+    const before = this.travel.feet;
+    this.travel.tick(delta);
+    if (this.batteryCharge === null) return;
+    const after = this.travel.feet;
+    const distance = Math.abs(after.x - before.x) + Math.abs(after.y - before.y);
+    this.batteryCharge = Math.max(0, this.batteryCharge - distance);
+  }
+
+  private returnToCharger(delta: number): void {
+    if (
+      this.travel.active?.id === rechargeDestination &&
+      (this.travel.state === 'walking' || this.atCharger)
+    ) {
+      this.move(delta);
+      return;
+    }
+    this.retrySeconds = Math.max(0, this.retrySeconds - delta);
+    if (this.retrySeconds > 0) return;
+    this.retrySeconds = 1;
+    let shortest = Infinity;
+    let destination: Destination | null = null;
+    for (const station of stationsFor(this.world)) {
+      if (!chargers.has(station.id)) continue;
+      const route = this.travel.findRoute(new Set(station.tiles.map(tileKey)));
+      if (!route || route.length >= shortest) continue;
+      shortest = route.length;
+      destination = { id: rechargeDestination, tiles: station.tiles, facing: station.facing };
+    }
+    if (!destination) return;
+    this.travel.go(destination);
+    this.move(delta);
+  }
+
+  receiveCharge(delta: number, availableWatts: number): number {
+    const charge = this.batteryCharge;
+    this.suppliedWatts = 0;
+    if (
+      charge === null ||
+      !this.atCharger ||
+      !Number.isFinite(delta) ||
+      delta <= 0 ||
+      !Number.isFinite(availableWatts) ||
+      availableWatts <= 0
+    ) {
+      return 0;
+    }
+    const supplied = Math.min(availableWatts, rechargeWatts, (batteryCapacity - charge) / delta);
+    this.suppliedWatts = supplied;
+    this.batteryCharge = Math.min(batteryCapacity, charge + supplied * delta);
+    if (this.batteryCharge >= batteryCapacity - 1e-9) {
+      this.batteryCharge = batteryCapacity;
+      this.retrySeconds = 0;
+      this.travel.cancel();
+    }
+    return supplied;
+  }
+
   tick(delta: number, external?: ExternalTransport): void {
     if (!Number.isFinite(delta) || delta <= 0) return;
     this.refresh();
+    const holding = this.assigned && !!this.production.carriedMaterial;
+    // Finish existing custody on reserve drive. Low charge stops new pickups and patrols.
+    if (this.needsCharge && !holding && !external?.holding) {
+      this.task = null;
+      if (this.travel.active?.id !== rechargeDestination) this.travel.cancel();
+      this.returnToCharger(delta);
+      return;
+    }
     if (external && (external.holding || external.destination)) {
       if (this.task || (this.assigned && this.production.carriedMaterial))
         throw new Error('Pip cannot carry two transport loads');
       const destination = external.destination;
       if (destination && this.travel.active?.id !== destination.id) this.travel.go(destination);
-      if (!destination && this.travel.active?.id.startsWith('mining:')) this.travel.cancel();
-      this.travel.tick(delta);
+      if (!destination && isExternalDestination(this.travel.active?.id)) this.travel.cancel();
+      this.move(delta);
       if (destination && this.travel.state === 'arrived' && external.arrive()) this.travel.cancel();
       return;
     }
-    if (this.travel.active?.id.startsWith('mining:')) this.travel.cancel();
+    if (isExternalDestination(this.travel.active?.id)) this.travel.cancel();
     if (this.task && this.travel.state === 'blocked') {
       this.task = null;
       this.travel.cancel();
@@ -219,7 +345,6 @@ export class TransportBot {
       }
     }
     // A carried load never becomes an idle activity, even with a closed door.
-    const holding = this.assigned && !!this.production.carriedMaterial;
     if (!this.task && !holding && !this.travel.yielded) {
       if (this.travel.state === 'walking' && this.travel.waitingForTraffic) {
         this.retrySeconds += delta;
@@ -238,7 +363,7 @@ export class TransportBot {
         this.retrySeconds = 0;
       }
     }
-    this.travel.tick(delta);
+    this.move(delta);
     if (
       this.task &&
       this.travel.state === 'arrived' &&
@@ -258,6 +383,7 @@ export class TransportBot {
       idleSeconds: this.idleSeconds,
       patrolIndex: this.patrolIndex,
       retrySeconds: this.retrySeconds,
+      ...(this.batteryCharge === null ? {} : { batteryCharge: this.batteryCharge }),
     };
   }
 
@@ -277,6 +403,17 @@ export class TransportBot {
       !Number.isSafeInteger(patrolIndex)
     )
       throw new Error('Invalid Pip idle state');
+    const charge = saved.batteryCharge;
+    if (
+      charge !== undefined &&
+      (!this.world.starterDeck ||
+        !Number.isFinite(charge) ||
+        charge < 0 ||
+        charge > batteryCapacity)
+    )
+      throw new Error('Invalid saved Pip battery');
+    if (this.world.starterDeck) this.batteryCharge = charge ?? batteryCapacity;
+    this.suppliedWatts = 0;
     this.assigned = saved.enabled;
     this.task = saved.task;
     this.idleSeconds = idleSeconds;

@@ -25,6 +25,9 @@ import {
   starterEquipmentRestoration,
 } from '../content/restorationCatalog.ts';
 import type {
+  SvaleLogEntry,
+} from '../content/svaleLog.ts';
+import type {
   ShipCamera,
 } from '../render/camera.ts';
 import {
@@ -245,6 +248,14 @@ export function useDeckView(sprites: SpriteSet) {
   const roomExpansion = computed(() => {
     void queueRevision.value;
     return session.roomExpansion;
+  });
+  const builtSections = computed(() => {
+    void queueRevision.value;
+    return session.builtSections;
+  });
+  const builderAssignment = computed(() => {
+    void queueRevision.value;
+    return session.builderAssignment;
   });
   const legacyLayout = session.layoutId !== 'home-v4';
   const upgradeOptions = computed(() => {
@@ -508,15 +519,18 @@ export function useDeckView(sprites: SpriteSet) {
   }
   function setRadarCourse(id: SpaceTargetId): void {
     const target = session.targetReadout(id);
-    if (target && (target.orbit || target.cometSearch || target.remaining > 0)) setCourse(id);
+    if (target?.canSetCourse) setCourse(id);
   }
   const radar = computed(() => {
     void queueRevision.value;
     const universe = session.systems.universe;
+    const svaleLog = session.svaleLog;
     return {
       level: universe.radarLevel,
       range: universe.radarRange,
       discoveries: universe.knownIds.length,
+      svaleLog,
+      svaleNotice: svaleLog?.find((entry) => entry.available && !entry.read)?.title,
     };
   });
   const collectorLevel = computed(() => {
@@ -747,6 +761,10 @@ export function useDeckView(sprites: SpriteSet) {
     void queueRevision.value;
     return session.botAvailable ? session.bot.status : 'Not installed';
   });
+  const robotCapacity = computed(() => {
+    void queueRevision.value;
+    return session.robotCapacity;
+  });
   const transportPolicy = computed(() => {
     void queueRevision.value;
     return session.transportPolicy;
@@ -792,6 +810,10 @@ export function useDeckView(sprites: SpriteSet) {
     if (!editor.begin(id)) inform('No valid blueprint placement');
     queueRevision.value++;
   }
+  function toggleBuilderAssignment(): void {
+    const assignment = session.builderAssignment;
+    if (assignment && session.setBuilderAssignment(!assignment.assigned)) update();
+  }
   function nudgeBlueprint(dx: number, dy: number): void {
     editor.nudge(dx, dy);
     queueRevision.value++;
@@ -821,6 +843,9 @@ export function useDeckView(sprites: SpriteSet) {
     session.systems.solarEnabled = !session.systems.solarEnabled;
     queueRevision.value++;
   }
+  function togglePowerPriority(): void {
+    if (session.togglePowerPriority()) update();
+  }
   function toggleManualFlight(): void {
     session.toggleManualFlight();
     queueRevision.value++;
@@ -840,6 +865,9 @@ export function useDeckView(sprites: SpriteSet) {
   function enterOrbit(id: SpaceTargetId): void {
     session.enterOrbit(id);
     update();
+  }
+  function readSvaleLog(entry: SvaleLogEntry): void {
+    if (session.readSvaleLog(entry)) update();
   }
   function upgradeRadar(): void {
     session.upgradeRadar();
@@ -1370,6 +1398,8 @@ export function useDeckView(sprites: SpriteSet) {
     smelterUpgrade,
     selectedEquipment,
     roomExpansion,
+    builtSections,
+    builderAssignment,
     craftingRecipes,
     roomRecipes,
     starterDeck: session.starterDeck,
@@ -1430,6 +1460,7 @@ export function useDeckView(sprites: SpriteSet) {
     placementDescription,
     placementValid,
     beginBlueprint,
+    toggleBuilderAssignment,
     nudgeBlueprint,
     rotateBlueprint,
     mirrorBlueprint,
@@ -1439,6 +1470,7 @@ export function useDeckView(sprites: SpriteSet) {
     solarEnabled,
     powerSummary,
     toggleSolar,
+    togglePowerPriority,
     manualFlight,
     machinePriority,
     setMachinePriority,
@@ -1476,6 +1508,7 @@ export function useDeckView(sprites: SpriteSet) {
     activeProgress,
     brakeFlight,
     enterOrbit,
+    readSvaleLog,
     upgradeRadar,
     upgradeCollector,
     collectTarget,
@@ -1487,6 +1520,7 @@ export function useDeckView(sprites: SpriteSet) {
     cancelBuild,
     pauseBuild,
     botStatus,
+    robotCapacity,
     transportPolicy,
     transportSummary,
     setTransportPolicy,

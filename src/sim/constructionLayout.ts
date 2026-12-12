@@ -448,13 +448,16 @@ export function suggestedPlacement(
   world: Ship,
   kind: PlacedBlueprint['kind'],
   id: string,
+  available: (placement: BlueprintPlacement) => boolean = () => true,
 ): BlueprintPlacement | null {
+  const valid = (placement: BlueprintPlacement) =>
+    !!planConstruction(world, { ...placement, kind, id }) && available(placement);
   if (isCorridorKind(kind)) {
     for (const port of expansionPorts(world)) {
       for (const rotation of [0, 90, 180, 270] as const) {
         for (const lane of [0, 1] as const) {
           const placement = { ...port.tile, rotation, mirrored: false, lane };
-          if (planConstruction(world, { ...placement, kind, id })) return placement;
+          if (valid(placement)) return placement;
         }
       }
     }
@@ -489,7 +492,7 @@ export function suggestedPlacement(
             rotation,
             mirrored: false,
           };
-          if (planConstruction(world, { ...placement, kind, id })) return placement;
+          if (valid(placement)) return placement;
         }
       }
     }
@@ -498,7 +501,7 @@ export function suggestedPlacement(
   for (let y = -2; y <= 32; y++) {
     for (let x = 0; x <= 96; x++) {
       const placement = { x, y, rotation: 0, mirrored: false } as const;
-      if (planConstruction(world, { ...placement, kind, id })) return placement;
+      if (valid(placement)) return placement;
     }
   }
   return null;

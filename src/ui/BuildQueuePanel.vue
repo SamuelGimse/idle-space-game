@@ -32,6 +32,7 @@ const props = defineProps<{
   corridorsAvailable?: boolean;
   placementCorridor?: boolean;
   roomExpansion?: CrewSession['roomExpansion'];
+  builtSections?: CrewSession['builtSections'];
 }>();
 
 const emit = defineEmits<{
@@ -294,6 +295,20 @@ function drop(index: number): void {
           :description="`${Math.floor(order.progress * 100)}%`"
         />
       </div>
+    </div>
+    <div
+      v-if="!manageOnly && builtSections?.length"
+      class="build-actions"
+    >
+      <strong>Built sections</strong>
+      <button
+        v-for="section in builtSections"
+        :key="section.id"
+        type="button"
+        @click="emit('place', section.id)"
+      >
+        Relocate {{ section.label }} · {{ section.id }}
+      </button>
     </div>
   </section>
 </template>
