@@ -44,7 +44,7 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install playwright==1.55.0
       - run: python -m playwright install --with-deps chromium
-      - name: Verify new modular bridge in actual Vue browser
+      - name: Verify new modular bridge in actual Vue browser (updated terminal prerequisites)
         run: |
           python qa/phase4/browser-vue.py
           python qa/phase4/browser-restoration.py

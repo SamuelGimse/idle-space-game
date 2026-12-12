@@ -76,9 +76,14 @@ def run(page, origin, output):
     page.goto(origin, wait_until='load')
     expect(page.locator('canvas.deck')).to_be_visible()
     expect(button(page, 'Settings')).to_be_visible()
+    page.wait_for_function("""() => {
+        const canvas = document.querySelector('canvas.deck');
+        return canvas && canvas.width === canvas.clientWidth && canvas.height === canvas.clientHeight &&
+          canvas.getContext('2d').getImageData(0, 0, 1, 1).data[3] > 0;
+      }""", timeout=10000)
 
     initial = export_save(page)
-    assert initial['layout'] == 'home-v4'
+    assert initial['layout'] == 'home-v4' and initial['bridgeRevision'] == 2
     assert len(initial['restoration']['locked']) == 9
     assert initial['restoration']['orders'] == []
     assert not initial['restoration']['recoveredScrap']
@@ -92,6 +97,24 @@ def run(page, origin, output):
     close(page)
     button(page, 'Fit ship').click()
     page.clock.run_for(100)
+
+    # Actual physical terminals in the full-width cockpit, not HUD shortcuts.
+    for x, y, title, status in [
+        (64.5, 6.5, 'Work PC', 'Work PC is offline'),
+        (64.5, 18.5, 'Construction PC', 'Construction PC is offline'),
+    ]:
+        canvas = page.locator('canvas.deck')
+        box = canvas.bounding_box()
+        assert box is not None
+        scale = min(box['width'] / 1240, box['height'] / 480, 4)
+        left = (box['width'] - 1240 * scale) / 2
+        top = (box['height'] - 480 * scale) / 2
+        canvas.click(position={'x': left + (88 + x * 16) * scale,
+                               'y': top + (48 + y * 16) * scale})
+        expect(page.locator('.popover .heading strong')).to_have_text(title)
+        expect(page.locator('.popover')).to_contain_text(status)
+        close(page)
+    page.screenshot(path=str(output / 'full-width-bridge-start.png'))
 
     open_room(page, 'smelter')
     expect(page.locator('.popover')).to_contain_text('3 Scrap required')
