@@ -140,14 +140,28 @@ export class EvaMission {
   private completed = 0;
   private solarDamaged = false;
 
+  private readonly ship: Ship;
+  private readonly systems: ShipSystems;
+  private readonly travel: Journey;
+  private readonly actors: ActorGroup;
+  private readonly otherActors: readonly Journey[];
+  private readonly owner: WorkOwner;
+
   constructor(
-    private readonly ship: Ship,
-    private readonly systems: ShipSystems,
-    private readonly travel: Journey,
-    private readonly actors: ActorGroup,
-    private readonly otherActors: readonly Journey[],
-    private readonly owner: WorkOwner,
-  ) {}
+    ship: Ship,
+    systems: ShipSystems,
+    travel: Journey,
+    actors: ActorGroup,
+    otherActors: readonly Journey[],
+    owner: WorkOwner,
+  ) {
+    this.ship = ship;
+    this.systems = systems;
+    this.travel = travel;
+    this.actors = actors;
+    this.otherActors = otherActors;
+    this.owner = owner;
+  }
 
   get active(): boolean {
     return this.mission !== null;
