@@ -65,7 +65,7 @@ export type CannonContext = {
   readonly operational: boolean;
   readonly grantedWatts: number;
   readonly southFacing?: boolean;
-  readonly capture?: { id: string; intake: FloorTile; speed: number };
+  readonly capture?: { ids: readonly string[]; intake: FloorTile; speed: number };
 };
 
 function compareId(a: string, b: string): number {
@@ -330,19 +330,19 @@ export class MiningCannon {
     return remainingRange <= epsilon ? null : { ...shot, position: end, remainingRange };
   }
 
-  private advanceFragments(dt: number, capture?: CannonContext['capture']): string | null {
+  private advanceFragments(dt: number, capture?: CannonContext['capture']): string[] {
     const decay = Math.exp(-fragmentDrag * dt);
     const travel = (1 - decay) / fragmentDrag;
-    let captured: string | null = null;
+    const captured: string[] = [];
     this.debris = this.debris.flatMap((fragment) => {
-      if (capture?.id === fragment.id) {
+      if (capture?.ids.includes(fragment.id)) {
         const dx = capture.intake.x - fragment.position.x;
         const dy = capture.intake.y - fragment.position.y;
         const distance = Math.hypot(dx, dy);
         const current = Math.hypot(fragment.velocity.x, fragment.velocity.y);
         const speed = Math.min(capture.speed, current + dt * 24);
         if (distance <= speed * dt + epsilon) {
-          captured = fragment.id;
+          captured.push(fragment.id);
           this.collected.add(fragment.id);
           return [];
         }
@@ -372,7 +372,7 @@ export class MiningCannon {
     return captured;
   }
 
-  tick(dt: number, context: CannonContext): string | null {
+  tick(dt: number, context: CannonContext): string[] {
     if (!Number.isFinite(dt) || dt <= 0 || dt > fixedStep + epsilon)
       throw new Error('Cannon requires a fixed simulation step');
     const captured = this.advanceFragments(dt, context.capture);

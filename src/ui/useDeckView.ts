@@ -54,9 +54,6 @@ import {
   type SettingsTab,
   type WorkTab,
 } from '../sim/panels.ts';
-import {
-  shortestRoute,
-} from '../sim/path.ts';
 import type {
   MachinePriority,
 } from '../sim/production.ts';
@@ -141,7 +138,7 @@ export function useDeckView(sprites: SpriteSet) {
     const goal = destination.value;
     if (!goal) return null;
     if (!selection.value && travel.active) return travel.route;
-    return shortestRoute(world, world.astronaut.position, new Set(goal.tiles.map(tileKey)));
+    return travel.findRoute(new Set(goal.tiles.map(tileKey)));
   });
   const switches = computed(() => {
     void queueRevision.value;
@@ -490,6 +487,8 @@ export function useDeckView(sprites: SpriteSet) {
   const options = computed<SceneOptions>(() => {
     void queueRevision.value;
     void minute.value;
+    const { buildingProgress, restorationWeld } = session;
+    const { accessRoom } = session.restoration;
     return {
       power,
       ambient: ambient.value / 100,
@@ -512,6 +511,9 @@ export function useDeckView(sprites: SpriteSet) {
       botActivity: session.bot.pose,
       furnaceWorking: session.furnaceWorking,
       televisionActive: session.televisionActive,
+      ...(buildingProgress !== null ? { buildingProgress } : {}),
+      ...(restorationWeld ? { restorationWeld } : {}),
+      ...(accessRoom ? { restorationAccess: accessRoom } : {}),
       blueprints: [
         ...session.blueprints.filter((entry) => entry.room.id !== 'module-' + editor.id),
         ...(editor.preview ? [editor.preview] : []),
@@ -758,11 +760,6 @@ export function useDeckView(sprites: SpriteSet) {
     if (mining) mining.collectorEnabled = !mining.collectorEnabled;
     update();
   }
-  function toggleMiningPriority(): void {
-    const mining = session.mining;
-    if (mining) mining.cannonFirst = !mining.cannonFirst;
-    update();
-  }
   function upgradeCannon(): void {
     if (!session.requestCannonUpgrade()) inform('Upgrade unavailable or insufficient iron bars');
     update();
@@ -887,9 +884,7 @@ export function useDeckView(sprites: SpriteSet) {
     if (session.requestSmeltIron()) {
       queueRevision.value++;
       inform('Production order added');
-    } else {
-      inform('Computer queue full. Upgrade the PC for more slots.');
-    }
+    } else if (session.smeltIronRequirement) inform(session.smeltIronRequirement);
   }
   function cancelProduction(id: string) {
     if (session.cancelProduction(id)) {
@@ -1223,7 +1218,6 @@ export function useDeckView(sprites: SpriteSet) {
     testEvaSolarFault,
     toggleCannon,
     toggleMagnet,
-    toggleMiningPriority,
     upgradeCannon,
     cancelMiningUpgrade,
     flight,

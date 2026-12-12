@@ -140,7 +140,7 @@ function assign(id: string, event: Event): void {
         >
           <button
             type="button"
-            :disabled="!canOrder || !storageReady"
+            :disabled="furnace.orderRequirement !== null"
             @click="emit('order')"
           >
             Smelt iron
@@ -171,8 +171,8 @@ function assign(id: string, event: Event): void {
         </label>
         <small>Automatic orders reserve available ore without using manual queue slots.</small>
         <small
-          v-if="!canOrder"
-        >Manual queue full.</small>
+          v-if="furnace.orderRequirement"
+        >{{ furnace.orderRequirement }}</small>
       </div>
       <strong>Production queue · {{ rows.length }}</strong>
       <small>Priority first · arrows reorder waiting orders within the same priority.</small>

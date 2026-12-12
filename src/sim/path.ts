@@ -132,10 +132,14 @@ function searchRoute(
   start: FloorTile,
   goals: ReadonlySet<string>,
   avoid: ReadonlySet<string> = new Set(),
+  restorationRoom?: string | null,
 ): FloorTile[] | null {
   const targets = [...goals].flatMap((key) => {
     const [x, y] = key.split(',').map(Number);
-    return x !== undefined && y !== undefined && !avoid.has(key) && isWalkable(ship, { x, y })
+    return x !== undefined &&
+      y !== undefined &&
+      !avoid.has(key) &&
+      isWalkable(ship, { x, y }, restorationRoom)
       ? [{ x, y }]
       : [];
   });
@@ -158,7 +162,11 @@ function searchRoute(
       const next = { x: tile.x + direction.x, y: tile.y + direction.y };
       const key = tileKey(next);
       const cost = distance + 1;
-      if (cost >= (best.get(key) ?? Infinity) || avoid.has(key) || !isWalkable(ship, next))
+      if (
+        cost >= (best.get(key) ?? Infinity) ||
+        avoid.has(key) ||
+        !isWalkable(ship, next, restorationRoom)
+      )
         continue;
       best.set(key, cost);
       frontier.push({
@@ -178,13 +186,14 @@ export function shortestRoute(
   start: FloorTile,
   goals: ReadonlySet<string>,
   avoid?: ReadonlySet<string>,
+  restorationRoom?: string | null,
 ): FloorTile[] | null {
-  if (!goals.size || !isWalkable(ship, start)) return null;
-  if (avoid?.size) return searchRoute(ship, start, goals, avoid);
+  if (!goals.size || !isWalkable(ship, start, restorationRoom)) return null;
+  if (avoid?.size) return searchRoute(ship, start, goals, avoid, restorationRoom);
   const cache = routeCache(ship);
-  const key = tileKey(start) + '|' + [...goals].sort().join(';');
+  const key = tileKey(start) + '|' + [...goals].sort().join(';') + '|' + (restorationRoom ?? '');
   if (cache.has(key)) return cloneRoute(cache.get(key) ?? null);
-  const route = searchRoute(ship, start, goals);
+  const route = searchRoute(ship, start, goals, undefined, restorationRoom);
   if (cache.size >= maxCachedRoutes) {
     const oldest = cache.keys().next().value;
     if (oldest !== undefined) cache.delete(oldest);

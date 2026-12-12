@@ -44,9 +44,6 @@ import {
   workTabs,
 } from '../sim/panels.ts';
 import {
-  shortestRoute,
-} from '../sim/path.ts';
-import {
   machinePriorities,
 } from '../sim/production.ts';
 import {
@@ -530,11 +527,11 @@ async function start(): Promise<void> {
       const actions = block('div', '', 'actions');
       const order = button('Smelt iron', () => {
         if (session.requestSmeltIron()) inform('Production order added');
-        else inform('Storage unavailable or computer queue full.');
+        else if (session.smeltIronRequirement) inform(session.smeltIronRequirement);
         renderPanel();
         updateStatus();
       });
-      order.disabled = !session.canOrder || !session.storageReady || !session.furnaceRestored;
+      order.disabled = furnace.orderRequirement !== null;
       const inspection = button('Inspect furnace', () => {
         const station = stationFor('furnace');
         if (station) queueOrder(station);
@@ -558,8 +555,7 @@ async function start(): Promise<void> {
         priorities,
         block('small', 'Automatic orders reserve available ore without using manual queue slots.'),
       );
-      if (!session.storageReady) container.append(block('small', 'Waiting for storage recovery.'));
-      if (!session.canOrder) container.append(block('small', 'Manual queue full.'));
+      if (furnace.orderRequirement) container.append(block('small', furnace.orderRequirement));
     }
     container.append(
       block('strong', `Production queue · ${session.productionRows.length}`),
@@ -712,6 +708,16 @@ async function start(): Promise<void> {
       pause.title = capabilityReason(pauseAction);
       controls.append(pause, cancel);
       row.append(title, controls);
+      if (order.progress !== null) {
+        row.append(
+          meter(
+            `Construction progress · ${order.label}`,
+            order.progress,
+            1,
+            `${Math.floor(order.progress * 100)}%`,
+          ),
+        );
+      }
       list.append(row);
     }
     container.append(list);
@@ -1396,6 +1402,7 @@ async function start(): Promise<void> {
             content.append(block('small', 'Restore first: ' + room.prerequisites.join(', ')));
           }
           content.append(block('small', room.service));
+          if (room.queueRequirement) content.append(block('small', room.queueRequirement));
           const restore = button(room.queued ? 'Restoration queued' : 'Restore Room', () => {
             if (!session.requestRestoration(room.roomId)) inform('Missing materials or queue full');
             renderPanel();
@@ -1440,6 +1447,11 @@ async function start(): Promise<void> {
             }),
           );
         storageControls(content);
+      } else if (room.roomId === 'collection' && session.miningEnabled) {
+        content.append(
+          button('Mining Cannon', () => show('cannon')),
+          button('Magnetic Collector', () => show('collector')),
+        );
       }
     }
     if (panel === 'cockpit') cockpitControls(content);
@@ -1505,6 +1517,8 @@ async function start(): Promise<void> {
           );
         } else {
           content.append(
+            block('small', `Field: ${info.collectorActive ? 'Active' : 'Inactive'}`),
+            block('small', `Caught total: ${info.captured} ore`),
             block(
               'small',
               `Buffer ${info.buffered} / ${info.collector.capacity} · Incoming ${info.incoming} · Delivered ${info.delivered}`,
@@ -1516,12 +1530,6 @@ async function start(): Promise<void> {
             }),
           );
         }
-        content.append(
-          button(info.cannonFirst ? 'Priority: Cannon first' : 'Priority: Collector first', () => {
-            mining.cannonFirst = !mining.cannonFirst;
-            renderPanel();
-          }),
-        );
         if (!cannon && info.debrisSites.length) {
           content.append(block('strong', 'Outstanding debris sites'));
           for (const site of info.debrisSites)
@@ -1756,10 +1764,12 @@ async function start(): Promise<void> {
 
   function routeForSelection() {
     if (!selected) return travel.route;
-    return shortestRoute(world, world.astronaut.position, new Set(selected.tiles.map(tileKey)));
+    return travel.findRoute(new Set(selected.tiles.map(tileKey)));
   }
 
   function read(): SceneOptions {
+    const { buildingProgress, restorationWeld } = session;
+    const { accessRoom } = session.restoration;
     const highlight =
       hovered?.action === 'select'
         ? hovered.fixture
@@ -1786,6 +1796,9 @@ async function start(): Promise<void> {
       botActivity: session.bot.pose,
       furnaceWorking: session.furnaceWorking,
       televisionActive: session.televisionActive,
+      ...(buildingProgress !== null ? { buildingProgress } : {}),
+      ...(restorationWeld ? { restorationWeld } : {}),
+      ...(accessRoom ? { restorationAccess: accessRoom } : {}),
       blueprints: [
         ...session.blueprints.filter((entry) => entry.room.id !== 'module-' + editor.id),
         ...(editor.preview ? [editor.preview] : []),

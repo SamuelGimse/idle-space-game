@@ -32,8 +32,14 @@ import {
 } from './orderPriority.ts';
 import {
   contains,
+  type Door,
+  isWalkable,
+  type Room,
   type Ship,
+  tileKey,
 } from './ship.ts';
+
+type RoomRestorationId = Exclude<RestorationId, 'pip'>;
 
 type RestorationOrder = {
   roomId: RestorationId;
@@ -56,6 +62,7 @@ type RestorationSnapshot = {
   orders: RestorationOrder[];
   recoveredScrap: boolean;
   pipCommissioned?: boolean;
+  accessRoom?: RoomRestorationId;
 };
 
 function orderKey(id: RestorationId): string {
@@ -66,6 +73,7 @@ export class RoomRestoration {
   private orders: RestorationOrder[] = [];
   private recoveredScrap = false;
   private pipCommissioned: boolean;
+  private enteredRoom: RoomRestorationId | null = null;
   private readonly ship: Ship;
   private readonly inventory: Inventory;
 
@@ -209,6 +217,101 @@ export class RoomRestoration {
     return this.orders.find(restorationCarrying);
   }
 
+  get accessRoom(): RoomRestorationId | null {
+    return this.enteredRoom;
+  }
+
+  private roomEntry(roomId: RoomRestorationId) {
+    const room = this.ship.rooms.find((entry) => entry.id === roomId);
+    const spine = this.ship.rooms.find((entry) => entry.id === 'main-corridor');
+    const door = this.ship.doors.find(
+      (entry) => entry.roomIds.includes(roomId) && entry.roomIds.includes('main-corridor'),
+    );
+    const tile = door?.tiles[0];
+    if (!room || !spine || !door || !tile) return null;
+    const north = tile.y < spine.y;
+    const approach = { x: tile.x, y: tile.y + (north ? 1 : -1) };
+    if (!contains(spine, approach)) return null;
+    return { room, door, tile, approach, north };
+  }
+
+  canOpenSavedDoor(door: Door): boolean {
+    return this.enteredRoom !== null && this.roomEntry(this.enteredRoom)?.door.id === door.id;
+  }
+
+  validateRestorationDoor(): void {
+    if (this.enteredRoom && !this.roomEntry(this.enteredRoom)?.door.open) {
+      throw new Error('Restoration access requires an open hatch');
+    }
+  }
+
+  validateRestorationTravel(travel: Journey): void {
+    const roomId = this.enteredRoom;
+    if (!roomId) return;
+    const entry = this.roomEntry(roomId);
+    if (!entry) throw new Error('Missing restoration hatch');
+    const assigned =
+      travel.active?.id === orderKey(roomId) + ':weld' &&
+      this.orders.some((order) => order.roomId === roomId && order.collected);
+    const atEntry = travel.reservedTiles.some(
+      (point) => tileKey(point) === tileKey(entry.approach),
+    );
+    if (!assigned && !atEntry && !this.usingHatch(travel, entry.room, entry.door)) {
+      throw new Error('Restoration access has no assigned worker');
+    }
+  }
+
+  private usingHatch(travel: Journey, room: Room, door: Door): boolean {
+    return travel.reservedTiles.some(
+      (point) =>
+        contains(room, point) || door.tiles.some((tile) => tileKey(tile) === tileKey(point)),
+    );
+  }
+
+  updateDoorAccess(travel: Journey): void {
+    const roomId = this.enteredRoom;
+    if (!roomId) return;
+    const entry = this.roomEntry(roomId);
+    if (!entry) return;
+    const order = this.orders.find((candidate) => candidate.roomId === roomId);
+    if (travel.active?.id === orderKey(roomId) + ':weld' && order && !order.paused) return;
+    if (this.usingHatch(travel, entry.room, entry.door)) return;
+    entry.door.open = false;
+    this.enteredRoom = null;
+    travel.refresh();
+  }
+
+  welding(travel: Journey): { progress: number } | null {
+    const roomId = this.enteredRoom;
+    if (
+      !roomId ||
+      travel.active?.id !== orderKey(roomId) + ':weld' ||
+      travel.state !== 'arrived' ||
+      travel.yielded
+    )
+      return null;
+    const order = this.orders.find((candidate) => candidate.roomId === roomId);
+    if (!order || order.paused || !order.collected) return null;
+    const entry = this.roomEntry(roomId);
+    const goal = entry && this.workSite(roomId, entry);
+    if (!goal?.tiles.some((point) => tileKey(point) === tileKey(travel.position))) return null;
+    return { progress: order.progress / restorationRecipes[roomId].seconds };
+  }
+
+  private workSite(
+    roomId: RoomRestorationId,
+    entry: NonNullable<ReturnType<RoomRestoration['roomEntry']>>,
+  ): Destination | null {
+    const { tile, north, room } = entry;
+    for (const depth of [3, 2]) {
+      const site = { x: tile.x, y: tile.y + (north ? -depth : depth) };
+      if (contains(room, site) && isWalkable(this.ship, site, roomId)) {
+        return { id: orderKey(roomId) + ':weld', tiles: [site], facing: north ? 'north' : 'south' };
+      }
+    }
+    return null;
+  }
+
   destination(travel: Journey): Destination | null {
     const carrying = this.carriedOrder;
     for (const order of carrying ? [carrying] : prioritizedOrders(this.orders)) {
@@ -227,21 +330,17 @@ export class RoomRestoration {
         }
         continue;
       }
-      const spine = this.ship.rooms.find((room) => room.id === 'main-corridor');
-      const hatch = this.ship.doors.find((door) => door.roomIds.includes(order.roomId));
-      const tile = hatch?.tiles[0];
-      if (!spine || !tile) continue;
-      const approach = {
-        x: tile.x,
-        y: tile.y < spine.y ? spine.y : spine.y + spine.height - 1,
-      };
-      if (!contains(spine, approach)) continue;
-      const goal: Destination = {
-        id: orderKey(order.roomId) + ':work',
-        tiles: [approach],
-        facing: tile.y < spine.y ? 'north' : 'south',
-      };
-      if (travel.canReach(goal)) return goal;
+      const entry = this.roomEntry(order.roomId);
+      if (!entry) continue;
+      const goal: Destination | null =
+        this.enteredRoom === order.roomId && entry.door.open
+          ? this.workSite(order.roomId, entry)
+          : {
+            id: orderKey(order.roomId) + ':door',
+            tiles: [entry.approach],
+            facing: entry.north ? 'north' : 'south',
+          };
+      if (goal && travel.canReach(goal)) return goal;
     }
     return null;
   }
@@ -269,14 +368,29 @@ export class RoomRestoration {
       travel.cancel();
       return true;
     }
+    if (order.roomId !== 'pip' && target.id.endsWith(':door')) {
+      const entry = this.roomEntry(order.roomId);
+      if (!entry) return false;
+      this.updateDoorAccess(travel);
+      if (this.enteredRoom) return false;
+      this.enteredRoom = order.roomId;
+      entry.door.open = true;
+      const site = this.destination(travel);
+      if (site?.id === orderKey(order.roomId) + ':weld') {
+        travel.go(site);
+        return true;
+      }
+      entry.door.open = false;
+      this.enteredRoom = null;
+      return false;
+    }
     order.progress = Math.min(recipe.seconds, order.progress + seconds);
     if (order.progress < recipe.seconds - 1e-8) return false;
     if (order.roomId === 'pip') {
       this.pipCommissioned = true;
     } else {
       this.ship.lockedRooms?.delete(order.roomId);
-      const hatch = this.ship.doors.find((door) => door.roomIds.includes(order.roomId));
-      if (hatch) hatch.open = true;
+      if (this.enteredRoom === order.roomId) this.enteredRoom = null;
     }
     this.orders = this.orders.filter((entry) => entry !== order);
     travel.cancel();
@@ -294,6 +408,7 @@ export class RoomRestoration {
       orders: this.orders.map((entry) => ({ ...entry })),
       recoveredScrap: this.recoveredScrap,
       pipCommissioned: this.pipCommissioned,
+      ...(this.enteredRoom ? { accessRoom: this.enteredRoom } : {}),
     };
   }
 
@@ -306,12 +421,15 @@ export class RoomRestoration {
         (id) =>
           !(modularRoomIds as readonly string[]).includes(id) ||
           (starterRooms as readonly string[]).includes(id),
-      )
+      ) ||
+      (saved.accessRoom !== undefined &&
+        (!saved.locked.includes(saved.accessRoom) || !this.roomEntry(saved.accessRoom)))
     ) {
       throw new Error('Invalid room locks');
     }
     this.ship.lockedRooms.clear();
     for (const id of saved.locked) this.ship.lockedRooms.add(id);
+    this.enteredRoom = saved.accessRoom ?? null;
   }
 
   restore(saved: RestorationSnapshot): void {

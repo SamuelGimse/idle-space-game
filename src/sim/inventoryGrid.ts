@@ -68,5 +68,6 @@ export function inventoryPage(stock: GridStock, requestedPage: number) {
 
 export function slotDescription(slot: InventorySlot): string {
   if (!slot.material) return 'Empty slot';
-  return `${materialNames[slot.material]} · ${slot.quantity} total · ${slot.reserved} reserved · ${slot.available} available`;
+  const label = slot.material === 'scrap' ? 'Scrap (room repairs)' : materialNames[slot.material];
+  return `${label} · ${slot.quantity} total · ${slot.reserved} reserved · ${slot.available} available`;
 }

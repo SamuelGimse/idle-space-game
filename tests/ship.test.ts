@@ -5,18 +5,61 @@ import {
 } from 'vitest';
 
 import {
+  createHome,
+  createModularHome,
+  stationFor,
+} from '../src/content/home.ts';
+import {
   roomPair,
 } from '../src/content/roomPair.ts';
+import {
+  Journey,
+} from '../src/sim/journey.ts';
 import {
   buildShip,
   isWalkable,
   tileKey,
 } from '../src/sim/ship.ts';
 import {
+  miningMounts,
+  miningRoomControls,
+  shipAnchorFor,
+  sourceTileSize,
+  tilePosition,
+} from '../src/sim/shipGeometry.ts';
+import {
   createRoomPair,
 } from '../src/sim/world.ts';
 
 const threshold = [3, 4, 5].map((y) => ({ x: 13, y }));
+
+test('the collection room has separate aft mining hardware with walkable service points', () => {
+  const world = createModularHome(false);
+  const room = world.rooms.find((entry) => entry.id === 'collection');
+  const controls = miningRoomControls(world);
+  const mounts = miningMounts(world);
+  const collector = stationFor('collectorIntake', world);
+  const cannon = stationFor('miningCannon', world);
+  if (!room || !controls || !mounts || !collector || !cannon)
+    throw new Error('Missing mining room');
+  const middle = tilePosition(room).x + (room.width * sourceTileSize) / 2;
+  expect(controls.collector.x + controls.collector.width).toBeLessThanOrEqual(middle);
+  expect(controls.cannon.x).toBeGreaterThanOrEqual(middle);
+  for (const kind of ['collector', 'cannon'] as const) {
+    const outline = controls[kind];
+    expect(mounts[kind].x + shipAnchorFor(world).x).toBe(outline.x + outline.width / 2);
+    expect(mounts[kind].y + shipAnchorFor(world).y).toBeGreaterThan(controls.southWall);
+  }
+  const journey = new Journey(world);
+  expect(journey.canReach(collector)).toBe(true);
+  expect(journey.canReach(cannon)).toBe(true);
+  expect(collector.tiles).toEqual([{ x: 17, y: 18 }]);
+  expect(cannon.tiles).toEqual([controls.approach]);
+  expect(isWalkable(world, { x: controls.approach.x, y: controls.approach.y + 1 })).toBe(true);
+  const legacy = createHome();
+  expect(miningRoomControls(legacy)).toBeNull();
+  expect(stationFor('miningCannon', legacy)).toBeUndefined();
+});
 
 describe('two rooms and one shared wall', () => {
   test('the rooms share a single, open, three-tile doorway', () => {

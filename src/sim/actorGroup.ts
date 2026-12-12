@@ -2,9 +2,6 @@ import type {
   Journey,
 } from './journey.ts';
 import {
-  shortestRoute,
-} from './path.ts';
-import {
   type Door,
   type FloorTile,
   type Ship,
@@ -163,7 +160,7 @@ export class ActorGroup {
     const safe = new Set(
       this.ship.floorTiles.map(tileKey).filter((key) => !mainRoute.has(key) && !avoid.has(key)),
     );
-    const route = shortestRoute(this.ship, actor.position, safe, avoid);
+    const route = actor.findRoute(safe, avoid);
     if (!route || route.length < 2) return false;
     actor.yieldTo(route);
     this.yielding.set(actor, { forActor: higher, conflict });

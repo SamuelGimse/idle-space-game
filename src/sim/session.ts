@@ -23,6 +23,7 @@ import {
 } from './actorGroup.ts';
 import {
   buildCatalog,
+  buildDuration,
   type BuildKind,
   BuildQueue,
 } from './buildQueue.ts';
@@ -139,6 +140,7 @@ export type BuildRow = {
   readonly id: string;
   readonly label: string;
   readonly status: string;
+  readonly progress: number | null;
   readonly reserved: boolean;
   readonly placed: boolean;
   readonly locked: boolean;
@@ -215,6 +217,7 @@ export class CrewSession {
     if (world.layoutId === 'home-v4' && world.lockedRooms?.size) this.exploration.begin();
     this.actors = new ActorGroup(world);
     this.travel = travel;
+    this.travel.setRestorationAccess(() => this.restoration.accessRoom);
     this.ellie = new EllieRoutine(world, world.daughter);
     this.bot = new TransportBot(world, this.production, () => !!this.mining?.pipCargo);
     this.director = new CrewDirector(
@@ -372,11 +375,14 @@ export class CrewSession {
       if (
         typeof open !== 'boolean' ||
         (door.passage && !open) ||
-        (open && door.roomIds.some((id) => this.world.lockedRooms?.has(id)))
+        (open &&
+          door.roomIds.some((id) => this.world.lockedRooms?.has(id)) &&
+          !this.restoration.canOpenSavedDoor(door))
       )
         throw new Error('Invalid saved doors');
       door.open = open;
     }
+    this.restoration.validateRestorationDoor();
     migrateHomeJourneys(this.world, saved.layout, [
       saved.callum,
       saved.ellie.travel,
@@ -444,6 +450,7 @@ export class CrewSession {
       throw new Error('Robot unavailable in this starter ship');
     this.bot.restore(saved.pip);
     this.travel.restore(saved.callum);
+    this.restoration.validateRestorationTravel(this.travel);
     this.ellie.restore(saved.ellie);
     this.director.restore(saved.director);
     this.validateInstallations(saved.production.orders);
@@ -623,7 +630,11 @@ export class CrewSession {
   }
 
   roomReadout(id: string) {
-    return this.restoration.readout(id);
+    const readout = this.restoration.readout(id);
+    return {
+      ...readout,
+      queueRequirement: readout.canOrder && !this.canOrder ? this.queueFullReason : null,
+    };
   }
   requestRestoration(id: string): boolean {
     return this.canOrder && this.restoration.request(id);
@@ -664,8 +675,7 @@ export class CrewSession {
       let status = 'Waiting for iron bar';
       if (order.paused) status = 'Paused by player';
       else if (order.stage === 'carrying') status = 'Carrying iron bar';
-      else if (order.stage === 'building')
-        status = `Building · ${Math.floor((order.progress ?? 0) * 10)}%`;
+      else if (order.stage === 'building') status = 'Building';
       else if (order.reserved)
         status = order.placement
           ? 'Reserved · awaiting collection'
@@ -676,11 +686,35 @@ export class CrewSession {
         id: order.id,
         label: buildCatalog[order.kind],
         status,
+        progress: order.stage === 'building' ? (order.progress ?? 0) / buildDuration : null,
         reserved: order.reserved,
         placed: !!order.placement,
         locked: !!order.stage,
       };
     });
+  }
+
+  get buildingProgress(): number | null {
+    if (
+      this.director.phase !== 'work' ||
+      this.eva?.active ||
+      this.travel.state !== 'arrived' ||
+      this.travel.yielded
+    )
+      return null;
+    const order = this.construction.rows.find(
+      (entry) =>
+        !entry.paused &&
+        entry.stage === 'building' &&
+        this.travel.active?.id === entry.id + ':site',
+    );
+    return order ? (order.progress ?? 0) / buildDuration : null;
+  }
+
+  get restorationWeld() {
+    return this.director.phase === 'work' && !this.eva?.active
+      ? this.restoration.welding(this.travel)
+      : null;
   }
 
   get craftPowerDemand(): number {
@@ -787,6 +821,7 @@ export class CrewSession {
     return {
       condition,
       state,
+      orderRequirement: this.smeltIronRequirement,
       progress: order
         ? order.progressSeconds / smeltIron.durationSeconds
         : this.production.furnaceBars
@@ -1611,7 +1646,8 @@ export class CrewSession {
         : 'Walking · furnace repair';
     if (this.travel.active?.id.startsWith('mining:'))
       return 'Mining logistics · ' + this.travel.state;
-    if (this.travel.active?.id.startsWith('restore:')) return 'Restoration · ' + this.travel.state;
+    if (this.travel.active?.id.startsWith('restore:'))
+      return this.restorationWeld ? 'Welding' : 'Restoration · ' + this.travel.state;
     if (this.travel.active?.id.startsWith('craft:')) {
       const order = this.production.craftingOrder;
       const label = order && isInstallationRecipe(order.recipeId) ? 'Installing' : 'Crafting';
@@ -1712,6 +1748,31 @@ export class CrewSession {
 
   get canOrder(): boolean {
     return this.usedCapacity < this.director.capacity;
+  }
+
+  private get queueFullReason(): string {
+    const waitingSmelt = this.production.pending.some(
+      (order) =>
+        order.recipeId === smeltIron.id &&
+        order.status === 'waiting-materials' &&
+        !isAutomaticOrder(order.id),
+    );
+    return waitingSmelt
+      ? 'Cancel a waiting smelting order in Work PC to free a slot.'
+      : 'Work queue full. Cancel a waiting order to free a slot.';
+  }
+
+  get smeltIronRequirement(): string | null {
+    if (!this.furnaceRestored) return 'Restore the Smelter first.';
+    if (!this.cargoRestored || !this.storageReady) return 'Recover storage before smelting iron.';
+    if (!this.canOrder) return this.queueFullReason;
+    if (
+      this.layoutId === 'home-v4' &&
+      !this.collectorAvailable &&
+      this.ironOre.available < smeltIron.input.quantity
+    )
+      return 'Use scrap to restore the Collection Room, then gather iron ore for smelting.';
+    return null;
   }
 
   get productionRevision(): number {
@@ -1823,14 +1884,7 @@ export class CrewSession {
   requestSmeltIron(id?: string): boolean {
     if (id !== undefined && this.production.get(id))
       return this.production.get(id)?.recipeId === smeltIron.id;
-    if (
-      !this.furnaceRestored ||
-      !this.cargoRestored ||
-      !this.storageReady ||
-      !this.canOrder ||
-      (id !== undefined && isAutomaticOrder(id))
-    )
-      return false;
+    if (this.smeltIronRequirement || (id !== undefined && isAutomaticOrder(id))) return false;
     let orderId = id;
     if (orderId === undefined) {
       do {
@@ -1979,6 +2033,7 @@ export class CrewSession {
     this.automaticProduction();
     this.dispatchTransport();
     this.director.tick(dt);
+    this.restoration.updateDoorAccess(this.travel);
     if (this.botAvailable) this.tickBot(dt);
     this.systems.tick(dt, this.manualFlightReady);
     this.eva?.tick(dt);

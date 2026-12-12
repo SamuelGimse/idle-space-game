@@ -23,6 +23,7 @@ until = BASE['until']
 
 def run(context, url, output, offline):
     errors = []
+    context.add_init_script(BASE['RESTORATION']['WORK_EFFECTS_PROBE'])
     page = BASE['open_game'](context, url + '?mining=1', errors, offline)
     seed = export(page, offline)
     # Explicit boundary fixture from a genuine export: commissioned construction
@@ -51,7 +52,15 @@ def run(context, url, output, offline):
     expect(button(page, 'Confirm blueprint')).to_be_enabled()
     button(page, 'Confirm blueprint').click()
     expect(page.get_by_text('Construction site placed', exact=True)).to_be_visible()
+    progress = page.get_by_role('progressbar', name='Construction progress · Cross corridor')
+    expect(progress).to_have_count(0)
+    until(page, lambda: progress.is_visible() and float(progress.get_attribute('value') or 0) > 0,
+          seconds=300, increment=1)
+    assert 0 < float(progress.get_attribute('value')) < 1
+    assert page.evaluate('window.workEffects.progress') > 0
+    assert page.evaluate('window.workEffects.weld') == 0
     until(page, lambda: page.get_by_text('No build orders', exact=True).is_visible(), seconds=300)
+    expect(progress).to_have_count(0)
     close(page, offline)
     built = export(page, offline)
     modules = built['construction']['completed']

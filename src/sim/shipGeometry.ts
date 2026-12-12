@@ -165,13 +165,30 @@ export function distanceToHull(point: FloorTile, parts: readonly Rectangle[]): n
   return minimum;
 }
 
-/** Hardware mounted just outside the south wall of the restored Collection Room. */
-export function miningMounts(ship: Ship) {
+/** Interior equipment and the walk-up point for the flush-mounted cannon. */
+export function miningRoomControls(ship: Ship) {
   const room = ship.rooms.find((entry) => entry.id === 'collection');
-  if (!room) return null;
+  const receiver = ship.fixtures.find((entry) => entry.id === 'collectorIntake');
+  if (!room || !receiver) return null;
   const origin = tilePosition(room);
+  const approach = { x: room.x + Math.floor((room.width * 3) / 4), y: room.y + room.height - 2 };
+  const cannonCenter = tilePosition(approach).x + sourceTileSize / 2;
+  const collector: Rectangle = { ...tilePosition(receiver), width: 24, height: 32 };
+  const cannon: Rectangle = {
+    x: cannonCenter - 15,
+    y: origin.y + room.height * sourceTileSize - 12,
+    width: 30,
+    height: 12,
+  };
+  return { cannon, collector, approach, southWall: origin.y + room.height * sourceTileSize };
+}
+
+/** Exterior mounts align with their equipment on the two sides of the room. */
+export function miningMounts(ship: Ship) {
+  const controls = miningRoomControls(ship);
+  if (!controls) return null;
   const anchor = shipAnchorFor(ship);
-  const x = origin.x + (room.width * sourceTileSize) / 2 - anchor.x;
-  const y = origin.y + (room.height + 1) * sourceTileSize + 8 - anchor.y;
-  return { cannon: { x: x - 14, y }, collector: { x: x + 14, y } };
+  const y = controls.southWall + sourceTileSize + 8 - anchor.y;
+  const mount = (bounds: Rectangle) => ({ x: bounds.x + bounds.width / 2 - anchor.x, y });
+  return { cannon: mount(controls.cannon), collector: mount(controls.collector) };
 }
