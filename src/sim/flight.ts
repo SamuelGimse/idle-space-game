@@ -6,6 +6,7 @@ import {
 } from './clock.ts';
 import {
   canOccupy,
+  dockingGap,
   firstContact,
   hullRadius,
   inInteractionRange,
@@ -163,14 +164,17 @@ export class ShipSystems {
   private readonly cargoMass: () => number;
 
   private readonly physicalMining: boolean;
+  private readonly activeBow: () => FloorTile | undefined;
 
   constructor(
     ship: Ship = createHome(),
     physicalMining = false,
     cargoMass: () => number = () => 0,
+    activeBow: () => FloorTile | undefined = () => miningMounts(ship)?.bow[0]?.muzzle,
   ) {
     this.universe = new Universe(ship.starterDeck === true);
     this.physicalMining = physicalMining;
+    this.activeBow = activeBow;
     this.ship = ship;
     this.geometry = ship.rooms;
     this.referenceHullMass = Math.max(1, ship.floorTiles.length);
@@ -480,12 +484,12 @@ export class ShipSystems {
     if (!this.physicalMining || target.kind !== 'asteroid') return undefined;
     const mounts = miningMounts(this.ship);
     if (!mounts) return undefined;
-    const [port, starboard] = mounts.bow;
-    if (port && starboard) {
+    const muzzle = this.activeBow() ?? mounts.bow[0]?.muzzle;
+    if (muzzle) {
       const relative = this.universe.remaining(target.id)
         ? {
-          x: Math.max(port.muzzle.x, starboard.muzzle.x) + target.radius + 80,
-          y: (port.muzzle.y + starboard.muzzle.y) / 2,
+          x: muzzle.x + target.radius + 80,
+          y: muzzle.y,
         }
         : {
           x: mounts.collector.x,
@@ -497,6 +501,20 @@ export class ShipSystems {
       x: target.position.x - mounts.cannon.x,
       y: target.position.y - mounts.cannon.y - target.radius - 80,
     };
+  }
+
+  private cometDock(target: SpaceTarget, hull: readonly Rectangle[]): FloorTile | undefined {
+    const muzzle = this.physicalMining ? this.activeBow() : undefined;
+    if (!muzzle || !this.universe.remaining(target.id)) return undefined;
+
+    const near = difference(target.position, rotateShipPoint({ x: 0, y: muzzle.y }, this.turn));
+    const approach = rotateShipPoint(
+      { x: hullRadius(hull) + target.radius + dockingGap + 1, y: 0 },
+      this.turn,
+    );
+    const far = difference(near, approach);
+    const arrival = firstContact(far, near, hull, [target], dockingGap);
+    return arrival <= 1 ? plus(far, scaled(approach, arrival)) : undefined;
   }
 
   private navigationReady(position: FloorTile, id: SpaceTargetId): boolean {
@@ -614,14 +632,35 @@ export class ShipSystems {
         );
         return { ...body, radius: body.radius + buffer };
       });
+    const cometDock = intercept.kind === 'comet' ? this.cometDock(intercept, hull) : undefined;
+    if (cometDock) {
+      // Leave room for the comet's drift while turning around its current position.
+      const clearance = Math.max(
+        0,
+        Math.min(
+          length(difference(intercept.position, destination.position)),
+          targetGap(this.location, target, hull, [destination]) - 2,
+          targetGap(cometDock, target, hull, [destination]) - 2,
+        ),
+      );
+      const liveComet = { ...destination, radius: destination.radius + clearance };
+      const preferred = this.safeRoute(
+        planFlight(this.location, target, hull, [...obstacles, liveComet], cometDock),
+      );
+      if (preferred.length) return preferred;
+    }
     if (!dock || nearby.some((body) => body.id === target))
       obstacles.push(
         destination.kind === 'planet'
           ? { ...destination, radius: destination.radius + dockingClearance }
           : intercept,
       );
-    const route = planFlight(this.location, target, hull, obstacles, dock);
-    if (!route.length) return route;
+    return this.safeRoute(planFlight(this.location, target, hull, obstacles, dock));
+  }
+
+  private safeRoute(route: FloorTile[]): FloorTile[] {
+    const hull = this.hull;
+    const extent = hullRadius(hull);
     let start = this.location;
     for (const end of route) {
       const hazards = this.universe.inBounds(segmentBounds(start, end, extent + 340));

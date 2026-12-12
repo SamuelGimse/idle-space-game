@@ -31,6 +31,7 @@ import {
 } from '../src/sim/session.ts';
 import {
   miningMounts,
+  rotateShipPoint,
 } from '../src/sim/shipGeometry.ts';
 import {
   generateSector,
@@ -111,7 +112,18 @@ test('compact mining resumes EVA repairs and timed unloading through a checkpoin
 
   session.setCourse('asteroid');
   until(session, () => session.systems.stopped && session.systems.withinRange('asteroid'), 240);
+  const asteroid = session.systems.target('asteroid');
+  ok(asteroid);
+  until(
+    session,
+    () => {
+      const health = session.mining?.cannon.healthBar(asteroid);
+      return health !== undefined && health > 0 && health < 1;
+    },
+    180,
+  );
   until(session, () => !session.systems.universe.remaining('asteroid'), 720);
+  equal(session.mining?.cannon.healthBar(asteroid), 0);
   session.setCourse('asteroid');
   until(session, () => session.systems.stopped && session.systems.withinRange('asteroid'), 240);
   until(session, () => (session.miningReadout?.unloadSecondsRemaining ?? Infinity) < 1.3, 180);
@@ -149,7 +161,7 @@ for (const mode of ['manual', 'cruise'] as const) {
       ...session.systems.snapshot(),
       position: {
         x: asteroid.position.x - port.muzzle.x - asteroid.radius - 110,
-        y: asteroid.position.y - (port.muzzle.y + starboard.muzzle.y) / 2,
+        y: asteroid.position.y - port.muzzle.y,
       },
     });
 
@@ -177,6 +189,128 @@ for (const mode of ['manual', 'cruise'] as const) {
     equal(mining.powerAllocation.cannon, mining.cannon.settings.watts);
   });
 }
+
+test('a compact turret tracks a copper asteroid aft, uses the clear mount, and recharges between targets', () => {
+  const world = createStarterHome(false);
+  const session = new CrewSession(world);
+  const mining = session.mining;
+  const copper = session.systems.target('sector:1:0:mineral');
+  const [port, starboard] = miningMounts(world)?.bow ?? [];
+  ok(mining && copper && copper.ore === 'copperOre' && port && starboard);
+  const relative = rotateShipPoint(
+    { x: starboard.muzzle.x - 70, y: starboard.muzzle.y + copper.radius + 75 },
+    1,
+  );
+  session.systems.restore({
+    ...session.systems.snapshot(),
+    heading: 1,
+    position: { x: copper.position.x - relative.x, y: copper.position.y - relative.y },
+  });
+  const position = session.systems.position;
+  ok(mining.repairCannon(port.id));
+  equal(mining.aimVector(port.muzzle, position, port.id), undefined);
+  session.tick(simulationStep);
+  equal(mining.cannon.shotSequence, 1);
+
+  ok(mining.repairCannon(starboard.id));
+  const aim = mining.aimVector(starboard.muzzle, position, starboard.id);
+  ok(aim && aim.x < 0 && aim.y > 0);
+  session.tick(simulationStep);
+  equal(mining.cannon.shotSequence, 2);
+  equal(mining.cannon.settings.spreadDegrees, 16);
+  ok(mining.cannon.projectiles.some((shot) => shot.targetId === copper.id && shot.velocity.y < 0));
+  ok(mining.cannon.recharge < 1);
+  const empty = { x: 0, y: 0 };
+  for (let step = 0; step < 16 / simulationStep; step++)
+    mining.tick(simulationStep, empty, { cannon: true, collector: false }, 100);
+  equal(mining.cannon.recharge, 1);
+  equal(mining.cannon.shotSequence, 2);
+});
+
+for (const [cannonId, forward] of [
+  ['cannon-port', false],
+  ['cannon-port', true],
+  ['cannon-starboard', false],
+] as const) {
+  test(`a home comet course aligns the repaired ${cannonId} in the ${forward ? 'fore' : 'aft'} mount`, () => {
+    const session = new CrewSession(createStarterHome(false), undefined, 0);
+    const cometId = 'sector:0:0:comet';
+    ok(session.mining?.repairCannon(cannonId));
+    if (forward) ok(session.moveCannon(cannonId));
+    session.systems.universe.observe(cometId);
+    session.setCourse(cometId);
+    equal(session.systems.autoTarget, cometId);
+    until(session, () => session.systems.universe.remaining(cometId) === 0, 180);
+    equal(session.systems.collisions, 0);
+    ok(session.mining?.cannon.hasReleasedSeed(cometId));
+  });
+}
+
+test('a moving comet releases one frozen seed that survives reload and reaches storage by magnet', () => {
+  const make = () => new CrewSession(createStarterHome(false), undefined, 0);
+  let session = make();
+  const cometId = 'sector:0:0:comet';
+  const comet = session.systems.target(cometId);
+  const [port] = miningMounts(session.travel.ship)?.bow ?? [];
+  ok(comet && port && session.mining);
+  session.systems.universe.observe(cometId);
+  ok(session.systems.universe.consume('wreck'));
+  session.exploration.restore(
+    { ...session.exploration.snapshot(), expedition: true, coffinFound: true, wreckSalvaged: true },
+    false,
+  );
+  session.systems.restore({
+    ...session.systems.snapshot(),
+    position: {
+      x: comet.position.x - port.muzzle.x - 32,
+      y: comet.position.y - port.muzzle.y + comet.radius + 46,
+    },
+  });
+  equal(session.mining.cannon.healthBar(comet), undefined);
+  ok(session.mining.repairCannon(port.id));
+  session.tick(simulationStep);
+  ok(session.mining.cannon.projectiles.some((shot) => shot.targetId === cometId));
+  const midShot = session.snapshot();
+  session = make();
+  session.restore(midShot);
+  until(session, () => session.mining?.cannon.healthBar(comet) === 0.5, 180);
+  const chipped = session.snapshot();
+  session = make();
+  session.restore(chipped);
+  equal(session.mining?.cannon.healthBar(comet), 0.5);
+  until(session, () => session.mining?.cannon.health(cometId) === 0, 180);
+  equal(session.mining?.cannon.healthBar(comet), 0);
+  equal(session.systems.universe.remaining(cometId), 0);
+  equal(session.frozenSeeds.total, 0);
+  equal(session.mining?.cannon.fragmentCount, 1);
+  ok(session.mining?.cannon.impacts.some((impact) => impact.ice && impact.shattered));
+  const cracked = session.snapshot();
+  session = make();
+  session.restore(cracked);
+  const mining = session.mining;
+  const fragment = mining?.cannon.fragments[0];
+  const collector = miningMounts(session.travel.ship)?.collector;
+  ok(mining && fragment && collector);
+  equal(mining.fragmentMaterial(fragment.id), 'frozenSeeds');
+  equal(session.targetReadout(cometId)?.cometSearch?.released, true);
+  equal(session.searchComet(cometId), null);
+
+  const reach = rotateShipPoint(collector, 2);
+  session.systems.restore({
+    ...session.systems.snapshot(),
+    heading: 2,
+    position: { x: fragment.position.x - reach.x, y: fragment.position.y - reach.y - 46 },
+  });
+  until(session, () => mining.bufferedCount === 1, 20);
+  equal(session.frozenSeeds.total, 0);
+  const captured = session.snapshot();
+  session = make();
+  session.restore(captured);
+  until(session, () => session.frozenSeeds.total === 1, 80);
+  equal(session.mining?.cannon.fragmentCount, 0);
+  equal(session.ironOre.total, 0);
+  equal(session.searchComet(cometId), null);
+}, 30_000);
 
 test('compact magnet activates around loose ore while flying and respects Off', () => {
   const world = createStarterHome(false);

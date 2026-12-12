@@ -1355,7 +1355,9 @@ function changeTransportPolicy(event: Event): void {
                   <small>Search status</small>
                   <strong>{{
                     targetView.cometSearch.result
-                      ? cometSearchLabels[targetView.cometSearch.result]
+                      ? targetView.cometSearch.released
+                        ? 'Frozen seed released'
+                        : cometSearchLabels[targetView.cometSearch.result]
                       : 'Unsearched'
                   }}</strong>
                 </template>
@@ -1365,9 +1367,14 @@ function changeTransportPolicy(event: Event): void {
                   <small>Resources remaining</small><strong>{{ targetView.remaining }}</strong>
                 </template>
                 <template
-                  v-if="targetView.health !== null"
+                  v-if="targetView.health !== null && !targetView.cometSearch?.result"
                 >
-                  <small>Asteroid health</small><strong>{{ targetView.health }}</strong>
+                  <small>{{ targetView.kind === 'comet' ? 'Ice crust' : 'Asteroid health' }}</small>
+                  <strong>{{
+                    targetView.kind === 'comet' && targetView.health === 0
+                      ? 'Cracked'
+                      : targetView.health
+                  }}</strong>
                 </template>
               </div>
               <section
@@ -1757,7 +1764,7 @@ function changeTransportPolicy(event: Event): void {
               >
                 <small>Range</small><strong>{{ miningReadout.collector.range }} px</strong>
                 <small>Field</small><strong>{{ miningReadout.collectorActive ? 'Active' : 'Inactive' }}</strong>
-                <small>Caught total</small><strong>{{ miningReadout.captured }} ore</strong>
+                <small>Caught total</small><strong>{{ miningReadout.captured }} items</strong>
                 <small>Buffer</small><strong>{{ miningReadout.buffered }} / {{ miningReadout.collector.capacity }}</strong>
                 <small>Incoming</small><strong>{{ miningReadout.incoming }}</strong>
                 <small>Delivered</small><strong>{{ miningReadout.delivered }}</strong>
@@ -1829,7 +1836,8 @@ function changeTransportPolicy(event: Event): void {
                   type="button"
                   @click="setCourse(site.id)"
                 >
-                  Return to {{ site.name }} · {{ site.count }} fragments
+                  Return to {{ site.name }} ·
+                  {{ site.seed ? 'Frozen seed' : `${site.count} fragments` }}
                 </button>
                 <small
                   v-if="miningReadout.omittedDebrisSites"
