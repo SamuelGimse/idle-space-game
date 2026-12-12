@@ -309,6 +309,7 @@ export function paintEvaTether(
   points: readonly FloorTile[],
   toScreen: (point: FloorTile) => FloorTile,
   zoom: number,
+  driftTime?: number,
 ): void {
   if (points.length < 2) return;
   const projected = points.map(toScreen);
@@ -317,8 +318,26 @@ export function paintEvaTether(
   c.lineCap = 'round';
   c.beginPath();
   for (const [index, point] of projected.entries()) {
-    if (index === 0) c.moveTo(point.x, point.y);
-    else c.lineTo(point.x, point.y);
+    const start = projected[index - 1];
+    if (!start) {
+      c.moveTo(point.x, point.y);
+      continue;
+    }
+    const length = Math.hypot(point.x - start.x, point.y - start.y);
+    if (driftTime === undefined || index === 1 || length < 2) {
+      c.lineTo(point.x, point.y);
+      continue;
+    }
+    const normal = { x: -(point.y - start.y) / length, y: (point.x - start.x) / length };
+    const drift = Math.min(2.2 * zoom, length * 0.085);
+    for (let step = 1; step <= 6; step++) {
+      const fraction = step / 6;
+      const wave = drift * Math.sin(fraction * Math.PI) ** 2 * Math.sin(driftTime * 2 + index * 0.9 - fraction);
+      c.lineTo(
+        start.x + (point.x - start.x) * fraction + normal.x * wave,
+        start.y + (point.y - start.y) * fraction + normal.y * wave,
+      );
+    }
   }
   c.lineWidth = Math.max(1, 3 * zoom);
   c.strokeStyle = '#181820';

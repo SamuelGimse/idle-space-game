@@ -15,7 +15,8 @@ const starLayers = [
   { cell: 180, parallax: 0.17, alpha: 0.52, salt: 47 },
   { cell: 280, parallax: 0.36, alpha: 0.78, salt: 79 },
 ] as const;
-const shades = ['#9299a9', '#c2b09a', '#a4b4c8', '#ddd8ca'] as const;
+const starColors = ['#9299a9', '#c2b09a', '#a4b4c8', '#ddd8ca'] as const;
+const coldStarColors = ['#60809c', '#8faecc', '#a0b8d6', '#d6e4fa'] as const;
 
 /** Sparse, deterministic deep-space layers. No repeated screen-sized image or fixed planet. */
 export function drawStarfield(
@@ -23,8 +24,10 @@ export function drawStarfield(
   width: number,
   height: number,
   location: FloorTile,
+  cold = false,
 ): void {
-  c.fillStyle = '#020307';
+  const shades = cold ? coldStarColors : starColors;
+  c.fillStyle = cold ? '#03050b' : '#020307';
   c.fillRect(0, 0, width, height);
   for (const { cell, parallax, alpha, salt } of starLayers) {
     const offsetX = location.x * parallax;
@@ -37,8 +40,8 @@ export function drawStarfield(
       for (let x = firstX; x <= lastX; x++) {
         const value = hashCoordinates(x, y, salt);
         if (value % 5 === 0) continue;
-        const sx = Math.floor(x * cell + (value % cell) - offsetX);
-        const sy = Math.floor(y * cell + (hashCoordinates(x, y, salt + 1) % cell) - offsetY);
+        const sx = x * cell + (value % cell) - offsetX;
+        const sy = y * cell + (hashCoordinates(x, y, salt + 1) % cell) - offsetY;
         c.fillStyle = shades[(value >>> 9) % shades.length] ?? shades[0];
         c.globalAlpha = alpha * (0.25 + (value % 79) / 105);
         const size = value % 97 === 0 ? 2 : 1;
@@ -133,9 +136,9 @@ export function paintPlanet(
 ): void {
   c.drawImage(
     planetSprite(target),
-    Math.round(point.x - radius),
-    Math.round(point.y - radius),
-    Math.max(1, Math.round(radius * 2)),
-    Math.max(1, Math.round(radius * 2)),
+    point.x - radius,
+    point.y - radius,
+    Math.max(1, radius * 2),
+    Math.max(1, radius * 2),
   );
 }

@@ -100,3 +100,26 @@ test('space overview reaches 1/32 of fit and preserves the relative scale on res
   expect(camera.atFit).toBe(true);
   expect(camera.display.width).toBeCloseTo(390);
 });
+
+test('wheel zoom eases around its anchor and overview permits free pan', () => {
+  const camera = new ShipCamera(shipSize, viewport);
+  const fit = camera.zoom;
+  const anchor = { x: 420, y: 340 };
+  const before = camera.toWorld(anchor);
+  camera.scrollBy(120, anchor);
+  expect(camera.zoom).toBe(fit);
+  expect(camera.advanceZoom(1 / 60)).toBe(true);
+  const firstFrame = camera.zoom;
+  expect(firstFrame).toBeLessThan(fit);
+  camera.advanceZoom(1 / 60);
+  expect(camera.zoom).toBeLessThan(firstFrame);
+  expect(camera.toWorld(anchor).x).toBeCloseTo(before.x);
+  expect(camera.toWorld(anchor).y).toBeCloseTo(before.y);
+  const { left, top } = camera.display;
+  camera.pan(-1600, 130);
+  expect(camera.display.left).toBeCloseTo(left - 1600);
+  expect(camera.display.top).toBeCloseTo(top + 130);
+  expect(camera.visibleRegion.width).toBe(0);
+  camera.reset();
+  expect(camera.atFit).toBe(true);
+});

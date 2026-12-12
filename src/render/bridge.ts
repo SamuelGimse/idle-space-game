@@ -20,42 +20,55 @@ function sprite(c: Surface, art: EquipmentArt, id: string, x: number, y: number)
   c.drawImage(image, x, y);
 }
 
-function paintPanoramicFloor(c: Surface, room: Room): void {
+function paintPanoramicBridge(c: Surface, room: Room): void {
   const height = room.height * 16;
-  for (let y = 0; y < height; y++) {
-    const floor = roundedBowFloorWidth(room, Math.floor(y / 16)) * 16;
-    const side = y < 9 || y >= height - 9;
-    if (side && y % 16 !== 8) {
-      c.clearRect(2, y, floor - 4, 1);
-      block(c, 2, y, floor - 4, 1, y === 8 || y === height - 9 ? '#8bbbc6' : '#28556570');
-    }
-    const pane = y % 16 > 1;
-    if (pane) {
-      c.clearRect(floor - 10, y, 8, 1);
-      block(c, floor - 10, y, 8, 1, '#38677770');
-      block(c, floor - 11, y, 1, 1, '#6d979f');
-      if (y % 16 === 4) block(c, floor - 8, y, 4, 1, '#b0d4d0');
-    }
-    if ((y < height / 2 - 16 || y >= height / 2 + 16) && pane) {
-      block(c, 1, y, 3, 1, '#5a8593');
-      block(c, 4, y, 1, 1, '#305969');
-    }
-  }
+  const clearWidth = (room.width + 2) * 16;
+  const ribs = [12, 51, 95, 141, 185, height - 10];
+  for (let row = -16; row < height + 16; row++) {
+    const edge = roundedBowRight(room, row);
+    const inside = row >= 0 && row < height;
+    const sideEdge = row < 0 ? row + 16 : height + 15 - row;
+    c.clearRect(0, row, clearWidth, 1);
 
-  for (const top of [-16, height]) {
-    for (let offset = 3; offset < 13; offset++) {
-      const y = top + offset;
-      const end = roundedBowRight(room, y) - 11;
-      for (let x = 3; x < end; x += 16) {
-        const width = Math.min(14, end - x);
-        c.clearRect(x, y, width, 1);
-        block(c, x, y, width, 1, offset === 3 || offset === 12 ? '#7397a1' : '#284e6475');
+    // The dashboard and glazing share the curved outline rather than the floor grid.
+    if (inside) {
+      block(c, 0, row, edge - 23, 1, '#333541');
+      if (row === 5 || row === height - 6) block(c, 0, row, edge - 24, 1, '#55535b');
+      if (row % 27 === 11) block(c, 4, row, edge - 32, 1, '#41404b');
+      block(c, edge - 28, row, 3, 1, '#3a5a69');
+      block(c, edge - 25, row, 5, 1, '#34617772');
+      block(c, edge - 25, row, 1, 1, '#789ba0');
+    }
+
+    if (!inside) {
+      const pane = sideEdge >= 4 && sideEdge <= 11;
+      block(c, 0, row, edge, 1, sideEdge < 3 ? '#2e2e3f' : ink);
+      if (pane) {
+        c.clearRect(4, row, edge - 8, 1);
+        block(c, 4, row, edge - 8, 1, sideEdge === 4 ? '#4f8ba6a2' : '#193d5d96');
+        block(c, 4, row, 2, 1, '#536976');
+        block(c, 41, row, 3, 1, '#354658');
       }
     }
+
+    const rib = ribs.some((start) => row >= start && row < start + 3);
+    const front = inside || (sideEdge >= 4 && sideEdge <= 11);
+    if (front) {
+      c.clearRect(edge - 20, row, 16, 1);
+      block(c, edge - 20, row, 16, 1, rib ? '#3f5060' : '#1b436398');
+      block(c, edge - 20, row, 2, 1, rib ? '#6b8592' : '#427595');
+      block(c, edge - 6, row, 2, 1, '#4299bc');
+      if (!rib && (row + 16) % 44 < 13) {
+        const reflected = edge - 16 + Math.floor(((row + 16) % 44) / 3);
+        block(c, reflected, row, 2, 1, '#78c3d186');
+      }
+    }
+    block(c, edge - 4, row, 2, 1, '#546678');
+    block(c, edge - 2, row, 2, 1, '#121625');
   }
 }
 
-function paintRoundedBridge(c: Surface, room: Room, panoramic: boolean): void {
+function paintRoundedBridge(c: Surface, room: Room): void {
   const height = room.height * 16;
   const end = (room.width + 2) * 16;
   // Draw exactly the same outline used by the collision model. The shared
@@ -76,13 +89,13 @@ function paintRoundedBridge(c: Surface, room: Room, panoramic: boolean): void {
     block(c, edge - 2, row, 1, 1, '#a18468');
     block(c, edge - 1, row, 1, 1, ink);
   }
-  if (panoramic) paintPanoramicFloor(c, room);
 }
 
 // Legacy seven by five deck remains unchanged.
 export function paintBridge(c: Surface, art: EquipmentArt, room?: Room, panoramic = false): void {
   if (room?.roundedBow) {
-    paintRoundedBridge(c, room, panoramic);
+    if (panoramic) paintPanoramicBridge(c, room);
+    else paintRoundedBridge(c, room);
     return;
   }
   c.clearRect(112, -16, 24, 112);

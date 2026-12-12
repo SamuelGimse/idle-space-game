@@ -123,20 +123,9 @@ onUnmounted(() => resize?.disconnect());
       <strong>Work PC</strong>
       <small
         v-if="available"
-      >{{ capacity }} slots</small>
-      <button
-        type="button"
-        class="close"
-        aria-label="Close panel"
-        @click="emit('close')"
-      >
-        ×
-      </button>
-    </header>
-    <template
-      v-if="available"
-    >
+      >{{ capacity }} slots · {{ visibleCount }}</small>
       <div
+        v-if="available"
         class="belt-tools"
         role="group"
         aria-label="Queue filters"
@@ -160,6 +149,18 @@ onUnmounted(() => resize?.disconnect());
           PC ↗
         </button>
       </div>
+      <button
+        type="button"
+        class="close"
+        aria-label="Close panel"
+        @click="emit('close')"
+      >
+        ×
+      </button>
+    </header>
+    <template
+      v-if="available"
+    >
       <div
         class="belt-frame"
       >
@@ -213,14 +214,10 @@ onUnmounted(() => resize?.disconnect());
         </button>
       </div>
       <div
+        v-if="selected"
         class="belt-detail"
       >
-        <small
-          aria-live="polite"
-        >{{ visibleCount }}</small>
-        <template
-          v-if="selected"
-        >
+        <template>
           <strong
             :title="selected.label"
           >{{ selected.label }}</strong>
@@ -284,10 +281,10 @@ onUnmounted(() => resize?.disconnect());
   width: 100%;
   display: grid;
   align-self: end;
-  gap: 4px;
-  padding: 5px 8px;
-  background: #111119f7;
-  border: 1px solid #79614c;
+  gap: 3px;
+  padding: 3px max(8px, env(safe-area-inset-right)) 3px max(8px, env(safe-area-inset-left));
+  background: #111119ef;
+  border-block: 1px solid #79614c;
   border-top-color: #b09166;
   box-shadow:
     0 4px #09080e,
@@ -340,8 +337,8 @@ small {
   flex: 1;
   min-width: 0;
   gap: 5px;
-  padding: 4px;
-  min-height: 53px;
+  padding: 2px 4px;
+  min-height: 42px;
   align-items: stretch;
   border-block: 2px solid #665644;
   background: repeating-linear-gradient(90deg, #211e27 0 11px, #362d32 11px 13px);
@@ -402,13 +399,18 @@ small {
   .conveyor {
     padding: 4px;
   }
+  header,
   .belt-tools,
   .belt-detail {
     flex-wrap: wrap;
   }
+  .belt-tools {
+    order: 1;
+    flex-basis: 100%;
+  }
   button,
   select {
-    min-height: 30px;
+    min-height: 28px;
   }
   .belt-detail strong {
     flex-basis: 75px;

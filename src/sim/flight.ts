@@ -20,8 +20,11 @@ import type {
   Ship,
 } from './ship.ts';
 import {
-  collisionParts,
+  isShipTurn,
   miningMounts,
+  orientedHull,
+  rotateShipPoint,
+  type ShipTurn,
 } from './shipGeometry.ts';
 import {
   type SpaceTarget,
@@ -42,6 +45,9 @@ const orbitClearance = 46;
 const orbitApproach = 300;
 const cruiseDistance = 1150;
 const cruiseClearance = 28;
+const dockingClearance = 48;
+const damagingContactSpeed = 23;
+const turnClearance = 36;
 
 export type CruiseCourse = {
   heading: number;
@@ -108,6 +114,8 @@ export class ShipSystems {
   private evaSolarDamaged = false;
   readonly universe: Universe;
   private autoRoute: FloorTile[] = [];
+  private nextCourseCheck = 0;
+  private turn: ShipTurn = 0;
   private course: CruiseCourse | null = null;
   private courseStopsAtEnd = false;
   private location: FloorTile = zero();
@@ -243,7 +251,33 @@ export class ShipSystems {
     );
   }
   get hull() {
-    return collisionParts(this.ship);
+    return orientedHull(this.ship, this.turn);
+  }
+
+  get heading(): ShipTurn {
+    return this.turn;
+  }
+
+  get waypoints(): readonly FloorTile[] {
+    return this.autoRoute;
+  }
+
+  worldPoint(relative: FloorTile): FloorTile {
+    return plus(this.location, rotateShipPoint(relative, this.turn));
+  }
+
+  turnShip(direction: -1 | 1): boolean {
+    if (!this.ship.starterDeck || !this.manualRequested || this.evaHold) return false;
+    // Make sure every intermediate angle clears nearby bodies and current momentum.
+    const extent = hullRadius(this.hull) + turnClearance + this.speed * 0.35;
+    const nearby = this.universe.around(this.location, extent);
+    if (nearby.some((target) =>
+      length(difference(target.position, this.location)) <= extent + target.radius))
+      return false;
+    const turn = (this.turn + direction + 4) % 4;
+    if (!isShipTurn(turn)) return false;
+    this.turn = turn;
+    return true;
   }
 
   get orbitTarget(): SpaceTargetId | null {
@@ -292,16 +326,14 @@ export class ShipSystems {
     if (!mounts) return undefined;
     const [port, starboard] = mounts.bow;
     if (port && starboard) {
-      if (!this.universe.remaining(target.id)) {
-        return {
-          x: target.position.x - mounts.collector.x,
-          y: target.position.y - mounts.collector.y + target.radius + 44,
-        };
-      }
-      return {
-        x: target.position.x - Math.max(port.muzzle.x, starboard.muzzle.x) - target.radius - 80,
-        y: target.position.y - (port.muzzle.y + starboard.muzzle.y) / 2,
+      const relative = this.universe.remaining(target.id) ? {
+        x: Math.max(port.muzzle.x, starboard.muzzle.x) + target.radius + 80,
+        y: (port.muzzle.y + starboard.muzzle.y) / 2,
+      } : {
+        x: mounts.collector.x,
+        y: mounts.collector.y - target.radius - 44,
       };
+      return difference(target.position, rotateShipPoint(relative, this.turn));
     }
     return {
       x: target.position.x - mounts.cannon.x,
@@ -312,6 +344,8 @@ export class ShipSystems {
   private navigationReady(position: FloorTile, id: SpaceTargetId): boolean {
     const target = this.target(id);
     if (!target) return false;
+    if (this.ship.starterDeck && target.kind === 'planet')
+      return length(difference(position, target.position)) <= this.orbitRadius(target) + orbitApproach;
     const dock = this.miningDock(target);
     return dock
       ? length(difference(position, dock)) < 1e-7
@@ -323,7 +357,7 @@ export class ShipSystems {
   }
   canInstall(ship: Ship): boolean {
     if (this.evaHold) return false;
-    const parts = collisionParts(ship);
+    const parts = orientedHull(ship, this.turn);
     return canOccupy(
       this.location,
       parts,
@@ -372,41 +406,75 @@ export class ShipSystems {
   private plan(target: SpaceTargetId): FloorTile[] {
     const destination = this.target(target);
     if (!destination || this.withinRange(target)) return [];
-    const extent = hullRadius(this.hull);
-    // Nearby obstacles are included along the entire course, not just the endpoints.
-    if (length(difference(destination.position, this.location)) > 100_000) return [];
-    const obstacles = this.universe
-      .inBounds(segmentBounds(this.location, destination.position, extent + 1000))
-      .filter(
-        (item) =>
-          segmentDistance(item.position, this.location, destination.position) <=
-          extent + item.radius + 1000,
-      );
-    const dock = this.miningDock(destination);
-    if (!dock && !obstacles.some((item) => item.id === target)) return [];
-    return planFlight(this.location, target, this.hull, obstacles, dock);
+    const hull = this.hull;
+    const extent = hullRadius(hull);
+    const direct = difference(destination.position, this.location);
+    const distance = length(direct);
+    if (distance > 100_000) return [];
+    const candidates = (padding: number) => this.universe
+      .inBounds(segmentBounds(this.location, destination.position, extent + padding))
+      .filter((item) =>
+        segmentDistance(item.position, this.location, destination.position) <= extent + item.radius + padding);
+    const corridor = candidates(1000);
+    let dock = this.miningDock(destination);
+    if (!this.ship.starterDeck) {
+      if (!dock && !corridor.some((item) => item.id === target)) return [];
+      return planFlight(this.location, target, hull, corridor, dock);
+    }
+    let width = 1000;
+    for (const body of corridor) {
+      if (body.id !== target) width = Math.max(width, body.radius + extent + 180);
+    }
+    const nearby = width > 1000 ? candidates(width) : corridor;
+    // Cross a planet's orbital approach envelope, leaving room for its drift while braking.
+    if (destination.kind === 'planet')
+      dock = plus(destination.position, scaled(direct, -(this.orbitRadius(destination) + 108) / distance));
+    // A moving comet is targeted where it will be when we reach it.
+    const intercept = destination.kind === 'comet'
+      ? this.universe.target(target, this.universe.time + Math.max(0, (distance - extent) / maximumSpeed)) ?? destination
+      : destination;
+    const obstacles = nearby.filter((body) => body.id !== target).map((body) => {
+      const gap = targetGap(this.location, body.id, hull, [body]);
+      const buffer = Math.min(body.orbit ? 2 * body.orbit.radius + dockingClearance : dockingClearance, Math.max(0, gap - 2));
+      return { ...body, radius: body.radius + buffer };
+    });
+    if (!dock || nearby.some((body) => body.id === target))
+      obstacles.push(destination.kind === 'planet'
+        ? { ...destination, radius: destination.radius + dockingClearance }
+        : intercept);
+    const route = planFlight(this.location, target, hull, obstacles, dock);
+    if (!route.length) return route;
+    let start = this.location;
+    for (const end of route) {
+      const hazards = this.universe.inBounds(segmentBounds(start, end, extent + 340));
+      if (firstContact(start, end, hull, hazards) <= 1) return [];
+      start = end;
+    }
+    return route;
   }
 
-  setAuto(target: SpaceTargetId | null): void {
-    if (this.evaHold) return;
+  setAuto(target: SpaceTargetId | null): boolean {
+    if (this.evaHold) return false;
     if (target === null) {
       this.brake();
-      return;
+      return true;
     }
-    if (!this.target(target)) throw new Error('Unknown navigation target');
+    if (!this.target(target)) return false;
+    const inRange = this.withinRange(target);
+    const moving = this.speed > epsilon;
+    const route = moving || inRange ? [] : this.plan(target);
+    if (!moving && !inRange && !route.length) return false;
     this.orbitDestination = null;
     this.course = null;
     this.courseStopsAtEnd = false;
     this.manualRequested = false;
     this.releaseKeys();
-    this.autoTarget = target;
-    this.autoRoute = [];
+    this.autoTarget = moving || route.length ? target : null;
+    this.autoRoute = route;
+    this.nextCourseCheck = 0;
     // Before changing heading, brake any existing manual or automatic momentum.
-    this.braking = this.speed > epsilon;
-    if (!this.braking) {
-      this.autoRoute = this.plan(target);
-      if (!this.autoRoute.length) this.autoTarget = null;
-    }
+    this.braking = moving;
+    return true;
   }
 
   setCruise(course: CruiseCourse): boolean {
@@ -511,10 +579,12 @@ export class ShipSystems {
     return true;
   }
 
-  private impact(): void {
+  private impact(damaging = true): void {
     this.collisionCount++;
-    this.damaged = true;
-    this.repairSeconds = 0;
+    if (damaging) {
+      this.damaged = true;
+      this.repairSeconds = 0;
+    }
     this.motion = zero();
     this.force = zero();
     this.autoRoute = [];
@@ -532,14 +602,26 @@ export class ShipSystems {
     const extent = hullRadius(this.hull);
     const candidates = this.universe.inBounds(segmentBounds(start, end, extent + 360));
     let fraction = Infinity;
-    // A planet's short segment is swept relative to the moving ship in the same fixed step.
+    let damaging = false;
+    const hull = this.hull;
+    // A moving body is swept relative to the moving ship over the same fixed step.
     for (const target of candidates) {
-      const later = this.universe.target(target.id, this.universe.time + dt);
+      const later = target.orbit ? this.universe.target(target.id, this.universe.time + dt) : target;
       const drift = later ? difference(later.position, target.position) : zero();
-      fraction = Math.min(
-        fraction,
-        firstContact(start, difference(end, drift), this.hull, [target]),
-      );
+      const relativeEnd = difference(end, drift);
+      if (length(difference(relativeEnd, start)) <= epsilon) continue;
+      const contact = firstContact(start, relativeEnd, hull, [target]);
+      if (contact >= fraction || contact > 1) continue;
+      if (!this.ship.starterDeck) {
+        fraction = contact;
+        damaging = true;
+        continue;
+      }
+      const initialGap = targetGap(start, target.id, hull, [target]);
+      const closingSpeed = (initialGap - targetGap(relativeEnd, target.id, hull, [target])) / dt;
+      if (contact <= epsilon && closingSpeed <= epsilon && initialGap >= -epsilon) continue;
+      fraction = contact;
+      damaging = closingSpeed >= damagingContactSpeed;
     }
     if (fraction > 1) {
       this.location = end;
@@ -549,7 +631,7 @@ export class ShipSystems {
       start,
       scaled(delta, Math.max(0, fraction - 1e-5 / Math.max(length(delta), 1e-5))),
     );
-    this.impact();
+    this.impact(damaging);
     return false;
   }
 
@@ -605,6 +687,18 @@ export class ShipSystems {
     }
     const direction = scaled(delta, 1 / distance);
     const before = this.speed;
+    if (this.ship.starterDeck && this.universe.time >= this.nextCourseCheck) {
+      this.nextCourseCheck = this.universe.time + 0.75;
+      const horizon = Math.min(distance, before ** 2 / (2 * brakingAcceleration) + 115);
+      const ahead = plus(this.location, scaled(direction, horizon));
+      const hull = this.hull;
+      const hazards = this.universe.inBounds(segmentBounds(this.location, ahead, hullRadius(hull) + 340));
+      if (firstContact(this.location, ahead, hull, hazards) <= 1) {
+        this.autoRoute = [];
+        this.braking = before > epsilon;
+        return;
+      }
+    }
     // Bounded acceleration and a conservative stopping-distance speed envelope.
     const desired = Math.min(maximumSpeed, Math.sqrt(2 * brakingAcceleration * distance));
     const speed = Math.max(
@@ -703,7 +797,8 @@ export class ShipSystems {
     const nearby = this.universe.around(this.location, hullRadius(this.hull) + 350);
     if (!canOccupy(this.location, this.hull, nearby)) {
       this.location = nearestSafePosition(this.location, this.hull, nearby);
-      if (!this.damaged) this.impact();
+      if (this.ship.starterDeck) this.impact(false);
+      else if (!this.damaged) this.impact();
     }
   }
 
@@ -721,6 +816,7 @@ export class ShipSystems {
     return {
       solarEnabled: this.solarEnabled,
       manualRequested: this.manualRequested,
+      ...(this.turn ? { heading: this.turn } : {}),
       position: this.position,
       velocity: this.velocity,
       braking: this.braking,
@@ -773,6 +869,11 @@ export class ShipSystems {
           (!damage.furnace && damage.repairSeconds !== 0)))
     )
       throw new Error('Invalid velocity or damage');
+    const heading = saved?.heading ?? 0;
+    if (!isShipTurn(heading) || (heading !== 0 && !this.ship.starterDeck))
+      throw new Error('Invalid ship heading');
+    this.turn = heading;
+    this.nextCourseCheck = 0;
     this.evaHold = false;
     this.evaSolarDamaged = false;
     this.batteryCharge = this.ship.starterDeck ? (battery ?? starterBatteryCapacity) : null;
@@ -861,7 +962,8 @@ export class ShipSystems {
       target &&
       !this.braking &&
       (!route.length || !valid || (!destination?.orbit && !this.navigationReady(previous, target)))
-    )
-      this.setAuto(target);
+    ) {
+      if (!this.setAuto(target)) this.brake();
+    }
   }
 }

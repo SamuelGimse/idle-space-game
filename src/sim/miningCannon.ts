@@ -54,7 +54,13 @@ type Upgrade = {
   readonly progressSeconds: number;
 };
 
-type FiringDirection = 'east' | 'south' | null;
+type FiringDirection = 'east' | 'south' | FloorTile | null;
+
+function forwardProjection(direction: FiringDirection, x: number, y: number): number {
+  if (direction === 'east') return x;
+  if (direction === 'south') return y;
+  return direction ? x * direction.x + y * direction.y : 1;
+}
 
 export type CannonSnapshot = {
   readonly version: 1 | 2;
@@ -77,6 +83,7 @@ export type CannonContext = {
   readonly grantedWatts: number;
   readonly southFacing?: boolean;
   readonly eastFacing?: boolean;
+  readonly forward?: FloorTile;
   readonly capture?: { ids: readonly string[]; intake: FloorTile; speed: number };
 };
 
@@ -281,9 +288,7 @@ export class MiningCannon {
       .filter(
         (target) =>
           target.kind === 'asteroid' &&
-          (direction === 'east'
-            ? target.position.x >= muzzle.x
-            : direction !== 'south' || target.position.y >= muzzle.y) &&
+          forwardProjection(direction, target.position.x - muzzle.x, target.position.y - muzzle.y) >= 0 &&
           gap(muzzle, target) <= range &&
           this.debris.length + this.collected.size + this.universe.remaining(target.id) <=
             maxFragments,
@@ -310,8 +315,7 @@ export class MiningCannon {
     const random = hashCoordinates(id, this.level, 43) / 4294967296;
     const spread = ((random * 2 - 1) * settings.spreadDegrees * Math.PI) / 180;
     const aim = Math.atan2(target.position.y - muzzle.y, target.position.x - muzzle.x) + spread;
-    if (direction === 'east' ? Math.cos(aim) <= 0 : direction === 'south' && Math.sin(aim) <= 0)
-      return;
+    if (forwardProjection(direction, Math.cos(aim), Math.sin(aim)) <= 0) return;
     this.shots.push({
       id,
       targetId: target.id,
@@ -460,7 +464,7 @@ export class MiningCannon {
       return captured;
     this.cooldown = Math.max(0, this.cooldown - dt);
     if (this.cooldown > epsilon) return captured;
-    const facing = context.eastFacing ? 'east' : context.southFacing ? 'south' : null;
+    const facing = context.forward ?? (context.eastFacing ? 'east' : context.southFacing ? 'south' : null);
     const target = this.nearest(context.muzzle, facing);
     if (target && this.nextShotId < Number.MAX_SAFE_INTEGER)
       this.fire(context.muzzle, target, facing);

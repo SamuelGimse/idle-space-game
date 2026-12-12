@@ -264,12 +264,6 @@ function useScrap(): void {
 }
 
 const docked = computed(() => starterDeck && controls.value);
-const dockLayout = computed(() => {
-  if (panel.value === 'radar') return 'radar';
-  if (panel.value === 'computer') return workPcAvailable.value ? 'conveyor' : 'offline';
-  if (panel.value || stationPanel.value) return 'tools';
-  return 'idle';
-});
 const hudPageKey = computed(() =>
   [
     panel.value,
@@ -289,7 +283,7 @@ function changeTransportPolicy(event: Event): void {
 <template>
   <section
     class="view"
-    :class="{ 'edge-hud': docked, [`edge-dock-${dockLayout}`]: docked }"
+    :class="{ 'edge-hud': docked, 'radar-open': docked && panel === 'radar' }"
     aria-label="Ship interior"
   >
     <canvas
@@ -1041,7 +1035,7 @@ function changeTransportPolicy(event: Event): void {
                 v-if="starterDeck"
                 :course="flight.course"
                 :maximum-speed="flight.maxSpeed"
-                :disabled="!!evaReadout?.active || !!probeReadout?.active"
+                :disabled="manualFlight || !!evaReadout?.active || !!probeReadout?.active"
                 @engage="setCruise"
               />
               <div
@@ -1064,6 +1058,7 @@ function changeTransportPolicy(event: Event): void {
                 class="readout"
               >
                 <small>Heading</small><strong>{{ flight.direction }}</strong>
+                <small v-if="starterDeck">Bow</small><strong v-if="starterDeck">{{ flight.heading }}°</strong>
                 <small>Velocity X/Y</small><strong>{{ flight.velocity.x.toFixed(1) }} / {{ flight.velocity.y.toFixed(1) }}</strong>
                 <small>Destination</small><strong>{{ flight.target }}</strong>
                 <small>Hull distance</small><strong>{{
@@ -1071,7 +1066,7 @@ function changeTransportPolicy(event: Event): void {
                 }}</strong>
                 <small>Position</small><strong>{{ Math.round(flight.position.x) }}, {{ Math.round(flight.position.y) }}</strong>
               </div>
-              <small>WASD thrust · Release to coast · Space brakes · Escape releases control.</small>
+              <small>{{ starterDeck ? 'WASD thrust · Q/E turn · Space brakes · Escape releases control.' : 'WASD thrust · Release to coast · Space brakes · Escape releases control.' }}</small>
             </template>
             <template
               v-else-if="panel === 'radar'"
@@ -1131,31 +1126,6 @@ function changeTransportPolicy(event: Event): void {
                           : 'In range'
                 }}</small>
               <div
-                class="readout"
-              >
-                <small>Distance from hull</small><strong>{{ targetView.distance }} px</strong>
-                <template
-                  v-if="targetView.cometSearch"
-                >
-                  <small>Search status</small>
-                  <strong>{{
-                    targetView.cometSearch.result
-                      ? cometSearchLabels[targetView.cometSearch.result]
-                      : 'Unsearched'
-                  }}</strong>
-                </template>
-                <template
-                  v-else
-                >
-                  <small>Resources remaining</small><strong>{{ targetView.remaining }}</strong>
-                </template>
-                <template
-                  v-if="targetView.health !== null"
-                >
-                  <small>Asteroid health</small><strong>{{ targetView.health }}</strong>
-                </template>
-              </div>
-              <div
                 class="choices"
               >
                 <button
@@ -1202,6 +1172,31 @@ function changeTransportPolicy(event: Event): void {
                 >
                   Mining Cannon
                 </button>
+              </div>
+              <div
+                class="readout"
+              >
+                <small>Distance from hull</small><strong>{{ targetView.distance }} px</strong>
+                <template
+                  v-if="targetView.cometSearch"
+                >
+                  <small>Search status</small>
+                  <strong>{{
+                    targetView.cometSearch.result
+                      ? cometSearchLabels[targetView.cometSearch.result]
+                      : 'Unsearched'
+                  }}</strong>
+                </template>
+                <template
+                  v-else
+                >
+                  <small>Resources remaining</small><strong>{{ targetView.remaining }}</strong>
+                </template>
+                <template
+                  v-if="targetView.health !== null"
+                >
+                  <small>Asteroid health</small><strong>{{ targetView.health }}</strong>
+                </template>
               </div>
               <small
                 v-if="targetView.orbit?.requirement"

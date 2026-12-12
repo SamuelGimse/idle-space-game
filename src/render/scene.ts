@@ -34,6 +34,7 @@ import {
   shipAnchorFor,
   solarPositionFor,
   sternOffsetFor,
+  type ShipTurn,
 } from '../sim/shipGeometry.ts';
 import type {
   PipPose,
@@ -90,6 +91,7 @@ import {
   paintTelevision,
 } from './domestic.ts';
 import {
+  drawReverseThruster,
   drawSingleSolar,
   drawStern,
 } from './engines.ts';
@@ -115,6 +117,11 @@ import {
   placeParts,
   type Power,
 } from './fixtures.ts';
+import {
+  easeHeading,
+  FlightView,
+  rotateAround,
+} from './flightView.ts';
 import {
   actorFeet,
   doorFrame,
@@ -164,6 +171,7 @@ import {
 } from './spaceObjects.ts';
 import {
   type BatteryGauges,
+  paintCockpitPlants,
   paintGreenhouseGlass,
   paintStarterBattery,
   paintStarterFixture,
@@ -213,6 +221,8 @@ export type SceneOptions = {
   restorationWeld?: { progress: number };
   solarEnabled?: boolean;
   flightPosition?: FloorTile;
+  flightRoute?: readonly FloorTile[];
+  shipHeading?: ShipTurn;
   flightThrust?: FloorTile;
   flightOrbit?: { id: string; radius: number } | null;
   mining?: PhysicalMining;
@@ -288,7 +298,10 @@ function paintDeck(c: Surface, world: GameState, art: SpriteSet, evaMode: boolea
   }
   const bridge = world.rooms.find((room) => room.id === 'cockpit');
   if (bridge)
-    paintAt(c, bridge, () => paintBridge(c, art.equipment, bridge, world.starterDeck === true));
+    paintAt(c, bridge, () => {
+      paintBridge(c, art.equipment, bridge, world.starterDeck === true);
+      if (world.starterDeck) paintCockpitPlants(c, bridge);
+    });
 }
 
 function powered(
@@ -308,6 +321,9 @@ function powered(
         }
       if (world.starterDeck) {
         paintStarterRoomLights(c, room, ceiling, power.bridge, time, reducedEffects);
+        if (!reducedEffects && ceiling && room.id === 'main-corridor')
+          for (let x = 40; x < room.width * tile; x += 67)
+            drawVentParticles(c, x, 12, time + x / 93, '#d9ab72', 14, 4);
       }
     });
 }
@@ -454,6 +470,25 @@ function prepareFurniture(
   return { item, image: cached.canvas, bounds, starterArt: false };
 }
 
+function drawVentParticles(
+  c: Surface,
+  x: number,
+  y: number,
+  time: number,
+  color: string,
+  reach: number,
+  count: number,
+): void {
+  c.save();
+  for (let index = 0; index < count; index++) {
+    const age = (time * 0.74 + index / count) % 1;
+    const sway = Math.sin(index * 14 + time * 0.6) * (3 + age * 4);
+    c.globalAlpha = 0.65 * Math.sin(age * Math.PI);
+    block(c, Math.round(x + sway), Math.round(y - age * reach), age < 0.45 ? 2 : 1, 1, color);
+  }
+  c.restore();
+}
+
 function paintFixture(
   c: Surface,
   furniture: FurnitureLayer,
@@ -493,6 +528,14 @@ function paintFixture(
         state.greenhouseLevel,
       );
       if (item.id === 'batteryBank' && state.battery) paintStarterBattery(c, state.battery);
+      if (available && !state.reducedEffects) {
+        if (item.id === 'furnace' && state.power.furnace && state.furnaceWorking)
+          drawVentParticles(c, item.width * 8, 8, time, '#f1b076', 21, 9);
+        else if (item.id === 'reactor' && state.power.reactor)
+          drawVentParticles(c, item.width * 8 + 9, 15, time, '#8dd6c0', 16, 6);
+        else if (item.id === 'collectorIntake' && mining?.powerAllocation.collector)
+          drawVentParticles(c, item.width * 8, 10, time, '#88d3bf', 14, 5);
+      }
       if (state.probeFloorOpen && item.id === (state.probeCradle ?? 'probeCradle')) {
         paintStarterProbeHatch(c, item);
       }
@@ -813,13 +856,49 @@ export function startScene(
     camera.resizeWorld(size);
     notifyCamera();
   }
+  const flightView = new FlightView();
+  let displayedHeading = (read().shipHeading ?? 0) * Math.PI / 2;
+  let renderedFlight: FloorTile | undefined;
+  let renderedAt: number | undefined;
   let previous = 0;
+  let lastPaint = 0;
+  let lastRegion = '';
+  let lastPipMoving = false;
   let request = 0;
+
+  function shipRegion(): Rectangle {
+    if (displayedHeading === 0) return camera.visibleRegion;
+    const corners = [
+      { x: 0, y: 0 }, { x: canvas.width, y: 0 },
+      { x: 0, y: canvas.height }, { x: canvas.width, y: canvas.height },
+    ].map((point) => rotateAround(camera.toWorld(point), shipAnchor, -displayedHeading));
+    const x = Math.min(width, Math.max(0, Math.floor(Math.min(...corners.map((point) => point.x)))));
+    const y = Math.min(height, Math.max(0, Math.floor(Math.min(...corners.map((point) => point.y)))));
+    const right = Math.min(width, Math.ceil(Math.max(...corners.map((point) => point.x))));
+    const bottom = Math.min(height, Math.ceil(Math.max(...corners.map((point) => point.y))));
+    return { x, y, width: Math.max(0, right - x), height: Math.max(0, bottom - y) };
+  }
+
+  function paintOriented(draw: () => void): void {
+    if (!displayedHeading) {
+      draw();
+      return;
+    }
+    const center = camera.toViewport(shipAnchor);
+    screen.save();
+    screen.translate(center.x, center.y);
+    screen.rotate(displayedHeading);
+    screen.translate(-center.x, -center.y);
+    draw();
+    screen.restore();
+  }
+
   function frame(now: number) {
     request = requestAnimationFrame(frame);
-    if (!c || now - previous < 29) return;
+    if (!c) return;
     resizeViewport();
-    const dt = previous ? Math.min(0.2, (now - previous) / 1000) : 0;
+    const frameSeconds = previous ? Math.min(0.08, (now - previous) / 1000) : 0;
+    if (camera.advanceZoom(frameSeconds)) notifyCamera();
     previous = now;
     const settings = read();
     refreshLayout(settings.blueprints ?? []);
@@ -832,167 +911,187 @@ export function startScene(
       },
     };
     const time = now / 1000;
-    const key =
-      Object.values(state.power).join() + world.doors.map((door) => door.open).join() + locks;
-    if (!lighting || key !== lightKey) {
-      lightKey = key;
-      lighting = illuminate(world, parts, state.power, width, height, barriers(world));
-    }
-    const visible = camera.visibleRegion;
+    const heading = (state.shipHeading ?? 0) * Math.PI / 2;
+    displayedHeading = state.reducedEffects ? heading : easeHeading(displayedHeading, heading, frameSeconds);
+    const thrust = rotateAround(state.flightThrust ?? { x: 0, y: 0 }, { x: 0, y: 0 }, -heading);
+    const visible = shipRegion();
     const { x: left, y: top, width: viewWidth, height: viewHeight } = visible;
-    if (viewWidth <= 0 || viewHeight <= 0) return;
-    c.save();
-    c.beginPath();
-    c.rect(left, top, viewWidth, viewHeight);
-    c.clip();
-    c.clearRect(left, top, viewWidth, viewHeight);
-    c.drawImage(base.canvas, left, top, viewWidth, viewHeight, left, top, viewWidth, viewHeight);
-    for (const [i, door] of world.doors.entries()) {
-      const movement = (door.open ? -1 : 1) * dt * 4.4;
-      const ratio = Math.max(0, Math.min(1, (progress[i] ?? 0) + movement));
-      progress[i] = ratio;
-      if (door.passage) {
-        for (const point of door.tiles) {
-          const at = position(point);
-          const plate = art.equipment.deckL1;
-          if (plate) c.drawImage(plate, at.x, at.y);
-        }
-      } else if (evaMode && door.roomIds.includes('airlock')) {
-        paintEvaInnerDoor(c, art.equipment, door, world.starterDeck === true);
-      } else doorFrame(c, door, ratio, world.rooms, art.equipment);
-    }
-    if (evaMode)
-      paintEvaAirlock(
+    const shipVisible = viewWidth > 0 && viewHeight > 0;
+    const regionKey = `${left},${top},${viewWidth},${viewHeight}`;
+    const feet = actorFeet(travel.feet);
+    if (shipVisible && (now - lastPaint >= 29 || regionKey !== lastRegion)) {
+      const dt = lastPaint ? Math.min(0.2, (now - lastPaint) / 1000) : 0;
+      lastPaint = now;
+      lastRegion = regionKey;
+      const key =
+        Object.values(state.power).join() + world.doors.map((door) => door.open).join() + locks;
+      if (!lighting || key !== lightKey) {
+        lightKey = key;
+        lighting = illuminate(world, parts, state.power, width, height, barriers(world));
+      }
+      c.save();
+      c.beginPath();
+      c.rect(left, top, viewWidth, viewHeight);
+      c.clip();
+      c.clearRect(left, top, viewWidth, viewHeight);
+      c.drawImage(base.canvas, left, top, viewWidth, viewHeight, left, top, viewWidth, viewHeight);
+      for (const [i, door] of world.doors.entries()) {
+        const movement = (door.open ? -1 : 1) * dt * 4.4;
+        const ratio = Math.max(0, Math.min(1, (progress[i] ?? 0) + movement));
+        progress[i] = ratio;
+        if (door.passage) {
+          for (const point of door.tiles) {
+            const at = position(point);
+            const plate = art.equipment.deckL1;
+            if (plate) c.drawImage(plate, at.x, at.y);
+          }
+        } else if (evaMode && door.roomIds.includes('airlock')) {
+          paintEvaInnerDoor(c, art.equipment, door, world.starterDeck === true);
+        } else doorFrame(c, door, ratio, world.rooms, art.equipment);
+      }
+      if (evaMode)
+        paintEvaAirlock(
+          c,
+          art.equipment,
+          world,
+          state.eva,
+          (state.solarEnabled ?? true) && !state.evaSolarDamaged,
+        );
+      powered(c, world, state.power, time, !!state.reducedEffects);
+      const collectorFloor = state.mining ? miningRoomControls(world)?.collectorFloor : undefined;
+      if (collectorFloor && state.mining)
+        paintMagnetFloor(
+          c,
+          collectorFloor,
+          art.equipment,
+          state.mining.powerAllocation.collector > 0,
+        );
+      const childFeet = state.ellieFeet ?? { x: 14, y: 14 };
+      const callumPose = callumMotion.update(travel.feet, time, travel.direction);
+      const elliePose = ellieMotion.update(childFeet, time, state.ellieDirection);
+      const botPose = state.botFeet
+        ? botMotion.update(state.botFeet, time, state.botDirection)
+        : undefined;
+      lastPipMoving = botPose?.moving ?? false;
+      depth(
         c,
-        art.equipment,
         world,
-        state.eva,
-        (state.solarEnabled ?? true) && !state.evaSolarDamaged,
+        partByFixture,
+        furniture,
+        visible,
+        art,
+        travel,
+        childFeet,
+        state,
+        time,
+        callumPose,
+        elliePose,
+        botPose,
       );
-    powered(c, world, state.power, time, !!state.reducedEffects);
-    const collectorFloor = state.mining ? miningRoomControls(world)?.collectorFloor : undefined;
-    if (collectorFloor && state.mining)
-      paintMagnetFloor(
-        c,
-        collectorFloor,
-        art.equipment,
-        state.mining.powerAllocation.collector > 0,
-      );
-    const childFeet = state.ellieFeet ?? { x: 14, y: 14 };
-    const callumPose = callumMotion.update(travel.feet, time, travel.direction);
-    const elliePose = ellieMotion.update(childFeet, time, state.ellieDirection);
-    const botPose = state.botFeet
-      ? botMotion.update(state.botFeet, time, state.botDirection)
-      : undefined;
-    depth(
-      c,
-      world,
-      partByFixture,
-      furniture,
-      visible,
-      art,
-      travel,
-      childFeet,
-      state,
-      time,
-      callumPose,
-      elliePose,
-      botPose,
-    );
+      const pixels = c.getImageData(left, top, viewWidth, viewHeight);
+      const asleep = travel.state === 'arrived' && travel.active?.id === 'bed';
+      const torch =
+        state.power.torch && !asleep && !state.eva?.outside
+          ? { x: feet.x, y: feet.y - 14 }
+          : undefined;
+      lighting(pixels.data, time, state.ambient, torch, visible, state.reducedEffects ?? false);
+      c.putImageData(pixels, left, top);
+      for (const room of world.rooms) {
+        if (!world.lockedRooms?.has(room.id)) continue;
+        const at = position(room);
+        if (state.restorationAccess === room.id && !camera.exteriorView) {
+          const centerY = feet.y - 14;
+          const darkness = c.createRadialGradient(feet.x, centerY, 8, feet.x, centerY, 34);
+          darkness.addColorStop(0, '#08091036');
+          darkness.addColorStop(1, '#080910c9');
+          c.fillStyle = darkness;
+          c.fillRect(at.x, at.y, room.width * tile, room.height * tile);
+        } else {
+          block(c, at.x, at.y, room.width * tile, room.height * tile, '#080910c9');
+        }
+        // Damaged floor marks are deterministic and never create additional collision cells.
+        for (let index = 0; index < room.width; index += 2) {
+          block(c, at.x + 5 + index * tile, at.y + room.height * tile - 9, 8, 2, '#49362a');
+          block(c, at.x + 7 + index * tile, at.y + room.height * tile - 7, 2, 2, '#2e2524');
+        }
+      }
+      if (state.restorationWeld && !state.eva?.outside && !camera.exteriorView)
+        paintWeld(c, feet, travel.direction, time, state.reducedEffects ?? false);
+      if (state.grid) {
+        paintGrid(c, world);
+        for (const station of stationsFor(world))
+          for (const spot of station.tiles) {
+            const pt = position(spot);
+            block(c, pt.x + 6, pt.y + 6, 5, 5, '#0f1020');
+            block(c, pt.x + 7, pt.y + 7, 3, 3, '#fff2a6');
+          }
+      }
+      if (state.showRoute) {
+        c.save();
+        c.beginPath();
+        c.rect(0, 0, width, height);
+        if (!asleep) c.rect(feet.x - 7, feet.y - 30, 14, 30);
+        c.clip('evenodd');
+        paintRoute(c, world, state.route, time);
+        c.restore();
+      }
+      if (state.highlight) paintSelection(c, state.highlight, state.selected);
+      for (const blueprint of state.blueprints ?? []) paintBlueprint(c, blueprint);
+      c.restore();
+      composite.save();
+      composite.beginPath();
+      composite.rect(left, top, viewWidth, viewHeight);
+      composite.clip();
+      composite.clearRect(left, top, viewWidth, viewHeight);
+      if (engine) {
+        const stern = { x: engine.x, y: engine.y + sternOffsetFor(world) / tile };
+        paintAt(composite, stern, () =>
+          drawStern(
+            composite,
+            time,
+            state.solarEnabled ?? true,
+            thrust,
+            world.layoutId === 'home-v4',
+            world.starterDeck === true,
+          ));
+      }
+      if (world.layoutId === 'home-v4') {
+        const solar = solarPositionFor(world);
+        drawSingleSolar(
+          composite,
+          solar.x,
+          solar.y,
+          (state.solarEnabled ?? true) && !state.evaSolarDamaged,
+        );
+        if (evaMode && state.evaSolarDamaged)
+          paintEvaSolarDamage(composite, art.equipment, solar.x, solar.y);
+      }
+      composite.drawImage(raw, left, top, viewWidth, viewHeight, left, top, viewWidth, viewHeight);
+      if (engine && world.starterDeck)
+        paintAt(composite, engine, () =>
+          drawReverseThruster(composite, engine.width * tile - 30, engine.height * tile + 13, -thrust.x, time, !!state.reducedEffects));
+      composite.restore();
+    }
     audio.update(
       {
         interior: !camera.exteriorView,
         helmet: camera.exteriorView && !!state.eva?.outside,
-        listener: camera.toWorld(camera.center),
+        listener: rotateAround(camera.toWorld(camera.center), shipAnchor, -displayedHeading),
         callum: travel.feet,
         ...(state.botFeet ? { pip: state.botFeet } : {}),
-        pipMoving: botPose?.moving ?? false,
+        pipMoving: !!state.botFeet && lastPipMoving,
         furnaceWorking: state.power.furnace && (state.furnaceWorking ?? false),
         coffee: travel.state === 'arrived' && travel.active?.id === 'coffee',
       },
       time,
     );
-    const feet = actorFeet(travel.feet);
-    const pixels = c.getImageData(left, top, viewWidth, viewHeight);
-    const asleep = travel.state === 'arrived' && travel.active?.id === 'bed';
-    const torch =
-      state.power.torch && !asleep && !state.eva?.outside
-        ? { x: feet.x, y: feet.y - 14 }
-        : undefined;
-    lighting(pixels.data, time, state.ambient, torch, visible, state.reducedEffects ?? false);
-    c.putImageData(pixels, left, top);
-    for (const room of world.rooms) {
-      if (!world.lockedRooms?.has(room.id)) continue;
-      const at = position(room);
-      if (state.restorationAccess === room.id && !camera.exteriorView) {
-        const centerY = feet.y - 14;
-        const darkness = c.createRadialGradient(feet.x, centerY, 8, feet.x, centerY, 34);
-        darkness.addColorStop(0, '#08091036');
-        darkness.addColorStop(1, '#080910c9');
-        c.fillStyle = darkness;
-        c.fillRect(at.x, at.y, room.width * tile, room.height * tile);
-      } else {
-        block(c, at.x, at.y, room.width * tile, room.height * tile, '#080910c9');
-      }
-      // Damaged floor marks are deterministic and never create additional collision cells.
-      for (let index = 0; index < room.width; index += 2) {
-        block(c, at.x + 5 + index * tile, at.y + room.height * tile - 9, 8, 2, '#49362a');
-        block(c, at.x + 7 + index * tile, at.y + room.height * tile - 7, 2, 2, '#2e2524');
-      }
-    }
-    if (state.restorationWeld && !state.eva?.outside && !camera.exteriorView)
-      paintWeld(c, feet, travel.direction, time, state.reducedEffects ?? false);
-    if (state.grid) {
-      paintGrid(c, world);
-      for (const station of stationsFor(world))
-        for (const spot of station.tiles) {
-          const pt = position(spot);
-          block(c, pt.x + 6, pt.y + 6, 5, 5, '#0f1020');
-          block(c, pt.x + 7, pt.y + 7, 3, 3, '#fff2a6');
-        }
-    }
-    if (state.showRoute) {
-      c.save();
-      c.beginPath();
-      c.rect(0, 0, width, height);
-      if (!asleep) c.rect(feet.x - 7, feet.y - 30, 14, 30);
-      c.clip('evenodd');
-      paintRoute(c, world, state.route, time);
-      c.restore();
-    }
-    if (state.highlight) paintSelection(c, state.highlight, state.selected);
-    for (const blueprint of state.blueprints ?? []) paintBlueprint(c, blueprint);
-    c.restore();
-    composite.save();
-    composite.beginPath();
-    composite.rect(left, top, viewWidth, viewHeight);
-    composite.clip();
-    composite.clearRect(left, top, viewWidth, viewHeight);
-    if (engine) {
-      const stern = { x: engine.x, y: engine.y + sternOffsetFor(world) / tile };
-      paintAt(composite, stern, () =>
-        drawStern(
-          composite,
-          time,
-          state.solarEnabled ?? true,
-          state.flightThrust,
-          world.layoutId === 'home-v4',
-        ));
-    }
-    if (world.layoutId === 'home-v4') {
-      const solar = solarPositionFor(world);
-      drawSingleSolar(
-        composite,
-        solar.x,
-        solar.y,
-        (state.solarEnabled ?? true) && !state.evaSolarDamaged,
-      );
-      if (evaMode && state.evaSolarDamaged)
-        paintEvaSolarDamage(composite, art.equipment, solar.x, solar.y);
-    }
-    composite.drawImage(raw, left, top, viewWidth, viewHeight, left, top, viewWidth, viewHeight);
-    composite.restore();
-    const flight = state.flightPosition ?? { x: 0, y: 0 };
+    const display = flightView.frame(now, {
+      position: state.flightPosition ?? { x: 0, y: 0 },
+      time: state.universe?.time ?? time,
+    });
+    const flight = display.position;
+    renderedFlight = state.flightPosition ? flight : undefined;
+    renderedAt = display.time;
     const origin = camera.toWorld({ x: 0, y: 0 });
     const mining = state.mining?.visuals;
     const relativePoint = (point: FloorTile) =>
@@ -1000,45 +1099,62 @@ export function startScene(
     drawStarfield(screen, canvas.width, canvas.height, {
       x: flight.x + origin.x,
       y: flight.y + origin.y,
-    });
-    if (
-      mining &&
-      (state.miningRange === 'collector' || (!world.starterDeck && mining.collector.active))
-    ) {
-      paintRange(
-        screen,
-        relativePoint(mining.collector),
-        mining.collector.range * camera.zoom,
-        mining.collectorNorth ? null : 0,
-        '#7de5c2c0',
-        '#6dc1ab28',
-      );
+    }, world.starterDeck === true);
+    if (camera.exteriorView && state.flightRoute?.length) {
+      screen.save();
+      screen.strokeStyle = '#73bacab0';
+      screen.lineWidth = 1.5;
+      screen.setLineDash([6, 6]);
+      screen.beginPath();
+      const start = relativePoint({ x: 0, y: 0 });
+      screen.moveTo(start.x, start.y);
+      for (const waypoint of state.flightRoute) {
+        const point = relativePoint({ x: waypoint.x - flight.x, y: waypoint.y - flight.y });
+        screen.lineTo(point.x, point.y);
+      }
+      screen.stroke();
+      screen.restore();
     }
-    if (mining && state.miningRange === 'cannon') {
-      if (mining.bow.length) {
-        const selected = mining.bow.filter(
-          (mount) => !state.selectedBow || mount.id === state.selectedBow,
+    paintOriented(() => {
+      if (
+        mining &&
+        (state.miningRange === 'collector' || (!world.starterDeck && mining.collector.active))
+      ) {
+        paintRange(
+          screen,
+          relativePoint(mining.collector),
+          mining.collector.range * camera.zoom,
+          mining.collectorNorth ? null : 0,
+          '#7de5c2c0',
+          '#6dc1ab28',
         );
-        for (const mount of selected)
+      }
+      if (mining && state.miningRange === 'cannon') {
+        if (mining.bow.length) {
+          const selected = mining.bow.filter(
+            (mount) => !state.selectedBow || mount.id === state.selectedBow,
+          );
+          for (const mount of selected)
+            paintRange(
+              screen,
+              relativePoint(mount.muzzle),
+              mining.cannonRange * camera.zoom,
+              -Math.PI / 2,
+              '#f0c991c0',
+              '#d79b6728',
+            );
+        } else {
           paintRange(
             screen,
-            relativePoint(mount.muzzle),
+            relativePoint(mining.cannon),
             mining.cannonRange * camera.zoom,
-            -Math.PI / 2,
+            0,
             '#f0c991c0',
             '#d79b6728',
           );
-      } else {
-        paintRange(
-          screen,
-          relativePoint(mining.cannon),
-          mining.cannonRange * camera.zoom,
-          0,
-          '#f0c991c0',
-          '#d79b6728',
-        );
+        }
       }
-    }
+    });
     {
       const edge = camera.toWorld({ x: canvas.width, y: canvas.height });
       const margin = spaceObjectPadding(camera.zoom);
@@ -1048,7 +1164,10 @@ export function startScene(
           y: flight.y + origin.y - shipAnchor.y - margin,
           width: edge.x - origin.x + 2 * margin,
           height: edge.y - origin.y + 2 * margin,
-        }) ?? spaceTargets;
+        }, display.time) ?? spaceTargets;
+      screen.save();
+      screen.imageSmoothingEnabled = true;
+      screen.imageSmoothingQuality = 'low';
       for (const target of targets) {
         const point = camera.toViewport({
           x: shipAnchor.x + target.position.x - flight.x,
@@ -1106,19 +1225,24 @@ export function startScene(
             : target.name;
         screen.fillText(label, point.x, point.y + radius + 14);
       }
+      screen.restore();
     }
-    const destination = camera.toViewport({ x: left, y: top });
-    screen.drawImage(
-      composite.canvas,
-      left,
-      top,
-      viewWidth,
-      viewHeight,
-      destination.x,
-      destination.y,
-      viewWidth * camera.zoom,
-      viewHeight * camera.zoom,
-    );
+    paintOriented(() => {
+      if (shipVisible) {
+        const destination = camera.toViewport({ x: left, y: top });
+        screen.drawImage(
+          composite.canvas,
+          left,
+          top,
+          viewWidth,
+          viewHeight,
+          destination.x,
+          destination.y,
+          viewWidth * camera.zoom,
+          viewHeight * camera.zoom,
+        );
+      }
+    });
     if (state.probePosition) {
       const point = relativePoint({
         x: state.probePosition.x - flight.x,
@@ -1138,7 +1262,8 @@ export function startScene(
           y: shipAnchor.y + point.y - flight.y,
         });
       const zoom = camera.zoom;
-      paintEvaTether(screen, art.equipment, eva.tether, toScreen, zoom);
+      paintEvaTether(screen, art.equipment, eva.tether, toScreen, zoom,
+        world.starterDeck && !state.reducedEffects ? time : undefined);
       const point = toScreen(eva.position);
       const direction =
         eva.working && eva.workPoint ? evaFacing(eva.position, eva.workPoint, 'south') : undefined;
@@ -1148,14 +1273,21 @@ export function startScene(
         direction,
       );
       screen.save();
-      screen.translate(Math.round(point.x), Math.round(point.y));
+      screen.translate(point.x, point.y);
       screen.scale(zoom, zoom);
+      const floating = world.starterDeck && !eva.working;
+      if (floating) {
+        const bank = pose.direction === 'west' ? -1 : 1;
+        screen.rotate(bank * (pose.moving ? 0.18 : 0.04) + (state.reducedEffects ? 0 : Math.sin(time * 2) * 0.05));
+        if (pose.moving && !state.reducedEffects)
+          drawVentParticles(screen, -bank * 9, -3, time, '#9bd5e2', 11, 4);
+      }
       drawEvaCrew(
         screen,
         art.equipment,
         0,
         6,
-        pose,
+        floating ? { ...pose, moving: false } : pose,
         eva.cargo,
         eva.working,
         time,
@@ -1188,55 +1320,59 @@ export function startScene(
         screen.lineTo(point.x, point.y);
         screen.stroke();
       }
-      paintMiningExterior(
-        screen,
-        art.equipment,
-        relativePoint(mining.cannon),
-        relativePoint(mining.collector),
-        zoom,
-        mining.projectiles.at(-1)?.velocity,
-        mining.collector.active,
-        mining.collectorNorth
-          ? {
-            enabled: mining.collector.enabled,
-            scale: mining.collector.scale,
-            early: (state.mining?.collector.level ?? 1) < 10,
-            ready:
-              mining.collector.buffered &&
-                (state.reducedEffects || Math.floor(time * 2) % 2 === 0),
-          }
-          : undefined,
-      );
-      for (const mount of mining.bow) {
-        paintBowMiningCannon(
+      paintOriented(() => {
+        paintMiningExterior(
           screen,
           art.equipment,
-          relativePoint(mount.muzzle),
+          relativePoint(mining.cannon),
+          relativePoint(mining.collector),
           zoom,
-          state.mining?.aimVector(mount.muzzle, flight, mount.id),
-          {
-            enabled: mining.automatic,
-            damaged: mount.damaged,
-            recharge: mining.recharge,
-            reducedEffects: !!state.reducedEffects,
-          },
-          mount.id === 'cannon-port',
-          mount.scale,
+          mining.projectiles.at(-1)?.velocity,
+          mining.collector.active,
+          mining.collectorNorth
+            ? {
+              enabled: mining.collector.enabled,
+              scale: mining.collector.scale,
+              early: (state.mining?.collector.level ?? 1) < 10,
+              ready:
+                mining.collector.buffered &&
+                  (state.reducedEffects || Math.floor(time * 2) % 2 === 0),
+            }
+            : undefined,
         );
-      }
+        for (const mount of mining.bow) {
+          paintBowMiningCannon(
+            screen,
+            art.equipment,
+            relativePoint(mount.muzzle),
+            zoom,
+            state.mining?.aimVector(mount.muzzle, flight, mount.id),
+            {
+              enabled: mining.automatic,
+              damaged: mount.damaged,
+              recharge: mining.recharge,
+              reducedEffects: !!state.reducedEffects,
+            },
+            mount.id === 'cannon-port',
+            mount.scale,
+          );
+        }
+      });
     }
-    if (camera.exteriorView && state.grid) {
-      screen.save();
-      screen.fillStyle = '#64e3ac55';
-      for (const part of collisionParts(world)) {
-        const point = camera.toViewport({ x: shipAnchor.x + part.x, y: shipAnchor.y + part.y });
-        screen.fillRect(point.x, point.y, part.width * camera.zoom, part.height * camera.zoom);
+    paintOriented(() => {
+      if (camera.exteriorView && state.grid) {
+        screen.save();
+        screen.fillStyle = '#64e3ac55';
+        for (const part of collisionParts(world)) {
+          const point = camera.toViewport({ x: shipAnchor.x + part.x, y: shipAnchor.y + part.y });
+          screen.fillRect(point.x, point.y, part.width * camera.zoom, part.height * camera.zoom);
+        }
+        screen.restore();
       }
-      screen.restore();
-    }
+    });
     const workProgress = state.restorationWeld?.progress ?? state.buildingProgress;
     if (workProgress !== undefined && !state.eva?.outside && !camera.exteriorView) {
-      const head = camera.toViewport({ x: feet.x, y: feet.y - 32 });
+      const head = camera.toViewport(rotateAround({ x: feet.x, y: feet.y - 32 }, shipAnchor, displayedHeading));
       paintWorkProgress(screen, head, camera.zoom, workProgress);
     }
   }
@@ -1244,9 +1380,10 @@ export function startScene(
     const bounds = canvas.getBoundingClientRect();
     const { x, y } = actorFeet(travel.feet);
     if (bounds.width <= 0 || bounds.height <= 0) return undefined;
-    const local = camera.toWorld(
+    const spacePoint = camera.toWorld(
       screenPoint({ x: event.clientX, y: event.clientY }, bounds, canvas),
     );
+    const local = rotateAround(spacePoint, shipAnchor, -displayedHeading);
     const area = areas.find((entry) => contains(entry, local));
     const state = read();
     const mining = state.mining?.visuals;
@@ -1275,25 +1412,25 @@ export function startScene(
         if (contains(bounds, local)) return { action: 'cannon', cannonId: id, ...bounds };
       }
     }
-    const flight = state.flightPosition;
+    const flight = renderedFlight ?? state.flightPosition;
     const overHull =
       flight &&
       collisionParts(world).some((part) =>
         contains(part, { x: local.x - shipAnchor.x, y: local.y - shipAnchor.y }));
     if (flight && !area && !overHull) {
       const location = {
-        x: local.x - shipAnchor.x + flight.x,
-        y: local.y - shipAnchor.y + flight.y,
+        x: spacePoint.x - shipAnchor.x + flight.x,
+        y: spacePoint.y - shipAnchor.y + flight.y,
       };
       const zoom = camera.zoom;
-      const targets = state.universe?.around(location, spaceObjectPadding(zoom)) ?? spaceTargets;
+      const targets = state.universe?.around(location, spaceObjectPadding(zoom), renderedAt) ?? spaceTargets;
       let closest: Hotspot | undefined;
       let closestDistance = Infinity;
       for (const target of targets) {
-        if (state.universe && !state.universe.isKnown(target.id)) continue;
+        if (!world.starterDeck && state.universe && !state.universe.isKnown(target.id)) continue;
         const x = shipAnchor.x + target.position.x - flight.x;
         const y = shipAnchor.y + target.position.y - flight.y;
-        const distance = Math.hypot(local.x - x, local.y - y);
+        const distance = Math.hypot(spacePoint.x - x, spacePoint.y - y);
         const radius = spaceObjectRadius(target, zoom) / zoom;
         if (distance <= radius && distance < closestDistance) {
           closestDistance = distance;
@@ -1357,9 +1494,10 @@ export function startScene(
     hit,
     tileAt: (event: MouseEvent) => {
       const bounds = canvas.getBoundingClientRect();
-      const local = camera.toWorld(
+      const point = camera.toWorld(
         screenPoint({ x: event.clientX, y: event.clientY }, bounds, canvas),
       );
+      const local = rotateAround(point, shipAnchor, -displayedHeading);
       const start = position({ x: 0, y: 0 });
       return {
         x: Math.floor((local.x - start.x) / tile),

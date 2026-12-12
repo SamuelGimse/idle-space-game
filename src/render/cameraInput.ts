@@ -15,7 +15,7 @@ const touchThreshold = 8;
 const pinchRatio = 1.25;
 const minimumDistance = 16;
 
-/** One finger pans; two fingers use the existing discrete pixel zoom levels. */
+/** Drag to pan, wheel to ease the zoom, or pinch to change pixel scale. */
 export function connectCamera(canvas: HTMLCanvasElement, camera: ShipCamera, changed: () => void) {
   const abort = new AbortController();
   const { signal } = abort;
@@ -23,17 +23,14 @@ export function connectCamera(canvas: HTMLCanvasElement, camera: ShipCamera, cha
   let drag: CameraDrag | undefined;
   let pinch: Pinch | undefined;
   let suppressTouchClick = false;
-  let lastWheel = 0;
-
   function wheel(event: WheelEvent): void {
     event.preventDefault();
-    if (event.deltaY === 0 || event.timeStamp - lastWheel < 65) return;
-    lastWheel = event.timeStamp;
+    if (event.deltaY === 0) return;
     const bounds = canvas.getBoundingClientRect();
     if (bounds.width <= 0 || bounds.height <= 0) return;
     const point = screenPoint({ x: event.clientX, y: event.clientY }, bounds, canvas);
-    camera.zoomBy(-Math.sign(event.deltaY), point);
-    changed();
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? bounds.height : 1;
+    camera.scrollBy(event.deltaY * unit, point);
   }
 
   function release(id: number): void {

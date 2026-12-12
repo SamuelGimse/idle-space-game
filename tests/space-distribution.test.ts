@@ -129,3 +129,31 @@ test('previously charted objects retain their positions, collision sizes and dep
   expect(reloaded.target(planet)).toEqual(oldPlanet);
   expect(reloaded.snapshot()).toEqual(fresh.snapshot());
 });
+
+test('compact asteroid fields leave multi-sector gaps and previously charted copper is retained', () => {
+  const size = 16;
+  const sectors = Array.from({ length: size * size }, (_, index) =>
+    generateSector(8 + (index % size), 8 + Math.floor(index / size), true));
+  const rocks = sectors.flat().filter(({ kind }) => kind === 'asteroid');
+  expect(rocks.length).toBeGreaterThan(30);
+  expect(rocks.length).toBeLessThanOrEqual(size * size / 4);
+  for (const [index, rock] of rocks.entries()) {
+    for (const other of rocks.slice(index + 1)) {
+      expect(Math.hypot(rock.position.x - other.position.x, rock.position.y - other.position.y))
+        .toBeGreaterThan(4700);
+    }
+  }
+  const original = 'sector:0:0:mineral';
+  const fresh = new Universe(true);
+  expect(fresh.target(original)).toBeUndefined();
+  expect(fresh.target('sector:1:0:mineral')?.ore).toBe('copperOre');
+  const snapshot = fresh.snapshot();
+  fresh.restore({ ...snapshot, discovered: [...snapshot.discovered, original], extracted: [[original, 1]] });
+  const charted = fresh.target(original);
+  ok(charted);
+  expect(fresh.remaining(original)).toBe(charted.stock - 1);
+  const reloaded = new Universe(true);
+  reloaded.restore(fresh.snapshot());
+  expect(reloaded.target(original)).toEqual(charted);
+  expect(reloaded.around(charted.position, 5)).toContainEqual(charted);
+});

@@ -492,21 +492,22 @@ export function paintStarterFloor(c: Surface, room: Room): void {
       paintEngineConnections(c);
       break;
     case 'storage':
-      for (let dot = 0; dot < 11; dot++) {
-        block(c, width - 2 - dot, 2 + Math.floor(dot * 0.44), 1, 1, '#b8b4aa65');
-        block(c, width - 2 - Math.floor(dot * 0.45), 2 + dot, 1, 1, '#b8b4aa65');
-      }
-      block(c, width - 9, 4, 1, 4, '#b8b4aa65');
-      block(c, width - 7, 8, 5, 1, '#b8b4aa65');
+      paintCobweb(c, width - 2, 2, true);
+      paintCobweb(c, 2, height - 2, false, true);
       break;
     case 'kitchen':
       block(c, 0, 0, width, height, '#245f533d');
+      pottedPlant(c, 28, 4, false);
       break;
     case 'cabin':
       block(c, 32, 17, 46, 31, '#443648');
       block(c, 33, 18, 44, 29, '#5c4554');
       block(c, 34, 20, 42, 25, '#684f5d');
       for (let x = 35; x < 76; x += 5) block(c, x, 43, 2, 2, '#9b7880');
+      pottedPlant(c, width - 15, 2, true);
+      break;
+    case 'makerLab':
+      paintCobweb(c, width - 2, 2, true);
       break;
     case 'airlock':
       block(c, 0, 0, width, height, '#333a49');
@@ -529,6 +530,50 @@ export function paintStarterFloor(c: Surface, room: Room): void {
       }
       break;
   }
+}
+
+function pottedPlant(c: Surface, x: number, y: number, broad: boolean): void {
+  const leaf = broad ? '#65956b' : '#7e9d62';
+  block(c, x + 1, y + 12, 12, 2, '#151c28a0');
+  block(c, x + 3, y + 8, 8, 5, '#765341');
+  block(c, x + 4, y + 9, 6, 1, '#b88e6c');
+  block(c, x + 5, y + 7, 4, 2, '#3f322e');
+  block(c, x + 6, y + 2, 1, 7, '#7eac72');
+  block(c, x + 2, y + 3, 4, 2, leaf);
+  block(c, x + 3, y + 5, 3, 1, '#9bbf82');
+  block(c, x + 7, y + 4, broad ? 6 : 4, 2, '#477762');
+  block(c, x + 9, y + 3, 3, 1, '#8ab584');
+  block(c, x + 5, y, 3, 3, '#9abb83');
+  if (broad) block(c, x, y + 4, 2, 2, '#648e6a');
+}
+
+function paintCobweb(c: Surface, x: number, y: number, flipX: boolean, flipY = false): void {
+  c.save();
+  c.translate(x, y);
+  c.scale(flipX ? -1 : 1, flipY ? -1 : 1);
+  const ends = [[16, 1], [13, 7], [7, 13], [1, 16]] as const;
+  for (const [endX, endY] of ends) {
+    const length = Math.max(endX, endY);
+    for (let index = 0; index <= length; index++)
+      block(c, Math.round((index * endX) / length), Math.round((index * endY) / length), 1, 1, '#bac8cb69');
+  }
+  for (const scale of [0.42, 0.72]) {
+    for (const [index, end] of ends.slice(1).entries()) {
+      const start = ends[index];
+      if (!start) continue;
+      for (let step = 0; step <= 6; step++) {
+        const x = (start[0] + ((end[0] - start[0]) * step) / 6) * scale;
+        const y = (start[1] + ((end[1] - start[1]) * step) / 6) * scale;
+        block(c, Math.round(x), Math.round(y), 1, 1, '#b0bfc354');
+      }
+    }
+  }
+  c.restore();
+}
+
+export function paintCockpitPlants(c: Surface, room: Room): void {
+  pottedPlant(c, 39, 8, true);
+  pottedPlant(c, 62, room.height * tile - 21, false);
 }
 
 export function paintGreenhouseGlass(c: Surface, room: Room): void {
