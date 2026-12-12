@@ -101,7 +101,8 @@ function drop(index: number): void {
       <small>{{ placementDescription }}</small>
       <small
         v-if="placementCorridor"
-      >Pick a hull connection or cycle through the positions with the arrows. Gold marks the entrance.</small>
+      >Pick a hull connection or cycle through the positions with the arrows. Gold marks the
+        entrance.</small>
       <small
         v-else
       >Click a grid position or use the arrows. Gold marks the hatch.</small>

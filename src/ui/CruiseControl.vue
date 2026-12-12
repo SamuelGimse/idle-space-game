@@ -18,9 +18,15 @@ const emit = defineEmits<{ engage: [course: CruiseCourse] }>();
 const heading = ref(props.course?.heading ?? 90);
 const speed = ref(props.course?.speed ?? 48);
 const obstacles = ref<CruiseCourse['obstacles']>(props.course?.obstacles ?? 'avoid');
-const valid = computed(() =>
-  Number.isFinite(heading.value) && heading.value >= 0 && heading.value < 360 &&
-  Number.isFinite(speed.value) && speed.value >= 1 && speed.value <= props.maximumSpeed);
+const valid = computed(
+  () =>
+    Number.isFinite(heading.value) &&
+    heading.value >= 0 &&
+    heading.value < 360 &&
+    Number.isFinite(speed.value) &&
+    speed.value >= 1 &&
+    speed.value <= props.maximumSpeed,
+);
 const buttonLabel = computed(() => (props.course ? 'Update cruise course' : 'Engage cruise'));
 
 function engage(): void {
@@ -60,9 +66,15 @@ function engage(): void {
     </label>
     <label>
       Obstacles
-      <select v-model="obstacles">
-        <option value="avoid">Go around</option>
-        <option value="stop">Stop nearby</option>
+      <select
+        v-model="obstacles"
+      >
+        <option
+          value="avoid"
+        >Go around</option>
+        <option
+          value="stop"
+        >Stop nearby</option>
       </select>
     </label>
     <button

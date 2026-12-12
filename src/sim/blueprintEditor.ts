@@ -63,8 +63,7 @@ export class BlueprintEditor {
     this.placement = {
       ...this.placement,
       x: Math.max(this.session.starterDeck ? -4 : 0, Math.min(96, Math.round(tile.x))),
-      y: Math.max(-2,
-        Math.min(this.session.starterDeck ? 64 : 32, Math.round(tile.y))),
+      y: Math.max(-2, Math.min(this.session.starterDeck ? 64 : 32, Math.round(tile.y))),
     };
   }
 

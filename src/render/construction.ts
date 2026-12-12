@@ -59,7 +59,7 @@ function paintRoomFrame(c: Surface, blueprint: BlueprintVisual, progress: number
   for (let y = tile; y < height; y += tile) block(c, 1, y, width - 2, 1, '#655950');
   for (const [index, y] of [0, height - 2].entries()) {
     for (let x = 4; x < width - 3; x += 10) {
-      block(c, x, y, 3, 2, (x / width) <= progress ? '#92cbb1' : '#bd9365');
+      block(c, x, y, 3, 2, x / width <= progress ? '#92cbb1' : '#bd9365');
       if (index === 0) block(c, x + 1, y + 1, 1, 1, '#e4bc83');
     }
   }

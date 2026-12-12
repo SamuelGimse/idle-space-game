@@ -270,7 +270,7 @@ export class BuildQueue {
       const capacity = availability.get(material) ?? 0;
       const quantity = buildQuantity(order.kind);
       if (capacity >= quantity) availability.set(material, capacity - quantity);
-      return order.reserved === (capacity >= quantity);
+      return order.reserved === capacity >= quantity;
     });
     if (current) return;
     for (const order of eligible) this.inventory.release('construction:' + order.id);
@@ -353,7 +353,13 @@ export class BuildQueue {
     )
       return;
     if (!order.stage) {
-      if (!this.inventory.withdraw('construction:' + order.id, buildMaterial(order.kind), buildQuantity(order.kind)))
+      if (
+        !this.inventory.withdraw(
+          'construction:' + order.id,
+          buildMaterial(order.kind),
+          buildQuantity(order.kind),
+        )
+      )
         return;
       this.replace(order, { ...order, reserved: false, stage: 'carrying', progress: 0 });
       return;
@@ -420,11 +426,17 @@ export class BuildQueue {
 
   restore(saved: BuildSnapshot): void {
     validateSnapshot(saved, this.world?.starterDeck === true);
-    if (!this.world?.starterDeck && saved.orders.some((order) =>
-      order.kind === 'hullRoom' || isExpansionRoomKind(order.kind)))
+    if (
+      !this.world?.starterDeck &&
+      saved.orders.some((order) => order.kind === 'hullRoom' || isExpansionRoomKind(order.kind))
+    )
       throw new Error('Saved expansion requires the compact deck');
-    if (this.world?.starterDeck && compactRoomCount(this.world) +
-      saved.orders.filter((order) => !isCorridorKind(order.kind)).length > compactRoomLimit)
+    if (
+      this.world?.starterDeck &&
+      compactRoomCount(this.world) +
+        saved.orders.filter((order) => !isCorridorKind(order.kind)).length >
+        compactRoomLimit
+    )
       throw new Error('Compact room limit exceeded');
     for (const order of saved.orders) {
       if (

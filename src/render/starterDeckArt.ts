@@ -562,8 +562,7 @@ export function paintStarterRoomLights(
   }
   if (ceiling && room.id === 'engine') {
     const cycle = time % 180;
-    const fade = reducedEffects || cycle > 2 || time < 180
-      ? 1 : 0.55 + 0.45 * Math.abs(cycle - 1);
+    const fade = reducedEffects || cycle > 2 || time < 180 ? 1 : 0.55 + 0.45 * Math.abs(cycle - 1);
     for (const y of [52, 84, 154]) {
       block(c, 64, y - 2, 6, 5, '#252731');
       c.save();

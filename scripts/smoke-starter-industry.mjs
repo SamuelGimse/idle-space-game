@@ -17,8 +17,8 @@ import {
 import {
   buildDuration,
   buildMaterial,
-  buildSeconds,
   BuildQueue,
+  buildSeconds,
 } from '../src/sim/buildQueue.ts';
 import {
   ShipSystems,
@@ -92,8 +92,7 @@ test('three compact expansions consume their own materials and replay single-hat
   ];
   for (const [index, [kind, stationId]] of stations.entries()) {
     const corridorId = 'build-' + (index * 2 + 1);
-    if (index === 0)
-      assert.ok(expansionPorts(world).every((port) => port.undeveloped));
+    if (index === 0) assert.ok(expansionPorts(world).every((port) => port.undeveloped));
     queue.add('corridor-straight');
     const corridor = queue.suggested(corridorId);
     assert.ok(corridor && queue.place(corridorId, corridor));
@@ -289,14 +288,20 @@ test('a welded corridor is walkable while the connected room remains an open fra
   const corridor = place('corridor-straight');
   until(() => !session.buildRows.length);
   const path = session.travel.ship.rooms.find((room) => room.id === 'module-' + corridor);
-  assert.ok(path?.corridor?.floor.some((point) => session.travel.canReach({
-    id: 'walk-corridor',
-    tiles: [point],
-    facing: 'north',
-  })));
+  assert.ok(
+    path?.corridor?.floor.some((point) =>
+      session.travel.canReach({
+        id: 'walk-corridor',
+        tiles: [point],
+        facing: 'north',
+      })),
+  );
   const room = place('hullRoom');
   until(() => (session.blueprints[0]?.framing ?? 0) > 0.1);
-  assert.equal(session.travel.ship.rooms.some((entry) => entry.id === 'module-' + room), false);
+  assert.equal(
+    session.travel.ship.rooms.some((entry) => entry.id === 'module-' + room),
+    false,
+  );
   assert.equal(session.components.metalPlate.total, 0);
   const saved = session.snapshot();
   session = setup();

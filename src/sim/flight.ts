@@ -47,10 +47,16 @@ export type CruiseCourse = {
 };
 
 function validCruise(course: CruiseCourse): boolean {
-  return !!course &&
-    Number.isFinite(course.heading) && course.heading >= 0 && course.heading < 360 &&
-    Number.isFinite(course.speed) && course.speed >= 1 && course.speed <= maximumSpeed &&
-    (course.obstacles === 'avoid' || course.obstacles === 'stop');
+  return (
+    !!course &&
+    Number.isFinite(course.heading) &&
+    course.heading >= 0 &&
+    course.heading < 360 &&
+    Number.isFinite(course.speed) &&
+    course.speed >= 1 &&
+    course.speed <= maximumSpeed &&
+    (course.obstacles === 'avoid' || course.obstacles === 'stop')
+  );
 }
 const zero = (): FloorTile => ({ x: 0, y: 0 });
 const length = (point: FloorTile): number => Math.hypot(point.x, point.y);
@@ -377,9 +383,12 @@ export class ShipSystems {
     if (!pointValid(end)) return [];
     const hull = this.hull;
     const reach = hullRadius(hull);
-    const obstacles = this.universe.inBounds(segmentBounds(this.location, end, reach + 420))
-      .filter((target) =>
-        segmentDistance(target.position, this.location, end) <= reach + target.radius + 250);
+    const obstacles = this.universe
+      .inBounds(segmentBounds(this.location, end, reach + 420))
+      .filter(
+        (target) =>
+          segmentDistance(target.position, this.location, end) <= reach + target.radius + 250,
+      );
     const contact = firstContact(this.location, end, hull, obstacles, cruiseClearance);
     this.courseStopsAtEnd = false;
     if (contact > 1) return [end];
@@ -395,8 +404,10 @@ export class ShipSystems {
       if (!pointValid(rejoin)) break;
       const local = this.universe.inBounds(segmentBounds(this.location, rejoin, reach + 420));
       const spaced = local
-        .filter((target) =>
-          segmentDistance(target.position, this.location, rejoin) <= reach + target.radius + 250)
+        .filter(
+          (target) =>
+            segmentDistance(target.position, this.location, rejoin) <= reach + target.radius + 250,
+        )
         .map((target) => {
           const gap = targetGap(this.location, target.id, hull, [target]);
           return { ...target, radius: target.radius + Math.max(0, Math.min(10, gap - 1)) };
@@ -422,8 +433,13 @@ export class ShipSystems {
     const halt = this.courseStopsAtEnd || this.autoRoute.length > 1;
     const direction = distance > epsilon ? scaled(delta, 1 / distance) : zero();
     const before = this.speed;
-    const desired = halt ? Math.min(course.speed, Math.sqrt(2 * brakingAcceleration * distance)) : course.speed;
-    const speed = Math.max(0, Math.min(before + acceleration * dt, Math.max(before - brakingAcceleration * dt, desired)));
+    const desired = halt
+      ? Math.min(course.speed, Math.sqrt(2 * brakingAcceleration * distance))
+      : course.speed;
+    const speed = Math.max(
+      0,
+      Math.min(before + acceleration * dt, Math.max(before - brakingAcceleration * dt, desired)),
+    );
     const travel = ((before + speed) * dt) / 2;
     this.force = scaled(direction, (speed - before) / dt);
     this.motion = scaled(direction, speed);
@@ -636,7 +652,9 @@ export class ShipSystems {
       braking: this.braking,
       autoTarget: this.autoTarget,
       autoRoute: this.autoRoute.map((point) => ({ ...point })),
-      ...(this.course ? { cruiseCourse: this.cruiseCourse, cruiseStop: this.courseStopsAtEnd } : {}),
+      ...(this.course
+        ? { cruiseCourse: this.cruiseCourse, cruiseStop: this.courseStopsAtEnd }
+        : {}),
       universe: this.universe.snapshot(),
       damage: {
         furnace: this.damaged,
@@ -705,9 +723,15 @@ export class ShipSystems {
     if (target !== null && (!this.target(target) || this.manualRequested))
       throw new Error('Invalid autopilot state');
     const course = saved?.cruiseCourse;
-    if (course && (!this.ship.starterDeck || target || this.manualRequested ||
-        !validCruise(course) || typeof saved?.cruiseStop !== 'boolean' ||
-        (saved.cruiseStop && course.obstacles !== 'stop')))
+    if (
+      course &&
+      (!this.ship.starterDeck ||
+        target ||
+        this.manualRequested ||
+        !validCruise(course) ||
+        typeof saved?.cruiseStop !== 'boolean' ||
+        (saved.cruiseStop && course.obstacles !== 'stop'))
+    )
       throw new Error('Invalid cruise course');
     if (!course && saved?.cruiseStop !== undefined) throw new Error('Invalid cruise stop state');
     this.course = course ? { ...course } : null;
