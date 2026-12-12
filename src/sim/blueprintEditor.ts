@@ -28,10 +28,15 @@ export class BlueprintEditor {
       ? this.session.blueprintPreview(this.orderId, this.placement)
       : null;
   }
+  get corridor(): boolean {
+    return this.placement?.lane !== undefined;
+  }
+
   get description(): string {
     const placement = this.placement;
     if (!placement) return '';
-    return `${placement.x}, ${placement.y} · ${placement.rotation}° · ${placement.mirrored ? 'Mirrored' : 'Normal'} · ${this.preview?.valid ? 'Valid' : 'Invalid'}`;
+    const lane = placement.lane === undefined ? '' : ` · Lane ${placement.lane + 1}`;
+    return `${placement.x}, ${placement.y} · ${placement.rotation}° · ${placement.mirrored ? 'Mirrored' : 'Normal'}${lane} · ${this.preview?.valid ? 'Valid' : 'Invalid'}`;
   }
 
   begin(id: string): boolean {
@@ -46,6 +51,12 @@ export class BlueprintEditor {
 
   point(tile: FloorTile): void {
     if (!this.placement) return;
+    if (this.corridor) {
+      const port = this.session.corridorHatches.toSorted((a, b) =>
+        Math.hypot(a.x - tile.x, a.y - tile.y) - Math.hypot(b.x - tile.x, b.y - tile.y)).at(0);
+      if (port) this.placement = { ...this.placement, ...port };
+      return;
+    }
     this.placement = {
       ...this.placement,
       x: Math.max(0, Math.min(96, Math.round(tile.x))),
@@ -54,7 +65,17 @@ export class BlueprintEditor {
   }
 
   nudge(dx: number, dy: number): void {
-    if (this.placement) this.point({ x: this.placement.x + dx, y: this.placement.y + dy });
+    const placement = this.placement;
+    if (!placement) return;
+    if (this.corridor) {
+      const port = this.session.corridorHatches.filter((point) =>
+        (point.x - placement.x) * dx + (point.y - placement.y) * dy > 0)
+        .toSorted((a, b) => Math.hypot(a.x - placement.x, a.y - placement.y) -
+          Math.hypot(b.x - placement.x, b.y - placement.y)).at(0);
+      if (port) this.placement = { ...placement, ...port };
+      return;
+    }
+    this.point({ x: placement.x + dx, y: placement.y + dy });
   }
 
   rotate(): void {
@@ -65,6 +86,11 @@ export class BlueprintEditor {
 
   mirror(): void {
     if (this.placement) this.placement = { ...this.placement, mirrored: !this.placement.mirrored };
+  }
+
+  swapLane(): void {
+    if (this.placement?.lane === undefined) return;
+    this.placement = { ...this.placement, lane: this.placement.lane === 0 ? 1 : 0 };
   }
 
   confirm(): boolean {

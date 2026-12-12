@@ -320,6 +320,10 @@ export function useDeckView(sprites: SpriteSet) {
     void queueRevision.value;
     return editor.active;
   });
+  const placementCorridor = computed(() => {
+    void queueRevision.value;
+    return editor.corridor;
+  });
   const placementDescription = computed(() => {
     void queueRevision.value;
     return editor.description;
@@ -705,6 +709,10 @@ export function useDeckView(sprites: SpriteSet) {
   }
   function mirrorBlueprint(): void {
     editor.mirror();
+    queueRevision.value++;
+  }
+  function swapBlueprintLane(): void {
+    editor.swapLane();
     queueRevision.value++;
   }
   function cancelBlueprint(): void {
@@ -1190,12 +1198,14 @@ export function useDeckView(sprites: SpriteSet) {
     },
     buildRows,
     placementActive,
+    placementCorridor,
     placementDescription,
     placementValid,
     beginBlueprint,
     nudgeBlueprint,
     rotateBlueprint,
     mirrorBlueprint,
+    swapBlueprintLane,
     cancelBlueprint,
     confirmBlueprint,
     solarEnabled,

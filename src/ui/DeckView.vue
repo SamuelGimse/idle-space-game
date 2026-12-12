@@ -83,12 +83,14 @@ const {
   toggleEffects,
   buildRows,
   placementActive,
+  placementCorridor,
   placementDescription,
   placementValid,
   beginBlueprint,
   nudgeBlueprint,
   rotateBlueprint,
   mirrorBlueprint,
+  swapBlueprintLane,
   cancelBlueprint,
   confirmBlueprint,
   solarEnabled,
@@ -768,6 +770,8 @@ function changeTransportPolicy(event: Event): void {
               :rows="buildRows"
               :can-order="canOrder && storageReady"
               :placement-active="placementActive"
+              :placement-corridor="placementCorridor"
+              :corridors-available="!legacyLayout"
               :placement-description="placementDescription"
               :placement-valid="placementValid"
               @add="addBuild"
@@ -778,6 +782,7 @@ function changeTransportPolicy(event: Event): void {
               @nudge="nudgeBlueprint"
               @rotate="rotateBlueprint"
               @mirror="mirrorBlueprint"
+              @lane="swapBlueprintLane"
               @confirm="confirmBlueprint"
               @dismiss="cancelBlueprint"
             />

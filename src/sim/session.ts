@@ -1,6 +1,7 @@
 import {
   createHome,
   createModularHome,
+  expansionPorts,
   stationFor,
   stationsFor,
 } from '../content/home.ts';
@@ -28,6 +29,7 @@ import {
 import {
   type BlueprintPlacement,
   blueprintRoom,
+  isCorridorKind,
   planConstruction,
 } from './constructionLayout.ts';
 import {
@@ -1160,11 +1162,15 @@ export class CrewSession {
     return this.construction.blueprints.map((blueprint) => {
       const plan = planConstruction(this.world, blueprint);
       return {
-        room: blueprintRoom(blueprint),
+        room: plan?.room ?? blueprintRoom(blueprint),
         door: plan?.door,
         valid: !!plan && this.systems.canInstall(plan.ship),
       };
     });
+  }
+
+  get corridorHatches() {
+    return expansionPorts(this.world).map((port) => port.tile);
   }
 
   suggestBlueprint(id: string) {
@@ -1177,7 +1183,7 @@ export class CrewSession {
     const blueprint = { ...placement, id, kind: order.kind };
     const plan = planConstruction(this.world, blueprint);
     return {
-      room: blueprintRoom(blueprint),
+      room: plan?.room ?? blueprintRoom(blueprint),
       door: plan?.door,
       valid:
         !!plan && this.systems.canInstall(plan.ship) && this.construction.canPlace(id, placement),
@@ -1380,7 +1386,8 @@ export class CrewSession {
       !this.constructionAvailable ||
       !this.storageReady ||
       !this.canOrder ||
-      !Object.hasOwn(buildCatalog, kind)
+      !Object.hasOwn(buildCatalog, kind) ||
+      (isCorridorKind(kind) && this.world.layoutId !== 'home-v4')
     )
       return false;
     this.construction.add(kind);

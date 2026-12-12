@@ -20,6 +20,8 @@ defineProps<{
   placementDescription: string;
   placementValid: boolean;
   manageOnly?: boolean;
+  corridorsAvailable?: boolean;
+  placementCorridor?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -31,10 +33,17 @@ const emit = defineEmits<{
   nudge: [dx: number, dy: number];
   rotate: [];
   mirror: [];
+  lane: [];
   confirm: [];
   dismiss: [];
 }>();
 const dragging = ref<string | null>(null);
+const corridors = [
+  { kind: 'corridor-straight', label: 'Straight corridor' },
+  { kind: 'corridor-corner', label: 'Corner corridor' },
+  { kind: 'corridor-tee', label: 'T-junction corridor' },
+  { kind: 'corridor-cross', label: 'Cross corridor' },
+] as const;
 
 function startDrag(event: DragEvent, id: string): void {
   dragging.value = id;
@@ -55,14 +64,19 @@ function drop(index: number): void {
     <strong>Build queue</strong>
     <small
       v-if="!manageOnly"
-    >1 Iron bar per prototype room · place an outline before construction.</small>
+    >1 Iron bar per prototype module · place an outline before construction.</small>
     <div
       v-if="placementActive && !manageOnly"
       class="placement"
     >
       <strong>Place blueprint</strong>
       <small>{{ placementDescription }}</small>
-      <small>Click a grid position or use the arrows. Gold marks the hatch.</small>
+      <small
+        v-if="placementCorridor"
+      >Select an expansion hatch or use the arrows. Gold marks the entrance.</small>
+      <small
+        v-else
+      >Click a grid position or use the arrows. Gold marks the hatch.</small>
       <div
         class="build-actions"
       >
@@ -107,6 +121,13 @@ function drop(index: number): void {
           Mirror
         </button>
         <button
+          v-if="placementCorridor"
+          type="button"
+          @click="emit('lane')"
+        >
+          Swap lane
+        </button>
+        <button
           type="button"
           :disabled="!placementValid"
           @click="emit('confirm')"
@@ -139,6 +160,19 @@ function drop(index: number): void {
       >
         Queue storage module
       </button>
+      <template
+        v-if="corridorsAvailable"
+      >
+        <button
+          v-for="corridor in corridors"
+          :key="corridor.kind"
+          type="button"
+          :disabled="!canOrder"
+          @click="emit('add', corridor.kind)"
+        >
+          Queue {{ corridor.label }}
+        </button>
+      </template>
     </div>
     <div
       class="queue-list"
