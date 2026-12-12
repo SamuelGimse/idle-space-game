@@ -141,7 +141,8 @@ const rows = computed(() =>
           > · Current course</template></small>
           <small
             v-if="target.detail"
-          >{{ target.detail.distance }} px from hull · {{ target.detail.remaining }} resources</small>
+          >{{ target.detail.distance }} px from hull ·
+            {{ target.detail.remaining }} resources</small>
         </button>
         <button
           v-if="target.detail"

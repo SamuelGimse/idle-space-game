@@ -906,7 +906,8 @@ export function useDeckView(sprites: SpriteSet) {
       event.code === 'Space' &&
       event.target instanceof HTMLButtonElement &&
       event.target.closest('.radar-map')
-    ) return;
+    )
+      return;
     if (
       event.altKey ||
       event.ctrlKey ||

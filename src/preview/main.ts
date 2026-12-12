@@ -984,7 +984,10 @@ async function start(): Promise<void> {
     const sector = map.sector ? map.sector.x + ':' + map.sector.y : 'Unknown';
     const heading = map.heading === null ? 'Stationary' : (Math.round(map.heading) % 360) + '°';
     region.append(
-      block('small', `Sector ${sector} · Range ${map.range ?? 'Unavailable'} px · Movement ${heading}`),
+      block(
+        'small',
+        `Sector ${sector} · Range ${map.range ?? 'Unavailable'} px · Movement ${heading}`,
+      ),
       renderRadarPlot(map, inspect),
       block('small', 'North up · distant targets on rim · green line: movement, not bow heading.'),
     );
@@ -994,9 +997,13 @@ async function start(): Promise<void> {
       const readout = session.targetReadout(target.id);
       if (!readout) continue;
       const row = block('div', '', 'queue-row');
-      const name = block('span', (index + 1) + '. ' + target.name);
+      const name = block('span', index + 1 + '. ' + target.name);
       name.append(
-        block('small', `${Math.round(target.distance)} px from center · ${target.outsideRange ? 'Outside radar range' : 'Within radar range'}` + (target.course ? ' · Current course' : '')),
+        block(
+          'small',
+          `${Math.round(target.distance)} px from center · ${target.outsideRange ? 'Outside radar range' : 'Within radar range'}` +
+            (target.course ? ' · Current course' : ''),
+        ),
         block('small', `${readout.distance} px from hull · ${readout.remaining} resources`),
       );
       const open = button('Inspect', () => inspect(target.id));
@@ -1016,8 +1023,12 @@ async function start(): Promise<void> {
     }
     if (!list.childElementCount) list.append(block('small', 'No known targets to display.'));
     region.append(list);
-    if (map.omittedCount) region.append(block('small', `${map.omittedCount} additional known targets not shown.`));
-    container.append(region, button('Open collector', () => show('collector')));
+    if (map.omittedCount)
+      region.append(block('small', `${map.omittedCount} additional known targets not shown.`));
+    container.append(
+      region,
+      button('Open collector', () => show('collector')),
+    );
   }
 
   function targetControls(container: HTMLElement): void {
@@ -1573,7 +1584,8 @@ async function start(): Promise<void> {
         event.code === 'Space' &&
         event.target instanceof HTMLButtonElement &&
         event.target.closest('.radar-map')
-      ) return;
+      )
+        return;
       if (
         event.altKey ||
         event.ctrlKey ||
