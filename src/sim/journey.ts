@@ -101,10 +101,11 @@ export class Journey {
     this.order = saved.order;
     this.stepEnd = saved.stepEnd;
     this.progress = saved.progress;
-    this.facing = saved.facing;
     this.leg = saved.leg;
     this.yieldGoal = null;
     this.refresh();
+    // Traffic is recalculated on load. Keep the saved pose until the next movement step.
+    this.facing = saved.facing;
   }
 
   get ship(): Ship {
@@ -252,6 +253,7 @@ export class Journey {
       this.traffic = false;
       this.stepEnd ??= next ?? null;
       if (!this.stepEnd) return;
+      this.turn();
 
       // A new order may turn away from an unfinished step. Retrace only the
       // fractional distance before taking the next edge, never cut a corner.

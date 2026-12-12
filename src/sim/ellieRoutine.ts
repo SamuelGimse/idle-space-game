@@ -6,11 +6,20 @@ import type {
   Actor,
 } from './actor.ts';
 import {
+  type EllieGame,
+  ellieGames,
+  type ElliePlayVisual,
+  isPlayFloor,
+  playLap,
+  playsInLaps,
+} from './elliePlay.ts';
+import {
   type Destination,
   Journey,
 } from './journey.ts';
-import type {
-  FloorTile,
+import {
+  type FloorTile,
+  tileKey,
 } from './ship.ts';
 import type {
   GameState,
@@ -18,6 +27,15 @@ import type {
 
 export type ChildActivity =
   'bunk' | 'childStool' | 'desk' | 'ellie' | 'garden' | 'wash' | 'television';
+
+type PlayState = {
+  id: EllieGame;
+  origin: FloorTile;
+  step: number;
+  elapsed: number | null;
+};
+
+const playRooms = ['cabin', 'kitchen'] as const;
 
 const goals: Record<ChildActivity, Destination> = {
   bunk: { id: 'bunk', tiles: [{ x: 14, y: 4 }], facing: 'west' },
@@ -32,6 +50,7 @@ const goals: Record<ChildActivity, Destination> = {
 export class EllieRoutine {
   readonly travel: Journey;
   private goalId: ChildActivity = 'garden';
+  private currentPlay: PlayState | null = null;
 
   constructor(world: GameState, actor?: Actor) {
     this.travel = new Journey(
@@ -49,13 +68,20 @@ export class EllieRoutine {
   }
 
   snapshot() {
-    return { goalId: this.goalId, travel: this.travel.snapshot() };
+    const play = this.currentPlay;
+    return {
+      goalId: this.goalId,
+      travel: this.travel.snapshot(),
+      ...(play ? { play: { ...play, origin: { ...play.origin } } } : {}),
+    };
   }
 
   restore(saved: ReturnType<EllieRoutine['snapshot']>): void {
     if (!Object.hasOwn(goals, saved.goalId)) throw new Error('Invalid Ellie activity');
+    this.validatePlay(saved);
     this.goalId = saved.goalId;
     this.travel.restore(saved.travel);
+    this.currentPlay = saved.play ? { ...saved.play, origin: { ...saved.play.origin } } : null;
   }
 
   get feet(): FloorTile {
@@ -70,8 +96,21 @@ export class EllieRoutine {
     return this.goalId;
   }
 
+  get isPlaying(): boolean {
+    return this.currentPlay !== null;
+  }
+
+  get play(): ElliePlayVisual | undefined {
+    const play = this.currentPlay;
+    return play && play.elapsed !== null ? { id: play.id, elapsed: play.elapsed } : undefined;
+  }
+
   get activity(): string {
     if (this.travel.state === 'blocked') return 'Waiting for a clear path';
+    if (this.currentPlay) {
+      const label = ellieGames[this.currentPlay.id].label;
+      return this.currentPlay.elapsed === null ? 'Walking · ' + label : label;
+    }
     if (!this.arrived)
       return (
         'Walking · ' +
@@ -123,12 +162,111 @@ export class EllieRoutine {
   }
 
   setActivity(id: ChildActivity): void {
-    if (this.goalId === id) return;
+    if (this.goalId === id && !this.currentPlay) return;
+    this.currentPlay = null;
     this.goalId = id;
     this.travel.go(this.destination(id));
   }
 
+  startPlay(id: EllieGame): boolean {
+    const origin = id === 'jump-bunk' ? this.destination('bunk').tiles[0] : this.findPlayFloor();
+    if (!origin) return false;
+    const play = { id, origin, step: 0, elapsed: null };
+    const destination = this.playDestination(play);
+    if (!this.travel.canReach(destination)) return false;
+    this.currentPlay = play;
+    this.goalId = 'ellie';
+    this.travel.go(destination);
+    return true;
+  }
+
+  stopPlay(): void {
+    if (this.currentPlay) this.setActivity('ellie');
+  }
+
   tick(seconds: number): void {
-    this.travel.tick(seconds);
+    const play = this.currentPlay;
+    const lapping = !!play && playsInLaps(play.id);
+    this.travel.tick(lapping && play.elapsed !== null ? seconds * 1.65 : seconds);
+    if (!play) return;
+    if (this.travel.state === 'blocked') {
+      this.stopPlay();
+      return;
+    }
+    if (play.elapsed === null && !this.arrived) return;
+    play.elapsed = (play.elapsed ?? 0) + seconds;
+    if (play.elapsed >= ellieGames[play.id].seconds) {
+      this.stopPlay();
+    } else if (lapping && this.arrived) {
+      play.step = (play.step + 1) % playLap.length;
+      this.travel.go(this.playDestination(play));
+    }
+  }
+
+  private findPlayFloor(): FloorTile | undefined {
+    const { ship } = this.travel;
+    for (const id of playRooms) {
+      const room = ship.rooms.find((entry) => entry.id === id);
+      if (!room) continue;
+      const tiles = new Set<string>();
+      for (let y = room.y; y < room.y + room.height - 1; y++) {
+        for (let x = room.x; x < room.x + room.width - 1; x++) {
+          const origin = { x, y };
+          if (isPlayFloor(ship, room, origin)) tiles.add(tileKey(origin));
+        }
+      }
+      const nearest = this.travel.findRoute(tiles)?.at(-1);
+      if (nearest) return nearest;
+    }
+    return undefined;
+  }
+
+  private playDestination(play: PlayState): Destination {
+    const { x, y, facing } = playLap[play.step] ?? playLap[0];
+    return {
+      id: 'ellie',
+      tiles: [{ x: play.origin.x + x, y: play.origin.y + y }],
+      facing: play.id === 'jump-bunk' ? this.destination('bunk').facing : facing,
+    };
+  }
+
+  private validatePlay({ play, goalId, travel }: ReturnType<EllieRoutine['snapshot']>): void {
+    if (play === undefined) return;
+    if (
+      !play?.origin ||
+      !Object.hasOwn(ellieGames, play.id) ||
+      goalId !== 'ellie' ||
+      !Number.isInteger(play.step) ||
+      play.step < 0 ||
+      play.step >= (playsInLaps(play.id) ? playLap.length : 1) ||
+      (play.elapsed === null
+        ? play.step !== 0
+        : !Number.isFinite(play.elapsed) ||
+          play.elapsed < 0 ||
+          play.elapsed >= ellieGames[play.id].seconds)
+    ) {
+      throw new Error('Invalid Ellie play activity');
+    }
+    const savedTile = travel.order?.tiles[0];
+    const destination = this.playDestination(play);
+    const { ship } = this.travel;
+    const validOrigin =
+      play.id === 'jump-bunk'
+        ? this.destination('bunk').tiles.some((tile) => tileKey(tile) === tileKey(play.origin))
+        : ship.rooms.some(
+          (room) =>
+            (room.id === 'cabin' || room.id === 'kitchen') &&
+              isPlayFloor(ship, room, play.origin),
+        );
+    if (
+      !validOrigin ||
+      travel.order?.id !== destination.id ||
+      travel.order.facing !== destination.facing ||
+      travel.order.tiles.length !== 1 ||
+      !savedTile ||
+      !destination.tiles.some((tile) => tileKey(tile) === tileKey(savedTile))
+    ) {
+      throw new Error('Invalid Ellie play destination');
+    }
   }
 }

@@ -8,6 +8,9 @@ import {
 import {
   droneDockExterior,
 } from '../sim/droneDock.ts';
+import type {
+  ElliePlayVisual,
+} from '../sim/elliePlay.ts';
 import {
   computerSprite,
   terminalAvailable,
@@ -94,6 +97,12 @@ import {
   paintDomesticFixture,
   paintTelevision,
 } from './domestic.ts';
+import {
+  drawPlayingEllie,
+  elliePlayAnchor,
+  elliePlayLift,
+  elliePlayShift,
+} from './elliePlay.ts';
 import {
   drawReverseThruster,
   drawSingleSolar,
@@ -208,6 +217,7 @@ export type SceneOptions = {
   ellieFeet?: FloorTile;
   ellieSleeping?: boolean;
   ellieDirection?: Facing;
+  elliePlay?: ElliePlayVisual | undefined;
   pcLevel?: number;
   plantsReady?: boolean;
   greenhouseLevel?: number;
@@ -685,14 +695,25 @@ function depth(
         },
       });
   }
-  const child = actorFeet(ellie);
+  const child = elliePlayAnchor(world, ellie, state.elliePlay);
   if (!state.ellieSleeping)
     items.push({
-      depth: child.y,
-      bounds: { x: child.x - 16, y: child.y - 36, width: 32, height: 40 },
+      depth: child.depth,
+      bounds: { x: child.x - 16, y: child.y - 36, width: 44, height: 41 },
       paint: () => {
         personShadow(c, child.x, child.y);
-        drawActor(c, art.equipment, 'ellie', child.x, child.y, elliePose);
+        if (state.elliePlay) {
+          drawPlayingEllie(
+            c,
+            art.equipment,
+            child,
+            elliePose,
+            state.elliePlay,
+            !!state.reducedEffects,
+          );
+        } else {
+          drawActor(c, art.equipment, 'ellie', child.x, child.y, elliePose);
+        }
       },
     });
   if (state.eva?.outside) {
@@ -1534,12 +1555,12 @@ export function startScene(
       });
     }
     if (state.ellieFeet && !state.ellieSleeping) {
-      const child = actorFeet(state.ellieFeet);
+      const child = elliePlayAnchor(world, state.ellieFeet, state.elliePlay);
       actors.push({
         action: 'actor',
         actorId: 'ellie',
-        x: child.x - 7,
-        y: child.y - 20,
+        x: child.x - 7 + elliePlayShift(state.elliePlay, !!state.reducedEffects),
+        y: child.y - 20 - elliePlayLift(state.elliePlay, !!state.reducedEffects),
         width: 14,
         height: 20,
       });
