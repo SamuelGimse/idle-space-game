@@ -239,6 +239,10 @@ async function start(): Promise<void> {
 
   function choose(station: Station | undefined): void {
     if (!station) return;
+    if (station.id === 'makerBench') {
+      openRoom('makerLab');
+      return;
+    }
     const room = world.rooms.find(
       (entry) =>
         world.lockedRooms?.has(entry.id) &&
@@ -1142,7 +1146,10 @@ async function start(): Promise<void> {
     heading.append(block('strong', title), button('Close', close));
     details.append(heading);
     const content = block('div', '', 'stack');
-    if (panel === 'computer') computerControls(content);
+    if (panel === 'computer') {
+      if (session.workPcAvailable) computerControls(content);
+      else content.append(block('small', 'Work PC is offline. Restore Cargo hold to bring it online. Room repairs do not require a computer.'));
+    }
     if (panel === 'construction') {
       if (session.constructionAvailable) {
         blueprintControls(content);
@@ -1151,7 +1158,7 @@ async function start(): Promise<void> {
         content.append(
           block(
             'small',
-            'Construction PC is offline. Existing rooms are restored from their own menus.',
+            'Construction PC is offline. Restore Workshop to bring it online. Existing rooms are restored from their own menus.',
           ),
         );
     }
@@ -1191,6 +1198,8 @@ async function start(): Promise<void> {
               'Restoration requirements and equipment are planned for a later system.',
             ),
           );
+      } else if (room.roomId === 'makerLab') {
+        content.append(block('small', 'Crafting workshop · Fabricator installed. Component recipes are not available yet.'));
       } else if (room.roomId === 'storage') {
         if (room.canRecoverScrap)
           content.append(

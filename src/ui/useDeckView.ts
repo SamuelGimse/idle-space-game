@@ -332,6 +332,10 @@ export function useDeckView(sprites: SpriteSet) {
     void queueRevision.value;
     return session.exploration.coffinFound;
   });
+  const workPcAvailable = computed(() => {
+    void queueRevision.value;
+    return session.workPcAvailable;
+  });
   const constructionAvailable = computed(() => {
     void queueRevision.value;
     return session.constructionAvailable;
@@ -535,6 +539,10 @@ export function useDeckView(sprites: SpriteSet) {
   }
   function select(station: Station | undefined) {
     if (!station) return;
+    if (station.id === 'makerBench') {
+      openRoom('makerLab');
+      return;
+    }
     const room = world.rooms.find(
       (entry) =>
         world.lockedRooms?.has(entry.id) && station.tiles.some((point) => contains(entry, point)),
@@ -777,6 +785,7 @@ export function useDeckView(sprites: SpriteSet) {
     }
   }
   function upgradePc() {
+    if (!session.canUpgrade) return;
     director.upgradeComputer();
     queueRevision.value++;
     inform('Prototype PC upgrade applied');
@@ -1008,6 +1017,7 @@ export function useDeckView(sprites: SpriteSet) {
   return {
     canvas,
     stationFor,
+    workPcAvailable,
     constructionAvailable,
     botAvailable,
     cargoRestored,

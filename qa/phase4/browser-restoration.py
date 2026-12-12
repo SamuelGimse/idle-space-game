@@ -102,7 +102,7 @@ def run(page, origin, output):
     button(page, 'Restore Room').click()
     close(page)
     button(page, 'Work PC').click()
-    expect(page.locator('.popover')).to_contain_text('Restore Cargo hold')
+    expect(page.locator('.popover')).to_contain_text('Work PC is offline')
     close(page)
 
     open_room(page, 'storage')
