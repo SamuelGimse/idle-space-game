@@ -1,20 +1,17 @@
-name: Verify and package compact starter deck
+name: Package the verified compact flight build
 
 on:
   push:
     branches: [task/compact-navigation-and-atmosphere]
 
 permissions:
+  actions: read
   contents: write
 
-concurrency:
-  group: compact-navigation-packaging
-  cancel-in-progress: true
-
 jobs:
-  candidate:
+  package:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -23,90 +20,55 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
       - run: npm ci
-      - name: Apply repository formatting on the staging branch
+      - uses: actions/download-artifact@v4
+        with:
+          name: compact-starter-evidence
+          run-id: 49029547798
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/verified-compact
+      - name: Check the exact tested build and publish it to staging
+        env:
+          VERIFIED_COMPACT: ${{ runner.temp }}/verified-compact
         run: |
-          npm run format
-          npx eslint . --fix || true
-          npm run format
-          git diff --check
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          if ! git diff --quiet; then
-            git add -u
-            git commit -m 'Format compact starter source with repository rules'
-            git push origin HEAD:refs/heads/task/compact-navigation-and-atmosphere
-          fi
-      - name: Verify source and legacy regressions
-        run: |
-          npm run verify
-          node --experimental-strip-types --test scripts/smoke-starter-industry.mjs
-      - run: npm run build -- --base=./
-      - run: python -m pip install playwright==1.55.0
-      - run: python -m playwright install --with-deps chromium
-      - name: Build and exercise the exact compact deck page
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-
-          data = Path('dist/index.html').read_bytes()
-          original = b'<html lang="en">'
-          if data.count(original) != 1:
-              raise RuntimeError('Unexpected starter layout selection anchor')
-          Path('dist/starter-deck.html').write_bytes(
-              data.replace(original, b'<html lang="en" data-layout="starter">', 1)
-          )
-          PY
-          python qa/phase4/browser-starter.py /starter-deck.html
-          python qa/phase4/browser-starter-progression.py
-      - name: Package the verified page and provenance
-        run: |
-          cp dist/starter-deck.html docs/starter-deck.html
+          git diff --exit-code 86bbcd603ee981b1f895ba184a2014d02f3ce685 -- . ':(exclude).github/workflows/compact-starter-staging.yml'
           python - <<'PY'
           import hashlib
           import json
           import os
+          import re
           import subprocess
           from pathlib import Path
 
-          page = Path('docs/starter-deck.html')
+          artifact = Path(os.environ['VERIFIED_COMPACT'])
+          page = artifact / 'dist/starter-deck.html'
           data = page.read_bytes()
           blob = subprocess.check_output(['git', 'hash-object', str(page)], text=True).strip()
-          source_commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
-          meta = {
-              'sourceCommit': source_commit,
-              'buildRun': os.environ['GITHUB_RUN_ID'],
+          manifest = (artifact / 'docs/starter-deck-build.json').read_bytes()
+          verified = json.loads(manifest)
+          assert verified == {
+              'sourceCommit': '86bbcd603ee981b1f895ba184a2014d02f3ce685',
+              'buildRun': '49029547798',
               'artifactGitBlob': blob,
               'artifactSha256': hashlib.sha256(data).hexdigest(),
               'browserSmoke': 'passed',
-          }
-          Path('docs/starter-deck-build.json').write_text(json.dumps(meta, indent=2) + '\n')
+          }, verified
+          assert b'<html lang="en" data-layout="starter">' in data
+          Path('docs/starter-deck.html').write_bytes(data)
+          Path('docs/starter-deck-build.json').write_bytes(manifest)
           formatter = Path('scripts/format.mjs')
-          text = formatter.read_text()
-          anchor = 'const immutableArtifacts = {\n'
-          if text.count(anchor) != 1:
-              raise RuntimeError('Unexpected artifact registry')
-          import re
-          text, replaced = re.subn(r"('docs/starter-deck\.html': ')[0-9a-f]{40}(')", lambda m: m[1] + blob + m[2], text)
-          if not replaced:
-              text = text.replace(anchor, anchor + f"  'docs/starter-deck.html': '{blob}',\n")
+          text, replaced = re.subn(
+              r"('docs/starter-deck\.html': ')[0-9a-f]{40}(')",
+              lambda match: match[1] + blob + match[2],
+              formatter.read_text(),
+          )
+          assert replaced == 1
           formatter.write_text(text)
           PY
           npm run format:check
           git diff --check
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -- docs/starter-deck.html docs/starter-deck-build.json scripts/format.mjs
-          git commit -m 'Package browser-tested compact starter page'
+          git commit -m 'Package the exact browser-tested compact flight build'
           git push origin HEAD:refs/heads/task/compact-navigation-and-atmosphere
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: compact-starter-evidence
-          path: |
-            dist/starter-deck.html
-            docs/starter-deck-build.json
-            qa-output/starter-deck.png
-          if-no-files-found: ignore
-          retention-days: 7
