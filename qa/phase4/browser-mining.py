@@ -73,6 +73,11 @@ def collector(page):
     button(page, 'Open collector').click()
 
 
+def cannon(page):
+    button(page, 'Radar').click()
+    button(page, 'Open Mining Cannon').click()
+
+
 def delivered(page, offline):
     if offline:
         readout = page.get_by_text(re.compile(r'Buffer \d+ / \d+ · Incoming \d+ · Delivered \d+'))
