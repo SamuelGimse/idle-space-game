@@ -91,7 +91,10 @@ function drop(index: number): void {
         :disabled="!canOrder || !roomExpansion.canAdd"
         @click="emit('add', 'hullRoom')"
       >
-        Build hull room
+        <i
+          class="blueprint room-shape"
+          aria-hidden="true"
+        />Build hull room
       </button>
     </div>
     <div
@@ -174,21 +177,30 @@ function drop(index: number): void {
     </div>
     <div
       v-if="!manageOnly"
-      class="build-actions"
+      class="blueprint-catalog"
+      aria-label="Blueprints"
     >
       <button
         type="button"
         :disabled="!canOrder"
+        aria-label="Queue workshop module"
         @click="emit('add', 'workshop')"
       >
-        Queue workshop module
+        <i
+          class="blueprint room-shape tool-room"
+          aria-hidden="true"
+        />Workshop
       </button>
       <button
         type="button"
         :disabled="!canOrder"
+        aria-label="Queue storage module"
         @click="emit('add', 'storage')"
       >
-        Queue storage module
+        <i
+          class="blueprint room-shape cargo-room"
+          aria-hidden="true"
+        />Storage
       </button>
       <template
         v-if="advancedModulesAvailable"
@@ -198,14 +210,19 @@ function drop(index: number): void {
           :key="kind"
           type="button"
           :disabled="!canOrder"
+          :aria-label="
+            'Queue ' +
+              expansionModuleNames[kind] +
+              (kind === 'droneDock' ? ' · 2 mechanical parts' : '')
+          "
+          :title="kind === 'droneDock' ? '2 mechanical parts' : undefined"
           @click="emit('add', kind)"
         >
-          Queue {{ expansionModuleNames[kind]
-          }}<template
-            v-if="kind === 'droneDock'"
-          >
-            · 2 mechanical parts
-          </template>
+          <i
+            class="blueprint room-shape"
+            :class="kind === 'advancedWorkshop' ? 'tool-room' : 'bay-room'"
+            aria-hidden="true"
+          />{{ expansionModuleNames[kind] }}
         </button>
       </template>
       <template
@@ -216,9 +233,14 @@ function drop(index: number): void {
           :key="corridor.kind"
           type="button"
           :disabled="!canOrder"
+          :aria-label="'Queue ' + corridor.label"
           @click="emit('add', corridor.kind)"
         >
-          Queue {{ corridor.label }}
+          <i
+            class="blueprint"
+            :class="corridor.kind"
+            aria-hidden="true"
+          />{{ corridor.label }}
         </button>
       </template>
     </div>
@@ -240,7 +262,10 @@ function drop(index: number): void {
       >
         <span
           class="build-label"
-        >{{ index + 1 }}. {{ order.label }}<small>{{ order.status }}</small></span>
+        ><i
+          class="blueprint room-shape"
+          aria-hidden="true"
+        />{{ order.label }}<small>{{ order.status }}</small></span>
         <button
           type="button"
           :aria-label="'Move ' + order.id + ' up'"
@@ -319,6 +344,84 @@ function drop(index: number): void {
 </template>
 
 <style scoped>
+.blueprint {
+  display: inline-block;
+  flex: 0 0 18px;
+  width: 18px;
+  height: 16px;
+  margin-inline-end: 4px;
+  vertical-align: middle;
+  background: #8fd7cb;
+}
+.room-shape {
+  border: 1px solid #8fd7cb;
+  background: repeating-linear-gradient(90deg, #172c32 0 4px, #3d676b 4px 5px);
+  box-shadow: inset 0 0 0 1px #21393d;
+}
+.blueprint-catalog {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.blueprint-catalog button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  background: #193038;
+  border: 1px solid #426e76;
+  color: #dffcfa;
+}
+.blueprint-catalog button:hover {
+  border-color: #a7d4ca;
+  background: #25444b;
+}
+.blueprint-catalog button:disabled {
+  opacity: 0.42;
+}
+.blueprint-catalog .blueprint {
+  flex-basis: 22px;
+  width: 22px;
+  margin-inline-end: 2px;
+}
+.blueprint-catalog .room-shape {
+  background-position: center;
+}
+.blueprint-catalog .tool-room {
+  background: repeating-linear-gradient(90deg, #172c32 0 5px, #57928d 5px 6px);
+}
+.blueprint-catalog .cargo-room {
+  background: linear-gradient(90deg, #335e63 47%, #96c7bf 48% 53%, #335e63 54%);
+}
+.blueprint-catalog .bay-room {
+  border-inline-width: 3px;
+  background: radial-gradient(ellipse at center, #699e98 29%, #284650 31%);
+}
+.corridor-straight {
+  clip-path: polygon(0 31%, 100% 31%, 100% 68%, 0 68%);
+}
+.corridor-corner {
+  clip-path: polygon(0 30%, 69% 30%, 69% 100%, 34% 100%, 34% 67%, 0 67%);
+}
+.corridor-tee {
+  clip-path: polygon(0 30%, 100% 30%, 100% 68%, 67% 68%, 67% 100%, 33% 100%, 33% 68%, 0 68%);
+}
+.corridor-cross {
+  clip-path: polygon(
+    33% 0,
+    67% 0,
+    67% 31%,
+    100% 31%,
+    100% 68%,
+    67% 68%,
+    67% 100%,
+    33% 100%,
+    33% 68%,
+    0 68%,
+    0 31%,
+    33% 31%
+  );
+}
+
 .queue-list {
   display: grid;
   gap: 4px;

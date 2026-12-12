@@ -80,6 +80,7 @@ jobs:
           meta = {
               'sourceCommit': source_commit,
               'buildRun': os.environ['GITHUB_RUN_ID'],
+              'nodeVersion': subprocess.check_output(['node', '--version'], text=True).strip(),
               'artifactGitBlob': blob,
               'artifactSha256': hashlib.sha256(data).hexdigest(),
               'browserSmoke': 'passed',

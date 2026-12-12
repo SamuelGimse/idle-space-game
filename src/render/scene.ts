@@ -172,6 +172,7 @@ import {
 } from './route.ts';
 import {
   paintSelection,
+  paintSelectionCorners,
 } from './selection.ts';
 import {
   drawStarfield,
@@ -1437,10 +1438,11 @@ export function startScene(
             : undefined,
         );
         for (const mount of mining.bow) {
+          const point = relativePoint(mount.muzzle);
           paintBowMiningCannon(
             screen,
             art.equipment,
-            relativePoint(mount.muzzle),
+            point,
             zoom,
             state.mining?.aimVector(mount.muzzle, flight, mount.id),
             {
@@ -1452,6 +1454,15 @@ export function startScene(
             mount.id === 'cannon-port',
             mount.scale,
           );
+          if (state.selectedBow === mount.id) {
+            const bounds = miningExteriorBounds(mount.muzzle, 'cannon', true, mount.scale);
+            const corner = relativePoint(bounds);
+            paintSelectionCorners(
+              screen,
+              { ...corner, width: bounds.width * zoom, height: bounds.height * zoom },
+              true,
+            );
+          }
         }
       });
     }

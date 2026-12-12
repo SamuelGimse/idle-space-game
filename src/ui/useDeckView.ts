@@ -590,7 +590,9 @@ export function useDeckView(sprites: SpriteSet) {
       reducedEffects: reducedEffects.value,
       route: route.value,
       showRoute: controls.value && activeRoute.value,
-      grid: controls.value && grid.value,
+      grid:
+        controls.value &&
+        (grid.value || (world.starterDeck === true && panel.value === 'construction')),
       highlight: controls.value ? marked.value : undefined,
       selected: stationPanel.value,
       ellieFeet: ellieFeet.value,
@@ -602,9 +604,10 @@ export function useDeckView(sprites: SpriteSet) {
       pcLevel: pcLevel.value,
       plantsReady: director.plantsReady,
       greenhouseLevel: session.foodReadout.level,
-      ...(panel.value === 'cannon' || panel.value === 'collector'
-        ? { miningRange: panel.value, selectedBow: selectedBow.value }
+      ...(panel.value === 'collector' || (panel.value === 'cannon' && !world.starterDeck)
+        ? { miningRange: panel.value }
         : {}),
+      selectedBow: panel.value === 'cannon' ? selectedBow.value : null,
       carriedMaterial: session.callumCargo,
       ...(session.food.active ? { carriedFood: session.food.carryingHarvest } : {}),
       ...(session.botAvailable ? { botFeet: botFeet.value } : {}),
@@ -917,6 +920,11 @@ export function useDeckView(sprites: SpriteSet) {
     if (mining) mining.collectorEnabled = !mining.collectorEnabled;
     update();
   }
+  function moveCannon(id: BowCannonId): void {
+    if (!session.moveCannon(id)) inform('Stop the ship before moving a cannon');
+    queueRevision.value++;
+  }
+
   function upgradeCannon(): void {
     if (!session.requestCannonUpgrade()) inform('Upgrade unavailable or insufficient iron bars');
     update();
@@ -1553,6 +1561,7 @@ export function useDeckView(sprites: SpriteSet) {
     toggleCannon,
     toggleMagnet,
     upgradeCannon,
+    moveCannon,
     cancelMiningUpgrade,
     flight,
     furnace,
@@ -1611,6 +1620,8 @@ export function useDeckView(sprites: SpriteSet) {
     status,
     blocked,
     timeText,
+    minute,
+    selectedBow,
     select,
     ellieStatus,
     active,

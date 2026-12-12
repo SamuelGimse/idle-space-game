@@ -14,6 +14,9 @@ import type {
   SpaceTargetId,
 } from '../sim/universe.ts';
 import {
+  default as FlightInstrument,
+} from './FlightInstrument.vue';
+import {
   default as RadarMap,
 } from './RadarMap.vue';
 import {
@@ -22,6 +25,7 @@ import {
 
 const props = defineProps<{
   map: RadarProjection;
+  closable: boolean;
   flight: CrewSession['flightReadout'];
   level: number;
   discoveries: number;
@@ -112,12 +116,13 @@ function step(direction: number): void {
       </button>
     </section>
     <aside
-      class="radar-instrument telemetry-corner"
+      class="radar-instrument telemetry-corner flight-hud"
       aria-label="Radar telemetry"
     >
       <header>
         <strong>{{ telemetryLabel }}</strong>
         <button
+          v-if="closable"
           type="button"
           aria-label="Close panel"
           @click="emit('close')"
@@ -125,17 +130,18 @@ function step(direction: number): void {
           ×
         </button>
       </header>
-      <ReadoutGauge
-        label="Speed"
-        :value="flight.speed"
-        :maximum="flight.maxSpeed"
-        :description="`${flight.speed.toFixed(1)} px/s`"
+      <FlightInstrument
+        :flight="flight"
+        show-bow
       />
-      <div
-        class="heading-readout"
-      >
-        <small>Heading</small><strong>{{ flight.direction }}</strong>
-      </div>
+      <ReadoutGauge
+        v-if="flight.probe"
+        label="Probe return"
+        :value="flight.probe.elapsed"
+        :maximum="flight.probe.duration"
+        :description="`${flight.probe.remaining} s`"
+      />
+      <slot />
       <div
         class="target-controls"
       >
@@ -195,6 +201,7 @@ function step(direction: number): void {
   top: var(--radar-top);
   z-index: 2;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 4px;
   padding: 5px;
@@ -213,7 +220,6 @@ function step(direction: number): void {
 }
 header,
 .radar-tools,
-.heading-readout,
 .target-actions,
 .target-controls {
   display: flex;
@@ -228,9 +234,6 @@ header > strong,
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.heading-readout {
-  justify-content: space-between;
 }
 button {
   background: #242a2d;
@@ -257,8 +260,21 @@ small {
   button {
     min-height: 27px;
   }
-  .target-actions {
-    flex-wrap: wrap;
+}
+.target-actions {
+  flex-wrap: wrap;
+}
+@media (max-height: 500px) {
+  .radar-instrument {
+    max-height: max(
+      80px,
+      calc(100dvh - var(--radar-top) - var(--flight-controls-height, var(--toolbar-overlay-height)))
+    );
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .map-corner :deep(.map) {
+    width: min(100%, clamp(64px, 24dvh, 112px));
   }
 }
 </style>

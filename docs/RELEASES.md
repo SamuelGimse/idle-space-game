@@ -2,7 +2,7 @@
 
 | Build | Entry point | Status |
 | --- | --- | --- |
-| Compact starter v4 | [Play compact starter and exploration](starter-deck.html) | Separate v4 saves, heading cruise, orbital probes, detailed wrecks and ice comets |
+| Compact starter v4 | [Play compact starter and exploration](starter-deck.html) | Ellie's activities, visual ship consoles and v4 saves |
 | Compact starter v3 | [Open compact v3 saves](starter-deck-v3.html) | Earlier ship layout with its original saves |
 | 42d | [Play](index.html) | Existing stable offline HTML, unchanged |
 | 42d legacy | [Play legacy](legacy.html) | Archived legacy layout |
@@ -13,7 +13,7 @@
 
 ## Compact starter v4
 
-This test build combines the updated starter ship and its equipment with the exploration changes. Browser tests covered the cruise controls, save reload, Cargo restoration, a physical 120-second probe sortie in orbit, and frozen seeds recovered from a comet. [Build metadata](starter-deck-build.json) identifies the source revision and the exact tested artifact.
+Ellie can choose eleven free-time activities. The ship and equipment have visual consoles, and the cannon controls open in the selected cannon card. Chromium checks covered the new controls, all eleven activities, saving mid-play, resuming a checkpoint from the previous published v4 build, and progression from Svale to Pip and a hull room. [Build metadata](starter-deck-build.json) identifies the source revision and the exact tested HTML artifact.
 
 ## Vue candidate
 

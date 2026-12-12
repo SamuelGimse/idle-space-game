@@ -129,10 +129,12 @@ def run(page, origin, output):
 
     button(page, 'Radar').click()
     button(page, 'Cannons').click()
+    port = button(page, 'Port cannon')
+    port.click()
     repair = control(page, 'Repair port cannon by EVA')
     until(page, repair.is_enabled)
     repair.click()
-    until(page, lambda: page.get_by_text('Port cannon · Ready', exact=True).is_visible())
+    until(page, lambda: port.get_by_text('Ready · Aft', exact=True).is_visible())
     close(page)
 
     open_target(page, 'Svale wreck')
@@ -144,7 +146,7 @@ def run(page, origin, output):
     salvage = control(page, 'Order EVA salvage')
     until(page, salvage.is_enabled)
     salvage.click()
-    until(page, lambda: page.get_by_text('EVA · inbound', exact=True).is_visible())
+    until(page, lambda: page.locator('.activity-status').get_by_text('EVA · inbound', exact=True).is_visible())
     close(page)
     carried = export_save(page)
     assert not carried['exploration']['coffinFound'] and carried['eva']['mission'] is not None

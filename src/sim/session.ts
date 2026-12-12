@@ -187,6 +187,14 @@ type UpgradeOption = {
   readonly canOrder: boolean;
 };
 
+type EquipmentOption = UpgradeOption & {
+  readonly level: number;
+  readonly maximum: number;
+  readonly benefit: string;
+  readonly nextEvolution: number;
+  readonly requirement: string;
+};
+
 const initialEquipmentLevels: Record<StationEquipmentId, number> = {
   smelter: 1,
   greenhouse: 1,
@@ -299,7 +307,7 @@ export class CrewSession {
         this.production.inFlightUnits +
         (this.mining?.bufferedCount ?? 0) +
         (this.mining?.storageReserved ?? 0),
-      (id) => this.mining?.cannonNeedsRepair(id) === false,
+      () => this.mining?.activeBowMuzzle,
     );
     this.mining = physicalMining
       ? new PhysicalMining(world, this.systems.universe, this.inventory, () => this.systems.heading)
@@ -984,6 +992,7 @@ export class CrewSession {
       cannonOperational: ready && mining.canOperateCannon,
       repairRequirement: this.cannonRepairRequirement,
       repairNeedsPark: this.systems.manualRequested || !this.systems.stopped,
+      canMoveCannon: this.canMoveCannon,
       canUpgrade,
       canUpgradeCannon:
         canUpgrade &&
@@ -1002,6 +1011,20 @@ export class CrewSession {
       storageUsed: this.temporaryUsed,
       storageCapacity: this.exploration.coffinFound ? null : 8,
     };
+  }
+
+  private get canMoveCannon(): boolean {
+    return (
+      this.starterDeck &&
+      this.systems.stopped &&
+      !this.systems.manualRequested &&
+      !this.exclusiveExteriorWork &&
+      !this.mining?.cannon.upgrade
+    );
+  }
+
+  moveCannon(id: BowCannonId): boolean {
+    return this.canMoveCannon && !!this.mining?.moveCannon(id);
   }
 
   requestCannonUpgrade(): boolean {
@@ -1263,6 +1286,12 @@ export class CrewSession {
     const order = this.production.pending.find(
       (entry) => isSmeltingRecipe(entry.recipeId) && entry.status === 'smelting',
     );
+    const chamber =
+      order ??
+      this.production.pending.find(
+        (entry) => isSmeltingRecipe(entry.recipeId) && entry.status === 'ready-output',
+      );
+    const recipe = chamber ? productionRecipe(chamber) : null;
     const condition = !this.furnaceRestored
       ? 'Unrestored'
       : this.systems.furnaceDamaged
@@ -1279,6 +1308,7 @@ export class CrewSession {
       orderRequirement: this.smeltIronRequirement,
       batch: equipmentBatch(this.equipmentLevels.smelter),
       recipes: this.smeltingChoices,
+      charge: recipe ? { input: recipe.input.material, output: recipe.output?.material } : null,
       progress: order
         ? order.progressSeconds / productionRecipe(order).durationSeconds
         : this.production.furnaceBars
@@ -1663,7 +1693,7 @@ export class CrewSession {
     }
   }
 
-  private equipmentOption(kind: StationEquipmentId): UpgradeOption {
+  private equipmentOption(kind: StationEquipmentId): EquipmentOption {
     const level = this.equipmentLevels[kind];
     const tier = equipmentTier(level);
     const next = level + 1;
@@ -1688,12 +1718,17 @@ export class CrewSession {
     return {
       id: kind,
       label: recipe.label,
+      level,
+      maximum: equipmentMaxLevel,
+      benefit,
+      nextEvolution: evolution,
+      requirement: active ? productionStatusLabel(active) + progress : requirement,
       detail: `L${level}/${equipmentMaxLevel} · ${benefit} · ${active ? productionStatusLabel(active) + progress : requirement}`,
       canOrder: this.canUpgradeEquipment(kind),
     };
   }
 
-  get equipmentOptions(): readonly UpgradeOption[] {
+  get equipmentOptions(): readonly EquipmentOption[] {
     return this.starterDeck ? stationEquipmentIds.map((kind) => this.equipmentOption(kind)) : [];
   }
 
@@ -1886,7 +1921,7 @@ export class CrewSession {
     };
   }
 
-  get upgradeOptions(): readonly UpgradeOption[] {
+  get upgradeOptions(): readonly (EquipmentOption | UpgradeOption)[] {
     const mining = this.miningReadout;
     const options = [
       this.installationOption('computer'),

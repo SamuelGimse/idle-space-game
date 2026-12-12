@@ -26,7 +26,6 @@ import type {
   Ship,
 } from './ship.ts';
 import {
-  type BowCannonId,
   isShipTurn,
   miningMounts,
   orientedHull,
@@ -165,17 +164,17 @@ export class ShipSystems {
   private readonly cargoMass: () => number;
 
   private readonly physicalMining: boolean;
-  private readonly cannonRepaired: (id: BowCannonId) => boolean;
+  private readonly activeBow: () => FloorTile | undefined;
 
   constructor(
     ship: Ship = createHome(),
     physicalMining = false,
     cargoMass: () => number = () => 0,
-    cannonRepaired: (id: BowCannonId) => boolean = () => true,
+    activeBow: () => FloorTile | undefined = () => miningMounts(ship)?.bow[0]?.muzzle,
   ) {
     this.universe = new Universe(ship.starterDeck === true);
     this.physicalMining = physicalMining;
-    this.cannonRepaired = cannonRepaired;
+    this.activeBow = activeBow;
     this.ship = ship;
     this.geometry = ship.rooms;
     this.referenceHullMass = Math.max(1, ship.floorTiles.length);
@@ -481,20 +480,16 @@ export class ShipSystems {
     const target = this.target(id);
     return target ? targetGap(this.location, id, this.hull, [target]) : Infinity;
   }
-  private preferredTurret(mounts: NonNullable<ReturnType<typeof miningMounts>>) {
-    return mounts.bow.find((mount) => this.cannonRepaired(mount.id)) ?? mounts.bow[0];
-  }
-
   private miningDock(target: SpaceTarget): FloorTile | undefined {
     if (!this.physicalMining || target.kind !== 'asteroid') return undefined;
     const mounts = miningMounts(this.ship);
     if (!mounts) return undefined;
-    const turret = this.preferredTurret(mounts);
-    if (turret) {
+    const muzzle = this.activeBow() ?? mounts.bow[0]?.muzzle;
+    if (muzzle) {
       const relative = this.universe.remaining(target.id)
         ? {
-          x: turret.muzzle.x + target.radius + 80,
-          y: turret.muzzle.y,
+          x: muzzle.x + target.radius + 80,
+          y: muzzle.y,
         }
         : {
           x: mounts.collector.x,
@@ -509,14 +504,12 @@ export class ShipSystems {
   }
 
   private cometDock(target: SpaceTarget, hull: readonly Rectangle[]): FloorTile | undefined {
-    const mounts = this.physicalMining ? miningMounts(this.ship) : undefined;
-    const turret = mounts && this.preferredTurret(mounts);
-    if (!turret || !this.cannonRepaired(turret.id) || !this.universe.remaining(target.id))
-      return undefined;
+    const muzzle = this.physicalMining ? this.activeBow() : undefined;
+    if (!muzzle || !this.universe.remaining(target.id)) return undefined;
 
     const near = difference(
       target.position,
-      rotateShipPoint({ x: 0, y: turret.muzzle.y }, this.turn),
+      rotateShipPoint({ x: 0, y: muzzle.y }, this.turn),
     );
     const approach = rotateShipPoint(
       { x: hullRadius(hull) + target.radius + dockingGap + 1, y: 0 },
@@ -645,14 +638,11 @@ export class ShipSystems {
     const cometDock = intercept.kind === 'comet' ? this.cometDock(intercept, hull) : undefined;
     if (cometDock) {
       // Leave room for the comet's drift while turning around its current position.
-      const clearance = Math.max(
-        0,
-        Math.min(
-          length(difference(intercept.position, destination.position)),
-          targetGap(this.location, target, hull, [destination]) - 2,
-          targetGap(cometDock, target, hull, [destination]) - 2,
-        ),
-      );
+      const clearance = Math.max(0, Math.min(
+        length(difference(intercept.position, destination.position)),
+        targetGap(this.location, target, hull, [destination]) - 2,
+        targetGap(cometDock, target, hull, [destination]) - 2,
+      ));
       const liveComet = { ...destination, radius: destination.radius + clearance };
       const preferred = this.safeRoute(
         planFlight(this.location, target, hull, [...obstacles, liveComet], cometDock),
