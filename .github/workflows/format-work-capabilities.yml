@@ -1,0 +1,23 @@
+name: Exact work capability formatting
+on:
+  push:
+    branches: [qa/58-format-exact]
+permissions:
+  contents: read
+jobs:
+  format:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run format
+      - name: Show exact formatter diff
+        run: git diff -- src/sim/workCapabilities.ts
+      - run: npm run format:check
