@@ -135,8 +135,7 @@ function checkedPlan(
   ]);
   const touchesExisting = plan.floor.some((point) =>
     neighbors.some((offset) =>
-      occupied.has(tileKey({ x: point.x + offset.x, y: point.y + offset.y })),
-    ));
+      occupied.has(tileKey({ x: point.x + offset.x, y: point.y + offset.y }))));
   return touchesExisting ? null : plan;
 }
 

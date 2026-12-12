@@ -51,8 +51,9 @@ test('committed corridor roundtrips exact geometry and stable attachment IDs', (
   expect(module.blueprint.portId).toBe(port.id);
   expect(module.door.id).toBe(proposal.module.door.id);
   expect(module.connectors.filter((connector) => !connector.sealed)).toHaveLength(1);
-  expect(shortestRoute(built.routeShip, module.approach, new Set([tileKey(module.entry)])))
-    .not.toBeNull();
+  expect(
+    shortestRoute(built.routeShip, module.approach, new Set([tileKey(module.entry)])),
+  ).not.toBeNull();
   expect(ship).toEqual(before);
   expect(topology.modules).toHaveLength(0);
 });
@@ -67,8 +68,9 @@ test('closed saved attachment blocks route without altering base or input', () =
   module.door.open = false;
   const replay = replayCorridorTopology(ship, saved);
   if (!replay) throw new Error('Expected valid closed-door replay');
-  expect(shortestRoute(replay.routeShip, module.approach, new Set([tileKey(module.entry)])))
-    .toBeNull();
+  expect(
+    shortestRoute(replay.routeShip, module.approach, new Set([tileKey(module.entry)])),
+  ).toBeNull();
   expect(built.topology.modules[0]?.door.open).toBe(true);
   expect(ship.doors.some((door) => door.id === module.door.id)).toBe(false);
 });
@@ -82,8 +84,10 @@ test('distinct original hatches can be committed in stable order', () => {
   const next = previewCorridor(ship, built.topology, blueprint(port.id, 'corridor-2'));
   if (!next) throw new Error('Expected second preview');
   const both = commitCorridor(ship, built.topology, next);
-  expect(both?.topology.modules.map((module) => module.blueprint.id))
-    .toEqual(['corridor-1', 'corridor-2']);
+  expect(both?.topology.modules.map((module) => module.blueprint.id)).toEqual([
+    'corridor-1',
+    'corridor-2',
+  ]);
   expect(replayCorridorTopology(ship, both?.topology ?? topology)).toEqual(both);
   expect(commitCorridor(ship, built.topology, proposal)).toBeNull();
 });
@@ -109,15 +113,19 @@ test('tampered cell geometry and duplicate modules or ports fail replay', () => 
   if (!built) throw new Error('Expected valid commit');
   const module = built.topology.modules[0];
   if (!module) throw new Error('Missing module');
-  expect(replayCorridorTopology(ship, {
-    version: 1,
-    modules: [module, module],
-  })).toBeNull();
+  expect(
+    replayCorridorTopology(ship, {
+      version: 1,
+      modules: [module, module],
+    }),
+  ).toBeNull();
   const duplicatePort = { ...module, blueprint: { ...module.blueprint, id: 'different' } };
-  expect(replayCorridorTopology(ship, {
-    version: 1,
-    modules: [module, duplicatePort],
-  })).toBeNull();
+  expect(
+    replayCorridorTopology(ship, {
+      version: 1,
+      modules: [module, duplicatePort],
+    }),
+  ).toBeNull();
   const altered = { ...module, floor: module.floor.slice(1) };
   expect(replayCorridorTopology(ship, { version: 1, modules: [altered] })).toBeNull();
   expect(replayCorridorTopology(createHome(), built.topology)).toBeNull();
