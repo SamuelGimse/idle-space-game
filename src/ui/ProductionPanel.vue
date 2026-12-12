@@ -35,6 +35,7 @@ const props = defineProps<{
   ore: StockView;
   bars: StockView;
   scrap?: StockView | undefined;
+  frozenSeeds?: StockView | undefined;
   components?: Partial<Record<ComponentId, StockView>> | undefined;
   cargoRestored?: boolean;
   rows: readonly ProductionRow[];
@@ -84,6 +85,7 @@ function assign(id: string, event: Event): void {
         :ore="ore"
         :bars="bars"
         :scrap="scrap"
+        :frozen-seeds="frozenSeeds"
         :components="components"
         :temporary="temporaryStorage ?? !storageReady"
       />

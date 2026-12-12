@@ -150,6 +150,7 @@ import {
 import {
   paintMiningImpact,
   paintSpaceObject,
+  spaceObjectExtent,
   spaceObjectPadding,
   spaceObjectRadius,
 } from './spaceObjects.ts';
@@ -187,6 +188,7 @@ export type SceneOptions = {
   solarEnabled?: boolean;
   flightPosition?: FloorTile;
   flightThrust?: FloorTile;
+  flightOrbit?: { id: string; radius: number } | null;
   mining?: PhysicalMining;
   eva?: EvaVisuals;
   evaMode?: boolean;
@@ -891,7 +893,11 @@ export function startScene(
           y: shipAnchor.y + target.position.y - flight.y,
         });
         const radius = spaceObjectRadius(target, camera.zoom);
-        const extent = target.kind === 'planet' ? radius : radius * 1.55;
+        const orbitRadius =
+          camera.exteriorView && state.flightOrbit?.id === target.id
+            ? state.flightOrbit.radius * camera.zoom
+            : 0;
+        const extent = Math.max(orbitRadius, spaceObjectExtent(target, radius));
         if (
           point.x + extent < 0 ||
           point.y + extent < 0 ||
@@ -907,6 +913,17 @@ export function startScene(
           paintPlanet(screen, target, point, radius);
         } else {
           paintSpaceObject(screen, target, point, radius, time, !!state.reducedEffects, salvaged);
+        }
+        if (orbitRadius) {
+          screen.save();
+          screen.strokeStyle = '#7ab2b6';
+          screen.globalAlpha = 0.62;
+          screen.lineWidth = 1;
+          screen.setLineDash([5, 7]);
+          screen.beginPath();
+          screen.arc(point.x, point.y, orbitRadius, 0, Math.PI * 2);
+          screen.stroke();
+          screen.restore();
         }
         if (state.grid && camera.exteriorView) {
           screen.strokeStyle = '#dba36b';

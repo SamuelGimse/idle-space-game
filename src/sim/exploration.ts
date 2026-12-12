@@ -19,6 +19,7 @@ export const dockingGap = 24;
 export const interactionGap = 36;
 const collisionEpsilon = 1e-5;
 const miningDuration = 8;
+const probeDuration = 120;
 const initialOre = 8;
 export const wreckOre = 1;
 
@@ -215,12 +216,14 @@ export type ExplorationSave = {
   readonly mining: boolean;
   readonly miningSeconds: number;
   readonly miningTarget?: SpaceTargetId | null;
+  readonly orbitalProbe?: true;
 };
 
 export class Exploration {
   private expeditionStarted = false;
   private recovered = true;
   private activeTarget: SpaceTargetId | null = null;
+  private orbitalProbe = false;
   private miningSeconds = 0;
   private readonly ship: Ship;
   private readonly universe: Universe;
@@ -246,7 +249,16 @@ export class Exploration {
     return this.activeTarget;
   }
   get progress(): number {
-    return this.miningSeconds / miningDuration;
+    return this.miningSeconds / (this.orbitalProbe ? probeDuration : miningDuration);
+  }
+  get probe() {
+    return this.orbitalProbe
+      ? {
+        elapsed: this.miningSeconds,
+        duration: probeDuration,
+        remaining: Math.ceil(probeDuration - this.miningSeconds),
+      }
+      : null;
   }
   get expedition(): boolean {
     return this.expeditionStarted;
@@ -255,8 +267,7 @@ export class Exploration {
   begin(): void {
     this.expeditionStarted = true;
     this.recovered = false;
-    this.activeTarget = null;
-    this.miningSeconds = 0;
+    this.stopMining();
     this.universe.restore();
   }
 
@@ -289,34 +300,50 @@ export class Exploration {
     return 'ore';
   }
 
-  canMine(position: FloorTile, id: SpaceTargetId): boolean {
+  canMine(position: FloorTile, id: SpaceTargetId, orbiting = false): boolean {
     const target = this.universe.target(id);
     return (
       this.coffinFound &&
       !this.mining &&
       !!target &&
-      target.kind !== 'wreck' &&
+      (target.kind === 'asteroid' || target.kind === 'planet') &&
       this.universe.remaining(id) > 0 &&
-      this.inRange(position, id)
+      (orbiting ? target.kind === 'planet' : this.inRange(position, id))
     );
   }
 
-  startMining(position: FloorTile, id = 'asteroid'): boolean {
-    if (!this.canMine(position, id)) return false;
+  startMining(position: FloorTile, id = 'asteroid', orbiting = false): boolean {
+    if (!this.canMine(position, id, orbiting)) return false;
     this.activeTarget = id;
+    this.orbitalProbe = orbiting;
     return true;
   }
 
   stopMining(): void {
     this.activeTarget = null;
     this.miningSeconds = 0;
+    this.orbitalProbe = false;
   }
 
-  tick(dt: number, position: FloorTile, powered: boolean, deposit: () => void): void {
+  tick(
+    dt: number,
+    position: FloorTile,
+    powered: boolean,
+    deposit: () => void,
+    orbitTarget?: SpaceTargetId | null,
+  ): void {
     const id = this.activeTarget;
-    if (!id || !powered || !this.inRange(position, id)) return;
-    this.miningSeconds = Math.min(miningDuration, this.miningSeconds + dt);
-    if (this.miningSeconds < miningDuration - 1e-8) return;
+    if (this.orbitalProbe && id !== orbitTarget) this.stopMining();
+    if (
+      !id ||
+      !this.activeTarget ||
+      !powered ||
+      (!this.orbitalProbe && !this.inRange(position, id))
+    )
+      return;
+    const duration = this.orbitalProbe ? probeDuration : miningDuration;
+    this.miningSeconds = Math.min(duration, this.miningSeconds + dt);
+    if (this.miningSeconds < duration - 1e-8) return;
     if (this.universe.consume(id)) deposit();
     this.stopMining();
   }
@@ -330,6 +357,7 @@ export class Exploration {
       mining: this.mining,
       miningSeconds: this.miningSeconds,
       miningTarget: this.activeTarget,
+      ...(this.orbitalProbe ? { orbitalProbe: true } : {}),
     };
   }
 
@@ -337,6 +365,8 @@ export class Exploration {
     if (!saved) return;
     const salvaged = saved.wreckSalvaged ?? (saved.expedition && saved.coffinFound);
     const id = saved.mining ? (saved.miningTarget ?? 'asteroid') : null;
+    const kind = id ? this.universe.target(id)?.kind : undefined;
+    const probing = saved.orbitalProbe === true;
     if (
       typeof saved.expedition !== 'boolean' ||
       typeof saved.coffinFound !== 'boolean' ||
@@ -346,7 +376,8 @@ export class Exploration {
       saved.asteroidOre > initialOre ||
       !Number.isFinite(saved.miningSeconds) ||
       saved.miningSeconds < 0 ||
-      saved.miningSeconds >= miningDuration ||
+      saved.miningSeconds >= (probing ? probeDuration : miningDuration) ||
+      (saved.orbitalProbe !== undefined && (!probing || kind !== 'planet')) ||
       (saved.mining && !saved.coffinFound) ||
       (!saved.expedition && !saved.coffinFound) ||
       (saved.wreckSalvaged !== undefined && typeof saved.wreckSalvaged !== 'boolean') ||
@@ -357,16 +388,12 @@ export class Exploration {
     if (migrate) this.universe.migrateStarter(salvaged, saved.asteroidOre);
     if (this.wreckSalvaged !== salvaged || this.asteroidOre !== saved.asteroidOre)
       throw new Error('Inconsistent world stock');
-    if (
-      id &&
-      (!this.universe.target(id) ||
-        this.universe.target(id)?.kind === 'wreck' ||
-        this.universe.remaining(id) < 1)
-    )
+    if (id && ((kind !== 'asteroid' && kind !== 'planet') || this.universe.remaining(id) < 1))
       throw new Error('Invalid mining target');
     this.expeditionStarted = saved.expedition;
     this.recovered = saved.coffinFound;
     this.activeTarget = id;
+    this.orbitalProbe = probing;
     this.miningSeconds = id ? saved.miningSeconds : 0;
   }
 }

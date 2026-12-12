@@ -79,7 +79,7 @@ test('42b: target readouts are discovery-specific and do not replace pilot state
   assert.equal(session.flightReadout.direction, 'Stationary');
   assert.equal(targetAction('wreck'), 'Salvage wreck');
   assert.equal(targetAction('asteroid'), 'Mine iron ore');
-  assert.equal(targetAction('planet'), 'Collect in orbit');
+  assert.equal(targetAction('planet'), 'Launch probe');
   const target = session.targetReadout('asteroid');
   assert.ok(target);
   assert.equal(target.kind, 'asteroid');

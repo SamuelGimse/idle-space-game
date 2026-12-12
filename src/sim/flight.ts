@@ -31,6 +31,9 @@ export const acceleration = 32;
 export const maximumSpeed = 96;
 export const brakingAcceleration = 48;
 const epsilon = 1e-7;
+const orbitSpeed = 86;
+const orbitClearance = 46;
+const orbitApproach = 300;
 const zero = (): FloorTile => ({ x: 0, y: 0 });
 const length = (point: FloorTile): number => Math.hypot(point.x, point.y);
 const difference = (a: FloorTile, b: FloorTile): FloorTile => ({ x: a.x - b.x, y: a.y - b.y });
@@ -73,6 +76,7 @@ export class ShipSystems {
   solarEnabled = true;
   private manualControl = false;
   private autoDestination: SpaceTargetId | null = null;
+  private orbitDestination: SpaceTargetId | null = null;
   private evaHold = false;
   private evaSolarDamaged = false;
   readonly universe = new Universe();
@@ -101,6 +105,7 @@ export class ShipSystems {
   }
 
   set manualRequested(requested: boolean) {
+    if (requested && this.orbitDestination) this.brake();
     this.manualControl = !this.evaHold && requested;
   }
 
@@ -165,12 +170,46 @@ export class ShipSystems {
     return (
       this.speed <= epsilon &&
       !this.autoTarget &&
+      !this.orbitDestination &&
       !this.braking &&
       (!this.manualRequested || this.pressed.size === 0)
     );
   }
   get hull() {
     return collisionParts(this.ship);
+  }
+
+  get orbitTarget(): SpaceTargetId | null {
+    return this.orbitDestination;
+  }
+
+  get orbitPath(): { id: SpaceTargetId; radius: number } | null {
+    const planet = this.orbitDestination ? this.target(this.orbitDestination) : undefined;
+    return planet ? { id: planet.id, radius: this.orbitRadius(planet) } : null;
+  }
+
+  private orbitRadius(planet: SpaceTarget): number {
+    return planet.radius + hullRadius(this.hull) + orbitClearance;
+  }
+
+  orbitRequirement(id: SpaceTargetId): string | null {
+    const planet = this.target(id);
+    if (planet?.kind !== 'planet' || !this.universe.isKnown(id)) return 'Discover a planet first.';
+    if (this.evaHold) return 'Wait until Callum is back aboard.';
+    if (
+      length(difference(this.location, planet.position)) >
+      this.orbitRadius(planet) + orbitApproach
+    )
+      return 'Approach the planet to enter orbit.';
+    return this.stopped ? null : 'Stop the ship to enter orbit.';
+  }
+
+  enterOrbit(id: SpaceTargetId): boolean {
+    if (this.orbitRequirement(id)) return false;
+    this.manualRequested = false;
+    this.releaseKeys();
+    this.orbitDestination = id;
+    return true;
   }
 
   target(id: SpaceTargetId): SpaceTarget | undefined {
@@ -217,7 +256,7 @@ export class ShipSystems {
     if (
       code === 'Space' &&
       down &&
-      (this.manualRequested || this.autoTarget || this.speed > epsilon)
+      (this.manualRequested || this.autoTarget || this.orbitDestination || this.speed > epsilon)
     ) {
       this.brake();
       return true;
@@ -236,6 +275,7 @@ export class ShipSystems {
   }
 
   brake(): void {
+    this.orbitDestination = null;
     this.autoTarget = null;
     this.autoRoute = [];
     this.braking = this.speed > epsilon;
@@ -268,6 +308,7 @@ export class ShipSystems {
       return;
     }
     if (!this.target(target)) throw new Error('Unknown navigation target');
+    this.orbitDestination = null;
     this.manualRequested = false;
     this.releaseKeys();
     this.autoTarget = target;
@@ -297,6 +338,7 @@ export class ShipSystems {
     this.force = zero();
     this.autoRoute = [];
     this.autoTarget = null;
+    this.orbitDestination = null;
     this.braking = false;
     this.releaseKeys();
   }
@@ -402,6 +444,31 @@ export class ShipSystems {
     this.move(plus(this.location, scaled(direction, travel)), dt);
   }
 
+  private orbitStep(id: SpaceTargetId, dt: number): void {
+    const planet = this.target(id);
+    const nextPlanet = this.universe.target(id, this.universe.time + dt);
+    if (!planet || !nextPlanet) {
+      this.brake();
+      return;
+    }
+    const offset = difference(this.location, planet.position);
+    const radius = length(offset);
+    const speed = Math.min(orbitSpeed, this.speed + acceleration * dt);
+    const travel = speed * dt;
+    const radiusChange = Math.max(-travel, Math.min(travel, this.orbitRadius(planet) - radius));
+    const nextRadius = radius + radiusChange;
+    const angularStep = Math.sqrt(Math.max(0, travel ** 2 - radiusChange ** 2)) / nextRadius;
+    const angle = Math.atan2(offset.y, offset.x) + angularStep;
+    const next = plus(nextPlanet.position, {
+      x: nextRadius * Math.cos(angle),
+      y: nextRadius * Math.sin(angle),
+    });
+    const motion = scaled(difference(next, this.location), 1 / dt);
+    if (!this.move(next, dt)) return;
+    if (speed < orbitSpeed) this.force = scaled(difference(motion, this.motion), 1 / dt);
+    this.motion = motion;
+  }
+
   private advance(dt: number, atPilot: boolean): void {
     if (this.evaHold) {
       this.force = zero();
@@ -415,6 +482,8 @@ export class ShipSystems {
     this.force = zero();
     if (this.braking) {
       this.decelerate(dt);
+    } else if (this.orbitDestination) {
+      this.orbitStep(this.orbitDestination, dt);
     } else if (this.autoTarget && !this.manualRequested) {
       this.autoStep(dt);
     } else {
@@ -470,6 +539,7 @@ export class ShipSystems {
       velocity: this.velocity,
       braking: this.braking,
       autoTarget: this.autoTarget,
+      ...(this.orbitDestination ? { orbitTarget: this.orbitDestination } : {}),
       autoRoute: this.autoRoute.map((point) => ({ ...point })),
       universe: this.universe.snapshot(),
       damage: {
@@ -506,6 +576,7 @@ export class ShipSystems {
       throw new Error('Invalid velocity or damage');
     this.evaHold = false;
     this.evaSolarDamaged = false;
+    this.orbitDestination = null;
     this.universe.restore(saved?.universe);
     this.solarEnabled = saved?.solarEnabled ?? true;
     this.manualRequested = saved?.manualRequested ?? false;
@@ -525,6 +596,21 @@ export class ShipSystems {
     const target = saved?.autoTarget ?? null;
     if (target !== null && (!this.target(target) || this.manualRequested))
       throw new Error('Invalid autopilot state');
+    const orbit = saved?.orbitTarget;
+    if (orbit !== undefined) {
+      const planet = this.target(orbit);
+      if (
+        planet?.kind !== 'planet' ||
+        !this.universe.isKnown(orbit) ||
+        this.manualRequested ||
+        this.braking ||
+        target ||
+        length(difference(this.location, planet.position)) >
+          this.orbitRadius(planet) + orbitApproach
+      )
+        throw new Error('Invalid orbit state');
+      this.orbitDestination = orbit;
+    }
     const route = saved?.autoRoute ?? [];
     if (
       !Array.isArray(route) ||

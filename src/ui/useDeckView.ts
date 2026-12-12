@@ -49,6 +49,7 @@ import {
   Journey,
 } from '../sim/journey.ts';
 import {
+  cometSearchLabels,
   furnitureName,
   type Panel,
   type SettingsTab,
@@ -79,6 +80,9 @@ import {
 import type {
   TransportMode,
 } from '../sim/transportPolicy.ts';
+import type {
+  SpaceKind,
+} from '../sim/universe.ts';
 
 export function useDeckView(sprites: SpriteSet) {
   const home = createSelectedHome();
@@ -394,6 +398,10 @@ export function useDeckView(sprites: SpriteSet) {
     void queueRevision.value;
     return session.scrap;
   });
+  const frozenSeeds = computed(() => {
+    void queueRevision.value;
+    return session.frozenSeeds;
+  });
   const food = computed(() => {
     void queueRevision.value;
     return session.foodReadout;
@@ -435,7 +443,7 @@ export function useDeckView(sprites: SpriteSet) {
   }
   function setRadarCourse(id: SpaceTargetId): void {
     const target = session.targetReadout(id);
-    if (target && target.remaining > 0) setCourse(id);
+    if (target && (target.orbit || target.cometSearch || target.remaining > 0)) setCourse(id);
   }
   const radar = computed(() => {
     void queueRevision.value;
@@ -520,6 +528,7 @@ export function useDeckView(sprites: SpriteSet) {
       ],
       solarEnabled: solarEnabled.value,
       flightPosition: flightPosition.value,
+      flightOrbit: session.systems.orbitPath,
       flightThrust: session.systems.thrust,
       universe: session.systems.universe,
       ...(session.miningVisuals ? { mining: session.miningVisuals } : {}),
@@ -746,6 +755,10 @@ export function useDeckView(sprites: SpriteSet) {
     session.brakeFlight();
     update();
   }
+  function enterOrbit(id: SpaceTargetId): void {
+    session.enterOrbit(id);
+    update();
+  }
   function upgradeRadar(): void {
     session.upgradeRadar();
     update();
@@ -773,15 +786,18 @@ export function useDeckView(sprites: SpriteSet) {
     session.upgradeCollector();
     update();
   }
-  function collectTarget(id: SpaceTargetId, kind: string): void {
-    if (kind === 'wreck' && session.evaEnabled) {
+  function collectTarget(id: SpaceTargetId, kind: SpaceKind): void {
+    if (kind === 'comet') {
+      const result = session.searchComet(id);
+      if (result) inform(cometSearchLabels[result]);
+    } else if (kind === 'wreck' && session.evaEnabled) {
       if (!session.requestEvaSalvage(id))
         inform('EVA unavailable: check route, Airlock and Callum');
       else inform('EVA ordered');
     } else if (kind === 'wreck') {
       const result = session.salvageTarget(id);
       if (result) inform(result === 'coffin' ? 'Storage Coffin recovered' : 'Recovered 1 iron ore');
-    } else session.mineTarget(id);
+    } else if (session.mineTarget(id) && kind === 'planet') inform('Probe launched');
     update();
   }
   function recallEva(): void {
@@ -811,7 +827,7 @@ export function useDeckView(sprites: SpriteSet) {
     update();
   }
   function releaseFlightKey(event: KeyboardEvent): void {
-    session.systems.setKey(event.code, false);
+    session.setFlightKey(event.code, false);
   }
   function releaseFlightKeys(): void {
     session.systems.releaseKeys();
@@ -1046,7 +1062,7 @@ export function useDeckView(sprites: SpriteSet) {
       event.target instanceof HTMLSelectElement
     )
       return;
-    if (session.systems.setKey(event.code, true)) {
+    if (session.setFlightKey(event.code, true)) {
       event.preventDefault();
       return;
     }
@@ -1142,6 +1158,7 @@ export function useDeckView(sprites: SpriteSet) {
     botAvailable,
     cargoRestored,
     scrap,
+    frozenSeeds,
     components,
     craftingRecipes,
     legacyLayout,
@@ -1238,6 +1255,7 @@ export function useDeckView(sprites: SpriteSet) {
     panelTitle,
     activeProgress,
     brakeFlight,
+    enterOrbit,
     upgradeRadar,
     upgradeCollector,
     collectTarget,

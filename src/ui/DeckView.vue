@@ -6,6 +6,7 @@ import {
   lightControls,
 } from '../render/fixtures.ts';
 import {
+  cometSearchLabels,
   settingsTabs,
   targetAction,
   workTabs,
@@ -57,6 +58,7 @@ const {
   botAvailable,
   cargoRestored,
   scrap,
+  frozenSeeds,
   components,
   craftingRecipes,
   legacyLayout,
@@ -126,6 +128,7 @@ const {
   panelTitle,
   activeProgress,
   brakeFlight,
+  enterOrbit,
   upgradeRadar,
   upgradeCollector,
   collectTarget,
@@ -384,6 +387,13 @@ function changeTransportPolicy(event: Event): void {
             <small>Acceleration</small><strong>{{ flight.thrust.toFixed(1) }} px/s²</strong>
           </div>
           <small>{{ flight.target }}</small>
+          <ReadoutGauge
+            v-if="flight.probe"
+            label="Probe return"
+            :value="flight.probe.elapsed"
+            :maximum="flight.probe.duration"
+            :description="`${flight.probe.remaining} s remaining`"
+          />
         </aside>
       </div>
       <div
@@ -814,6 +824,7 @@ function changeTransportPolicy(event: Event): void {
             :ore="ironOre"
             :bars="ironBars"
             :scrap="scrap"
+            :frozen-seeds="frozenSeeds"
             :components="components"
             :cargo-restored="cargoRestored"
             :rows="productionRows"
@@ -936,7 +947,7 @@ function changeTransportPolicy(event: Event): void {
                 type="button"
                 @click="brakeFlight"
               >
-                Brake / stop (Space)
+                {{ flight.mode === 'Orbit mode' ? 'Exit orbit' : 'Brake / stop (Space)' }}
               </button>
               <button
                 type="button"
@@ -992,19 +1003,37 @@ function changeTransportPolicy(event: Event): void {
           >
             <small>{{ targetView.kind }} ·
               {{
-                targetView.remaining === 0
-                  ? 'Exhausted'
-                  : !targetView.inRange
-                    ? 'Approach target'
-                    : !targetView.stopped
-                      ? 'Brake before operation'
-                      : 'In range'
+                targetView.orbit?.active
+                  ? 'Orbit mode'
+                  : targetView.remaining === 0
+                    ? targetView.cometSearch
+                      ? 'Searched'
+                      : 'Exhausted'
+                    : !targetView.inRange
+                      ? 'Approach target'
+                      : !targetView.stopped
+                        ? 'Brake before operation'
+                        : 'In range'
               }}</small>
             <div
               class="readout"
             >
               <small>Distance from hull</small><strong>{{ targetView.distance }} px</strong>
-              <small>Resources remaining</small><strong>{{ targetView.remaining }}</strong>
+              <template
+                v-if="targetView.cometSearch"
+              >
+                <small>Search status</small>
+                <strong>{{
+                  targetView.cometSearch.result
+                    ? cometSearchLabels[targetView.cometSearch.result]
+                    : 'Unsearched'
+                }}</strong>
+              </template>
+              <template
+                v-else
+              >
+                <small>Resources remaining</small><strong>{{ targetView.remaining }}</strong>
+              </template>
               <template
                 v-if="targetView.health !== null"
               >
@@ -1016,16 +1045,31 @@ function changeTransportPolicy(event: Event): void {
             >
               <button
                 type="button"
-                :disabled="targetView.remaining === 0 || !!evaReadout?.active"
+                :disabled="
+                  (targetView.remaining === 0 && !targetView.cometSearch && !targetView.orbit) ||
+                    !!evaReadout?.active
+                "
                 @click="setCourse(targetView.id)"
               >
                 Set course
               </button>
               <button
+                v-if="targetView.orbit"
+                type="button"
+                :disabled="!!targetView.orbit.requirement"
+                @click="targetView.orbit.active ? brakeFlight() : enterOrbit(targetView.id)"
+              >
+                {{ targetView.orbit.active ? 'Exit orbit' : 'Enter orbit' }}
+              </button>
+              <button
                 v-if="!miningReadout || targetView.kind !== 'asteroid'"
                 type="button"
                 :disabled="
-                  targetView.kind === 'wreck' ? !targetView.canSalvage : !targetView.canMine
+                  targetView.cometSearch
+                    ? !!(targetView.cometSearch.result || targetView.cometSearch.requirement)
+                    : targetView.kind === 'wreck'
+                      ? !targetView.canSalvage
+                      : !targetView.canMine
                 "
                 @click="collectTarget(targetView.id, targetView.kind)"
               >
@@ -1044,19 +1088,26 @@ function changeTransportPolicy(event: Event): void {
               </button>
             </div>
             <small
+              v-if="targetView.orbit?.requirement"
+            >{{ targetView.orbit.requirement }}</small>
+            <small
+              v-if="targetView.orbit?.probe"
+            >Stay in orbit until the probe returns.</small>
+            <small
               v-if="targetView.miningRequirement"
             >{{ targetView.miningRequirement }}</small>
             <small
-              v-if="evaReadout && targetView.kind === 'wreck'"
+              v-if="targetView.cometSearch && !targetView.cometSearch.result"
+            >{{
+              targetView.cometSearch.requirement ?? 'Search the ice for a frozen seed sample.'
+            }}</small>
+            <small
+              v-else-if="evaReadout && targetView.kind === 'wreck'"
             >{{
               evaReadout.ready
                 ? 'Physical EVA · stop in range, finish carried work and order salvage.'
                 : 'Restore Airlock before salvage.'
             }}</small>
-            <small
-              v-else-if="!miningReadout || targetView.kind !== 'asteroid'"
-            >Prototype resource operation. Physical EVA and probes are planned
-              replacements.</small>
             <button
               type="button"
               @click="show('radar')"
@@ -1135,6 +1186,7 @@ function changeTransportPolicy(event: Event): void {
                 :ore="ironOre"
                 :bars="ironBars"
                 :scrap="scrap"
+                :frozen-seeds="frozenSeeds"
                 :components="components"
                 :temporary="!coffinFound"
               />

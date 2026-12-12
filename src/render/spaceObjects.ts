@@ -5,8 +5,9 @@ import {
 import type {
   FloorTile,
 } from '../sim/ship.ts';
-import type {
-  SpaceTarget,
+import {
+  largestWreckRadius,
+  type SpaceTarget,
 } from '../sim/universe.ts';
 import {
   block,
@@ -18,6 +19,7 @@ import {
   makeSpaceSprite,
   rockAppearanceCount,
   spaceSpriteCenter,
+  spaceSpriteSize,
   wreckAppearances,
 } from './spaceObjectArt.ts';
 
@@ -62,7 +64,12 @@ function appearance(target: SpaceTarget): SpaceSprite {
       ? 1 + (seed % (wreckAppearances.length - 1))
       : seed % rockAppearanceCount;
   const style: SpaceSprite = {
-    image: makeSpaceSprite(wreck ? 'wreck' : 'asteroid', shape, seed, starter),
+    image: makeSpaceSprite(
+      target.kind === 'comet' ? 'comet' : wreck ? 'wreck' : 'asteroid',
+      shape,
+      seed,
+      starter,
+    ),
     angle: starter ? 0 : (0.5 - random()) * (wreck ? 1.75 : 4.5),
     beacon: wreck ? (wreckAppearances[shape] ?? wreckAppearances[0]).beacon : null,
     phase: random() * 4,
@@ -91,9 +98,14 @@ export function spaceObjectRadius(target: SpaceTarget, zoom: number): number {
   return Math.max(target.radius * zoom * scale, overviewRadius(zoom));
 }
 
+export function spaceObjectExtent(target: SpaceTarget, radius: number): number {
+  if (target.kind === 'comet') return radius * 3;
+  return target.kind === 'planet' ? radius : radius * 1.55;
+}
+
 /** Pad the physical query so larger artwork and loose debris do not pop at viewport edges. */
 export function spaceObjectPadding(zoom: number): number {
-  return Math.max(130, (1.55 * overviewRadius(zoom)) / zoom);
+  return Math.max(largestWreckRadius, (3 * overviewRadius(zoom)) / zoom);
 }
 
 function paintDrift(c: Surface, art: SpaceSprite, wreck: boolean, time: number, pixel: number) {
@@ -106,10 +118,16 @@ function paintDrift(c: Surface, art: SpaceSprite, wreck: boolean, time: number, 
     const y = Math.sin(spread) * distance;
     const color = colors[index % colors.length] ?? colors[0];
     const wide = wreck && index % 4 === 0;
-    const size = Math.max(pixel, index % 3 === 0 ? 3 : 1);
+    const size = wreck
+      ? Math.max(pixel / 2, index % 3 === 0 ? 1.3 : 0.75)
+      : Math.max(pixel, index % 3 === 0 ? 3 : 1);
     c.globalAlpha = 0.36 + 0.32 * (0.5 + Math.sin(phase * twoPi) * 0.5);
-    block(c, x, y, wide ? size * 2 : size, size, color);
-    if (wide) block(c, x + size, y - size, size, size, color);
+    c.fillStyle = color;
+    c.fillRect(x, y, wide ? size * 2 : size, size);
+    if (wide) {
+      c.fillStyle = '#8b6957';
+      c.fillRect(x + size, y - size * 0.65, size, size * 0.65);
+    }
   }
   c.globalAlpha = 1;
 }
@@ -137,6 +155,49 @@ function paintBreach(c: Surface, beacon: FloorTile, time: number, pixel: number,
   c.globalAlpha = 1;
 }
 
+function paintCometTail(
+  c: Surface,
+  art: SpaceSprite,
+  time: number,
+  pixel: number,
+  reduced: boolean,
+) {
+  const ion = c.createLinearGradient(-135, 0, 0, 0);
+  ion.addColorStop(0, '#2c5c8200');
+  ion.addColorStop(0.5, '#3b829456');
+  ion.addColorStop(1, '#9dd4e19c');
+  c.fillStyle = ion;
+  c.beginPath();
+  c.moveTo(-135, 17);
+  c.quadraticCurveTo(-90, -15, -34, -17);
+  c.lineTo(1, -11);
+  c.lineTo(-17, 15);
+  c.quadraticCurveTo(-67, 18, -135, 17);
+  c.fill();
+  c.fillStyle = '#7ebdcb64';
+  c.beginPath();
+  c.moveTo(-111, 11);
+  c.lineTo(-30, -6);
+  c.lineTo(-13, 8);
+  c.lineTo(-77, 10);
+  c.closePath();
+  c.fill();
+  if (reduced) return;
+  for (const [index, particle] of art.particles.entries()) {
+    const age = (time / 3 + particle.phase) % 1;
+    c.globalAlpha = 0.7 * (1 - age);
+    block(
+      c,
+      -27 - age * 98,
+      Math.sin(particle.angle) * (4 + age * 24),
+      Math.max(pixel, 4 - age * 3),
+      pixel,
+      index % 3 === 0 ? '#d5ede9' : '#7cb7cc',
+    );
+  }
+  c.globalAlpha = 1;
+}
+
 export function paintSpaceObject(
   c: Surface,
   target: SpaceTarget,
@@ -153,8 +214,9 @@ export function paintSpaceObject(
   c.translate(Math.round(point.x), Math.round(point.y));
   c.rotate(art.angle);
   c.scale(scale, scale);
-  if (!reducedEffects) paintDrift(c, art, target.kind === 'wreck', time, pixel);
-  c.drawImage(art.image, -spaceSpriteCenter, -spaceSpriteCenter);
+  if (target.kind === 'comet') paintCometTail(c, art, time, pixel, reducedEffects);
+  else if (!reducedEffects) paintDrift(c, art, target.kind === 'wreck', time, pixel);
+  c.drawImage(art.image, -spaceSpriteCenter, -spaceSpriteCenter, spaceSpriteSize, spaceSpriteSize);
   if (!reducedEffects && art.beacon && !salvaged)
     paintBreach(c, art.beacon, time, pixel, art.phase);
   c.restore();

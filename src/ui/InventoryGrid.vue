@@ -18,6 +18,7 @@ const props = defineProps<{
   ore: StockView;
   bars: StockView;
   scrap?: StockView | undefined;
+  frozenSeeds?: StockView | undefined;
   components?: Partial<Record<ComponentId, StockView>> | undefined;
   temporary?: boolean;
 }>();
@@ -29,6 +30,7 @@ const grid = computed(() =>
       ironOre: props.ore,
       ironBar: props.bars,
       ...(props.scrap ? { scrap: props.scrap } : {}),
+      ...(props.frozenSeeds ? { frozenSeeds: props.frozenSeeds } : {}),
       ...props.components,
     },
     page.value,
@@ -171,6 +173,9 @@ function changePage(displacement: number): void {
 }
 .mechanicalPart {
   background-image: url('../assets/items/stockMechanicalPart.png');
+}
+.frozenSeeds {
+  background-image: url('../assets/items/stockFrozenSeeds.png');
 }
 .quantity,
 .reservation {

@@ -632,6 +632,11 @@
       "size": [16, 16]
     },
     {
+      "id": "stockFrozenSeeds",
+      "file": "items/stockFrozenSeeds.png",
+      "size": [16, 16]
+    },
+    {
       "id": "televisionL1",
       "file": "domestic/televisionL1.png",
       "size": [32, 20]

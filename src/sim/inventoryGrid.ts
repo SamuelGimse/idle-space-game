@@ -11,6 +11,7 @@ export const materialIds = [
   'scrap',
   'metalPlate',
   'mechanicalPart',
+  'frozenSeeds',
 ] as const satisfies readonly MaterialId[];
 export const materialNames: Record<MaterialId, string> = {
   ironOre: 'Iron ore',
@@ -18,6 +19,7 @@ export const materialNames: Record<MaterialId, string> = {
   scrap: 'Scrap',
   metalPlate: 'Metal plate',
   mechanicalPart: 'Mechanical part',
+  frozenSeeds: 'Frozen seeds',
 };
 export type GridStock = Readonly<{
   ironOre: StockView;
@@ -25,6 +27,7 @@ export type GridStock = Readonly<{
   scrap?: StockView;
   metalPlate?: StockView;
   mechanicalPart?: StockView;
+  frozenSeeds?: StockView;
 }>;
 export type InventorySlot = {
   readonly index: number;

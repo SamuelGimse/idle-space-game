@@ -512,53 +512,72 @@ function tearHull(c: Surface, tear: (typeof hullTears)[number]): void {
   c.restore();
 }
 
+function wreckHullPlating(c: Surface, stripe: string, seed: number): void {
+  const random = generator(seed);
+  const plates = ['#262831', '#30323a', '#37343b', '#3e3839', '#50423d'] as const;
+  for (let y = 0; y < 96; y += 5) {
+    for (let x = y % 2 ? -3 : 0; x < 96; x += 7) {
+      c.fillStyle = plates[Math.floor(random() * plates.length)] ?? plates[0];
+      const damage = random();
+      c.fillRect(x + 0.35, y + 0.35, 6.55, damage < 0.12 ? 2.7 : 4.55);
+      c.fillStyle = damage > 0.86 ? stripe : y < 60 ? '#6e5040' : '#484047';
+      c.fillRect(x + 0.65, y + 0.55, 5.3, 0.45);
+      c.fillRect(x + 0.6, y + 0.85, 0.42, 1.5);
+      c.fillStyle = damage > 0.93 ? '#ab7753' : '#201e28';
+      c.fillRect(x + 1, y + 1.25, 0.45, 0.45);
+      c.fillRect(x + 5.5, y + 3.6, 0.45, 0.45);
+    }
+  }
+}
+
+function wreckPanel(
+  c: Surface,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  stripe: string,
+): void {
+  c.fillStyle = '#1a1c24';
+  c.fillRect(x, y, width, height);
+  c.fillStyle = '#575150';
+  c.fillRect(x + 0.65, y + 0.7, width - 1.3, height - 1.4);
+  c.fillStyle = '#292c34';
+  c.fillRect(x + 1.2, y + 1.3, width - 2.4, height - 2.55);
+  c.fillStyle = '#a07c5c';
+  c.fillRect(x + 0.7, y + 0.65, width - 1.4, 0.45);
+  for (let i = 2.4; i < width - 2.8; i += 3.2) {
+    c.fillStyle = '#484850';
+    c.fillRect(x + i, y + 1.7, 0.55, height - 3.4);
+    c.fillStyle = stripe;
+    c.fillRect(x + i + 0.6, y + 1.7, 1.35, 0.45);
+    c.fillStyle = '#171c23';
+    c.fillRect(x + i + 0.9, y + 2.45, 1.1, height - 4.35);
+  }
+  c.fillStyle = '#c17f50';
+  c.fillRect(x + width - 1.9, y + 1.75, 0.42, 0.8);
+}
+
 function wreckSprite(c: Surface, shapeIndex: number, seed: number): void {
   const shape = wreckAppearances[shapeIndex] ?? wreckAppearances[0];
   const random = generator(seed);
-  polygon(c, shape.hull, '#363337');
+  polygon(c, shape.hull, '#24242d');
   c.save();
   c.clip();
-  polygon(
-    c,
-    [
-      [0, 8],
-      [96, 4],
-      [103, 38],
-      [65, 60],
-      [0, 60],
-    ],
-    '#5b5753',
-  );
-  polygon(
-    c,
-    [
-      [1, 59],
-      [35, 57],
-      [70, 67],
-      [97, 57],
-      [96, 94],
-      [0, 94],
-    ],
-    '#302d33',
-  );
-  block(c, 5, shapeIndex === 0 ? 35 : 30, 86, 3, shape.stripe);
-  for (const [x, y, width, height] of shape.panels) {
-    block(c, x, y, width, height, '#25282e');
-    block(c, x + 1, y + 1, width - 2, height - 2, '#535754');
-    block(c, x + 1, y + 1, width - 2, 1, '#8d8879');
-    block(c, x + 2, y + height - 3, width - 4, 2, '#3b3e41');
-    for (let i = 4; i < width - 2; i += 5)
-      block(c, x + i, y + 3, 2, Math.min(3, height - 4), shape.stripe);
+  wreckHullPlating(c, shape.stripe, seed + 42);
+  const stripeY = shapeIndex === 0 ? 36 : 32;
+  for (let x = 5; x <= 90; x += 9) {
+    c.fillStyle = '#20232b';
+    c.fillRect(x, stripeY - 0.7, 7.2, 2.35);
+    c.fillStyle = shape.stripe;
+    c.fillRect(x + 0.35, stripeY, 6.5, 0.6);
   }
-  for (let i = 0; i < 50; i++) {
-    block(
-      c,
-      random() * 96,
-      random() * 96,
-      1 + random() * 4,
-      1,
-      i % 3 === 0 ? '#815c45' : '#3b3638',
-    );
+  for (const [x, y, width, height] of shape.panels) {
+    wreckPanel(c, x, y, width, height, shape.stripe);
+  }
+  for (let i = 0; i < 180; i++) {
+    c.fillStyle = i % 3 === 0 ? '#6a4236' : '#282630';
+    c.fillRect(random() * 96, random() * 96, 0.4 + random() * 1.6, 0.4);
   }
   const { x, y, width, height } = shape.breach;
   polygon(
@@ -573,7 +592,7 @@ function wreckSprite(c: Surface, shapeIndex: number, seed: number): void {
       [x + 7, y + height - 1],
       [x - 1, y + height - 3],
     ],
-    '#9c7759',
+    '#76523e',
   );
   polygon(
     c,
@@ -587,9 +606,24 @@ function wreckSprite(c: Surface, shapeIndex: number, seed: number): void {
     ],
     '#1c2027',
   );
-  for (let i = 5; i < width - 4; i += 5) {
-    block(c, x + i, y + 3, 1, height - 5, '#46494b');
-    block(c, x + i, y + 4, 3, 2, '#735943');
+  for (let i = 4; i < width - 4; i += 3.4) {
+    c.fillStyle = '#3b3b43';
+    c.fillRect(x + i, y + 2.5, 1.35, height - 4.3);
+    c.fillStyle = '#a47c59';
+    c.fillRect(x + i, y + 3.05, 0.45, height - 5.3);
+    c.fillStyle = '#8b6251';
+    c.fillRect(x + i + 0.45, y + height * 0.67, 1.8, 0.65);
+  }
+  for (let wire = 0; wire < 3; wire++) {
+    const start = y + 4.2 + wire;
+    c.beginPath();
+    c.moveTo(x + 2.4, start);
+    c.lineTo(x + width * 0.32, start + 0.5);
+    c.lineTo(x + width * 0.48, start + 2.3);
+    c.lineTo(x + width - 3.6 - wire * 1.5, start + 2.3);
+    c.lineWidth = 0.48;
+    c.strokeStyle = wire === 1 ? '#4f818b' : '#b37345';
+    c.stroke();
   }
   for (let crack = 0; crack < 4; crack++) {
     const side = crack % 2 === 0 ? -1 : 1;
@@ -622,23 +656,124 @@ function wreckSprite(c: Surface, shapeIndex: number, seed: number): void {
       }
     }
   }
+  path(c, shape.hull);
+  c.lineJoin = 'bevel';
+  c.lineWidth = 2.8;
+  c.strokeStyle = '#755847';
+  c.stroke();
   c.restore();
   path(c, shape.hull);
   c.lineJoin = 'bevel';
-  c.lineWidth = 2;
+  c.lineWidth = 1.15;
   c.strokeStyle = '#201e25';
   c.stroke();
   tearHull(c, hullTears[shapeIndex] ?? hullTears[0]);
 }
 
+function cometSprite(c: Surface, seed: number): void {
+  const random = generator(seed);
+  const core: Polygon = [
+    [8, 44],
+    [13, 34],
+    [25, 31],
+    [32, 21],
+    [44, 20],
+    [52, 12],
+    [67, 17],
+    [75, 23],
+    [82, 38],
+    [86, 47],
+    [78, 67],
+    [65, 79],
+    [50, 80],
+    [42, 71],
+    [29, 72],
+    [18, 61],
+    [10, 60],
+  ];
+  polygon(c, core, '#526f82');
+  c.save();
+  c.clip();
+  polygon(
+    c,
+    [
+      [8, 43],
+      [36, 18],
+      [69, 13],
+      [85, 36],
+      [60, 36],
+      [43, 51],
+      [29, 43],
+    ],
+    '#9ec8cf',
+  );
+  polygon(
+    c,
+    [
+      [14, 38],
+      [50, 13],
+      [70, 17],
+      [61, 26],
+      [43, 26],
+      [27, 43],
+    ],
+    '#d3e5df',
+  );
+  polygon(
+    c,
+    [
+      [10, 53],
+      [30, 52],
+      [42, 65],
+      [65, 62],
+      [85, 42],
+      [96, 88],
+      [30, 88],
+    ],
+    '#304555',
+  );
+  polygon(
+    c,
+    [
+      [31, 47],
+      [44, 43],
+      [50, 48],
+      [59, 40],
+      [66, 44],
+      [52, 54],
+      [38, 59],
+    ],
+    '#76a3ae',
+  );
+  for (let i = 0; i < 35; i++) {
+    block(
+      c,
+      12 + random() * 70,
+      18 + random() * 62,
+      i % 4 === 0 ? 4 : 2,
+      1,
+      i % 3 === 0 ? '#d2e8e1' : '#456274',
+    );
+  }
+  c.restore();
+  path(c, core);
+  c.lineJoin = 'bevel';
+  c.lineWidth = 2;
+  c.strokeStyle = '#283947';
+  c.stroke();
+}
+
 export function makeSpaceSprite(
-  kind: 'wreck' | 'asteroid',
+  kind: 'wreck' | 'asteroid' | 'comet',
   shape: number,
   seed: number,
   starter: boolean,
 ) {
-  const c = layer(spaceSpriteSize, spaceSpriteSize);
+  const resolution = kind === 'wreck' ? 3 : 1;
+  const c = layer(spaceSpriteSize * resolution, spaceSpriteSize * resolution);
+  c.scale(resolution, resolution);
   if (kind === 'wreck') wreckSprite(c, shape, seed);
+  else if (kind === 'comet') cometSprite(c, seed);
   else rockSprite(c, shape, seed, starter);
   return c.canvas;
 }

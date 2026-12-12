@@ -1,4 +1,8 @@
 import {
+  ok,
+} from 'node:assert/strict';
+
+import {
   expect,
   test,
 } from 'vitest';
@@ -17,10 +21,18 @@ test('asteroids are far apart and planets and wrecks are rare, independent of di
   const asteroids = objects.filter(({ kind }) => kind === 'asteroid');
   const wrecks = objects.filter(({ kind }) => kind === 'wreck');
   const planets = objects.filter(({ kind }) => kind === 'planet');
-  expect(asteroids).toHaveLength(size * size);
+  const giantWrecks = wrecks.filter(({ radius }) => radius >= 440);
+  const giantPlanets = planets.filter(({ radius }) => radius >= 7200);
+  expect(asteroids.length).toBeGreaterThan(size * size * 0.85);
+  expect(asteroids.length).toBeLessThan(size * size);
   expect(wrecks.length).toBeGreaterThan(35);
   expect(wrecks.length).toBeLessThanOrEqual(65);
+  expect(giantWrecks.length).toBeGreaterThan(5);
+  expect(giantWrecks.length).toBeLessThan(wrecks.length / 2);
+  expect(giantWrecks.every(({ name }) => name.startsWith('Massive derelict '))).toBe(true);
   expect(planets).toHaveLength(25);
+  expect(giantPlanets.length).toBeGreaterThan(2);
+  expect(giantPlanets.length).toBeLessThan(planets.length / 2);
   expect(
     sectors.every(
       (sector) =>
@@ -28,7 +40,7 @@ test('asteroids are far apart and planets and wrecks are rare, independent of di
         !sector.some(({ kind }) => kind === 'wreck'),
     ),
   ).toBe(true);
-  expect(planets.every(({ radius }) => radius >= 720)).toBe(true);
+  expect(planets.every(({ radius }) => radius >= 2420)).toBe(true);
   expect(asteroids.every(({ radius }) => radius < 80)).toBe(true);
   const first = asteroids[0];
   const next = asteroids[1];
@@ -37,12 +49,59 @@ test('asteroids are far apart and planets and wrecks are rare, independent of di
   );
 });
 
+test('the enlarged bodies cross sector boundaries without intersecting other objects', () => {
+  const universe = new Universe();
+  const giant = universe.target('sector:4:20:planet');
+  ok(giant);
+  expect(giant.radius).toBeGreaterThan(2 * sectorSize);
+  const limb = { x: giant.position.x + giant.radius - 10, y: giant.position.y };
+  expect(universe.around(limb, 2)).toContainEqual(giant);
+  const worlds = Array.from({ length: 17 * 17 }, (_, index) =>
+    generateSector((index % 17) - 8, Math.floor(index / 17) - 8)).flat();
+  for (const planet of worlds.filter(({ kind }) => kind === 'planet')) {
+    for (const neighbor of worlds.filter(({ id }) => id !== planet.id)) {
+      const distance = Math.hypot(
+        planet.position.x - neighbor.position.x,
+        planet.position.y - neighbor.position.y,
+      );
+      const clearance =
+        planet.radius +
+        (planet.orbit?.radius ?? 0) +
+        neighbor.radius +
+        (neighbor.orbit?.radius ?? 0);
+      expect(distance, `${planet.id} and ${neighbor.id}`).toBeGreaterThan(clearance);
+    }
+  }
+});
+
+test('a charted legacy asteroid stays reachable where a new giant would otherwise spawn', () => {
+  const asteroidId = 'sector:4:20:asteroid';
+  const planetId = 'sector:4:20:planet';
+  const universe = new Universe();
+  expect(universe.target(asteroidId)).toBeUndefined();
+  expect(universe.target(planetId)?.name).toBe('Giant planet 4:20');
+  const { retainedTargets, ...original } = universe.snapshot();
+  expect(retainedTargets).toEqual([]);
+  universe.restore({
+    ...original,
+    discovered: [...original.discovered, asteroidId],
+    extracted: [[asteroidId, 1]],
+  });
+  const reloaded = new Universe();
+  reloaded.restore(universe.snapshot());
+  const asteroid = reloaded.target(asteroidId);
+  ok(asteroid);
+  expect(reloaded.around(asteroid.position, 2)).toContainEqual(asteroid);
+  expect(reloaded.remaining(asteroidId)).toBe(asteroid.stock - 1);
+  expect(reloaded.target(planetId)).toBeUndefined();
+});
+
 test('previously charted objects retain their positions, collision sizes and depletion across reload', () => {
   const wreck = 'sector:0:0:wreck';
   const planet = 'sector:0:0:planet';
   const fresh = new Universe();
   expect(fresh.target(wreck)?.radius).toBe(104);
-  expect(fresh.target(planet)?.radius).toBeGreaterThan(700);
+  expect(fresh.target(planet)?.radius).toBeGreaterThan(2000);
 
   const { retainedTargets, ...originalSave } = fresh.snapshot();
   expect(retainedTargets).toEqual([]);
