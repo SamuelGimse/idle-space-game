@@ -165,7 +165,7 @@ test('conservation rejects changed materials, order IDs, clock or exploration st
   const order = changed.production.orders[0];
   if (!order) throw new Error('Missing reserved order');
   Object.assign(order, { id: 'changed' });
-  changed.systems.universe.discovered = [];
+  Object.assign(changed.systems.universe, { discovered: [] });
   const result = validateMigrationConservation(source, changed);
   expect(result.conserved).toBe(false);
   expect(result.findings.some((finding) => finding.code === 'LEDGER_CONFLICT')).toBe(true);
