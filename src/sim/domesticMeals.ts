@@ -162,7 +162,9 @@ export class DomesticMeals {
       this.state.day === mealDay(elapsed) &&
       order.slot === mealSlot(minute) &&
       travel.state !== 'blocked' &&
-      (!order.diners.includes('ellie') || child.travel.state !== 'blocked')
+      (!order.diners.includes('ellie') ||
+        (child.canReach('childStool') &&
+          (child.goal !== 'childStool' || child.travel.state !== 'blocked')))
     );
   }
 
@@ -171,7 +173,15 @@ export class DomesticMeals {
     if (!order) return;
     const target = this.destination(order.target, travel);
     if (target && travel.active?.id !== target.id) travel.go(target);
-    if (order.diners.includes('ellie')) child.setActivity('childStool');
+    if (order.diners.includes('ellie')) {
+      // The refrigerator has a one-tile approach down the same aisle as the
+      // child's stool. Finish collection and clear that aisle before seating Ellie.
+      if (order.target === 'diningChair' && arrived(travel, target)) {
+        child.setActivity('childStool');
+      } else if (child.goal === 'childStool' && order.target !== 'diningChair') {
+        child.setActivity('garden');
+      }
+    }
   }
 
   private release(travel: Journey, child: EllieRoutine): void {
@@ -285,11 +295,11 @@ export class DomesticMeals {
       ) ||
       actual.facing !== canonical.facing ||
       this.state.day !== mealDay(elapsed) ||
-      (order.diners.includes('ellie') && child.goal !== 'childStool')
+      (order.progress > 0 && order.diners.includes('ellie') && child.goal !== 'childStool')
     ) {
       throw new Error('Invalid saved meal actor destination');
     }
-    if (order.diners.includes('ellie')) {
+    if (order.diners.includes('ellie') && child.goal === 'childStool') {
       const seat = stationFor('childStool', child.travel.ship);
       const childTarget = child.travel.active;
       if (

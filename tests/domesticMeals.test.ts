@@ -21,7 +21,15 @@ function until(session: CrewSession, predicate: () => boolean): void {
     if (predicate()) return;
     session.tick(1 / 30);
   }
-  expect(predicate()).toBe(true);
+  expect(
+    predicate(),
+    JSON.stringify({
+      time: session.director.clock,
+      meal: session.snapshot().food?.meals,
+      callum: session.snapshot().callum,
+      ellie: session.snapshot().ellie,
+    }),
+  ).toBe(true);
 }
 
 describe('42e experimental domestic meals', () => {
