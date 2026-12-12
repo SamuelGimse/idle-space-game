@@ -21,7 +21,7 @@ Status: Kildekoden på main er 42c. Publisert 42d HTML har alle ni restaurerings
 | Utestående | Pause og fri tildeling av samtlige arbeidstyper; eksisterende rolletildeling gjelder kun støttede oppgaver. |
 | Utestående | Temperatur, batteri, utstyrskostnader, radar-/navigasjonskart og komplette oppgraderingsmenyer når de tilhørende systemene finnes. |
 
-**Ansvar:** Et objekt oppretter egne oppgaver; Work PC administrerer, prioriterer og viser dem. Construction PC oppretter nye utbygginger og installasjoner, ikke restaurering av eksisterende rom. Begge PC-ene skal være i samme Workstation-rom, separat fra cockpit. Work PC er ikke en forutsetning for å bestille en restaurering. Construction PC trenger ikke være operativ ved ny spillstart. I 42b er den midlertidig aktiv i eksisterende testverksted for å bevare byggefunksjonaliteten.
+**Ansvar:** Et objekt oppretter egne oppgaver; Work PC administrerer, prioriterer og viser dem. Construction PC oppretter nye utbygginger og installasjoner, ikke restaurering av eksisterende rom. **Beslutning 12. desember 2026:** Work PC og Construction PC (Build PC) flyttes til motsatte sider av Explorer Bridge. Begge er fysisk installert, men låst og ute av drift ved ny spillstart. Ingen fungerende PC kreves for å bestille eller gjennomføre tidlig restaurering. Work PC skal kunne låses opp uten sirkulære avhengigheter; eksakte krav og arbeidstid er åpne. Construction PC beholder eksisterende Workshop-avhengighet inntil annet er bestemt. HUD, snarveier, direkte kommandoer og automatisk bruk må respektere låsene. Workshop er et fysisk crafting-rom for komponenter og utstyr. Fjern dupliserte PC-er fra tidligere plassering, men behold de tolv romplassene; Workstation (`workshop`) og Workshop (`makerLab`) er separate eksisterende ID-er, og eventuell videre omdisponering av Workstation krever avklaring. Legacy-layout er uendret.
 
 Asteroide, vrak og planet viser bare egne data, kurs og relevant utvinning. Klikk på skap eller kiste i cockpit må ikke åpne pilotmenyen. Ordinære innstillinger flyttes til Settings. Måleverdier skal være sanne modellverdier, aldri simulerte temperatur-/batteritall kun for pynt. Prototype-oppgraderinger uten kostnad merkes.
 
@@ -30,7 +30,7 @@ Asteroide, vrak og planet viser bare egne data, kurs og relevant utvinning. Klik
 - Erstatt korsformen med et sammenhengende, modulært skrog. Bruk godkjent pikselgrafikk og original stil, ikke det forkastede romsettet v4.
 - 12 ordinære romplasser, seks på hver side. Kontinuerlig hovedgang på to gulvruter i bredden. Én inngang til hvert vanlig rom, direkte fra gangen. Ingen obligatoriske passasjer gjennom naborom.
 - Tre tverrganger per langside, ved romparene, til sammen seks forseglede utbyggingshatcher. Ingen av disse er en EVA-luftsluse. Hatcher skal kunne få påmontert korridorer, hjørner, T-kryss, fireveiskryss og nye moduler. Endelig plassering og mål bestemmes fra brukspunkter og kollisjonsgeometri.
-- Integrert permanent Engine Bay bakerst, med synlig Drive Reactor, vedlikeholdsadkomst, rør og kjølesystem. Permanent Explorer Bridge foran med panoramaglass og separate seter for Callum og Ellie, begge orientert mot baugen. Engine Bay og Explorer Bridge teller ikke blant de tolv romplassene.
+- Integrert permanent Engine Bay bakerst, med synlig Drive Reactor, vedlikeholdsadkomst, rør og kjølesystem. Permanent Explorer Bridge foran over hele hovedskrogets bredde, med avrundede baugkanter, sammenhengende panoramaglass og separate seter for Callum og Ellie, begge orientert mot baugen. Work PC og Build PC står på hver sin side, med fri adkomst fra den to ruter brede hovedgangen. Eksakte dimensjoner, plasseringer, kurver og setefester godkjennes gjennom #85; Work PC øverst og Build PC nederst i dagens østvendte visning er en foreløpig skisse, ikke endelig sidevalg. Engine Bay og Explorer Bridge teller ikke blant de tolv romplassene.
 - Start med ett originalt solcellepanel på nivå 1, med festebraketter. Elektrisk energi, batterilagring og fremdrift må være separate modeller.
 - Sammenhengende skrog og riktig perspektiv. 16 px grunnrute, gjenbruk av originalt skrog-/rørmateriale, individuell romstil, riktig skygge, kollisjon og spritesortering.
 - Migrer eldre lagringer uten å slette maskin-ID-er, lager, ressurser, transport, oppdrag, bygg eller funn. Valider før importen tas i bruk. En utdatert blueprint må ikke bygge på en opptatt rute.
@@ -45,26 +45,26 @@ Alle aktive rom nås fra hovedgangen; alle seks utbyggingshatcher nås uten å k
 | --- | --- | --- |
 | Cabin | Operativt | Ingen |
 | Galley | Operativt | Ingen |
-| Workstation | Operativt | Work PC; Construction PC aktiveres senere |
+| Workstation | Operativt | PC-ene flyttes til cockpit; videre funksjon av denne separate romplassen avklares |
 | Cargo Hold | Låst | Kun fysisk arbeidstid, ingen materialer |
 | Smelter | Låst | Scrap og arbeid |
 | Collection Room | Låst | Materialer og arbeid, balanse gjenstår |
-| Workshop | Låst | Materialer og arbeid, balanse gjenstår |
+| Workshop | Låst | Materialer og arbeid; fysisk crafting-rom, oppskrifter og balanse avklares |
 | Airlock | Låst | Materialer og arbeid, balanse gjenstår |
 | Robot Bay | Låst | Materialer og arbeid, balanse gjenstår |
 | Greenhouse | Låst | Materialer og arbeid, balanse gjenstår |
 | Research Lab | Låst | Materialer og arbeid, balanse gjenstår |
 | Mining Probe Bay | Låst | Materialer, arbeid og relevant teknologi |
 
-Cockpit, Engine Bay, hovedgangen og ett solcellepanel er operative. Ingen aktive produksjonsroboter ved ny spillstart. Gamle saves skal ikke miste allerede låste opp maskiner og roboter.
+Cockpitens pilotkontroller, Engine Bay, hovedgangen og ett solcellepanel er operative. Work PC og Build PC er separat låst og har mørke skjermer ved ny start. Ingen aktive produksjonsroboter ved ny spillstart. Gamle saves skal ikke miste allerede låste opp maskiner, terminaler og roboter.
 
-Låste rom er fysisk til stede, mørke og nedbrutte. Klikk åpner rommets egen restaureringsmeny med tilstand, krav, prioritet og fremdrift. Reservasjon, fysisk henting, arbeid og ferdigstillelse skal være del av eksisterende ordremodell. Oppdrag blir synlig i Work PC uten krav om å besøke PC. Låste maskiner er ute av drift, og vanlig fritids-AI velger ikke låste rom. Arbeidsfremdrift overlever pause, søvn og lagring. Rommet får lys og funksjoner først når restaureringen tillater det.
+Låste rom er fysisk til stede, mørke og nedbrutte. Klikk åpner rommets egen restaureringsmeny med tilstand, krav, prioritet og fremdrift. Reservasjon, fysisk henting, arbeid og ferdigstillelse skal være del av eksisterende ordremodell. Oppdrag opprettes og gjennomføres også mens Work PC er låst; når den er opplåst, viser den eksisterende oppdrag uten at spilleren må besøke PC for å bestille dem. Låste maskiner er ute av drift, og vanlig fritids-AI velger ikke låste rom. Arbeidsfremdrift overlever pause, søvn og lagring. Rommet får lys og funksjoner først når restaureringen tillater det.
 
 **Første progresjon:** Cargo Hold kan restaureres uten materialer. Scrap må være tilgjengelig gjennom en tidlig gjenvinningshandling uten at Smelter, Collection Room, Airlock eller Construction PC må fungere først. Eksakte mengder, krav til øvrige rom, rekkefølge og arbeidstider er åpne balanseringsvalg. Ikke oppfinn en sirkulær opplåsingskjede. Cargo Hold og Storage Coffin er ikke samme ting: det historiebaserte kistefunnet beholdes, og en tidlig begrenset lagerløsning må kunne fungere før kisten er funnet.
 
 ### Akseptanse 42d
 
-Ny start har akkurat tre aktive ordinære romplasser. Cargo Hold kan restaureres med tomt inventory. Smelter kan ikke restaureres uten scrap, og reservasjon hindrer dobbeltforbruk. Spilleren får tilgang til scrap uten hjelp fra låste rom. Ingen robot starter aktiv før opplåsing. Restaurering bestilles direkte fra rommet. Work PC viser faktisk oppdrag; Construction PC brukes ikke. En save/load midt i restaurering gir samme ressurser og fremdrift. Visuelt skifte fra mørkt til operativt skal følge faktisk tilstand.
+Ny start har akkurat tre aktive ordinære romplasser. Cargo Hold kan restaureres med tomt inventory. Smelter kan ikke restaureres uten scrap, og reservasjon hindrer dobbeltforbruk. Spilleren får tilgang til scrap uten hjelp fra låste rom. Ingen robot starter aktiv før opplåsing. Restaurering bestilles direkte fra rommet, også med begge PC-er låst. Work PC viser faktisk oppdrag etter opplåsing; Construction PC brukes ikke til restaurering. Første opplåsing må være mulig uten PC eller ressurser fra et sirkulært låst system. En save/load midt i restaurering gir samme ressurser og fremdrift. Visuelt skifte fra mørkt til operativt skal følge faktisk tilstand.
 
 ## 42e — Familieliv og interiør
 
