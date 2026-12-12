@@ -69,6 +69,7 @@ def run(browser, origin, output, vue):
     button(page, 'Open Construction PC').click()
     expect(page.get_by_text('Construction PC is offline.', exact=False)).to_be_visible()
     expect(button(page, 'Upgrade radar')).to_have_count(0)
+    button(page, 'Close panel' if vue else 'Close').click()
     radar.click()
     expect(region).to_contain_text('Range 1800 px')
     expect(region.get_by_role('button', name='Inspect Iron asteroid')).to_be_visible()
