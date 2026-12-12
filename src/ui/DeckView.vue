@@ -83,6 +83,10 @@ const {
   storageReady,
   coffinFound,
   miningReadout,
+  evaReadout,
+  recallEva,
+  requestEvaRepair,
+  testEvaSolarFault,
   toggleCannon,
   toggleMagnet,
   toggleMiningPriority,
@@ -288,7 +292,7 @@ function changeTransportPolicy(event: Event): void {
           </button>
         </header>
         <div
-          v-if="active"
+          v-if="active || evaReadout?.active"
           class="current panel"
         >
           <span
@@ -297,7 +301,7 @@ function changeTransportPolicy(event: Event): void {
           />
           <output
             aria-live="polite"
-          >{{ active.name }}</output>
+          >{{ evaReadout?.active ? 'EVA · ' + evaReadout.phase : active?.name }}</output>
           <button
             v-if="blocked"
             type="button"
@@ -307,6 +311,15 @@ function changeTransportPolicy(event: Event): void {
             Doors
           </button>
           <button
+            v-if="evaReadout?.active"
+            type="button"
+            :disabled="evaReadout.recalling"
+            @click="recallEva"
+          >
+            Recall EVA
+          </button>
+          <button
+            v-else
             type="button"
             class="cancel-rest"
             aria-label="Cancel task"
@@ -532,6 +545,27 @@ function changeTransportPolicy(event: Event): void {
               />
             </button>
           </div>
+          <section
+            v-if="evaReadout?.active"
+            class="eva-status"
+            aria-label="EVA mission"
+          >
+            <strong>EVA · {{ evaReadout.phase }}</strong>
+            <small>{{ evaReadout.targetId }} · Drive locked · {{ Math.round(evaReadout.cableLength) }} px tether</small>
+            <ReadoutGauge
+              label="Airlock pressure"
+              :value="evaReadout.pressure"
+              :maximum="1"
+              :description="`${Math.round(evaReadout.pressure * 100)}%`"
+            />
+            <ReadoutGauge
+              label="Exterior work"
+              :value="evaReadout.progress"
+              :maximum="1"
+              :description="`${Math.round(evaReadout.progress * 100)}%`"
+            />
+            <small v-text="evaReadout.holdingCargo ? 'Cargo secured · deliver to storage' : 'No recovered cargo'" />
+          </section>
           <template
             v-if="panel === 'computer'"
           >
@@ -865,7 +899,7 @@ function changeTransportPolicy(event: Event): void {
             >
               <button
                 type="button"
-                :disabled="targetView.remaining === 0"
+                :disabled="targetView.remaining === 0 || !!evaReadout?.active"
                 @click="setCourse(targetView.id)"
               >
                 Set course
@@ -878,7 +912,7 @@ function changeTransportPolicy(event: Event): void {
                 "
                 @click="collectTarget(targetView.id, targetView.kind)"
               >
-                {{ targetAction(targetView.kind) }}
+                {{ evaReadout && targetView.kind === 'wreck' ? 'Order EVA salvage' : targetAction(targetView.kind) }}
               </button>
               <button
                 v-else
@@ -892,7 +926,10 @@ function changeTransportPolicy(event: Event): void {
               v-if="targetView.miningRequirement"
             >{{ targetView.miningRequirement }}</small>
             <small
-              v-if="!miningReadout || targetView.kind !== 'asteroid'"
+              v-if="evaReadout && targetView.kind === 'wreck'"
+            >{{ evaReadout.ready ? 'Physical EVA · stop in range, finish carried work and order salvage.' : 'Restore Airlock before salvage.' }}</small>
+            <small
+              v-else-if="!miningReadout || targetView.kind !== 'asteroid'"
             >Prototype resource operation. Physical EVA and probes are planned
               replacements.</small>
             <button
@@ -1003,6 +1040,27 @@ function changeTransportPolicy(event: Event): void {
             >
               {{ solarEnabled ? 'Solar: On' : 'Solar: Off' }}
             </button>
+            <template
+              v-if="evaReadout"
+            >
+              <small>{{ evaReadout.solarDamaged ? 'Solar array damaged' : 'Solar array operational' }}</small>
+              <button
+                v-if="evaReadout.solarDamaged"
+                type="button"
+                :disabled="!evaReadout.canStart"
+                @click="requestEvaRepair"
+              >
+                Order exterior repair
+              </button>
+              <button
+                v-else
+                type="button"
+                :disabled="!evaReadout.canStart"
+                @click="testEvaSolarFault"
+              >
+                Test solar fault (EVA)
+              </button>
+            </template>
           </template>
           <template
             v-else-if="panel === 'cannon' && miningReadout"

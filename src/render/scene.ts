@@ -5,6 +5,9 @@ import {
 import {
   ShipAudio,
 } from '../platform/shipAudio.ts';
+import type {
+  EvaVisuals,
+} from '../sim/evaMission.ts';
 import {
   computerSprite,
 } from '../sim/equipment.ts';
@@ -156,6 +159,7 @@ export type SceneOptions = {
   flightPosition?: FloorTile;
   flightThrust?: FloorTile;
   mining?: PhysicalMining;
+  eva?: EvaVisuals;
   universe?: Universe;
   pilotSeated?: boolean;
   coffinFound?: boolean;
@@ -450,7 +454,9 @@ function depth(
         drawActor(c, art.equipment, 'ellie', child.x, child.y, elliePose);
       },
     });
-  if (travel.state !== 'arrived' || travel.active?.id !== 'bed') {
+  if (state.eva?.outside) {
+    // The same actor is drawn in world space below; reserve his return tile inside.
+  } else if (travel.state !== 'arrived' || travel.active?.id !== 'bed') {
     const seat = state.pilotSeated
       ? world.fixtures.find((item) => item.id === 'pilotSeat')
       : undefined;
@@ -467,7 +473,11 @@ function depth(
         depth: feet.y,
         bounds: { x: feet.x - 24, y: feet.y - 48, width: 48, height: 56 },
         paint: () => {
-          paintCallum(c, art, travel, callumPose, time, state.carriedMaterial ?? null);
+          if (state.eva?.suited && art.equipment.suitL1) {
+            c.drawImage(art.equipment.suitL1, Math.round(feet.x) - 12, Math.round(feet.y) - 32);
+          } else paintCallum(c, art, travel, callumPose, time, state.carriedMaterial ?? null);
+          if (state.eva?.holdingCargo)
+            drawCarriedMaterial(c, feet.x, feet.y, callumPose.direction, 'ironOre');
           if (state.carriedFood) {
             const x = Math.round(feet.x);
             const y = Math.round(feet.y) - 17;
@@ -657,6 +667,7 @@ export function startScene(
     audio.update(
       {
         interior: !camera.exteriorView,
+        helmet: camera.exteriorView && !!state.eva?.outside,
         listener: camera.toWorld(camera.center),
         callum: travel.feet,
         ...(state.botFeet ? { pip: state.botFeet } : {}),
@@ -669,7 +680,7 @@ export function startScene(
     const feet = actorFeet(travel.feet);
     const pixels = c.getImageData(left, top, viewWidth, viewHeight);
     const asleep = travel.state === 'arrived' && travel.active?.id === 'bed';
-    const torch = state.power.torch && !asleep ? { x: feet.x, y: feet.y - 14 } : undefined;
+    const torch = state.power.torch && !asleep && !state.eva?.outside ? { x: feet.x, y: feet.y - 14 } : undefined;
     lighting(pixels.data, time, state.ambient, torch, visible, state.reducedEffects ?? false);
     c.putImageData(pixels, left, top);
     for (const room of world.rooms) {
@@ -816,6 +827,32 @@ export function startScene(
       viewWidth * camera.zoom,
       viewHeight * camera.zoom,
     );
+    const eva = state.eva;
+    if (eva) {
+      const wall = camera.toViewport(position(eva.wall));
+      const zoom = camera.zoom;
+      block(screen, wall.x + 3 * zoom, wall.y, 10 * zoom, 16 * zoom, eva.outerOpen ? '#080e15' : '#84624d');
+      const toScreen = (point: FloorTile) =>
+        camera.toViewport({ x: shipAnchor.x + point.x - flight.x, y: shipAnchor.y + point.y - flight.y });
+      if (eva.tether.length > 1) {
+        screen.strokeStyle = '#d3b67d';
+        screen.lineWidth = Math.max(1, zoom);
+        screen.beginPath();
+        for (const [index, anchor] of eva.tether.entries()) {
+          const point = toScreen(anchor);
+          if (index === 0) screen.moveTo(point.x, point.y);
+          else screen.lineTo(point.x, point.y);
+        }
+        screen.stroke();
+      }
+      if (eva.position) {
+        const point = toScreen(eva.position);
+        const suit = art.equipment.suitL1;
+        if (suit) screen.drawImage(suit, point.x - 12 * zoom, point.y - 24 * zoom, 24 * zoom, 32 * zoom);
+        if (eva.holdingCargo)
+          block(screen, point.x + 4 * zoom, point.y - 5 * zoom, 9 * zoom, 8 * zoom, '#72777d');
+      }
+    }
     const mining = state.mining?.visuals;
     if (mining) {
       const relativePoint = (point: FloorTile) =>
@@ -910,7 +947,7 @@ export function startScene(
       }
     }
     const actors: Hotspot[] = [];
-    if (!state.pilotSeated && (travel.state !== 'arrived' || travel.active?.id !== 'bed')) {
+    if (!state.eva?.outside && !state.pilotSeated && (travel.state !== 'arrived' || travel.active?.id !== 'bed')) {
       actors.push({
         action: 'actor',
         actorId: 'callum',

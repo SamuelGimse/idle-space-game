@@ -399,7 +399,7 @@ export class CrewSession {
           saved.director.activeJob !== null)) ||
       (this.eva?.active && (this.callumCargo || this.food.carryingHarvest ||
         this.food.meals?.active || saved.director.activeJob || saved.director.activeTransport ||
-        !this.systems.evaLocked)) ||
+        saved.director.family.eventId || !this.systems.evaLocked)) ||
       this.usedCapacity > this.director.capacity
     ) {
       throw new Error('Invalid saved task ownership or queue capacity');
@@ -590,7 +590,7 @@ export class CrewSession {
         ? `${Math.round(((Math.atan2(velocity.x, -velocity.y) * 180) / Math.PI + 360) % 360) % 360}°`
         : 'Stationary';
     const target = systems.autoTarget ? systems.target(systems.autoTarget) : undefined;
-    const mode = systems.autoTarget
+    const mode = this.eva?.active ? 'EVA lock' : systems.autoTarget
       ? 'Autopilot'
       : this.manualFlightReady
         ? 'Manual'

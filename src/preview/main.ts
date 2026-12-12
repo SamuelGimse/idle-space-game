@@ -108,7 +108,8 @@ async function start(): Promise<void> {
   const stationFor = (id: Station['id']) => findStation(id, world);
   const mealsEnabled = new URLSearchParams(window.location.search).get('meals') === '1';
   const miningEnabled = new URLSearchParams(window.location.search).get('mining') === '1';
-  const session = new CrewSession(world, undefined, 20, mealsEnabled, miningEnabled);
+  const evaEnabled = new URLSearchParams(window.location.search).get('eva') === '1';
+  const session = new CrewSession(world, undefined, 20, mealsEnabled, miningEnabled, evaEnabled);
   session.setTransportPolicy('auto');
   const persistence = new SessionPersistence(session);
   const resumed = await persistence.open();
@@ -1060,9 +1061,12 @@ async function start(): Promise<void> {
       session.setCourse(target.id);
       renderPanel();
     });
-    course.disabled = target.remaining === 0;
-    const collect = button(targetAction(target.kind), () => {
-      if (target.kind === 'wreck') {
+    course.disabled = target.remaining === 0 || !!session.eva?.active;
+    const collect = button(session.evaEnabled && target.kind === 'wreck' ? 'Order EVA salvage' : targetAction(target.kind), () => {
+      if (target.kind === 'wreck' && session.evaEnabled) {
+        if (!session.requestEvaSalvage(target.id)) inform('EVA unavailable: check route, Airlock and Callum');
+        else inform('EVA ordered');
+      } else if (target.kind === 'wreck') {
         const result = session.salvageTarget(target.id);
         if (result)
           inform(result === 'coffin' ? 'Storage Coffin recovered' : 'Recovered 1 iron ore');
@@ -1085,7 +1089,9 @@ async function start(): Promise<void> {
         'small',
         session.miningEnabled && target.kind === 'asteroid'
           ? 'Automatic physical mining. Set course and stop within cannon range.'
-          : 'Prototype resource operation. Physical EVA and probes are planned replacements.',
+          : session.evaEnabled && target.kind === 'wreck'
+            ? 'Physical EVA · restore Airlock and stop in range before ordering salvage.'
+            : 'Prototype resource operation. Physical EVA and probes are planned replacements.',
       ),
       button('Back to radar', () => show('radar')),
     );
@@ -1151,6 +1157,22 @@ async function start(): Promise<void> {
     heading.append(block('strong', title), button('Close', close));
     details.append(heading);
     const content = block('div', '', 'stack');
+    const eva = session.evaReadout;
+    if (eva?.active) {
+      content.append(
+        block('strong', 'EVA · ' + eva.phase),
+        block('small', 'Drive locked · ' + Math.round(eva.cableLength) + ' px tether'),
+        meter('Airlock pressure', eva.pressure, 1, Math.round(eva.pressure * 100) + '%'),
+        meter('Exterior work', eva.progress, 1, Math.round(eva.progress * 100) + '%'),
+        block('small', eva.holdingCargo ? 'Cargo secured · deliver to storage' : 'No recovered cargo'),
+      );
+      const recall = button('Recall EVA', () => {
+        session.recallEva();
+        renderPanel();
+      });
+      recall.disabled = eva.recalling;
+      content.append(recall);
+    }
     if (panel === 'computer') computerControls(content);
     if (panel === 'construction') {
       if (session.constructionAvailable) {
@@ -1227,6 +1249,16 @@ async function start(): Promise<void> {
           renderPanel();
         }),
       );
+      if (eva) {
+        content.append(block('small', eva.solarDamaged ? 'Solar array damaged' : 'Solar array operational'));
+        const repair = button(eva.solarDamaged ? 'Order exterior repair' : 'Test solar fault (EVA)', () => {
+          const ok = eva.solarDamaged ? session.requestEvaRepair() : session.testEvaSolarFault();
+          if (!ok) inform('EVA repair unavailable');
+          renderPanel();
+        });
+        repair.disabled = !eva.canStart;
+        content.append(repair);
+      }
     }
     if ((panel === 'cannon' || panel === 'collector') && session.mining) {
       const mining = session.mining;
@@ -1542,6 +1574,7 @@ async function start(): Promise<void> {
       flightThrust: session.systems.thrust,
       universe: session.systems.universe,
       ...(session.miningVisuals ? { mining: session.miningVisuals } : {}),
+      ...(session.evaVisuals ? { eva: session.evaVisuals } : {}),
       pilotSeated: session.pilotSeated,
       coffinFound: session.exploration.coffinFound,
       asteroidOre: session.exploration.asteroidOre,
