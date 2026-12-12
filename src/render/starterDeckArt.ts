@@ -47,6 +47,33 @@ const batteryGlyphs = {
   U: [5, 5, 5, 5, 7],
 } as const;
 
+const storageDigits = [
+  [7, 5, 5, 5, 7],
+  [2, 6, 2, 2, 7],
+  [7, 1, 7, 4, 7],
+  [7, 1, 7, 1, 7],
+  [5, 5, 7, 1, 1],
+  [7, 4, 7, 1, 7],
+  [7, 4, 7, 5, 7],
+  [7, 1, 2, 2, 2],
+  [7, 5, 7, 5, 7],
+  [7, 5, 7, 1, 7],
+] as const;
+
+function paintGlyph(
+  c: Surface,
+  x: number,
+  y: number,
+  rows: readonly number[],
+  color: string,
+): void {
+  rows.forEach((row, offset) => {
+    for (let column = 0; column < 3; column++) {
+      if (row & (4 >> column)) block(c, x + column, y + offset, 1, 1, color);
+    }
+  });
+}
+
 function paintBatteryMeter(
   c: Surface,
   label: readonly (keyof typeof batteryGlyphs)[],
@@ -54,13 +81,8 @@ function paintBatteryMeter(
   value: number,
   color: string,
 ): void {
-  label.forEach((letter, index) => {
-    batteryGlyphs[letter].forEach((row, offset) => {
-      for (let col = 0; col < 3; col++) {
-        if (row & (4 >> col)) block(c, 4 + index * 4 + col, y + offset, 1, 1, '#d8e8da');
-      }
-    });
-  });
+  label.forEach((letter, index) =>
+    paintGlyph(c, 4 + index * 4, y, batteryGlyphs[letter], '#d8e8da'));
   block(c, 17, y, 11, 5, '#526c70');
   block(c, 18, y + 1, 9, 3, '#18252d');
   const fill = Math.ceil(Math.max(0, Math.min(1, value)) * 9);
@@ -232,19 +254,41 @@ function galley(c: Surface, fixture: Fixture): void {
   }
 }
 
-function coffin(c: Surface, fixture: Fixture): void {
-  const width = fixture.width * tile;
-  const height = fixture.height * tile;
-  plate(c, 1, 1, width - 2, height - 1, '#413b4f', '#9d8699');
-  block(c, 7, 5, width - 15, height - 12, '#5c5268');
-  block(c, 10, 9, width - 20, height - 20, '#292939');
-  block(c, 12, 13, width - 24, 3, '#544b66');
-  for (const y of [20, height - 22]) {
-    block(c, 4, y, width - 8, 6, '#847765');
-    block(c, 4, y, width - 8, 1, '#bda589');
+function coffin(c: Surface): void {
+  plate(c, 1, 1, 30, 30, '#3f4647', '#89918a');
+  block(c, 4, 3, 24, 18, '#50595a');
+  block(c, 4, 4, 24, 10, '#202929');
+  block(c, 5, 4, 22, 1, '#76877e');
+  block(c, 5, 6, 22, 7, '#233530');
+  block(c, 3, 21, 26, 1, '#68746e');
+  block(c, 4, 22, 24, 5, '#303839');
+  block(c, 10, 23, 12, 3, '#161c20');
+  block(c, 11, 23, 10, 1, '#819083');
+  for (const x of [5, 8, 11]) block(c, x, 17, 2, 1, '#252e32');
+  for (const x of [4, 27]) {
+    block(c, x, 3, 1, 1, '#ab9a78');
+    block(c, x, 26, 1, 1, '#ab9a78');
   }
-  plate(c, width / 2 - 6, height / 2 - 5, 12, 10, '#4d3150', '#a88baf');
-  block(c, width / 2 - 2, height / 2 - 2, 4, 3, '#b084ad');
+  block(c, 24, 16, 4, 4, '#25282d');
+  block(c, 25, 17, 2, 2, '#596068');
+}
+
+export function paintStarterCoffinDisplay(c: Surface, units: number, powered: boolean): void {
+  const overflow = units > 99_999;
+  const count = String(Math.min(units, 99_999)).padStart(5, '0');
+  const color = powered ? '#d4ebce' : '#93a398';
+  for (const [index, digit] of Array.from(count).entries()) {
+    const glyph = storageDigits[Number(digit)];
+    if (glyph) paintGlyph(c, (overflow ? 5 : 6) + index * 4, 7, glyph, color);
+  }
+  if (overflow) {
+    block(c, 25, 9, 3, 1, color);
+    block(c, 26, 8, 1, 3, color);
+  }
+  if (powered) {
+    block(c, 25, 17, 2, 2, '#b48bcc');
+    block(c, 25, 17, 1, 1, '#e8c4fa');
+  }
 }
 
 function cornerOffice(c: Surface, build: boolean): void {
@@ -393,7 +437,7 @@ export function paintStarterFixture(c: Surface, fixture: Fixture): boolean {
       galley(c, fixture);
       break;
     case 'coffin':
-      coffin(c, fixture);
+      coffin(c);
       break;
     case 'console':
       controls(c, fixture.height * tile);
@@ -592,9 +636,9 @@ export function paintCockpitPlants(c: Surface, room: Room): void {
   pottedPlant(c, 62, room.height * tile - 21, false);
 }
 
-function paintGreenhouseCanopy(c: Surface, left: number, width: number): void {
+function paintGreenhouseCanopy(c: Surface, left: number, width: number, emissive: boolean): void {
   if (width <= 0) return;
-  c.clearRect(left, -tile, width, tile);
+  if (!emissive) c.clearRect(left, -tile, width, tile);
   const panes = Math.max(1, Math.round(width / 21));
   for (let pane = 0; pane < panes; pane++) {
     const start = Math.round((pane * width) / panes);
@@ -610,21 +654,23 @@ function paintGreenhouseCanopy(c: Surface, left: number, width: number): void {
       const last = column === end - 1;
 
       // The crown and sill curve across the room, independently of the floor tiles.
-      block(c, x, crown, 1, 1, '#263740');
-      block(c, x, crown + 1, 1, 1, '#8baea0');
-      block(c, x, crown + 2, 1, 1, '#43635e');
-      block(c, x, sill, 1, 1, '#91b9a6');
-      block(c, x, sill + 1, 1, 2, '#455e59');
-      block(c, x, sill + 3, 1, 1, '#293738');
+      if (!emissive) {
+        block(c, x, crown, 1, 1, '#263740');
+        block(c, x, crown + 2, 1, 1, '#43635e');
+        block(c, x, sill + 1, 1, 2, '#455e59');
+        block(c, x, sill + 3, 1, 1, '#293738');
+      }
+      block(c, x, crown + 1, 1, 1, emissive ? '#89dbc6b0' : '#8baea0');
+      block(c, x, sill, 1, 1, emissive ? '#73cfa79c' : '#91b9a6');
       if (first || last) {
         block(c, x, crown + 2, 1, paneHeight + 1, first ? '#6e8d85' : '#344c4d');
-        if (first) block(c, x, sill + 1, 1, 1, '#b9b18b');
+        if (first && !emissive) block(c, x, sill + 1, 1, 1, '#b9b18b');
         continue;
       }
 
-      block(c, x, crown + 3, 1, paneHeight, '#386d657c');
-      block(c, x, crown + 3, 1, 2, '#75a69b55');
-      block(c, x, sill - 2, 1, 2, '#77aa8540');
+      block(c, x, crown + 3, 1, paneHeight, emissive ? '#51cfa79c' : '#386d657c');
+      block(c, x, crown + 3, 1, 2, emissive ? '#95ebcd4d' : '#75a69b55');
+      block(c, x, sill - 2, 1, 2, emissive ? '#a4e8bd47' : '#77aa8540');
       const reflection = inset - (pane % 2 === 0 ? 3 : 5);
       if (reflection >= 0 && reflection < 9) {
         const y = crown + 4 + Math.floor(reflection / 2);
@@ -636,15 +682,21 @@ function paintGreenhouseCanopy(c: Surface, left: number, width: number): void {
   }
 }
 
-export function paintGreenhouseGlass(c: Surface, room: Room, hatchColumn?: number): void {
+export function paintGreenhouseGlass(
+  c: Surface,
+  room: Room,
+  hatchColumn?: number,
+  emissive = false,
+): void {
   const width = room.width * tile;
   if (hatchColumn === undefined) {
-    paintGreenhouseCanopy(c, 0, width);
+    paintGreenhouseCanopy(c, 0, width, emissive);
   } else {
     const hatch = hatchColumn * tile;
-    paintGreenhouseCanopy(c, 0, hatch);
-    paintGreenhouseCanopy(c, hatch + tile, width - hatch - tile);
+    paintGreenhouseCanopy(c, 0, hatch, emissive);
+    paintGreenhouseCanopy(c, hatch + tile, width - hatch - tile, emissive);
   }
+  if (emissive) return;
   for (const x of railCenters(room)) {
     block(c, x - 6, -2, 12, 3, '#283d3a');
     block(c, x - 5, -2, 10, 1, '#637b66');
@@ -702,7 +754,7 @@ export function paintStarterRoomLights(
 export function paintStarterFixtureLights(
   c: Surface,
   fixture: Fixture,
-  power: { bed: boolean; bridge: boolean; terminal: boolean; coffin: boolean; ceiling: boolean },
+  power: { bed: boolean; bridge: boolean; terminal: boolean; ceiling: boolean },
   time: number,
   available: boolean,
   planted: boolean,
@@ -719,9 +771,6 @@ export function paintStarterFixtureLights(
   if (fixture.id === 'bed' && power.bed) {
     block(c, 2, 3, 5, 3, '#dda373');
     block(c, 3, 3, 3, 1, '#f5deab');
-  }
-  if (fixture.id === 'coffin' && power.coffin) {
-    block(c, (fixture.width * tile) / 2 - 3, height / 2 - 2, 6, 3, '#bc90b2');
   }
   if (fixture.id === 'foodCultivator' && power.ceiling) {
     block(c, 4, 5, 2, 1, mint);

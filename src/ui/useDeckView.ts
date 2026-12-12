@@ -640,6 +640,9 @@ export function useDeckView(sprites: SpriteSet) {
       ...(dronePosition ? { dronePosition } : {}),
       pilotSeated: session.pilotSeated,
       coffinFound: session.exploration.coffinFound,
+      get coffinItems() {
+        return session.storedMaterialUnits;
+      },
       asteroidOre: session.exploration.asteroidOre,
       wreckSalvaged: session.exploration.wreckSalvaged,
       salvageReady: session.canSalvageWreck,
