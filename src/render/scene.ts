@@ -414,6 +414,7 @@ function drawMachine(
   time: number,
   pcLevel: number,
   available: boolean,
+  reducedEffects: boolean,
 ) {
   if (part.id === 'furnace') {
     for (const [dx, width, tint] of [
@@ -443,7 +444,12 @@ function drawMachine(
     block(c, x + 12, y + 2, 5, 2, '#ffc84c');
     block(c, x + 17, y + 3, 1, 2, '#ffe489');
   }
-  if (available && power[part.circuit]) emit(c, part, time, art.equipment, pcLevel);
+  if (available && power[part.circuit]) {
+    emit(c, part, time, art.equipment, pcLevel, reducedEffects);
+    if (part.id === 'starterFurnace' && !reducedEffects) {
+      drawVentParticles(c, part.x + 37, part.y + 5, time, '#f1b076', 17, 5);
+    }
+  }
 }
 
 type FurnitureLayer = {
@@ -557,9 +563,7 @@ function paintFixture(
       );
       if (item.id === 'batteryBank' && state.battery) paintStarterBattery(c, state.battery);
       if (available && !state.reducedEffects) {
-        if (item.id === 'furnace' && state.power.furnace && state.furnaceWorking)
-          drawVentParticles(c, item.width * 8, 8, time, '#f1b076', 21, 9);
-        else if (item.id === 'reactor' && state.power.reactor)
+        if (item.id === 'reactor' && state.power.reactor)
           drawVentParticles(c, item.width * 8 + 9, 15, time, '#8dd6c0', 16, 6);
         else if (item.id === 'collectorIntake' && mining?.powerAllocation.collector)
           drawVentParticles(c, item.width * 8, 10, time, '#88d3bf', 14, 5);
@@ -596,7 +600,16 @@ function paintFixture(
     }
   });
   if (part && !starterArt) {
-    drawMachine(c, part, art, state.power, time, state.pcLevel ?? 1, available);
+    drawMachine(
+      c,
+      part,
+      art,
+      state.power,
+      time,
+      state.pcLevel ?? 1,
+      available,
+      !!state.reducedEffects,
+    );
   }
   if (!available)
     paintAt(c, item, () => {

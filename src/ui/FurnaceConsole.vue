@@ -15,6 +15,12 @@ import {
 import {
   default as furnaceEmission,
 } from '../assets/v2/furnaceL1Emit.png';
+import {
+  default as starterFurnaceSprite,
+} from '../assets/v2/starterFurnace.png';
+import {
+  default as starterFurnaceEmission,
+} from '../assets/v2/starterFurnaceEmit.png';
 import type {
   CrewSession,
 } from '../sim/session.ts';
@@ -68,14 +74,14 @@ const cells = 12;
         class="machine"
       >
         <img
-          :src="furnaceSprite"
+          :src="compact ? starterFurnaceSprite : furnaceSprite"
           alt=""
         >
         <img
           v-if="hot"
           class="emission"
           :class="{ animated: !reducedEffects }"
-          :src="furnaceEmission"
+          :src="compact ? starterFurnaceEmission : furnaceEmission"
           alt=""
         >
       </div>
