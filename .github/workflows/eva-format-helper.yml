@@ -1,0 +1,22 @@
+name: EVA branch formatter diagnostics
+on:
+  push:
+    branches: [qa/24-eva-format]
+permissions:
+  contents: read
+jobs:
+  format:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm run format
+      - name: Exact project-formatted EVA sources
+        run: git diff --no-ext-diff -- src/sim/evaRoute.ts src/sim/evaAirlock.ts src/sim/evaExcursion.ts src/sim/evaAirlockGeometry.ts tests/eva.test.ts
+      - run: npx vitest run tests/eva.test.ts
+      - run: npm run typecheck
