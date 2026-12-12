@@ -596,6 +596,9 @@ export function useDeckView(sprites: SpriteSet) {
       ellieFeet: ellieFeet.value,
       ellieSleeping: director.childSleeping,
       ellieDirection: ellie.travel.direction,
+      get elliePlay() {
+        return ellie.play;
+      },
       pcLevel: pcLevel.value,
       plantsReady: director.plantsReady,
       greenhouseLevel: session.foodReadout.level,
