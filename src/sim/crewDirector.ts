@@ -208,8 +208,7 @@ export class CrewDirector {
       saved.activeJob && roomFixtureAvailable(saved.activeJob.order) ? saved.activeJob : null;
     const orders = saved.orders.filter(roomFixtureAvailable);
     const pausedBackground = saved.pausedBackground.filter(([, job]) =>
-      roomFixtureAvailable(job.order),
-    );
+      roomFixtureAvailable(job.order));
     const jobs = [
       ...orders,
       ...(activeJob ? [activeJob.order] : []),

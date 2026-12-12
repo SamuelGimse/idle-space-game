@@ -221,7 +221,8 @@ export type SceneOptions = {
 function paintDeck(c: Surface, world: GameState, art: SpriteSet, evaMode: boolean) {
   for (const room of world.rooms) {
     paintAt(c, room, () => {
-      if (evaMode && !world.starterDeck && room.id === 'airlock') paintEvaFloor(c, room, art.equipment);
+      if (evaMode && !world.starterDeck && room.id === 'airlock')
+        paintEvaFloor(c, room, art.equipment);
       else paintFloor(c, room, art.equipment);
       if (world.starterDeck) paintStarterFloor(c, room);
       if (room.id === 'smelter' || room.id === 'engine') {
