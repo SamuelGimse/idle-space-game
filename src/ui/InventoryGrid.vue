@@ -163,13 +163,14 @@ function changePage(displacement: number): void {
 .ironOre {
   background-image: url('../assets/items/stockIronOre.png');
 }
-.ironBar,
-.metalPlate,
-.mechanicalPart {
+.ironBar {
   background-image: url('../assets/items/stockIronIngot.png');
 }
+.metalPlate {
+  background-image: url('../assets/items/stockMetalPlate.png');
+}
 .mechanicalPart {
-  filter: sepia(0.6);
+  background-image: url('../assets/items/stockMechanicalPart.png');
 }
 .quantity,
 .reservation {

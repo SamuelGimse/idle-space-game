@@ -622,6 +622,16 @@
       "size": [16, 16]
     },
     {
+      "id": "stockMetalPlate",
+      "file": "items/stockMetalPlate.png",
+      "size": [16, 16]
+    },
+    {
+      "id": "stockMechanicalPart",
+      "file": "items/stockMechanicalPart.png",
+      "size": [16, 16]
+    },
+    {
       "id": "televisionL1",
       "file": "domestic/televisionL1.png",
       "size": [32, 20]

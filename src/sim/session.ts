@@ -61,6 +61,7 @@ import {
   migrateHomeJourneys,
 } from './homeMigration.ts';
 import {
+  type ComponentId,
   Inventory,
 } from './inventory.ts';
 import {
@@ -104,6 +105,14 @@ import {
 } from './workCapabilities.ts';
 
 type Home = ReturnType<typeof createHome>;
+
+export type UpgradeKind = 'computer' | 'radar' | 'collector' | 'cannon';
+type UpgradeOption = {
+  readonly id: UpgradeKind;
+  readonly label: string;
+  readonly detail: string;
+  readonly canOrder: boolean;
+};
 
 export type QueueRow = {
   id: number;
@@ -216,12 +225,13 @@ export class CrewSession {
         this.systems.furnaceDamaged ||
         this.restoration.active ||
         !!this.mining?.callumCargo ||
-        !!this.production.craftingOrder ||
+        (!!this.production.craftingOrder && this.craftPowered) ||
         this.food.carryingHarvest,
       () => this.food.canHarvest && (!this.food.active || !this.callumCargo),
       () => this.food.harvest(),
       this.food.meals,
       () => !this.callumCargo && !this.food.carryingHarvest && !this.systems.manualRequested,
+      () => this.payUpgradeComponent('mechanicalPart'),
     );
     this.actors.add(travel, () =>
       this.callumCargo || this.food.carryingHarvest ? 3 : this.director.transport ? 2 : 1);
@@ -461,7 +471,8 @@ export class CrewSession {
     if (!mining) return null;
     const readout = mining.readout;
     const ready = this.collectorAvailable && this.cargoRestored;
-    const canUpgrade = this.canOrder && ready && this.storageReady && !mining.pendingCount;
+    const canUpgrade =
+      this.constructionAvailable && this.canOrder && ready && this.storageReady && !mining.pendingCount;
     const position = this.systems.position;
     const sites = mining.debrisSites.map((site) => ({
       ...site,
@@ -490,7 +501,7 @@ export class CrewSession {
 
   requestCannonUpgrade(): boolean {
     return !!this.mining?.requestCannon(
-      this.canOrder && this.collectorAvailable && this.storageReady,
+      this.constructionAvailable && this.canOrder && this.collectorAvailable && this.storageReady,
     );
   }
 
@@ -548,12 +559,35 @@ export class CrewSession {
     }));
   }
 
+  get craftPowerDemand(): number {
+    const order = this.production.craftingOrder;
+    return order ? recipeFor(order.recipeId).powerWatts : 0;
+  }
+
+  get craftPowered(): boolean {
+    const demand = this.craftPowerDemand;
+    const otherDemand = (this.production.furnaceWorking ? 60 : 0) + (this.exploration.mining ? 40 : 0);
+    return demand === 0 || this.systems.generation - otherDemand >= demand;
+  }
+
+  get craftPowerSupplied(): number {
+    return this.craftPowered ? this.craftPowerDemand : 0;
+  }
+
+  get craftPowerSummary(): string {
+    return `Workshop power: ${this.craftPowerSupplied}/${this.craftPowerDemand} W`;
+  }
+
   get foodPowered(): boolean {
     const industrial =
       (this.production.furnaceWorking ? 60 : 0) + (this.exploration.mining ? 40 : 0);
     const mining = this.mining?.powerAllocation;
     return (
-      this.systems.generation - industrial - (mining?.cannon ?? 0) - (mining?.collector ?? 0) >=
+      this.systems.generation -
+        industrial -
+        this.craftPowerSupplied -
+        (mining?.cannon ?? 0) -
+        (mining?.collector ?? 0) >=
       cultureWatts
     );
   }
@@ -573,7 +607,7 @@ export class CrewSession {
       : this.exploration.mining
         ? '40 W demand'
         : 'idle';
-    return `Solar: ${this.systems.generation} W · Furnace: ${this.systems.furnaceDamaged ? `Damaged · repair ${Math.floor(this.systems.repairProgress * 100)}%` : this.production.furnaceWorking ? '60 W demand' : 'idle'} · Mining: ${mining}`;
+    return `Solar: ${this.systems.generation} W · Furnace: ${this.systems.furnaceDamaged ? `Damaged · repair ${Math.floor(this.systems.repairProgress * 100)}%` : this.production.furnaceWorking ? '60 W demand' : 'idle'} · Mining: ${mining} · ${this.craftPowerSummary}`;
   }
 
   get flightReadout() {
@@ -644,7 +678,10 @@ export class CrewSession {
 
   get solarReadout() {
     const demand =
-      this.furnaceReadout.demand + (this.exploration.mining ? 40 : 0) + this.foodReadout.demand;
+      this.furnaceReadout.demand +
+      (this.exploration.mining ? 40 : 0) +
+      this.craftPowerDemand +
+      this.foodReadout.demand;
     const mining = this.mining?.powerAllocation;
     return {
       generation: this.systems.generation,
@@ -815,15 +852,107 @@ export class CrewSession {
     return `Sector ${Math.floor(position.x / 4096)}:${Math.floor(position.y / 4096)} · Radar L${universe.radarLevel} / ${universe.radarRange} px · Collector L${this.mining?.collector.level ?? universe.collectorLevel} · ${universe.knownIds.length} discoveries`;
   }
 
-  upgradeRadar(): boolean {
-    return this.systems.universe.upgradeRadar(this.systems.position);
+  private canPayUpgradeComponent(material: ComponentId): boolean {
+    return (
+      this.constructionAvailable &&
+      (this.layoutId !== 'home-v4' || this.inventory.view(material).available >= 1)
+    );
   }
+
+  private payUpgradeComponent(material: ComponentId): boolean {
+    if (!this.canPayUpgradeComponent(material)) return false;
+    if (this.layoutId !== 'home-v4') return true;
+    const reservation = 'upgrade:' + material;
+    return (
+      this.inventory.reserve(reservation, material, 1) &&
+      this.inventory.withdraw(reservation, material, 1)
+    );
+  }
+
+  upgradeRadar(): boolean {
+    return (
+      this.systems.universe.radarLevel < 3 &&
+      this.payUpgradeComponent('metalPlate') &&
+      this.systems.universe.upgradeRadar(this.systems.position)
+    );
+  }
+
   upgradeCollector(): boolean {
+    if (!this.constructionAvailable) return false;
     if (this.mining)
       return this.mining.requestCollector(
         this.canOrder && this.collectorAvailable && this.storageReady,
       );
-    return this.collectorAvailable && this.systems.universe.upgradeCollector();
+    return (
+      this.collectorAvailable &&
+      this.systems.universe.collectorLevel < 3 &&
+      this.payUpgradeComponent('metalPlate') &&
+      this.systems.universe.upgradeCollector()
+    );
+  }
+
+  get upgradeOptions(): readonly UpgradeOption[] {
+    const universe = this.systems.universe;
+    const mining = this.miningReadout;
+    const options: UpgradeOption[] = [
+      {
+        id: 'computer',
+        label: 'Upgrade Work PC',
+        detail: `Level ${this.director.level}/5 · 1 Mechanical part · +2 queue slots`,
+        canOrder: this.canUpgrade,
+      },
+      {
+        id: 'radar',
+        label: 'Upgrade radar',
+        detail: `Level ${universe.radarLevel}/3 · 1 Metal plate`,
+        canOrder: universe.radarLevel < 3 && this.canPayUpgradeComponent('metalPlate'),
+      },
+    ];
+    if (mining) {
+      if (mining.next)
+        options.push({
+          id: 'cannon',
+          label: 'Upgrade cannon',
+          detail: `${mining.next.upgradeBars} Iron bars · ${mining.next.upgradeSeconds} s active work`,
+          canOrder: mining.canUpgradeCannon,
+        });
+      if (mining.collectorNext)
+        options.push({
+          id: 'collector',
+          label: 'Upgrade collector',
+          detail: `${mining.collectorNext.bars} Iron bars · ${mining.collectorNext.seconds} s active work`,
+          canOrder: mining.canUpgradeCollector,
+        });
+    } else {
+      options.push({
+        id: 'collector',
+        label: 'Upgrade collector',
+        detail: `Level ${universe.collectorLevel}/3 · 1 Metal plate`,
+        canOrder:
+          this.collectorAvailable &&
+          universe.collectorLevel < 3 &&
+          this.canPayUpgradeComponent('metalPlate'),
+      });
+    }
+    return options;
+  }
+
+  requestUpgrade(id: UpgradeKind): boolean {
+    if (!this.constructionAvailable) return false;
+    switch (id) {
+      case 'computer': {
+        if (!this.canUpgrade) return false;
+        const previous = this.director.level;
+        this.director.upgradeComputer();
+        return this.director.level > previous;
+      }
+      case 'radar':
+        return this.upgradeRadar();
+      case 'collector':
+        return this.upgradeCollector();
+      case 'cannon':
+        return this.requestCannonUpgrade();
+    }
   }
 
   salvageTarget(id: SpaceTargetId): 'coffin' | 'ore' | null {
@@ -1039,7 +1168,7 @@ export class CrewSession {
       if (seat && this.travel.canReach(seat)) return { ...seat, id: 'manual-flight' };
     }
     const craft = this.production.craftingOrder;
-    if (craft && !this.construction.carried && this.workshopRestored) {
+    if (craft && this.craftPowered && !this.construction.carried && this.workshopRestored) {
       const station = stationFor(craft.stationId, this.world);
       if (station && this.travel.canReach(station)) return { ...station, id: 'craft:' + craft.id };
     }
@@ -1067,7 +1196,7 @@ export class CrewSession {
         stationFor(craft.stationId, this.world)?.tiles.some(
           (point) => point.x === this.travel.position.x && point.y === this.travel.position.y,
         ) &&
-        this.production.workCraft(craft.id, dt)
+        this.production.workCraft(craft.id, dt, this.craftPowered)
       )
         this.travel.cancel();
       return;
@@ -1185,7 +1314,8 @@ export class CrewSession {
         : this.systems.furnaceDamaged
           ? 'Furnace paused · waiting for repair'
           : 'Furnace paused · waiting for solar power';
-    if (this.production.craftingOrder) return 'Callum · Workshop crafting';
+    if (this.production.craftingOrder)
+      return this.craftPowered ? 'Callum · Workshop crafting' : 'Workshop · waiting for solar power';
     const waiting = this.production.pending[0];
     if (waiting) return productionStatusLabel(waiting);
     return this.botAvailable
@@ -1340,7 +1470,11 @@ export class CrewSession {
   }
 
   get canUpgrade(): boolean {
-    return this.workPcAvailable && this.director.level < computer.maxLevel;
+    return (
+      this.workPcAvailable &&
+      this.director.level < computer.maxLevel &&
+      this.canPayUpgradeComponent('mechanicalPart')
+    );
   }
 
   get upgradeLabel(): string {
@@ -1396,7 +1530,7 @@ export class CrewSession {
     return craftRecipes.map((recipe) => ({
       id: recipe.id,
       label: recipe.label,
-      detail: `${recipe.stationId === 'craftBench' ? 'Workbench' : 'Fabricator'} · ${recipe.input.quantity} ${materialNames[recipe.input.material]} · ${recipe.durationSeconds} s active work`,
+      detail: `${recipe.stationId === 'craftBench' ? 'Workbench' : 'Fabricator'} · ${recipe.input.quantity} ${materialNames[recipe.input.material]} · ${recipe.durationSeconds} s active work · ${recipe.powerWatts} W`,
       canOrder:
         this.workshopRestored &&
         this.storageReady &&
@@ -1438,10 +1572,14 @@ export class CrewSession {
       const recipe = recipeFor(order.recipeId);
       const crafting = order.stationId !== 'furnace';
       const state =
-        !order.paused && !crafting && order.status === 'smelting' && !this.systems.furnacePowered
-          ? this.systems.furnaceDamaged
-            ? 'Waiting for repair'
-            : 'Waiting for solar power'
+        !order.paused && order.status === 'smelting'
+          ? crafting && !this.craftPowered
+            ? 'Waiting for solar power'
+            : !crafting && !this.systems.furnacePowered
+              ? this.systems.furnaceDamaged
+                ? 'Waiting for repair'
+                : 'Waiting for solar power'
+              : productionStatusLabel(order)
           : productionStatusLabel(order);
       return {
         id: order.id,
@@ -1517,6 +1655,8 @@ export class CrewSession {
       [...(this.world.lockedRooms ?? [])],
       this.restoration.rows.map((row) => ({ ...row, progress: Math.floor(row.progress * 100) })),
       this.scrap,
+      this.components,
+      this.craftPowerSummary,
       this.botAvailable,
       food.tomatoes,
       food.cultured,
@@ -1599,6 +1739,7 @@ export class CrewSession {
         this.systems.generation -
         (this.production.furnaceWorking ? 60 : 0) -
         (this.exploration.mining ? 40 : 0) -
+        this.craftPowerSupplied -
         cultureWatts;
       let remaining = dt;
       while (remaining > 1e-9) {

@@ -72,6 +72,7 @@ import {
   CrewSession,
   doorNames,
   stationPanelFor,
+  type UpgradeKind,
 } from '../sim/session.ts';
 import {
   contains,
@@ -194,6 +195,15 @@ export function useDeckView(sprites: SpriteSet) {
   const components = computed(() => {
     void queueRevision.value;
     return session.components;
+  });
+  const legacyLayout = session.layoutId !== 'home-v4';
+  const upgradeOptions = computed(() => {
+    void queueRevision.value;
+    return session.upgradeOptions;
+  });
+  const craftPowerSummary = computed(() => {
+    void queueRevision.value;
+    return session.craftPowerSummary;
   });
   const craftingRecipes = computed(() => {
     void queueRevision.value;
@@ -841,7 +851,7 @@ export function useDeckView(sprites: SpriteSet) {
   }
   function upgradePc() {
     if (!session.canUpgrade) return;
-    director.upgradeComputer();
+    session.requestUpgrade('computer');
     queueRevision.value++;
     inform('Prototype PC upgrade applied');
   }
@@ -1085,6 +1095,13 @@ export function useDeckView(sprites: SpriteSet) {
     scrap,
     components,
     craftingRecipes,
+    legacyLayout,
+    upgradeOptions,
+    craftPowerSummary,
+    requestUpgrade: (id: UpgradeKind) => {
+      if (!session.requestUpgrade(id)) inform('Upgrade unavailable or insufficient materials');
+      queueRevision.value++;
+    },
     requestCraft: (id: CraftRecipeId) => {
       if (!session.requestCraft(id)) inform('Missing materials, prerequisites or queue full');
       queueRevision.value++;
