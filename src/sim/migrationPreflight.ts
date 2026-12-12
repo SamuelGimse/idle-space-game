@@ -8,6 +8,7 @@ import {
 } from '../content/restorationCatalog.ts';
 import {
   buildMaterial,
+  buildQuantity,
 } from './buildQueue.ts';
 import {
   planConstruction,
@@ -191,7 +192,7 @@ function readLedger(session: CrewSession, saved: Snapshot): MigrationLedger {
       entries.push({
         owner: 'construction:' + order.id,
         material: buildMaterial(order.kind),
-        quantity: 1,
+        quantity: buildQuantity(order.kind),
         state: reserved ? 'reserved' : order.stage === 'carrying' ? 'carried' : 'paid',
         holder: reserved ? 'inventory' : order.stage === 'carrying' ? 'Callum' : 'site',
       });
@@ -201,7 +202,7 @@ function readLedger(session: CrewSession, saved: Snapshot): MigrationLedger {
     entries.push({
       owner: 'construction:' + module.id,
       material: buildMaterial(module.kind),
-      quantity: 1,
+      quantity: buildQuantity(module.kind),
       state: 'paid',
       holder: 'module-' + module.id,
     });

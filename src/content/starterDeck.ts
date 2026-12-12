@@ -15,7 +15,7 @@ export const starterBulkheads = [
   { id: 'port-cross-s1', roomId: 'smelter', column: 4, facing: 'south' },
   { id: 'port-cross-s2', roomId: 'makerLab', column: 3, facing: 'south' },
 ] as const;
-const northRow = 7;
+const northRow = 11;
 const southRow = northRow + 9;
 export const starterDeckRooms = [
   { id: 'engine', x: 0, y: northRow, width: 5, height: 14 },

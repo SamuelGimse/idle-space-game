@@ -473,7 +473,7 @@ function paintEngineConnections(c: Surface): void {
   block(c, 58, 101, 22, 6, '#292731');
   for (const [index, color] of ['#b58065', '#768fa0', '#c1a570'].entries()) {
     block(c, 46, 35 + index * 2, 13 + index, 1, color);
-    block(c, 58 + index * 2, 35 + index * 2, 1, 68 + index);
+    block(c, 58 + index * 2, 35 + index * 2, 1, 68 + index, color);
     block(c, 58 + index * 2, 102 + index, 22 - index * 2, 1, color);
   }
   for (const y of [52, 84]) block(c, 56, y, 8, 3, '#756f6c');
@@ -562,7 +562,8 @@ export function paintStarterRoomLights(
   }
   if (ceiling && room.id === 'engine') {
     const cycle = time % 180;
-    const fade = reducedEffects || cycle > 2 || time < 180 ? 1 : 0.55 + 0.45 * Math.abs(cycle - 1);
+    const fade = reducedEffects || cycle > 2 || time < 180
+      ? 1 : 0.55 + 0.45 * Math.abs(cycle - 1);
     for (const y of [52, 84, 154]) {
       block(c, 64, y - 2, 6, 5, '#252731');
       c.save();
@@ -627,11 +628,9 @@ export function paintStarterFixtureLights(
   if (fixture.id !== 'console' || !power.bridge) return;
   const phase = reducedEffects ? 0 : Math.floor(time * 3);
   for (let y = 2, screen = 0; y + 14 < height; y += 18, screen++) {
-    const accent = screen === 1 ? '#e0b17d' : screen === 4 ? '#c3a3dd' : '#82e4d2';
-    const display = screen === 1 ? '#5a493e' : screen === 4 ? '#4c4061' : '#2c5961';
-    block(c, 2, y + 3, 12, 9, display);
+    block(c, 2, y + 3, 12, 9, screen % 2 === 0 ? '#306361' : '#2c535f');
     for (let i = 0; i < 10; i++) {
-      block(c, 3 + i, y + 8 - ((i * 2 + phase + screen) % 4), 1, 1, accent);
+      block(c, 3 + i, y + 8 - ((i * 2 + phase + screen) % 4), 1, 1, mint);
     }
     block(c, 3, y + 10, 3, 1, '#6aa9a0');
     block(c, 4, y + 12, 2, 1, (screen + phase) % 3 === 0 ? red : brass);

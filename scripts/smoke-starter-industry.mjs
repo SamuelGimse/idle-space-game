@@ -17,8 +17,12 @@ import {
 import {
   buildDuration,
   buildMaterial,
+  buildSeconds,
   BuildQueue,
 } from '../src/sim/buildQueue.ts';
+import {
+  ShipSystems,
+} from '../src/sim/flight.ts';
 import {
   Inventory,
 } from '../src/sim/inventory.ts';
@@ -88,7 +92,8 @@ test('three compact expansions consume their own materials and replay single-hat
   ];
   for (const [index, [kind, stationId]] of stations.entries()) {
     const corridorId = 'build-' + (index * 2 + 1);
-    if (index === 0) assert.ok(expansionPorts(world).every((port) => port.undeveloped));
+    if (index === 0)
+      assert.ok(expansionPorts(world).every((port) => port.undeveloped));
     queue.add('corridor-straight');
     const corridor = queue.suggested(corridorId);
     assert.ok(corridor && queue.place(corridorId, corridor));
@@ -110,7 +115,7 @@ test('three compact expansions consume their own materials and replay single-hat
       travel.go(goal);
       travel.tick(1000);
       assert.equal(travel.state, 'arrived');
-      queue.work(travel, buildDuration);
+      queue.work(travel, buildSeconds(kind, true));
       if (!stage) assert.equal(queue.carriedMaterial, material);
     }
     const station = stationFor(stationId, world);
@@ -224,4 +229,80 @@ test('manual flight wakes Callum at night and he returns to bed after leaving th
   session.toggleManualFlight();
   until(() => session.travel.active?.id === 'bed' && session.travel.state === 'arrived');
   assert.equal(session.director.phase, 'sleep');
+});
+
+test('heading cruise reaches its selected speed, detours, and brakes for obstacles', () => {
+  function setup() {
+    const systems = new ShipSystems(createStarterHome(false));
+    systems.restore({ ...systems.snapshot(), position: { x: 900, y: 700 } });
+    return systems;
+  }
+  const avoid = setup();
+  assert.ok(avoid.setCruise({ heading: 90, speed: 60, obstacles: 'avoid' }));
+  let topSpeed = 0;
+  for (let step = 0; step < 1500; step++) {
+    avoid.tick(1 / 30, false);
+    topSpeed = Math.max(topSpeed, avoid.speed);
+  }
+  assert.ok(avoid.position.x > 2200, JSON.stringify(avoid.position));
+  assert.equal(avoid.collisions, 0);
+  assert.ok(Math.abs(topSpeed - 60) < 0.001);
+  assert.equal(avoid.cruiseCourse?.heading, 90);
+
+  const stop = setup();
+  assert.ok(stop.setCruise({ heading: 90, speed: 60, obstacles: 'stop' }));
+  stop.tick(5, false);
+  const saved = stop.snapshot();
+  const resumed = setup();
+  resumed.restore(saved);
+  assert.deepEqual(resumed.cruiseCourse, stop.cruiseCourse);
+  resumed.tick(30, false);
+  assert.equal(resumed.cruiseCourse, null);
+  assert.ok(resumed.stopped);
+  assert.equal(resumed.collisions, 0);
+  assert.ok(resumed.gapTo('asteroid') >= 27 && resumed.gapTo('asteroid') <= 29);
+});
+
+test('a welded corridor is walkable while the connected room remains an open frame', () => {
+  const setup = () => new CrewSession(createStarterHome(false), undefined, 0);
+  let session = setup();
+  const seed = session.snapshot();
+  seed.production.stock.ironBar = 1;
+  seed.production.stock.metalPlate = 3;
+  session.restore(seed);
+  session.director.setClock(420);
+  const until = (ready) => {
+    for (let step = 0; step < 13500 && !ready(); step++) session.tick(1 / 30);
+    assert.ok(ready(), session.status);
+  };
+  function place(kind) {
+    assert.ok(session.requestBuild(kind));
+    const row = session.buildRows[0];
+    assert.ok(row);
+    const placement = session.suggestBlueprint(row.id);
+    assert.ok(placement && session.placeBlueprint(row.id, placement));
+    return row.id;
+  }
+
+  assert.equal(session.roomExpansion.rooms, 6);
+  assert.equal(session.roomExpansion.canAdd, false);
+  const corridor = place('corridor-straight');
+  until(() => !session.buildRows.length);
+  const path = session.travel.ship.rooms.find((room) => room.id === 'module-' + corridor);
+  assert.ok(path?.corridor?.floor.some((point) => session.travel.canReach({
+    id: 'walk-corridor',
+    tiles: [point],
+    facing: 'north',
+  })));
+  const room = place('hullRoom');
+  until(() => (session.blueprints[0]?.framing ?? 0) > 0.1);
+  assert.equal(session.travel.ship.rooms.some((entry) => entry.id === 'module-' + room), false);
+  assert.equal(session.components.metalPlate.total, 0);
+  const saved = session.snapshot();
+  session = setup();
+  session.restore(saved);
+  assert.ok(session.blueprints[0]?.framing > 0.1);
+  until(() => session.roomExpansion.rooms === 7);
+  assert.equal(session.roomExpansion.limit, 12);
+  assert.ok(session.travel.ship.rooms.some((entry) => entry.id === 'module-' + room));
 });

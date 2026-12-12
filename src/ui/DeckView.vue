@@ -28,6 +28,9 @@ import {
   default as BuildQueuePanel,
 } from './BuildQueuePanel.vue';
 import {
+  default as CruiseControl,
+} from './CruiseControl.vue';
+import {
   default as EquipmentProgress,
 } from './EquipmentProgress.vue';
 import {
@@ -67,12 +70,14 @@ const {
   metals,
   smelterUpgrade,
   selectedEquipment,
+  roomExpansion,
   roomRecipes,
   starterDeck,
   legacyLayout,
   upgradeOptions,
   craftPowerSummary,
   requestUpgrade,
+  setCruise,
   requestCraft,
   restorationRows,
   food,
@@ -790,6 +795,7 @@ function changeTransportPolicy(event: Event): void {
               :placement-corridor="placementCorridor"
               :corridors-available="!legacyLayout"
               :advanced-modules-available="starterDeck"
+              :room-expansion="roomExpansion"
               :placement-description="placementDescription"
               :placement-valid="placementValid"
               @add="addBuild"
@@ -967,6 +973,13 @@ function changeTransportPolicy(event: Event): void {
                 Open radar
               </button>
             </div>
+            <CruiseControl
+              v-if="starterDeck"
+              :course="flight.course"
+              :maximum-speed="flight.maxSpeed"
+              :disabled="!!evaReadout?.active || !!probeReadout?.active"
+              @engage="setCruise"
+            />
             <small>WASD thrust · Release to coast · Space brakes · Escape releases control.</small>
           </template>
           <template
@@ -1345,8 +1358,7 @@ function changeTransportPolicy(event: Event): void {
             <template
               v-if="miningReadout.next"
             >
-              <small>Next level: {{ miningReadout.next.upgradeBars }} ×
-                {{ materialNames[miningReadout.next.upgradeMaterial] }} ·
+              <small>Next level: {{ miningReadout.next.upgradeBars }} × {{ materialNames[miningReadout.next.upgradeMaterial] }} ·
                 {{ miningReadout.next.upgradeSeconds }} s active work</small>
               <button
                 type="button"
@@ -1416,8 +1428,7 @@ function changeTransportPolicy(event: Event): void {
             <template
               v-if="miningReadout.collectorNext"
             >
-              <small>Next level: {{ miningReadout.collectorNext.bars }} ×
-                {{ materialNames[miningReadout.collectorNext.material] }} ·
+              <small>Next level: {{ miningReadout.collectorNext.bars }} × {{ materialNames[miningReadout.collectorNext.material] }} ·
                 {{ miningReadout.collectorNext.seconds }} s active work</small>
               <button
                 type="button"
@@ -1441,8 +1452,8 @@ function changeTransportPolicy(event: Event): void {
             </template>
             <small
               v-if="miningReadout.bowCannons.length"
-            >Callum or Pip unloads up to {{ miningReadout.collector.unloadBatch }} ore every 2
-              seconds. Fly to a debris site to bring fragments into range.</small>
+            >An enabled magnet starts pulling fragments as soon as they enter range.
+              Callum or Pip unloads up to {{ miningReadout.collector.unloadBatch }} ore every 2 seconds.</small>
             <small
               v-else
             >Callum or commissioned Pip delivers captured ore. Full buffer or storage stops new

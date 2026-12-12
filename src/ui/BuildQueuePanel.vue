@@ -12,6 +12,7 @@ import type {
 } from '../sim/buildQueue.ts';
 import type {
   BuildRow,
+  CrewSession,
 } from '../sim/session.ts';
 import {
   capabilityReason,
@@ -30,6 +31,7 @@ const props = defineProps<{
   advancedModulesAvailable?: boolean;
   corridorsAvailable?: boolean;
   placementCorridor?: boolean;
+  roomExpansion?: CrewSession['roomExpansion'];
 }>();
 
 const emit = defineEmits<{
@@ -48,7 +50,7 @@ const emit = defineEmits<{
 const dragging = ref<string | null>(null);
 const orderHelp = computed(() =>
   props.advancedModulesAvailable
-    ? 'Build a corridor before placing a room. Robot Bay and Probe Bay cost 1 metal rod each. Other modules cost 1 iron bar.'
+    ? 'Corridors open after material delivery. Rooms take 180 seconds of active work to seal.'
     : '1 Iron bar per prototype module · place an outline before construction.');
 const expansionKinds = ['advancedWorkshop', 'robotBay', 'probeBay'] as const;
 const corridors = [
@@ -79,6 +81,19 @@ function drop(index: number): void {
       v-if="!manageOnly"
     >{{ orderHelp }}</small>
     <div
+      v-if="roomExpansion && !manageOnly"
+      class="build-actions"
+    >
+      <small>Rooms {{ roomExpansion.rooms }}/{{ roomExpansion.limit }} · 3 metal plates</small>
+      <button
+        type="button"
+        :disabled="!canOrder || !roomExpansion.canAdd"
+        @click="emit('add', 'hullRoom')"
+      >
+        Build hull room
+      </button>
+    </div>
+    <div
       v-if="placementActive && !manageOnly"
       class="placement"
     >
@@ -86,8 +101,7 @@ function drop(index: number): void {
       <small>{{ placementDescription }}</small>
       <small
         v-if="placementCorridor"
-      >Pick a hull connection or cycle through the positions with the arrows. Gold marks the
-        entrance.</small>
+      >Pick a hull connection or cycle through the positions with the arrows. Gold marks the entrance.</small>
       <small
         v-else
       >Click a grid position or use the arrows. Gold marks the hatch.</small>

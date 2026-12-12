@@ -49,6 +49,9 @@ import type {
 import {
   type SpaceTargetId,
 } from '../sim/exploration.ts';
+import type {
+  CruiseCourse,
+} from '../sim/flight.ts';
 import {
   Journey,
 } from '../sim/journey.ts';
@@ -217,10 +220,7 @@ export function useDeckView(sprites: SpriteSet) {
     const fixture = selection.value?.id;
     const room = selectedRoomId.value;
     const id =
-      fixture === 'garden' ||
-      fixture === 'foodCultivator' ||
-      room === 'kitchen' ||
-      room === 'greenhouse'
+      fixture === 'garden' || fixture === 'foodCultivator' || room === 'kitchen' || room === 'greenhouse'
         ? 'greenhouse'
         : fixture === 'probeCradle' || room === 'probeBay'
           ? 'probe'
@@ -228,6 +228,10 @@ export function useDeckView(sprites: SpriteSet) {
             ? 'workshop'
             : null;
     return equipmentOptions.value.find((option) => option.id === id);
+  });
+  const roomExpansion = computed(() => {
+    void queueRevision.value;
+    return session.roomExpansion;
   });
   const legacyLayout = session.layoutId !== 'home-v4';
   const upgradeOptions = computed(() => {
@@ -555,7 +559,7 @@ export function useDeckView(sprites: SpriteSet) {
       pcLevel: pcLevel.value,
       plantsReady: director.plantsReady,
       greenhouseLevel: session.foodReadout.level,
-      ...(panel.value === 'cannon' || panel.value === 'collector'
+      ...((panel.value === 'cannon' || panel.value === 'collector')
         ? { miningRange: panel.value, selectedBow: selectedBow.value }
         : {}),
       carriedMaterial: session.callumCargo,
@@ -1227,6 +1231,7 @@ export function useDeckView(sprites: SpriteSet) {
     metals,
     smelterUpgrade,
     selectedEquipment,
+    roomExpansion,
     craftingRecipes,
     roomRecipes,
     starterDeck: session.starterDeck,
@@ -1235,6 +1240,10 @@ export function useDeckView(sprites: SpriteSet) {
     craftPowerSummary,
     requestUpgrade: (id: UpgradeKind) => {
       if (!session.requestUpgrade(id)) inform('Upgrade unavailable or insufficient materials');
+      queueRevision.value++;
+    },
+    setCruise: (course: CruiseCourse) => {
+      if (!session.setCruise(course)) inform('Cruise unavailable');
       queueRevision.value++;
     },
     requestCraft: (id: CraftRecipeId) => {

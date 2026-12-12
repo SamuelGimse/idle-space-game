@@ -49,7 +49,15 @@ export const corridorKinds = {
 } as const satisfies Record<string, CorridorKind>;
 
 export type CorridorBuildKind = keyof typeof corridorKinds;
-export type ConstructionKind = 'workshop' | 'storage' | CorridorBuildKind | ExpansionRoomKind;
+export type ConstructionKind = 'workshop' | 'storage' | 'hullRoom' | CorridorBuildKind | ExpansionRoomKind;
+
+export const compactRoomLimit = 12;
+
+export function compactRoomCount(ship: Ship): number {
+  return ship.rooms.filter((room) =>
+    room.id !== 'main-corridor' && room.id !== 'engine' && room.id !== 'cockpit' && !room.corridor,
+  ).length;
+}
 
 export function isCorridorKind(kind: ConstructionKind): kind is CorridorBuildKind {
   return Object.hasOwn(corridorKinds, kind);
@@ -73,7 +81,7 @@ export function blueprintRoom(blueprint: PlacedBlueprint): Room {
   const sideways = blueprint.rotation === 90 || blueprint.rotation === 270;
   const width = blueprint.kind === 'workshop' ? 4 : 5;
   const moduleKind = isExpansionRoomKind(blueprint.kind) ? blueprint.kind : null;
-  const height = moduleKind ? 5 : 3;
+  const height = moduleKind || blueprint.kind === 'hullRoom' ? 5 : 3;
   return {
     id: 'module-' + blueprint.id,
     x: blueprint.x,
@@ -163,35 +171,27 @@ function corridorPlan(
     .flatMap((connector) => connector.tiles);
   const capKeys = new Set(caps.map(tileKey));
   const exits = world.starterDeck
-    ? module.connectors
-      .filter((connector) => connector.sealed)
-      .flatMap((connector) => {
-        const facing = connector.side;
-        const delta = hatchDirections[facing];
-        return connector.tiles.map((approach) => ({
-          facing,
-          approach,
-          tile: { x: approach.x + delta.x, y: approach.y + delta.y },
-        }));
-      })
+    ? module.connectors.filter((connector) => connector.sealed).flatMap((connector) => {
+      const facing = connector.side;
+      const delta = hatchDirections[facing];
+      return connector.tiles.map((approach) => ({
+        facing,
+        approach,
+        tile: { x: approach.x + delta.x, y: approach.y + delta.y },
+      }));
+    })
     : [];
-  if (
-    exits.some(
-      ({ tile }) =>
-        world.floorTiles.some((point) => tileKey(point) === tileKey(tile)) ||
-        world.doors.some((door) => door.tiles.some((point) => tileKey(point) === tileKey(tile))),
-    )
-  )
-    return null;
+  if (exits.some(({ tile }) =>
+      world.floorTiles.some((point) => tileKey(point) === tileKey(tile)) ||
+      world.doors.some((door) => door.tiles.some((point) => tileKey(point) === tileKey(tile))),
+  )) return null;
   const room: Room = {
     ...module.origin,
     id: 'module-' + blueprint.id,
     width: 6,
     height: 6,
     corridor: {
-      floor: world.starterDeck
-        ? module.floor
-        : module.floor.filter((point) => !capKeys.has(tileKey(point))),
+      floor: world.starterDeck ? module.floor : module.floor.filter((point) => !capKeys.has(tileKey(point))),
       walls: [...module.walls, ...(world.starterDeck ? exits.map((exit) => exit.tile) : caps)],
       attachment: module.door,
       ...(world.starterDeck ? { exits } : {}),
@@ -232,7 +232,7 @@ function isExpansionConnection(world: Ship, room: Room, door: Door): boolean {
 }
 
 function starterModulePlan(world: Ship, room: Room): ConstructionPlan | null {
-  if (!clearsExterior(world, room)) return null;
+  if (compactRoomCount(world) >= compactRoomLimit || !clearsExterior(world, room)) return null;
   const equipment = expansionEquipment(room);
   const fixtures = equipment ? [...world.fixtures, equipment.fixture] : world.fixtures;
   const existingDoors = new Set(world.doors.map((door) => door.id));
@@ -243,15 +243,12 @@ function starterModulePlan(world: Ship, room: Room): ConstructionPlan | null {
     const delta = hatchDirections[port.facing];
     const interior = { x: port.tile.x + delta.x, y: port.tile.y + delta.y };
     if (!contains(room, interior) || contains(room, port.tile)) continue;
-    const roomIds: Door['roomIds'] =
-      delta.x + delta.y < 0 ? [room.id, port.roomId] : [port.roomId, room.id];
+    const roomIds: Door['roomIds'] = delta.x + delta.y < 0
+      ? [room.id, port.roomId] : [port.roomId, room.id];
     const connection = { id: JSON.stringify(roomIds), roomIds, tiles: [port.tile], open: true };
     const layout = world.rooms.map((entry) =>
       entry.id === port.roomId
-        ? {
-          ...entry,
-          corridor: { ...corridor, connections: [...(corridor.connections ?? []), connection] },
-        }
+        ? { ...entry, corridor: { ...corridor, connections: [...(corridor.connections ?? []), connection] } }
         : entry);
     try {
       const geometry = buildShip([...layout, room], fixtures, 1, offsetsFor(world), existingDoors);
@@ -262,10 +259,7 @@ function starterModulePlan(world: Ship, room: Room): ConstructionPlan | null {
       };
       const door = ship.doors.find((entry) => entry.id === connection.id);
       if (!door || !shortestRoute(ship, port.approach, new Set([tileKey(interior)]))) continue;
-      if (
-        equipment &&
-        !shortestRoute(ship, interior, new Set(equipment.station.tiles.map(tileKey)))
-      )
+      if (equipment && !shortestRoute(ship, interior, new Set(equipment.station.tiles.map(tileKey))))
         continue;
       return { ship, room, door, approach: port.approach };
     } catch {
@@ -276,7 +270,8 @@ function starterModulePlan(world: Ship, room: Room): ConstructionPlan | null {
 }
 
 function computePlan(world: Ship, blueprint: PlacedBlueprint): ConstructionPlan | null {
-  if (!validPlacement(blueprint, world.starterDeck)) return null;
+  if (!validPlacement(blueprint, world.starterDeck) || (blueprint.kind === 'hullRoom' && !world.starterDeck))
+    return null;
   if (isCorridorKind(blueprint.kind)) return corridorPlan(world, blueprint, blueprint.kind);
   const room = blueprintRoom(blueprint);
   if (!clearsExterior(world, room)) return null;
@@ -460,15 +455,11 @@ export function suggestedPlacement(
         for (let offset = 0; offset < span; offset++) {
           const placement = {
             x: horizontal
-              ? port.facing === 'west'
-                ? port.tile.x - width
-                : port.tile.x + 1
+              ? port.facing === 'west' ? port.tile.x - width : port.tile.x + 1
               : port.tile.x - offset,
             y: horizontal
               ? port.tile.y - offset
-              : port.facing === 'north'
-                ? port.tile.y - height
-                : port.tile.y + 1,
+              : port.facing === 'north' ? port.tile.y - height : port.tile.y + 1,
             rotation,
             mirrored: false,
           };

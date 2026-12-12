@@ -12,9 +12,18 @@ import {
   type Surface,
 } from './pixels.ts';
 
-export type BlueprintVisual = { room: Room; door?: Door | undefined; valid: boolean };
+export type BlueprintVisual = {
+  room: Room;
+  door?: Door | undefined;
+  valid: boolean;
+  framing?: number;
+};
 
-export function expandedSceneSize(rooms: readonly Room[], blueprints: readonly BlueprintVisual[]) {
+export function expandedSceneSize(
+  rooms: readonly Room[],
+  blueprints: readonly BlueprintVisual[],
+  compact = false,
+) {
   let width: number = homeSceneSize.width;
   let height: number = homeSceneSize.height;
   const modular = rooms.some((room) => room.id === 'main-corridor');
@@ -26,11 +35,46 @@ export function expandedSceneSize(rooms: readonly Room[], blueprints: readonly B
     width = Math.max(width, end.x);
     height = Math.max(height, end.y);
   }
-  if (modular) height = Math.max(height, 480);
+  if (modular) height = Math.max(height, compact ? 544 : 480);
   return { width, height };
 }
 
+function paintRoomFrame(c: Surface, blueprint: BlueprintVisual, progress: number): void {
+  const { room, door } = blueprint;
+  const start = position(room);
+  const width = room.width * tile;
+  const height = room.height * tile;
+  c.save();
+  c.translate(start.x, start.y);
+  c.strokeStyle = '#715b55';
+  c.lineWidth = 3;
+  c.strokeRect(0, 0, width, height);
+  c.strokeStyle = '#af9d84';
+  c.lineWidth = 1;
+  c.strokeRect(1, 1, width - 2, height - 2);
+  for (let x = tile; x < width; x += tile) {
+    block(c, x - 1, 0, 2, height, '#79695b');
+    block(c, x, 2, 1, height - 4, '#ad957a');
+  }
+  for (let y = tile; y < height; y += tile) block(c, 1, y, width - 2, 1, '#655950');
+  for (const [index, y] of [0, height - 2].entries()) {
+    for (let x = 4; x < width - 3; x += 10) {
+      block(c, x, y, 3, 2, (x / width) <= progress ? '#92cbb1' : '#bd9365');
+      if (index === 0) block(c, x + 1, y + 1, 1, 1, '#e4bc83');
+    }
+  }
+  c.restore();
+  for (const point of door?.tiles ?? []) {
+    const at = position(point);
+    block(c, at.x + 4, at.y + 4, 8, 8, '#c99765');
+  }
+}
+
 export function paintBlueprint(c: Surface, blueprint: BlueprintVisual): void {
+  if (blueprint.framing !== undefined) {
+    paintRoomFrame(c, blueprint, blueprint.framing);
+    return;
+  }
   const { room, door, valid } = blueprint;
   const start = position(room);
   const color = valid ? '#65d6e6' : '#e16d65';
