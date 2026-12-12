@@ -66,7 +66,16 @@ const workSeconds = 8;
 const cycleSeconds = 3;
 const suitSeconds = 2;
 const surveyRadius = 2400;
-const phases = ['suit', 'chamber', 'cycle', 'outside', 'reentry', 'pressure', 'leave', 'unload'] as const;
+const phases = [
+  'suit',
+  'chamber',
+  'cycle',
+  'outside',
+  'reentry',
+  'pressure',
+  'leave',
+  'unload',
+] as const;
 type Phase = (typeof phases)[number];
 
 type Mission = {
@@ -202,24 +211,29 @@ export class EvaMission {
       !this.systems.stopped ||
       this.systems.manualRequested ||
       !this.available(work)
-    ) return false;
+    )
+      return false;
     const space = this.space();
     const hatch = evaAirlockCandidate(space, clearance);
     if (!hatch) return false;
     const exit = this.exitTile(hatch);
     const door = this.ship.doors.find((entry) => entry.id === hatch.innerDoorId);
-    if (!exit || !door?.open || !this.travel.canReach(destination('suit', hatch.locker))) return false;
-    const route = work.kind === 'salvage'
-      ? planWreckEvaRoute(space, hatch.guide, work.targetId, clearance)
-      : planEvaRoute(space, hatch.guide, this.repairPoint(), clearance);
+    if (!exit || !door?.open || !this.travel.canReach(destination('suit', hatch.locker)))
+      return false;
+    const route =
+      work.kind === 'salvage'
+        ? planWreckEvaRoute(space, hatch.guide, work.targetId, clearance)
+        : planEvaRoute(space, hatch.guide, this.repairPoint(), clearance);
     if (
       !route ||
-      route.some((point) =>
-        Math.abs(point.x - space.shipPosition.x) > surveyRadius - 350 ||
-        Math.abs(point.y - space.shipPosition.y) > surveyRadius - 350,
+      route.some(
+        (point) =>
+          Math.abs(point.x - space.shipPosition.x) > surveyRadius - 350 ||
+          Math.abs(point.y - space.shipPosition.y) > surveyRadius - 350,
       ) ||
       !this.systems.lockEva()
-    ) return false;
+    )
+      return false;
     prepare();
     this.mission = {
       phase: 'suit',
@@ -251,7 +265,8 @@ export class EvaMission {
       universe.target(targetId)?.kind !== 'wreck' ||
       !this.systems.withinRange(targetId) ||
       universe.remaining(targetId) <= 0
-    ) return false;
+    )
+      return false;
     const unitId = targetId + ':' + universe.remaining(targetId);
     return this.begin({ kind: 'salvage', targetId, unitId }, prepare);
   }
@@ -266,7 +281,10 @@ export class EvaMission {
   }
 
   requestRepair(prepare: () => void): boolean {
-    return this.begin({ kind: 'repair', targetId: 'solar', damageVersion: this.faultVersion }, prepare);
+    return this.begin(
+      { kind: 'repair', targetId: 'solar', damageVersion: this.faultVersion },
+      prepare,
+    );
   }
 
   recall(): void {
@@ -288,8 +306,9 @@ export class EvaMission {
 
   private chamberEmpty(): boolean {
     const room = this.ship.rooms.find((entry) => entry.id === 'airlock');
-    return !!room && this.otherActors.every(
-      (actor) => !actor.reservedTiles.some((point) => contains(room, point)),
+    return (
+      !!room &&
+      this.otherActors.every((actor) => !actor.reservedTiles.some((point) => contains(room, point)))
     );
   }
 
@@ -377,15 +396,20 @@ export class EvaMission {
           return;
         }
         mission.airlock = tickEvaAirlock(
-          mission.airlock, dt, cycleSeconds,
+          mission.airlock,
+          dt,
+          cycleSeconds,
           this.systems.generation > 0 || work.kind === 'repair',
-          false, this.crossingClear(mission),
+          false,
+          this.crossingClear(mission),
         );
         if (mission.airlock.phase !== 'exit-open') return;
         this.cross(mission, dt, true);
         if (mission.crossing !== 1) return;
         mission.excursion = startEvaExcursion(
-          mission.plan, this.environment(work), mission.hatch.guide,
+          mission.plan,
+          this.environment(work),
+          mission.hatch.guide,
         );
         if (!mission.excursion) {
           mission.recall = true;
@@ -451,7 +475,8 @@ export class EvaMission {
     return {
       active: !!mission,
       ready: this.ready,
-      phase: mission?.phase === 'outside' ? (excursion?.phase ?? 'outside') : (mission?.phase ?? 'idle'),
+      phase:
+        mission?.phase === 'outside' ? (excursion?.phase ?? 'outside') : (mission?.phase ?? 'idle'),
       targetId: mission?.plan.work.targetId ?? null,
       pressure: lock?.pressure ?? 1,
       innerOpen: lock?.innerOpen ?? true,
@@ -475,10 +500,20 @@ export class EvaMission {
       x: anchor.x,
       y: anchor.y + (mission.hatch.guide.y - anchor.y) * mission.crossing,
     };
-    const outside = mission.phase === 'outside' || mission.phase === 'reentry' || mission.crossing > 0;
+    const outside =
+      mission.phase === 'outside' || mission.phase === 'reentry' || mission.crossing > 0;
     return {
-      position: outside ? (mission.phase === 'outside' ? excursion?.position ?? crossing : crossing) : null,
-      tether: outside ? [anchor, ...(mission.phase === 'outside' ? excursion?.tether ?? [crossing] : [crossing])] : [],
+      position: outside
+        ? mission.phase === 'outside'
+          ? (excursion?.position ?? crossing)
+          : crossing
+        : null,
+      tether: outside
+        ? [
+          anchor,
+          ...(mission.phase === 'outside' ? (excursion?.tether ?? [crossing]) : [crossing]),
+        ]
+        : [],
       wall: mission.hatch.outerWall,
       outerOpen: lock.outerOpen,
       suited: lock.suited || mission.phase === 'chamber',
@@ -511,7 +546,8 @@ export class EvaMission {
       saved.completed >= saved.nextId ||
       typeof saved.solarDamaged !== 'boolean' ||
       (saved.solarDamaged && saved.faultVersion === 0)
-    ) throw new Error('Invalid EVA save');
+    )
+      throw new Error('Invalid EVA save');
     const mission = saved.mission;
     if (mission) {
       const { plan, hatch, phase, excursion, airlock } = mission;
@@ -520,30 +556,50 @@ export class EvaMission {
       const work = plan?.work;
       const expectedExit = canonical ? this.exitTile(canonical) : null;
       if (
-        !canonical || !expectedExit || !door ||
+        !canonical ||
+        !expectedExit ||
+        !door ||
         !phases.includes(phase) ||
         !validEvaRoute(plan?.route) ||
         plan.orderId !== 'eva:' + (saved.nextId - 1) ||
-        plan.clearance !== clearance || plan.speed !== speed || plan.workSeconds !== workSeconds ||
+        plan.clearance !== clearance ||
+        plan.speed !== speed ||
+        plan.workSeconds !== workSeconds ||
         !same(plan.shipPosition, this.systems.position) ||
-        !plan.route[0] || !same(plan.route[0], canonical.guide) ||
+        !plan.route[0] ||
+        !same(plan.route[0], canonical.guide) ||
         JSON.stringify(hatch) !== JSON.stringify(canonical) ||
         !same(mission.exit, expectedExit) ||
-        !evaTravelClear({ ...this.space(), targets: [] }, plan.route, 0, evaRouteLength(plan.route), clearance) ||
+        !evaTravelClear(
+          { ...this.space(), targets: [] },
+          plan.route,
+          0,
+          evaRouteLength(plan.route),
+          clearance,
+        ) ||
         !validEvaAirlock(airlock) ||
-        !Number.isFinite(mission.crossing) || mission.crossing < 0 || mission.crossing > 1 ||
-        !Number.isFinite(mission.suitProgress) || mission.suitProgress < 0 || mission.suitProgress > suitSeconds ||
+        !Number.isFinite(mission.crossing) ||
+        mission.crossing < 0 ||
+        mission.crossing > 1 ||
+        !Number.isFinite(mission.suitProgress) ||
+        mission.suitProgress < 0 ||
+        mission.suitProgress > suitSeconds ||
         typeof mission.recall !== 'boolean' ||
-        !this.systems.stopped || this.systems.manualRequested ||
+        !this.systems.stopped ||
+        this.systems.manualRequested ||
         !work ||
         (work.kind === 'salvage'
           ? !this.owner.available(work) ||
             work.unitId !== work.targetId + ':' + this.systems.universe.remaining(work.targetId)
-          : work.kind !== 'repair' || work.targetId !== 'solar' ||
-            !saved.solarDamaged || work.damageVersion !== saved.faultVersion) ||
-        (excursion !== null && (!validEvaExcursion(excursion) ||
-          JSON.stringify(excursion.plan) !== JSON.stringify(plan)))
-      ) throw new Error('Invalid active EVA mission');
+          : work.kind !== 'repair' ||
+            work.targetId !== 'solar' ||
+            !saved.solarDamaged ||
+            work.damageVersion !== saved.faultVersion) ||
+        (excursion !== null &&
+          (!validEvaExcursion(excursion) ||
+            JSON.stringify(excursion.plan) !== JSON.stringify(plan)))
+      )
+        throw new Error('Invalid active EVA mission');
       const expectedPhase = {
         suit: ['ready'],
         chamber: ['ready'],
@@ -560,20 +616,31 @@ export class EvaMission {
         !expectedPhase.includes(airlock.phase) ||
         (outsidePhase && !excursion) ||
         (phase === 'reentry' && excursion?.phase !== 'returned') ||
-        (phase === 'unload' && (!excursion || !evaPendingReceipt(excursion) || work.kind !== 'salvage')) ||
+        (phase === 'unload' &&
+          (!excursion || !evaPendingReceipt(excursion) || work.kind !== 'salvage')) ||
         (['suit', 'chamber', 'cycle'].includes(phase) && excursion !== null) ||
         (phase !== 'suit' && mission.suitProgress !== suitSeconds) ||
-        (phase !== 'cycle' && phase !== 'outside' && phase !== 'reentry' && mission.crossing !== 0) ||
+        (phase !== 'cycle' &&
+          phase !== 'outside' &&
+          phase !== 'reentry' &&
+          mission.crossing !== 0) ||
         (phase === 'outside' && mission.crossing !== 1) ||
-        (sealed && (!this.arrived('chamber', canonical.chamber) || door.open || !this.chamberEmpty())) ||
+        (sealed &&
+          (!this.arrived('chamber', canonical.chamber) || door.open || !this.chamberEmpty())) ||
         (!sealed && !door.open) ||
         !this.systems.lockEva()
-      ) throw new Error('Invalid EVA phase or actor ownership');
+      )
+        throw new Error('Invalid EVA phase or actor ownership');
       const goal = plan.route.at(-1);
       const target = this.systems.target(work.targetId);
-      if (!goal || (work.kind === 'salvage' && (!target || target.kind !== 'wreck' ||
-        Math.abs(evaDistance(goal, target.position) - target.radius - clearance - 1) > 1e-7)) ||
-        (work.kind === 'repair' && !same(goal, this.repairPoint())))
+      if (
+        !goal ||
+        (work.kind === 'salvage' &&
+          (!target ||
+            target.kind !== 'wreck' ||
+            Math.abs(evaDistance(goal, target.position) - target.radius - clearance - 1) > 1e-7)) ||
+        (work.kind === 'repair' && !same(goal, this.repairPoint()))
+      )
         throw new Error('Invalid EVA work anchor');
     } else this.systems.unlockEva();
     this.nextId = saved.nextId;

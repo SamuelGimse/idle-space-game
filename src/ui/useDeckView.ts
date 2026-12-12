@@ -723,7 +723,8 @@ export function useDeckView(sprites: SpriteSet) {
   }
   function collectTarget(id: SpaceTargetId, kind: string): void {
     if (kind === 'wreck' && session.evaEnabled) {
-      if (!session.requestEvaSalvage(id)) inform('EVA unavailable: check route, Airlock and Callum');
+      if (!session.requestEvaSalvage(id))
+        inform('EVA unavailable: check route, Airlock and Callum');
       else inform('EVA ordered');
     } else if (kind === 'wreck') {
       const result = session.salvageTarget(id);

@@ -301,7 +301,9 @@ function changeTransportPolicy(event: Event): void {
           />
           <output
             aria-live="polite"
-          >{{ evaReadout?.active ? 'EVA · ' + evaReadout.phase : active?.name }}</output>
+          >{{
+            evaReadout?.active ? 'EVA · ' + evaReadout.phase : active?.name
+          }}</output>
           <button
             v-if="blocked"
             type="button"
@@ -551,7 +553,8 @@ function changeTransportPolicy(event: Event): void {
             aria-label="EVA mission"
           >
             <strong>EVA · {{ evaReadout.phase }}</strong>
-            <small>{{ evaReadout.targetId }} · Drive locked · {{ Math.round(evaReadout.cableLength) }} px tether</small>
+            <small>{{ evaReadout.targetId }} · Drive locked ·
+              {{ Math.round(evaReadout.cableLength) }} px tether</small>
             <ReadoutGauge
               label="Airlock pressure"
               :value="evaReadout.pressure"
@@ -564,7 +567,13 @@ function changeTransportPolicy(event: Event): void {
               :maximum="1"
               :description="`${Math.round(evaReadout.progress * 100)}%`"
             />
-            <small v-text="evaReadout.holdingCargo ? 'Cargo secured · deliver to storage' : 'No recovered cargo'" />
+            <small
+              v-text="
+                evaReadout.holdingCargo
+                  ? 'Cargo secured · deliver to storage'
+                  : 'No recovered cargo'
+              "
+            />
           </section>
           <template
             v-if="panel === 'computer'"
@@ -912,7 +921,11 @@ function changeTransportPolicy(event: Event): void {
                 "
                 @click="collectTarget(targetView.id, targetView.kind)"
               >
-                {{ evaReadout && targetView.kind === 'wreck' ? 'Order EVA salvage' : targetAction(targetView.kind) }}
+                {{
+                  evaReadout && targetView.kind === 'wreck'
+                    ? 'Order EVA salvage'
+                    : targetAction(targetView.kind)
+                }}
               </button>
               <button
                 v-else
@@ -927,7 +940,11 @@ function changeTransportPolicy(event: Event): void {
             >{{ targetView.miningRequirement }}</small>
             <small
               v-if="evaReadout && targetView.kind === 'wreck'"
-            >{{ evaReadout.ready ? 'Physical EVA · stop in range, finish carried work and order salvage.' : 'Restore Airlock before salvage.' }}</small>
+            >{{
+              evaReadout.ready
+                ? 'Physical EVA · stop in range, finish carried work and order salvage.'
+                : 'Restore Airlock before salvage.'
+            }}</small>
             <small
               v-else-if="!miningReadout || targetView.kind !== 'asteroid'"
             >Prototype resource operation. Physical EVA and probes are planned
@@ -1043,7 +1060,9 @@ function changeTransportPolicy(event: Event): void {
             <template
               v-if="evaReadout"
             >
-              <small>{{ evaReadout.solarDamaged ? 'Solar array damaged' : 'Solar array operational' }}</small>
+              <small>{{
+                evaReadout.solarDamaged ? 'Solar array damaged' : 'Solar array operational'
+              }}</small>
               <button
                 v-if="evaReadout.solarDamaged"
                 type="button"

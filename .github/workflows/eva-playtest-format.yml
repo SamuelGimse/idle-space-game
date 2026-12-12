@@ -16,12 +16,14 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - run: npm run format
-      - name: Exact project formatting diff
-        run: git diff --no-ext-diff -- src tests
+      - run: npm run format:check
       - run: npm run lint
         if: always()
       - run: npm run typecheck
         if: always()
-      - run: npx vitest run tests/eva-live.test.ts
+      - run: npm test
+        if: always()
+      - run: npm run build
+        if: always()
+      - run: npm run build:offline
         if: always()
