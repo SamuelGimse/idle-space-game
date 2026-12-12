@@ -47,7 +47,9 @@ def main():
             expect(telemetry).to_be_visible()
             deck = page.locator('canvas.deck').bounding_box()
             assert radar.bounding_box()['x'] < deck['x'] < telemetry.bounding_box()['x']
-            telemetry.get_by_role('button', name='Close panel', exact=True).click()
+            radar.get_by_role('button', name='Cannons', exact=True).click()
+            expect(page.get_by_role('button', name='Repair port cannon by EVA', exact=True)).to_be_enabled()
+            page.get_by_role('button', name='Close panel', exact=True).click()
             page.get_by_role('button', name='Work PC', exact=True).click()
             expect(page.get_by_role('region', name='Work PC', exact=True)).to_be_visible()
             expect(page.get_by_role('button', name='Restore Cargo Hold', exact=True)).to_be_visible()

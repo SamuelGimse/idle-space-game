@@ -289,8 +289,7 @@ function changeTransportPolicy(event: Event): void {
 <template>
   <section
     class="view"
-    :class="{ 'edge-hud': docked }"
-    :data-dock="dockLayout"
+    :class="{ 'edge-hud': docked, [`edge-dock-${dockLayout}`]: docked }"
     aria-label="Ship interior"
   >
     <canvas
@@ -463,6 +462,8 @@ function changeTransportPolicy(event: Event): void {
         :targets="radarTargets"
         @close="close"
         @select="selectRadarTarget"
+        @cannon="show('cannon')"
+        @collector="show('collector')"
         @inspect="inspectRadarTarget"
         @course="setRadarCourse"
       />

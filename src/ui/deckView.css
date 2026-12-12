@@ -747,16 +747,16 @@ select {
   --reserve: var(--dock-spacing);
   background: #07080c;
 }
-.edge-hud[data-dock='tools'] {
+.edge-hud.edge-dock-tools {
   --reserve: calc(var(--dock-spacing) + var(--hud-page) + 39px);
 }
-.edge-hud[data-dock='conveyor'] {
+.edge-hud.edge-dock-conveyor {
   --reserve: calc(var(--dock-spacing) + 148px);
 }
-.edge-hud[data-dock='offline'] {
+.edge-hud.edge-dock-offline {
   --reserve: calc(var(--dock-spacing) + 68px);
 }
-.edge-hud[data-dock='radar'] {
+.edge-hud.edge-dock-radar {
   --view-side: calc(var(--radar-size) + 13px);
 }
 .edge-hud .deck {
@@ -782,7 +782,7 @@ select {
   height: auto;
   font-size: 12px;
 }
-.edge-hud[data-dock='radar'] .current {
+.edge-hud.edge-dock-radar .current {
   display: none;
 }
 .edge-hud .person {
@@ -969,7 +969,7 @@ select {
   gap: 2px;
 }
 @media (max-width: 880px) {
-  .edge-hud[data-dock='radar'] {
+  .edge-hud.edge-dock-radar {
     --view-side: 0px;
     --view-top: calc(var(--radar-top) + var(--radar-size) + 32px);
   }
@@ -985,7 +985,7 @@ select {
   .edge-hud .top-hud .camera-controls {
     justify-self: end;
   }
-  .edge-hud[data-dock='radar'] {
+  .edge-hud.edge-dock-radar {
     --radar-top: calc(var(--edge-top) + 75px);
   }
 }
@@ -995,7 +995,7 @@ select {
     --radar-size: min(43vw, 165px);
     --hud-page: clamp(92px, 17dvh, 123px);
   }
-  .edge-hud[data-dock='conveyor'] {
+  .edge-hud.edge-dock-conveyor {
     --reserve: calc(var(--dock-spacing) + 166px);
   }
   .edge-hud .dock .ship-toolbar {
@@ -1018,7 +1018,7 @@ select {
     --hud-page: clamp(60px, 18dvh, 86px);
     --radar-size: clamp(108px, 27dvh, 144px);
   }
-  .edge-hud[data-dock='radar'] {
+  .edge-hud.edge-dock-radar {
     --view-top: 0px;
     --view-side: calc(var(--radar-size) + 13px);
     --radar-top: calc(var(--edge-top) + 43px);

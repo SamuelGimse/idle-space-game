@@ -30,6 +30,8 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   close: [];
+  cannon: [];
+  collector: [];
   select: [id: SpaceTargetId];
   inspect: [id: SpaceTargetId];
   course: [id: SpaceTargetId];
@@ -84,6 +86,20 @@ function step(direction: number): void {
         :map="map"
         @inspect="select"
       />
+      <div class="radar-tools">
+        <button
+          type="button"
+          @click="emit('cannon')"
+        >
+          Cannons
+        </button>
+        <button
+          type="button"
+          @click="emit('collector')"
+        >
+          Collector
+        </button>
+      </div>
     </section>
     <aside
       class="radar-instrument telemetry-corner"
@@ -186,6 +202,7 @@ function step(direction: number): void {
   right: var(--edge-right);
 }
 header,
+.radar-tools,
 .heading-readout,
 .target-actions,
 .target-controls {
