@@ -163,11 +163,11 @@ function production(ref: WorkOrderRef, context: Context): WorkCapabilities {
     assignments: carrying
       ? allAssignments('cargo-in-transit')
       : {
-          default: allowed,
-          auto: allowed,
-          callum: allowed,
-          pip: context.botAvailable ? allowed : denied('unavailable-worker'),
-        },
+        default: allowed,
+        auto: allowed,
+        callum: allowed,
+        pip: context.botAvailable ? allowed : denied('unavailable-worker'),
+      },
     requestedAssignment:
       context.snapshot.transportAssignments.find(([id]) => id === order.id)?.[1] ?? 'default',
   };
