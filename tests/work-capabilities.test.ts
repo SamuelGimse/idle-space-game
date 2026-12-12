@@ -32,7 +32,8 @@ describe('work-order capabilities', () => {
     expect(row.actions.cancel.allowed).toBe(true);
     expect(row.actions.priority.allowed).toBe(true);
     expect(row.actions.moveUp).toEqual({ allowed: false, reason: 'queue-boundary' });
-    expect(row.actions.pause).toEqual({ allowed: false, reason: 'unsupported-action' });
+    expect(row.actions.pause.allowed).toBe(true);
+    expect(row.actions.resume.allowed).toBe(false);
     expect(row.assignments.pip.allowed).toBe(false);
     expect(session.snapshot()).toEqual(before);
     expect(workCapabilities({ kind: 'manual', id: -1 }, context).stage).toBe('stale-order');
@@ -72,6 +73,7 @@ describe('work-order capabilities', () => {
       expect(row.assignments.callum.allowed).toBe(!carrying && !terminal);
       expect(row.assignments.pip.allowed).toBe(false);
       expect(row.actions.resume.allowed).toBe(false);
+      expect(row.actions.pause.allowed).toBe(!carrying && !terminal);
       if (carrying) expect(row.assignments.callum).toEqual(deniedCargo);
       if (status === 'smelting') expect(row.effectiveWorker).toBe('furnace');
     }
@@ -96,8 +98,24 @@ describe('work-order capabilities', () => {
     const read = (id: string) =>
       workCapabilities({ kind: 'restoration', id }, { ...context, snapshot });
     expect(read('storage').actions.cancel.allowed).toBe(true);
+    expect(read('storage').actions.pause.allowed).toBe(true);
+    expect(read('smelter').actions.pause).toEqual({ allowed: false, reason: 'cargo-in-transit' });
+    expect(read('pip').actions.pause.allowed).toBe(true);
     expect(read('smelter').actions.cancel).toEqual({ allowed: false, reason: 'cargo-in-transit' });
     expect(read('pip').actions.cancel).toEqual({ allowed: false, reason: 'material-consumed' });
     expect(read('pip').assignments.pip.allowed).toBe(false);
   });
+});
+
+it('restoration pause persists across a session save', () => {
+  const session = new CrewSession(createModularHome());
+  expect(session.requestRestoration('storage')).toBe(true);
+  expect(session.setRestorationPaused('storage', true)).toBe(true);
+  const saved = session.snapshot();
+  const restored = new CrewSession(createModularHome());
+  restored.restore(saved);
+  expect(restored.restoration.active).toBe(false);
+  expect(restored.restorationRows[0]?.capabilities.actions.resume.allowed).toBe(true);
+  expect(restored.setRestorationPaused('storage', false)).toBe(true);
+  expect(restored.restoration.active).toBe(true);
 });

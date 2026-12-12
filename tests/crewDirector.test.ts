@@ -88,3 +88,24 @@ describe('computer queue', () => {
     expect(director.queue.map((order) => order.stationId)).toEqual(['coffee', 'garden']);
   });
 });
+
+describe('explicit work pause', () => {
+  it('retains active work progress and keeps the order paused across a save', () => {
+    const { director } = setup();
+    expect(director.enqueue('coffee')).toBe(true);
+    director.tick(2);
+    const active = director.activeOrder;
+    if (!active) throw new Error('Expected active work');
+    expect(director.setPaused(active.id, true)).toBe(true);
+    expect(director.activeOrder).toBeNull();
+    expect(director.queue[0]?.progressSeconds).toBe(active.progressSeconds);
+    const restored = setup().director;
+    restored.restore(director.snapshot());
+    restored.tick(30);
+    expect(restored.queue[0]?.paused).toBe(true);
+    expect(restored.queue[0]?.progressSeconds).toBe(active.progressSeconds);
+    expect(restored.setPaused(active.id, false)).toBe(true);
+    restored.tick(30);
+    expect(restored.finished).toBe(1);
+  });
+});

@@ -32,6 +32,7 @@ export type BuildOrder = {
   readonly placement?: BlueprintPlacement;
   readonly stage?: 'carrying' | 'building';
   readonly progress?: number;
+  readonly paused?: boolean;
 };
 type SavedOrder = Omit<BuildOrder, 'reserved'>;
 type BuildSnapshot = {
@@ -70,6 +71,11 @@ function validateSnapshot(saved: BuildSnapshot): void {
   if (saved.orders.filter((order) => order.placement !== undefined).length > 1)
     throw new Error('Multiple saved construction sites');
   for (const order of saved.orders) {
+    if (
+      (order.paused !== undefined && typeof order.paused !== 'boolean') ||
+      (order.paused && order.stage === 'carrying')
+    )
+      throw new Error('Invalid construction pause state');
     if (order.placement !== undefined && !order.placement)
       throw new Error('Invalid saved construction site');
     if (order.stage === undefined) {
@@ -122,7 +128,10 @@ export class BuildQueue {
     return this.orders.some((order) => order.stage === 'carrying');
   }
   get active(): boolean {
-    return this.inspection !== null || this.orders.some((order) => order.stage !== undefined);
+    return (
+      this.inspection !== null ||
+      this.orders.some((order) => order.stage !== undefined && !order.paused)
+    );
   }
   get blueprints(): readonly PlacedBlueprint[] {
     return this.orders.flatMap((order) =>
@@ -163,6 +172,7 @@ export class BuildQueue {
     const from = this.orders.findIndex((order) => order.id === id);
     if (
       from < 0 ||
+      this.orders[from]?.stage !== undefined ||
       !Number.isSafeInteger(index) ||
       index < 0 ||
       index >= this.orders.length ||
@@ -174,6 +184,13 @@ export class BuildQueue {
     this.orders.splice(index, 0, order);
     this.allocate();
     this.changeCount++;
+  }
+
+  setPaused(id: string, paused: boolean): boolean {
+    const order = this.orders.find((entry) => entry.id === id);
+    if (!order || order.stage === 'carrying' || !!order.paused === paused) return false;
+    this.replace(order, { ...order, paused });
+    return true;
   }
 
   cancel(id: string): boolean {
@@ -217,8 +234,8 @@ export class BuildQueue {
       }
     }
     const order =
-      this.orders.find((entry) => entry.stage) ??
-      this.orders.find((entry) => entry.placement && entry.reserved);
+      this.orders.find((entry) => entry.stage && !entry.paused) ??
+      this.orders.find((entry) => entry.placement && entry.reserved && !entry.paused);
     if (!order?.placement || !this.world) return null;
     const plan = planConstruction(this.world, {
       ...order.placement,
@@ -255,7 +272,7 @@ export class BuildQueue {
       }
     }
     const order = this.orders.find((entry) => travel.active?.id.startsWith(entry.id + ':'));
-    if (!order?.placement || !this.world || travel.state !== 'arrived') return;
+    if (!order?.placement || order.paused || !this.world || travel.state !== 'arrived') return;
     const destination = this.destination(travel);
     if (
       !destination ||
@@ -299,12 +316,13 @@ export class BuildQueue {
 
   snapshot(): BuildSnapshot {
     return {
-      orders: this.orders.map(({ id, kind, placement, stage, progress }) => ({
+      orders: this.orders.map(({ id, kind, placement, stage, progress, paused }) => ({
         id,
         kind,
         ...(placement !== undefined ? { placement: { ...placement } } : {}),
         ...(stage !== undefined ? { stage } : {}),
         ...(progress !== undefined ? { progress } : {}),
+        ...(paused !== undefined ? { paused } : {}),
       })),
       nextId: this.nextId,
       ...(this.completed.length

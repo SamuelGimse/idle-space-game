@@ -30,6 +30,7 @@ type RestorationOrder = {
   roomId: RestorationId;
   progress: number;
   collected: boolean;
+  paused?: boolean;
 };
 
 type RestorationSnapshot = {
@@ -67,13 +68,19 @@ export class RoomRestoration {
         (order.roomId === 'pip' ? 'Commission ' : 'Restore ') +
         restorationRecipes[order.roomId].name,
       progress: order.progress / restorationRecipes[order.roomId].seconds,
-      status: order.collected ? 'Restoring' : 'Awaiting materials',
+      status: order.paused
+        ? 'Paused by player'
+        : !order.collected
+          ? 'Awaiting collection'
+          : this.carriedOrder === order
+            ? 'Carrying materials'
+            : 'Restoring',
       canCancel: !order.collected || restorationRecipes[order.roomId].quantity === 0,
     }));
   }
 
   get active(): boolean {
-    return this.orders.length > 0;
+    return this.orders.some((order) => !order.paused);
   }
 
   private pending(id: RestorationId): boolean {
@@ -133,6 +140,13 @@ export class RoomRestoration {
     return true;
   }
 
+  setPaused(roomId: string, paused: boolean): boolean {
+    const order = this.orders.find((entry) => entry.roomId === roomId);
+    if (!order || this.carriedOrder === order || !!order.paused === paused) return false;
+    order.paused = paused;
+    return true;
+  }
+
   cancel(roomId: string): boolean {
     const order = this.orders.find((entry) => entry.roomId === roomId);
     if (!order || (order.collected && restorationRecipes[order.roomId].quantity > 0)) {
@@ -160,6 +174,7 @@ export class RoomRestoration {
   destination(travel: Journey): Destination | null {
     const carrying = this.carriedOrder;
     for (const order of carrying ? [carrying] : this.orders) {
+      if (order.paused) continue;
       if (!order.collected) {
         const stock = stationFor('coffin', this.ship);
         if (stock && travel.canReach(stock)) {
@@ -280,6 +295,11 @@ export class RoomRestoration {
         seen.has(order.roomId) ||
         !this.pending(order.roomId) ||
         typeof order.collected !== 'boolean' ||
+        (order.paused !== undefined && typeof order.paused !== 'boolean') ||
+        (order.paused &&
+          order.collected &&
+          order.progress === 0 &&
+          restorationRecipes[order.roomId].quantity > 0) ||
         !Number.isFinite(order.progress) ||
         order.progress < 0 ||
         order.progress >= restorationRecipes[order.roomId].seconds ||

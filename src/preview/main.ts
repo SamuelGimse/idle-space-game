@@ -69,6 +69,9 @@ import {
   transportModes,
 } from '../sim/transportPolicy.ts';
 import {
+  capabilityReason,
+} from '../sim/workCapabilities.ts';
+import {
   renderRadarPlot,
 } from './radarPlot.ts';
 
@@ -543,15 +546,27 @@ async function start(): Promise<void> {
         },
         order.locked,
       );
+      const resume = order.capabilities.actions.resume.allowed;
+      const pause = button(resume ? 'Resume' : 'Pause', () => {
+        session.setProductionPaused(order.id, !resume);
+        renderPanel();
+      });
+      const pauseAction = order.capabilities.actions[resume ? 'resume' : 'pause'];
+      pause.disabled = !pauseAction.allowed;
+      pause.title = capabilityReason(pauseAction);
+      for (const option of assignment.options) {
+        if (option.value === 'pip') option.disabled = !order.capabilities.assignments.pip.allowed;
+      }
       const cancel = button('Cancel', () => {
         if (session.cancelProduction(order.id)) inform('Production order cancelled');
         renderPanel();
         updateStatus();
       });
       cancel.setAttribute('aria-label', `Cancel ${order.id}`);
-      cancel.disabled = !order.canCancel;
+      cancel.disabled = !order.capabilities.actions.cancel.allowed;
+      cancel.title = capabilityReason(order.capabilities.actions.cancel);
       const controls = block('div', '', 'row-controls');
-      controls.append(assignment, cancel);
+      controls.append(assignment, pause, cancel);
       row.append(label, controls);
       list.append(row);
     }
@@ -585,7 +600,7 @@ async function start(): Promise<void> {
     if (!session.buildRows.length) list.append(block('small', 'No build orders'));
     for (const [index, order] of session.buildRows.entries()) {
       const row = block('div', '', 'queue-row build-order');
-      row.draggable = true;
+      row.draggable = !order.locked;
       row.addEventListener('dragstart', (event) => {
         draggingBuild = order.id;
         event.dataTransfer?.setData('text/plain', order.id);
@@ -613,8 +628,10 @@ async function start(): Promise<void> {
       });
       up.setAttribute('aria-label', 'Move ' + order.id + ' up');
       down.setAttribute('aria-label', 'Move ' + order.id + ' down');
-      up.disabled = index === 0;
-      down.disabled = index === session.buildRows.length - 1;
+      up.disabled = !order.capabilities.actions.moveUp.allowed;
+      down.disabled = !order.capabilities.actions.moveDown.allowed;
+      up.title = capabilityReason(order.capabilities.actions.moveUp);
+      down.title = capabilityReason(order.capabilities.actions.moveDown);
       const place = button((order.placed ? 'Move blueprint ' : 'Place ') + order.id, () => {
         if (!editor.begin(order.id)) inform('No valid blueprint placement');
         renderPanel();
@@ -624,11 +641,20 @@ async function start(): Promise<void> {
         if (session.cancelBuild(order.id) && editor.id === order.id) editor.cancel();
         renderPanel();
       });
-      cancel.disabled = order.locked;
+      cancel.disabled = !order.capabilities.actions.cancel.allowed;
+      cancel.title = capabilityReason(order.capabilities.actions.cancel);
       const controls = block('div', '', 'row-controls');
       controls.append(up, down);
       if (!manageOnly) controls.append(place);
-      controls.append(cancel);
+      const resume = order.capabilities.actions.resume.allowed;
+      const pause = button(resume ? 'Resume' : 'Pause', () => {
+        session.setBuildPaused(order.id, !resume);
+        renderPanel();
+      });
+      const pauseAction = order.capabilities.actions[resume ? 'resume' : 'pause'];
+      pause.disabled = !pauseAction.allowed;
+      pause.title = capabilityReason(pauseAction);
+      controls.append(pause, cancel);
       row.append(title, controls);
       list.append(row);
     }
@@ -782,7 +808,7 @@ async function start(): Promise<void> {
       return;
     }
     container.append(block('small', session.queueSummary));
-    for (const order of session.restoration.rows) {
+    for (const order of session.restorationRows) {
       const row = block('div', '', 'queue-row');
       row.append(meter(order.label, order.progress, 1, `${Math.floor(order.progress * 100)}%`));
       row.append(block('small', order.status + ' · Callum'));
@@ -790,12 +816,22 @@ async function start(): Promise<void> {
         if (!session.cancelRestoration(order.id)) inform('Materials already collected');
         renderPanel();
       });
-      cancel.disabled = !order.canCancel;
-      row.append(cancel);
+      cancel.disabled = !order.capabilities.actions.cancel.allowed;
+      cancel.title = capabilityReason(order.capabilities.actions.cancel);
+      const resume = order.capabilities.actions.resume.allowed;
+      const pause = button(resume ? 'Resume' : 'Pause', () => {
+        session.setRestorationPaused(order.id, !resume);
+        renderPanel();
+      });
+      const pauseAction = order.capabilities.actions[resume ? 'resume' : 'pause'];
+      pause.disabled = !pauseAction.allowed;
+      pause.title = capabilityReason(pauseAction);
+      row.append(pause, cancel);
       container.append(row);
     }
     const active = director.activeOrder;
-    if (active) {
+    const capability = session.activeWorkCapability;
+    if (active && capability) {
       const activeRow = block('div', '', 'queue-row');
       activeRow.append(
         meter(
@@ -805,12 +841,19 @@ async function start(): Promise<void> {
           `${Math.round(director.progress * 100)}%`,
         ),
       );
-      activeRow.append(
-        button('Cancel active order', () => {
-          director.cancel(active.id);
-          renderPanel();
-        }),
-      );
+      const cancel = button('Cancel active order', () => {
+        director.cancel(active.id);
+        renderPanel();
+      });
+      cancel.disabled = !capability.actions.cancel.allowed;
+      cancel.title = capabilityReason(capability.actions.cancel);
+      const pause = button('Pause active order', () => {
+        director.setPaused(active.id, true);
+        renderPanel();
+      });
+      pause.disabled = !capability.actions.pause.allowed;
+      pause.title = capabilityReason(capability.actions.pause);
+      activeRow.append(cancel, pause);
       container.append(activeRow);
     }
     const list = block('div', '', 'queue-list');
@@ -830,8 +873,10 @@ async function start(): Promise<void> {
       });
       up.setAttribute('aria-label', `Move work ${order.id} up`);
       down.setAttribute('aria-label', `Move work ${order.id} down`);
-      up.disabled = index === 0;
-      down.disabled = index === director.queue.length - 1;
+      up.disabled = !order.capabilities.actions.moveUp.allowed;
+      down.disabled = !order.capabilities.actions.moveDown.allowed;
+      up.title = capabilityReason(order.capabilities.actions.moveUp);
+      down.title = capabilityReason(order.capabilities.actions.moveDown);
       const priority = optionSelect(
         `Priority of work ${order.id}`,
         ['low', 'normal', 'high'].map((id) => ({ id: id as 'low' | 'normal' | 'high', label: id })),
@@ -846,8 +891,18 @@ async function start(): Promise<void> {
         renderPanel();
       });
       cancel.setAttribute('aria-label', `Cancel work ${order.id}`);
+      cancel.disabled = !order.capabilities.actions.cancel.allowed;
+      cancel.title = capabilityReason(order.capabilities.actions.cancel);
+      const resume = order.capabilities.actions.resume.allowed;
+      const pause = button(resume ? 'Resume' : 'Pause', () => {
+        director.setPaused(order.id, !resume);
+        renderPanel();
+      });
+      const pauseAction = order.capabilities.actions[resume ? 'resume' : 'pause'];
+      pause.disabled = !pauseAction.allowed;
+      pause.title = capabilityReason(pauseAction);
       const controls = block('div', '', 'row-controls');
-      controls.append(up, down, priority, cancel);
+      controls.append(up, down, priority, pause, cancel);
       row.append(controls);
       list.append(row);
     }

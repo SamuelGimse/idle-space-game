@@ -66,3 +66,40 @@ describe('steps 11–13: reservation and cancellation', () => {
     expect(session.requestSmeltIron('C')).toBe(true);
   });
 });
+
+describe('production pause', () => {
+  it('retains reservations and rejects pause while carrying physical material', () => {
+    const orders = new ProductionOrders();
+    orders.submit('A');
+    const pickup = orders.nextTransport(() => true);
+    if (!pickup) throw new Error('Expected pickup');
+    expect(orders.setPaused('A', true)).toBe(true);
+    expect(orders.stock('ironOre')).toEqual(reservedStock);
+    expect(orders.arrive(pickup)).toBe(false);
+    expect(orders.nextTransport(() => true)).toBeNull();
+    expect(orders.setPaused('A', false)).toBe(true);
+    expect(orders.arrive(pickup)).toBe(true);
+    expect(orders.setPaused('A', true)).toBe(false);
+    expect(orders.cancel('A')).toBe(false);
+  });
+
+  it('holds machine progress and restores the paused state before resuming', () => {
+    const orders = new ProductionOrders();
+    orders.submit('A');
+    for (let index = 0; index < 2; index++) {
+      const task = orders.nextTransport(() => true);
+      if (!task) throw new Error('Expected transport');
+      expect(orders.arrive(task)).toBe(true);
+    }
+    orders.tick(3);
+    expect(orders.setPaused('A', true)).toBe(true);
+    const restored = new ProductionOrders();
+    restored.restore(orders.snapshot());
+    restored.tick(30);
+    expect(restored.furnaceWorking).toBe(false);
+    expect(restored.get('A')?.progressSeconds).toBe(3);
+    expect(restored.setPaused('A', false)).toBe(true);
+    restored.tick(9);
+    expect(restored.get('A')?.status).toBe('ready-output');
+  });
+});

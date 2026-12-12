@@ -100,6 +100,11 @@ import {
   transportModeLabels,
   type TransportWorker,
 } from './transportPolicy.ts';
+import {
+  type WorkCapabilities,
+  workCapabilities,
+  workCapabilityContext,
+} from './workCapabilities.ts';
 
 type Home = ReturnType<typeof createHome>;
 
@@ -109,6 +114,7 @@ export type QueueRow = {
   priority: OrderPriority;
   status: string;
   progress: number;
+  capabilities: WorkCapabilities;
 };
 
 export type BuildRow = {
@@ -118,6 +124,7 @@ export type BuildRow = {
   readonly reserved: boolean;
   readonly placed: boolean;
   readonly locked: boolean;
+  readonly capabilities: WorkCapabilities;
 };
 
 export type ProductionRow = {
@@ -128,6 +135,7 @@ export type ProductionRow = {
   readonly assignment: TransportMode | 'default';
   readonly worker: string;
   readonly locked: boolean;
+  readonly capabilities: WorkCapabilities;
 };
 
 export { stationPanelFor } from './panels.ts';
@@ -593,6 +601,19 @@ export class CrewSession {
   requestRestoration(id: string): boolean {
     return this.canOrder && this.restoration.request(id);
   }
+  get restorationRows() {
+    if (!this.restoration.rows.length) return [];
+    const context = workCapabilityContext(this);
+    return this.restoration.rows.map((order) => ({
+      ...order,
+      capabilities: workCapabilities({ kind: 'restoration', id: order.id }, context),
+    }));
+  }
+
+  setRestorationPaused(id: string, paused: boolean): boolean {
+    return this.restoration.setPaused(id, paused);
+  }
+
   cancelRestoration(id: string): boolean {
     return this.restoration.cancel(id);
   }
@@ -601,25 +622,29 @@ export class CrewSession {
   }
 
   get buildRows(): readonly BuildRow[] {
-    return this.construction.rows.map((order) => ({
-      id: order.id,
-      label: buildCatalog[order.kind],
-      status:
-        order.stage === 'carrying'
-          ? 'Carrying iron bar'
-          : order.stage === 'building'
-            ? `Building · ${Math.floor((order.progress ?? 0) * 10)}%`
-            : order.reserved
-              ? order.placement
-                ? 'Reserved · awaiting collection'
-                : 'Reserved · awaiting blueprint placement'
-              : order.placement
-                ? 'Blueprint placed · waiting for iron bar'
-                : 'Waiting for iron bar',
-      reserved: order.reserved,
-      placed: !!order.placement,
-      locked: !!order.stage,
-    }));
+    if (!this.construction.rows.length) return [];
+    const context = workCapabilityContext(this);
+    return this.construction.rows.map((order) => {
+      let status = 'Waiting for iron bar';
+      if (order.paused) status = 'Paused by player';
+      else if (order.stage === 'carrying') status = 'Carrying iron bar';
+      else if (order.stage === 'building')
+        status = `Building · ${Math.floor((order.progress ?? 0) * 10)}%`;
+      else if (order.reserved)
+        status = order.placement
+          ? 'Reserved · awaiting collection'
+          : 'Reserved · awaiting blueprint placement';
+      else if (order.placement) status = 'Blueprint placed · waiting for iron bar';
+      return {
+        capabilities: workCapabilities({ kind: 'construction', id: order.id }, context),
+        id: order.id,
+        label: buildCatalog[order.kind],
+        status,
+        reserved: order.reserved,
+        placed: !!order.placement,
+        locked: !!order.stage,
+      };
+    });
   }
 
   get foodPowered(): boolean {
@@ -694,17 +719,14 @@ export class CrewSession {
       : this.systems.furnaceDamaged
         ? 'Damaged'
         : 'Operational';
+    let state = 'Idle';
+    if (order?.paused) state = 'Paused by player';
+    else if (this.systems.furnaceDamaged) state = 'Waiting for repair';
+    else if (order) state = this.systems.furnacePowered ? 'Smelting' : 'Waiting for power';
+    else if (this.production.furnaceBars) state = 'Output ready';
     return {
       condition,
-      state: this.systems.furnaceDamaged
-        ? 'Waiting for repair'
-        : order
-          ? this.systems.furnacePowered
-            ? 'Smelting'
-            : 'Waiting for power'
-          : this.production.furnaceBars
-            ? 'Output ready'
-            : 'Idle',
+      state,
       progress: order
         ? order.progressSeconds / smeltIron.durationSeconds
         : this.production.furnaceBars
@@ -712,8 +734,8 @@ export class CrewSession {
           : 0,
       ore: this.production.furnaceOre,
       bars: this.production.furnaceBars,
-      demand: order ? 60 : 0,
-      supplied: order && this.systems.furnacePowered ? 60 : 0,
+      demand: this.production.furnaceWorking ? 60 : 0,
+      supplied: this.furnaceWorking ? 60 : 0,
       repair: this.systems.repairProgress,
     };
   }
@@ -1220,6 +1242,10 @@ export class CrewSession {
     this.construction.move(id, index);
   }
 
+  setBuildPaused(id: string, paused: boolean): boolean {
+    return this.construction.setPaused(id, paused);
+  }
+
   cancelBuild(id: string): boolean {
     return this.construction.cancel(id);
   }
@@ -1400,12 +1426,25 @@ export class CrewSession {
     return this.ellie.activity;
   }
 
+  get activeWorkCapability(): WorkCapabilities | null {
+    const id = this.director.activeOrderId;
+    return id === null
+      ? null
+      : workCapabilities({ kind: 'manual', id }, workCapabilityContext(this));
+  }
+
   get queueRows(): readonly QueueRow[] {
+    if (!this.director.queue.length) return [];
+    const context = workCapabilityContext(this);
     return this.director.queue.map((order) => ({
+      capabilities: workCapabilities({ kind: 'manual', id: order.id }, context),
       id: order.id,
       label: stationFor(order.stationId, this.world)?.action ?? order.stationId,
       priority: order.priority,
-      status: this.director.orderStatus(order),
+      status:
+        this.director.phase !== 'work' && this.director.orderStatus(order) === 'Queued'
+          ? 'Waiting for family schedule'
+          : this.director.orderStatus(order),
       progress: Math.round(
         (order.progressSeconds / workDefinition(order.stationId).duration) * 100,
       ),
@@ -1513,17 +1552,28 @@ export class CrewSession {
   }
 
   get productionRows(): readonly ProductionRow[] {
+    if (!this.production.pending.length) return [];
+    const context = workCapabilityContext(this);
     return this.production.pending.map((order) => {
       const recipe = recipeFor(order.recipeId);
       const crafting = order.stationId !== 'furnace';
       const state =
-        !crafting && order.status === 'smelting' && !this.systems.furnacePowered
+        !order.paused && !crafting && order.status === 'smelting' && !this.systems.furnacePowered
           ? this.systems.furnaceDamaged
             ? 'Waiting for repair'
             : 'Waiting for solar power'
           : productionStatusLabel(order);
+      const worker =
+        order.status === 'smelting'
+          ? crafting
+            ? 'Callum'
+            : 'Furnace'
+          : this.production.nextTransport(() => true)?.orderId === order.id
+            ? this.transportWorker
+            : transportModeLabels[this.assignments.get(order.id) ?? this.policy];
       return {
         id: order.id,
+        capabilities: workCapabilities({ kind: 'production', id: order.id }, context),
         label: isAutomaticOrder(order.id) ? recipe.label + ' · Automatic' : recipe.label,
         status:
           order.status === 'smelting'
@@ -1531,14 +1581,7 @@ export class CrewSession {
             : state,
         canCancel: canCancelProduction(order),
         assignment: this.assignments.get(order.id) ?? 'default',
-        worker:
-          order.status === 'smelting'
-            ? crafting
-              ? 'Callum'
-              : 'Furnace'
-            : this.production.nextTransport(() => true)?.orderId === order.id
-              ? this.transportWorker
-              : transportModeLabels[this.assignments.get(order.id) ?? this.policy],
+        worker: order.paused ? 'None' : worker,
         locked: order.status === 'carrying-ore' || order.status === 'carrying-bar',
       };
     });
@@ -1564,6 +1607,14 @@ export class CrewSession {
     this.production.submit(orderId);
     this.dispatchTransport();
     this.director.refreshProduction();
+    return true;
+  }
+
+  setProductionPaused(id: string, paused: boolean): boolean {
+    if (!this.production.setPaused(id, paused)) return false;
+    this.dispatchTransport();
+    this.director.refreshProduction();
+    this.bot.refresh();
     return true;
   }
 
@@ -1621,6 +1672,7 @@ export class CrewSession {
       this.machinePriority,
       this.manualFlightReady,
       director.queue,
+      director.phase,
       this.productionRevision,
       this.bot.enabled,
       this.policy,

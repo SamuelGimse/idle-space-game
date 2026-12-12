@@ -9,6 +9,9 @@ import type {
 import type {
   BuildRow,
 } from '../sim/session.ts';
+import {
+  capabilityReason,
+} from '../sim/workCapabilities.ts';
 
 defineProps<{
   rows: readonly BuildRow[];
@@ -23,6 +26,7 @@ const emit = defineEmits<{
   add: [kind: BuildKind];
   move: [id: string, index: number];
   cancel: [id: string];
+  pause: [id: string, paused: boolean];
   place: [id: string];
   nudge: [dx: number, dy: number];
   rotate: [];
@@ -146,7 +150,7 @@ function drop(index: number): void {
         v-for="(order, index) in rows"
         :key="order.id"
         class="build-order"
-        draggable="true"
+        :draggable="!order.locked"
         @dragstart="startDrag($event, order.id)"
         @dragover.prevent
         @drop.prevent="drop(index)"
@@ -158,7 +162,8 @@ function drop(index: number): void {
         <button
           type="button"
           :aria-label="'Move ' + order.id + ' up'"
-          :disabled="index === 0"
+          :disabled="!order.capabilities.actions.moveUp.allowed"
+          :title="capabilityReason(order.capabilities.actions.moveUp)"
           @click="emit('move', order.id, index - 1)"
         >
           ↑
@@ -166,7 +171,8 @@ function drop(index: number): void {
         <button
           type="button"
           :aria-label="'Move ' + order.id + ' down'"
-          :disabled="index === rows.length - 1"
+          :disabled="!order.capabilities.actions.moveDown.allowed"
+          :title="capabilityReason(order.capabilities.actions.moveDown)"
           @click="emit('move', order.id, index + 1)"
         >
           ↓
@@ -180,8 +186,25 @@ function drop(index: number): void {
           {{ order.placed ? 'Move blueprint' : 'Place' }}
         </button>
         <button
+          v-if="order.capabilities.actions.resume.allowed"
           type="button"
-          :disabled="order.locked"
+          @click="emit('pause', order.id, false)"
+        >
+          Resume
+        </button>
+        <button
+          v-else
+          type="button"
+          :disabled="!order.capabilities.actions.pause.allowed"
+          :title="capabilityReason(order.capabilities.actions.pause)"
+          @click="emit('pause', order.id, true)"
+        >
+          Pause
+        </button>
+        <button
+          type="button"
+          :disabled="!order.capabilities.actions.cancel.allowed"
+          :title="capabilityReason(order.capabilities.actions.cancel)"
           @click="emit('cancel', order.id)"
         >
           Cancel

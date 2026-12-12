@@ -3,6 +3,7 @@ import {
 } from '../content/restorationCatalog.ts';
 import {
   canCancelProduction,
+  canPauseProduction,
   isAutomaticOrder,
 } from './production.ts';
 import type {
@@ -27,11 +28,13 @@ export type DisabledReason =
   | 'active-site'
   | 'schedule-break'
   | 'unavailable-worker'
-  | 'queue-boundary';
+  | 'queue-boundary'
+  | 'already-paused'
+  | 'not-paused';
 export type Capability =
   { readonly allowed: true } | { readonly allowed: false; readonly reason: DisabledReason };
 
-type WorkAction = 'pause' | 'resume' | 'cancel' | 'priority' | 'moveUp' | 'moveDown';
+export type WorkAction = 'pause' | 'resume' | 'cancel' | 'priority' | 'moveUp' | 'moveDown';
 type Actions = Readonly<Record<WorkAction, Capability>>;
 type Assignments = Readonly<Record<Assignment, Capability>>;
 export type WorkCapabilities = {
@@ -57,6 +60,25 @@ const allowed: Capability = { allowed: true };
 
 function denied(reason: DisabledReason): Capability {
   return { allowed: false, reason };
+}
+
+const reasonLabels: Readonly<Record<DisabledReason, string>> = {
+  'unsupported-action': 'Not supported for this order',
+  'stale-order': 'Order no longer exists',
+  'terminal-order': 'Order already finished',
+  'cargo-in-transit': 'Deliver carried materials first',
+  'material-consumed': 'Materials already consumed',
+  'active-order': 'Order already active',
+  'active-site': 'Construction already started',
+  'schedule-break': 'Waiting for family schedule',
+  'unavailable-worker': 'Worker not installed',
+  'queue-boundary': 'Already at queue boundary',
+  'already-paused': 'Order already paused',
+  'not-paused': 'Order is not paused',
+};
+
+export function capabilityReason(capability: Capability): string {
+  return capability.allowed ? '' : reasonLabels[capability.reason];
 }
 
 function allActions(reason: DisabledReason): Actions {
@@ -122,6 +144,7 @@ function manual(ref: WorkOrderRef, context: Context): WorkCapabilities {
       1,
       {
         cancel,
+        pause: cancel,
         priority: denied('active-order'),
         moveUp: denied('active-order'),
         moveDown: denied('active-order'),
@@ -130,9 +153,12 @@ function manual(ref: WorkOrderRef, context: Context): WorkCapabilities {
     );
   }
   const index = director.orders.findIndex((order) => order.id === ref.id);
-  if (index < 0) return missing(ref, 'stale-order');
-  return makeRow(ref, 'waiting', 1, {
+  const order = director.orders[index];
+  if (!order) return missing(ref, 'stale-order');
+  return makeRow(ref, order.paused ? 'paused' : 'waiting', 1, {
     cancel: allowed,
+    pause: order.paused ? denied('already-paused') : allowed,
+    resume: order.paused ? allowed : denied('not-paused'),
     priority: allowed,
     ...moveCapabilities(index, director.orders.length),
   });
@@ -146,16 +172,22 @@ function production(ref: WorkOrderRef, context: Context): WorkCapabilities {
   }
   const carrying = order.status === 'carrying-ore' || order.status === 'carrying-bar';
   let worker: WorkCapabilities['effectiveWorker'] = null;
-  if (order.status === 'smelting') worker = order.stationId === 'furnace' ? 'furnace' : 'callum';
+  if (order.status === 'smelting' && !order.paused)
+    worker = order.stationId === 'furnace' ? 'furnace' : 'callum';
   if (carrying) worker = context.botEnabled ? 'pip' : 'callum';
+  const pauseGuard = canPauseProduction(order)
+    ? allowed
+    : denied(carrying ? 'cargo-in-transit' : 'unsupported-action');
   const row = makeRow(
     ref,
-    order.status,
+    order.paused ? 'paused' : order.status,
     isAutomaticOrder(order.id) ? 0 : 1,
     {
       cancel: canCancelProduction(order)
         ? allowed
         : denied(carrying ? 'cargo-in-transit' : 'material-consumed'),
+      pause: order.paused ? denied('already-paused') : pauseGuard,
+      resume: order.paused ? pauseGuard : denied('not-paused'),
     },
     worker,
   );
@@ -180,11 +212,25 @@ function construction(ref: WorkOrderRef, context: Context): WorkCapabilities {
   if (!order) return missing(ref, 'stale-order');
   if (order.stage) {
     const blocked = denied(order.stage === 'carrying' ? 'cargo-in-transit' : 'active-site');
-    const actions = { cancel: blocked, moveUp: blocked, moveDown: blocked };
-    return makeRow(ref, order.stage, 1, actions, 'callum');
+    const pause = order.stage === 'carrying' ? blocked : allowed;
+    return makeRow(
+      ref,
+      order.paused ? 'paused' : order.stage,
+      1,
+      {
+        cancel: blocked,
+        moveUp: blocked,
+        moveDown: blocked,
+        pause: order.paused ? denied('already-paused') : pause,
+        resume: order.paused ? pause : denied('not-paused'),
+      },
+      order.paused ? null : 'callum',
+    );
   }
-  return makeRow(ref, order.placement ? 'placed' : 'unplaced', 1, {
+  return makeRow(ref, order.paused ? 'paused' : order.placement ? 'placed' : 'unplaced', 1, {
     cancel: allowed,
+    pause: order.paused ? denied('already-paused') : allowed,
+    resume: order.paused ? allowed : denied('not-paused'),
     ...moveCapabilities(index, orders.length),
   });
 }
@@ -195,17 +241,20 @@ function restoration(ref: WorkOrderRef, context: Context): WorkCapabilities {
   const paid = restorationRecipes[order.roomId].quantity > 0;
   const carrying = paid && order.collected && order.progress === 0;
   const stage = !order.collected ? 'awaiting-materials' : carrying ? 'carrying' : 'work';
+  const pause = carrying ? denied('cargo-in-transit') : allowed;
   return makeRow(
     ref,
-    stage,
+    order.paused ? 'paused' : stage,
     1,
     {
+      pause: order.paused ? denied('already-paused') : pause,
+      resume: order.paused ? pause : denied('not-paused'),
       cancel:
         !order.collected || !paid
           ? allowed
           : denied(carrying ? 'cargo-in-transit' : 'material-consumed'),
     },
-    order.collected ? 'callum' : null,
+    order.collected && !order.paused ? 'callum' : null,
   );
 }
 
