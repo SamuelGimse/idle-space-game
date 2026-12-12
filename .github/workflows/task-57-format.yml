@@ -1,0 +1,56 @@
+name: Format isolated task 57
+
+on:
+  push:
+    branches: [task/57-migration-preflight]
+    paths: [.github/workflows/task-57-format.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  format:
+    if: github.ref == 'refs/heads/task/57-migration-preflight'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx --no-install eslint src/sim/migrationPreflight.ts tests/migrationPreflight.test.ts --fix --max-warnings 0
+      - run: npm run format
+      - run: npx --no-install eslint src/sim/migrationPreflight.ts tests/migrationPreflight.test.ts --fix --max-warnings 0
+      - name: Verify changes are confined to task files
+        run: |
+          git diff --check
+          python - <<'PY'
+          import subprocess
+
+          allowed = set(["src/sim/migrationPreflight.ts","tests/migrationPreflight.test.ts"])
+          changed = set(subprocess.check_output(['git', 'diff', '--name-only'], text=True).splitlines())
+          if not changed <= allowed:
+              raise RuntimeError(f'Unexpected formatter changes: {changed - allowed}')
+          PY
+      - name: Commit exact formatting
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add -- src/sim/migrationPreflight.ts tests/migrationPreflight.test.ts
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m "Format task 57 with existing project rules"
+            git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" push origin HEAD:refs/heads/task/57-migration-preflight
+          fi
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npx --no-install vitest run tests/migrationPreflight.test.ts

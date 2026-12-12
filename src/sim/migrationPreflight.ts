@@ -136,7 +136,7 @@ function documentedNormalization(change: Difference, layout: HomeLayout): boolea
   if (layout !== 'home-v1' && layout !== 'home-v2') return false;
   return (
     (change.path === '/layout' && change.after === 'home-v3') ||
-    /^\/(callum|ellie\/travel|pip\/travel)\/(position|stepEnd|progress|order\/tiles|order\/facing)(\/|$)/.test(
+    /^\/(callum|ellie\/travel|pip\/travel)\/(position|stepEnd|progress|facing|order\/tiles|order\/facing)(\/|$)/.test(
       change.path,
     )
   );

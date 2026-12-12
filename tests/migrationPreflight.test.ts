@@ -65,7 +65,7 @@ test('legacy boundary relocation is deterministic and separately reported', () =
   const input = historical('legacy-23d', 'boundary');
   const before = structuredClone(input);
   const result = inspectMigration(input, 'home-v3');
-  expect(result.status).toBe('same-layout');
+  expect(result.status, JSON.stringify(result.findings)).toBe('same-layout');
   expect(result.normalized?.ellie.travel.position).toEqual({ x: 15, y: 5 });
   expect(result.normalized?.callum.stepEnd).toBeNull();
   expect(result.normalization.length).toBeGreaterThan(0);
@@ -162,9 +162,15 @@ test('conservation rejects changed materials, order IDs, clock or exploration st
   const changed = structuredClone(source);
   Object.assign(changed.production.stock, { ironOre: 5 });
   changed.director.elapsed += 1;
+  const order = changed.production.orders[0];
+  if (!order) throw new Error('Missing reserved order');
+  Object.assign(order, { id: 'changed' });
+  changed.systems.universe.discovered = [];
   const result = validateMigrationConservation(source, changed);
   expect(result.conserved).toBe(false);
   expect(result.findings.some((finding) => finding.code === 'LEDGER_CONFLICT')).toBe(true);
   expect(result.findings.some((finding) => finding.path === '/director/elapsed')).toBe(true);
+  expect(result.findings.some((finding) => finding.path === '/production/orders/0/id')).toBe(true);
+  expect(result.findings.some((finding) => finding.path === '/systems/universe/discovered')).toBe(true);
   expect(validateMigrationConservation(source, source).conserved).toBe(true);
 });
