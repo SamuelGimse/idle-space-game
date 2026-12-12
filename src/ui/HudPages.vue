@@ -13,8 +13,8 @@ const viewport = useTemplateRef<HTMLDivElement>('viewport');
 const flow = useTemplateRef<HTMLDivElement>('flow');
 const page = ref(0);
 const pageCount = ref(1);
-let resize: ResizeObserver | undefined;
-let content: MutationObserver | undefined;
+let resize: InstanceType<typeof window.ResizeObserver> | undefined;
+let content: InstanceType<typeof window.MutationObserver> | undefined;
 let frame = 0;
 
 function sync(): void {
@@ -26,7 +26,7 @@ function sync(): void {
   page.value = Math.min(page.value, pageCount.value - 1);
   clip.scrollLeft = page.value * width;
   const bounds = clip.getBoundingClientRect();
-  for (const control of columns.querySelectorAll<HTMLElement>(
+  for (const control of columns.querySelectorAll<InstanceType<typeof window.HTMLElement>>(
     'button, input, select, textarea, a[href], [tabindex]',
   )) {
     const rect = control.getBoundingClientRect();
@@ -58,9 +58,9 @@ onMounted(() => {
   const clip = viewport.value;
   const columns = flow.value;
   if (!props.docked || !clip || !columns) return;
-  resize = new ResizeObserver(measure);
+  resize = new window.ResizeObserver(measure);
   resize.observe(clip);
-  content = new MutationObserver(measure);
+  content = new window.MutationObserver(measure);
   content.observe(columns, { childList: true, characterData: true, subtree: true });
   measure();
 });

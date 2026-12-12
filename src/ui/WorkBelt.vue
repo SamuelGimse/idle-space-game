@@ -51,7 +51,7 @@ const filters = [
 const selectedKey = ref<string | null>(null);
 const index = ref(0);
 const pageSize = ref(4);
-let resize: ResizeObserver | undefined;
+let resize: InstanceType<typeof window.ResizeObserver> | undefined;
 const rows = computed(() =>
   props.rows.filter((row) => filter.value === 'all' || row.kind === filter.value));
 const maxIndex = computed(() => Math.max(0, rows.value.length - pageSize.value));
@@ -107,7 +107,7 @@ watch(maxIndex, () => {
 
 onMounted(() => {
   if (!belt.value) return;
-  resize = new ResizeObserver(measure);
+  resize = new window.ResizeObserver(measure);
   resize.observe(belt.value);
   measure();
 });
