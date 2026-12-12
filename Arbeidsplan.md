@@ -113,6 +113,17 @@ Merget betyr leveranse på main, ikke automatisk lukking av sak eller full aksep
 
 **Arbeidsrekkefølge:** #8 (42e-port) og #52 (full startakseptanse) er førsteprioritet; #50/#51/#53/#56 og isolerte #57–59 kan gå parallelt. Koordiner delte workflow-/Vue-/session-filer. #19 og #3/#4 venter på faktisk asset-review/godkjenning før runtime-integrasjon. #60 kan løse beslutningsgrunnlag mens #2-gate er åpen. Alle nye saker krever faktisk teststatus, verifisert remote og avgrenset diff. Ingen ny fase 5-runtime eller promotering av kandidat før den avtalte godkjenningen.
 
+
+## Designbeslutninger 12. desember — cockpit og crafting (#85)
+
+Disse avklarte kravene overstyrer eldre plassering og startregler. Implementasjon er ikke levert.
+
+- [#85 — Explorer Bridge](https://github.com/SamuelGimse/idle-space-game/issues/85): Hele hovedskrogets bredde, avrundede baugkanter, panoramaglass, separate seter for Callum og Ellie mot baugen. To ruter bred hovedgang med fri inngang.
+- Work PC og Build PC flyttes til hver sin side av cockpiten. Begge installert, låst og ute av drift ved ny start; flykontroller er operative. Restaurering gjennom rommenes egne menyer må fungere uten PC. Behold eksisterende Build PC-opplåsing via Workshop; Work PC-krav er åpne.
+- Workshop er fysisk crafting-rom, ikke administrasjonsterminal. Behold tolv ordinære romplasser og ID-er. Workstation (`workshop`) og Workshop (`makerLab`) er separate i gjeldende modell; eventuell videre omdisponering av Workstation avklares før implementasjon.
+- Plasseringsforslag til brukerreview: Work PC øverst (nord), Build PC nederst (sør), Callum og Ellie mot panoramaglasset i øst, fri sentral gangvei. Endelig sidevalg, dimensjoner, kurver og utstyrsankere er ikke fastsatt.
+- #85 eier felles cockpitgeometri og PC-flytting; koordiner med #3, #18/#59, #20/#57, #21/#58, #52, #56 og #60. Oppdater tidligere testforventninger for PC-opplåsing til nye regler, behold faktisk ressursflyt og eldre saves. Ingen ny crafting-oppskrift eller balanse uten godkjenning.
+
 ---
 
 ## Tidligere arbeidsplan (historikk)
