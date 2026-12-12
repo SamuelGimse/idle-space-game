@@ -657,6 +657,12 @@ export function useDeckView(sprites: SpriteSet) {
     session.moveBuild(id, index);
     queueRevision.value++;
   }
+  function pauseBuild(id: string, paused: boolean): void {
+    if (session.setBuildPaused(id, paused)) queueRevision.value++;
+  }
+  function pauseRestoration(id: string, paused: boolean): void {
+    if (session.setRestorationPaused(id, paused)) queueRevision.value++;
+  }
   function cancelBuild(id: string): void {
     if (session.cancelBuild(id) && editor.id === id) editor.cancel();
     queueRevision.value++;
@@ -1108,6 +1114,7 @@ export function useDeckView(sprites: SpriteSet) {
         inform('Missing materials or queue full');
       queueRevision.value++;
     },
+    pauseRestoration,
     cancelRestoration: (id: string) => {
       if (!session.cancelRestoration(id)) inform('Materials already collected');
       queueRevision.value++;
@@ -1173,6 +1180,7 @@ export function useDeckView(sprites: SpriteSet) {
     addBuild,
     moveBuild,
     cancelBuild,
+    pauseBuild,
     botStatus,
     transportPolicy,
     transportSummary,
