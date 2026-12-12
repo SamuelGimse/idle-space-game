@@ -114,7 +114,10 @@ def main():
             cruise.get_by_role('combobox', name='Obstacles', exact=True).select_option('stop')
             cruise.get_by_role('button', name='Engage cruise', exact=True).click()
             expect(cruise.get_by_role('button', name='Update cruise course', exact=True)).to_be_visible()
-            expect(page.locator('.flight-hud').get_by_text('Heading 270°', exact=True)).to_be_visible()
+            page.clock.fast_forward(1000)
+            expect(page.locator('.flight-hud').get_by_role(
+                'img', name='Heading 270°', exact=True,
+            )).to_be_visible()
             page.get_by_role('button', name='Brake / stop (Space)', exact=True).click()
             expect(cruise.get_by_role('button', name='Engage cruise', exact=True)).to_be_visible()
             page.get_by_role('button', name='Close panel', exact=True).click()
@@ -138,9 +141,9 @@ def main():
             page.mouse.move(x, y)
             expect(canvas).to_have_class('deck active')
             page.mouse.click(x, y)
-            expect(page.get_by_text('Iron asteroid', exact=True)).to_be_visible()
+            expect(page.locator('.popover .heading strong')).to_have_text('Iron asteroid')
             page.get_by_role('button', name='Set course', exact=True).click()
-            expect(page.get_by_text('Autopilot', exact=True)).to_be_visible()
+            expect(telemetry.get_by_text('Autopilot', exact=True)).to_be_visible()
             assert canvas.bounding_box() == deck
             assert not errors, errors
             browser.close()

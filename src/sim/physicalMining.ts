@@ -84,6 +84,7 @@ export type MiningSnapshot = {
   delivered: readonly string[];
   collectorUpgrade: CollectorUpgrade | null;
   damagedCannons?: readonly BowCannonId[];
+  forwardCannons?: readonly BowCannonId[];
   unloadingProgress?: number;
 } & (
   | { version: 1 | 2; cannonFirst: boolean; inbound: string | null }
@@ -120,6 +121,7 @@ export class PhysicalMining {
   private magnetUpgrade: CollectorUpgrade | null = null;
   private power = zeroPower;
   private damagedCannons = new Set<BowCannonId>();
+  private forwardCannons = new Set<BowCannonId>();
   private unloadingProgress = 0;
 
   private readonly world: Ship;
@@ -168,7 +170,14 @@ export class PhysicalMining {
   }
 
   cannonRepairPoint(id: BowCannonId): FloorTile | undefined {
-    return miningMounts(this.world)?.bow.find((mount) => mount.id === id)?.repair;
+    return miningMounts(this.world, this.forwardCannons)?.bow.find((mount) => mount.id === id)
+      ?.repair;
+  }
+
+  moveCannon(id: BowCannonId): boolean {
+    if (!this.cannonRepairPoint(id) || this.cannon.upgrade) return false;
+    if (!this.forwardCannons.delete(id)) this.forwardCannons.add(id);
+    return true;
   }
 
   get collector() {
@@ -224,7 +233,7 @@ export class PhysicalMining {
   }
 
   private mounts(position: FloorTile) {
-    const mounts = miningMounts(this.world);
+    const mounts = miningMounts(this.world, this.forwardCannons);
     if (!mounts) return null;
     const turn = this.heading();
     const offset = (point: FloorTile) => {
@@ -326,7 +335,11 @@ export class PhysicalMining {
       incoming: this.inbound.length,
       buffered: this.buffer.length,
       bowCannons: this.world.starterDeck
-        ? bowCannonIds.map((id) => ({ id, damaged: this.damagedCannons.has(id) }))
+        ? bowCannonIds.map((id) => ({
+          id,
+          damaged: this.damagedCannons.has(id),
+          forward: this.forwardCannons.has(id),
+        }))
         : [],
       unloadSecondsRemaining:
         this.world.starterDeck && this.buffer.length
@@ -354,7 +367,7 @@ export class PhysicalMining {
   }
 
   get visuals() {
-    const mounts = miningMounts(this.world);
+    const mounts = miningMounts(this.world, this.forwardCannons);
     return mounts
       ? {
         ...mounts,
@@ -546,6 +559,9 @@ export class PhysicalMining {
       ...(this.world.starterDeck
         ? {
           damagedCannons: bowCannonIds.filter((id) => this.damagedCannons.has(id)),
+          ...(this.forwardCannons.size
+            ? { forwardCannons: bowCannonIds.filter((id) => this.forwardCannons.has(id)) }
+            : {}),
           unloadingProgress: this.unloadingProgress,
         }
         : {}),
@@ -555,6 +571,7 @@ export class PhysicalMining {
   restore(saved: MiningSnapshot): void {
     const level = collectorLevel(saved.collectorLevel, this.collectorNorth);
     const damaged = saved.damagedCannons ?? (this.world.starterDeck ? bowCannonIds : []);
+    const forward = saved.forwardCannons ?? [];
     const progress = saved.unloadingProgress ?? 0;
     const inbound =
       saved.version === 3 ? saved.inbound : saved.inbound === null ? [] : [saved.inbound];
@@ -573,7 +590,10 @@ export class PhysicalMining {
       !Array.isArray(damaged) ||
       damaged.some((id) => typeof id !== 'string' || !isBowCannonId(id)) ||
       new Set(damaged).size !== damaged.length ||
-      (!this.world.starterDeck && (damaged.length > 0 || progress !== 0)) ||
+      !Array.isArray(forward) ||
+      forward.some((id) => typeof id !== 'string' || !isBowCannonId(id)) ||
+      new Set(forward).size !== forward.length ||
+      (!this.world.starterDeck && (damaged.length > 0 || forward.length > 0 || progress !== 0)) ||
       !Number.isFinite(progress) ||
       progress < 0 ||
       progress >= unloadItemSeconds ||
@@ -642,6 +662,7 @@ export class PhysicalMining {
     for (const id of saved.delivered) this.compactDelivered(id);
     this.magnetUpgrade = upgrade ? { ...upgrade } : null;
     this.damagedCannons = new Set(damaged);
+    this.forwardCannons = new Set(forward);
     this.unloadingProgress = progress;
     this.power = zeroPower;
   }

@@ -14,6 +14,7 @@ import {
 } from '../sim/inventoryGrid.ts';
 import {
   cometSearchLabels,
+  type Panel,
   settingsTabs,
   targetAction,
   workTabs,
@@ -36,14 +37,29 @@ import {
   default as CruiseControl,
 } from './CruiseControl.vue';
 import {
+  default as DroneControl,
+} from './DroneControl.vue';
+import {
+  default as EquipmentLevel,
+} from './EquipmentLevel.vue';
+import {
   default as EquipmentProgress,
 } from './EquipmentProgress.vue';
+import {
+  default as FlightInstrument,
+} from './FlightInstrument.vue';
+import {
+  default as GunRack,
+} from './GunRack.vue';
 import {
   default as HudPages,
 } from './HudPages.vue';
 import {
   default as InventoryGrid,
 } from './InventoryGrid.vue';
+import {
+  default as MachineStatus,
+} from './MachineStatus.vue';
 import {
   default as OrderPriorityControls,
 } from './OrderPriorityControls.vue';
@@ -62,6 +78,9 @@ import {
 import {
   default as ReadoutGauge,
 } from './ReadoutGauge.vue';
+import {
+  default as ShipClock,
+} from './ShipClock.vue';
 import {
   useDeckView,
 } from './useDeckView.ts';
@@ -149,6 +168,8 @@ const {
   requestEvaCannonRepair,
   testEvaSolarFault,
   toggleCannon,
+  upgradeCannon,
+  moveCannon,
   toggleMagnet,
   cancelMiningUpgrade,
   flight,
@@ -184,7 +205,6 @@ const {
   botStatus,
   robotCapacity,
   transportPolicy,
-  transportSummary,
   setTransportPolicy,
   assignTransport,
   saving,
@@ -206,6 +226,8 @@ const {
   status,
   blocked,
   timeText,
+  minute,
+  selectedBow,
   select,
   ellieStatus,
   active,
@@ -274,7 +296,49 @@ function useScrap(): void {
   else select(stationFor('furnace'));
 }
 
+const panelIcons = {
+  computer: 'tasks',
+  construction: 'build',
+  production: 'furnace',
+  inventory: 'cargo',
+  robot: 'robot',
+  cockpit: 'helm',
+  radar: 'radar',
+  target: 'radar',
+  room: 'build',
+  expansion: 'build',
+  solar: 'power',
+  cannon: 'cannon',
+  collector: 'cargo',
+  settings: 'settings',
+  doors: 'door',
+  lights: 'lamp',
+  furniture: 'cargo',
+  tasks: 'tasks',
+  station: 'tasks',
+} as const satisfies Record<Exclude<Panel, ''>, string>;
+const panelIcon = computed(() => (panel.value ? panelIcons[panel.value] : 'tasks'));
 const docked = computed(() => starterDeck && controls.value);
+const workspace = computed(() => {
+  if (placementActive.value || panel.value === 'construction') return 'build';
+  if (panel.value === 'cannon') return 'guns';
+  if (panel.value === 'radar' || panel.value === 'cockpit' || panel.value === 'target')
+    return 'flight';
+  if (
+    !panel.value &&
+    !stationPanel.value &&
+    ((flight.value.mode !== 'Idle' && flight.value.mode !== 'EVA lock') ||
+      droneReadout.value?.active ||
+      droneReadout.value?.queued)
+  )
+    return 'flight';
+  return panel.value || 'ship';
+});
+const flightRadar = computed(() => docked.value && workspace.value === 'flight');
+const gun = computed(() => {
+  const mounts = miningReadout.value?.bowCannons;
+  return mounts?.find((mount) => mount.id === selectedBow.value) ?? mounts?.[0];
+});
 const hudPageKey = computed(() =>
   [
     panel.value,
@@ -294,7 +358,11 @@ function changeTransportPolicy(event: Event): void {
 <template>
   <section
     class="view"
-    :class="{ 'edge-hud': docked, 'radar-open': docked && panel === 'radar' }"
+    :class="{
+      'edge-hud': docked,
+      'radar-open': flightRadar,
+      [`mode-${workspace}`]: true,
+    }"
     aria-label="Ship interior"
   >
     <canvas
@@ -364,7 +432,7 @@ function changeTransportPolicy(event: Event): void {
             <span><strong>Callum</strong><small
               class="activity-status"
               :class="{ blocked }"
-            >{{ status }} · {{ timeText }}</small></span>
+            >{{ status }}</small></span>
           </button>
           <button
             class="person ellie"
@@ -378,6 +446,10 @@ function changeTransportPolicy(event: Event): void {
             >
             <span><strong>Ellie</strong><small>{{ ellieStatus }}</small></span>
           </button>
+          <ShipClock
+            :minute="minute"
+            :time="timeText"
+          />
         </header>
         <div
           v-if="active || evaReadout?.active"
@@ -422,7 +494,7 @@ function changeTransportPolicy(event: Event): void {
         </div>
         <aside
           v-if="
-            (!docked || panel !== 'radar') &&
+            !docked &&
               (flight.mode !== 'Idle' ||
                 panel === 'cockpit' ||
                 droneReadout?.active ||
@@ -431,50 +503,14 @@ function changeTransportPolicy(event: Event): void {
           class="panel flight-hud"
           aria-label="Flight telemetry"
         >
-          <div
-            class="line"
-          >
-            <strong>{{ flight.mode }}</strong><small>{{
-              flight.enginesOn ? 'Thrust on' : 'Engines off'
-            }}</small>
-          </div>
-          <ReadoutGauge
-            label="Speed"
-            :value="flight.speed"
-            :maximum="flight.maxSpeed"
-            :description="`${flight.speed.toFixed(1)} px/s`"
+          <FlightInstrument
+            :flight="flight"
           />
-          <div
-            class="line"
-          >
-            <small>Heading</small><strong>{{ flight.direction }}</strong>
-          </div>
-          <div
-            class="line"
-          >
-            <small>Acceleration</small><strong>{{ flight.thrust.toFixed(1) }} px/s²</strong>
-          </div>
-          <small>{{ flight.target }}</small>
-          <template
+          <DroneControl
             v-if="droneReadout?.active || droneReadout?.queued"
-          >
-            <small>{{
-              droneReadout.queued
-                ? 'Mining drone waiting for a processor slot'
-                : 'Mining drone · ' + droneReadout.phase
-            }}</small>
-            <button
-              v-if="
-                droneReadout.queued ||
-                  droneReadout.phase === 'outbound' ||
-                  droneReadout.phase === 'mining'
-              "
-              type="button"
-              @click="recallMiningDrone"
-            >
-              {{ droneReadout.queued ? 'Cancel drone launch' : 'Recall mining drone' }}
-            </button>
-          </template>
+            :drone="droneReadout"
+            @recall="recallMiningDrone"
+          />
           <ReadoutGauge
             v-if="flight.probe"
             label="Probe return"
@@ -485,8 +521,9 @@ function changeTransportPolicy(event: Event): void {
         </aside>
       </div>
       <RadarHud
-        v-if="docked && panel === 'radar'"
+        v-if="flightRadar"
         :map="radarMap"
+        :closable="panel === 'radar'"
         :flight="flight"
         :level="radar.level"
         :discoveries="radar.discoveries"
@@ -499,6 +536,18 @@ function changeTransportPolicy(event: Event): void {
         @collector="show('collector')"
         @inspect="inspectRadarTarget"
         @course="setRadarCourse"
+      >
+        <DroneControl
+          v-if="droneReadout?.active || droneReadout?.queued"
+          :drone="droneReadout"
+          @recall="recallMiningDrone"
+        />
+      </RadarHud>
+      <GunRack
+        v-if="docked && workspace === 'guns' && miningReadout"
+        :mining="miningReadout"
+        :selected="gun?.id ?? null"
+        @select="selectedBow = $event"
       />
       <div
         class="dock"
@@ -696,7 +745,9 @@ function changeTransportPolicy(event: Event): void {
           <div
             class="heading"
           >
-            <strong>{{ panelTitle }}</strong>
+            <PixelIcon
+              :name="panelIcon"
+            /><strong>{{ panelTitle }}</strong>
             <button
               type="button"
               class="close"
@@ -717,7 +768,11 @@ function changeTransportPolicy(event: Event): void {
               class="eva-status"
               aria-label="EVA mission"
             >
-              <strong>EVA · {{ evaReadout.phase }}</strong>
+              <MachineStatus
+                machine="suit"
+                :state="'EVA · ' + evaReadout.phase"
+                powered
+              />
               <small>{{ evaReadout.targetId }} · Drive locked ·
                 {{ Math.round(evaReadout.cableLength) }} px tether</small>
               <ReadoutGauge
@@ -847,6 +902,7 @@ function changeTransportPolicy(event: Event): void {
                 :rows="productionRows"
                 :summary="productionSummary"
                 :furnace="furnace"
+                :reduced-effects="reducedEffects"
                 :machine-priority="machinePriority"
                 :storage-ready="storageReady"
                 :can-order="canOrder"
@@ -948,19 +1004,31 @@ function changeTransportPolicy(event: Event): void {
                 <strong>Equipment upgrades</strong>
                 <small>Components are reserved, delivered and installed at the equipment. Manage orders
                   at the Work PC.</small>
-                <div
+                <template
                   v-for="option in upgradeOptions"
                   :key="option.id"
                 >
-                  <small>{{ option.detail }}</small>
-                  <button
-                    type="button"
-                    :disabled="!option.canOrder"
-                    @click="requestUpgrade(option.id)"
+                  <EquipmentProgress
+                    v-if="'level' in option"
+                    :option="option"
+                    @upgrade="requestUpgrade"
+                  />
+                  <div
+                    v-else
+                    class="equipment-installation"
                   >
-                    {{ option.label }}
-                  </button>
-                </div>
+                    <button
+                      type="button"
+                      :disabled="!option.canOrder"
+                      @click="requestUpgrade(option.id)"
+                    >
+                      <PixelIcon
+                        name="build"
+                      />{{ option.label }}
+                    </button>
+                    <small>{{ option.detail }}</small>
+                  </div>
+                </template>
                 <small>Metal plates: {{ components.metalPlate.available }} · Mechanical parts:
                   {{ components.mechanicalPart.available }}</small>
               </template>
@@ -980,6 +1048,7 @@ function changeTransportPolicy(event: Event): void {
               :rows="productionRows"
               :summary="productionSummary"
               :furnace="furnace"
+              :reduced-effects="reducedEffects"
               :machine-priority="machinePriority"
               :storage-ready="storageReady"
               :temporary-storage="!coffinFound"
@@ -1021,11 +1090,20 @@ function changeTransportPolicy(event: Event): void {
             <template
               v-else-if="panel === 'robot'"
             >
-              <strong>{{ botStatus }}</strong>
-              <small
-                v-if="robotCapacity"
-              >Processor slots {{ robotCapacity.active }}/{{ robotCapacity.maximum }}</small>
-              <small>{{ transportSummary }}</small>
+              <MachineStatus
+                machine="charger"
+                :state="botStatus"
+                powered
+                v-bind="
+                  robotCapacity
+                    ? {
+                      value: robotCapacity.active,
+                      maximum: robotCapacity.maximum,
+                      meter: 'Processor slots',
+                    }
+                    : {}
+                "
+              />
               <label>
                 Default transport worker
                 <select
@@ -1056,6 +1134,7 @@ function changeTransportPolicy(event: Event): void {
                 :rows="productionRows"
                 :summary="productionSummary"
                 :furnace="furnace"
+                :reduced-effects="reducedEffects"
                 :machine-priority="machinePriority"
                 :storage-ready="storageReady"
                 :can-order="canOrder"
@@ -1069,11 +1148,6 @@ function changeTransportPolicy(event: Event): void {
             <template
               v-else-if="panel === 'cockpit'"
             >
-              <small
-                v-if="flight.propulsion"
-              >{{ flight.propulsion.electricDrives }} electric drive(s) · Mass
-                {{ flight.propulsion.mass }}</small>
-              <small>{{ flight.mode }} · {{ flight.enginesOn ? 'Thrust active' : 'Engines off' }}</small>
               <div
                 class="choices"
               >
@@ -1090,6 +1164,7 @@ function changeTransportPolicy(event: Event): void {
                   {{ flight.mode === 'Orbit mode' ? 'Exit orbit' : 'Brake / stop (Space)' }}
                 </button>
                 <button
+                  v-if="!flightRadar"
                   type="button"
                   @click="show('radar')"
                 >
@@ -1140,43 +1215,19 @@ function changeTransportPolicy(event: Event): void {
                 :disabled="manualFlight || !!evaReadout?.active || !!probeReadout?.active"
                 @engage="setCruise"
               />
-              <div
-                class="gauges"
-              >
-                <ReadoutGauge
-                  label="Speed"
-                  :value="flight.speed"
-                  :maximum="flight.maxSpeed"
-                  :description="`${flight.speed.toFixed(1)} px/s`"
-                />
-                <ReadoutGauge
-                  label="Acceleration"
-                  :value="flight.thrust"
-                  :maximum="flight.maxThrust"
-                  :description="`${flight.thrust.toFixed(1)} px/s²`"
-                />
-              </div>
-              <div
-                class="readout"
-              >
-                <small>Heading</small><strong>{{ flight.direction }}</strong>
-                <small
-                  v-if="starterDeck"
-                >Bow</small><strong
-                  v-if="starterDeck"
-                >{{ flight.heading }}°</strong>
-                <small>Velocity X/Y</small><strong>{{ flight.velocity.x.toFixed(1) }} / {{ flight.velocity.y.toFixed(1) }}</strong>
-                <small>Destination</small><strong>{{ flight.target }}</strong>
-                <small>Hull distance</small><strong>{{
-                  flight.distance === null ? '—' : `${Math.round(flight.distance)} px`
-                }}</strong>
-                <small>Position</small><strong>{{ Math.round(flight.position.x) }}, {{ Math.round(flight.position.y) }}</strong>
-              </div>
-              <small>{{
-                starterDeck
-                  ? 'WASD thrust · Q/E turn · Space brakes · Escape releases control.'
-                  : 'WASD thrust · Release to coast · Space brakes · Escape releases control.'
+              <small
+                v-if="manualFlight"
+              >{{
+                starterDeck ? 'WASD thrust · Q/E turn · Space brakes' : 'WASD thrust · Space brakes'
               }}</small>
+              <details
+                v-if="!docked"
+                class="flight-details"
+              >
+                <summary>Flight details</summary>
+                <small>{{ Math.round(flight.position.x) }}, {{ Math.round(flight.position.y) }} ·
+                  {{ flight.thrust.toFixed(1) }} px/s²</small>
+              </details>
             </template>
             <template
               v-else-if="panel === 'radar'"
@@ -1406,9 +1457,15 @@ function changeTransportPolicy(event: Event): void {
             <template
               v-else-if="panel === 'room'"
             >
-              <small>{{
-                restoreRoom.locked ? 'Offline · restoration required' : 'Operational'
-              }}</small>
+              <div
+                class="room-service"
+                :class="{ offline: restoreRoom.locked }"
+              >
+                <PixelIcon
+                  :name="restoreRoom.locked ? 'build' : 'power'"
+                />
+                {{ restoreRoom.locked ? 'Restoration required' : 'Operational' }}
+              </div>
               <EquipmentProgress
                 v-if="selectedEquipment && !restoreRoom.locked"
                 :option="selectedEquipment"
@@ -1569,12 +1626,14 @@ function changeTransportPolicy(event: Event): void {
                 :maximum="solar.capacity"
                 :description="`${solar.demand} W`"
               />
-              <ReadoutGauge
+              <MachineStatus
                 v-if="solar.battery"
-                label="Battery charge"
+                machine="reactor"
+                :state="solar.battery.status"
+                :powered="solarEnabled"
                 :value="solar.battery.percent"
                 :maximum="100"
-                :description="solar.battery.status"
+                meter="Battery charge"
               />
               <button
                 type="button"
@@ -1616,54 +1675,63 @@ function changeTransportPolicy(event: Event): void {
             <template
               v-else-if="panel === 'cannon' && miningReadout"
             >
-              <small>Level {{ miningReadout.cannon.level }} / {{ miningReadout.cannonMaxLevel }} ·
-                {{ miningReadout.cannonOperational ? 'Operational' : 'Offline' }}</small>
-              <small
-                v-if="
-                  miningReadout.repairRequirement &&
-                    miningReadout.bowCannons.some((mount) => mount.damaged)
-                "
+              <div
+                v-if="docked && gun"
+                class="gun-actions"
               >
-                {{ miningReadout.repairRequirement }}
-              </small>
+                <strong>{{ gun.id === 'cannon-port' ? 'Port cannon' : 'Starboard cannon' }}</strong>
+                <button
+                  v-if="gun.damaged"
+                  type="button"
+                  :disabled="!!miningReadout.repairRequirement"
+                  :aria-label="
+                    gun.id === 'cannon-port'
+                      ? 'Repair port cannon by EVA'
+                      : 'Repair starboard cannon by EVA'
+                  "
+                  @click="requestEvaCannonRepair(gun.id)"
+                >
+                  Repair by EVA
+                </button>
+                <button
+                  type="button"
+                  :disabled="!miningReadout.canUpgradeCannon"
+                  title="Both cannons share upgrades"
+                  @click="upgradeCannon"
+                >
+                  Upgrade pair
+                </button>
+                <button
+                  type="button"
+                  :disabled="!miningReadout.canMoveCannon"
+                  @click="moveCannon(gun.id)"
+                >
+                  {{ gun.forward ? 'Move aft' : 'Move forward' }}
+                </button>
+                <small
+                  v-if="gun.damaged && miningReadout.repairRequirement"
+                >{{
+                  miningReadout.repairRequirement
+                }}</small>
+              </div>
+              <MachineStatus
+                v-else
+                machine="cannon"
+                :state="miningReadout.cannonOperational ? 'Operational' : 'Offline'"
+                :powered="miningReadout.cannonOperational"
+              >
+                <EquipmentLevel
+                  :level="miningReadout.cannon.level"
+                  :maximum="miningReadout.cannonMaxLevel"
+                />
+              </MachineStatus>
               <button
-                v-if="
-                  miningReadout.repairNeedsPark &&
-                    miningReadout.bowCannons.some((mount) => mount.damaged)
-                "
+                v-if="miningReadout.repairNeedsPark && gun?.damaged"
                 type="button"
                 @click="manualFlight ? toggleManualFlight() : brakeFlight()"
               >
                 {{ manualFlight ? 'Stop manual flight' : 'Brake / stop' }}
               </button>
-              <div
-                v-for="mount in miningReadout.bowCannons"
-                :key="mount.id"
-              >
-                <small>{{ mount.id === 'cannon-port' ? 'Port' : 'Starboard' }} cannon ·
-                  {{ mount.damaged ? 'Damaged' : 'Ready' }}</small>
-                <button
-                  v-if="mount.damaged"
-                  type="button"
-                  :disabled="!!miningReadout.repairRequirement"
-                  @click="requestEvaCannonRepair(mount.id)"
-                >
-                  {{
-                    mount.id === 'cannon-port'
-                      ? 'Repair port cannon by EVA'
-                      : 'Repair starboard cannon by EVA'
-                  }}
-                </button>
-              </div>
-              <div
-                class="readout"
-              >
-                <small>Interval</small><strong>{{ miningReadout.cannon.cooldownSeconds.toFixed(1) }} s</strong>
-                <small>Range</small><strong>{{ miningReadout.cannon.range }} px</strong>
-                <small>Spread</small><strong>±{{ miningReadout.cannon.spreadDegrees.toFixed(1) }}°</strong>
-                <small>Salvo</small><strong>{{ miningReadout.cannon.salvo }}</strong>
-                <small>Power</small><strong>{{ miningReadout.power.cannon }} / {{ miningReadout.cannon.watts }} W</strong>
-              </div>
               <button
                 v-if="!miningReadout.ready"
                 type="button"
@@ -1678,24 +1746,23 @@ function changeTransportPolicy(event: Event): void {
               >
                 {{ miningReadout.automatic ? 'Automatic: On' : 'Automatic: Off' }}
               </button>
-              <template
-                v-if="miningReadout.next"
+              <button
+                v-if="!docked && miningReadout.next"
+                type="button"
+                @click="select(stationFor('constructionPc'))"
               >
-                <small>Next level: {{ miningReadout.next.upgradeBars }} ×
-                  {{ materialNames[miningReadout.next.upgradeMaterial] }} ·
-                  {{ miningReadout.next.upgradeSeconds }} s active work</small>
-                <button
-                  type="button"
-                  @click="select(stationFor('constructionPc'))"
-                >
-                  Open Construction PC
-                </button>
-              </template>
+                Open Construction PC
+              </button>
               <template
                 v-if="miningReadout.upgrade"
               >
-                <small>Upgrade: {{ miningReadout.upgrade.stage }} ·
-                  {{ Math.floor(miningReadout.upgrade.progressSeconds) }} s worked</small>
+                <ReadoutGauge
+                  v-if="miningReadout.next"
+                  label="Cannon upgrade"
+                  :value="miningReadout.upgrade.progressSeconds"
+                  :maximum="miningReadout.next.upgradeSeconds"
+                  :description="miningReadout.upgrade.stage"
+                />
                 <button
                   type="button"
                   :disabled="miningReadout.upgrade.stage !== 'reserved'"
@@ -1704,20 +1771,29 @@ function changeTransportPolicy(event: Event): void {
                   Cancel upgrade
                 </button>
               </template>
-              <small
-                v-if="starterDeck"
-              >Armed bow cannons fire automatically at asteroids in range while parked, flying
-                manually or cruising on a set course.</small>
-              <small
-                v-else
-              >Set course to an asteroid. The cannon fires automatically when stopped, in range
-                and powered.</small>
             </template>
             <template
               v-else-if="panel === 'collector' && miningReadout"
             >
-              <small>Level {{ miningReadout.collector.level }} / {{ miningReadout.collectorMaxLevel }} ·
-                {{ miningReadout.ready ? 'Operational' : 'Offline' }}</small>
+              <MachineStatus
+                machine="collector"
+                :state="
+                  !miningReadout.ready
+                    ? 'Offline'
+                    : miningReadout.collectorActive
+                      ? 'Pulling ore'
+                      : 'Standby'
+                "
+                :powered="miningReadout.collectorActive"
+                :value="miningReadout.buffered"
+                :maximum="miningReadout.collector.capacity"
+                meter="Buffer"
+              >
+                <EquipmentLevel
+                  :level="miningReadout.collector.level"
+                  :maximum="miningReadout.collectorMaxLevel"
+                />
+              </MachineStatus>
               <div
                 class="readout"
               >
@@ -1879,45 +1955,73 @@ function changeTransportPolicy(event: Event): void {
               </div>
               <div
                 v-else-if="settingsTab === 'display'"
-                class="choices"
+                class="choices console-switches"
               >
                 <button
                   type="button"
+                  :aria-pressed="soundEnabled"
+                  :aria-label="soundEnabled ? 'Sound: On' : 'Sound: Off'"
                   @click="toggleSound"
                 >
-                  {{ soundEnabled ? 'Sound: On' : 'Sound: Off' }}
+                  <PixelIcon
+                    name="sound"
+                  />Sound<span
+                    class="toggle"
+                    aria-hidden="true"
+                  />
                 </button>
                 <button
                   type="button"
+                  :aria-pressed="!reducedEffects"
+                  :aria-label="reducedEffects ? 'Light effects: Off' : 'Light effects: On'"
                   @click="toggleEffects"
                 >
-                  {{ reducedEffects ? 'Light effects: Off' : 'Light effects: On' }}
+                  <PixelIcon
+                    name="lamp"
+                  />Effects<span
+                    class="toggle"
+                    aria-hidden="true"
+                  />
                 </button>
                 <button
                   type="button"
                   :aria-pressed="routeMode"
                   @click="toggleRoute"
                 >
-                  Route
+                  <PixelIcon
+                    name="route"
+                  />Route<span
+                    class="toggle"
+                    aria-hidden="true"
+                  />
                 </button>
                 <button
                   type="button"
                   :aria-pressed="grid"
                   @click="toggleGrid"
                 >
-                  Grid / hitbox
+                  <PixelIcon
+                    name="grid"
+                  />Grid / hitbox<span
+                    class="toggle"
+                    aria-hidden="true"
+                  />
                 </button>
                 <button
                   type="button"
                   @click="show('doors')"
                 >
-                  Doors
+                  <PixelIcon
+                    name="door"
+                  />Doors
                 </button>
                 <button
                   type="button"
                   @click="show('lights')"
                 >
-                  Lighting
+                  <PixelIcon
+                    name="lamp"
+                  />Lighting
                 </button>
               </div>
               <div
@@ -1965,7 +2069,12 @@ function changeTransportPolicy(event: Event): void {
                 :aria-pressed="entry.open"
                 @click="toggleDoor(entry.door)"
               >
-                <i />{{ entry.name }}<small>{{ entry.state }}</small>
+                <PixelIcon
+                  name="door"
+                /><i />{{ entry.name
+                }}<small
+                  class="sr-only"
+                >{{ entry.state }}</small>
               </button>
             </div>
             <template
@@ -1991,7 +2100,9 @@ function changeTransportPolicy(event: Event): void {
                   :aria-pressed="power[item.id]"
                   @click="toggleLight(item.id)"
                 >
-                  <i />{{ item.label }}<kbd>{{ item.key }}</kbd>
+                  <PixelIcon
+                    name="lamp"
+                  /><i />{{ item.label }}
                 </button>
               </div>
             </template>
@@ -2008,45 +2119,73 @@ function changeTransportPolicy(event: Event): void {
         >
           <button
             type="button"
+            aria-label="Work PC"
+            :aria-pressed="workspace === 'computer'"
             @click="select(stationFor('desk'))"
           >
-            Work PC
+            <PixelIcon
+              name="tasks"
+            /><span>Work</span>
           </button>
           <button
             type="button"
+            aria-label="Construction PC"
+            :aria-pressed="workspace === 'build'"
             @click="select(stationFor('constructionPc'))"
           >
-            Construction PC
+            <PixelIcon
+              name="build"
+            /><span>Build</span>
           </button>
           <button
             type="button"
+            aria-label="Pip"
+            :aria-pressed="workspace === 'robot'"
             @click="show('robot')"
           >
-            Pip
+            <PixelIcon
+              name="robot"
+            /><span>Pip</span>
           </button>
           <button
             type="button"
+            aria-label="Inventory"
+            :aria-pressed="workspace === 'inventory'"
             @click="select(stationFor('coffin'))"
           >
-            Inventory
+            <PixelIcon
+              name="cargo"
+            /><span>Cargo</span>
           </button>
           <button
             type="button"
+            aria-label="Navigation"
+            :aria-pressed="workspace === 'flight'"
             @click="select(stationFor('pilotSeat'))"
           >
-            Navigation
+            <PixelIcon
+              name="helm"
+            /><span>Flight</span>
           </button>
           <button
             type="button"
+            aria-label="Radar"
+            :aria-pressed="panel === 'radar'"
             @click="show('radar')"
           >
-            Radar
+            <PixelIcon
+              name="radar"
+            /><span>Radar</span>
           </button>
           <button
             type="button"
+            aria-label="Settings"
+            :aria-pressed="workspace === 'settings'"
             @click="show('settings')"
           >
-            Settings
+            <PixelIcon
+              name="settings"
+            /><span>Settings</span>
           </button>
           <button
             type="button"

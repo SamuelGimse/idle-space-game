@@ -738,6 +738,7 @@ select {
   --edge-right: max(8px, env(safe-area-inset-right));
   --edge-bottom: env(safe-area-inset-bottom, 0px);
   --hud-page: clamp(80px, 12dvh, 112px);
+  --toolbar-overlay-height: 36px;
   --radar-size: clamp(120px, 15vw, 202px);
   --radar-top: calc(var(--edge-top) + 45px);
   background: #05080e;
@@ -958,7 +959,8 @@ select {
   .edge-hud .top-hud .camera-controls {
     justify-self: end;
   }
-  .edge-hud.radar-open {
+  .edge-hud.radar-open,
+  .edge-hud.mode-guns {
     --radar-top: calc(var(--edge-top) + 75px);
   }
 }
@@ -966,6 +968,7 @@ select {
   .edge-hud {
     --radar-size: min(43vw, 165px);
     --hud-page: clamp(96px, 16dvh, 116px);
+    --toolbar-overlay-height: 68px;
   }
   .edge-hud .dock .ship-toolbar {
     width: 100%;
@@ -985,9 +988,120 @@ select {
 @media (max-height: 500px) {
   .edge-hud {
     --hud-page: clamp(60px, 18dvh, 86px);
-    --radar-size: clamp(108px, 27dvh, 144px);
+    --radar-size: min(145px, 43vw);
   }
-  .edge-hud.radar-open {
+  .edge-hud.radar-open,
+  .edge-hud.mode-guns {
     --radar-top: calc(var(--edge-top) + 43px);
   }
+}
+
+.ship-toolbar button {
+  gap: 5px;
+}
+.ship-toolbar button[aria-pressed='true'] {
+  background: #243b39;
+  border-color: #81bca7;
+  color: #dcffe9;
+}
+.mode-build .edge-panel {
+  border-color: #588b8c;
+  background: #111e25f5;
+}
+.mode-guns .edge-panel {
+  border-color: #a07553;
+}
+.mode-flight .edge-panel {
+  border-color: #6d8f87;
+}
+.edge-hud.radar-open:has(.edge-panel) {
+  --flight-controls-height: calc(var(--toolbar-overlay-height) + var(--hud-page) + 36px);
+}
+.gun-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 7px;
+  padding-block-end: 4px;
+}
+.gun-actions small {
+  color: #c4ad96;
+}
+.flight-details {
+  color: #d1bda0;
+}
+.console-switches button {
+  gap: 5px;
+}
+.console-switches .toggle {
+  display: inline-flex;
+  height: 10px;
+  width: 18px;
+  margin-inline-start: 2px;
+  align-items: center;
+  box-shadow: inset 0 0 0 1px #8b6f58;
+  background: #0e1317;
+  padding: 2px;
+}
+.console-switches .toggle::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  background: #937565;
+}
+.console-switches button[aria-pressed='true'] .toggle {
+  justify-content: flex-end;
+  box-shadow: inset 0 0 0 1px #7ca591;
+}
+.console-switches button[aria-pressed='true'] .toggle::before {
+  background: #a2e6ba;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (max-width: 720px), (max-height: 520px) {
+  .crew {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  }
+  .edge-hud .person {
+    min-width: 0;
+  }
+}
+@media (max-width: 550px) {
+  .ship-toolbar button {
+    gap: 3px;
+  }
+  .edge-hud .ship-toolbar button svg {
+    display: block;
+    width: 12px;
+    height: 12px;
+  }
+}
+
+.room-service {
+  width: fit-content;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 6px;
+  border: 1px solid #47665b;
+  background: #172823;
+  color: #bfdfc9;
+  font-size: 11px;
+}
+.room-service svg {
+  width: 13px;
+  height: 13px;
+  fill: currentcolor;
+}
+.room-service.offline {
+  border-color: #735a3e;
+  background: repeating-linear-gradient(135deg, #322920 0 5px, #2a241e 5px 10px);
+  color: #f3bc7d;
 }

@@ -59,6 +59,34 @@ function restoreRoom(session: CrewSession, id: string): void {
   until(session, () => !session.roomReadout(id).locked);
 }
 
+test('compact bow cannon mounts move independently and survive a checkpoint', () => {
+  const starter = () => new CrewSession(createStarterHome(), undefined, 0, false, true, true);
+  const session = starter();
+  const mining = session.mining;
+  ok(mining);
+  const originalPort = mining.cannonRepairPoint('cannon-port');
+  const originalStarboard = mining.cannonRepairPoint('cannon-starboard');
+  ok(originalPort && originalStarboard);
+
+  ok(session.moveCannon('cannon-port'));
+  const moved = mining.cannonRepairPoint('cannon-port');
+  ok(moved && moved.x > originalPort.x);
+  equal(moved.y, originalPort.y);
+  deepStrictEqual(mining.cannonRepairPoint('cannon-starboard'), originalStarboard);
+  deepStrictEqual(
+    session.miningReadout?.bowCannons.map((mount) => mount.damaged),
+    [true, true],
+  );
+
+  const restored = starter();
+  restored.restore(session.snapshot());
+  deepStrictEqual(restored.mining?.cannonRepairPoint('cannon-port'), moved);
+  ok(restored.setCruise({ heading: 270, speed: 12, obstacles: 'avoid' }));
+  until(restored, () => restored.systems.speed > 0, 10);
+  equal(restored.moveCannon('cannon-port'), false);
+  deepStrictEqual(restored.mining?.cannonRepairPoint('cannon-port'), moved);
+});
+
 test('compact mining resumes EVA repairs and timed unloading through a checkpoint', () => {
   function starter(): CrewSession {
     return new CrewSession(createStarterHome(), undefined, 0, false, true, true);

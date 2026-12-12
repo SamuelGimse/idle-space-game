@@ -277,7 +277,7 @@ export function isBowCannonId(id: string): id is BowCannonId {
   return bowCannonIds.some((entry) => entry === id);
 }
 
-function bowCannonMounts(ship: Ship) {
+function bowCannonMounts(ship: Ship, forward: ReadonlySet<BowCannonId> | undefined) {
   const room = ship.rooms.find((entry) => entry.id === 'cockpit');
   if (!ship.starterDeck || !room) return [];
   const start = tilePosition(room);
@@ -286,7 +286,7 @@ function bowCannonMounts(ship: Ship) {
     const wall = sourceTileSize + 10;
     const row = index === 0 ? -wall : room.height * sourceTileSize + wall;
     const muzzle = {
-      x: start.x + 4 * sourceTileSize - anchor.x,
+      x: start.x + (forward?.has(id) ? 6 : 4) * sourceTileSize - anchor.x,
       y: start.y + row - anchor.y,
     };
     return { id, muzzle, repair: { x: muzzle.x + 8, y: muzzle.y } };
@@ -307,7 +307,7 @@ export function legacyBowCannonRepairPoint(ship: Ship, id: string): FloorTile | 
 }
 
 /** Mounts use ship-relative source pixels, shared by rendering and the simulation. */
-export function miningMounts(ship: Ship) {
+export function miningMounts(ship: Ship, forward?: ReadonlySet<BowCannonId>) {
   const controls = miningRoomControls(ship);
   if (!controls) return null;
   const anchor = shipAnchorFor(ship);
@@ -317,6 +317,6 @@ export function miningMounts(ship: Ship) {
     cannon: mount(controls.cannon),
     collector: mount(controls.collector),
     collectorNorth: ship.starterDeck === true,
-    bow: bowCannonMounts(ship),
+    bow: bowCannonMounts(ship, forward),
   };
 }

@@ -43,6 +43,18 @@ small {
 progress {
   width: 100%;
   height: 8px;
-  accent-color: #c49b67;
+  appearance: none;
+  color: #83bea9;
+  background: #333b3f;
+  mask-image: repeating-linear-gradient(90deg, #000 0 7px, transparent 7px 9px);
+}
+progress::-webkit-progress-bar {
+  background: #333b3f;
+}
+progress::-webkit-progress-value {
+  background: linear-gradient(#a7d5bc 1px, #71ac9c 1px);
+}
+progress::-moz-progress-bar {
+  background: linear-gradient(#a7d5bc 1px, #71ac9c 1px);
 }
 </style>
