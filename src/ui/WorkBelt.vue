@@ -217,46 +217,44 @@ onUnmounted(() => resize?.disconnect());
         v-if="selected"
         class="belt-detail"
       >
-        <template>
-          <strong
-            :title="selected.label"
-          >{{ selected.label }}</strong>
-          <button
-            v-for="action in actions"
-            :key="action"
-            type="button"
-            :aria-label="
-              action === 'moveUp'
-                ? 'Move earlier'
-                : action === 'moveDown'
-                  ? 'Move later'
-                  : beltAction(action)
-            "
-            @click="emit('action', selected, action)"
+        <strong
+          :title="selected.label"
+        >{{ selected.label }}</strong>
+        <button
+          v-for="action in actions"
+          :key="action"
+          type="button"
+          :aria-label="
+            action === 'moveUp'
+              ? 'Move earlier'
+              : action === 'moveDown'
+                ? 'Move later'
+                : beltAction(action)
+          "
+          @click="emit('action', selected, action)"
+        >
+          {{ action === 'priority' ? (selected.priority ?? 'Priority') : beltAction(action) }}
+        </button>
+        <select
+          v-if="assignments.length"
+          :value="selected.capabilities.requestedAssignment ?? 'default'"
+          :disabled="!assignments.some((choice) => choice.allowed)"
+          aria-label="Assign worker"
+          @change="changeAssignment"
+        >
+          <option
+            v-for="choice in assignments"
+            :key="choice.id"
+            :value="choice.id"
+            :disabled="!choice.allowed"
           >
-            {{ action === 'priority' ? (selected.priority ?? 'Priority') : beltAction(action) }}
-          </button>
-          <select
-            v-if="assignments.length"
-            :value="selected.capabilities.requestedAssignment ?? 'default'"
-            :disabled="!assignments.some((choice) => choice.allowed)"
-            aria-label="Assign worker"
-            @change="changeAssignment"
-          >
-            <option
-              v-for="choice in assignments"
-              :key="choice.id"
-              :value="choice.id"
-              :disabled="!choice.allowed"
-            >
-              {{ choice.label }}
-            </option>
-          </select>
-          <small
-            v-if="!actions.length && !assignments.length"
-            :title="capabilityReason(selected.capabilities.actions.cancel)"
-          >{{ selected.text }}</small>
-        </template>
+            {{ choice.label }}
+          </option>
+        </select>
+        <small
+          v-if="!actions.length && !assignments.length"
+          :title="capabilityReason(selected.capabilities.actions.cancel)"
+        >{{ selected.text }}</small>
       </div>
     </template>
     <div

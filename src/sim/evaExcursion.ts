@@ -214,9 +214,10 @@ export function tickEvaExcursion(
   if (
     !evaTravelClear(environment, plan.route, current.distance, distance, plan.clearance) ||
     !evaTravelClear(environment, plan.route, 0, distance, plan.clearance)
-  )
+  ) {
     const stopped = plan.drifting ? { ...current, driftSpeed: 0 } : current;
-  return outbound ? recallEvaExcursion(stopped) : stopped;
+    return outbound ? recallEvaExcursion(stopped) : stopped;
+  }
   const phase = outbound
     ? distance === length
       ? 'work'
