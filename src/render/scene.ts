@@ -155,7 +155,7 @@ export type SceneOptions = {
   solarEnabled?: boolean;
   flightPosition?: FloorTile;
   flightThrust?: FloorTile;
-  mining?: NonNullable<PhysicalMining['visuals']>;
+  mining?: PhysicalMining;
   universe?: Universe;
   pilotSeated?: boolean;
   coffinFound?: boolean;
@@ -816,8 +816,8 @@ export function startScene(
       viewWidth * camera.zoom,
       viewHeight * camera.zoom,
     );
-    if (state.mining) {
-      const mining = state.mining;
+    const mining = state.mining?.visuals;
+    if (mining) {
       const relativePoint = (point: FloorTile) =>
         camera.toViewport({ x: shipAnchor.x + point.x, y: shipAnchor.y + point.y });
       const worldPoint = (point: FloorTile) =>
@@ -874,9 +874,10 @@ export function startScene(
     );
     const area = areas.find((entry) => contains(entry, local));
     const state = read();
-    if (state.mining) {
+    const mining = state.mining?.visuals;
+    if (mining) {
       for (const action of ['cannon', 'collector'] as const) {
-        const mount = state.mining[action];
+        const mount = mining[action];
         const bounds = {
           x: shipAnchor.x + mount.x - 12,
           y: shipAnchor.y + mount.y - 12,

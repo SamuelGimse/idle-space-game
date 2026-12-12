@@ -86,10 +86,10 @@ export class ShipSystems {
   private geometry: Ship['rooms'];
   private readonly ship: Ship;
 
-  constructor(
-    ship: Ship = createHome(),
-    private readonly physicalMining = false,
-  ) {
+  private readonly physicalMining: boolean;
+
+  constructor(ship: Ship = createHome(), physicalMining = false) {
+    this.physicalMining = physicalMining;
     this.ship = ship;
     this.geometry = ship.rooms;
   }

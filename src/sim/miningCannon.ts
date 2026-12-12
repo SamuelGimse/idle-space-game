@@ -139,10 +139,13 @@ export class MiningCannon {
   private collected = new Set<string>();
   private pending: Upgrade | null = null;
 
-  constructor(
-    private readonly universe: Universe,
-    private readonly inventory: Inventory,
-  ) {}
+  private readonly universe: Universe;
+  private readonly inventory: Inventory;
+
+  constructor(universe: Universe, inventory: Inventory) {
+    this.universe = universe;
+    this.inventory = inventory;
+  }
 
   get level(): number {
     return this.currentLevel;

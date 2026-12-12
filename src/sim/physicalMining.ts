@@ -77,11 +77,14 @@ export class PhysicalMining {
   private magnetUpgrade: CollectorUpgrade | null = null;
   private power = zeroPower;
 
-  constructor(
-    private readonly world: Ship,
-    private readonly universe: Universe,
-    private readonly inventory: Inventory,
-  ) {
+  private readonly world: Ship;
+  private readonly universe: Universe;
+  private readonly inventory: Inventory;
+
+  constructor(world: Ship, universe: Universe, inventory: Inventory) {
+    this.world = world;
+    this.universe = universe;
+    this.inventory = inventory;
     this.cannon = new MiningCannon(universe, inventory);
   }
 

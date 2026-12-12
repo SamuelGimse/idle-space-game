@@ -318,6 +318,9 @@ export class CrewSession {
       if (this.exploration.mining && this.systems.target(this.exploration.miningTarget ?? '')?.kind === 'asteroid')
         throw new Error('Prototype and physical asteroid extraction cannot coexist');
       this.mining.restore(saved.mining);
+      if ((!this.cargoRestored || !this.collectorAvailable) &&
+          (saved.mining.cannon.nextShotId !== 1 || this.mining.pendingCount || this.mining.carriedMaterial))
+        throw new Error('Mining hardware is not restored');
       if (!this.exploration.coffinFound && this.temporaryUsed > 8)
         throw new Error('Temporary storage capacity exceeded');
     }
@@ -395,7 +398,7 @@ export class CrewSession {
   }
 
   get miningVisuals() {
-    return this.collectorAvailable && this.mining ? this.mining.visuals : null;
+    return this.collectorAvailable ? this.mining : null;
   }
 
   get miningReadout() {
