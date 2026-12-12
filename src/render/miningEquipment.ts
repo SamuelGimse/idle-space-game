@@ -61,10 +61,7 @@ export function paintMagnetFloor(
   if (active) block(c, bounds.x + 8, bounds.y + bounds.height - 2, 8, 2, '#7ac9b0');
 }
 
-export function miningExteriorBounds(
-  mount: FloorTile,
-  kind: 'cannon' | 'collector',
-): Rectangle {
+export function miningExteriorBounds(mount: FloorTile, kind: 'cannon' | 'collector'): Rectangle {
   return kind === 'cannon'
     ? { x: mount.x - 17, y: mount.y - 24, width: 34, height: 32 }
     : { x: mount.x - 12, y: mount.y - 24, width: 24, height: 24 };

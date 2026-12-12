@@ -62,9 +62,7 @@ test('magnet is one aligned floor assembly with no added collision or changed se
   expect(collectorFloor.y + collectorFloor.height).toBe(southWall);
   expect(collectorFloor.height).toBe(16);
   expect(collectorFloor.y).toBe(tilePosition(receiver).y + receiver.height * 16);
-  expect(stationFor('collectorIntake', ship)?.tiles).toEqual([
-    { x: room.x + 3, y: room.y + 3 },
-  ]);
+  expect(stationFor('collectorIntake', ship)?.tiles).toEqual([{ x: room.x + 3, y: room.y + 3 }]);
   for (const x of [receiver.x, receiver.x + 1]) {
     expect(isWalkable(ship, { x, y: room.y + room.height - 1 })).toBe(true);
   }

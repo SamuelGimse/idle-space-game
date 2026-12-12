@@ -122,8 +122,8 @@ import {
 import {
   miningExteriorBounds,
   paintCannonMount,
-  paintMagneticReceiver,
   paintMagnetFloor,
+  paintMagneticReceiver,
   paintMiningExterior,
 } from './miningEquipment.ts';
 import {
@@ -738,7 +738,12 @@ export function startScene(
     powered(c, world, state.power);
     const collectorFloor = state.mining ? miningRoomControls(world)?.collectorFloor : undefined;
     if (collectorFloor && state.mining)
-      paintMagnetFloor(c, collectorFloor, art.equipment, state.mining.powerAllocation.collector > 0);
+      paintMagnetFloor(
+        c,
+        collectorFloor,
+        art.equipment,
+        state.mining.powerAllocation.collector > 0,
+      );
     const childFeet = state.ellieFeet ?? { x: 14, y: 14 };
     const callumPose = callumMotion.update(travel.feet, time, travel.direction);
     const elliePose = ellieMotion.update(childFeet, time, state.ellieDirection);
