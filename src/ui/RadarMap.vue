@@ -142,13 +142,21 @@ const rows = computed(() =>
           <small
             v-if="target.detail"
           >{{ target.detail.distance }} px from hull ·
-            {{ target.detail.remaining }} resources</small>
+            {{
+              target.kind === 'comet'
+                ? target.detail.remaining > 0
+                  ? 'Unsearched'
+                  : 'Searched'
+                : target.detail.remaining + ' resources'
+            }}</small>
         </button>
         <button
           v-if="target.detail"
           type="button"
           :aria-label="'Course to ' + target.name"
-          :disabled="target.detail.remaining === 0"
+          :disabled="
+            target.kind !== 'comet' && target.kind !== 'planet' && target.detail.remaining === 0
+          "
           @click="emit('course', target.id)"
         >
           Course

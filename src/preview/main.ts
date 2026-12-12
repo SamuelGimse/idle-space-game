@@ -35,6 +35,7 @@ import {
   slotsPerPage,
 } from '../sim/inventoryGrid.ts';
 import {
+  cometSearchLabels,
   furnitureName,
   type Panel,
   type SettingsTab,
@@ -195,6 +196,7 @@ async function start(): Promise<void> {
     metalPlate: art.equipment.stockMetalPlate?.toDataURL() ?? '',
     mechanicalPart: art.equipment.stockMechanicalPart?.toDataURL() ?? '',
     metalRod: art.equipment.stockIronIngot?.toDataURL() ?? '',
+    frozenSeeds: art.equipment.stockFrozenSeeds?.toDataURL() ?? '',
   };
   element<HTMLImageElement>('callum').src = art.callum;
   element<HTMLImageElement>('ellie').src = art.ellie;
@@ -232,6 +234,11 @@ async function start(): Promise<void> {
         : `${flight.target} · ${Math.round(flight.distance)} px`,
     );
     element<HTMLProgressElement>('flight-speed-meter').value = flight.speed;
+    element('flight-probe').hidden = !flight.probe;
+    if (flight.probe) {
+      setText('probe-time', `${flight.probe.remaining} s remaining`);
+      element<HTMLProgressElement>('probe-progress').value = flight.probe.elapsed;
+    }
   }
 
   function updateCamera(camera: ShipCamera): void {
@@ -354,6 +361,7 @@ async function start(): Promise<void> {
         ironOre: session.ironOre,
         ironBar: session.ironBars,
         scrap: session.scrap,
+        frozenSeeds: session.frozenSeeds,
         ...session.components,
       },
       inventoryPageIndex,
@@ -1098,7 +1106,7 @@ async function start(): Promise<void> {
         session.toggleManualFlight();
         renderPanel();
       }),
-      button('Brake / stop (Space)', () => {
+      button(flight.mode === 'Orbit mode' ? 'Exit orbit' : 'Brake / stop (Space)', () => {
         session.brakeFlight();
         renderPanel();
       }),
@@ -1179,23 +1187,29 @@ async function start(): Promise<void> {
       if (!readout) continue;
       const row = block('div', '', 'queue-row');
       const name = block('span', index + 1 + '. ' + target.name);
+      const availability = readout.cometSearch
+        ? readout.cometSearch.result
+          ? 'Searched'
+          : 'Unsearched'
+        : readout.remaining + ' resources';
       name.append(
         block(
           'small',
           `${Math.round(target.distance)} px from center · ${target.outsideRange ? 'Outside radar range' : 'Within radar range'}` +
             (target.course ? ' · Current course' : ''),
         ),
-        block('small', `${readout.distance} px from hull · ${readout.remaining} resources`),
+        block('small', readout.distance + ' px from hull · ' + availability),
       );
       const open = button('Inspect', () => inspect(target.id));
       open.setAttribute('aria-label', `Inspect ${target.name}`);
       open.setAttribute('aria-pressed', String(target.selected));
       const course = button('Course', () => {
         const current = session.targetReadout(target.id);
-        if (current && current.remaining > 0) session.setCourse(target.id);
+        if (current && (current.orbit || current.cometSearch || current.remaining > 0))
+          session.setCourse(target.id);
         renderPanel();
       });
-      course.disabled = readout.remaining === 0;
+      course.disabled = !readout.orbit && !readout.cometSearch && readout.remaining === 0;
       course.setAttribute('aria-label', `Course to ${target.name}`);
       const controls = block('div', '', 'row-controls');
       controls.append(open, course);
@@ -1219,9 +1233,12 @@ async function start(): Promise<void> {
       container.append(block('small', 'Target is no longer available.'));
       return;
     }
-    const status =
-      target.remaining === 0
-        ? 'Exhausted'
+    const status = target.orbit?.active
+      ? 'Orbit mode'
+      : target.remaining === 0
+        ? target.cometSearch
+          ? 'Searched'
+          : 'Exhausted'
         : !target.inRange
           ? 'Approach target'
           : !target.stopped
@@ -1232,15 +1249,24 @@ async function start(): Promise<void> {
     readout.append(
       block('small', 'Distance from hull'),
       block('strong', `${target.distance} px`),
-      block('small', 'Resources remaining'),
-      block('strong', String(target.remaining)),
+      block('small', target.cometSearch ? 'Search status' : 'Resources remaining'),
+      block(
+        'strong',
+        target.cometSearch
+          ? target.cometSearch.result
+            ? cometSearchLabels[target.cometSearch.result]
+            : 'Unsearched'
+          : String(target.remaining),
+      ),
     );
     container.append(readout);
     const course = button('Set course', () => {
       session.setCourse(target.id);
       renderPanel();
     });
-    course.disabled = target.remaining === 0 || session.exclusiveExteriorWork;
+    course.disabled =
+      (!target.orbit && !target.cometSearch && target.remaining === 0) ||
+      session.exclusiveExteriorWork;
     const probe = target.kind === 'planet' ? session.probeReadout : null;
     const collect = button(
       session.evaEnabled && target.kind === 'wreck'
@@ -1249,7 +1275,10 @@ async function start(): Promise<void> {
           ? 'Launch mining probe'
           : targetAction(target.kind),
       () => {
-        if (target.kind === 'wreck' && session.evaEnabled) {
+        if (target.kind === 'comet') {
+          const result = session.searchComet(target.id);
+          if (result) inform(cometSearchLabels[result]);
+        } else if (target.kind === 'wreck' && session.evaEnabled) {
           if (!session.requestEvaSalvage(target.id))
             inform('EVA unavailable: check route, Airlock and Callum');
           else inform('EVA ordered');
@@ -1257,13 +1286,19 @@ async function start(): Promise<void> {
           const result = session.salvageTarget(target.id);
           if (result)
             inform(result === 'coffin' ? 'Storage Coffin recovered' : 'Recovered 1 iron ore');
-        } else if (!session.mineTarget(target.id) && probe) {
+        } else if (session.mineTarget(target.id)) {
+          if (target.kind === 'planet') inform(probe ? 'Probe launch ordered' : 'Probe launched');
+        } else if (probe) {
           inform('Probe unavailable: check the launch path and the chamber door');
         }
         renderPanel();
       },
     );
-    collect.disabled = target.kind === 'wreck' ? !target.canSalvage : !target.canMine;
+    collect.disabled = target.cometSearch
+      ? !!(target.cometSearch.result || target.cometSearch.requirement)
+      : target.kind === 'wreck'
+        ? !target.canSalvage
+        : !target.canMine;
     if (target.miningRequirement) {
       container.append(block('small', target.miningRequirement));
     }
@@ -1286,24 +1321,44 @@ async function start(): Promise<void> {
     }
     const actions = block('div', '', 'actions');
     actions.append(course);
+    if (target.orbit) {
+      const orbit = button(target.orbit.active ? 'Exit orbit' : 'Enter orbit', () => {
+        if (target.orbit?.active) session.brakeFlight();
+        else session.enterOrbit(target.id);
+        renderPanel();
+      });
+      orbit.disabled = !!target.orbit.requirement;
+      actions.append(orbit);
+      if (target.orbit.requirement) container.append(block('small', target.orbit.requirement));
+      if (target.orbit.probe)
+        container.append(block('small', 'Stay in orbit until the probe returns.'));
+    }
     if (session.miningEnabled && target.kind === 'asteroid') {
       readout.append(block('small', 'Asteroid health'), block('strong', String(target.health)));
       actions.append(button('Mining Cannon', () => show('cannon')));
     } else actions.append(collect);
-    container.append(
-      actions,
-      block(
-        'small',
-        session.miningEnabled && target.kind === 'asteroid'
-          ? 'Automatic physical mining. Set course and stop within cannon range.'
-          : session.evaEnabled && target.kind === 'wreck'
-            ? 'Physical EVA · restore Airlock and stop in range before ordering salvage.'
-            : probe
-              ? 'Callum controls the unmanned probe from its launch chamber.'
-              : 'Prototype resource operation. Physical EVA and probes are planned replacements.',
-      ),
-      button('Back to radar', () => show('radar')),
-    );
+    if (target.cometSearch) {
+      container.append(actions);
+      if (!target.cometSearch.result)
+        container.append(
+          block(
+            'small',
+            target.cometSearch.requirement ?? 'Search the ice for a frozen seed sample.',
+          ),
+        );
+      container.append(button('Back to radar', () => show('radar')));
+      return;
+    }
+    container.append(actions);
+    if (session.miningEnabled && target.kind === 'asteroid')
+      container.append(
+        block('small', 'Automatic physical mining. Set course and stop within cannon range.'),
+      );
+    if (session.evaEnabled && target.kind === 'wreck')
+      container.append(
+        block('small', 'Physical EVA · restore Airlock and stop in range before ordering salvage.'),
+      );
+    container.append(button('Back to radar', () => show('radar')));
   }
 
   function renderPanel(): void {
@@ -1842,6 +1897,7 @@ async function start(): Promise<void> {
       ],
       solarEnabled: session.systems.solarEnabled,
       flightPosition: session.systems.position,
+      flightOrbit: session.systems.orbitPath,
       flightThrust: session.systems.thrust,
       universe: session.systems.universe,
       ...(session.miningVisuals ? { mining: session.miningVisuals } : {}),
@@ -2002,7 +2058,7 @@ async function start(): Promise<void> {
         event.target instanceof HTMLSelectElement
       )
         return;
-      if (session.systems.setKey(event.code, true)) {
+      if (session.setFlightKey(event.code, true)) {
         event.preventDefault();
         return;
       }
@@ -2041,7 +2097,7 @@ async function start(): Promise<void> {
   window.addEventListener(
     'keyup',
     (event) => {
-      session.systems.setKey(event.code, false);
+      session.setFlightKey(event.code, false);
     },
     { signal },
   );

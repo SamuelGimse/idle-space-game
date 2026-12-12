@@ -473,7 +473,7 @@ function paintEngineConnections(c: Surface): void {
   block(c, 58, 101, 22, 6, '#292731');
   for (const [index, color] of ['#b58065', '#768fa0', '#c1a570'].entries()) {
     block(c, 46, 35 + index * 2, 13 + index, 1, color);
-    block(c, 58 + index * 2, 35 + index * 2, 1, 68 + index);
+    block(c, 58 + index * 2, 35 + index * 2, 1, 68 + index, color);
     block(c, 58 + index * 2, 102 + index, 22 - index * 2, 1, color);
   }
   for (const y of [52, 84]) block(c, 56, y, 8, 3, '#756f6c');

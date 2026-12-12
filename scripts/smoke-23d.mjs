@@ -81,6 +81,7 @@ function gridTotals(stock) {
 
 test('Grid is a paginated projection of the single reservation ledger', () => {
   const inventory = new Inventory({ ironOre: 2600, ironBar: 180 });
+  inventory.deposit('frozenSeeds', 1);
   inventory.reserve('production:A', 'ironOre', 142);
   inventory.reserve('build:A', 'ironBar', 103);
   const stock = () => Object.fromEntries(materialIds.map((id) => [id, inventory.view(id)]));

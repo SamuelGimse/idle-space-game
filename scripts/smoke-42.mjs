@@ -121,7 +121,10 @@ test('37: deterministic sectors in either traversal order, including negative co
       nearby,
       b.around({ x: x * sectorSize + 2048, y: y * sectorSize + 2048 }, 2048),
     );
-    assert.ok(nearby.some((target) => target.kind === 'asteroid'));
+    assert.equal(
+      nearby.some((target) => target.id === `sector:${x}:${y}:asteroid`),
+      first[index].some((target) => target.kind === 'asteroid'),
+    );
   }
 });
 
@@ -164,9 +167,14 @@ test('40: moving planet, orbital collection and deeper resources with collector 
   assert.notDeepEqual(session.systems.universe.target(id, 60).position, target.position);
   fly(session, id);
   const stock = session.systems.universe.remaining(id);
+  assert.equal(session.mineTarget(id), false);
+  assert.ok(session.enterOrbit(id));
   assert.ok(session.mineTarget(id));
-  until(session, () => !session.exploration.mining, 20);
+  session.tick(119);
+  assert.equal(session.ironOre.total, 0);
+  until(session, () => !session.exploration.mining, 2);
   assert.equal(session.ironOre.total, 1);
+  assert.equal(session.systems.orbitTarget, id);
   assert.equal(session.systems.universe.remaining(id), stock - 1);
   assert.ok(session.upgradeCollector());
   assert.equal(session.systems.universe.remaining(id), stock - 1 + target.deepStock);

@@ -354,6 +354,7 @@ export class PhysicalMining {
         recharge: this.cannon.recharge,
         projectiles: this.cannon.projectiles,
         fragments: this.cannon.fragments,
+        impacts: this.cannon.impacts,
       }
       : null;
   }

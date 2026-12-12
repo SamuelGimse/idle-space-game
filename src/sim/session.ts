@@ -141,6 +141,9 @@ import {
   type TransportWorker,
 } from './transportPolicy.ts';
 import {
+  cometContainsSeeds,
+} from './universe.ts';
+import {
   type WorkCapabilities,
   workCapabilities,
   workCapabilityContext,
@@ -149,6 +152,7 @@ import {
 type Home = ReturnType<typeof createHome>;
 
 export type UpgradeKind = 'computer' | 'radar' | 'collector' | 'cannon' | StationEquipmentId;
+export type CometSearchResult = 'seeds' | 'empty';
 type UpgradeOption = {
   readonly id: UpgradeKind;
   readonly label: string;
@@ -445,6 +449,8 @@ export class CrewSession {
       saved.exploration ?? new Exploration(this.world).snapshot(),
       !saved.systems?.universe,
     );
+    if (this.exploration.probe && this.exploration.miningTarget !== this.systems.orbitTarget)
+      throw new Error('An active probe requires the matching orbit');
     const priority = saved.machinePriority ?? 'off';
     if (!machinePriorities.includes(priority)) throw new Error('Invalid machine priority');
     this.production.automaticPriority = priority;
@@ -503,6 +509,8 @@ export class CrewSession {
         saved.construction.orders.length)
     )
       throw new Error('Storage not recovered');
+    if (this.frozenSeeds.total && !this.exploration.coffinFound)
+      throw new Error('Frozen samples require the Storage Coffin');
     this.construction.restore(saved.construction);
     if (this.mining && saved.mining) {
       if (
@@ -565,7 +573,7 @@ export class CrewSession {
           this.director.transport !== null ||
           saved.director.activeJob !== null)) ||
       (this.eva?.active && this.probe?.active) ||
-      (this.starterDeck && this.systems.evaLocked !== this.exclusiveExteriorWork) ||
+      this.systems.evaLocked !== (!!this.eva?.active || !!this.probe?.holdsShip) ||
       (this.probe?.active && !this.exploration.coffinFound) ||
       (this.exclusiveExteriorWork &&
         (this.callumCargo ||
@@ -573,8 +581,7 @@ export class CrewSession {
           this.food.meals?.active ||
           saved.director.activeJob ||
           saved.director.activeTransport ||
-          saved.director.family.eventId ||
-          !this.systems.evaLocked)) ||
+          saved.director.family.eventId)) ||
       this.usedCapacity > this.director.capacity
     ) {
       throw new Error('Invalid saved task ownership or queue capacity');
@@ -762,6 +769,10 @@ export class CrewSession {
     return this.inventory.view('scrap');
   }
 
+  get frozenSeeds() {
+    return this.inventory.view('frozenSeeds');
+  }
+
   roomReadout(id: string) {
     const readout = this.restoration.readout(id);
     return {
@@ -914,18 +925,21 @@ export class CrewSession {
       systems.speed > 0.001
         ? `${Math.round(((Math.atan2(velocity.x, -velocity.y) * 180) / Math.PI + 360) % 360) % 360}°`
         : 'Stationary';
-    const target = systems.autoTarget ? systems.target(systems.autoTarget) : undefined;
+    const destination = systems.orbitTarget ?? systems.autoTarget;
+    const target = destination ? systems.target(destination) : undefined;
     const mode = this.eva?.active
       ? 'EVA lock'
-      : systems.autoTarget
-        ? 'Autopilot'
-        : this.manualFlightReady
-          ? 'Manual'
-          : systems.manualRequested
-            ? 'Awaiting pilot'
-            : systems.speed > 0.001
-              ? 'Coasting'
-              : 'Idle';
+      : systems.orbitTarget
+        ? 'Orbit mode'
+        : systems.autoTarget
+          ? 'Autopilot'
+          : this.manualFlightReady
+            ? 'Manual'
+            : systems.manualRequested
+              ? 'Awaiting pilot'
+              : systems.speed > 0.001
+                ? 'Coasting'
+                : 'Idle';
     return {
       mode,
       direction,
@@ -938,6 +952,7 @@ export class CrewSession {
       target: target?.name ?? 'No destination',
       distance: target ? Math.max(0, systems.gapTo(target.id)) : null,
       position: systems.position,
+      probe: this.probe?.readout.flight ?? this.exploration.probe,
     };
   }
 
@@ -1003,15 +1018,24 @@ export class CrewSession {
     if (!target || !this.systems.universe.isKnown(id)) return undefined;
     const distance = Math.max(0, this.systems.gapTo(id));
     const canMine = this.canMineTarget(id);
+    const remaining = this.systems.universe.remaining(id);
     return {
       id,
       name: target.name,
       kind: target.kind,
       distance: Math.round(distance),
-      remaining: this.systems.universe.remaining(id),
-      inRange:
-        this.systems.withinRange(id) || (!!this.probe && target.kind === 'planet' && canMine),
+      remaining,
+      inRange: this.systems.withinRange(id) || this.systems.orbitTarget === id,
       stopped: this.systems.stopped,
+      orbit:
+        target.kind === 'planet'
+          ? {
+            active: this.systems.orbitTarget === id,
+            requirement:
+              this.systems.orbitTarget === id ? null : this.systems.orbitRequirement(id),
+            probe: this.exploration.miningTarget === id ? this.exploration.probe : null,
+          }
+          : null,
       canSalvage: this.evaEnabled
         ? this.canStartEva &&
           this.exploration.canSalvage(this.systems.position, id) &&
@@ -1020,7 +1044,15 @@ export class CrewSession {
           this.systems.stopped &&
           this.exploration.canSalvage(this.systems.position, id),
       canMine,
-      miningRequirement: target.kind === 'wreck' ? null : this.miningRequirement(id),
+      miningRequirement:
+        target.kind === 'asteroid' || target.kind === 'planet' ? this.miningRequirement(id) : null,
+      cometSearch:
+        target.kind === 'comet'
+          ? {
+            result: remaining === 0 ? this.cometResult(id) : null,
+            requirement: remaining > 0 ? this.cometSearchRequirement(id) : null,
+          }
+          : null,
       health: this.mining?.cannon.health(id) ?? null,
     };
   }
@@ -1028,15 +1060,18 @@ export class CrewSession {
   get flightSummary(): string {
     const position = this.systems.position;
     const target = this.systems.autoTarget;
-    const mode = target
-      ? 'Autopilot · ' + (this.systems.target(target)?.name ?? target)
-      : this.manualFlightReady
-        ? 'WASD controls active'
-        : this.systems.manualRequested
-          ? 'Waiting for pilot'
-          : this.systems.speed > 0.001
-            ? 'Coasting'
-            : 'Flight idle';
+    const orbit = this.systems.orbitTarget;
+    const mode = orbit
+      ? 'Orbit mode · ' + (this.systems.target(orbit)?.name ?? orbit)
+      : target
+        ? 'Autopilot · ' + (this.systems.target(target)?.name ?? target)
+        : this.manualFlightReady
+          ? 'WASD controls active'
+          : this.systems.manualRequested
+            ? 'Waiting for pilot'
+            : this.systems.speed > 0.001
+              ? 'Coasting'
+              : 'Flight idle';
     return `${mode} · X ${Math.round(position.x)} Y ${Math.round(position.y)} · ${this.systems.speed.toFixed(1)} px/s · Engines ${this.systems.enginesOn ? 'on' : 'off'}`;
   }
 
@@ -1123,14 +1158,37 @@ export class CrewSession {
   }
 
   canMineTarget(id: SpaceTargetId): boolean {
-    if (this.probe && this.systems.target(id)?.kind === 'planet')
-      return !this.exclusiveExteriorWork && !this.miningRequirement(id);
+    const planet = this.systems.target(id)?.kind === 'planet';
+    if (this.probe && planet) return !this.exclusiveExteriorWork && !this.miningRequirement(id);
     return (
       !this.exclusiveExteriorWork &&
       !this.miningRequirement(id) &&
-      this.systems.stopped &&
-      this.exploration.canMine(this.systems.position, id)
+      (planet ? this.systems.orbitTarget === id : this.systems.stopped) &&
+      this.exploration.canMine(this.systems.position, id, planet)
     );
+  }
+
+  private cometResult(id: SpaceTargetId): CometSearchResult {
+    return cometContainsSeeds(id) ? 'seeds' : 'empty';
+  }
+
+  private cometSearchRequirement(id: SpaceTargetId): string | null {
+    if (this.eva?.active) return 'Wait until Callum is back aboard.';
+    if (!this.cargoRestored || !this.exploration.coffinFound)
+      return 'Recover the Storage Coffin to store frozen samples.';
+    if (!this.systems.withinRange(id)) return 'Approach the comet.';
+    if (!this.systems.stopped) return 'Stop the ship before searching.';
+    return null;
+  }
+
+  searchComet(id: SpaceTargetId): CometSearchResult | null {
+    const query = this.targetReadout(id)?.cometSearch;
+    if (!query || query.result || query.requirement) return null;
+    this.releaseManualControl();
+    const result = this.cometResult(id);
+    if (result === 'seeds') this.inventory.deposit('frozenSeeds', 1);
+    this.systems.universe.consume(id);
+    return result;
   }
 
   get canMine(): boolean {
@@ -1507,12 +1565,27 @@ export class CrewSession {
       });
     }
     this.releaseManualControl();
-    return this.exploration.startMining(this.systems.position, id);
+    return this.exploration.startMining(this.systems.position, id, this.systems.orbitTarget === id);
   }
 
   brakeFlight(): void {
+    if (this.probe?.requestOrbitExit()) return;
     this.systems.brake();
     this.exploration.stopMining();
+  }
+
+  setFlightKey(code: string, down: boolean): boolean {
+    if (down && code === 'Space' && this.probe?.requestOrbitExit()) return true;
+    const handled = this.systems.setKey(code, down);
+    if (handled && code === 'Space' && down) this.exploration.stopMining();
+    return handled;
+  }
+
+  enterOrbit(id: SpaceTargetId): boolean {
+    if (this.exclusiveExteriorWork || !this.systems.enterOrbit(id)) return false;
+    if (this.travel.active?.id === 'manual-flight') this.travel.cancel();
+    this.exploration.stopMining();
+    return true;
   }
 
   setCourse(target: SpaceTargetId | null): void {
@@ -2343,6 +2416,7 @@ export class CrewSession {
       [...(this.world.lockedRooms ?? [])],
       this.restoration.rows.map((row) => ({ ...row, progress: Math.floor(row.progress * 100) })),
       this.scrap,
+      this.frozenSeeds,
       this.components,
       this.starterDeck ? this.metals : null,
       this.starterDeck ? this.equipmentLevels : null,
@@ -2360,6 +2434,7 @@ export class CrewSession {
       this.systems.batteryGauges?.usage,
       this.systems.manualRequested,
       this.systems.autoTarget,
+      this.systems.orbitTarget,
       this.systems.stopped,
       this.systems.enginesOn,
       Math.floor(this.systems.speed),
@@ -2454,7 +2529,7 @@ export class CrewSession {
     this.probe?.tick(dt);
     const miningTarget = this.exploration.miningTarget;
     const canPowerExtraction =
-      this.systems.stopped &&
+      (this.exploration.probe ? this.systems.orbitTarget === miningTarget : this.systems.stopped) &&
       !this.systems.manualRequested &&
       (!miningTarget || !this.miningRequirement(miningTarget));
     const extractionWatts =
@@ -2497,8 +2572,13 @@ export class CrewSession {
     const miningPowered = batteryStep
       ? extractionWatts > 0
       : this.systems.generation >= 40 && canPowerExtraction;
-    this.exploration.tick(dt, this.systems.position, miningPowered, () =>
-      this.production.receiveOre(1));
+    this.exploration.tick(
+      dt,
+      this.systems.position,
+      miningPowered,
+      () => this.production.receiveOre(1),
+      this.systems.orbitTarget,
+    );
     if (batteryStep) {
       this.systems.settleBattery(dt, batteryStep.solar, used + (foodPowered ? foodDemand : 0));
     }

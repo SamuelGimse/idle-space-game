@@ -222,6 +222,7 @@ function readLedger(session: CrewSession, saved: Snapshot): MigrationLedger {
     ironOre: session.ironOre,
     ironBar: session.ironBars,
     scrap: session.scrap,
+    frozenSeeds: session.frozenSeeds,
     ...session.components,
     ...session.metals,
   };

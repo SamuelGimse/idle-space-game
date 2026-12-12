@@ -16,6 +16,7 @@ export const materialIds = [
   'copperBar',
   'titaniumOre',
   'titaniumBar',
+  'frozenSeeds',
 ] as const satisfies readonly MaterialId[];
 export const materialNames: Record<MaterialId, string> = {
   ironOre: 'Iron ore',
@@ -23,6 +24,7 @@ export const materialNames: Record<MaterialId, string> = {
   scrap: 'Scrap',
   metalPlate: 'Metal plate',
   mechanicalPart: 'Mechanical part',
+  frozenSeeds: 'Frozen seeds',
   metalRod: 'Metal rod',
   copperOre: 'Copper ore',
   copperBar: 'Copper bar',

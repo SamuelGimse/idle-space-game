@@ -1,6 +1,9 @@
 import type {
   Station,
 } from '../content/home.ts';
+import type {
+  SpaceKind,
+} from './universe.ts';
 
 export type Panel =
   | ''
@@ -62,9 +65,15 @@ export function stationPanelFor(id: Station['id']): Panel {
   }
 }
 
-export function targetAction(kind: 'wreck' | 'planet' | 'asteroid'): string {
+export const cometSearchLabels = {
+  seeds: 'Frozen seeds recovered',
+  empty: 'No seeds found',
+} as const;
+
+export function targetAction(kind: SpaceKind): string {
   if (kind === 'wreck') return 'Salvage wreck';
-  if (kind === 'planet') return 'Collect in orbit';
+  if (kind === 'planet') return 'Launch probe';
+  if (kind === 'comet') return 'Search comet';
   return 'Mine iron ore';
 }
 

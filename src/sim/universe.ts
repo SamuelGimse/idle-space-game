@@ -8,13 +8,26 @@ import type {
 
 export const sectorSize = 4096;
 export const universeSeed = 20261211;
+const massiveWreckRadius = 440;
+export const largestWreckRadius = 680;
+const planetRegionSize = 8;
+const largestPlanetRadius = 10400;
+const planetOrbitRadius = 90;
+const planetFlightClearance = 1450;
+const homeSector = { x: 0, y: 0 };
 const coordinateLimit = 1_000_000;
 const radarRanges = [1800, 3600, 7200] as const;
 const maxLevel = 3;
 const maxRecords = 100_000;
 
 export type SpaceTargetId = string;
-export type SpaceKind = 'asteroid' | 'wreck' | 'planet';
+export type SpaceKind = 'asteroid' | 'wreck' | 'planet' | 'comet';
+const spaceNames: Record<SpaceKind, string> = {
+  asteroid: 'Iron asteroid',
+  wreck: 'Derelict',
+  planet: 'Planet',
+  comet: 'Ice comet',
+};
 export type SpaceTarget = {
   readonly id: SpaceTargetId;
   readonly name: string;
@@ -63,11 +76,77 @@ function validSector(value: number): boolean {
   return Number.isSafeInteger(value) && Math.abs(value) <= coordinateLimit;
 }
 
-/** Each sector is independent of traversal order. Keep the original tutorial region clear. */
-export function generateSector(x: number, y: number, advancedOres = false): readonly SpaceTarget[] {
+function rareSector(x: number, y: number, size: number, salt: number): boolean {
+  const regionX = Math.floor(x / size);
+  const regionY = Math.floor(y / size);
+  return (
+    x - regionX * size === hashCoordinates(regionX, regionY, universeSeed + salt) % size &&
+    y - regionY * size === hashCoordinates(regionX, regionY, universeSeed + salt + 1) % size
+  );
+}
+
+function regionPlanet(regionX: number, regionY: number): FloorTile {
+  return {
+    x: regionX * planetRegionSize + 3 + (hashCoordinates(regionX, regionY, universeSeed + 82) % 2),
+    y: regionY * planetRegionSize + 3 + (hashCoordinates(regionX, regionY, universeSeed + 83) % 2),
+  };
+}
+
+function planetCenter(x: number, y: number): FloorTile {
+  return x === 0 && y === 0
+    ? { x: 4450, y: 4500 }
+    : { x: x * sectorSize + 2974, y: y * sectorSize + 3024 };
+}
+
+function planetRadius(x: number, y: number): number {
+  if (x === 0 && y === 0) return 2850;
+  const size = fraction(x, y, 11);
+  return size < 0.22
+    ? 7200 + Math.floor((size / 0.22) * (largestPlanetRadius - 7200))
+    : 2420 + Math.floor(size * 720);
+}
+
+function* nearbyPlanetSectors(bounds: Rectangle): Iterable<FloorTile> {
+  const margin = largestPlanetRadius + planetOrbitRadius;
+  const regionSpan = sectorSize * planetRegionSize;
+  const minX = Math.floor((bounds.x - margin) / regionSpan);
+  const maxX = Math.floor((bounds.x + bounds.width + margin) / regionSpan);
+  const minY = Math.floor((bounds.y - margin) / regionSpan);
+  const maxY = Math.floor((bounds.y + bounds.height + margin) / regionSpan);
+  yield homeSector;
+  for (let y = minY; y <= maxY; y++) {
+    for (let x = minX; x <= maxX; x++) {
+      yield regionPlanet(x, y);
+    }
+  }
+}
+
+function* intersectingPlanets(position: FloorTile, extent: number): Generator<SpaceTargetId> {
+  const { x, y } = position;
+  const bounds = { x: x - extent, y: y - extent, width: extent * 2, height: extent * 2 };
+  for (const sector of nearbyPlanetSectors(bounds)) {
+    const center = planetCenter(sector.x, sector.y);
+    if (
+      Math.hypot(x - center.x, y - center.y) <
+      planetRadius(sector.x, sector.y) + planetOrbitRadius + extent
+    )
+      yield `sector:${sector.x}:${sector.y}:planet`;
+  }
+}
+
+function sectorTargets(
+  x: number,
+  y: number,
+  legacy = false,
+  advancedOres = false,
+): readonly SpaceTarget[] {
   if (!validSector(x) || !validSector(y)) return [];
   const targets: SpaceTarget[] = [];
   const home = Math.abs(x) <= 1 && Math.abs(y) <= 1;
+  const homePlanet = x === 0 && y === 0;
+  const region = regionPlanet(Math.floor(x / planetRegionSize), Math.floor(y / planetRegionSize));
+  const planet =
+    homePlanet || (legacy ? !home && fraction(x, y, 8) > 0.42 : region.x === x && region.y === y);
   const origin = { x: x * sectorSize, y: y * sectorSize };
   const offset = (salt: number) => Math.round((fraction(x, y, salt) - 0.5) * (home ? 360 : 1100));
   const name = `${x}:${y}`;
@@ -80,15 +159,19 @@ export function generateSector(x: number, y: number, advancedOres = false): read
     deepStock = 0,
   ): SpaceTarget => ({
     id: `sector:${x}:${y}:${kind}`,
-    name: `${kind === 'asteroid' ? 'Iron asteroid' : kind === 'wreck' ? 'Derelict' : 'Planet'} ${name}`,
+    name: spaceNames[kind] + ' ' + name,
     kind,
     position: { x: origin.x + localX, y: origin.y + localY },
     radius,
     stock,
     deepStock,
   });
+  function addSmallBody(target: SpaceTarget): void {
+    const extent = target.radius + (target.orbit?.radius ?? 0) + planetFlightClearance;
+    if (legacy || intersectingPlanets(target.position, extent).next().done) targets.push(target);
+  }
   if (!home) {
-    targets.push(
+    addSmallBody(
       make(
         'asteroid',
         950 + offset(1),
@@ -97,19 +180,29 @@ export function generateSector(x: number, y: number, advancedOres = false): read
         6 + Math.floor(fraction(x, y, 4) * 11),
       ),
     );
-    if (fraction(x, y, 5) > 0.35)
-      targets.push(make('wreck', 3000 + offset(6), 1000 + offset(7), 48, 2));
+    if (legacy ? fraction(x, y, 5) > 0.35 : !planet && rareSector(x, y, 5, 58)) {
+      const massive = !legacy && fraction(x, y, 19) < 0.27;
+      const radius = legacy
+        ? 48
+        : massive
+          ? massiveWreckRadius +
+            Math.floor(fraction(x, y, 20) * (largestWreckRadius - massiveWreckRadius + 1))
+          : 86 + Math.floor(fraction(x, y, 13) * 34);
+      const wreck = make('wreck', 3000 + offset(6), 1000 + offset(7), radius, 2);
+      addSmallBody(massive ? { ...wreck, name: 'Massive derelict ' + name } : wreck);
+    }
   }
-  if (x === 0 && y === 0) {
-    targets.push(make('wreck', 3120, 780, 48, 2));
+  if (homePlanet) {
+    targets.push(make('wreck', legacy ? 3120 : 3270, legacy ? 780 : 310, legacy ? 48 : 104, 2));
   }
   if (advancedOres && (!home || (x === 0 && (y === 0 || y === -1)))) {
     const copper = home ? y === 0 : fraction(x, y, 13) < 0.65;
-    targets.push({
+    const starterCopper = homePlanet && !legacy;
+    addSmallBody({
       ...make(
         'asteroid',
-        3350 + offset(14),
-        2150 + offset(15),
+        (starterCopper ? 2480 : 3350) + offset(14),
+        (starterCopper ? 330 : 2150) + offset(15),
         54,
         22 + Math.floor(fraction(x, y, 16) * 16),
       ),
@@ -119,21 +212,72 @@ export function generateSector(x: number, y: number, advancedOres = false): read
     });
   }
   // The first planet is close enough to discover with a radar upgrade, but not in the tutorial routes.
-  if ((x === 0 && y === 0) || (!home && fraction(x, y, 8) > 0.42)) {
-    const planet = make(
+  if (planet) {
+    const center = planetCenter(x, y);
+    const body = make(
       'planet',
-      2900 + offset(9),
-      2900 + offset(10),
-      165 + Math.floor(fraction(x, y, 11) * 55),
+      legacy ? 2900 + offset(9) : center.x - origin.x,
+      legacy ? 2900 + offset(10) : center.y - origin.y,
+      legacy ? 165 + Math.floor(fraction(x, y, 11) * 55) : planetRadius(x, y),
       20,
       40,
     );
     targets.push({
-      ...planet,
-      orbit: { radius: 90, period: 1800, phase: fraction(x, y, 12) * Math.PI * 2 },
+      ...body,
+      name: body.radius >= 7200 ? 'Giant planet ' + name : body.name,
+      orbit: { radius: planetOrbitRadius, period: 1800, phase: fraction(x, y, 12) * Math.PI * 2 },
     });
   }
+  // The first comet is a radar-upgrade discovery, away from the starter mining course.
+  if (!legacy && (homePlanet || (!home && !planet && rareSector(x, y, 4, 130)))) {
+    const radius = 58 + Math.floor(fraction(x, y, 16) * 20);
+    const orbit = { radius: 112, period: 840, phase: fraction(x, y, 17) * Math.PI * 2 };
+    const comet = {
+      ...make('comet', (homePlanet ? 50 : 900) + offset(14), 2940 + offset(15), radius, 1),
+      orbit,
+    };
+    if (homePlanet) targets.push(comet);
+    else addSmallBody(comet);
+  }
   return targets;
+}
+
+/** Asteroids are scattered by sector, with clear space around rarer planets. */
+export function generateSector(x: number, y: number, advancedOres = false): readonly SpaceTarget[] {
+  return sectorTargets(x, y, false, advancedOres);
+}
+
+function sectorAddress(id: SpaceTargetId): readonly [number, number] | null {
+  if (typeof id !== 'string') return null;
+  const match = /^sector:(-?\d+):(-?\d+):(asteroid|mineral|wreck|planet|comet)$/.exec(id);
+  return match ? [Number(match[1]), Number(match[2])] : null;
+}
+
+/** The world seed fixes the result, including across return visits and reloads. */
+export function cometContainsSeeds(id: SpaceTargetId): boolean {
+  const address = sectorAddress(id);
+  return !!address && id.endsWith(':comet') && fraction(address[0], address[1], 118) < 0.25;
+}
+
+function historicalTarget(
+  id: SpaceTargetId,
+  includeAsteroids: boolean,
+  advancedOres: boolean,
+): SpaceTarget | undefined {
+  if (
+    typeof id !== 'string' ||
+    !(
+      id.endsWith(':wreck') ||
+      id.endsWith(':planet') ||
+      (advancedOres && id.endsWith(':mineral')) ||
+      (includeAsteroids && id.endsWith(':asteroid'))
+    )
+  )
+    return undefined;
+  const address = sectorAddress(id);
+  return address
+    ? sectorTargets(...address, true, advancedOres).find((target) => target.id === id)
+    : undefined;
 }
 
 export type UniverseSave = {
@@ -144,6 +288,7 @@ export type UniverseSave = {
   readonly collectorLevel: number;
   readonly extracted: readonly (readonly [SpaceTargetId, number])[];
   readonly discovered: readonly SpaceTargetId[];
+  readonly retainedTargets?: readonly SpaceTargetId[];
 };
 
 export class Universe {
@@ -153,6 +298,9 @@ export class Universe {
   private readonly extracted = new Map<SpaceTargetId, number>();
   private readonly discoveries = new Set<SpaceTargetId>(['wreck', 'asteroid']);
   private readonly sectors = new Map<string, readonly SpaceTarget[]>();
+  private retained = new Map<SpaceTargetId, SpaceTarget>();
+  private readonly retainedSectors = new Map<string, SpaceTarget[]>();
+  private blockedPlanets = new Set<SpaceTargetId>();
   private nextScan = 0;
   private lastScan: FloorTile | null = null;
 
@@ -188,13 +336,17 @@ export class Universe {
     return result;
   }
 
-  private base(id: SpaceTargetId): SpaceTarget | undefined {
+  private generatedTarget(id: SpaceTargetId): SpaceTarget | undefined {
     const fixed = spaceTargets.find((target) => target.id === id);
     if (fixed) return fixed;
-    if (typeof id !== 'string') return undefined;
-    const match = /^sector:(-?\d+):(-?\d+):(asteroid|mineral|wreck|planet)$/.exec(id);
-    if (!match) return undefined;
-    return this.sector(Number(match[1]), Number(match[2])).find((target) => target.id === id);
+    const address = sectorAddress(id);
+    return address ? this.sector(...address).find((target) => target.id === id) : undefined;
+  }
+
+  private base(id: SpaceTargetId): SpaceTarget | undefined {
+    return (
+      this.retained.get(id) ?? (this.blockedPlanets.has(id) ? undefined : this.generatedTarget(id))
+    );
   }
 
   target(id: SpaceTargetId, at = this.elapsed): SpaceTarget | undefined {
@@ -247,10 +399,10 @@ export class Universe {
 
   /** Only materialise sectors intersecting the requested rectangle. */
   inBounds(bounds: Rectangle, at = this.elapsed): readonly SpaceTarget[] {
-    const margin = 350;
+    const margin = 340;
     const result: SpaceTarget[] = [];
-    const append = (base: SpaceTarget) => {
-      const target = this.target(base.id, at);
+    const append = (id: SpaceTargetId) => {
+      const target = this.target(id, at);
       if (!target || this.depleted(target.id)) return;
       if (
         target.position.x + target.radius < bounds.x ||
@@ -261,7 +413,7 @@ export class Universe {
         return;
       result.push(target);
     };
-    for (const target of spaceTargets) append(target);
+    for (const target of spaceTargets) append(target.id);
     const minX = Math.floor((bounds.x - margin) / sectorSize);
     const maxX = Math.floor((bounds.x + bounds.width + margin) / sectorSize);
     const minY = Math.floor((bounds.y - margin) / sectorSize);
@@ -270,8 +422,16 @@ export class Universe {
       throw new Error('Requested sector range too large');
     for (let y = minY; y <= maxY; y++)
       for (let x = minX; x <= maxX; x++) {
-        for (const target of this.sector(x, y)) append(target);
+        const generated = this.sector(x, y);
+        for (const target of generated) {
+          if (target.kind !== 'planet') append(target.id);
+        }
+        for (const target of this.retainedSectors.get(`${x}:${y}`) ?? []) {
+          if (!generated.some(({ id }) => id === target.id)) append(target.id);
+        }
       }
+    // Planets span multiple sectors. Look them up by region so local flight queries stay small.
+    for (const { x, y } of nearbyPlanetSectors(bounds)) append(`sector:${x}:${y}:planet`);
     return result;
   }
 
@@ -346,10 +506,13 @@ export class Universe {
       collectorLevel: this.collector,
       extracted: [...this.extracted.entries()].sort(([a], [b]) => a.localeCompare(b)),
       discovered: this.knownIds,
+      retainedTargets: [...this.retained.keys()].sort(),
     };
   }
 
   restore(saved?: UniverseSave): void {
+    const retained = new Map<SpaceTargetId, SpaceTarget>();
+    const blockedPlanets = new Set<SpaceTargetId>();
     if (saved) {
       if (
         saved.version !== 1 ||
@@ -365,12 +528,35 @@ export class Universe {
         !Array.isArray(saved.extracted) ||
         saved.extracted.length > maxRecords ||
         !Array.isArray(saved.discovered) ||
-        saved.discovered.length > maxRecords
+        saved.discovered.length > maxRecords ||
+        (saved.retainedTargets !== undefined &&
+          (!Array.isArray(saved.retainedTargets) || saved.retainedTargets.length > maxRecords))
       )
         throw new Error('Invalid universe save');
+      const recorded = new Set([...saved.discovered, ...saved.extracted.map(([id]) => id)]);
+      // Old saves keep surveyed bodies at their original coordinates and collision radii.
+      for (const id of saved.retainedTargets ?? recorded) {
+        const target = historicalTarget(
+          id,
+          saved.retainedTargets !== undefined || !this.generatedTarget(id),
+          this.advancedOres,
+        );
+        if (target && recorded.has(id) && !retained.has(id)) retained.set(id, target);
+        else if (saved.retainedTargets !== undefined)
+          throw new Error('Invalid retained world target');
+      }
+      for (const target of retained.values()) {
+        for (const planet of intersectingPlanets(
+          target.position,
+          target.radius + (target.orbit?.radius ?? 0) + planetFlightClearance,
+        )) {
+          if (!recorded.has(planet)) blockedPlanets.add(planet);
+        }
+      }
+      const resolve = (id: SpaceTargetId) => retained.get(id) ?? this.generatedTarget(id);
       const unique = new Set<string>();
       for (const [id, count] of saved.extracted) {
-        const target = this.base(id);
+        const target = resolve(id);
         if (
           !target ||
           unique.has(id) ||
@@ -383,7 +569,7 @@ export class Universe {
       }
       if (
         new Set(saved.discovered).size !== saved.discovered.length ||
-        saved.discovered.some((id) => !this.base(id))
+        saved.discovered.some((id) => !resolve(id))
       )
         throw new Error('Invalid discoveries');
     }
@@ -394,6 +580,17 @@ export class Universe {
     for (const [id, count] of saved?.extracted ?? []) this.extracted.set(id, count);
     this.discoveries.clear();
     for (const id of saved?.discovered ?? ['wreck', 'asteroid']) this.discoveries.add(id);
+    this.retained = retained;
+    this.blockedPlanets = blockedPlanets;
+    this.retainedSectors.clear();
+    for (const target of retained.values()) {
+      const address = sectorAddress(target.id);
+      if (!address) continue;
+      const key = address.join(':');
+      const sector = this.retainedSectors.get(key) ?? [];
+      sector.push(target);
+      this.retainedSectors.set(key, sector);
+    }
     this.nextScan = 0;
     this.lastScan = null;
   }

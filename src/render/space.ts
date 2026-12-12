@@ -56,40 +56,66 @@ export function paintSpace(canvas: HTMLCanvasElement): void {
 }
 
 const planetSprites = new Map<string, HTMLCanvasElement>();
+const planetPalettes = [
+  { surface: [190, 122, 74], glow: [157, 102, 63], bands: true },
+  { surface: [106, 151, 176], glow: [83, 138, 198], bands: false },
+  { surface: [133, 145, 124], glow: [116, 155, 138], bands: false },
+  { surface: [167, 128, 152], glow: [146, 114, 174], bands: true },
+] as const;
+
+function planetNoise(x: number, y: number, salt: number): number {
+  const left = Math.floor(x);
+  const top = Math.floor(y);
+  const u = x - left;
+  const v = y - top;
+  const across = u * u * (3 - 2 * u);
+  const down = v * v * (3 - 2 * v);
+  const upper =
+    (1 - across) * hashCoordinates(left, top, salt) + across * hashCoordinates(left + 1, top, salt);
+  const lower =
+    (1 - across) * hashCoordinates(left, top + 1, salt) +
+    across * hashCoordinates(left + 1, top + 1, salt);
+  return ((1 - down) * upper + down * lower) / 4294967296;
+}
 
 function planetSprite(target: SpaceTarget): HTMLCanvasElement {
   const cached = planetSprites.get(target.id);
   if (cached) return cached;
   const canvas = document.createElement('canvas');
-  const radius = 80;
+  const radius = 160;
   canvas.width = radius * 2;
   canvas.height = radius * 2;
   const c = surface(canvas);
-  const palette =
-    hashCoordinates(
-      Math.floor(target.position.x / 4096),
-      Math.floor(target.position.y / 4096),
-      38,
-    ) % 3;
-  const base = [
-    [138, 89, 58],
-    [75, 109, 132],
-    [122, 112, 80],
-  ][palette] ?? [138, 89, 58];
+  const image = c.createImageData(canvas.width, canvas.height);
+  const [, sectorX, sectorY] = target.id.split(':');
+  const seed = hashCoordinates(Number(sectorX), Number(sectorY), 38);
+  const choice = seed % planetPalettes.length;
+  const { surface: base, glow, bands } = planetPalettes[choice] ?? planetPalettes[0];
   for (let y = -radius; y < radius; y++) {
     for (let x = -radius; x < radius; x++) {
       const u = x / radius;
       const v = y / radius;
       if (u * u + v * v > 1) continue;
       const z = Math.sqrt(1 - u * u - v * v);
-      const light = Math.max(0, -u * 0.75 - v * 0.45 + z * 0.22);
-      const band = 0.85 + 0.16 * Math.sin(v * 29 + u * 4 + Math.sin(u * 12) * 0.6);
-      const detail = (hashCoordinates(x, y, 51) % 13) / 100;
-      const shade = 0.075 + light * band + detail * light;
-      c.fillStyle = `rgb(${base.map((channel) => Math.min(255, Math.round(channel * shade))).join(',')})`;
-      c.fillRect(x + radius, y + radius, 1, 1);
+      const light = Math.max(0, -u * 0.67 - v * 0.37 + z * 0.46);
+      const cloud = Math.sin(v * 27 + u * 5 + Math.sin(u * 9 + v * 10) * 1.28);
+      const terrain =
+        planetNoise(u * 4, v * 4, seed) * 0.75 + planetNoise(u * 14, v * 14, seed + 113) * 0.25;
+      const atmosphere = planetNoise(u * 10 + v * 3, v * 7, seed + 67);
+      const pattern = bands
+        ? 0.9 + cloud * 0.17 + terrain * 0.13
+        : 0.61 + terrain * 0.45 + Math.max(0, atmosphere - 0.52) * 0.65;
+      const grain = (hashCoordinates(x, y, 51) % 11) / 150;
+      const shade = 0.08 + light * (pattern + grain);
+      const air = Math.max(0, 1 - z * 1.65) ** 2 * (0.08 + light * 0.38);
+      const pixel = 4 * ((y + radius) * image.width + x + radius);
+      image.data[pixel] = base[0] * shade + glow[0] * air;
+      image.data[pixel + 1] = base[1] * shade + glow[1] * air;
+      image.data[pixel + 2] = base[2] * shade + glow[2] * air;
+      image.data[pixel + 3] = 255;
     }
   }
+  c.putImageData(image, 0, 0);
   if (planetSprites.size >= 32) {
     const oldest = planetSprites.keys().next().value;
     if (oldest !== undefined) planetSprites.delete(oldest);

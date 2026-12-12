@@ -1,10 +1,12 @@
 export type ComponentId = 'metalPlate' | 'mechanicalPart' | 'metalRod';
 export type OreId = 'ironOre' | 'copperOre' | 'titaniumOre';
 export type AdvancedMetalId = 'copperOre' | 'copperBar' | 'titaniumOre' | 'titaniumBar';
-export type MaterialId = OreId | 'ironBar' | 'copperBar' | 'titaniumBar' | 'scrap' | ComponentId;
+export type MaterialId =
+  OreId | 'ironBar' | 'copperBar' | 'titaniumBar' | 'scrap' | 'frozenSeeds' | ComponentId;
 
 const optionalMaterials = [
   'scrap',
+  'frozenSeeds',
   'metalPlate',
   'mechanicalPart',
   'metalRod',
@@ -41,6 +43,7 @@ export class Inventory {
     }
     this.stock = {
       scrap: 0,
+      frozenSeeds: 0,
       metalPlate: 0,
       mechanicalPart: 0,
       metalRod: 0,

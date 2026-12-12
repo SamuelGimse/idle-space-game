@@ -43,6 +43,7 @@ const props = defineProps<{
   ore: StockView;
   bars: StockView;
   scrap?: StockView | undefined;
+  frozenSeeds?: StockView | undefined;
   components?: Partial<Record<ComponentId, StockView>> | undefined;
   metals?: Partial<Record<AdvancedMetalId, StockView>> | undefined;
   equipment?: CrewSession['equipmentOptions'][number] | undefined;
@@ -95,6 +96,7 @@ function assign(id: string, event: Event): void {
         :ore="ore"
         :bars="bars"
         :scrap="scrap"
+        :frozen-seeds="frozenSeeds"
         :components="components"
         :metals="metals"
         :temporary="temporaryStorage ?? !storageReady"

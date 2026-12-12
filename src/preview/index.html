@@ -523,6 +523,18 @@
       </div>
       <div class="line"><small>Acceleration</small><strong id="flight-thrust">0 px/s²</strong></div>
       <small id="flight-target">No destination</small>
+      <div
+        id="flight-probe"
+        hidden
+      >
+        <div class="line"><small>Probe return</small><strong id="probe-time"></strong></div>
+        <progress
+          id="probe-progress"
+          max="120"
+          value="0"
+          aria-label="Probe return"
+        ></progress>
+      </div>
     </section>
     <section
       id="details"

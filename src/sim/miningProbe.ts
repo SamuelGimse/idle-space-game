@@ -38,6 +38,7 @@ import {
   tilePosition,
 } from './shipGeometry.ts';
 import type {
+  SpaceTarget,
   SpaceTargetId,
 } from './universe.ts';
 
@@ -66,6 +67,8 @@ type Mission = {
   recall: boolean;
   cargo: number;
   sourceStock: number;
+  orbitalSeconds?: number;
+  exitOrbit?: true;
 };
 
 type ProbeBay = {
@@ -92,6 +95,8 @@ type Stock = {
 const cycleSeconds = 2;
 const hatchSeconds = 1;
 const sampleSeconds = 3;
+const orbitalDuration = 120;
+const orbitalTravelSeconds = 15;
 const speed = 140;
 const probeClearance = 4;
 const margin = 36;
@@ -104,6 +109,10 @@ function goal(id: string, tile: FloorTile, facing: Destination['facing']): Desti
 
 function sameTile(first: FloorTile | undefined, second: FloorTile | undefined): boolean {
   return !!first && !!second && tileKey(first) === tileKey(second);
+}
+
+function isOutside(phase: Phase): boolean {
+  return phase === 'outbound' || phase === 'sampling' || phase === 'returning';
 }
 
 function isSealed(phase: Phase): boolean {
@@ -121,6 +130,7 @@ function phaseDuration(phase: Phase): number {
 export class MiningProbe {
   private mission: Mission | null = null;
   private completed = 0;
+  private visualRoute: { time: number; points: readonly FloorTile[] | null } | null = null;
   private readonly ship: Ship;
   private readonly level: () => number;
   private readonly systems: ShipSystems;
@@ -149,6 +159,10 @@ export class MiningProbe {
 
   get active(): boolean {
     return this.mission !== null;
+  }
+
+  get holdsShip(): boolean {
+    return !!this.mission && this.mission.orbitalSeconds === undefined;
   }
 
   blocksDoor(id: string): boolean {
@@ -205,6 +219,17 @@ export class MiningProbe {
     };
   }
 
+  private routeToPlanet(bay: ProbeBay, target: SpaceTarget, space = this.space()) {
+    const distance = evaDistance(bay.guide, target.position);
+    if (distance <= target.radius + margin) return null;
+    const factor = (target.radius + margin) / distance;
+    const sample = {
+      x: target.position.x + (bay.guide.x - target.position.x) * factor,
+      y: target.position.y + (bay.guide.y - target.position.y) * factor,
+    };
+    return planEvaRoute(space, bay.guide, sample, probeClearance);
+  }
+
   private plan(targetId: SpaceTargetId) {
     const universe = this.systems.universe;
     const target = universe.target(targetId);
@@ -213,14 +238,7 @@ export class MiningProbe {
     for (const id of ['advancedProbeCradle', 'probeCradle'] as const) {
       const bay = this.bay(id);
       if (!bay?.door.open || !this.travel.canReach(bay.setup)) continue;
-      const distance = evaDistance(bay.guide, target.position);
-      if (distance <= target.radius + margin || distance - target.radius > bay.range) continue;
-      const factor = (target.radius + margin) / distance;
-      const sample = {
-        x: target.position.x + (bay.guide.x - target.position.x) * factor,
-        y: target.position.y + (bay.guide.y - target.position.y) * factor,
-      };
-      const route = planEvaRoute(space, bay.guide, sample, probeClearance);
+      const route = this.routeToPlanet(bay, target, space);
       if (route && evaRouteLength(route) <= bay.range * 2) return { id, bay, route };
     }
     return null;
@@ -229,7 +247,7 @@ export class MiningProbe {
   requirement(id: SpaceTargetId): string | null {
     if (this.active || this.systems.evaLocked) return 'Finish the current probe or EVA mission';
     if (this.ship.lockedRooms?.has('probeBay')) return 'Restore the Mining Probe Bay first';
-    if (!this.systems.stopped || this.systems.manualRequested) return 'Stop the ship first';
+    if (this.systems.orbitTarget !== id) return 'Enter orbit around this planet first';
     if (!this.systems.availablePower) return 'The launch cradle needs power';
     if (!this.systems.universe.remaining(id)) return 'No ore remains at the target';
     if (!this.stock.canReceive(1)) return 'Storage unavailable';
@@ -248,7 +266,8 @@ export class MiningProbe {
   request(id: SpaceTargetId, prepare: () => void): boolean {
     if (!this.ship.starterDeck || this.requirement(id)) return false;
     const plan = this.plan(id);
-    if (!plan || !this.systems.lockEva()) return false;
+    if (!plan) return false;
+    this.visualRoute = null;
     prepare();
     this.mission = {
       phase: 'setup',
@@ -260,6 +279,7 @@ export class MiningProbe {
       recall: false,
       cargo: 0,
       sourceStock: this.systems.universe.remaining(id),
+      orbitalSeconds: 0,
     };
     this.travel.go(plan.bay.setup);
     return true;
@@ -267,6 +287,13 @@ export class MiningProbe {
 
   recall(): void {
     if (this.mission) this.mission.recall = true;
+  }
+
+  requestOrbitExit(): boolean {
+    if (!this.mission || this.mission.orbitalSeconds === undefined) return false;
+    this.mission.exitOrbit = true;
+    this.recall();
+    return true;
   }
 
   private arrived(destination: Destination): boolean {
@@ -290,9 +317,12 @@ export class MiningProbe {
   }
 
   private finish(): void {
+    const exitOrbit = this.mission?.exitOrbit;
+    if (this.holdsShip) this.systems.unlockEva();
     this.mission = null;
+    this.visualRoute = null;
     this.travel.cancel();
-    this.systems.unlockEva();
+    if (exitOrbit) this.systems.brake();
   }
 
   private chamberClear(room: Room): boolean {
@@ -322,12 +352,59 @@ export class MiningProbe {
     }
   }
 
+  private collect(mission: Mission, bay: ProbeBay): void {
+    while (
+      mission.cargo < bay.capacity &&
+      this.stock.canReceive(mission.cargo + 1) &&
+      this.systems.universe.consume(mission.targetId)
+    )
+      mission.cargo++;
+  }
+
+  private advanceOrbitalFlight(
+    mission: Mission,
+    bay: ProbeBay,
+    seconds: number,
+    abort: boolean,
+  ): void {
+    let elapsed = mission.orbitalSeconds ?? 0;
+    const returnStart = orbitalDuration - orbitalTravelSeconds;
+    if (abort && mission.phase !== 'returning') {
+      // Recall reverses the outbound leg and starts the homeward leg from the probe's current point.
+      elapsed = mission.phase === 'outbound' ? orbitalDuration - elapsed : returnStart;
+      MiningProbe.phase(mission, 'returning');
+    }
+    elapsed = Math.min(orbitalDuration, elapsed + seconds);
+    mission.orbitalSeconds = elapsed;
+    if (elapsed >= orbitalDuration - epsilon) {
+      if (!abort) this.collect(mission, bay);
+      MiningProbe.phase(mission, 'raising');
+    } else if (elapsed >= returnStart - epsilon) {
+      MiningProbe.phase(mission, 'returning');
+    } else if (elapsed >= orbitalTravelSeconds - epsilon) {
+      MiningProbe.phase(mission, 'sampling');
+    }
+  }
+
   tick(seconds: number): void {
     const mission = this.mission;
-    if (!mission || !Number.isFinite(seconds) || seconds <= 0 || !this.systems.evaLocked) return;
+    if (
+      !mission ||
+      !Number.isFinite(seconds) ||
+      seconds <= 0 ||
+      (this.holdsShip && !this.systems.evaLocked)
+    )
+      return;
     const bay = this.bay(mission.bayId);
     if (!bay) return;
+    const orbital = mission.orbitalSeconds !== undefined;
+    if (orbital && (this.systems.orbitTarget !== mission.targetId || !this.systems.availablePower))
+      mission.recall = true;
     const abort = mission.recall || !this.systems.availablePower;
+    if (orbital && isOutside(mission.phase)) {
+      this.advanceOrbitalFlight(mission, bay, seconds, abort);
+      return;
+    }
     switch (mission.phase) {
       case 'setup':
         if (abort) this.finish();
@@ -367,12 +444,7 @@ export class MiningProbe {
           !!target &&
           Math.abs(evaDistance(point, target.position) - target.radius - margin) < margin / 2;
         if (!abort && atSite && this.time(mission, seconds)) {
-          while (
-            mission.cargo < bay.capacity &&
-            this.stock.canReceive(mission.cargo + 1) &&
-            this.systems.universe.consume(mission.targetId)
-          )
-            mission.cargo++;
+          this.collect(mission, bay);
         } else if (!abort && atSite) break;
         MiningProbe.phase(mission, 'returning');
         break;
@@ -416,6 +488,14 @@ export class MiningProbe {
     const job = this.mission;
     return {
       active: !!job,
+      flight:
+        job?.orbitalSeconds !== undefined && isOutside(job.phase)
+          ? {
+            elapsed: job.orbitalSeconds,
+            duration: orbitalDuration,
+            remaining: Math.ceil(orbitalDuration - job.orbitalSeconds),
+          }
+          : null,
       level: this.level(),
       targetId: job?.targetId ?? null,
       bayId: job?.bayId ?? null,
@@ -436,8 +516,23 @@ export class MiningProbe {
 
   get position(): FloorTile | null {
     const job = this.mission;
-    if (!job || !['outbound', 'sampling', 'returning'].includes(job.phase)) return null;
-    return evaTether(job.route, job.distance).at(-1) ?? null;
+    if (!job || !isOutside(job.phase)) return null;
+    if (job.orbitalSeconds === undefined) return evaTether(job.route, job.distance).at(-1) ?? null;
+    // The probe keeps pace with the ship while sampling. Its route follows the moving recovery bay.
+    const time = this.systems.universe.time;
+    if (!this.visualRoute || time - this.visualRoute.time >= 0.2) {
+      const bay = this.bay(job.bayId);
+      const target = this.systems.target(job.targetId);
+      this.visualRoute = { time, points: bay && target ? this.routeToPlanet(bay, target) : null };
+    }
+    const route = this.visualRoute.points;
+    if (!route) return null;
+    const progress = Math.min(
+      1,
+      job.orbitalSeconds / orbitalTravelSeconds,
+      (orbitalDuration - job.orbitalSeconds) / orbitalTravelSeconds,
+    );
+    return evaTether(route, evaRouteLength(route) * progress).at(-1) ?? null;
   }
 
   snapshot(): MiningProbeSave {
@@ -445,6 +540,7 @@ export class MiningProbe {
   }
 
   restore(save?: MiningProbeSave): void {
+    this.visualRoute = null;
     if (!save) {
       this.mission = null;
       this.completed = 0;
@@ -457,6 +553,7 @@ export class MiningProbe {
       const bay = this.bay(job.bayId);
       const target = this.systems.universe.target(job.targetId);
       const duration = phaseDuration(job.phase);
+      const orbital = job.orbitalSeconds !== undefined;
       const destination =
         job.phase === 'delivery'
           ? this.deliverGoal()
@@ -468,19 +565,26 @@ export class MiningProbe {
         (job.bayId !== 'probeCradle' && job.bayId !== 'advancedProbeCradle') ||
         !bay ||
         this.systems.evaLocked ||
-        !this.systems.stopped ||
+        (orbital
+          ? !job.recall && this.systems.orbitTarget !== job.targetId
+          : !this.systems.stopped) ||
         this.ship.lockedRooms?.has('probeBay') ||
         !target ||
         target.kind !== 'planet' ||
         !this.systems.universe.isKnown(job.targetId) ||
         !Object.hasOwn(phaseLabels, job.phase) ||
         !validEvaRoute(job.route) ||
-        !sameTile(job.route[0], bay.guide) ||
+        (!orbital && !sameTile(job.route[0], bay.guide)) ||
         evaRouteLength(job.route) > bay.range * 2 ||
         !Number.isFinite(job.distance) ||
         job.distance < 0 ||
         job.distance > evaRouteLength(job.route) + epsilon ||
-        (!['outbound', 'sampling', 'returning'].includes(job.phase) && job.distance !== 0) ||
+        ((!isOutside(job.phase) || orbital) && job.distance !== 0) ||
+        (orbital &&
+          (!Number.isFinite(job.orbitalSeconds) ||
+            (job.orbitalSeconds ?? 0) < 0 ||
+            (job.orbitalSeconds ?? 0) > orbitalDuration)) ||
+        (job.exitOrbit !== undefined && (!orbital || job.exitOrbit !== true || !job.recall)) ||
         !Number.isFinite(job.progress) ||
         job.progress < 0 ||
         job.progress > duration ||
@@ -502,7 +606,7 @@ export class MiningProbe {
         (sealed && (!this.arrived(bay.clear) || !this.chamberClear(bay.room)))
       )
         throw new Error('Invalid mining probe mission');
-      if (!this.systems.lockEva())
+      if (!orbital && !this.systems.lockEva())
         throw new Error('Cannot lock flight for the saved probe mission');
     }
     this.mission = structuredClone(job);
