@@ -7,7 +7,11 @@ import {
 import {
   type CraftRecipeId,
   craftRecipes,
+  type InstallationKind,
+  installationRecipes,
+  isInstallationRecipe,
   recipeFor,
+  type RecipeId,
   smeltIron,
 } from '../content/recipes.ts';
 import {
@@ -61,7 +65,6 @@ import {
   migrateHomeJourneys,
 } from './homeMigration.ts';
 import {
-  type ComponentId,
   Inventory,
 } from './inventory.ts';
 import {
@@ -171,6 +174,7 @@ export class CrewSession {
   readonly exploration: Exploration;
   readonly mining: PhysicalMining | null;
   private nextProductionId = 1;
+  private completingComputerInstallation = false;
   private policy: TransportMode = 'callum';
   private readonly assignments = new Map<string, TransportMode>();
 
@@ -231,7 +235,7 @@ export class CrewSession {
       () => this.food.harvest(),
       this.food.meals,
       () => !this.callumCargo && !this.food.carryingHarvest && !this.systems.manualRequested,
-      () => this.payUpgradeComponent('mechanicalPart'),
+      () => this.layoutId !== 'home-v4' || this.completingComputerInstallation,
     );
     this.actors.add(travel, () =>
       this.callumCargo || this.food.carryingHarvest ? 3 : this.director.transport ? 2 : 1);
@@ -400,6 +404,7 @@ export class CrewSession {
     this.travel.restore(saved.callum);
     this.ellie.restore(saved.ellie);
     this.director.restore(saved.director);
+    this.validateInstallations(saved.production.orders);
     this.food.meals?.validateActors(this.travel, this.ellie, this.director.elapsedMinutes);
     if (
       (this.bot.enabled && this.director.transport) ||
@@ -859,29 +864,90 @@ export class CrewSession {
     return `Sector ${Math.floor(position.x / 4096)}:${Math.floor(position.y / 4096)} · Radar L${universe.radarLevel} / ${universe.radarRange} px · Collector L${this.mining?.collector.level ?? universe.collectorLevel} · ${universe.knownIds.length} discoveries`;
   }
 
-  private canPayUpgradeComponent(material: ComponentId): boolean {
+  private installationLevel(kind: InstallationKind): number {
+    switch (kind) {
+      case 'computer':
+        return this.director.level;
+      case 'radar':
+        return this.systems.universe.radarLevel;
+      case 'collector':
+        return this.systems.universe.collectorLevel;
+    }
+  }
+
+  private installationMax(kind: InstallationKind): number {
+    return kind === 'computer' ? computer.maxLevel : 3;
+  }
+
+  private installationAvailable(kind: InstallationKind): boolean {
     return (
+      this.workshopRestored &&
       this.constructionAvailable &&
-      (this.layoutId !== 'home-v4' || this.inventory.view(material).available >= 1)
+      (kind !== 'collector' || (!this.mining && this.collectorAvailable))
     );
   }
 
-  private payUpgradeComponent(material: ComponentId): boolean {
-    if (!this.canPayUpgradeComponent(material)) return false;
-    if (this.layoutId !== 'home-v4') return true;
-    const reservation = 'upgrade:' + material;
+  private canInstall(kind: InstallationKind): boolean {
+    const recipe = installationRecipes[kind];
     return (
-      this.inventory.reserve(reservation, material, 1) &&
-      this.inventory.withdraw(reservation, material, 1)
+      this.installationAvailable(kind) &&
+      this.storageReady &&
+      this.canOrder &&
+      this.installationLevel(kind) < this.installationMax(kind) &&
+      !this.production.pending.some((order) => order.recipeId === recipe.id) &&
+      this.inventory.view(recipe.input.material).available >= recipe.input.quantity
     );
+  }
+
+  private requestInstallation(kind: InstallationKind): boolean {
+    if (!this.canInstall(kind)) return false;
+    return this.queueRecipe(installationRecipes[kind].id, 'install');
+  }
+
+  private completeInstallation(id: RecipeId): boolean {
+    if (!this.constructionAvailable) return false;
+    switch (id) {
+      case 'installComputer': {
+        const before = this.director.level;
+        this.completingComputerInstallation = true;
+        try {
+          this.director.upgradeComputer();
+          return this.director.level > before;
+        } finally {
+          this.completingComputerInstallation = false;
+        }
+      }
+      case 'installRadar':
+        return this.systems.universe.upgradeRadar(this.systems.position);
+      case 'installCollector':
+        return !this.mining && this.collectorAvailable && this.systems.universe.upgradeCollector();
+      default:
+        return false;
+    }
+  }
+
+  private validateInstallations(orders: ReturnType<ProductionOrders['snapshot']>['orders']): void {
+    for (const kind of ['computer', 'radar', 'collector'] as const) {
+      const recipe = installationRecipes[kind];
+      const history = orders.filter((order) => order.recipeId === recipe.id);
+      if (!history.length) continue;
+      const completed = history.filter((order) => order.status === 'completed').length;
+      const pending = history.filter(
+        (order) => order.status !== 'completed' && order.status !== 'cancelled',
+      );
+      if (
+        !this.installationAvailable(kind) ||
+        completed > this.installationLevel(kind) - 1 ||
+        pending.length > 1 ||
+        (pending.length > 0 && this.installationLevel(kind) >= this.installationMax(kind))
+      )
+        throw new Error('Invalid saved equipment installation');
+    }
   }
 
   upgradeRadar(): boolean {
-    return (
-      this.systems.universe.radarLevel < 3 &&
-      this.payUpgradeComponent('metalPlate') &&
-      this.systems.universe.upgradeRadar(this.systems.position)
-    );
+    if (this.layoutId === 'home-v4') return this.requestInstallation('radar');
+    return this.systems.universe.upgradeRadar(this.systems.position);
   }
 
   upgradeCollector(): boolean {
@@ -890,31 +956,31 @@ export class CrewSession {
       return this.mining.requestCollector(
         this.canOrder && this.collectorAvailable && this.storageReady,
       );
-    return (
-      this.collectorAvailable &&
-      this.systems.universe.collectorLevel < 3 &&
-      this.payUpgradeComponent('metalPlate') &&
-      this.systems.universe.upgradeCollector()
-    );
+    if (this.layoutId === 'home-v4') return this.requestInstallation('collector');
+    return this.collectorAvailable && this.systems.universe.upgradeCollector();
+  }
+
+  private installationOption(kind: InstallationKind): UpgradeOption {
+    const recipe = installationRecipes[kind];
+    const pending = this.production.pending.find((order) => order.recipeId === recipe.id);
+    const level = this.installationLevel(kind);
+    const max = this.installationMax(kind);
+    const progress =
+      pending?.status === 'smelting'
+        ? ` · ${Math.min(99, Math.floor((pending.progressSeconds / recipe.durationSeconds) * 100))}%`
+        : '';
+    const status = pending ? ' · ' + productionStatusLabel(pending) + progress : '';
+    return {
+      id: kind,
+      label: recipe.label,
+      detail: `Level ${level}/${max} · ${recipe.input.quantity} ${materialNames[recipe.input.material]} · ${recipe.durationSeconds} s active work${status}`,
+      canOrder: this.canInstall(kind),
+    };
   }
 
   get upgradeOptions(): readonly UpgradeOption[] {
-    const universe = this.systems.universe;
     const mining = this.miningReadout;
-    const options: UpgradeOption[] = [
-      {
-        id: 'computer',
-        label: 'Upgrade Work PC',
-        detail: `Level ${this.director.level}/5 · 1 Mechanical part · +2 queue slots`,
-        canOrder: this.canUpgrade,
-      },
-      {
-        id: 'radar',
-        label: 'Upgrade radar',
-        detail: `Level ${universe.radarLevel}/3 · 1 Metal plate`,
-        canOrder: universe.radarLevel < 3 && this.canPayUpgradeComponent('metalPlate'),
-      },
-    ];
+    const options = [this.installationOption('computer'), this.installationOption('radar')];
     if (mining) {
       if (mining.next)
         options.push({
@@ -930,17 +996,7 @@ export class CrewSession {
           detail: `${mining.collectorNext.bars} Iron bars · ${mining.collectorNext.seconds} s active work`,
           canOrder: mining.canUpgradeCollector,
         });
-    } else {
-      options.push({
-        id: 'collector',
-        label: 'Upgrade collector',
-        detail: `Level ${universe.collectorLevel}/3 · 1 Metal plate`,
-        canOrder:
-          this.collectorAvailable &&
-          universe.collectorLevel < 3 &&
-          this.canPayUpgradeComponent('metalPlate'),
-      });
-    }
+    } else options.push(this.installationOption('collector'));
     return options;
   }
 
@@ -948,6 +1004,7 @@ export class CrewSession {
     if (!this.constructionAvailable) return false;
     switch (id) {
       case 'computer': {
+        if (this.layoutId === 'home-v4') return this.requestInstallation('computer');
         if (!this.canUpgrade) return false;
         const previous = this.director.level;
         this.director.upgradeComputer();
@@ -1203,7 +1260,8 @@ export class CrewSession {
         stationFor(craft.stationId, this.world)?.tiles.some(
           (point) => point.x === this.travel.position.x && point.y === this.travel.position.y,
         ) &&
-        this.production.workCraft(craft.id, dt, this.craftPowered)
+        this.production.workCraft(craft.id, dt, this.craftPowered, (id) =>
+          this.completeInstallation(id))
       )
         this.travel.cancel();
       return;
@@ -1325,10 +1383,13 @@ export class CrewSession {
         : this.systems.furnaceDamaged
           ? 'Furnace paused · waiting for repair'
           : 'Furnace paused · waiting for solar power';
-    if (this.production.craftingOrder)
+    const craft = this.production.craftingOrder;
+    if (craft) {
+      if (isInstallationRecipe(craft.recipeId)) return 'Callum · Installing equipment';
       return this.craftPowered
         ? 'Callum · Workshop crafting'
         : 'Workshop · waiting for solar power';
+    }
     const waiting = this.production.pending[0];
     if (waiting) return productionStatusLabel(waiting);
     return this.botAvailable
@@ -1416,7 +1477,11 @@ export class CrewSession {
     if (this.travel.active?.id.startsWith('mining:'))
       return 'Mining logistics · ' + this.travel.state;
     if (this.travel.active?.id.startsWith('restore:')) return 'Restoration · ' + this.travel.state;
-    if (this.travel.active?.id.startsWith('craft:')) return 'Crafting · ' + this.travel.state;
+    if (this.travel.active?.id.startsWith('craft:')) {
+      const order = this.production.craftingOrder;
+      const label = order && isInstallationRecipe(order.recipeId) ? 'Installing' : 'Crafting';
+      return label + ' · ' + this.travel.state;
+    }
     if (this.food.meals?.active) return this.foodReadout.meal?.state ?? 'Meal';
     if (this.travel.active?.id === 'food-delivery') {
       return 'Delivering garden food to the refrigerator';
@@ -1483,11 +1548,9 @@ export class CrewSession {
   }
 
   get canUpgrade(): boolean {
-    return (
-      this.workPcAvailable &&
-      this.director.level < computer.maxLevel &&
-      this.canPayUpgradeComponent('mechanicalPart')
-    );
+    return this.layoutId === 'home-v4'
+      ? this.canInstall('computer')
+      : this.workPcAvailable && this.director.level < computer.maxLevel;
   }
 
   get upgradeLabel(): string {
@@ -1555,9 +1618,13 @@ export class CrewSession {
   requestCraft(recipeId: CraftRecipeId): boolean {
     const recipe = this.craftingRecipes.find((entry) => entry.id === recipeId);
     if (!recipe?.canOrder) return false;
+    return this.queueRecipe(recipeId, 'craft');
+  }
+
+  private queueRecipe(recipeId: RecipeId, prefix: string): boolean {
     let orderId: string;
     do {
-      orderId = `craft-${this.nextProductionId++}`;
+      orderId = `${prefix}-${this.nextProductionId++}`;
     } while (this.production.get(orderId));
     this.production.submit(orderId, recipeId);
     this.dispatchTransport();
@@ -1575,7 +1642,7 @@ export class CrewSession {
 
   get productionSummary(): string {
     const carried = this.carriedMaterial ? '1 ' + materialNames[this.carriedMaterial] : 'Empty';
-    return `Carrying: ${carried}${this.carriedMaterial && this.bot.enabled ? ' (Pip)' : ''} · Furnace: ${this.production.furnaceOre} ore / ${this.production.furnaceBars} bar · Delivered: ${this.production.completed}`;
+    return `Carrying: ${carried}${this.carriedMaterial && this.bot.enabled ? ' (Pip)' : ''} · Furnace: ${this.production.furnaceOre} ore / ${this.production.furnaceBars} bar · Completed: ${this.production.completed}`;
   }
 
   get productionRows(): readonly ProductionRow[] {

@@ -4,12 +4,12 @@ import type {
 
 export type Recipe = {
   readonly id: string;
-  readonly stationId: 'furnace' | 'craftBench' | 'makerBench';
+  readonly stationId: 'furnace' | 'craftBench' | 'makerBench' | 'desk' | 'pilotSeat' | 'collectorIntake';
   readonly label: string;
   readonly input: { readonly material: MaterialId; readonly quantity: number };
   readonly durationSeconds: number;
   readonly powerWatts: number;
-  readonly output: { readonly material: MaterialId; readonly quantity: number };
+  readonly output: { readonly material: MaterialId; readonly quantity: number } | null;
 };
 
 export const smeltIron = {
@@ -44,10 +44,47 @@ export const craftRecipes = [
   },
 ] as const satisfies readonly Recipe[];
 
-export type CraftRecipeId = (typeof craftRecipes)[number]['id'];
-export type RecipeId = typeof smeltIron.id | CraftRecipeId;
+// Installation consumes the delivered component in place; there is no output shipment.
+export const installationRecipes = {
+  computer: {
+    id: 'installComputer',
+    stationId: 'desk',
+    label: 'Upgrade Work PC',
+    durationSeconds: 12,
+    powerWatts: 0,
+    input: { material: 'mechanicalPart', quantity: 1 },
+    output: null,
+  },
+  radar: {
+    id: 'installRadar',
+    stationId: 'pilotSeat',
+    label: 'Upgrade radar',
+    durationSeconds: 16,
+    powerWatts: 0,
+    input: { material: 'metalPlate', quantity: 1 },
+    output: null,
+  },
+  collector: {
+    id: 'installCollector',
+    stationId: 'collectorIntake',
+    label: 'Upgrade collector',
+    durationSeconds: 18,
+    powerWatts: 0,
+    input: { material: 'metalPlate', quantity: 1 },
+    output: null,
+  },
+} as const satisfies Record<string, Recipe>;
 
-const recipes = [smeltIron, ...craftRecipes];
+export type CraftRecipeId = (typeof craftRecipes)[number]['id'];
+export type InstallationKind = keyof typeof installationRecipes;
+export type InstallationRecipeId = (typeof installationRecipes)[InstallationKind]['id'];
+export type RecipeId = typeof smeltIron.id | CraftRecipeId | InstallationRecipeId;
+
+const recipes = [smeltIron, ...craftRecipes, ...Object.values(installationRecipes)];
+
+export function isInstallationRecipe(id: RecipeId): id is InstallationRecipeId {
+  return Object.values(installationRecipes).some((recipe) => recipe.id === id);
+}
 
 export function isRecipeId(id: string): id is RecipeId {
   return recipes.some((recipe) => recipe.id === id);
