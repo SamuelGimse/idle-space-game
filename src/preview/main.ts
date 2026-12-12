@@ -787,7 +787,9 @@ async function start(): Promise<void> {
         ),
       );
       if (session.layoutId === 'home-v4') {
-        container.append(button('Open Construction PC', () => choose(stationFor('constructionPc'))));
+        container.append(
+          button('Open Construction PC', () => choose(stationFor('constructionPc'))),
+        );
       } else {
         const upgrade = button(session.upgradeLabel, () => {
           session.requestUpgrade('computer');
@@ -1021,7 +1023,8 @@ async function start(): Promise<void> {
     );
     for (const option of session.upgradeOptions) {
       const upgrade = button(option.label, () => {
-        if (!session.requestUpgrade(option.id)) inform('Upgrade unavailable or insufficient materials');
+        if (!session.requestUpgrade(option.id))
+          inform('Upgrade unavailable or insufficient materials');
         renderPanel();
         updateStatus();
       });

@@ -84,9 +84,11 @@ test('physical Callum crafting resumes from a saved workshop job', () => {
     advanceUntil(session, () =>
       session.productionRows.some((row) => row.status.startsWith('Crafting · ')));
     advanceUntil(session, () =>
-      session.snapshot().production.orders.some(
-        (entry) => entry.recipeId === recipe.id && entry.progressSeconds >= 1,
-      ));
+      session
+        .snapshot()
+        .production.orders.some(
+          (entry) => entry.recipeId === recipe.id && entry.progressSeconds >= 1,
+        ));
     expect(session.craftPowerDemand).toBe(recipe.powerWatts);
     expect(session.craftPowerSupplied).toBe(recipe.powerWatts);
     if (recipe.powerWatts > 0) {
@@ -96,8 +98,9 @@ test('physical Callum crafting resumes from a saved workshop job', () => {
       expect(session.craftPowered).toBe(false);
       expect(session.craftPowerSupplied).toBe(0);
       expect(session.snapshot().production).toEqual(before);
-      expect(session.productionRows.some((row) => row.status.startsWith('Waiting for solar power')))
-        .toBe(true);
+      expect(
+        session.productionRows.some((row) => row.status.startsWith('Waiting for solar power')),
+      ).toBe(true);
     }
     const saved = session.snapshot();
     const order = saved.production.orders.find((entry) => entry.recipeId === recipe.id);

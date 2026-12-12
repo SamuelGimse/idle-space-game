@@ -1320,7 +1320,9 @@ export class CrewSession {
           ? 'Furnace paused · waiting for repair'
           : 'Furnace paused · waiting for solar power';
     if (this.production.craftingOrder)
-      return this.craftPowered ? 'Callum · Workshop crafting' : 'Workshop · waiting for solar power';
+      return this.craftPowered
+        ? 'Callum · Workshop crafting'
+        : 'Workshop · waiting for solar power';
     const waiting = this.production.pending[0];
     if (waiting) return productionStatusLabel(waiting);
     return this.botAvailable

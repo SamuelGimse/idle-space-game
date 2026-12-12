@@ -266,7 +266,8 @@ def run(page, origin, output):
     expect(button(page, 'Upgrade radar')).to_have_count(0)
     close(page)
     button(page, 'Work PC').click()
-    expect(page.locator('.popover .heading strong')).to_contain_text('5 slots')
+    expect(page.locator('.popover')).to_contain_text('Work PC · Level 2')
+    expect(page.locator('.popover')).to_contain_text('/5 slots')
     close(page)
     upgraded = export_save(page)
     assert upgraded['systems']['universe']['radarLevel'] == 2
