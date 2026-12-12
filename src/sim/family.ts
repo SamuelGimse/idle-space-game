@@ -1,5 +1,6 @@
 import {
   homePoint,
+  stationFor,
 } from '../content/home.ts';
 import type {
   ChildActivity,
@@ -68,6 +69,15 @@ export class FamilyRoutine {
     this.secondsTogether = 0;
     const event = familyEvents[id];
     child?.setActivity(event.child);
+    if (father.ship.starterDeck) {
+      const stationId =
+        id === 'ellie-bedtime' ? 'nightstand' : id === 'help-ellie' ? 'toilet' : 'sink';
+      const station = stationFor(stationId, father.ship);
+      if (station) {
+        father.go({ ...event.father, tiles: station.tiles, facing: station.facing });
+        return;
+      }
+    }
     const room = id === 'ellie-bedtime' ? 'cabin' : 'kitchen';
     father.go({
       ...event.father,

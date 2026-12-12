@@ -190,6 +190,7 @@ async function start(): Promise<void> {
     scrap: art.equipment.stockIronOre?.toDataURL() ?? '',
     metalPlate: art.equipment.stockMetalPlate?.toDataURL() ?? '',
     mechanicalPart: art.equipment.stockMechanicalPart?.toDataURL() ?? '',
+    metalRod: art.equipment.stockIronIngot?.toDataURL() ?? '',
   };
   element<HTMLImageElement>('callum').src = art.callum;
   element<HTMLImageElement>('ellie').src = art.ellie;
@@ -1235,11 +1236,12 @@ async function start(): Promise<void> {
       session.setCourse(target.id);
       renderPanel();
     });
-    course.disabled = target.remaining === 0 || !!session.eva?.active;
+    course.disabled = target.remaining === 0 || session.exclusiveExteriorWork;
+    const probe = target.kind === 'planet' ? session.probeReadout : null;
     const collect = button(
       session.evaEnabled && target.kind === 'wreck'
         ? 'Order EVA salvage'
-        : targetAction(target.kind),
+        : probe ? 'Launch mining probe' : targetAction(target.kind),
       () => {
         if (target.kind === 'wreck' && session.evaEnabled) {
           if (!session.requestEvaSalvage(target.id))
@@ -1249,13 +1251,27 @@ async function start(): Promise<void> {
           const result = session.salvageTarget(target.id);
           if (result)
             inform(result === 'coffin' ? 'Storage Coffin recovered' : 'Recovered 1 iron ore');
-        } else session.mineTarget(target.id);
+        } else if (!session.mineTarget(target.id) && probe) {
+          inform('Probe unavailable: check the launch path and the chamber door');
+        }
         renderPanel();
       },
     );
     collect.disabled = target.kind === 'wreck' ? !target.canSalvage : !target.canMine;
     if (target.miningRequirement) {
       container.append(block('small', target.miningRequirement));
+    }
+    if (probe) {
+      container.append(block('small', probe.status + ' · Probe cargo: ' + probe.cargo + ' ore'));
+      if (probe.active) {
+        container.append(
+          meter('Launch chamber pressure', probe.pressure, 1, Math.round(probe.pressure * 100) + '%'),
+          button('Recall mining probe', () => {
+            session.probe?.recall();
+            renderPanel();
+          }),
+        );
+      }
     }
     const actions = block('div', '', 'actions');
     actions.append(course);
@@ -1271,7 +1287,9 @@ async function start(): Promise<void> {
           ? 'Automatic physical mining. Set course and stop within cannon range.'
           : session.evaEnabled && target.kind === 'wreck'
             ? 'Physical EVA · restore Airlock and stop in range before ordering salvage.'
-            : 'Prototype resource operation. Physical EVA and probes are planned replacements.',
+            : probe
+              ? 'Callum controls the unmanned probe from its launch chamber.'
+              : 'Prototype resource operation. Physical EVA and probes are planned replacements.',
       ),
       button('Back to radar', () => show('radar')),
     );
@@ -1325,7 +1343,7 @@ async function start(): Promise<void> {
         : 'Target',
       cannon: 'Mining Cannon',
       collector: 'Magnetic Collector',
-      solar: 'Solar array',
+      solar: selected?.id === 'batteryBank' ? 'Battery bank' : 'Solar array',
       settings: 'Settings',
       room: roomNames[selectedRoomId] ?? 'Room',
       expansion: 'Expansion hatch',
@@ -1465,6 +1483,11 @@ async function start(): Promise<void> {
       content.append(
         meter('Generation', solar.generation, solar.capacity, `${solar.generation} W`),
         meter('Demand', solar.demand, solar.capacity, `${solar.demand} W`),
+      );
+      if (solar.battery) {
+        content.append(meter('Battery charge', solar.battery.percent, 100, solar.battery.status));
+      }
+      content.append(
         button(session.systems.solarEnabled ? 'Solar: On' : 'Solar: Off', () => {
           session.systems.solarEnabled = !session.systems.solarEnabled;
           renderPanel();
@@ -1770,6 +1793,8 @@ async function start(): Promise<void> {
   function read(): SceneOptions {
     const { buildingProgress, restorationWeld } = session;
     const { accessRoom } = session.restoration;
+    const probe = session.probeReadout;
+    const probePosition = session.probePosition;
     const highlight =
       hovered?.action === 'select'
         ? hovered.fixture
@@ -1811,6 +1836,8 @@ async function start(): Promise<void> {
       evaMode: session.evaEnabled,
       evaSolarDamaged: session.evaReadout?.solarDamaged ?? false,
       ...(session.evaVisuals ? { eva: session.evaVisuals } : {}),
+      ...(probe?.bayId ? { probeCradle: probe.bayId, probeFloorOpen: probe.floorOpen } : {}),
+      ...(probePosition ? { probePosition } : {}),
       pilotSeated: session.pilotSeated,
       coffinFound: session.exploration.coffinFound,
       asteroidOre: session.exploration.asteroidOre,

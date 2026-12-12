@@ -58,7 +58,8 @@ const {
   cargoRestored,
   scrap,
   components,
-  craftingRecipes,
+  roomRecipes,
+  starterDeck,
   legacyLayout,
   upgradeOptions,
   craftPowerSummary,
@@ -104,7 +105,10 @@ const {
   miningReadout,
   evaReadout,
   recallEva,
+  probeReadout,
+  recallProbe,
   requestEvaRepair,
+  requestEvaCannonRepair,
   testEvaSolarFault,
   toggleCannon,
   toggleMagnet,
@@ -771,6 +775,7 @@ function changeTransportPolicy(event: Event): void {
               :placement-active="placementActive"
               :placement-corridor="placementCorridor"
               :corridors-available="!legacyLayout"
+              :advanced-modules-available="starterDeck"
               :placement-description="placementDescription"
               :placement-valid="placementValid"
               @add="addBuild"
@@ -1016,7 +1021,7 @@ function changeTransportPolicy(event: Event): void {
             >
               <button
                 type="button"
-                :disabled="targetView.remaining === 0 || !!evaReadout?.active"
+                :disabled="targetView.remaining === 0 || !!evaReadout?.active || !!probeReadout?.active"
                 @click="setCourse(targetView.id)"
               >
                 Set course
@@ -1032,7 +1037,9 @@ function changeTransportPolicy(event: Event): void {
                 {{
                   evaReadout && targetView.kind === 'wreck'
                     ? 'Order EVA salvage'
-                    : targetAction(targetView.kind)
+                    : probeReadout && targetView.kind === 'planet'
+                      ? 'Launch mining probe'
+                      : targetAction(targetView.kind)
                 }}
               </button>
               <button
@@ -1046,8 +1053,27 @@ function changeTransportPolicy(event: Event): void {
             <small
               v-if="targetView.miningRequirement"
             >{{ targetView.miningRequirement }}</small>
+            <template
+              v-if="probeReadout && targetView.kind === 'planet'"
+            >
+              <small>{{ probeReadout.status }} · Probe cargo: {{ probeReadout.cargo }} ore</small>
+              <ReadoutGauge
+                v-if="probeReadout.active"
+                label="Launch chamber pressure"
+                :value="probeReadout.pressure"
+                :maximum="1"
+                :description="`${Math.round(probeReadout.pressure * 100)}%`"
+              />
+              <button
+                v-if="probeReadout.active"
+                type="button"
+                @click="recallProbe"
+              >
+                Recall mining probe
+              </button>
+            </template>
             <small
-              v-if="evaReadout && targetView.kind === 'wreck'"
+              v-else-if="evaReadout && targetView.kind === 'wreck'"
             >{{
               evaReadout.ready
                 ? 'Physical EVA · stop in range, finish carried work and order salvage.'
@@ -1099,13 +1125,15 @@ function changeTransportPolicy(event: Event): void {
               v-else-if="restoreRoom.locked"
             >Restoration requirements and equipment are planned for a later system.</small>
             <template
-              v-else-if="restoreRoom.roomId === 'makerLab'"
+              v-else-if="roomRecipes.length"
             >
-              <small>Crafting workshop · Workbench and Fabricator</small>
+              <small
+                v-if="restoreRoom.roomId === 'makerLab'"
+              >Crafting workshop · Workbench and Fabricator</small>
               <small>Iron bars available: {{ ironBars.available }}</small>
               <small>{{ craftPowerSummary }}</small>
               <div
-                v-for="recipe in craftingRecipes"
+                v-for="recipe in roomRecipes"
                 :key="recipe.id"
               >
                 <small>{{ recipe.detail }}</small>
@@ -1142,6 +1170,22 @@ function changeTransportPolicy(event: Event): void {
                 v-if="miningReadout && miningReadout.storageCapacity !== null"
               >{{ miningReadout.storageUsed }} / {{ miningReadout.storageCapacity }} material
                 units committed</small>
+              <template
+                v-if="starterDeck && miningReadout"
+              >
+                <button
+                  type="button"
+                  @click="show('cannon')"
+                >
+                  Bow cannons
+                </button>
+                <button
+                  type="button"
+                  @click="show('collector')"
+                >
+                  Magnetic Collector
+                </button>
+              </template>
             </template>
             <template
               v-else-if="restoreRoom.roomId === 'collection' && miningReadout"
@@ -1159,6 +1203,9 @@ function changeTransportPolicy(event: Event): void {
                 Magnetic Collector
               </button>
             </template>
+            <small
+              v-else-if="starterDeck && restoreRoom.service"
+            >{{ restoreRoom.service }}</small>
           </template>
           <template
             v-else-if="panel === 'expansion'"
@@ -1185,6 +1232,13 @@ function changeTransportPolicy(event: Event): void {
               :value="solar.demand"
               :maximum="solar.capacity"
               :description="`${solar.demand} W`"
+            />
+            <ReadoutGauge
+              v-if="solar.battery"
+              label="Battery charge"
+              :value="solar.battery.percent"
+              :maximum="100"
+              :description="solar.battery.status"
             />
             <button
               type="button"
@@ -1220,7 +1274,22 @@ function changeTransportPolicy(event: Event): void {
             v-else-if="panel === 'cannon' && miningReadout"
           >
             <small>Level {{ miningReadout.cannon.level }} / 10 ·
-              {{ miningReadout.ready ? 'Operational' : 'Offline' }}</small>
+              {{ miningReadout.cannonOperational ? 'Operational' : 'Offline' }}</small>
+            <div
+              v-for="mount in miningReadout.bowCannons"
+              :key="mount.id"
+            >
+              <small>{{ mount.id === 'cannon-port' ? 'Port' : 'Starboard' }} cannon ·
+                {{ mount.damaged ? 'Damaged' : 'Ready' }}</small>
+              <button
+                v-if="mount.damaged"
+                type="button"
+                :disabled="!evaReadout?.canStart"
+                @click="requestEvaCannonRepair(mount.id)"
+              >
+                {{ mount.id === 'cannon-port' ? 'Repair port cannon by EVA' : 'Repair starboard cannon by EVA' }}
+              </button>
+            </div>
             <div
               class="readout"
             >
@@ -1232,9 +1301,9 @@ function changeTransportPolicy(event: Event): void {
             <button
               v-if="!miningReadout.ready"
               type="button"
-              @click="openRoom('collection')"
+              @click="openRoom(starterDeck ? 'storage' : 'collection')"
             >
-              Restore Collection Room
+              {{ starterDeck ? 'Restore Cargo Hold' : 'Restore Collection Room' }}
             </button>
             <button
               type="button"
@@ -1286,14 +1355,19 @@ function changeTransportPolicy(event: Event): void {
               <small>Incoming</small><strong>{{ miningReadout.incoming }}</strong>
               <small>Delivered</small><strong>{{ miningReadout.delivered }}</strong>
               <small>Carrier</small><strong>{{ miningReadout.carrierLabel }}</strong>
+              <template
+                v-if="miningReadout.unloadSecondsRemaining !== null"
+              >
+                <small>Next unit</small><strong>{{ miningReadout.unloadSecondsRemaining.toFixed(1) }} s</strong>
+              </template>
               <small>Power</small><strong>{{ miningReadout.power.collector }} / {{ miningReadout.collector.watts }} W</strong>
             </div>
             <button
               v-if="!miningReadout.ready"
               type="button"
-              @click="openRoom('collection')"
+              @click="openRoom(starterDeck ? 'storage' : 'collection')"
             >
-              Restore Collection Room
+              {{ starterDeck ? 'Restore Cargo Hold' : 'Restore Collection Room' }}
             </button>
             <button
               type="button"
@@ -1327,7 +1401,13 @@ function changeTransportPolicy(event: Event): void {
                 Cancel upgrade
               </button>
             </template>
-            <small>Callum or commissioned Pip delivers captured ore. Full buffer or storage stops new
+            <small
+              v-if="miningReadout.bowCannons.length"
+            >Callum or Pip unloads at the blinking magnet. One item enters the Storage Coffin every
+              2 seconds of work. Fly to a debris site to bring its fragments into collector range.</small>
+            <small
+              v-else
+            >Callum or commissioned Pip delivers captured ore. Full buffer or storage stops new
               pickups.</small>
             <template
               v-if="miningReadout.debrisSites.length"

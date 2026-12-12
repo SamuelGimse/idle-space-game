@@ -45,4 +45,8 @@ Approved current rules override older drafts: Callum Reid is the only playable h
 
 ## Engineering rules
 
+The compact starter edition is selectable with `?starter=1` or the published compact launcher.
+Its six rooms and four attachment hatches use separate saves from the original bridge edition.
+See [Compact starter deck](docs/ship-design/COMPACT-STARTER.md) for its progression and manual checks.
+
 Use TypeScript strict, Vue SFC script/template/style order, typed props, scoped styles, PascalCase components, multiline sorted named imports and attributes, keyed loops, no inline styles, no simultaneous v-if/v-for, computed template logic, semicolons, single quotes, trailing commas, strict equality and existing shared systems. Follow the repository's actual lint/format configuration; do not invent an unrelated framework or declare unrun checks passed.

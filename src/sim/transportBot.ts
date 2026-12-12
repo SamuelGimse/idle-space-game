@@ -51,7 +51,14 @@ export class TransportBot {
     this.externalCargo = externalCargo;
     this.world = world;
     this.production = production;
-    const position = world.layoutId === 'home-v4' ? { x: 10, y: 12 } : { x: 12, y: 6 };
+    const spine = world.starterDeck
+      ? world.rooms.find((room) => room.id === 'main-corridor')
+      : undefined;
+    const position = spine
+      ? { x: spine.x + 2, y: spine.y + 1 }
+      : world.layoutId === 'home-v4'
+        ? { x: 10, y: 12 }
+        : { x: 12, y: 6 };
     this.travel = new Journey(world, { id: 'pip', name: 'Pip', speed: 2.5, position });
     this.travel.go({ ...dock, tiles: [position] });
   }
@@ -126,9 +133,31 @@ export class TransportBot {
   }
 
   private choosePatrol(): void {
+    const spine = this.world.starterDeck
+      ? this.world.rooms.find((room) => room.id === 'main-corridor')
+      : undefined;
     for (let attempt = 0; attempt < patrol.length; attempt++) {
       const route =
-        this.world.layoutId === 'home-v4'
+        spine
+          ? ([
+            { id: 'pip-look', tiles: [{ x: spine.x + 3, y: spine.y }], facing: 'east' },
+            {
+              id: 'pip-inspect',
+              tiles: [{ x: spine.x + Math.floor(spine.width / 2), y: spine.y + 1 }],
+              facing: 'south',
+            },
+            {
+              id: 'pip-dock',
+              tiles: stationFor('robotDock', this.world)?.tiles ?? [],
+              facing: 'east',
+            },
+            {
+              id: 'pip-dock',
+              tiles: stationFor('robotDockTwo', this.world)?.tiles ?? [],
+              facing: 'east',
+            },
+          ] as const)
+          : this.world.layoutId === 'home-v4'
           ? ([
             { id: 'pip-look', tiles: [{ x: 16, y: 12 }], facing: 'east' },
             { id: 'pip-inspect', tiles: [{ x: 35, y: 13 }], facing: 'south' },

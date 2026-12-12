@@ -9,7 +9,11 @@ import {
   type RestorationId,
   restorationRecipe,
   restorationRecipes,
+  starterEquipmentRestoration,
 } from '../content/restorationCatalog.ts';
+import {
+  starterDeckLocks,
+} from '../content/starterDeck.ts';
 import type {
   OrderPriority,
 } from './crewDirector.ts';
@@ -80,11 +84,13 @@ export class RoomRestoration {
   constructor(ship: Ship, inventory: Inventory) {
     this.ship = ship;
     this.inventory = inventory;
-    this.pipCommissioned = ship.layoutId !== 'home-v4' || !ship.lockedRooms?.has('robotBay');
+    this.pipCommissioned =
+      !ship.starterDeck && (ship.layoutId !== 'home-v4' || !ship.lockedRooms?.has('robotBay'));
   }
 
   get robotInstalled(): boolean {
-    return this.pipCommissioned && !this.ship.lockedRooms?.has('robotBay');
+    return this.pipCommissioned &&
+      (this.ship.starterDeck === true || !this.ship.lockedRooms?.has('robotBay'));
   }
 
   get rows() {
@@ -114,10 +120,23 @@ export class RoomRestoration {
     return id === 'pip' ? !this.robotInstalled : (this.ship.lockedRooms?.has(id) ?? false);
   }
 
+  private get starterDeck(): boolean {
+    return this.ship.starterDeck === true;
+  }
+
+  private equipmentStation(id: RestorationId) {
+    if (id === 'pip') return stationFor('robotDock', this.ship);
+    if (!this.starterDeck) return undefined;
+    const stationId = Object.keys(starterEquipmentRestoration).find(
+      (station) => starterEquipmentRestoration[station] === id,
+    );
+    return stationId ? stationFor(stationId, this.ship) : undefined;
+  }
+
   readout(roomId: string) {
     const locked =
       roomId === 'pip' ? !this.robotInstalled : (this.ship.lockedRooms?.has(roomId) ?? false);
-    const recipe = restorationRecipe(roomId);
+    const recipe = restorationRecipe(roomId, this.starterDeck);
     const order = this.orders.find((entry) => entry.roomId === roomId);
     const material = recipe?.material ?? 'scrap';
     const available = this.inventory.view(material).available;
@@ -144,6 +163,7 @@ export class RoomRestoration {
       progress: order && recipe ? order.progress / recipe.seconds : locked ? 0 : 1,
       canOrder:
         this.ship.layoutId === 'home-v4' &&
+        (!this.starterDeck || roomId !== 'collection') &&
         locked &&
         !!recipe &&
         !order &&
@@ -303,7 +323,7 @@ export class RoomRestoration {
     entry: NonNullable<ReturnType<RoomRestoration['roomEntry']>>,
   ): Destination | null {
     const { tile, north, room } = entry;
-    for (const depth of [3, 2]) {
+    for (const depth of this.starterDeck ? [3, 2, 1] : [3, 2]) {
       const site = { x: tile.x, y: tile.y + (north ? -depth : depth) };
       if (contains(room, site) && isWalkable(this.ship, site, roomId)) {
         return { id: orderKey(roomId) + ':weld', tiles: [site], facing: north ? 'north' : 'south' };
@@ -323,10 +343,10 @@ export class RoomRestoration {
         }
         continue;
       }
-      if (order.roomId === 'pip') {
-        const dock = stationFor('robotDock', this.ship);
-        if (dock && travel.canReach(dock)) {
-          return { ...dock, id: orderKey(order.roomId) + ':work' };
+      const equipment = this.equipmentStation(order.roomId);
+      if (equipment || order.roomId === 'pip') {
+        if (equipment && travel.canReach(equipment)) {
+          return { ...equipment, id: orderKey(order.roomId) + ':work' };
         }
         continue;
       }
@@ -390,6 +410,9 @@ export class RoomRestoration {
       this.pipCommissioned = true;
     } else {
       this.ship.lockedRooms?.delete(order.roomId);
+      if (this.starterDeck && order.roomId === 'storage') {
+        this.ship.lockedRooms?.delete('collection');
+      }
       if (this.enteredRoom === order.roomId) this.enteredRoom = null;
     }
     this.orders = this.orders.filter((entry) => entry !== order);
@@ -417,11 +440,13 @@ export class RoomRestoration {
       !this.ship.lockedRooms ||
       !Array.isArray(saved.locked) ||
       new Set(saved.locked).size !== saved.locked.length ||
-      saved.locked.some(
-        (id) =>
-          !(modularRoomIds as readonly string[]).includes(id) ||
-          (starterRooms as readonly string[]).includes(id),
+      saved.locked.some((id) =>
+        this.starterDeck
+          ? !starterDeckLocks.includes(id)
+          : !(modularRoomIds as readonly string[]).includes(id) ||
+              (starterRooms as readonly string[]).includes(id),
       ) ||
+      (this.starterDeck && saved.locked.includes('storage') !== saved.locked.includes('collection')) ||
       (saved.accessRoom !== undefined &&
         (!saved.locked.includes(saved.accessRoom) || !this.roomEntry(saved.accessRoom)))
     ) {
@@ -440,8 +465,12 @@ export class RoomRestoration {
     ) {
       throw new Error('Invalid restoration save');
     }
-    this.pipCommissioned = saved.pipCommissioned ?? !this.ship.lockedRooms?.has('robotBay');
-    if (this.pipCommissioned && this.ship.lockedRooms?.has('robotBay')) {
+    this.pipCommissioned =
+      saved.pipCommissioned ?? (!this.starterDeck && !this.ship.lockedRooms?.has('robotBay'));
+    if (
+      this.pipCommissioned &&
+      this.ship.lockedRooms?.has(this.starterDeck ? 'storage' : 'robotBay')
+    ) {
       throw new Error('Robot commissioned before bay restoration');
     }
     const seen = new Set<string>();
@@ -449,6 +478,7 @@ export class RoomRestoration {
       if (
         !isRestorationId(order.roomId) ||
         seen.has(order.roomId) ||
+        (this.starterDeck && order.roomId === 'collection') ||
         !this.pending(order.roomId) ||
         typeof order.collected !== 'boolean' ||
         (order.paused !== undefined && typeof order.paused !== 'boolean') ||
@@ -466,7 +496,11 @@ export class RoomRestoration {
         throw new Error('Invalid restoration order');
       }
       const recipe = restorationRecipes[order.roomId];
-      if (recipe.prerequisites.some((id) => this.ship.lockedRooms?.has(id))) {
+      if (
+        restorationRecipe(order.roomId, this.starterDeck)?.prerequisites.some(
+          (id) => this.ship.lockedRooms?.has(id),
+        )
+      ) {
         throw new Error('Invalid restoration prerequisites');
       }
       seen.add(order.roomId);

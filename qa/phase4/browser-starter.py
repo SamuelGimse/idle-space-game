@@ -1,0 +1,78 @@
+"""Exercise the published starter edition and its isolated browser save."""
+
+import json
+import sys
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[2]
+SUFFIX = ':42e-meals:phase5-mining:eva:starter-deck'
+JOURNAL = 'idle-space-game:home-checkpoint-v1' + SUFFIX
+
+
+def save(page):
+    page.get_by_role('button', name='Settings', exact=True).click()
+    page.get_by_role('button', name='Game', exact=True).click()
+    page.get_by_role('button', name='Save', exact=True).click()
+    expect(page.get_by_text('Game saved locally', exact=True)).to_be_visible()
+    return page.evaluate('(key) => JSON.parse(localStorage.getItem(key))', JOURNAL)
+
+
+def main():
+    path = sys.argv[1] if len(sys.argv) > 1 else '/?starter=1'
+    server = ThreadingHTTPServer(
+        ('127.0.0.1', 0),
+        partial(SimpleHTTPRequestHandler, directory=ROOT / 'dist'),
+    )
+    worker = Thread(target=server.serve_forever, daemon=True)
+    worker.start()
+    origin = f'http://127.0.0.1:{server.server_port}'
+    errors = []
+    try:
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            page = browser.new_page(viewport={'width': 1440, 'height': 900})
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(origin + path)
+            expect(page.locator('canvas.deck')).to_be_visible()
+            page.get_by_role('button', name='Construction PC', exact=True).click()
+            expect(page.get_by_text('Construction PC is offline.', exact=False)).to_be_visible()
+            page.get_by_role('button', name='Close panel', exact=True).click()
+            record = save(page)
+            current = record['current']
+            assert current['bridgeRevision'] == 3, current
+            assert current['layout'] == 'home-v4'
+            assert set(current['restoration']['locked']) == {
+                'storage', 'collection', 'smelter', 'sheetPress', 'rodMachine',
+                'makerLab', 'researchLab', 'probeBay',
+            }
+            assert current['eva']['mission'] is None and current['mining']['cannon']
+            assert page.evaluate(
+                """() => localStorage.getItem(
+                    'idle-space-game:home-checkpoint-v1:modular:bridge-v2'
+                )"""
+            ) is None
+            with page.expect_download() as download:
+                page.get_by_role('button', name='Save file', exact=True).click()
+            exported = json.loads(Path(download.value.path()).read_text(encoding='utf-8'))
+            assert exported['bridgeRevision'] == 3
+            page.reload()
+            expect(page.get_by_text('Saved game resumed', exact=True)).to_be_visible()
+            assert save(page)['revision'] > record['revision']
+            (ROOT / 'qa-output').mkdir(exist_ok=True)
+            page.screenshot(path=ROOT / 'qa-output' / 'starter-deck.png')
+            assert not errors, errors
+            browser.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+        worker.join()
+    print('PASS compact starter: published boot, locked Build PC and isolated save/export/reload')
+
+
+if __name__ == '__main__':
+    main()

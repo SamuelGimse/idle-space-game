@@ -73,6 +73,13 @@ export function drawCarriedMaterial(
     block(c, left + 3, top + 3, 3, 2, '#3f3434');
     return;
   }
+  if (material === 'metalRod') {
+    block(c, left, top + 1, 10, 3, '#21191a');
+    block(c, left + 1, top + 2, 8, 1, '#b5c4c1');
+    block(c, left, top + 5, 10, 3, '#21191a');
+    block(c, left + 1, top + 6, 8, 1, '#849995');
+    return;
+  }
   const ore = material === 'ironOre';
   block(c, left + 1, top, 7, 1, '#21191a');
   block(c, left, top + 1, 9, 5, '#21191a');

@@ -1,0 +1,72 @@
+import type {
+  Fixture,
+  FloorTile,
+  Room,
+  Ship,
+} from '../sim/ship.ts';
+import type {
+  Station,
+} from './roomTemplates.ts';
+
+export type ExpansionRoomKind = NonNullable<Room['moduleKind']>;
+
+export const expansionModuleNames = {
+  advancedWorkshop: 'Advanced Workshop',
+  robotBay: 'Robot Bay',
+  probeBay: 'Probe Bay',
+} as const satisfies Record<ExpansionRoomKind, string>;
+
+export function isExpansionRoomKind(kind: string): kind is ExpansionRoomKind {
+  return Object.hasOwn(expansionModuleNames, kind);
+}
+
+type ModuleEquipment = {
+  readonly fixture: Fixture;
+  readonly point: FloorTile;
+  readonly name: string;
+  readonly facing: Station['facing'];
+};
+
+const equipment = {
+  advancedWorkshop: {
+    fixture: { id: 'advancedWorkbench', x: 1, y: 3, width: 3, height: 1 },
+    point: { x: 2, y: 2 },
+    name: 'Advanced workbench',
+    facing: 'south',
+  },
+  robotBay: {
+    fixture: { id: 'bayRobotDock', x: 3, y: 2, width: 1, height: 2 },
+    point: { x: 2, y: 2 },
+    name: 'Robot service dock',
+    facing: 'east',
+  },
+  probeBay: {
+    fixture: { id: 'advancedProbeCradle', x: 1, y: 1, width: 3, height: 3 },
+    point: { x: 2, y: 0 },
+    name: 'Advanced probe cradle',
+    facing: 'south',
+  },
+} as const satisfies Record<ExpansionRoomKind, ModuleEquipment>;
+
+export function expansionEquipment(room: Room): { fixture: Fixture; station: Station } | null {
+  if (!room.moduleKind) return null;
+  const { fixture, point, name, facing } = equipment[room.moduleKind];
+  return {
+    fixture: { ...fixture, x: room.x + fixture.x, y: room.y + fixture.y },
+    station: {
+      id: fixture.id,
+      name,
+      action: 'Inspect ' + name.toLowerCase(),
+      result: 'Checking ' + name.toLowerCase(),
+      tiles: [{ x: room.x + point.x, y: room.y + point.y }],
+      facing,
+    },
+  };
+}
+
+export function expansionStations(ship: Ship): readonly Station[] {
+  return ship.rooms.flatMap((room) => {
+    const equipment = expansionEquipment(room);
+    return equipment ? [equipment.station] : [];
+  });
+}

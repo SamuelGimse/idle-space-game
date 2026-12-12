@@ -86,6 +86,22 @@ export const restorationRecipes = {
     prerequisites: ['researchLab'],
     service: 'Launch bay infrastructure restored; crewed probe missions are planned.',
   },
+  sheetPress: {
+    name: 'Sheet metal press',
+    material: 'ironBar',
+    quantity: 2,
+    seconds: 20,
+    prerequisites: ['smelter', 'makerLab'],
+    service: 'Press iron bars into sheet metal at the Smelter.',
+  },
+  rodMachine: {
+    name: 'Metal rod machine',
+    material: 'ironBar',
+    quantity: 2,
+    seconds: 20,
+    prerequisites: ['smelter', 'makerLab'],
+    service: 'Form metal rods from iron bars at the Smelter.',
+  },
   pip: {
     name: 'Pip',
     material: 'ironBar',
@@ -98,10 +114,42 @@ export const restorationRecipes = {
 
 export type RestorationId = keyof typeof restorationRecipes;
 
+export const starterEquipmentRestoration: Readonly<Partial<Record<string, RestorationId>>> = {
+  labBench: 'researchLab',
+  probeCradle: 'probeBay',
+  sheetPress: 'sheetPress',
+  rodMachine: 'rodMachine',
+};
+
+const starterRecipes: Partial<Record<RestorationId, RestorationRecipe>> = {
+  storage: {
+    ...restorationRecipes.storage,
+    name: 'Cargo + Collection',
+    service: 'Start the magnetic collector, recover scrap and activate the Work PC.',
+  },
+  researchLab: {
+    ...restorationRecipes.researchLab,
+    name: 'Research station',
+    service: 'Research the systems needed to restore the starter mining probe.',
+  },
+  probeBay: {
+    ...restorationRecipes.probeBay,
+    name: 'Starter mining probe',
+    service: 'Restore the launch cradle above the Airlock floor hatch.',
+  },
+  pip: {
+    ...restorationRecipes.pip,
+    prerequisites: ['storage', 'smelter'],
+    service: 'Commission Pip at the first charger in Cargo + Collection.',
+  },
+};
+
 export function isRestorationId(id: string): id is RestorationId {
   return Object.hasOwn(restorationRecipes, id);
 }
 
-export function restorationRecipe(id: string): RestorationRecipe | undefined {
-  return isRestorationId(id) ? restorationRecipes[id] : undefined;
+export function restorationRecipe(id: string, starterDeck = false): RestorationRecipe | undefined {
+  return isRestorationId(id)
+    ? (starterDeck ? starterRecipes[id] : undefined) ?? restorationRecipes[id]
+    : undefined;
 }

@@ -30,8 +30,9 @@ import {
 import {
   collisionParts,
   miningRoomControls,
-  modularSolarPosition,
   shipAnchorFor,
+  solarPositionFor,
+  sternOffsetFor,
 } from '../sim/shipGeometry.ts';
 import type {
   PipPose,
@@ -121,6 +122,7 @@ import {
 } from './hull.ts';
 import {
   miningExteriorBounds,
+  paintBowMiningCannon,
   paintCannonMount,
   paintMagnetFloor,
   paintMagneticReceiver,
@@ -152,6 +154,17 @@ import {
   drawStarfield,
   paintPlanet,
 } from './space.ts';
+import {
+  paintGreenhouseGlass,
+  paintStarterFixture,
+  paintStarterFixtureLights,
+  paintStarterFloor,
+  paintStarterProbe,
+  paintStarterProbeHatch,
+  paintStarterRoomLights,
+  paintStarterSeated,
+  paintStarterSleeping,
+} from './starterDeckArt.ts';
 import {
   paintWeld,
   paintWorkProgress,
@@ -190,6 +203,9 @@ export type SceneOptions = {
   eva?: EvaVisuals;
   evaMode?: boolean;
   evaSolarDamaged?: boolean;
+  probeFloorOpen?: boolean;
+  probePosition?: FloorTile;
+  probeCradle?: 'probeCradle' | 'advancedProbeCradle';
   universe?: Universe;
   pilotSeated?: boolean;
   coffinFound?: boolean;
@@ -203,6 +219,7 @@ function paintDeck(c: Surface, world: GameState, art: SpriteSet, evaMode: boolea
     paintAt(c, room, () => {
       if (evaMode && room.id === 'airlock') paintEvaFloor(c, room, art.equipment);
       else paintFloor(c, room, art.equipment);
+      if (world.starterDeck) paintStarterFloor(c, room);
       if (room.id === 'smelter' || room.id === 'engine') {
         for (const dot of [3, 8, 12]) {
           block(c, 10, dot, 32, 2, '#17131c');
@@ -219,6 +236,8 @@ function paintDeck(c: Surface, world: GameState, art: SpriteSet, evaMode: boolea
     });
   }
   paintHull(c, world, art.equipment);
+  const galley = world.starterDeck ? world.rooms.find((room) => room.id === 'kitchen') : undefined;
+  if (galley) paintAt(c, galley, () => paintGreenhouseGlass(c, galley));
   for (const port of expansionPorts(world)) {
     const at = position(port.tile);
     block(c, at.x + 1, at.y + 2, 14, 12, '#151218');
@@ -231,14 +250,24 @@ function paintDeck(c: Surface, world: GameState, art: SpriteSet, evaMode: boolea
   if (bridge) paintAt(c, bridge, () => paintBridge(c, art.equipment, bridge));
 }
 
-function powered(c: Surface, world: GameState, power: Power) {
+function powered(
+  c: Surface,
+  world: GameState,
+  power: Power,
+  time: number,
+  reducedEffects: boolean,
+) {
   for (const room of world.rooms)
     paintAt(c, room, () => {
-      if (power.ceiling && !world.lockedRooms?.has(room.id))
+      const ceiling = power.ceiling && !world.lockedRooms?.has(room.id);
+      if (ceiling)
         for (const x of railCenters(room)) {
           block(c, x - 7, -7, 14, 3, '#ff903c');
           block(c, x - 6, -6, 12, 1, '#fff1ad');
         }
+      if (world.starterDeck) {
+        paintStarterRoomLights(c, room, ceiling, power.bridge, time, reducedEffects);
+      }
     });
 }
 
@@ -336,9 +365,15 @@ type FurnitureLayer = {
   readonly item: Fixture;
   readonly image: HTMLCanvasElement;
   readonly bounds: Rectangle;
+  readonly starterArt: boolean;
 };
 
-function prepareFurniture(item: Fixture, art: SpriteSet, evaMode: boolean): FurnitureLayer {
+function prepareFurniture(
+  item: Fixture,
+  art: SpriteSet,
+  evaMode: boolean,
+  starterDeck: boolean,
+): FurnitureLayer {
   const padding = 32;
   const start = position(item);
   const bounds = {
@@ -349,7 +384,12 @@ function prepareFurniture(item: Fixture, art: SpriteSet, evaMode: boolean): Furn
   };
   const cached = layer(bounds.width, bounds.height);
   cached.translate(padding, padding);
-  block(cached, 2, item.height * tile - 4, item.width * tile - 4, 5, '#08070e91');
+  if (!item.walkable) {
+    block(cached, 2, item.height * tile - 4, item.width * tile - 4, 5, '#08070e91');
+  }
+  if (starterDeck && paintStarterFixture(cached, item)) {
+    return { item, image: cached.canvas, bounds, starterArt: true };
+  }
   if (evaMode && item.id === 'evaLocker') {
     paintEvaLocker(cached, art.equipment);
   } else if (item.id === 'garden') {
@@ -366,7 +406,7 @@ function prepareFurniture(item: Fixture, art: SpriteSet, evaMode: boolean): Furn
   ) {
     paintCabin(cached, item.id, item.width * tile);
   }
-  return { item, image: cached.canvas, bounds };
+  return { item, image: cached.canvas, bounds, starterArt: false };
 }
 
 function paintFixture(
@@ -378,16 +418,36 @@ function paintFixture(
   time: number,
   available: boolean,
 ): void {
-  const { item, image, bounds } = furniture;
+  const { item, image, bounds, starterArt } = furniture;
   const mining = state.mining;
   if (item.id === 'collectorIntake' && mining) {
+    const ready = mining.bufferedCount > 0 && (state.reducedEffects || Math.floor(time * 2) % 2 === 0);
     paintAt(c, item, () =>
-      paintMagneticReceiver(c, art.equipment, mining.powerAllocation.collector > 0));
+      paintMagneticReceiver(
+        c,
+        art.equipment,
+        mining.powerAllocation.collector > 0,
+        mining.collectorNorth,
+        ready,
+      ));
   } else {
     c.drawImage(image, bounds.x, bounds.y);
   }
   paintAt(c, item, () => {
-    if (item.id === 'garden') {
+    if (starterArt) {
+      paintStarterFixtureLights(
+        c,
+        item,
+        state.power,
+        time,
+        available,
+        !!state.plantsReady,
+        !!state.reducedEffects,
+      );
+      if (state.probeFloorOpen && item.id === (state.probeCradle ?? 'probeCradle')) {
+        paintStarterProbeHatch(c, item);
+      }
+    } else if (item.id === 'garden') {
       const modular = state.carriedFood !== undefined;
       const plant =
         art.equipment[
@@ -401,7 +461,7 @@ function paintFixture(
         ];
       if (plant) c.drawImage(plant, 0, -11);
     }
-    if (item.id === 'console' && state.power.bridge) paintBridgeDisplays(c, time);
+    if (!starterArt && item.id === 'console' && state.power.bridge) paintBridgeDisplays(c, time);
     if (item.id === 'television')
       paintTelevision(
         c,
@@ -410,15 +470,24 @@ function paintFixture(
         !!state.reducedEffects,
       );
     if (item.id === 'bunk' && state.ellieSleeping) {
-      const head = art.equipment.ellieIdle;
-      if (head) c.drawImage(head, 24, 12, 24, 11, 0, 3, 24, 11);
+      if (starterArt) paintStarterSleeping(c, art.equipment, true);
+      else {
+        const head = art.equipment.ellieIdle;
+        if (head) c.drawImage(head, 24, 12, 24, 11, 0, 3, 24, 11);
+      }
     }
   });
-  if (part) drawMachine(c, part, art, state.power, time, state.pcLevel ?? 1, available);
+  if (part && !starterArt) {
+    drawMachine(c, part, art, state.power, time, state.pcLevel ?? 1, available);
+  }
   if (!available)
     paintAt(c, item, () => {
-      block(c, 1, 0, item.width * tile - 2, item.height * tile - 1, '#0a0b10d9');
-      block(c, 3, 4, 3, 2, '#a25d3c');
+      if (starterArt) {
+        block(c, 25, item.id === 'constructionPc' ? 25 : 5, 2, 2, '#a25d3c');
+      } else {
+        block(c, 1, 0, item.width * tile - 2, item.height * tile - 1, '#0a0b10d9');
+        block(c, 3, 4, 3, 2, '#a25d3c');
+      }
     });
 }
 
@@ -450,7 +519,11 @@ function depth(
           const crate = art.equipment.loadCrate;
           if (crate)
             paintAt(c, entry.item, () => {
-              for (const x of [0, 24, 48]) c.drawImage(crate, x, 16);
+              if (world.starterDeck) {
+                for (const y of [6, 28, 50]) c.drawImage(crate, 9, y);
+              } else {
+                for (const x of [0, 24, 48]) c.drawImage(crate, x, 16);
+              }
             });
         } else
           paintFixture(
@@ -464,7 +537,7 @@ function depth(
           );
       },
     }));
-  const cannon = state.mining ? miningRoomControls(world)?.cannon : undefined;
+  const cannon = state.mining && !world.starterDeck ? miningRoomControls(world)?.cannon : undefined;
   if (cannon) {
     items.push({
       depth: cannon.y + cannon.height,
@@ -528,7 +601,13 @@ function depth(
       items.push({
         depth: position(seat).y + seat.height * tile + 0.1,
         bounds: { x: part.x - 8, y: part.y - 12, width: 46, height: 52 },
-        paint: () => drawSeatedPilot(c, art.equipment, part.x, part.y),
+        paint: () => {
+          if (world.starterDeck) {
+            paintAt(c, seat, () => paintStarterSeated(c, art.equipment));
+          } else {
+            drawSeatedPilot(c, art.equipment, part.x, part.y);
+          }
+        },
       });
     } else {
       const feet = actorFeet(travel.feet);
@@ -576,7 +655,13 @@ function depth(
       items.push({
         depth: position(bed).y + bed.height * tile + 0.1,
         bounds: { x: part.x - 8, y: part.y - 12, width: 48, height: 60 },
-        paint: () => sleeping(c, part, art, time),
+        paint: () => {
+          if (world.starterDeck) {
+            paintAt(c, bed, () => paintStarterSleeping(c, art.equipment, false));
+          } else {
+            sleeping(c, part, art, time);
+          }
+        },
       });
   }
   for (const item of depthOrder(items.filter((entry) => intersects(entry.bounds, visible))))
@@ -632,7 +717,8 @@ export function startScene(
   const evaMode = read().evaMode === true;
   let parts = placeParts(world, art.equipment);
   let partByFixture = new Map(parts.map((part) => [part.fixture, part]));
-  let furniture = world.fixtures.map((item) => prepareFurniture(item, art, evaMode));
+  let furniture = world.fixtures.map((item) =>
+    prepareFurniture(item, art, evaMode, world.starterDeck === true));
   let areas = interactiveAreas(world, parts);
   let progress = world.doors.map((door) => Number(!door.open));
   const engine = world.rooms.find((room) => room.id === 'engine');
@@ -670,7 +756,8 @@ export function startScene(
     if (changed) {
       parts = placeParts(world, art.equipment);
       partByFixture = new Map(parts.map((part) => [part.fixture, part]));
-      furniture = world.fixtures.map((item) => prepareFurniture(item, art, evaMode));
+      furniture = world.fixtures.map((item) =>
+        prepareFurniture(item, art, evaMode, world.starterDeck === true));
       areas = interactiveAreas(world, parts);
       progress = world.doors.map((door) => Number(!door.open));
     }
@@ -735,7 +822,7 @@ export function startScene(
         state.eva,
         (state.solarEnabled ?? true) && !state.evaSolarDamaged,
       );
-    powered(c, world, state.power);
+    powered(c, world, state.power, time, !!state.reducedEffects);
     const collectorFloor = state.mining ? miningRoomControls(world)?.collectorFloor : undefined;
     if (collectorFloor && state.mining)
       paintMagnetFloor(
@@ -835,7 +922,8 @@ export function startScene(
     composite.clip();
     composite.clearRect(left, top, viewWidth, viewHeight);
     if (engine) {
-      paintAt(composite, engine, () =>
+      const stern = { x: engine.x, y: engine.y + sternOffsetFor(world) / tile };
+      paintAt(composite, stern, () =>
         drawStern(
           composite,
           time,
@@ -845,19 +933,15 @@ export function startScene(
         ));
     }
     if (world.layoutId === 'home-v4') {
+      const solar = solarPositionFor(world);
       drawSingleSolar(
         composite,
-        modularSolarPosition.x,
-        modularSolarPosition.y,
+        solar.x,
+        solar.y,
         (state.solarEnabled ?? true) && !state.evaSolarDamaged,
       );
       if (evaMode && state.evaSolarDamaged)
-        paintEvaSolarDamage(
-          composite,
-          art.equipment,
-          modularSolarPosition.x,
-          modularSolarPosition.y,
-        );
+        paintEvaSolarDamage(composite, art.equipment, solar.x, solar.y);
     }
     composite.drawImage(raw, left, top, viewWidth, viewHeight, left, top, viewWidth, viewHeight);
     composite.restore();
@@ -875,7 +959,8 @@ export function startScene(
       const radius = mining.collector.range * camera.zoom;
       screen.save();
       screen.beginPath();
-      screen.arc(intake.x, intake.y, radius, 0, Math.PI);
+      const startAngle = mining.collectorNorth ? Math.PI : 0;
+      screen.arc(intake.x, intake.y, radius, startAngle, startAngle + Math.PI);
       screen.fillStyle = '#6dc1ab28';
       screen.fill();
       screen.strokeStyle = '#7de5c2c0';
@@ -967,6 +1052,17 @@ export function startScene(
       viewWidth * camera.zoom,
       viewHeight * camera.zoom,
     );
+    if (state.probePosition) {
+      const point = relativePoint({
+        x: state.probePosition.x - flight.x,
+        y: state.probePosition.y - flight.y,
+      });
+      screen.save();
+      screen.translate(Math.round(point.x), Math.round(point.y));
+      screen.scale(camera.zoom, camera.zoom);
+      paintStarterProbe(screen, time, !!state.reducedEffects);
+      screen.restore();
+    }
     const eva = state.eva;
     if (eva?.position) {
       const toScreen = (point: FloorTile) =>
@@ -1031,7 +1127,18 @@ export function startScene(
         zoom,
         mining.projectiles.at(-1)?.velocity,
         mining.collector.active,
+        mining.collectorNorth,
       );
+      for (const mount of mining.bow) {
+        paintBowMiningCannon(
+          screen,
+          art.equipment,
+          relativePoint(mount.muzzle),
+          zoom,
+          mining.projectiles.at(-1)?.velocity,
+          mount.damaged,
+        );
+      }
     }
     if (camera.exteriorView && state.grid) {
       screen.save();
@@ -1061,14 +1168,24 @@ export function startScene(
     if (mining) {
       const controls = miningRoomControls(world);
       for (const action of ['cannon', 'collector'] as const) {
+        if (world.starterDeck && action === 'cannon') continue;
         const interior = controls?.[action];
         if (interior && contains(interior, local)) return { action, ...interior };
         const mount = mining[action];
         const bounds = miningExteriorBounds(
           { x: shipAnchor.x + mount.x, y: shipAnchor.y + mount.y },
           action,
+          world.starterDeck,
         );
         if (contains(bounds, local)) return { action, ...bounds };
+      }
+      for (const { muzzle } of mining.bow) {
+        const bounds = miningExteriorBounds(
+          { x: shipAnchor.x + muzzle.x, y: shipAnchor.y + muzzle.y },
+          'cannon',
+          true,
+        );
+        if (contains(bounds, local)) return { action: 'cannon', ...bounds };
       }
     }
     if (camera.exteriorView && state.flightPosition) {

@@ -11,6 +11,7 @@ export type Rectangle = FloorTile & {
 
 export type Room = Rectangle & {
   readonly id: string;
+  readonly moduleKind?: 'advancedWorkshop' | 'robotBay' | 'probeBay';
   readonly roundedBow?: true;
   readonly corridor?: {
     readonly floor: readonly FloorTile[];
@@ -20,6 +21,8 @@ export type Room = Rectangle & {
 };
 
 export type Fixture = Rectangle & {
+  /** Wall-mounted equipment can be interacted with without obstructing the floor. */
+  readonly walkable?: true;
   readonly id:
     | 'bed'
     | 'nightstand'
@@ -57,7 +60,16 @@ export type Fixture = Rectangle & {
     | 'robotDock'
     | 'greenhouseBed'
     | 'labBench'
-    | 'probeCradle';
+    | 'probeCradle'
+    | 'toilet'
+    | 'batteryBank'
+    | 'warpFuelTank'
+    | 'robotDockTwo'
+    | 'sheetPress'
+    | 'rodMachine'
+    | 'advancedWorkbench'
+    | 'bayRobotDock'
+    | 'advancedProbeCradle';
 };
 
 export type Door = {
@@ -75,6 +87,7 @@ export type Ship = {
   readonly walls: readonly FloorTile[];
   readonly doors: readonly Door[];
   readonly layoutId?: 'home-v4';
+  readonly starterDeck?: true;
   readonly lockedRooms?: Set<string>;
 };
 
@@ -218,6 +231,7 @@ export function buildShip(
   equipment: readonly Fixture[] = [],
   doorWidth: 1 | 2 | 3 = 3,
   doorOffsets: Readonly<Record<string, number>> = {},
+  allowedDoors?: ReadonlySet<string>,
 ): Ship {
   const rooms: Room[] = [];
   const walls = new Map<string, FloorTile>();
@@ -244,7 +258,7 @@ export function buildShip(
           : doorWidth,
         doorOffsets,
       );
-      if (door) {
+      if (door && (!allowedDoors || allowedDoors.has(door.id))) {
         const passage =
           modular && spine && (cross || pair.includes('engine') || pair.includes('cockpit'));
         doors.push(passage ? { ...door, passage: true } : door);
@@ -321,7 +335,9 @@ export function shipIndex(ship: Ship): ShipIndex {
     fixtures: ship.fixtures,
     doorList: ship.doors,
     floor: new Set(ship.floorTiles.map(tileKey)),
-    occupied: new Set(ship.fixtures.flatMap(tilesIn).map(tileKey)),
+    occupied: new Set(
+      ship.fixtures.filter((fixture) => !fixture.walkable).flatMap(tilesIn).map(tileKey),
+    ),
     doors,
   };
   indices.set(ship, index);

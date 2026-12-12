@@ -45,6 +45,8 @@ type Upgrade = {
   readonly progressSeconds: number;
 };
 
+type FiringDirection = 'east' | 'south' | null;
+
 export type CannonSnapshot = {
   readonly version: 1 | 2;
   readonly level: number;
@@ -65,6 +67,7 @@ export type CannonContext = {
   readonly operational: boolean;
   readonly grantedWatts: number;
   readonly southFacing?: boolean;
+  readonly eastFacing?: boolean;
   readonly capture?: { ids: readonly string[]; intake: FloorTile; speed: number };
 };
 
@@ -231,18 +234,20 @@ export class MiningCannon {
     return ids;
   }
 
-  wantsPower(muzzle: FloorTile, southFacing = false): boolean {
-    return this.automatic && !this.pending && !!this.nearest(muzzle, southFacing);
+  wantsPower(muzzle: FloorTile, direction: FiringDirection = null): boolean {
+    return this.automatic && !this.pending && !!this.nearest(muzzle, direction);
   }
 
-  private nearest(muzzle: FloorTile, southFacing = false): SpaceTarget | undefined {
+  private nearest(muzzle: FloorTile, direction: FiringDirection): SpaceTarget | undefined {
     const range = this.settings.range;
     return this.universe
       .around(muzzle, range)
       .filter(
         (target) =>
           target.kind === 'asteroid' &&
-          (!southFacing || target.position.y >= muzzle.y) &&
+          (direction === 'east'
+            ? target.position.x >= muzzle.x
+            : direction !== 'south' || target.position.y >= muzzle.y) &&
           gap(muzzle, target) <= range &&
           this.debris.length + this.collected.size + this.universe.remaining(target.id) <=
             maxFragments,
@@ -250,14 +255,15 @@ export class MiningCannon {
       .sort((a, b) => gap(muzzle, a) - gap(muzzle, b) || compareId(a.id, b.id))[0];
   }
 
-  private fire(muzzle: FloorTile, target: SpaceTarget, southFacing = false): void {
+  private fire(muzzle: FloorTile, target: SpaceTarget, direction: FiringDirection): void {
     const settings = this.settings;
     const id = this.nextShotId++;
     const random = hashCoordinates(id, this.level, 43) / 4294967296;
     const spread = ((random * 2 - 1) * settings.spreadDegrees * Math.PI) / 180;
     const aim = Math.atan2(target.position.y - muzzle.y, target.position.x - muzzle.x) + spread;
     this.cooldown = settings.cooldownSeconds;
-    if (southFacing && Math.sin(aim) <= 0) return;
+    if (direction === 'east' ? Math.cos(aim) <= 0 : direction === 'south' && Math.sin(aim) <= 0)
+      return;
     this.shots.push({
       id,
       targetId: target.id,
@@ -391,9 +397,10 @@ export class MiningCannon {
       return captured;
     this.cooldown = Math.max(0, this.cooldown - dt);
     if (this.cooldown > epsilon) return captured;
-    const target = this.nearest(context.muzzle, context.southFacing);
+    const facing = context.eastFacing ? 'east' : context.southFacing ? 'south' : null;
+    const target = this.nearest(context.muzzle, facing);
     if (target && this.nextShotId < Number.MAX_SAFE_INTEGER)
-      this.fire(context.muzzle, target, context.southFacing);
+      this.fire(context.muzzle, target, facing);
     return captured;
   }
 

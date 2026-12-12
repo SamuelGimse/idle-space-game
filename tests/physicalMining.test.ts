@@ -11,6 +11,7 @@ import {
 
 import {
   createModularHome,
+  createStarterHome,
   stationFor,
 } from '../src/content/home.ts';
 import {
@@ -57,6 +58,49 @@ function restoreRoom(session: CrewSession, id: string): void {
   ok(session.requestRestoration(id), id);
   until(session, () => !session.roomReadout(id).locked);
 }
+
+test('compact mining resumes EVA repairs and timed unloading through a checkpoint', () => {
+  function starter(): CrewSession {
+    return new CrewSession(createStarterHome(), undefined, 0, false, true, true);
+  }
+
+  let session = starter();
+  restoreRoom(session, 'storage');
+  deepStrictEqual(session.miningReadout?.bowCannons.map((mount) => mount.damaged), [true, true]);
+  ok(session.requestEvaCannonRepair('cannon-port'));
+  until(session, () => !!session.evaVisuals?.outside, 45);
+  const duringEva = session.snapshot();
+  session = starter();
+  session.restore(duringEva);
+  until(session, () => !session.evaReadout?.active);
+  deepStrictEqual(session.miningReadout?.bowCannons.map((mount) => mount.damaged), [false, true]);
+
+  session.setCourse('asteroid');
+  until(session, () => session.systems.stopped && session.systems.withinRange('asteroid'), 240);
+  until(session, () => !session.systems.universe.remaining('asteroid'), 720);
+  session.setCourse('asteroid');
+  until(session, () => session.systems.stopped && session.systems.withinRange('asteroid'), 240);
+  until(session, () => (session.miningReadout?.unloadSecondsRemaining ?? Infinity) < 1.3, 180);
+  equal(session.travel.state, 'arrived');
+  equal(session.travel.active?.id, 'mining:ore-pickup');
+  equal(session.ironOre.total, 0);
+  const duringUnload = session.snapshot();
+  const progress = duringUnload.mining?.unloadingProgress;
+  ok(progress && progress < 2);
+  session = starter();
+  session.restore(duringUnload);
+  deepStrictEqual(session.snapshot().mining, duringUnload.mining);
+  let count = 0;
+  while (session.ironOre.total === 0 && count < 60) {
+    session.tick(simulationStep);
+    count++;
+  }
+  ok(Math.abs(count * simulationStep + progress - 2) < simulationStep);
+  equal(session.ironOre.total, 1);
+  equal(session.miningReadout?.delivered, 1);
+  equal(session.miningReadout?.carrying, 0);
+  equal(session.systems.collisions, 0);
+}, 30_000);
 
 test('starter scrap remains available for repairs and old smelting queues can be cleared', () => {
   const session = fresh();

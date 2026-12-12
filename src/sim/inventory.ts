@@ -1,4 +1,4 @@
-export type ComponentId = 'metalPlate' | 'mechanicalPart';
+export type ComponentId = 'metalPlate' | 'mechanicalPart' | 'metalRod';
 export type MaterialId = 'ironOre' | 'ironBar' | 'scrap' | ComponentId;
 export type MaterialStock = Readonly<{
   ironOre: number;
@@ -6,6 +6,7 @@ export type MaterialStock = Readonly<{
   scrap?: number;
   metalPlate?: number;
   mechanicalPart?: number;
+  metalRod?: number;
 }>;
 export type StockView = {
   readonly total: number;
@@ -28,16 +29,17 @@ export class Inventory {
         throw new Error('Invalid stock quantity');
       }
     }
-    this.stock = { scrap: 0, metalPlate: 0, mechanicalPart: 0, ...stock };
+    this.stock = { scrap: 0, metalPlate: 0, mechanicalPart: 0, metalRod: 0, ...stock };
   }
 
   snapshot(): MaterialStock {
-    const { scrap, metalPlate, mechanicalPart, ...stock } = this.stock;
+    const { scrap, metalPlate, mechanicalPart, metalRod, ...stock } = this.stock;
     return {
       ...stock,
       ...(scrap ? { scrap } : {}),
       ...(metalPlate ? { metalPlate } : {}),
       ...(mechanicalPart ? { mechanicalPart } : {}),
+      ...(metalRod ? { metalRod } : {}),
     };
   }
 
@@ -49,7 +51,7 @@ export class Inventory {
     }
     if (stock.scrap !== undefined && (!Number.isSafeInteger(stock.scrap) || stock.scrap < 0))
       throw new Error('Invalid saved scrap');
-    for (const material of ['metalPlate', 'mechanicalPart'] as const) {
+    for (const material of ['metalPlate', 'mechanicalPart', 'metalRod'] as const) {
       const quantity = stock[material] ?? 0;
       if (!Number.isSafeInteger(quantity) || quantity < 0)
         throw new Error('Invalid saved component stock');

@@ -1,4 +1,9 @@
 import {
+  expansionEquipment,
+  type ExpansionRoomKind,
+  isExpansionRoomKind,
+} from '../content/expansionEquipment.ts';
+import {
   expansionPorts,
 } from '../content/home.ts';
 import {
@@ -27,7 +32,7 @@ import {
   tileKey,
 } from './ship.ts';
 import {
-  modularSolarPosition,
+  solarPositionFor,
   tilePosition,
 } from './shipGeometry.ts';
 
@@ -42,7 +47,7 @@ export const corridorKinds = {
 } as const satisfies Record<string, CorridorKind>;
 
 export type CorridorBuildKind = keyof typeof corridorKinds;
-export type ConstructionKind = 'workshop' | 'storage' | CorridorBuildKind;
+export type ConstructionKind = 'workshop' | 'storage' | CorridorBuildKind | ExpansionRoomKind;
 
 export function isCorridorKind(kind: ConstructionKind): kind is CorridorBuildKind {
   return Object.hasOwn(corridorKinds, kind);
@@ -65,13 +70,15 @@ export function blueprintRoom(blueprint: PlacedBlueprint): Room {
   }
   const sideways = blueprint.rotation === 90 || blueprint.rotation === 270;
   const width = blueprint.kind === 'workshop' ? 4 : 5;
-  const height = 3;
+  const moduleKind = isExpansionRoomKind(blueprint.kind) ? blueprint.kind : null;
+  const height = moduleKind ? 5 : 3;
   return {
     id: 'module-' + blueprint.id,
     x: blueprint.x,
     y: blueprint.y,
     width: sideways ? height : width,
     height: sideways ? width : height,
+    ...(moduleKind ? { moduleKind } : {}),
   };
 }
 
@@ -91,13 +98,14 @@ function offsetsFor(ship: Ship): Record<string, number> {
 // they are not walkable tiles. Test the proposed outer hull, not only its floor.
 function clearsExterior(world: Ship, room: Room): boolean {
   if (world.layoutId === 'home-v4') {
+    const solar = solarPositionFor(world);
     const topLeft = tilePosition({ x: room.x - 1, y: room.y - 1 });
     const bottomRight = tilePosition({ x: room.x + room.width + 1, y: room.y + room.height + 1 });
     return !(
-      topLeft.x < modularSolarPosition.x + 162 &&
-      bottomRight.x > modularSolarPosition.x - 2 &&
-      topLeft.y < modularSolarPosition.y + 61 &&
-      bottomRight.y > modularSolarPosition.y
+      topLeft.x < solar.x + 162 &&
+      bottomRight.x > solar.x - 2 &&
+      topLeft.y < solar.y + 61 &&
+      bottomRight.y > solar.y
     );
   }
   const engine = world.rooms.find((entry) => entry.id === 'engine');
@@ -130,6 +138,7 @@ function corridorPlan(
       walls: world.walls,
       doors: world.doors,
       layoutId: world.layoutId,
+      starterDeck: world.starterDeck,
     }),
   ) as Ship;
   if (world.lockedRooms) Object.assign(base, { lockedRooms: new Set(world.lockedRooms) });
@@ -163,9 +172,11 @@ function corridorPlan(
     },
   };
   try {
-    const geometry = buildShip([...world.rooms, room], world.fixtures, 1, offsetsFor(world));
+    const doors = world.starterDeck ? new Set(world.doors.map((door) => door.id)) : undefined;
+    const geometry = buildShip([...world.rooms, room], world.fixtures, 1, offsetsFor(world), doors);
     const ship: Ship = {
       ...geometry,
+      ...(world.starterDeck ? { starterDeck: true } : {}),
       ...(world.lockedRooms ? { lockedRooms: new Set(world.lockedRooms) } : {}),
     };
     const door = ship.doors.find((entry) => entry.id === module.door.id);
@@ -181,29 +192,42 @@ function corridorPlan(
   }
 }
 
+function isExpansionConnection(world: Ship, room: Room, door: Door): boolean {
+  return (
+    door.roomIds.some((id) => id.startsWith('module-') && id !== room.id) ||
+    expansionPorts(world).some(
+      (port) =>
+        door.roomIds.includes(port.roomId) &&
+        (port.facing === 'north' ? room.y + room.height === port.tile.y : room.y === port.tile.y + 1),
+    )
+  );
+}
+
 function computePlan(world: Ship, blueprint: PlacedBlueprint): ConstructionPlan | null {
   if (!validPlacement(blueprint)) return null;
   if (isCorridorKind(blueprint.kind)) return corridorPlan(world, blueprint, blueprint.kind);
   const room = blueprintRoom(blueprint);
   if (!clearsExterior(world, room)) return null;
+  if (
+    room.moduleKind &&
+    (!world.starterDeck || world.rooms.some((entry) => entry.moduleKind === room.moduleKind))
+  )
+    return null;
   try {
     const offsets = offsetsFor(world);
     const layout = [...world.rooms, room];
-    const preview = buildShip(layout, world.fixtures, 1, offsets);
-    const connections = preview.doors.filter((door) => door.roomIds.includes(room.id));
+    const equipment = expansionEquipment(room);
+    const fixtures = equipment ? [...world.fixtures, equipment.fixture] : world.fixtures;
+    const preview = buildShip(layout, fixtures, 1, offsets);
+    const connections = preview.doors.filter(
+      (door) =>
+        door.roomIds.includes(room.id) &&
+        (!world.starterDeck || isExpansionConnection(world, room, door)),
+    );
     if (
       world.layoutId === 'home-v4' &&
-      !connections.some(
-        (door) =>
-          door.roomIds.some((id) => id.startsWith('module-') && id !== room.id) ||
-          expansionPorts(world).some(
-            (port) =>
-              door.roomIds.includes(port.roomId) &&
-              (port.facing === 'north'
-                ? room.y + room.height === port.tile.y
-                : room.y === port.tile.y + 1),
-          ),
-      )
+      !world.starterDeck &&
+      !connections.some((door) => isExpansionConnection(world, room, door))
     )
       return null;
     // One shared hatch per new module for this milestone. No extensions over engine exhaust or cockpit glazing.
@@ -226,13 +250,20 @@ function computePlan(world: Ship, blueprint: PlacedBlueprint): ConstructionPlan 
     const facing = vertical ? (neighbor.x < room.x ? -1 : 1) : neighbor.y < room.y ? -1 : 1;
     const offsetsToTry = Array.from({ length: end - start }, (_, index) =>
       blueprint.mirrored ? end - 1 - index : start + index);
+    const allowedDoors = world.starterDeck
+      ? new Set([...world.doors.map((door) => door.id), connection.id])
+      : undefined;
     for (const offset of offsetsToTry) {
-      const geometry = buildShip(layout, world.fixtures, 1, {
-        ...offsets,
-        [connection.id]: offset,
-      });
+      const geometry = buildShip(
+        layout,
+        fixtures,
+        1,
+        { ...offsets, [connection.id]: offset },
+        allowedDoors,
+      );
       const ship: Ship = {
         ...geometry,
+        ...(world.starterDeck ? { starterDeck: true } : {}),
         ...(world.lockedRooms ? { lockedRooms: new Set(world.lockedRooms) } : {}),
       };
       const door = ship.doors.find((entry) => entry.id === connection.id);
@@ -256,6 +287,8 @@ function computePlan(world: Ship, blueprint: PlacedBlueprint): ConstructionPlan 
       if (!isWalkable(world, approach) || !isWalkable(ship, interior)) continue;
       // Structural connectivity is checked independently of temporary closed doors.
       if (!shortestRoute(ship, approach, new Set([tileKey(interior)]))) continue;
+      if (equipment && !shortestRoute(ship, interior, new Set(equipment.station.tiles.map(tileKey))))
+        continue;
       return { ship, room, door, approach };
     }
   } catch {
@@ -335,15 +368,13 @@ export function suggestedPlacement(
     return null;
   }
   if (world.layoutId === 'home-v4') {
-    const width = kind === 'workshop' ? 4 : 5;
     for (const port of expansionPorts(world)) {
       for (const rotation of [0, 90] as const) {
-        const w = rotation === 0 ? width : 3;
-        const h = rotation === 0 ? 3 : width;
-        for (let x = port.tile.x - w + 1; x <= port.tile.x; x++) {
+        const { width, height } = blueprintRoom({ x: 0, y: 0, id, kind, rotation, mirrored: false });
+        for (let x = port.tile.x - width + 1; x <= port.tile.x; x++) {
           const placement = {
             x,
-            y: port.facing === 'north' ? port.tile.y - h : port.tile.y + 1,
+            y: port.facing === 'north' ? port.tile.y - height : port.tile.y + 1,
             rotation,
             mirrored: false,
           };

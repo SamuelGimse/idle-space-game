@@ -1,6 +1,6 @@
 import {
   expansionPorts,
-  modularStations,
+  stationsFor,
 } from '../content/home.ts';
 import {
   type BlueprintPlacement,
@@ -20,7 +20,7 @@ import {
   tilesIn,
 } from './ship.ts';
 import {
-  modularSolarPosition,
+  solarPositionFor,
   sourceTileSize,
   tilePosition,
 } from './shipGeometry.ts';
@@ -161,9 +161,10 @@ function clearFootprint(
     ].map(tileKey),
   );
   // Same existing solar-wing envelope as constructionLayout.
+  const panel = solarPositionFor(ship);
   const solar = {
-    x: modularSolarPosition.x - 2,
-    y: modularSolarPosition.y,
+    x: panel.x - 2,
+    y: panel.y,
     width: 164,
     height: 61,
   };
@@ -213,7 +214,7 @@ export function planHatchCorridor(
     side: connector.side,
     tiles: connector.tiles.map((point) => translate(point, origin)),
   }));
-  const stationTiles = modularStations.flatMap((station) => station.tiles);
+  const stationTiles = stationsFor(ship).flatMap((station) => station.tiles);
   if (!clearFootprint(ship, [...floor, ...walls], [...stationTiles, ...protectedTiles])) {
     return null;
   }

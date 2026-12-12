@@ -14,6 +14,9 @@ import {
   createWorld,
 } from '../sim/world.ts';
 import {
+  expansionStations,
+} from './expansionEquipment.ts';
+import {
   restoredEquipment,
 } from './restoredEquipment.ts';
 import {
@@ -22,8 +25,17 @@ import {
   roomTemplates,
   type Station,
 } from './roomTemplates.ts';
+import {
+  physicalRoomId,
+  starterDeckDoorOffsets,
+  starterDeckFixtures,
+  starterDeckLocks,
+  starterDeckRooms,
+  starterDeckStations,
+} from './starterDeck.ts';
 
 export type { Station } from './roomTemplates.ts';
+export { physicalRoomId } from './starterDeck.ts';
 
 const deckRow = 6;
 const cargoColumn = 12;
@@ -92,11 +104,23 @@ export const stations = stationOrder.map((id) => {
 });
 
 export function stationsFor(ship?: Ship): readonly Station[] {
+  if (ship?.starterDeck) return [...starterDeckStations, ...expansionStations(ship)];
   return ship?.layoutId === 'home-v4' ? modularStations : stations;
 }
 
 export function stationFor(id: Fixture['id'], ship?: Ship): Station | undefined {
   if (id === 'miningCannon') {
+    if (ship?.starterDeck) {
+      const console = starterDeckStations.find((station) => station.id === 'pilotSeat');
+      if (!console) return undefined;
+      return {
+        ...console,
+        id,
+        name: 'Mining Cannons',
+        action: 'Inspect mining cannons',
+        result: 'Inspecting the bow mining cannons',
+      };
+    }
     const controls = ship && miningRoomControls(ship);
     if (!controls) return undefined;
     return {
@@ -300,7 +324,48 @@ export function createSelectedHome(): ReturnType<typeof createHome> {
   const legacy =
     (typeof location !== 'undefined' && location.hash === '#legacy') ||
     (typeof document !== 'undefined' && document.documentElement.dataset.layout === 'legacy');
-  return legacy ? createHome() : createModularHome();
+  const starter =
+    (typeof location !== 'undefined' &&
+      new URLSearchParams(location.search).get('starter') === '1') ||
+    (typeof document !== 'undefined' && document.documentElement.dataset.layout === 'starter');
+  return legacy ? createHome() : starter ? createStarterHome() : createModularHome();
+}
+
+export function createStarterHome(locked = true): ReturnType<typeof createHome> {
+  const ship = buildShip(starterDeckRooms, starterDeckFixtures, 1, starterDeckDoorOffsets);
+  const start = starterDeckStations.find((station) => station.id === 'pilotSeat')?.tiles[0];
+  const daughter = starterDeckStations.find((station) => station.id === 'ellie')?.tiles[0];
+  if (!start || !daughter) throw new Error('Missing starter deck starting positions');
+  for (const station of starterDeckStations) {
+    if (!station.tiles.some((point) => isWalkable(ship, point))) {
+      throw new Error('Blocked starter deck interaction point: ' + station.id);
+    }
+  }
+  const lockedRooms = new Set(locked ? starterDeckLocks : []);
+  for (const door of ship.doors) {
+    if (door.roomIds.some((id) => lockedRooms.has(id))) door.open = false;
+  }
+  return {
+    ...createWorld({ ...ship, starterDeck: true, lockedRooms }, start),
+    daughter: { id: 'ellie', name: 'Ellie', speed: 1.5, position: { ...daughter } },
+  };
+}
+
+export function createHomeLike(ship: Ship): ReturnType<typeof createHome> {
+  if (ship.starterDeck) return createStarterHome();
+  return ship.layoutId === 'home-v4' ? createModularHome() : createHome();
+}
+
+export function roomNameFor(ship: Ship, roomId: string): string {
+  const physicalId = physicalRoomId(ship, roomId);
+  if (ship.starterDeck) {
+    if (physicalId === 'storage') return 'Cargo + Collection';
+    if (physicalId === 'kitchen') return 'Greenhouse galley';
+    if (physicalId === 'cabin') return 'Living quarters';
+    if (physicalId === 'airlock') return 'EVA + Probe bay';
+    if (physicalId === 'engine') return 'Engine bay';
+  }
+  return roomNames[physicalId] ?? physicalId;
 }
 
 export function homePoint(ship: Ship, roomId: string, point: FloorTile): FloorTile {
