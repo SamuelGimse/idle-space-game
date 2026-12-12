@@ -1636,6 +1636,8 @@ async function start(): Promise<void> {
       flightThrust: session.systems.thrust,
       universe: session.systems.universe,
       ...(session.miningVisuals ? { mining: session.miningVisuals } : {}),
+      evaMode: session.evaEnabled,
+      evaSolarDamaged: session.evaReadout?.solarDamaged ?? false,
       ...(session.evaVisuals ? { eva: session.evaVisuals } : {}),
       pilotSeated: session.pilotSeated,
       coffinFound: session.exploration.coffinFound,

@@ -99,6 +99,8 @@ export type EvaMissionSave = {
   readonly mission: Mission | null;
 };
 
+export type EvaCargo = 'coffin' | 'ore' | null;
+
 export type EvaVisuals = {
   readonly position: FloorTile | null;
   readonly tether: readonly FloorTile[];
@@ -106,7 +108,11 @@ export type EvaVisuals = {
   readonly outerOpen: boolean;
   readonly suited: boolean;
   readonly holdingCargo: boolean;
+  readonly cargo: EvaCargo;
   readonly outside: boolean;
+  readonly pressure: number;
+  readonly working: boolean;
+  readonly workPoint: FloorTile | null;
 };
 
 type WorkOwner = {
@@ -502,6 +508,20 @@ export class EvaMission {
     };
     const outside =
       mission.phase === 'outside' || mission.phase === 'reentry' || mission.crossing > 0;
+    const work = mission.plan.work;
+    const workPoint = work.kind === 'repair'
+      ? { ...this.repairPoint(), y: this.repairPoint().y - clearance - 2 }
+      : this.systems.target(work.targetId)?.position ?? null;
+    const working = mission.excursion?.phase === 'work' &&
+      this.available(work) &&
+      (work.kind === 'repair' || this.systems.generation > 0) &&
+      evaTravelClear(
+        this.space(),
+        mission.plan.route,
+        0,
+        evaRouteLength(mission.plan.route),
+        clearance,
+      );
     return {
       position: outside
         ? mission.phase === 'outside'
@@ -518,7 +538,11 @@ export class EvaMission {
       outerOpen: lock.outerOpen,
       suited: lock.suited || mission.phase === 'chamber',
       holdingCargo: excursion?.holdingCargo ?? false,
+      cargo: excursion?.holdingCargo ? (work.targetId === 'wreck' ? 'coffin' : 'ore') : null,
       outside,
+      pressure: lock.pressure,
+      working,
+      workPoint,
     };
   }
 

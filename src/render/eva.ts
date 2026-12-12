@@ -1,0 +1,305 @@
+import {
+  evaOuterWall,
+} from '../sim/evaAirlockGeometry.ts';
+import type {
+  EvaCargo,
+  EvaVisuals,
+} from '../sim/evaMission.ts';
+import {
+  type Door,
+  type FloorTile,
+  type Room,
+  type Ship,
+  tileKey,
+} from '../sim/ship.ts';
+import type {
+  EquipmentArt,
+} from './crew.ts';
+import type {
+  ActorPose,
+  Facing,
+} from './crewMotion.ts';
+import {
+  position,
+  tile,
+} from './deck.ts';
+import {
+  block,
+  type Surface,
+} from './pixels.ts';
+
+export const evaCrewCellSize = 32;
+export const evaTileCellSize = 16;
+
+export const airlockCells = {
+  floor: 0,
+  wall: 1,
+  locker: 2,
+  anchor: 3,
+  innerClosed: 4,
+  innerOpen: 5,
+  outerClosed: 6,
+  outerOpen: 7,
+  chamber: 8,
+  threshold: 9,
+  opening: 10,
+  guide: 11,
+  room: 12,
+  damagedRoom: 13,
+  alarm: 14,
+  pressure: 15,
+} as const;
+
+export const evaPropCells = {
+  solarSmall: 0,
+  solarMedium: 1,
+  solarDamaged: 2,
+  solarSevere: 3,
+  tool: 4,
+  spark: 5,
+  sparkLarge: 6,
+  debris: 7,
+  crate: 8,
+  openCrate: 9,
+  coffin: 10,
+  ore: 11,
+  tetherStraight: 12,
+  tetherCorner: 13,
+  hook: 14,
+  beacon: 15,
+} as const;
+
+const idleCells: Record<Facing, number> = { east: 0, west: 1, north: 2, south: 3 };
+const walkCells: Record<Facing, number> = { east: 4, west: 6, north: 8, south: 10 };
+
+export function evaCrewFrame(pose: ActorPose, cargo: EvaCargo, working: boolean): number {
+  if (pose.direction === 'east' || pose.direction === 'west') {
+    if (working) return pose.direction === 'east' ? 14 : 15;
+    if (cargo === 'ore') return pose.direction === 'east' ? 12 : 13;
+  }
+  return pose.moving
+    ? walkCells[pose.direction] + pose.frame % 2
+    : idleCells[pose.direction];
+}
+
+export function evaFacing(first: FloorTile, second: FloorTile, fallback: Facing): Facing {
+  const dx = second.x - first.x;
+  const dy = second.y - first.y;
+  if (!dx && !dy) return fallback;
+  return Math.abs(dx) >= Math.abs(dy)
+    ? (dx > 0 ? 'east' : 'west')
+    : (dy > 0 ? 'south' : 'north');
+}
+
+function cell(
+  c: Surface,
+  image: HTMLCanvasElement | undefined,
+  index: number,
+  size: number,
+  x: number,
+  y: number,
+  width = size,
+  height = size,
+): void {
+  if (!image) return;
+  c.drawImage(
+    image,
+    (index % 4) * size,
+    Math.floor(index / 4) * size,
+    size,
+    size,
+    Math.round(x),
+    Math.round(y),
+    width,
+    height,
+  );
+}
+
+function airlock(c: Surface, art: EquipmentArt, index: number, x: number, y: number): void {
+  cell(c, art.evaAirlock, index, evaTileCellSize, x, y);
+}
+
+function prop(
+  c: Surface,
+  art: EquipmentArt,
+  index: number,
+  x: number,
+  y: number,
+  width = evaTileCellSize,
+  height = width,
+): void {
+  cell(c, art.evaProps, index, evaTileCellSize, x, y, width, height);
+}
+
+/** Paint only existing walkable tiles; no full-room picture can override geometry. */
+export function paintEvaFloor(c: Surface, room: Room, art: EquipmentArt): void {
+  const middle = Math.floor(room.width / 2);
+  for (let row = 0; row < room.height; row++) {
+    for (let column = 0; column < room.width; column++) {
+      const index = column === middle && row === room.height - 1
+        ? airlockCells.threshold
+        : column === middle && row === Math.floor(room.height / 2)
+          ? airlockCells.chamber
+          : airlockCells.floor;
+      airlock(c, art, index, column * tile, row * tile);
+    }
+  }
+}
+
+export function paintEvaLocker(c: Surface, art: EquipmentArt): void {
+  airlock(c, art, airlockCells.locker, 0, 0);
+  airlock(c, art, airlockCells.wall, tile, 0);
+  airlock(c, art, airlockCells.anchor, tile, -tile);
+}
+
+export function paintEvaInnerDoor(c: Surface, art: EquipmentArt, door: Door): void {
+  for (const point of door.tiles) {
+    const at = position(point);
+    airlock(c, art, door.open ? airlockCells.innerOpen : airlockCells.innerClosed, at.x, at.y);
+  }
+}
+
+export function paintEvaAirlock(
+  c: Surface,
+  art: EquipmentArt,
+  ship: Ship,
+  eva: EvaVisuals | undefined,
+  powered: boolean,
+): void {
+  const wall = evaOuterWall(ship);
+  if (!wall) return;
+  const at = position(wall);
+  const locked = ship.lockedRooms?.has('airlock') ?? false;
+  const open = !locked && eva?.outerOpen === true;
+  for (const offset of [-1, 1]) {
+    const next = { x: wall.x + offset, y: wall.y };
+    if (ship.walls.some((point) => tileKey(point) === tileKey(next))) {
+      airlock(c, art, airlockCells.wall, at.x + offset * tile, at.y);
+    }
+  }
+  if (open) {
+    // Clear only the actual aperture. The generated planet was removed from
+    // the atlas: space behind it comes from the real world renderer.
+    c.save();
+    c.beginPath();
+    c.moveTo(at.x + 6, at.y + 4);
+    c.lineTo(at.x + 11, at.y + 4);
+    c.lineTo(at.x + 13, at.y + 6);
+    c.lineTo(at.x + 13, at.y + 11);
+    c.lineTo(at.x + 11, at.y + 13);
+    c.lineTo(at.x + 6, at.y + 13);
+    c.lineTo(at.x + 4, at.y + 11);
+    c.lineTo(at.x + 4, at.y + 6);
+    c.closePath();
+    c.clip();
+    c.clearRect(at.x, at.y, tile, tile);
+    c.restore();
+  }
+  airlock(c, art, open ? airlockCells.outerOpen : airlockCells.outerClosed, at.x, at.y);
+  if (!locked && powered) {
+    airlock(
+      c,
+      art,
+      (eva?.pressure ?? 1) < 1 ? airlockCells.alarm : airlockCells.pressure,
+      at.x - tile,
+      at.y,
+    );
+  }
+  if (locked) {
+    block(c, at.x - tile, at.y, tile * 3, tile, '#080910b5');
+  }
+}
+
+/** Same pivot for all sixteen frames; the original Callum atlas is unchanged. */
+export function drawEvaCrew(
+  c: Surface,
+  art: EquipmentArt,
+  x: number,
+  y: number,
+  pose: ActorPose,
+  cargo: EvaCargo,
+  working: boolean,
+  time: number,
+  reducedEffects: boolean,
+): void {
+  const frame = evaCrewFrame(pose, cargo, working);
+  cell(c, art.evaCrew, frame, evaCrewCellSize, x - 16, y - 32);
+  if (cargo === 'coffin' || (cargo === 'ore' && frame !== 12 && frame !== 13))
+    drawEvaCargo(c, art, x, y, pose.direction, cargo);
+  if (working) {
+    const east = pose.direction !== 'west';
+    const spark = !reducedEffects && Math.floor(time * 5) % 2 === 1
+      ? evaPropCells.sparkLarge
+      : evaPropCells.spark;
+    const horizontal = pose.direction === 'east' || pose.direction === 'west';
+    if (!horizontal) prop(c, art, evaPropCells.tool, x + 3, y - 21, 10);
+    prop(c, art, spark, x + (east ? 10 : -22), y - 21, 12);
+  }
+}
+
+export function drawEvaCargo(
+  c: Surface,
+  art: EquipmentArt,
+  x: number,
+  y: number,
+  facing: Facing,
+  cargo: EvaCargo,
+): void {
+  if (!cargo) return;
+  const offset = facing === 'west' ? -21 : 5;
+  prop(c, art, cargo === 'coffin' ? evaPropCells.coffin : evaPropCells.crate,
+    x + offset, y - 22, 16, cargo === 'coffin' ? 24 : 16);
+}
+
+export function paintEvaTether(
+  c: Surface,
+  art: EquipmentArt,
+  points: readonly FloorTile[],
+  toScreen: (point: FloorTile) => FloorTile,
+  zoom: number,
+): void {
+  if (points.length < 2) return;
+  const projected = points.map(toScreen);
+  c.save();
+  c.lineJoin = 'round';
+  c.lineCap = 'round';
+  c.beginPath();
+  for (const [index, point] of projected.entries()) {
+    if (index === 0) c.moveTo(point.x, point.y);
+    else c.lineTo(point.x, point.y);
+  }
+  c.lineWidth = Math.max(1, 3 * zoom);
+  c.strokeStyle = '#181820';
+  c.stroke();
+  c.lineWidth = Math.max(1, zoom);
+  c.strokeStyle = '#c7b28f';
+  c.stroke();
+  c.restore();
+  const anchor = projected[0];
+  if (anchor) {
+    const size = Math.max(4, 6 * zoom);
+    prop(c, art, evaPropCells.hook, anchor.x - size / 2, anchor.y - size / 2, size);
+  }
+}
+
+/** Preserve the original array footprint and mounting; change only its damaged cells. */
+export function paintEvaSolarDamage(
+  c: Surface,
+  art: EquipmentArt,
+  x: number,
+  y: number,
+): void {
+  block(c, x + 65, y + 27, 30, 30, '#0d1421');
+  prop(c, art, evaPropCells.solarDamaged, x + 65, y + 27, 30);
+  prop(c, art, evaPropCells.debris, x + 82, y + 44, 12);
+}
+
+export function paintEvaOre(
+  c: Surface,
+  art: EquipmentArt,
+  x: number,
+  y: number,
+  size: number,
+): void {
+  prop(c, art, evaPropCells.ore, x - size / 2, y - size / 2, size);
+}

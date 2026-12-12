@@ -11,6 +11,7 @@ import {
 import {
   type FloorTile,
   isWalkable,
+  type Ship,
   tileKey,
 } from './ship.ts';
 import {
@@ -27,6 +28,21 @@ export type EvaAirlockCandidate = {
   readonly guide: FloorTile;
   readonly interiorRoute: readonly FloorTile[];
 };
+
+/** The renderer and the mission share the same existing south hull tile. */
+export function evaOuterWall(ship: Ship): FloorTile | null {
+  if (ship.layoutId !== 'home-v4') return null;
+  const room = ship.rooms.find((entry) => entry.id === 'airlock');
+  if (!room) return null;
+  const wall = {
+    x: room.x + Math.floor(room.width / 2),
+    y: room.y + room.height,
+  };
+  return ship.walls.some((point) => tileKey(point) === tileKey(wall)) &&
+    !ship.doors.some((door) => door.tiles.some((point) => tileKey(point) === tileKey(wall)))
+    ? wall
+    : null;
+}
 
 /** Proposed south-facing opening in the actual modular Airlock.
  * No hull/wall mutation: review the opening and actor clearance before live use.
@@ -55,13 +71,8 @@ export function evaAirlockCandidate(
     x: room.x + Math.floor(room.width / 2),
     y: room.y + room.height - 1,
   };
-  const outerWall = { x: chamber.x, y: chamber.y + 1 };
-  if (
-    !isWalkable(ship, chamber) ||
-    !ship.walls.some((wall) => tileKey(wall) === tileKey(outerWall)) ||
-    ship.doors.some((door) => door.tiles.some((tile) => tileKey(tile) === tileKey(outerWall)))
-  )
-    return null;
+  const outerWall = evaOuterWall(ship);
+  if (!outerWall || !isWalkable(ship, chamber)) return null;
   const interiorRoute = shortestRoute(ship, locker, new Set([tileKey(chamber)]));
   if (!interiorRoute) return null;
   const anchor = shipAnchorFor(ship);
