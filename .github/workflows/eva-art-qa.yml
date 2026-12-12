@@ -1,0 +1,57 @@
+name: EVA artwork acceptance
+on:
+  push:
+    branches: [qa/24-eva-art-acceptance]
+permissions:
+  contents: read
+jobs:
+  format:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run format
+      - run: git diff --no-ext-diff -- src tests
+      - run: npm run verify
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [vue, offline]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - if: matrix.mode == 'vue'
+        run: npm run build
+      - if: matrix.mode == 'offline'
+        run: npm run build:offline
+      - run: python -m pip install playwright==1.55.0
+      - run: python -m playwright install --with-deps chromium
+      - if: matrix.mode == 'vue'
+        run: python qa/phase4/browser-eva.py
+      - if: matrix.mode == 'offline'
+        run: python qa/phase4/browser-eva.py --offline
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eva-${{ matrix.mode }}-evidence
+          path: |
+            qa-output/
+            dist/
+            Idle-Space-Game-Steg-42c.html
+          if-no-files-found: warn
+          retention-days: 14
