@@ -106,3 +106,24 @@ test('real session rejects malformed construction save without modifying active 
   expect(() => session.restore(bad)).toThrow();
   expect(session.snapshot()).toEqual(before);
 });
+
+test('construction pause keeps reservations and refuses to interrupt carried cargo', () => {
+  const { queue, inventory } = setup();
+  const before = inventory.view('ironBar');
+  expect(queue.setPaused('build-1', true)).toBe(true);
+  const saved = queue.snapshot();
+  queue.restore(saved);
+  expect(queue.snapshot()).toEqual(saved);
+  expect(inventory.view('ironBar')).toEqual(before);
+  expect(queue.setPaused('build-1', false)).toBe(true);
+  const order = queue.snapshot().orders[0];
+  if (!order) throw new Error('Missing build order');
+  queue.restore({ ...saved, orders: [{ ...order, stage: 'carrying', progress: 0 }] });
+  expect(queue.setPaused('build-1', true)).toBe(false);
+  queue.restore({ ...saved, orders: [{ ...order, stage: 'building', progress: 4 }] });
+  expect(queue.setPaused('build-1', true)).toBe(true);
+  expect(queue.active).toBe(false);
+  expect(queue.snapshot().orders[0]?.progress).toBe(4);
+  expect(queue.setPaused('build-1', false)).toBe(true);
+  expect(queue.active).toBe(true);
+});

@@ -19,6 +19,9 @@ import {
   transportModes,
 } from '../sim/transportPolicy.ts';
 import {
+  capabilityReason,
+} from '../sim/workCapabilities.ts';
+import {
   default as BuildQueuePanel,
 } from './BuildQueuePanel.vue';
 import {
@@ -67,6 +70,7 @@ const {
   selectedPort,
   orderRestoration,
   cancelRestoration,
+  pauseRestoration,
   recoverScrap,
   soundEnabled,
   toggleSound,
@@ -121,6 +125,7 @@ const {
   addBuild,
   moveBuild,
   cancelBuild,
+  pauseBuild,
   botStatus,
   transportPolicy,
   transportSummary,
@@ -584,8 +589,25 @@ function changeTransportPolicy(event: Event): void {
                 />
                 <small>{{ order.status }} · Callum</small>
                 <button
+                  v-if="order.capabilities.actions.resume.allowed"
+                  type="button"
+                  @click="pauseRestoration(order.id, false)"
+                >
+                  Resume
+                </button>
+                <button
+                  v-else
+                  type="button"
+                  :disabled="!order.capabilities.actions.pause.allowed"
+                  :title="capabilityReason(order.capabilities.actions.pause)"
+                  @click="pauseRestoration(order.id, true)"
+                >
+                  Pause
+                </button>
+                <button
                   type="button"
                   :disabled="!order.capabilities.actions.cancel.allowed"
+                  :title="capabilityReason(order.capabilities.actions.cancel)"
                   @click="cancelRestoration(order.id)"
                 >
                   Cancel restoration
@@ -644,6 +666,7 @@ function changeTransportPolicy(event: Event): void {
                 :placement-valid="false"
                 @move="moveBuild"
                 @cancel="cancelBuild"
+                @pause="pauseBuild"
               />
               <button
                 type="button"
@@ -691,6 +714,7 @@ function changeTransportPolicy(event: Event): void {
               @add="addBuild"
               @move="moveBuild"
               @cancel="cancelBuild"
+              @pause="pauseBuild"
               @place="beginBlueprint"
               @nudge="nudgeBlueprint"
               @rotate="rotateBlueprint"

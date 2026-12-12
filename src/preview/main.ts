@@ -645,7 +645,15 @@ async function start(): Promise<void> {
       const controls = block('div', '', 'row-controls');
       controls.append(up, down);
       if (!manageOnly) controls.append(place);
-      controls.append(cancel);
+      const resume = order.capabilities.actions.resume.allowed;
+      const pause = button(resume ? 'Resume' : 'Pause', () => {
+        session.setBuildPaused(order.id, !resume);
+        renderPanel();
+      });
+      const pauseAction = order.capabilities.actions[resume ? 'resume' : 'pause'];
+      pause.disabled = !pauseAction.allowed;
+      pause.title = capabilityReason(pauseAction);
+      controls.append(pause, cancel);
       row.append(title, controls);
       list.append(row);
     }
@@ -812,7 +820,15 @@ async function start(): Promise<void> {
       });
       cancel.disabled = !order.capabilities.actions.cancel.allowed;
       cancel.title = capabilityReason(order.capabilities.actions.cancel);
-      row.append(cancel);
+      const resume = order.capabilities.actions.resume.allowed;
+      const pause = button(resume ? 'Resume' : 'Pause', () => {
+        session.setRestorationPaused(order.id, !resume);
+        renderPanel();
+      });
+      const pauseAction = order.capabilities.actions[resume ? 'resume' : 'pause'];
+      pause.disabled = !pauseAction.allowed;
+      pause.title = capabilityReason(pauseAction);
+      row.append(pause, cancel);
       container.append(row);
     }
     const active = director.activeOrder;
