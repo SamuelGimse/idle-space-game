@@ -385,7 +385,7 @@ label output {
   .dock {
     bottom: 7px;
   }
-  .hint {
+  .hint:not(.notice) {
     display: none;
   }
   .choices button {
@@ -522,4 +522,211 @@ select {
 .food-slot.filled {
   background: #a64032;
   image-rendering: pixelated;
+}
+
+/* Keep the existing desktop HUD positions; compact screens use normal grid flow. */
+.top-hud {
+  display: contents;
+}
+.popover {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.popover > * {
+  min-width: 0;
+}
+.popover .heading {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #101017;
+}
+.heading strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.heading button {
+  flex-shrink: 0;
+}
+.popover :deep(.queue-list) {
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.popover :deep(select) {
+  max-width: 100%;
+}
+
+@media (max-width: 720px), (max-height: 520px) {
+  .view {
+    --safe-top: max(8px, env(safe-area-inset-top));
+    --safe-right: max(8px, env(safe-area-inset-right));
+    --safe-bottom: max(8px, env(safe-area-inset-bottom));
+    --safe-left: max(8px, env(safe-area-inset-left));
+  }
+  .top-hud {
+    position: absolute;
+    top: var(--safe-top);
+    left: var(--safe-left);
+    right: var(--safe-right);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'crew crew'
+      'current camera'
+      'flight flight';
+    align-items: start;
+    gap: 6px;
+    pointer-events: none;
+    z-index: 1;
+  }
+  .top-hud > .panel {
+    position: static;
+    min-width: 0;
+    max-width: 100%;
+    pointer-events: auto;
+  }
+  .crew {
+    grid-area: crew;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    justify-self: stretch;
+  }
+  .person {
+    min-width: 0;
+    min-height: 44px;
+    height: auto;
+    padding-block: 4px;
+    white-space: normal;
+  }
+  .person span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .person img {
+    flex-shrink: 0;
+  }
+  .current {
+    grid-area: current;
+    justify-self: start;
+    flex-wrap: wrap;
+    height: auto;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .current output {
+    min-width: 0;
+  }
+  .current .pulse {
+    flex-shrink: 0;
+  }
+  .camera-controls {
+    grid-area: camera;
+    justify-self: end;
+  }
+  .flight-hud {
+    grid-area: flight;
+    width: min(230px, 100%);
+    justify-self: end;
+    overflow-wrap: anywhere;
+  }
+  .dock {
+    left: var(--safe-left);
+    right: var(--safe-right);
+    bottom: var(--safe-bottom);
+    width: auto;
+    grid-template-columns: minmax(0, 1fr);
+    z-index: 2;
+  }
+  .dock nav {
+    width: 100%;
+    max-width: 440px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .dock nav button,
+  .camera-controls button,
+  .current button,
+  .selection button,
+  .popover :deep(button) {
+    min-width: 0;
+    min-height: 44px;
+    height: auto;
+    padding: 6px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .camera-controls button,
+  .current .cancel-rest,
+  .heading .close {
+    min-width: 44px;
+  }
+  .popover .choices,
+  .popover .gauges,
+  .popover .readout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .popover :deep(label) {
+    flex-wrap: wrap;
+  }
+  .popover :deep(input),
+  .popover :deep(select) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .popover .tabs {
+    flex-wrap: wrap;
+  }
+  .popover .tabs button {
+    flex: 1 1 100px;
+  }
+  .popover .heading {
+    gap: 6px;
+    padding: 2px;
+  }
+  .popover {
+    right: var(--safe-right);
+    bottom: var(--safe-bottom);
+    width: min(440px, calc(100% - var(--safe-left) - var(--safe-right)));
+    max-width: none;
+    max-height: min(72dvh, calc(100dvh - var(--safe-top) - var(--safe-bottom)));
+  }
+  .selection {
+    min-width: 0;
+    max-width: 100%;
+    max-height: 45dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    overflow-wrap: anywhere;
+  }
+  .garden-info {
+    white-space: normal;
+  }
+  .hint {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-height: 520px) and (min-width: 600px) {
+  .top-hud {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'crew camera'
+      'current flight';
+  }
+  .crew {
+    justify-self: start;
+    width: min(400px, 100%);
+  }
+  .dock nav {
+    max-width: 600px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .popover {
+    max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom));
+  }
 }

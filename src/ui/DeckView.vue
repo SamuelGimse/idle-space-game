@@ -212,132 +212,137 @@ function changeTransportPolicy(event: Event): void {
     <template
       v-if="controls"
     >
-      <nav
-        class="camera-controls panel"
-        aria-label="Camera controls"
-      >
-        <button
-          type="button"
-          aria-label="Zoom out"
-          :disabled="!zoomOutEnabled"
-          @click="zoomCamera(-1)"
-        >
-          −
-        </button>
-        <button
-          type="button"
-          aria-label="Fit ship"
-          title="Fit ship (0)"
-          @click="resetCamera"
-        >
-          {{ zoomLabel }}
-        </button>
-        <button
-          type="button"
-          aria-label="Zoom in"
-          :disabled="!zoomInEnabled"
-          @click="zoomCamera(1)"
-        >
-          +
-        </button>
-      </nav>
-      <header
-        class="crew panel"
-      >
-        <button
-          class="person callum"
-          type="button"
-          title="Callum · Automatic work schedule"
-          @click="select(stationFor('desk'))"
-        >
-          <img
-            :src="sprites.callum"
-            alt=""
-          >
-          <span><strong>Callum</strong><small
-            class="activity-status"
-            :class="{ blocked }"
-          >{{ status }} · {{ timeText }}</small></span>
-        </button>
-        <button
-          class="person ellie"
-          type="button"
-          title="Join Ellie (J)"
-          @click="select(stationFor('ellie'))"
-        >
-          <img
-            :src="sprites.ellie"
-            alt=""
-          >
-          <span><strong>Ellie</strong><small>{{ ellieStatus }}</small></span>
-        </button>
-      </header>
       <div
-        v-if="active"
-        class="current panel"
+        class="top-hud"
       >
-        <span
-          class="pulse"
-          :class="{ blocked }"
-        />
-        <output
-          aria-live="polite"
-        >{{ active.name }}</output>
-        <button
-          v-if="blocked"
-          type="button"
-          class="unblock"
-          @click="show('doors')"
+        <nav
+          class="camera-controls panel"
+          aria-label="Camera controls"
         >
-          Doors
-        </button>
-        <button
-          type="button"
-          class="cancel-rest"
-          aria-label="Cancel task"
-          @click="cancel"
+          <button
+            type="button"
+            aria-label="Zoom out"
+            :disabled="!zoomOutEnabled"
+            @click="zoomCamera(-1)"
+          >
+            −
+          </button>
+          <button
+            type="button"
+            aria-label="Fit ship"
+            title="Fit ship (0)"
+            @click="resetCamera"
+          >
+            {{ zoomLabel }}
+          </button>
+          <button
+            type="button"
+            aria-label="Zoom in"
+            :disabled="!zoomInEnabled"
+            @click="zoomCamera(1)"
+          >
+            +
+          </button>
+        </nav>
+        <header
+          class="crew panel"
         >
-          <PixelIcon
-            name="close"
+          <button
+            class="person callum"
+            type="button"
+            title="Callum · Automatic work schedule"
+            @click="select(stationFor('desk'))"
+          >
+            <img
+              :src="sprites.callum"
+              alt=""
+            >
+            <span><strong>Callum</strong><small
+              class="activity-status"
+              :class="{ blocked }"
+            >{{ status }} · {{ timeText }}</small></span>
+          </button>
+          <button
+            class="person ellie"
+            type="button"
+            title="Join Ellie (J)"
+            @click="select(stationFor('ellie'))"
+          >
+            <img
+              :src="sprites.ellie"
+              alt=""
+            >
+            <span><strong>Ellie</strong><small>{{ ellieStatus }}</small></span>
+          </button>
+        </header>
+        <div
+          v-if="active"
+          class="current panel"
+        >
+          <span
+            class="pulse"
+            :class="{ blocked }"
           />
-        </button>
+          <output
+            aria-live="polite"
+          >{{ active.name }}</output>
+          <button
+            v-if="blocked"
+            type="button"
+            class="unblock"
+            @click="show('doors')"
+          >
+            Doors
+          </button>
+          <button
+            type="button"
+            class="cancel-rest"
+            aria-label="Cancel task"
+            @click="cancel"
+          >
+            <PixelIcon
+              name="close"
+            />
+          </button>
+        </div>
+        <aside
+          v-if="flight.mode !== 'Idle' || panel === 'cockpit'"
+          class="panel flight-hud"
+          aria-label="Flight telemetry"
+        >
+          <div
+            class="line"
+          >
+            <strong>{{ flight.mode }}</strong><small>{{
+              flight.enginesOn ? 'Thrust on' : 'Engines off'
+            }}</small>
+          </div>
+          <ReadoutGauge
+            label="Speed"
+            :value="flight.speed"
+            :maximum="flight.maxSpeed"
+            :description="`${flight.speed.toFixed(1)} px/s`"
+          />
+          <div
+            class="line"
+          >
+            <small>Heading</small><strong>{{ flight.direction }}</strong>
+          </div>
+          <div
+            class="line"
+          >
+            <small>Acceleration</small><strong>{{ flight.thrust.toFixed(1) }} px/s²</strong>
+          </div>
+          <small>{{ flight.target }}</small>
+        </aside>
       </div>
-      <aside
-        v-if="flight.mode !== 'Idle' || panel === 'cockpit'"
-        class="panel flight-hud"
-        aria-label="Flight telemetry"
-      >
-        <div
-          class="line"
-        >
-          <strong>{{ flight.mode }}</strong><small>{{
-            flight.enginesOn ? 'Thrust on' : 'Engines off'
-          }}</small>
-        </div>
-        <ReadoutGauge
-          label="Speed"
-          :value="flight.speed"
-          :maximum="flight.maxSpeed"
-          :description="`${flight.speed.toFixed(1)} px/s`"
-        />
-        <div
-          class="line"
-        >
-          <small>Heading</small><strong>{{ flight.direction }}</strong>
-        </div>
-        <div
-          class="line"
-        >
-          <small>Acceleration</small><strong>{{ flight.thrust.toFixed(1) }} px/s²</strong>
-        </div>
-        <small>{{ flight.target }}</small>
-      </aside>
       <div
         class="dock"
       >
         <div
           v-if="hasHint"
           class="hint"
+          :class="{ notice: note }"
         >
           {{ hint }}
         </div>
