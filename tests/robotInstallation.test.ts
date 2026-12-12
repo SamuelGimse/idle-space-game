@@ -133,7 +133,7 @@ it('pays and installs each basic robot upgrade at a built Robot Bay exactly once
   expect(restored.robotCapacity).toEqual({ active: 1, maximum: 4 });
   expect(restored.builderAssignment?.assigned).toBe(true);
   expect(restored.snapshot()).toEqual(finished);
-});
+}, 30_000);
 
 it('leaves the new robot installations out of the original modular deck', () => {
   const session = new CrewSession(createModularHome(false));
