@@ -1276,8 +1276,10 @@ export function startScene(
       }
     }
     const flight = state.flightPosition;
-    const overHull = flight && collisionParts(world).some((part) =>
-      contains(part, { x: local.x - shipAnchor.x, y: local.y - shipAnchor.y }));
+    const overHull =
+      flight &&
+      collisionParts(world).some((part) =>
+        contains(part, { x: local.x - shipAnchor.x, y: local.y - shipAnchor.y }));
     if (flight && !area && !overHull) {
       const location = {
         x: local.x - shipAnchor.x + flight.x,

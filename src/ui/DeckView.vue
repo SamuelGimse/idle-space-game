@@ -2,6 +2,7 @@
 import {
   computed,
 } from 'vue';
+
 import type {
   SpriteSet,
 } from '../render/crew.ts';
@@ -270,8 +271,13 @@ const dockLayout = computed(() => {
   return 'idle';
 });
 const hudPageKey = computed(() =>
-  [panel.value, settingsTab.value, placementActive.value, selection.value?.id, restoreRoom.value.roomId]
-    .join(':'));
+  [
+    panel.value,
+    settingsTab.value,
+    placementActive.value,
+    selection.value?.id,
+    restoreRoom.value.roomId,
+  ].join(':'));
 
 function changeTransportPolicy(event: Event): void {
   if (!(event.target instanceof HTMLSelectElement)) return;
@@ -460,7 +466,9 @@ function changeTransportPolicy(event: Event): void {
         @inspect="inspectRadarTarget"
         @course="setRadarCourse"
       />
-      <div class="dock">
+      <div
+        class="dock"
+      >
         <div
           v-if="docked ? !!note : hasHint"
           class="hint"
@@ -480,147 +488,149 @@ function changeTransportPolicy(event: Event): void {
             :docked="docked"
             :layout-key="hudPageKey"
           >
-          <button
-            ref="actionButton"
-            type="button"
-            class="primary"
-            :class="{ 'rest-action': isBed }"
-            @click="perform"
-          >
-            {{ queueActionText }}
-          </button>
-          <button
-            v-if="isGarden"
-            type="button"
-            :aria-pressed="autoHarvestEnabled"
-            @click="toggleAutoHarvest"
-          >
-            {{ autoHarvestText }}
-          </button>
-          <button
-            v-if="isBed"
-            type="button"
-            aria-label="Reading lamp"
-            :aria-pressed="power.bed"
-            @click="toggleLight('bed')"
-          >
-            <PixelIcon
-              name="lamp"
-            />
-          </button>
-          <span
-            class="distance"
-            :class="{ blocked: !route }"
-          >{{ destinationStatus }}</span>
-          <span
-            v-if="isGarden"
-            class="garden-info"
-          >{{ gardenStatus }} ·
-            {{
-              food.active ? 'Tomatoes delivered: ' + food.tomatoes : 'Herbs: ' + director.herbCount
-            }}</span>
-          <template
-            v-if="food.active && selection?.id === 'foodFridge'"
-          >
-            <ReadoutGauge
-              label="Refrigerator"
-              :value="food.tomatoes"
-              :maximum="food.fridgeCapacity"
-              :description="`${food.tomatoes}/${food.fridgeCapacity} tomato portions`"
-            />
-            <div
-              class="food-slots"
-              aria-label="Refrigerator slots"
+            <button
+              ref="actionButton"
+              type="button"
+              class="primary"
+              :class="{ 'rest-action': isBed }"
+              @click="perform"
             >
-              <span
-                v-for="slot in food.slots"
-                :key="slot.index"
-                class="food-slot"
-                :class="{ filled: slot.filled }"
-                :aria-label="slot.filled ? 'Tomato portion' : 'Empty slot'"
+              {{ queueActionText }}
+            </button>
+            <button
+              v-if="isGarden"
+              type="button"
+              :aria-pressed="autoHarvestEnabled"
+              @click="toggleAutoHarvest"
+            >
+              {{ autoHarvestText }}
+            </button>
+            <button
+              v-if="isBed"
+              type="button"
+              aria-label="Reading lamp"
+              :aria-pressed="power.bed"
+              @click="toggleLight('bed')"
+            >
+              <PixelIcon
+                name="lamp"
               />
-            </div>
+            </button>
+            <span
+              class="distance"
+              :class="{ blocked: !route }"
+            >{{ destinationStatus }}</span>
+            <span
+              v-if="isGarden"
+              class="garden-info"
+            >{{ gardenStatus }} ·
+              {{
+                food.active
+                  ? 'Tomatoes delivered: ' + food.tomatoes
+                  : 'Herbs: ' + director.herbCount
+              }}</span>
+            <template
+              v-if="food.active && selection?.id === 'foodFridge'"
+            >
+              <ReadoutGauge
+                label="Refrigerator"
+                :value="food.tomatoes"
+                :maximum="food.fridgeCapacity"
+                :description="`${food.tomatoes}/${food.fridgeCapacity} tomato portions`"
+              />
+              <div
+                class="food-slots"
+                aria-label="Refrigerator slots"
+              >
+                <span
+                  v-for="slot in food.slots"
+                  :key="slot.index"
+                  class="food-slot"
+                  :class="{ filled: slot.filled }"
+                  :aria-label="slot.filled ? 'Tomato portion' : 'Empty slot'"
+                />
+              </div>
+              <small
+                v-if="food.carrying"
+              >A harvested tomato is reserved for delivery.</small>
+              <template
+                v-if="food.meal"
+              >
+                <small>{{ food.meal.state }}</small>
+                <small>Reserved tomatoes: {{ food.meal.heldTomatoes }}</small>
+                <small>Meals: Ellie {{ food.meal.consumed.ellie }} · Callum
+                  {{ food.meal.consumed.callum }}</small>
+                <ReadoutGauge
+                  label="Meal progress"
+                  :value="food.meal.progress"
+                  :maximum="1"
+                  :description="food.meal.state"
+                />
+                <small>Meal bonus: Ellie +{{ food.meal.ellieBonusPercent }}% · Callum +{{
+                  food.meal.callumBonusPercent
+                }}%</small>
+              </template>
+            </template>
+            <template
+              v-else-if="food.active && selection?.id === 'foodCultivator'"
+            >
+              <ReadoutGauge
+                label="Culture tray"
+                :value="food.cultured"
+                :maximum="food.cultureCapacity"
+                :description="`${food.cultured}/${food.cultureCapacity} portions`"
+              />
+              <ReadoutGauge
+                label="Cultivation"
+                :value="food.progress"
+                :maximum="1"
+                :description="food.state"
+              />
+              <small>{{ food.demand }} W demand</small>
+              <template
+                v-if="food.meal"
+              >
+                <small>{{ food.meal.state }}</small>
+                <small>Reserved cultured portions: {{ food.meal.heldCultured }}</small>
+                <small>Meals: Ellie {{ food.meal.consumed.ellie }} · Callum
+                  {{ food.meal.consumed.callum }}</small>
+                <ReadoutGauge
+                  label="Meal progress"
+                  :value="food.meal.progress"
+                  :maximum="1"
+                  :description="food.meal.state"
+                />
+                <small>Meal bonus: Ellie +{{ food.meal.ellieBonusPercent }}% · Callum +{{
+                  food.meal.callumBonusPercent
+                }}%</small>
+              </template>
+              <button
+                type="button"
+                :aria-pressed="food.enabled"
+                @click="toggleCultivator"
+              >
+                {{ food.enabled ? 'Turn off' : 'Turn on' }}
+              </button>
+            </template>
             <small
-              v-if="food.carrying"
-            >A harvested tomato is reserved for delivery.</small>
+              v-else-if="selection?.id === 'foodFridge' || selection?.id === 'foodCultivator'"
+            >Legacy furniture · food production is not active in this layout.</small>
             <template
-              v-if="food.meal"
+              v-if="selection?.id === 'reactor'"
             >
-              <small>{{ food.meal.state }}</small>
-              <small>Reserved tomatoes: {{ food.meal.heldTomatoes }}</small>
-              <small>Meals: Ellie {{ food.meal.consumed.ellie }} · Callum
-                {{ food.meal.consumed.callum }}</small>
-              <ReadoutGauge
-                label="Meal progress"
-                :value="food.meal.progress"
-                :maximum="1"
-                :description="food.meal.state"
-              />
-              <small>Meal bonus: Ellie +{{ food.meal.ellieBonusPercent }}% · Callum +{{
-                food.meal.callumBonusPercent
-              }}%</small>
+              <small>{{ powerSummary }}</small>
+              <button
+                type="button"
+                @click="show('solar')"
+              >
+                Open solar array
+              </button>
             </template>
-          </template>
-          <template
-            v-else-if="food.active && selection?.id === 'foodCultivator'"
-          >
-            <ReadoutGauge
-              label="Culture tray"
-              :value="food.cultured"
-              :maximum="food.cultureCapacity"
-              :description="`${food.cultured}/${food.cultureCapacity} portions`"
+            <EquipmentProgress
+              v-if="selectedEquipment"
+              :option="selectedEquipment"
+              @upgrade="requestUpgrade"
             />
-            <ReadoutGauge
-              label="Cultivation"
-              :value="food.progress"
-              :maximum="1"
-              :description="food.state"
-            />
-            <small>{{ food.demand }} W demand</small>
-            <template
-              v-if="food.meal"
-            >
-              <small>{{ food.meal.state }}</small>
-              <small>Reserved cultured portions: {{ food.meal.heldCultured }}</small>
-              <small>Meals: Ellie {{ food.meal.consumed.ellie }} · Callum
-                {{ food.meal.consumed.callum }}</small>
-              <ReadoutGauge
-                label="Meal progress"
-                :value="food.meal.progress"
-                :maximum="1"
-                :description="food.meal.state"
-              />
-              <small>Meal bonus: Ellie +{{ food.meal.ellieBonusPercent }}% · Callum +{{
-                food.meal.callumBonusPercent
-              }}%</small>
-            </template>
-            <button
-              type="button"
-              :aria-pressed="food.enabled"
-              @click="toggleCultivator"
-            >
-              {{ food.enabled ? 'Turn off' : 'Turn on' }}
-            </button>
-          </template>
-          <small
-            v-else-if="selection?.id === 'foodFridge' || selection?.id === 'foodCultivator'"
-          >Legacy furniture · food production is not active in this layout.</small>
-          <template
-            v-if="selection?.id === 'reactor'"
-          >
-            <small>{{ powerSummary }}</small>
-            <button
-              type="button"
-              @click="show('solar')"
-            >
-              Open solar array
-            </button>
-          </template>
-          <EquipmentProgress
-            v-if="selectedEquipment"
-            :option="selectedEquipment"
-            @upgrade="requestUpgrade"
-          />
           </HudPages>
           <button
             type="button"
@@ -668,182 +678,412 @@ function changeTransportPolicy(event: Event): void {
             :docked="docked"
             :layout-key="hudPageKey"
           >
-          <section
-            v-if="evaReadout?.active && !docked"
-            class="eva-status"
-            aria-label="EVA mission"
-          >
-            <strong>EVA · {{ evaReadout.phase }}</strong>
-            <small>{{ evaReadout.targetId }} · Drive locked ·
-              {{ Math.round(evaReadout.cableLength) }} px tether</small>
-            <ReadoutGauge
-              label="Airlock pressure"
-              :value="evaReadout.pressure"
-              :maximum="1"
-              :description="`${Math.round(evaReadout.pressure * 100)}%`"
-            />
-            <ReadoutGauge
-              label="Exterior work"
-              :value="evaReadout.progress"
-              :maximum="1"
-              :description="`${Math.round(evaReadout.progress * 100)}%`"
-            />
+            <section
+              v-if="evaReadout?.active && !docked"
+              class="eva-status"
+              aria-label="EVA mission"
+            >
+              <strong>EVA · {{ evaReadout.phase }}</strong>
+              <small>{{ evaReadout.targetId }} · Drive locked ·
+                {{ Math.round(evaReadout.cableLength) }} px tether</small>
+              <ReadoutGauge
+                label="Airlock pressure"
+                :value="evaReadout.pressure"
+                :maximum="1"
+                :description="`${Math.round(evaReadout.pressure * 100)}%`"
+              />
+              <ReadoutGauge
+                label="Exterior work"
+                :value="evaReadout.progress"
+                :maximum="1"
+                :description="`${Math.round(evaReadout.progress * 100)}%`"
+              />
+              <small
+                v-text="
+                  evaReadout.holdingCargo
+                    ? 'Cargo secured · deliver to storage'
+                    : 'No recovered cargo'
+                "
+              />
+            </section>
             <small
-              v-text="
-                evaReadout.holdingCargo
-                  ? 'Cargo secured · deliver to storage'
-                  : 'No recovered cargo'
-              "
-            />
-          </section>
-          <small
-            v-if="panel === 'computer' && !workPcAvailable"
-          >Work PC is offline. Restore Cargo hold to bring it online. Room repairs do not require
-            a computer.</small>
-          <template
-            v-else-if="panel === 'computer'"
-          >
-            <ReadoutGauge
-              :label="`Work PC · Level ${pcLevel}`"
-              :value="usedCapacity"
-              :maximum="director.capacity"
-              :description="`${usedCapacity}/${director.capacity} slots`"
-            />
-            <div
-              class="tabs"
-            >
-              <button
-                v-for="tab in workTabs"
-                :key="tab.id"
-                type="button"
-                :aria-pressed="workTab === tab.id"
-                @click="workTab = tab.id"
-              >
-                {{ tab.label }}
-              </button>
-            </div>
+              v-if="panel === 'computer' && !workPcAvailable"
+            >Work PC is offline. Restore Cargo hold to bring it online. Room repairs do not
+              require a computer.</small>
             <template
-              v-if="workTab === 'work'"
+              v-else-if="panel === 'computer'"
             >
+              <ReadoutGauge
+                :label="`Work PC · Level ${pcLevel}`"
+                :value="usedCapacity"
+                :maximum="director.capacity"
+                :description="`${usedCapacity}/${director.capacity} slots`"
+              />
               <div
-                v-for="order in restorationRows"
-                :key="order.id"
-                class="queue-row"
+                class="tabs"
               >
-                <ReadoutGauge
-                  :label="order.label"
-                  :value="order.progress"
-                  :maximum="1"
-                  :description="`${Math.floor(order.progress * 100)}%`"
+                <button
+                  v-for="tab in workTabs"
+                  :key="tab.id"
+                  type="button"
+                  :aria-pressed="workTab === tab.id"
+                  @click="workTab = tab.id"
+                >
+                  {{ tab.label }}
+                </button>
+              </div>
+              <template
+                v-if="workTab === 'work'"
+              >
+                <div
+                  v-for="order in restorationRows"
+                  :key="order.id"
+                  class="queue-row"
+                >
+                  <ReadoutGauge
+                    :label="order.label"
+                    :value="order.progress"
+                    :maximum="1"
+                    :description="`${Math.floor(order.progress * 100)}%`"
+                  />
+                  <small>{{ order.status }} · Callum</small>
+                  <OrderPriorityControls
+                    :order-id="order.id"
+                    :priority="order.priority"
+                    :capabilities="order.capabilities"
+                    @cycle="cycleRestorationPriority"
+                    @move="moveRestoration"
+                  />
+                  <button
+                    v-if="order.capabilities.actions.resume.allowed"
+                    type="button"
+                    @click="pauseRestoration(order.id, false)"
+                  >
+                    Resume
+                  </button>
+                  <button
+                    v-else
+                    type="button"
+                    :disabled="!order.capabilities.actions.pause.allowed"
+                    :title="capabilityReason(order.capabilities.actions.pause)"
+                    @click="pauseRestoration(order.id, true)"
+                  >
+                    Pause
+                  </button>
+                  <button
+                    type="button"
+                    :disabled="!order.capabilities.actions.cancel.allowed"
+                    :title="capabilityReason(order.capabilities.actions.cancel)"
+                    @click="cancelRestoration(order.id)"
+                  >
+                    Cancel restoration
+                  </button>
+                </div>
+                <template
+                  v-if="miningReadout"
+                >
+                  <small
+                    v-if="miningReadout.buffered || miningReadout.carrying"
+                  >Mining delivery · {{ miningReadout.buffered }} buffered ·
+                    {{ miningReadout.carrying }} carried · {{ miningReadout.carrierLabel }}</small>
+                  <small
+                    v-if="miningReadout.upgrade"
+                  >Cannon upgrade · {{ miningReadout.upgrade.stage }} · Callum</small>
+                  <small
+                    v-if="miningReadout.collectorUpgrade"
+                  >Collector upgrade · {{ miningReadout.collectorUpgrade.stage }} · Callum</small>
+                </template>
+                <WorkQueuePanel
+                  :rows="taskQueue"
+                  :summary="queueSummary"
+                  :active-id="activeOrderId"
+                  :active-progress="activeProgress"
+                  :active-capability="activeWorkCapability"
+                  @pause="pauseWork"
+                  @reorder="reorder"
+                  @remove="removeOrder"
+                  @priority="cyclePriority"
                 />
-                <small>{{ order.status }} · Callum</small>
-                <OrderPriorityControls
-                  :order-id="order.id"
-                  :priority="order.priority"
-                  :capabilities="order.capabilities"
-                  @cycle="cycleRestorationPriority"
-                  @move="moveRestoration"
+              </template>
+              <ProductionPanel
+                v-else-if="workTab === 'production'"
+                mode="computer"
+                :ore="ironOre"
+                :bars="ironBars"
+                :rows="productionRows"
+                :summary="productionSummary"
+                :furnace="furnace"
+                :machine-priority="machinePriority"
+                :storage-ready="storageReady"
+                :can-order="canOrder"
+                @cancel="cancelProduction"
+                @pause="pauseProduction"
+                @order-priority="cycleProductionPriority"
+                @move-order="moveProduction"
+                @assign="assignTransport"
+              />
+              <template
+                v-else-if="workTab === 'construction'"
+              >
+                <BuildQueuePanel
+                  manage-only
+                  :rows="buildRows"
+                  :can-order="canOrder && storageReady"
+                  :placement-active="false"
+                  placement-description=""
+                  :placement-valid="false"
+                  @move="moveBuild"
+                  @cancel="cancelBuild"
+                  @pause="pauseBuild"
                 />
                 <button
-                  v-if="order.capabilities.actions.resume.allowed"
                   type="button"
-                  @click="pauseRestoration(order.id, false)"
+                  @click="select(stationFor('constructionPc'))"
                 >
-                  Resume
+                  Open Construction PC
+                </button>
+              </template>
+              <template
+                v-else
+              >
+                <small>Each upgrade adds two manual queue slots.</small>
+                <button
+                  v-if="legacyLayout"
+                  type="button"
+                  :disabled="!canUpgrade"
+                  @click="upgradePc"
+                >
+                  {{ upgradeLabel }}
                 </button>
                 <button
                   v-else
                   type="button"
-                  :disabled="!order.capabilities.actions.pause.allowed"
-                  :title="capabilityReason(order.capabilities.actions.pause)"
-                  @click="pauseRestoration(order.id, true)"
+                  @click="select(stationFor('constructionPc'))"
                 >
-                  Pause
+                  Open Construction PC
                 </button>
-                <button
-                  type="button"
-                  :disabled="!order.capabilities.actions.cancel.allowed"
-                  :title="capabilityReason(order.capabilities.actions.cancel)"
-                  @click="cancelRestoration(order.id)"
-                >
-                  Cancel restoration
-                </button>
-              </div>
-              <template
-                v-if="miningReadout"
-              >
-                <small
-                  v-if="miningReadout.buffered || miningReadout.carrying"
-                >Mining delivery · {{ miningReadout.buffered }} buffered ·
-                  {{ miningReadout.carrying }} carried · {{ miningReadout.carrierLabel }}</small>
-                <small
-                  v-if="miningReadout.upgrade"
-                >Cannon upgrade · {{ miningReadout.upgrade.stage }} · Callum</small>
-                <small
-                  v-if="miningReadout.collectorUpgrade"
-                >Collector upgrade · {{ miningReadout.collectorUpgrade.stage }} · Callum</small>
               </template>
-              <WorkQueuePanel
-                :rows="taskQueue"
-                :summary="queueSummary"
-                :active-id="activeOrderId"
-                :active-progress="activeProgress"
-                :active-capability="activeWorkCapability"
-                @pause="pauseWork"
-                @reorder="reorder"
-                @remove="removeOrder"
-                @priority="cyclePriority"
+            </template>
+            <template
+              v-else-if="panel === 'construction' && !constructionAvailable"
+            >
+              <small>Construction PC is offline. Restore Workshop to bring it online. Restore existing
+                rooms from their own menus.</small>
+            </template>
+            <template
+              v-else-if="panel === 'construction'"
+            >
+              <BuildQueuePanel
+                :rows="buildRows"
+                :can-order="canOrder && storageReady"
+                :placement-active="placementActive"
+                :placement-corridor="placementCorridor"
+                :corridors-available="!legacyLayout"
+                :advanced-modules-available="starterDeck"
+                :room-expansion="roomExpansion"
+                :placement-description="placementDescription"
+                :placement-valid="placementValid"
+                @add="addBuild"
+                @move="moveBuild"
+                @cancel="cancelBuild"
+                @pause="pauseBuild"
+                @place="beginBlueprint"
+                @nudge="nudgeBlueprint"
+                @rotate="rotateBlueprint"
+                @mirror="mirrorBlueprint"
+                @lane="swapBlueprintLane"
+                @confirm="confirmBlueprint"
+                @dismiss="cancelBlueprint"
               />
+              <template
+                v-if="!legacyLayout"
+              >
+                <strong>Equipment upgrades</strong>
+                <small>Components are reserved, delivered and installed at the equipment. Manage orders
+                  at the Work PC.</small>
+                <div
+                  v-for="option in upgradeOptions"
+                  :key="option.id"
+                >
+                  <small>{{ option.detail }}</small>
+                  <button
+                    type="button"
+                    :disabled="!option.canOrder"
+                    @click="requestUpgrade(option.id)"
+                  >
+                    {{ option.label }}
+                  </button>
+                </div>
+                <small>Metal plates: {{ components.metalPlate.available }} · Mechanical parts:
+                  {{ components.mechanicalPart.available }}</small>
+              </template>
             </template>
             <ProductionPanel
-              v-else-if="workTab === 'production'"
-              mode="computer"
+              v-else-if="panel === 'production' || panel === 'inventory'"
+              :mode="panel"
+              :docked="docked"
               :ore="ironOre"
               :bars="ironBars"
+              :scrap="scrap"
+              :frozen-seeds="frozenSeeds"
+              :components="components"
+              :metals="metals"
+              :equipment="smelterUpgrade"
+              :cargo-restored="cargoRestored"
               :rows="productionRows"
               :summary="productionSummary"
               :furnace="furnace"
               :machine-priority="machinePriority"
               :storage-ready="storageReady"
+              :temporary-storage="!coffinFound"
               :can-order="canOrder"
+              @priority="setMachinePriority"
+              @order="orderSmelt"
+              @upgrade="requestUpgrade"
               @cancel="cancelProduction"
               @pause="pauseProduction"
               @order-priority="cycleProductionPriority"
               @move-order="moveProduction"
+              @inspect="docked ? sendCallumToFurnace() : perform()"
+              @work="select(stationFor('desk'))"
+              @use-scrap="useScrap"
               @assign="assignTransport"
             />
             <template
-              v-else-if="workTab === 'construction'"
+              v-else-if="panel === 'robot' && !botAvailable"
             >
-              <BuildQueuePanel
-                manage-only
-                :rows="buildRows"
-                :can-order="canOrder && storageReady"
-                :placement-active="false"
-                placement-description=""
-                :placement-valid="false"
-                @move="moveBuild"
-                @cancel="cancelBuild"
-                @pause="pauseBuild"
+              <small>{{ pipRestoration.requirements }} · {{ pipRestoration.seconds }} s active
+                work</small>
+              <small
+                v-if="pipRestoration.prerequisites.length"
+              >Restore first: {{ pipRestoration.prerequisites.join(', ') }}</small>
+              <ReadoutGauge
+                label="Pip commissioning"
+                :value="pipRestoration.progress"
+                :maximum="1"
+                :description="`${Math.floor(pipRestoration.progress * 100)}%`"
               />
               <button
                 type="button"
-                @click="select(stationFor('constructionPc'))"
+                :disabled="!pipRestoration.canOrder || !canOrder"
+                @click="commissionPip"
               >
-                Open Construction PC
+                {{ pipRestoration.queued ? 'Commissioning queued' : 'Commission Pip' }}
               </button>
             </template>
             <template
-              v-else
+              v-else-if="panel === 'robot'"
             >
-              <small>Each upgrade adds two manual queue slots.</small>
+              <strong>{{ botStatus }}</strong>
+              <small>{{ transportSummary }}</small>
+              <label>
+                Default transport worker
+                <select
+                  :value="transportPolicy"
+                  aria-label="Default transport worker"
+                  @change="changeTransportPolicy"
+                >
+                  <option
+                    v-for="worker in transportModes"
+                    :key="worker"
+                    :value="worker"
+                  >
+                    {{ transportModeLabels[worker] }}
+                  </option>
+                </select>
+              </label>
+              <small>Auto prefers Pip. Cargo stays with its carrier.</small>
+              <ProductionPanel
+                mode="robot"
+                :ore="ironOre"
+                :bars="ironBars"
+                :rows="productionRows"
+                :summary="productionSummary"
+                :furnace="furnace"
+                :machine-priority="machinePriority"
+                :storage-ready="storageReady"
+                :can-order="canOrder"
+                @cancel="cancelProduction"
+                @pause="pauseProduction"
+                @order-priority="cycleProductionPriority"
+                @move-order="moveProduction"
+                @assign="assignTransport"
+              />
+            </template>
+            <template
+              v-else-if="panel === 'cockpit'"
+            >
+              <small>{{ flight.mode }} · {{ flight.enginesOn ? 'Thrust active' : 'Engines off' }}</small>
+              <div
+                class="choices"
+              >
+                <button
+                  type="button"
+                  @click="toggleManualFlight"
+                >
+                  {{ manualFlight ? 'Stop manual flight' : 'Start manual flight' }}
+                </button>
+                <button
+                  type="button"
+                  @click="brakeFlight"
+                >
+                  {{ flight.mode === 'Orbit mode' ? 'Exit orbit' : 'Brake / stop (Space)' }}
+                </button>
+                <button
+                  type="button"
+                  @click="show('radar')"
+                >
+                  Open radar
+                </button>
+              </div>
+              <CruiseControl
+                v-if="starterDeck"
+                :course="flight.course"
+                :maximum-speed="flight.maxSpeed"
+                :disabled="!!evaReadout?.active || !!probeReadout?.active"
+                @engage="setCruise"
+              />
+              <div
+                class="gauges"
+              >
+                <ReadoutGauge
+                  label="Speed"
+                  :value="flight.speed"
+                  :maximum="flight.maxSpeed"
+                  :description="`${flight.speed.toFixed(1)} px/s`"
+                />
+                <ReadoutGauge
+                  label="Acceleration"
+                  :value="flight.thrust"
+                  :maximum="flight.maxThrust"
+                  :description="`${flight.thrust.toFixed(1)} px/s²`"
+                />
+              </div>
+              <div
+                class="readout"
+              >
+                <small>Heading</small><strong>{{ flight.direction }}</strong>
+                <small>Velocity X/Y</small><strong>{{ flight.velocity.x.toFixed(1) }} / {{ flight.velocity.y.toFixed(1) }}</strong>
+                <small>Destination</small><strong>{{ flight.target }}</strong>
+                <small>Hull distance</small><strong>{{
+                  flight.distance === null ? '—' : `${Math.round(flight.distance)} px`
+                }}</strong>
+                <small>Position</small><strong>{{ Math.round(flight.position.x) }}, {{ Math.round(flight.position.y) }}</strong>
+              </div>
+              <small>WASD thrust · Release to coast · Space brakes · Escape releases control.</small>
+            </template>
+            <template
+              v-else-if="panel === 'radar'"
+            >
+              <small>Radar L{{ radar.level }} · {{ radar.range }} px ·
+                {{ radar.discoveries }} discoveries</small>
               <button
                 v-if="legacyLayout"
                 type="button"
-                :disabled="!canUpgrade"
-                @click="upgradePc"
+                :disabled="radar.level >= 3"
+                @click="upgradeRadar"
               >
-                {{ upgradeLabel }}
+                Upgrade radar
               </button>
               <button
                 v-else
@@ -852,495 +1092,289 @@ function changeTransportPolicy(event: Event): void {
               >
                 Open Construction PC
               </button>
-            </template>
-          </template>
-          <template
-            v-else-if="panel === 'construction' && !constructionAvailable"
-          >
-            <small>Construction PC is offline. Restore Workshop to bring it online. Restore existing
-              rooms from their own menus.</small>
-          </template>
-          <template
-            v-else-if="panel === 'construction'"
-          >
-            <BuildQueuePanel
-              :rows="buildRows"
-              :can-order="canOrder && storageReady"
-              :placement-active="placementActive"
-              :placement-corridor="placementCorridor"
-              :corridors-available="!legacyLayout"
-              :advanced-modules-available="starterDeck"
-              :room-expansion="roomExpansion"
-              :placement-description="placementDescription"
-              :placement-valid="placementValid"
-              @add="addBuild"
-              @move="moveBuild"
-              @cancel="cancelBuild"
-              @pause="pauseBuild"
-              @place="beginBlueprint"
-              @nudge="nudgeBlueprint"
-              @rotate="rotateBlueprint"
-              @mirror="mirrorBlueprint"
-              @lane="swapBlueprintLane"
-              @confirm="confirmBlueprint"
-              @dismiss="cancelBlueprint"
-            />
-            <template
-              v-if="!legacyLayout"
-            >
-              <strong>Equipment upgrades</strong>
-              <small>Components are reserved, delivered and installed at the equipment. Manage orders at
-                the Work PC.</small>
-              <div
-                v-for="option in upgradeOptions"
-                :key="option.id"
+              <RadarMap
+                :map="radarMap"
+                :details="radarTargets"
+                @inspect="inspectRadarTarget"
+                @course="setRadarCourse"
+              />
+              <button
+                type="button"
+                @click="show('collector')"
               >
-                <small>{{ option.detail }}</small>
+                Open collector
+              </button>
+              <button
+                v-if="miningReadout"
+                type="button"
+                @click="show('cannon')"
+              >
+                Open Mining Cannon
+              </button>
+            </template>
+            <template
+              v-else-if="panel === 'target' && targetView"
+            >
+              <small>{{ targetView.kind }} ·
+                {{
+                  targetView.orbit?.active
+                    ? 'Orbit mode'
+                    : targetView.remaining === 0
+                      ? targetView.cometSearch
+                        ? 'Searched'
+                        : 'Exhausted'
+                      : !targetView.inRange
+                        ? 'Approach target'
+                        : !targetView.stopped
+                          ? 'Brake before operation'
+                          : 'In range'
+                }}</small>
+              <div
+                class="readout"
+              >
+                <small>Distance from hull</small><strong>{{ targetView.distance }} px</strong>
+                <template
+                  v-if="targetView.cometSearch"
+                >
+                  <small>Search status</small>
+                  <strong>{{
+                    targetView.cometSearch.result
+                      ? cometSearchLabels[targetView.cometSearch.result]
+                      : 'Unsearched'
+                  }}</strong>
+                </template>
+                <template
+                  v-else
+                >
+                  <small>Resources remaining</small><strong>{{ targetView.remaining }}</strong>
+                </template>
+                <template
+                  v-if="targetView.health !== null"
+                >
+                  <small>Asteroid health</small><strong>{{ targetView.health }}</strong>
+                </template>
+              </div>
+              <div
+                class="choices"
+              >
                 <button
                   type="button"
-                  :disabled="!option.canOrder"
-                  @click="requestUpgrade(option.id)"
+                  :disabled="
+                    (targetView.remaining === 0 && !targetView.cometSearch && !targetView.orbit) ||
+                      !!evaReadout?.active ||
+                      !!probeReadout?.active
+                  "
+                  @click="setCourse(targetView.id)"
                 >
-                  {{ option.label }}
+                  Set course
+                </button>
+                <button
+                  v-if="targetView.orbit"
+                  type="button"
+                  :disabled="!!targetView.orbit.requirement"
+                  @click="targetView.orbit.active ? brakeFlight() : enterOrbit(targetView.id)"
+                >
+                  {{ targetView.orbit.active ? 'Exit orbit' : 'Enter orbit' }}
+                </button>
+                <button
+                  v-if="!miningReadout || targetView.kind !== 'asteroid'"
+                  type="button"
+                  :disabled="
+                    targetView.cometSearch
+                      ? !!(targetView.cometSearch.result || targetView.cometSearch.requirement)
+                      : targetView.kind === 'wreck'
+                        ? !targetView.canSalvage
+                        : !targetView.canMine
+                  "
+                  @click="collectTarget(targetView.id, targetView.kind)"
+                >
+                  {{
+                    evaReadout && targetView.kind === 'wreck'
+                      ? 'Order EVA salvage'
+                      : targetAction(targetView.kind)
+                  }}
+                </button>
+                <button
+                  v-else
+                  type="button"
+                  @click="show('cannon')"
+                >
+                  Mining Cannon
                 </button>
               </div>
-              <small>Metal plates: {{ components.metalPlate.available }} · Mechanical parts:
-                {{ components.mechanicalPart.available }}</small>
-            </template>
-          </template>
-          <ProductionPanel
-            v-else-if="panel === 'production' || panel === 'inventory'"
-            :mode="panel"
-            :docked="docked"
-            :ore="ironOre"
-            :bars="ironBars"
-            :scrap="scrap"
-            :frozen-seeds="frozenSeeds"
-            :components="components"
-            :metals="metals"
-            :equipment="smelterUpgrade"
-            :cargo-restored="cargoRestored"
-            :rows="productionRows"
-            :summary="productionSummary"
-            :furnace="furnace"
-            :machine-priority="machinePriority"
-            :storage-ready="storageReady"
-            :temporary-storage="!coffinFound"
-            :can-order="canOrder"
-            @priority="setMachinePriority"
-            @order="orderSmelt"
-            @upgrade="requestUpgrade"
-            @cancel="cancelProduction"
-            @pause="pauseProduction"
-            @order-priority="cycleProductionPriority"
-            @move-order="moveProduction"
-            @inspect="docked ? sendCallumToFurnace() : perform()"
-            @work="select(stationFor('desk'))"
-            @use-scrap="useScrap"
-            @assign="assignTransport"
-          />
-          <template
-            v-else-if="panel === 'robot' && !botAvailable"
-          >
-            <small>{{ pipRestoration.requirements }} · {{ pipRestoration.seconds }} s active work</small>
-            <small
-              v-if="pipRestoration.prerequisites.length"
-            >Restore first: {{ pipRestoration.prerequisites.join(', ') }}</small>
-            <ReadoutGauge
-              label="Pip commissioning"
-              :value="pipRestoration.progress"
-              :maximum="1"
-              :description="`${Math.floor(pipRestoration.progress * 100)}%`"
-            />
-            <button
-              type="button"
-              :disabled="!pipRestoration.canOrder || !canOrder"
-              @click="commissionPip"
-            >
-              {{ pipRestoration.queued ? 'Commissioning queued' : 'Commission Pip' }}
-            </button>
-          </template>
-          <template
-            v-else-if="panel === 'robot'"
-          >
-            <strong>{{ botStatus }}</strong>
-            <small>{{ transportSummary }}</small>
-            <label>
-              Default transport worker
-              <select
-                :value="transportPolicy"
-                aria-label="Default transport worker"
-                @change="changeTransportPolicy"
+              <small
+                v-if="targetView.orbit?.requirement"
+              >{{ targetView.orbit.requirement }}</small>
+              <small
+                v-if="targetView.orbit?.probe"
+              >Stay in orbit until the probe returns.</small>
+              <small
+                v-if="targetView.miningRequirement"
+              >{{ targetView.miningRequirement }}</small>
+              <template
+                v-if="probeReadout && targetView.kind === 'planet'"
               >
-                <option
-                  v-for="worker in transportModes"
-                  :key="worker"
-                  :value="worker"
+                <small>{{ probeReadout.status }} · Probe cargo: {{ probeReadout.cargo }} ore</small>
+                <ReadoutGauge
+                  v-if="probeReadout.active"
+                  label="Launch chamber pressure"
+                  :value="probeReadout.pressure"
+                  :maximum="1"
+                  :description="`${Math.round(probeReadout.pressure * 100)}%`"
+                />
+                <button
+                  v-if="probeReadout.active"
+                  type="button"
+                  @click="recallProbe"
                 >
-                  {{ transportModeLabels[worker] }}
-                </option>
-              </select>
-            </label>
-            <small>Auto prefers Pip. Cargo stays with its carrier.</small>
-            <ProductionPanel
-              mode="robot"
-              :ore="ironOre"
-              :bars="ironBars"
-              :rows="productionRows"
-              :summary="productionSummary"
-              :furnace="furnace"
-              :machine-priority="machinePriority"
-              :storage-ready="storageReady"
-              :can-order="canOrder"
-              @cancel="cancelProduction"
-              @pause="pauseProduction"
-              @order-priority="cycleProductionPriority"
-              @move-order="moveProduction"
-              @assign="assignTransport"
-            />
-          </template>
-          <template
-            v-else-if="panel === 'cockpit'"
-          >
-            <small>{{ flight.mode }} · {{ flight.enginesOn ? 'Thrust active' : 'Engines off' }}</small>
-            <div
-              class="choices"
-            >
-              <button
-                type="button"
-                @click="toggleManualFlight"
-              >
-                {{ manualFlight ? 'Stop manual flight' : 'Start manual flight' }}
-              </button>
-              <button
-                type="button"
-                @click="brakeFlight"
-              >
-                {{ flight.mode === 'Orbit mode' ? 'Exit orbit' : 'Brake / stop (Space)' }}
-              </button>
+                  Recall mining probe
+                </button>
+              </template>
+              <small
+                v-if="targetView.cometSearch && !targetView.cometSearch.result"
+              >{{
+                targetView.cometSearch.requirement ?? 'Search the ice for a frozen seed sample.'
+              }}</small>
+              <small
+                v-else-if="evaReadout && targetView.kind === 'wreck'"
+              >{{
+                evaReadout.ready
+                  ? 'Physical EVA · stop in range, finish carried work and order salvage.'
+                  : 'Restore Airlock before salvage.'
+              }}</small>
               <button
                 type="button"
                 @click="show('radar')"
               >
-                Open radar
+                Back to radar
               </button>
-            </div>
-            <CruiseControl
-              v-if="starterDeck"
-              :course="flight.course"
-              :maximum-speed="flight.maxSpeed"
-              :disabled="!!evaReadout?.active || !!probeReadout?.active"
-              @engage="setCruise"
-            />
-            <div
-              class="gauges"
+            </template>
+            <template
+              v-else-if="panel === 'room'"
             >
-              <ReadoutGauge
-                label="Speed"
-                :value="flight.speed"
-                :maximum="flight.maxSpeed"
-                :description="`${flight.speed.toFixed(1)} px/s`"
-              />
-              <ReadoutGauge
-                label="Acceleration"
-                :value="flight.thrust"
-                :maximum="flight.maxThrust"
-                :description="`${flight.thrust.toFixed(1)} px/s²`"
-              />
-            </div>
-            <div
-              class="readout"
-            >
-              <small>Heading</small><strong>{{ flight.direction }}</strong>
-              <small>Velocity X/Y</small><strong>{{ flight.velocity.x.toFixed(1) }} / {{ flight.velocity.y.toFixed(1) }}</strong>
-              <small>Destination</small><strong>{{ flight.target }}</strong>
-              <small>Hull distance</small><strong>{{
-                flight.distance === null ? '—' : `${Math.round(flight.distance)} px`
-              }}</strong>
-              <small>Position</small><strong>{{ Math.round(flight.position.x) }}, {{ Math.round(flight.position.y) }}</strong>
-            </div>
-            <small>WASD thrust · Release to coast · Space brakes · Escape releases control.</small>
-          </template>
-          <template
-            v-else-if="panel === 'radar'"
-          >
-            <small>Radar L{{ radar.level }} · {{ radar.range }} px ·
-              {{ radar.discoveries }} discoveries</small>
-            <button
-              v-if="legacyLayout"
-              type="button"
-              :disabled="radar.level >= 3"
-              @click="upgradeRadar"
-            >
-              Upgrade radar
-            </button>
-            <button
-              v-else
-              type="button"
-              @click="select(stationFor('constructionPc'))"
-            >
-              Open Construction PC
-            </button>
-            <RadarMap
-              :map="radarMap"
-              :details="radarTargets"
-              @inspect="inspectRadarTarget"
-              @course="setRadarCourse"
-            />
-            <button
-              type="button"
-              @click="show('collector')"
-            >
-              Open collector
-            </button>
-            <button
-              v-if="miningReadout"
-              type="button"
-              @click="show('cannon')"
-            >
-              Open Mining Cannon
-            </button>
-          </template>
-          <template
-            v-else-if="panel === 'target' && targetView"
-          >
-            <small>{{ targetView.kind }} ·
-              {{
-                targetView.orbit?.active
-                  ? 'Orbit mode'
-                  : targetView.remaining === 0
-                    ? targetView.cometSearch
-                      ? 'Searched'
-                      : 'Exhausted'
-                    : !targetView.inRange
-                      ? 'Approach target'
-                      : !targetView.stopped
-                        ? 'Brake before operation'
-                        : 'In range'
+              <small>{{
+                restoreRoom.locked ? 'Offline · restoration required' : 'Operational'
               }}</small>
-            <div
-              class="readout"
-            >
-              <small>Distance from hull</small><strong>{{ targetView.distance }} px</strong>
-              <template
-                v-if="targetView.cometSearch"
-              >
-                <small>Search status</small>
-                <strong>{{
-                  targetView.cometSearch.result
-                    ? cometSearchLabels[targetView.cometSearch.result]
-                    : 'Unsearched'
-                }}</strong>
-              </template>
-              <template
-                v-else
-              >
-                <small>Resources remaining</small><strong>{{ targetView.remaining }}</strong>
-              </template>
-              <template
-                v-if="targetView.health !== null"
-              >
-                <small>Asteroid health</small><strong>{{ targetView.health }}</strong>
-              </template>
-            </div>
-            <div
-              class="choices"
-            >
-              <button
-                type="button"
-                :disabled="
-                  (targetView.remaining === 0 && !targetView.cometSearch && !targetView.orbit) ||
-                    !!evaReadout?.active ||
-                    !!probeReadout?.active
-                "
-                @click="setCourse(targetView.id)"
-              >
-                Set course
-              </button>
-              <button
-                v-if="targetView.orbit"
-                type="button"
-                :disabled="!!targetView.orbit.requirement"
-                @click="targetView.orbit.active ? brakeFlight() : enterOrbit(targetView.id)"
-              >
-                {{ targetView.orbit.active ? 'Exit orbit' : 'Enter orbit' }}
-              </button>
-              <button
-                v-if="!miningReadout || targetView.kind !== 'asteroid'"
-                type="button"
-                :disabled="
-                  targetView.cometSearch
-                    ? !!(targetView.cometSearch.result || targetView.cometSearch.requirement)
-                    : targetView.kind === 'wreck'
-                      ? !targetView.canSalvage
-                      : !targetView.canMine
-                "
-                @click="collectTarget(targetView.id, targetView.kind)"
-              >
-                {{
-                  evaReadout && targetView.kind === 'wreck'
-                    ? 'Order EVA salvage'
-                    : targetAction(targetView.kind)
-                }}
-              </button>
-              <button
-                v-else
-                type="button"
-                @click="show('cannon')"
-              >
-                Mining Cannon
-              </button>
-            </div>
-            <small
-              v-if="targetView.orbit?.requirement"
-            >{{ targetView.orbit.requirement }}</small>
-            <small
-              v-if="targetView.orbit?.probe"
-            >Stay in orbit until the probe returns.</small>
-            <small
-              v-if="targetView.miningRequirement"
-            >{{ targetView.miningRequirement }}</small>
-            <template
-              v-if="probeReadout && targetView.kind === 'planet'"
-            >
-              <small>{{ probeReadout.status }} · Probe cargo: {{ probeReadout.cargo }} ore</small>
-              <ReadoutGauge
-                v-if="probeReadout.active"
-                label="Launch chamber pressure"
-                :value="probeReadout.pressure"
-                :maximum="1"
-                :description="`${Math.round(probeReadout.pressure * 100)}%`"
+              <EquipmentProgress
+                v-if="selectedEquipment && !restoreRoom.locked"
+                :option="selectedEquipment"
+                @upgrade="requestUpgrade"
               />
-              <button
-                v-if="probeReadout.active"
-                type="button"
-                @click="recallProbe"
+              <template
+                v-if="restoreRoom.locked && restoreRoom.supported"
               >
-                Recall mining probe
-              </button>
-            </template>
-            <small
-              v-if="targetView.cometSearch && !targetView.cometSearch.result"
-            >{{
-              targetView.cometSearch.requirement ?? 'Search the ice for a frozen seed sample.'
-            }}</small>
-            <small
-              v-else-if="evaReadout && targetView.kind === 'wreck'"
-            >{{
-              evaReadout.ready
-                ? 'Physical EVA · stop in range, finish carried work and order salvage.'
-                : 'Restore Airlock before salvage.'
-            }}</small>
-            <button
-              type="button"
-              @click="show('radar')"
-            >
-              Back to radar
-            </button>
-          </template>
-          <template
-            v-else-if="panel === 'room'"
-          >
-            <small>{{
-              restoreRoom.locked ? 'Offline · restoration required' : 'Operational'
-            }}</small>
-            <EquipmentProgress
-              v-if="selectedEquipment && !restoreRoom.locked"
-              :option="selectedEquipment"
-              @upgrade="requestUpgrade"
-            />
-            <template
-              v-if="restoreRoom.locked && restoreRoom.supported"
-            >
-              <ReadoutGauge
-                label="Restoration"
-                :value="restoreRoom.progress"
-                :maximum="1"
-                :description="`${Math.floor(restoreRoom.progress * 100)}%`"
-              />
-              <small>{{ restoreRoom.requirements }} · {{ restoreRoom.seconds }} s active work</small>
-              <small
-                v-if="restoreRoom.prerequisites.length"
-              >Restore first: {{ restoreRoom.prerequisites.join(', ') }}</small>
-              <small>{{ restoreRoom.service }}</small>
-              <small
-                v-if="restoreRoom.queueRequirement"
-              >{{ restoreRoom.queueRequirement }}</small>
-              <button
-                type="button"
-                :disabled="!restoreRoom.canOrder || !canOrder"
-                @click="orderRestoration"
-              >
-                {{ restoreRoom.queued ? 'Restoration queued' : 'Restore Room' }}
-              </button>
-            </template>
-            <small
-              v-else-if="restoreRoom.locked"
-            >Restoration requirements and equipment are planned for a later system.</small>
-            <template
-              v-else-if="roomRecipes.length"
-            >
-              <small
-                v-if="restoreRoom.roomId === 'makerLab'"
-              >Crafting workshop · Workbench and Fabricator</small>
-              <small>Iron bars available: {{ ironBars.available }}</small>
-              <small>{{ craftPowerSummary }}</small>
-              <div
-                v-for="recipe in roomRecipes"
-                :key="recipe.id"
-              >
-                <small>{{ recipe.detail }}</small>
+                <ReadoutGauge
+                  label="Restoration"
+                  :value="restoreRoom.progress"
+                  :maximum="1"
+                  :description="`${Math.floor(restoreRoom.progress * 100)}%`"
+                />
+                <small>{{ restoreRoom.requirements }} · {{ restoreRoom.seconds }} s active work</small>
+                <small
+                  v-if="restoreRoom.prerequisites.length"
+                >Restore first: {{ restoreRoom.prerequisites.join(', ') }}</small>
+                <small>{{ restoreRoom.service }}</small>
+                <small
+                  v-if="restoreRoom.queueRequirement"
+                >{{
+                  restoreRoom.queueRequirement
+                }}</small>
                 <button
                   type="button"
-                  :disabled="!recipe.canOrder"
-                  @click="requestCraft(recipe.id)"
+                  :disabled="!restoreRoom.canOrder || !canOrder"
+                  @click="orderRestoration"
                 >
-                  {{ recipe.label }}
+                  {{ restoreRoom.queued ? 'Restoration queued' : 'Restore Room' }}
                 </button>
-              </div>
-              <small>Metal plates: {{ components.metalPlate.total }} · Mechanical parts:
-                {{ components.mechanicalPart.total }}</small>
-              <small>Components are delivered to storage. Manage orders at the Work PC.</small>
-            </template>
-            <template
-              v-else-if="restoreRoom.roomId === 'storage'"
-            >
-              <button
-                v-if="restoreRoom.canRecoverScrap"
-                type="button"
-                @click="recoverScrap"
-              >
-                Recover scrap from cargo
-              </button>
-              <button
-                v-if="docked && scrap.available"
-                type="button"
-                @click="useScrap"
-              >
-                {{ furnace.condition === 'Unrestored' ? 'Use scrap to restore Smelter' : 'Reclaim scrap at Smelter' }}
-              </button>
-              <InventoryGrid
-                :docked="docked"
-                :ore="ironOre"
-                :bars="ironBars"
-                :scrap="scrap"
-                :frozen-seeds="frozenSeeds"
-                :components="components"
-                :metals="metals"
-                :temporary="!coffinFound"
-              />
+              </template>
               <small
-                v-if="miningReadout && miningReadout.storageCapacity !== null"
-              >{{ miningReadout.storageUsed }} / {{ miningReadout.storageCapacity }} material
-                units committed</small>
+                v-else-if="restoreRoom.locked"
+              >Restoration requirements and equipment are planned for a later system.</small>
               <template
-                v-if="starterDeck && miningReadout"
+                v-else-if="roomRecipes.length"
+              >
+                <small
+                  v-if="restoreRoom.roomId === 'makerLab'"
+                >Crafting workshop · Workbench and Fabricator</small>
+                <small>Iron bars available: {{ ironBars.available }}</small>
+                <small>{{ craftPowerSummary }}</small>
+                <div
+                  v-for="recipe in roomRecipes"
+                  :key="recipe.id"
+                >
+                  <small>{{ recipe.detail }}</small>
+                  <button
+                    type="button"
+                    :disabled="!recipe.canOrder"
+                    @click="requestCraft(recipe.id)"
+                  >
+                    {{ recipe.label }}
+                  </button>
+                </div>
+                <small>Metal plates: {{ components.metalPlate.total }} · Mechanical parts:
+                  {{ components.mechanicalPart.total }}</small>
+                <small>Components are delivered to storage. Manage orders at the Work PC.</small>
+              </template>
+              <template
+                v-else-if="restoreRoom.roomId === 'storage'"
+              >
+                <button
+                  v-if="restoreRoom.canRecoverScrap"
+                  type="button"
+                  @click="recoverScrap"
+                >
+                  Recover scrap from cargo
+                </button>
+                <button
+                  v-if="docked && scrap.available"
+                  type="button"
+                  @click="useScrap"
+                >
+                  {{
+                    furnace.condition === 'Unrestored'
+                      ? 'Use scrap to restore Smelter'
+                      : 'Reclaim scrap at Smelter'
+                  }}
+                </button>
+                <InventoryGrid
+                  :docked="docked"
+                  :ore="ironOre"
+                  :bars="ironBars"
+                  :scrap="scrap"
+                  :frozen-seeds="frozenSeeds"
+                  :components="components"
+                  :metals="metals"
+                  :temporary="!coffinFound"
+                />
+                <small
+                  v-if="miningReadout && miningReadout.storageCapacity !== null"
+                >{{ miningReadout.storageUsed }} / {{ miningReadout.storageCapacity }} material
+                  units committed</small>
+                <template
+                  v-if="starterDeck && miningReadout"
+                >
+                  <button
+                    type="button"
+                    @click="show('cannon')"
+                  >
+                    Bow cannons
+                  </button>
+                  <button
+                    type="button"
+                    @click="show('collector')"
+                  >
+                    Magnetic Collector
+                  </button>
+                </template>
+              </template>
+              <template
+                v-else-if="restoreRoom.roomId === 'collection' && miningReadout"
               >
                 <button
                   type="button"
                   @click="show('cannon')"
                 >
-                  Bow cannons
+                  Mining Cannon
                 </button>
                 <button
                   type="button"
@@ -1349,462 +1383,457 @@ function changeTransportPolicy(event: Event): void {
                   Magnetic Collector
                 </button>
               </template>
-            </template>
-            <template
-              v-else-if="restoreRoom.roomId === 'collection' && miningReadout"
-            >
-              <button
-                type="button"
-                @click="show('cannon')"
-              >
-                Mining Cannon
-              </button>
-              <button
-                type="button"
-                @click="show('collector')"
-              >
-                Magnetic Collector
-              </button>
-            </template>
-            <small
-              v-else-if="starterDeck && restoreRoom.service"
-            >{{ restoreRoom.service }}</small>
-          </template>
-          <template
-            v-else-if="panel === 'expansion'"
-          >
-            <small>{{ selectedPort }} · Sealed hull connection</small>
-            <small>Attach future tunnels and modules here. Construction PC is required.</small>
-          </template>
-          <template
-            v-else-if="panel === 'furniture'"
-          >
-            <small>No storage or equipment installed in this furniture yet.</small>
-          </template>
-          <template
-            v-else-if="panel === 'solar'"
-          >
-            <ReadoutGauge
-              label="Generation"
-              :value="solar.generation"
-              :maximum="solar.capacity"
-              :description="`${solar.generation} W`"
-            />
-            <ReadoutGauge
-              label="Demand"
-              :value="solar.demand"
-              :maximum="solar.capacity"
-              :description="`${solar.demand} W`"
-            />
-            <ReadoutGauge
-              v-if="solar.battery"
-              label="Battery charge"
-              :value="solar.battery.percent"
-              :maximum="100"
-              :description="solar.battery.status"
-            />
-            <button
-              type="button"
-              @click="toggleSolar"
-            >
-              {{ solarEnabled ? 'Solar: On' : 'Solar: Off' }}
-            </button>
-            <template
-              v-if="evaReadout"
-            >
-              <small>{{
-                evaReadout.solarDamaged ? 'Solar array damaged' : 'Solar array operational'
+              <small
+                v-else-if="starterDeck && restoreRoom.service"
+              >{{
+                restoreRoom.service
               }}</small>
+            </template>
+            <template
+              v-else-if="panel === 'expansion'"
+            >
+              <small>{{ selectedPort }} · Sealed hull connection</small>
+              <small>Attach future tunnels and modules here. Construction PC is required.</small>
+            </template>
+            <template
+              v-else-if="panel === 'furniture'"
+            >
+              <small>No storage or equipment installed in this furniture yet.</small>
+            </template>
+            <template
+              v-else-if="panel === 'solar'"
+            >
+              <ReadoutGauge
+                label="Generation"
+                :value="solar.generation"
+                :maximum="solar.capacity"
+                :description="`${solar.generation} W`"
+              />
+              <ReadoutGauge
+                label="Demand"
+                :value="solar.demand"
+                :maximum="solar.capacity"
+                :description="`${solar.demand} W`"
+              />
+              <ReadoutGauge
+                v-if="solar.battery"
+                label="Battery charge"
+                :value="solar.battery.percent"
+                :maximum="100"
+                :description="solar.battery.status"
+              />
               <button
-                v-if="evaReadout.solarDamaged"
                 type="button"
-                :disabled="!evaReadout.canStart"
-                @click="requestEvaRepair"
+                @click="toggleSolar"
               >
-                Order exterior repair
+                {{ solarEnabled ? 'Solar: On' : 'Solar: Off' }}
+              </button>
+              <template
+                v-if="evaReadout"
+              >
+                <small>{{
+                  evaReadout.solarDamaged ? 'Solar array damaged' : 'Solar array operational'
+                }}</small>
+                <button
+                  v-if="evaReadout.solarDamaged"
+                  type="button"
+                  :disabled="!evaReadout.canStart"
+                  @click="requestEvaRepair"
+                >
+                  Order exterior repair
+                </button>
+                <button
+                  v-else
+                  type="button"
+                  :disabled="!evaReadout.canStart"
+                  @click="testEvaSolarFault"
+                >
+                  Test solar fault (EVA)
+                </button>
+              </template>
+            </template>
+            <template
+              v-else-if="panel === 'cannon' && miningReadout"
+            >
+              <small>Level {{ miningReadout.cannon.level }} / {{ miningReadout.cannonMaxLevel }} ·
+                {{ miningReadout.cannonOperational ? 'Operational' : 'Offline' }}</small>
+              <small
+                v-if="
+                  miningReadout.repairRequirement &&
+                    miningReadout.bowCannons.some((mount) => mount.damaged)
+                "
+              >
+                {{ miningReadout.repairRequirement }}
+              </small>
+              <button
+                v-if="
+                  miningReadout.repairNeedsPark &&
+                    miningReadout.bowCannons.some((mount) => mount.damaged)
+                "
+                type="button"
+                @click="manualFlight ? toggleManualFlight() : brakeFlight()"
+              >
+                {{ manualFlight ? 'Stop manual flight' : 'Brake / stop' }}
+              </button>
+              <div
+                v-for="mount in miningReadout.bowCannons"
+                :key="mount.id"
+              >
+                <small>{{ mount.id === 'cannon-port' ? 'Port' : 'Starboard' }} cannon ·
+                  {{ mount.damaged ? 'Damaged' : 'Ready' }}</small>
+                <button
+                  v-if="mount.damaged"
+                  type="button"
+                  :disabled="!!miningReadout.repairRequirement"
+                  @click="requestEvaCannonRepair(mount.id)"
+                >
+                  {{
+                    mount.id === 'cannon-port'
+                      ? 'Repair port cannon by EVA'
+                      : 'Repair starboard cannon by EVA'
+                  }}
+                </button>
+              </div>
+              <div
+                class="readout"
+              >
+                <small>Interval</small><strong>{{ miningReadout.cannon.cooldownSeconds.toFixed(1) }} s</strong>
+                <small>Range</small><strong>{{ miningReadout.cannon.range }} px</strong>
+                <small>Spread</small><strong>±{{ miningReadout.cannon.spreadDegrees.toFixed(1) }}°</strong>
+                <small>Salvo</small><strong>{{ miningReadout.cannon.salvo }}</strong>
+                <small>Power</small><strong>{{ miningReadout.power.cannon }} / {{ miningReadout.cannon.watts }} W</strong>
+              </div>
+              <button
+                v-if="!miningReadout.ready"
+                type="button"
+                @click="openRoom(starterDeck ? 'storage' : 'collection')"
+              >
+                {{ starterDeck ? 'Restore Cargo Hold' : 'Restore Collection Room' }}
+              </button>
+              <button
+                type="button"
+                :aria-pressed="miningReadout.automatic"
+                @click="toggleCannon"
+              >
+                {{ miningReadout.automatic ? 'Automatic: On' : 'Automatic: Off' }}
+              </button>
+              <template
+                v-if="miningReadout.next"
+              >
+                <small>Next level: {{ miningReadout.next.upgradeBars }} ×
+                  {{ materialNames[miningReadout.next.upgradeMaterial] }} ·
+                  {{ miningReadout.next.upgradeSeconds }} s active work</small>
+                <button
+                  type="button"
+                  @click="select(stationFor('constructionPc'))"
+                >
+                  Open Construction PC
+                </button>
+              </template>
+              <template
+                v-if="miningReadout.upgrade"
+              >
+                <small>Upgrade: {{ miningReadout.upgrade.stage }} ·
+                  {{ Math.floor(miningReadout.upgrade.progressSeconds) }} s worked</small>
+                <button
+                  type="button"
+                  :disabled="miningReadout.upgrade.stage !== 'reserved'"
+                  @click="cancelMiningUpgrade('cannon')"
+                >
+                  Cancel upgrade
+                </button>
+              </template>
+              <small
+                v-if="starterDeck"
+              >Armed bow cannons fire automatically at asteroids in range while parked, flying
+                manually or cruising on a set course.</small>
+              <small
+                v-else
+              >Set course to an asteroid. The cannon fires automatically when stopped, in range
+                and powered.</small>
+            </template>
+            <template
+              v-else-if="panel === 'collector' && miningReadout"
+            >
+              <small>Level {{ miningReadout.collector.level }} / {{ miningReadout.collectorMaxLevel }} ·
+                {{ miningReadout.ready ? 'Operational' : 'Offline' }}</small>
+              <div
+                class="readout"
+              >
+                <small>Range</small><strong>{{ miningReadout.collector.range }} px</strong>
+                <small>Field</small><strong>{{ miningReadout.collectorActive ? 'Active' : 'Inactive' }}</strong>
+                <small>Caught total</small><strong>{{ miningReadout.captured }} ore</strong>
+                <small>Buffer</small><strong>{{ miningReadout.buffered }} / {{ miningReadout.collector.capacity }}</strong>
+                <small>Incoming</small><strong>{{ miningReadout.incoming }}</strong>
+                <small>Delivered</small><strong>{{ miningReadout.delivered }}</strong>
+                <small>Carrier</small><strong>{{ miningReadout.carrierLabel }}</strong>
+                <template
+                  v-if="miningReadout.unloadSecondsRemaining !== null"
+                >
+                  <small>Next unit</small><strong>{{ miningReadout.unloadSecondsRemaining.toFixed(1) }} s</strong>
+                </template>
+                <small>Power</small><strong>{{ miningReadout.power.collector }} /
+                  {{ miningReadout.collector.watts }} W</strong>
+              </div>
+              <button
+                v-if="!miningReadout.ready"
+                type="button"
+                @click="openRoom(starterDeck ? 'storage' : 'collection')"
+              >
+                {{ starterDeck ? 'Restore Cargo Hold' : 'Restore Collection Room' }}
+              </button>
+              <button
+                type="button"
+                :aria-pressed="miningReadout.collectorEnabled"
+                @click="toggleMagnet"
+              >
+                {{ miningReadout.collectorEnabled ? 'Magnet: On' : 'Magnet: Off' }}
+              </button>
+              <template
+                v-if="miningReadout.collectorNext"
+              >
+                <small>Next level: {{ miningReadout.collectorNext.bars }} ×
+                  {{ materialNames[miningReadout.collectorNext.material] }} ·
+                  {{ miningReadout.collectorNext.seconds }} s active work</small>
+                <button
+                  type="button"
+                  @click="select(stationFor('constructionPc'))"
+                >
+                  Open Construction PC
+                </button>
+              </template>
+              <template
+                v-if="miningReadout.collectorUpgrade"
+              >
+                <small>Upgrade: {{ miningReadout.collectorUpgrade.stage }} ·
+                  {{ Math.floor(miningReadout.collectorUpgrade.progressSeconds) }} s worked</small>
+                <button
+                  type="button"
+                  :disabled="miningReadout.collectorUpgrade.stage !== 'reserved'"
+                  @click="cancelMiningUpgrade('collector')"
+                >
+                  Cancel upgrade
+                </button>
+              </template>
+              <small
+                v-if="miningReadout.bowCannons.length"
+              >An enabled magnet starts pulling fragments as soon as they enter range. Callum or
+                Pip unloads up to {{ miningReadout.collector.unloadBatch }} ore every 2
+                seconds.</small>
+              <small
+                v-else
+              >Callum or commissioned Pip delivers captured ore. Full buffer or storage stops new
+                pickups.</small>
+              <template
+                v-if="miningReadout.debrisSites.length"
+              >
+                <strong>Outstanding debris sites</strong>
+                <button
+                  v-for="site in miningReadout.debrisSites"
+                  :key="site.id"
+                  type="button"
+                  @click="setCourse(site.id)"
+                >
+                  Return to {{ site.name }} · {{ site.count }} fragments
+                </button>
+                <small
+                  v-if="miningReadout.omittedDebrisSites"
+                >{{ miningReadout.omittedDebrisSites }} more sites</small>
+              </template>
+            </template>
+            <template
+              v-else-if="panel === 'collector'"
+            >
+              <small>Collector level {{ collectorLevel }} / 3</small>
+              <button
+                v-if="!collectorAvailable"
+                type="button"
+                @click="openRoom('collection')"
+              >
+                Restore Collection Room
+              </button>
+              <button
+                v-if="legacyLayout"
+                type="button"
+                :disabled="collectorLevel >= 3 || !collectorAvailable"
+                @click="upgradeCollector"
+              >
+                Upgrade collector
               </button>
               <button
                 v-else
                 type="button"
-                :disabled="!evaReadout.canStart"
-                @click="testEvaSolarFault"
-              >
-                Test solar fault (EVA)
-              </button>
-            </template>
-          </template>
-          <template
-            v-else-if="panel === 'cannon' && miningReadout"
-          >
-            <small>Level {{ miningReadout.cannon.level }} / {{ miningReadout.cannonMaxLevel }} ·
-              {{ miningReadout.cannonOperational ? 'Operational' : 'Offline' }}</small>
-            <small v-if="miningReadout.repairRequirement && miningReadout.bowCannons.some((mount) => mount.damaged)">
-              {{ miningReadout.repairRequirement }}
-            </small>
-            <button
-              v-if="miningReadout.repairNeedsPark && miningReadout.bowCannons.some((mount) => mount.damaged)"
-              type="button"
-              @click="manualFlight ? toggleManualFlight() : brakeFlight()"
-            >
-              {{ manualFlight ? 'Stop manual flight' : 'Brake / stop' }}
-            </button>
-            <div
-              v-for="mount in miningReadout.bowCannons"
-              :key="mount.id"
-            >
-              <small>{{ mount.id === 'cannon-port' ? 'Port' : 'Starboard' }} cannon ·
-                {{ mount.damaged ? 'Damaged' : 'Ready' }}</small>
-              <button
-                v-if="mount.damaged"
-                type="button"
-                :disabled="!!miningReadout.repairRequirement"
-                @click="requestEvaCannonRepair(mount.id)"
-              >
-                {{
-                  mount.id === 'cannon-port'
-                    ? 'Repair port cannon by EVA'
-                    : 'Repair starboard cannon by EVA'
-                }}
-              </button>
-            </div>
-            <div
-              class="readout"
-            >
-              <small>Interval</small><strong>{{ miningReadout.cannon.cooldownSeconds.toFixed(1) }} s</strong>
-              <small>Range</small><strong>{{ miningReadout.cannon.range }} px</strong>
-              <small>Spread</small><strong>±{{ miningReadout.cannon.spreadDegrees.toFixed(1) }}°</strong>
-              <small>Salvo</small><strong>{{ miningReadout.cannon.salvo }}</strong>
-              <small>Power</small><strong>{{ miningReadout.power.cannon }} / {{ miningReadout.cannon.watts }} W</strong>
-            </div>
-            <button
-              v-if="!miningReadout.ready"
-              type="button"
-              @click="openRoom(starterDeck ? 'storage' : 'collection')"
-            >
-              {{ starterDeck ? 'Restore Cargo Hold' : 'Restore Collection Room' }}
-            </button>
-            <button
-              type="button"
-              :aria-pressed="miningReadout.automatic"
-              @click="toggleCannon"
-            >
-              {{ miningReadout.automatic ? 'Automatic: On' : 'Automatic: Off' }}
-            </button>
-            <template
-              v-if="miningReadout.next"
-            >
-              <small>Next level: {{ miningReadout.next.upgradeBars }} ×
-                {{ materialNames[miningReadout.next.upgradeMaterial] }} ·
-                {{ miningReadout.next.upgradeSeconds }} s active work</small>
-              <button
-                type="button"
                 @click="select(stationFor('constructionPc'))"
               >
                 Open Construction PC
               </button>
+              <small>Prototype upgrade. Physical collector and magnet are planned.</small>
             </template>
             <template
-              v-if="miningReadout.upgrade"
+              v-else-if="panel === 'settings'"
             >
-              <small>Upgrade: {{ miningReadout.upgrade.stage }} ·
-                {{ Math.floor(miningReadout.upgrade.progressSeconds) }} s worked</small>
-              <button
-                type="button"
-                :disabled="miningReadout.upgrade.stage !== 'reserved'"
-                @click="cancelMiningUpgrade('cannon')"
+              <div
+                class="tabs"
               >
-                Cancel upgrade
-              </button>
+                <button
+                  v-for="tab in settingsTabs"
+                  :key="tab.id"
+                  type="button"
+                  :aria-pressed="settingsTab === tab.id"
+                  @click="settingsTab = tab.id"
+                >
+                  {{ tab.label }}
+                </button>
+              </div>
+              <div
+                v-if="settingsTab === 'game'"
+                class="choices"
+              >
+                <button
+                  type="button"
+                  :disabled="saving"
+                  @click="storeCheckpoint"
+                >
+                  Save
+                </button>
+                <button
+                  type="button"
+                  :disabled="saving"
+                  @click="loadCheckpoint"
+                >
+                  Load
+                </button>
+                <button
+                  type="button"
+                  @click="exportSave"
+                >
+                  Save file
+                </button>
+                <button
+                  type="button"
+                  @click="selectSaveFile"
+                >
+                  Load file
+                </button>
+              </div>
+              <div
+                v-else-if="settingsTab === 'display'"
+                class="choices"
+              >
+                <button
+                  type="button"
+                  @click="toggleSound"
+                >
+                  {{ soundEnabled ? 'Sound: On' : 'Sound: Off' }}
+                </button>
+                <button
+                  type="button"
+                  @click="toggleEffects"
+                >
+                  {{ reducedEffects ? 'Light effects: Off' : 'Light effects: On' }}
+                </button>
+                <button
+                  type="button"
+                  :aria-pressed="routeMode"
+                  @click="toggleRoute"
+                >
+                  Route
+                </button>
+                <button
+                  type="button"
+                  :aria-pressed="grid"
+                  @click="toggleGrid"
+                >
+                  Grid / hitbox
+                </button>
+                <button
+                  type="button"
+                  @click="show('doors')"
+                >
+                  Doors
+                </button>
+                <button
+                  type="button"
+                  @click="show('lights')"
+                >
+                  Lighting
+                </button>
+              </div>
+              <div
+                v-else
+                class="choices"
+              >
+                <button
+                  v-for="time in demoTimes"
+                  :key="time.minute"
+                  type="button"
+                  @click="demoClock(time.minute)"
+                >
+                  {{ time.label }}
+                </button>
+                <button
+                  type="button"
+                  @click="beginExpedition"
+                >
+                  New expedition (reset)
+                </button>
+              </div>
             </template>
-            <small
-              v-if="starterDeck"
-            >Armed bow cannons fire automatically at asteroids in range while parked, flying
-              manually or cruising on a set course.</small>
-            <small
-              v-else
-            >Set course to an asteroid. The cannon fires automatically when stopped, in range and
-              powered.</small>
-          </template>
-          <template
-            v-else-if="panel === 'collector' && miningReadout"
-          >
-            <small>Level {{ miningReadout.collector.level }} / {{ miningReadout.collectorMaxLevel }} ·
-              {{ miningReadout.ready ? 'Operational' : 'Offline' }}</small>
             <div
-              class="readout"
+              v-else-if="panel === 'tasks'"
+              class="choices tasks"
             >
-              <small>Range</small><strong>{{ miningReadout.collector.range }} px</strong>
-              <small>Field</small><strong>{{ miningReadout.collectorActive ? 'Active' : 'Inactive' }}</strong>
-              <small>Caught total</small><strong>{{ miningReadout.captured }} ore</strong>
-              <small>Buffer</small><strong>{{ miningReadout.buffered }} / {{ miningReadout.collector.capacity }}</strong>
-              <small>Incoming</small><strong>{{ miningReadout.incoming }}</strong>
-              <small>Delivered</small><strong>{{ miningReadout.delivered }}</strong>
-              <small>Carrier</small><strong>{{ miningReadout.carrierLabel }}</strong>
-              <template
-                v-if="miningReadout.unloadSecondsRemaining !== null"
+              <button
+                v-for="item in actions"
+                :key="item.station.id"
+                type="button"
+                :aria-pressed="item.active"
+                @click="select(item.station)"
               >
-                <small>Next unit</small><strong>{{ miningReadout.unloadSecondsRemaining.toFixed(1) }} s</strong>
-              </template>
-              <small>Power</small><strong>{{ miningReadout.power.collector }} / {{ miningReadout.collector.watts }} W</strong>
+                {{ item.station.action }}
+              </button>
             </div>
-            <button
-              v-if="!miningReadout.ready"
-              type="button"
-              @click="openRoom(starterDeck ? 'storage' : 'collection')"
+            <div
+              v-else-if="panel === 'doors'"
+              class="choices doors"
             >
-              {{ starterDeck ? 'Restore Cargo Hold' : 'Restore Collection Room' }}
-            </button>
-            <button
-              type="button"
-              :aria-pressed="miningReadout.collectorEnabled"
-              @click="toggleMagnet"
-            >
-              {{ miningReadout.collectorEnabled ? 'Magnet: On' : 'Magnet: Off' }}
-            </button>
+              <button
+                v-for="entry in switches"
+                :key="entry.door.id"
+                type="button"
+                :aria-pressed="entry.open"
+                @click="toggleDoor(entry.door)"
+              >
+                <i />{{ entry.name }}<small>{{ entry.state }}</small>
+              </button>
+            </div>
             <template
-              v-if="miningReadout.collectorNext"
+              v-else-if="panel === 'lights'"
             >
-              <small>Next level: {{ miningReadout.collectorNext.bars }} ×
-                {{ materialNames[miningReadout.collectorNext.material] }} ·
-                {{ miningReadout.collectorNext.seconds }} s active work</small>
-              <button
-                type="button"
-                @click="select(stationFor('constructionPc'))"
+              <label>Ambient light
+                <input
+                  v-model.number="ambient"
+                  type="range"
+                  min="14"
+                  max="75"
+                  aria-label="Ambient light"
+                >
+                <output>{{ ambient }}%</output>
+              </label>
+              <div
+                class="choices lighting"
               >
-                Open Construction PC
-              </button>
+                <button
+                  v-for="item in lightControls"
+                  :key="item.id"
+                  type="button"
+                  :aria-pressed="power[item.id]"
+                  @click="toggleLight(item.id)"
+                >
+                  <i />{{ item.label }}<kbd>{{ item.key }}</kbd>
+                </button>
+              </div>
             </template>
-            <template
-              v-if="miningReadout.collectorUpgrade"
-            >
-              <small>Upgrade: {{ miningReadout.collectorUpgrade.stage }} ·
-                {{ Math.floor(miningReadout.collectorUpgrade.progressSeconds) }} s worked</small>
-              <button
-                type="button"
-                :disabled="miningReadout.collectorUpgrade.stage !== 'reserved'"
-                @click="cancelMiningUpgrade('collector')"
-              >
-                Cancel upgrade
-              </button>
-            </template>
-            <small
-              v-if="miningReadout.bowCannons.length"
-            >An enabled magnet starts pulling fragments as soon as they enter range. Callum or Pip
-              unloads up to {{ miningReadout.collector.unloadBatch }} ore every 2 seconds.</small>
-            <small
-              v-else
-            >Callum or commissioned Pip delivers captured ore. Full buffer or storage stops new
-              pickups.</small>
-            <template
-              v-if="miningReadout.debrisSites.length"
-            >
-              <strong>Outstanding debris sites</strong>
-              <button
-                v-for="site in miningReadout.debrisSites"
-                :key="site.id"
-                type="button"
-                @click="setCourse(site.id)"
-              >
-                Return to {{ site.name }} · {{ site.count }} fragments
-              </button>
-              <small
-                v-if="miningReadout.omittedDebrisSites"
-              >{{ miningReadout.omittedDebrisSites }} more sites</small>
-            </template>
-          </template>
-          <template
-            v-else-if="panel === 'collector'"
-          >
-            <small>Collector level {{ collectorLevel }} / 3</small>
-            <button
-              v-if="!collectorAvailable"
-              type="button"
-              @click="openRoom('collection')"
-            >
-              Restore Collection Room
-            </button>
-            <button
-              v-if="legacyLayout"
-              type="button"
-              :disabled="collectorLevel >= 3 || !collectorAvailable"
-              @click="upgradeCollector"
-            >
-              Upgrade collector
-            </button>
-            <button
-              v-else
-              type="button"
-              @click="select(stationFor('constructionPc'))"
-            >
-              Open Construction PC
-            </button>
-            <small>Prototype upgrade. Physical collector and magnet are planned.</small>
-          </template>
-          <template
-            v-else-if="panel === 'settings'"
-          >
-            <div
-              class="tabs"
-            >
-              <button
-                v-for="tab in settingsTabs"
-                :key="tab.id"
-                type="button"
-                :aria-pressed="settingsTab === tab.id"
-                @click="settingsTab = tab.id"
-              >
-                {{ tab.label }}
-              </button>
-            </div>
-            <div
-              v-if="settingsTab === 'game'"
-              class="choices"
-            >
-              <button
-                type="button"
-                :disabled="saving"
-                @click="storeCheckpoint"
-              >
-                Save
-              </button>
-              <button
-                type="button"
-                :disabled="saving"
-                @click="loadCheckpoint"
-              >
-                Load
-              </button>
-              <button
-                type="button"
-                @click="exportSave"
-              >
-                Save file
-              </button>
-              <button
-                type="button"
-                @click="selectSaveFile"
-              >
-                Load file
-              </button>
-            </div>
-            <div
-              v-else-if="settingsTab === 'display'"
-              class="choices"
-            >
-              <button
-                type="button"
-                @click="toggleSound"
-              >
-                {{ soundEnabled ? 'Sound: On' : 'Sound: Off' }}
-              </button>
-              <button
-                type="button"
-                @click="toggleEffects"
-              >
-                {{ reducedEffects ? 'Light effects: Off' : 'Light effects: On' }}
-              </button>
-              <button
-                type="button"
-                :aria-pressed="routeMode"
-                @click="toggleRoute"
-              >
-                Route
-              </button>
-              <button
-                type="button"
-                :aria-pressed="grid"
-                @click="toggleGrid"
-              >
-                Grid / hitbox
-              </button>
-              <button
-                type="button"
-                @click="show('doors')"
-              >
-                Doors
-              </button>
-              <button
-                type="button"
-                @click="show('lights')"
-              >
-                Lighting
-              </button>
-            </div>
-            <div
-              v-else
-              class="choices"
-            >
-              <button
-                v-for="time in demoTimes"
-                :key="time.minute"
-                type="button"
-                @click="demoClock(time.minute)"
-              >
-                {{ time.label }}
-              </button>
-              <button
-                type="button"
-                @click="beginExpedition"
-              >
-                New expedition (reset)
-              </button>
-            </div>
-          </template>
-          <div
-            v-else-if="panel === 'tasks'"
-            class="choices tasks"
-          >
-            <button
-              v-for="item in actions"
-              :key="item.station.id"
-              type="button"
-              :aria-pressed="item.active"
-              @click="select(item.station)"
-            >
-              {{ item.station.action }}
-            </button>
-          </div>
-          <div
-            v-else-if="panel === 'doors'"
-            class="choices doors"
-          >
-            <button
-              v-for="entry in switches"
-              :key="entry.door.id"
-              type="button"
-              :aria-pressed="entry.open"
-              @click="toggleDoor(entry.door)"
-            >
-              <i />{{ entry.name }}<small>{{ entry.state }}</small>
-            </button>
-          </div>
-          <template
-            v-else-if="panel === 'lights'"
-          >
-            <label>Ambient light
-              <input
-                v-model.number="ambient"
-                type="range"
-                min="14"
-                max="75"
-                aria-label="Ambient light"
-              >
-              <output>{{ ambient }}%</output>
-            </label>
-            <div
-              class="choices lighting"
-            >
-              <button
-                v-for="item in lightControls"
-                :key="item.id"
-                type="button"
-                :aria-pressed="power[item.id]"
-                @click="toggleLight(item.id)"
-              >
-                <i />{{ item.label }}<kbd>{{ item.key }}</kbd>
-              </button>
-            </div>
-          </template>
           </HudPages>
           <span
             v-if="note && !docked"

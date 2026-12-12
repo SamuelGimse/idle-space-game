@@ -323,8 +323,11 @@ test('Callum wakes for a directed smelter visit and reclaims the two remaining s
   assert.equal(session.director.phase, 'sleep');
   assert.equal(session.requestFurnaceInspection(), 'ready');
   assert.equal(hatch.open, true);
-  for (let step = 0; step < 2700 &&
-    (session.travel.state !== 'arrived' || session.travel.active?.id !== station.id); step++)
+  for (
+    let step = 0;
+    step < 2700 && (session.travel.state !== 'arrived' || session.travel.active?.id !== station.id);
+    step++
+  )
     session.tick(1 / 30);
   assert.equal(session.travel.active?.id, station.id);
   assert.equal(session.travel.state, 'arrived');
@@ -357,8 +360,10 @@ test('a damaged starter cannon can be repaired at night with Cargo Hold still lo
   assert.equal(hatch.open, true);
   assert.equal(session.evaReadout?.active, true);
   assert.equal(session.requestEvaCannonRepair('cannon-starboard'), false);
-  for (let step = 0; step < 5400 && session.evaReadout?.active; step++)
-    session.tick(1 / 30);
+  for (let step = 0; step < 5400 && session.evaReadout?.active; step++) session.tick(1 / 30);
   assert.equal(session.evaReadout?.active, false);
-  assert.deepEqual(session.miningReadout?.bowCannons.map((mount) => mount.damaged), [false, true]);
+  assert.deepEqual(
+    session.miningReadout?.bowCannons.map((mount) => mount.damaged),
+    [false, true],
+  );
 });

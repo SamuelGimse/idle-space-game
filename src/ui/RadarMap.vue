@@ -115,7 +115,9 @@ const rows = computed(() =>
         </text>
       </g>
     </svg>
-    <small v-if="!mapOnly">North up · range ring uses world pixels · distant targets stay on the rim. Green line:
+    <small
+      v-if="!mapOnly"
+    >North up · range ring uses world pixels · distant targets stay on the rim. Green line:
       movement, not bow heading.</small>
     <p
       v-if="!mapOnly && rows.length === 0"

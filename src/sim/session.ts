@@ -688,7 +688,8 @@ export class CrewSession {
     if (!this.eva || this.cannonRepairRequirement || !this.mining?.cannonNeedsRepair(id))
       return false;
     const hatch = this.world.doors.find(
-      (door) => !door.open && door.roomIds.includes('airlock') && door.roomIds.includes('main-corridor'),
+      (door) =>
+        !door.open && door.roomIds.includes('airlock') && door.roomIds.includes('main-corridor'),
     );
     if (hatch) this.toggleDoor(hatch);
     return this.eva.requestRepair(() => {
@@ -2224,8 +2225,10 @@ export class CrewSession {
 
   private openFurnaceHatch(): void {
     if (!this.starterDeck || !this.furnaceRestored) return;
-    const hatch = this.world.doors.find((door) =>
-      !door.open && door.roomIds.includes('smelter') && door.roomIds.includes('main-corridor'));
+    const hatch = this.world.doors.find(
+      (door) =>
+        !door.open && door.roomIds.includes('smelter') && door.roomIds.includes('main-corridor'),
+    );
     if (hatch) this.toggleDoor(hatch);
   }
 
@@ -2385,8 +2388,12 @@ export class CrewSession {
             ? `${state} · ${Math.min(99, Math.floor((order.progressSeconds / recipe.durationSeconds) * 100))}%`
             : state,
         canCancel: canCancelProduction(order),
-        progress: order.status === 'smelting' ? order.progressSeconds / recipe.durationSeconds :
-          order.status === 'ready-output' || order.status === 'carrying-bar' ? 1 : null,
+        progress:
+          order.status === 'smelting'
+            ? order.progressSeconds / recipe.durationSeconds
+            : order.status === 'ready-output' || order.status === 'carrying-bar'
+              ? 1
+              : null,
         assignment: this.assignments.get(order.id) ?? 'default',
         priority: priorityOf(order),
         worker: order.paused ? 'None' : worker,
@@ -2412,11 +2419,7 @@ export class CrewSession {
     return true;
   }
 
-  private batchFor(
-    material: MaterialId,
-    kind: 'smelter' | 'workshop',
-    units = 1,
-  ): number {
+  private batchFor(material: MaterialId, kind: 'smelter' | 'workshop', units = 1): number {
     const capacity = equipmentBatch(this.equipmentLevels[kind]);
     const available = this.inventory.view(material).available;
     return Math.max(1, Math.min(capacity, Math.floor(available / units)));

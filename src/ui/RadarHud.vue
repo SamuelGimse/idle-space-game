@@ -44,11 +44,14 @@ const canSetCourse = computed(() => {
 const displayIndex = computed(() =>
   props.targets.length ? `${offset.value + 1}/${props.targets.length}` : '0');
 const telemetryLabel = computed(() => `Radar L${props.level} · ${props.discoveries} known`);
-const rangeLabel = computed(() => props.map.range === null ? '—' : `${props.map.range} px`);
+const rangeLabel = computed(() => (props.map.range === null ? '—' : `${props.map.range} px`));
 
-watch(() => props.targets.length, (count) => {
-  offset.value = Math.max(0, Math.min(offset.value, count - 1));
-});
+watch(
+  () => props.targets.length,
+  (count) => {
+    offset.value = Math.max(0, Math.min(offset.value, count - 1));
+  },
+);
 
 function select(id: SpaceTargetId): void {
   const index = props.targets.findIndex((entry) => entry.id === id);
@@ -66,7 +69,9 @@ function step(direction: number): void {
 </script>
 
 <template>
-  <div class="radar-overlay">
+  <div
+    class="radar-overlay"
+  >
     <section
       class="radar-instrument map-corner"
       aria-label="Radar display"
@@ -100,10 +105,14 @@ function step(direction: number): void {
         :maximum="flight.maxSpeed"
         :description="`${flight.speed.toFixed(1)} px/s`"
       />
-      <div class="heading-readout">
+      <div
+        class="heading-readout"
+      >
         <small>Heading</small><strong>{{ flight.direction }}</strong>
       </div>
-      <div class="target-controls">
+      <div
+        class="target-controls"
+      >
         <button
           type="button"
           :disabled="targets.length < 2"
@@ -112,7 +121,9 @@ function step(direction: number): void {
         >
           ‹
         </button>
-        <strong :title="target?.name">{{ target?.name ?? 'No targets' }}</strong>
+        <strong
+          :title="target?.name"
+        >{{ target?.name ?? 'No targets' }}</strong>
         <button
           type="button"
           :disabled="targets.length < 2"

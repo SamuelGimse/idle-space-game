@@ -113,11 +113,19 @@ function assign(id: string, event: Event): void {
         type="button"
         @click="emit('useScrap')"
       >
-        {{ furnace.condition === 'Unrestored' ? 'Use scrap to restore Smelter' : 'Reclaim scrap at Smelter' }}
+        {{
+          furnace.condition === 'Unrestored'
+            ? 'Use scrap to restore Smelter'
+            : 'Reclaim scrap at Smelter'
+        }}
       </button>
     </template>
-    <template v-else-if="docked && mode === 'production'">
-      <div class="smelter-tools">
+    <template
+      v-else-if="docked && mode === 'production'"
+    >
+      <div
+        class="smelter-tools"
+      >
         <button
           type="button"
           @click="emit('inspect')"
@@ -160,10 +168,17 @@ function assign(id: string, event: Event): void {
         >
           {{ recipe.label }}
         </button>
-        <small v-if="recipe.required > 1 && !recipe.canOrder">Lv {{ recipe.required }}</small>
-        <small v-else>{{ recipe.inputQuantity }} {{ recipe.input }} → {{ recipe.batch }} {{ recipe.output }} · {{ recipe.available }} available</small>
+        <small
+          v-if="recipe.required > 1 && !recipe.canOrder"
+        >Lv {{ recipe.required }}</small>
+        <small
+          v-else
+        >{{ recipe.inputQuantity }} {{ recipe.input }} → {{ recipe.batch }} {{ recipe.output }} ·
+          {{ recipe.available }} available</small>
       </div>
-      <small v-if="furnace.orderRequirement">{{ furnace.orderRequirement }}</small>
+      <small
+        v-if="furnace.orderRequirement"
+      >{{ furnace.orderRequirement }}</small>
       <EquipmentProgress
         v-if="equipment"
         :option="equipment"

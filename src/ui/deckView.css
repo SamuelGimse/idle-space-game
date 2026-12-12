@@ -932,7 +932,10 @@ select {
   flex: 0 0 auto;
   break-inside: avoid;
 }
-.edge-hud :deep(.hud-flow :is(.queue-list, .build-list, .work-queue, .production-panel, .build-queue, .recipe)) {
+.edge-hud
+  :deep(
+    .hud-flow :is(.queue-list, .build-list, .work-queue, .production-panel, .build-queue, .recipe)
+  ) {
   display: block;
   max-height: none;
   overflow: visible;

@@ -294,7 +294,9 @@ export class CrewDirector {
   private directedFurnaceWork(): CrewOrder | undefined {
     if (!this.travel.ship.starterDeck) return undefined;
     const isInspection = (order: CrewOrder) =>
-      order.stationId === 'furnace' && order.priority === 'high' && this.orderStatus(order) === 'Queued';
+      order.stationId === 'furnace' &&
+      order.priority === 'high' &&
+      this.orderStatus(order) === 'Queued';
     const active = this.activeOrder;
     return active && isInspection(active) ? active : this.orders.find(isInspection);
   }

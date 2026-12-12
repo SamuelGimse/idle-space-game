@@ -56,11 +56,13 @@ const rows = computed(() =>
   props.rows.filter((row) => filter.value === 'all' || row.kind === filter.value));
 const maxIndex = computed(() => Math.max(0, rows.value.length - pageSize.value));
 const visibleRows = computed(() => rows.value.slice(index.value, index.value + pageSize.value));
-const selected = computed(() => visibleRows.value.find((row) => row.capabilities.key === selectedKey.value));
+const selected = computed(() =>
+  visibleRows.value.find((row) => row.capabilities.key === selectedKey.value));
 const total = computed(() => rows.value.length);
-const visibleCount = computed(() => total.value
-  ? `${index.value + 1}–${Math.min(index.value + pageSize.value, total.value)}/${total.value}`
-  : '0');
+const visibleCount = computed(() =>
+  total.value
+    ? `${index.value + 1}–${Math.min(index.value + pageSize.value, total.value)}/${total.value}`
+    : '0');
 const actions = computed(() => {
   const row = selected.value;
   if (!row) return [];
@@ -119,7 +121,9 @@ onUnmounted(() => resize?.disconnect());
   >
     <header>
       <strong>Work PC</strong>
-      <small v-if="available">{{ capacity }} slots</small>
+      <small
+        v-if="available"
+      >{{ capacity }} slots</small>
       <button
         type="button"
         class="close"
@@ -129,7 +133,9 @@ onUnmounted(() => resize?.disconnect());
         ×
       </button>
     </header>
-    <template v-if="available">
+    <template
+      v-if="available"
+    >
       <div
         class="belt-tools"
         role="group"
@@ -154,7 +160,9 @@ onUnmounted(() => resize?.disconnect());
           PC ↗
         </button>
       </div>
-      <div class="belt-frame">
+      <div
+        class="belt-frame"
+      >
         <button
           v-if="total > visibleRows.length"
           type="button"
@@ -189,7 +197,10 @@ onUnmounted(() => resize?.disconnect());
               aria-label="Job progress"
             />
           </button>
-          <small v-if="!total" class="empty">No jobs in this queue</small>
+          <small
+            v-if="!total"
+            class="empty"
+          >No jobs in this queue</small>
         </div>
         <button
           v-if="total > visibleRows.length"
@@ -201,18 +212,32 @@ onUnmounted(() => resize?.disconnect());
           ›
         </button>
       </div>
-      <div class="belt-detail">
-        <small aria-live="polite">{{ visibleCount }}</small>
-        <template v-if="selected">
-          <strong :title="selected.label">{{ selected.label }}</strong>
+      <div
+        class="belt-detail"
+      >
+        <small
+          aria-live="polite"
+        >{{ visibleCount }}</small>
+        <template
+          v-if="selected"
+        >
+          <strong
+            :title="selected.label"
+          >{{ selected.label }}</strong>
           <button
             v-for="action in actions"
             :key="action"
             type="button"
-            :aria-label="action === 'moveUp' ? 'Move earlier' : action === 'moveDown' ? 'Move later' : beltAction(action)"
+            :aria-label="
+              action === 'moveUp'
+                ? 'Move earlier'
+                : action === 'moveDown'
+                  ? 'Move later'
+                  : beltAction(action)
+            "
             @click="emit('action', selected, action)"
           >
-            {{ action === 'priority' ? selected.priority ?? 'Priority' : beltAction(action) }}
+            {{ action === 'priority' ? (selected.priority ?? 'Priority') : beltAction(action) }}
           </button>
           <select
             v-if="assignments.length"
@@ -264,7 +289,9 @@ onUnmounted(() => resize?.disconnect());
   background: #111119f7;
   border: 1px solid #79614c;
   border-top-color: #b09166;
-  box-shadow: 0 4px #09080e, 0 5px 18px #0009;
+  box-shadow:
+    0 4px #09080e,
+    0 5px 18px #0009;
   color: #f0d7b2;
   font-size: 12px;
 }

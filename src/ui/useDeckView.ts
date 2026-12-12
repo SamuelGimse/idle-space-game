@@ -93,7 +93,6 @@ import type {
 import type {
   SpaceKind,
 } from '../sim/universe.ts';
-
 import type {
   WorkAction,
 } from '../sim/workCapabilities.ts';
@@ -901,7 +900,8 @@ export function useDeckView(sprites: SpriteSet) {
   }
   function requestEvaCannonRepair(id: BowCannonId): void {
     if (session.requestEvaCannonRepair(id)) inform('Callum is heading to the Airlock for repairs.');
-    else inform(session.cannonRepairRequirement ?? 'No clear EVA route. Check access to the Airlock.');
+    else
+      inform(session.cannonRepairRequirement ?? 'No clear EVA route. Check access to the Airlock.');
     update();
   }
   function testEvaSolarFault(): void {
@@ -1056,15 +1056,19 @@ export function useDeckView(sprites: SpriteSet) {
     const active = director.activeOrder;
     const activeCapability = activeWorkCapability.value;
     return [
-      ...(active && activeCapability ? [{
-        kind: 'manual' as const,
-        id: active.id,
-        label: stationFor(active.stationId)?.action ?? active.stationId,
-        text: status.value,
-        progress: activeProgress.value,
-        priority: active.priority,
-        capabilities: activeCapability,
-      }] : []),
+      ...(active && activeCapability
+        ? [
+          {
+            kind: 'manual' as const,
+            id: active.id,
+            label: stationFor(active.stationId)?.action ?? active.stationId,
+            text: status.value,
+            progress: activeProgress.value,
+            priority: active.priority,
+            capabilities: activeCapability,
+          },
+        ]
+        : []),
       ...taskQueue.value.map((row) => ({
         kind: 'manual' as const,
         id: row.id,
@@ -1129,7 +1133,10 @@ export function useDeckView(sprites: SpriteSet) {
       case 'construction':
         if (action === 'cancel') cancelBuild(row.id);
         else if (displacement)
-          moveBuild(row.id, buildRows.value.findIndex((entry) => entry.id === row.id) + displacement);
+          moveBuild(
+            row.id,
+            buildRows.value.findIndex((entry) => entry.id === row.id) + displacement,
+          );
         else pauseBuild(row.id, paused);
         break;
     }

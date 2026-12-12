@@ -46,10 +46,13 @@ function turn(direction: number): void {
   sync();
 }
 
-watch(() => props.layoutKey, () => {
-  page.value = 0;
-  void nextTick(measure);
-});
+watch(
+  () => props.layoutKey,
+  () => {
+    page.value = 0;
+    void nextTick(measure);
+  },
+);
 
 onMounted(() => {
   const clip = viewport.value;
@@ -97,7 +100,9 @@ onUnmounted(() => {
       >
         ‹
       </button>
-      <small aria-live="polite">{{ page + 1 }}/{{ pageCount }}</small>
+      <small
+        aria-live="polite"
+      >{{ page + 1 }}/{{ pageCount }}</small>
       <button
         type="button"
         aria-label="Next controls page"
@@ -108,7 +113,9 @@ onUnmounted(() => {
       </button>
     </div>
   </div>
-  <slot v-else />
+  <slot
+    v-else
+  />
 </template>
 
 <style scoped>
