@@ -71,7 +71,8 @@ function obstacles(space: EvaSpace, clearance: number): Obstacles | null {
         target.radius <= 0 ||
         target.radius > coordinateLimit,
     )
-  ) return null;
+  )
+    return null;
   return {
     hull: collisionParts(space.ship).map((part) => ({
       x: part.x + space.shipPosition.x - clearance,
@@ -113,10 +114,10 @@ function hitsCircle(start: FloorTile, end: FloorTile, circle: Circle): boolean {
   const dx = end.x - start.x;
   const dy = end.y - start.y;
   const lengthSquared = dx * dx + dy * dy;
-  const projection = lengthSquared === 0
-    ? 0
-    : ((circle.position.x - start.x) * dx + (circle.position.y - start.y) * dy) /
-      lengthSquared;
+  const projection =
+    lengthSquared === 0
+      ? 0
+      : ((circle.position.x - start.x) * dx + (circle.position.y - start.y) * dy) / lengthSquared;
   const point = interpolate(start, end, Math.max(0, Math.min(1, projection)));
   return evaDistance(point, circle.position) <= circle.radius;
 }
@@ -176,7 +177,8 @@ function shortestClearRoute(
 ): EvaRoute | null {
   if (!validEvaPoint(start) || !clear(start, start, blocked)) return null;
   const candidates = goals.filter(
-    (goal) => validEvaPoint(goal) && clear(goal, goal, blocked) && evaDistance(start, goal) > tolerance,
+    (goal) =>
+      validEvaPoint(goal) && clear(goal, goal, blocked) && evaDistance(start, goal) > tolerance,
   );
   if (!candidates.length) return null;
   const nodes = [
@@ -198,7 +200,8 @@ function shortestClearRoute(
         !visited.has(index) &&
         Number.isFinite(distance) &&
         (current === -1 || distance < (distances[current] ?? Infinity))
-      ) current = index;
+      )
+        current = index;
     }
     const point = nodes[current];
     if (!point) return null;

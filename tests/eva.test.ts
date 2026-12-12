@@ -114,7 +114,9 @@ describe('detached EVA core', () => {
     expect(hatch.outerWall).toEqual({ x: 28, y: 22 });
     expect(hatch.locker).toEqual({ x: 27, y: 18 });
     expect(environment.ship.walls).toContainEqual(hatch.outerWall);
-    expect(evaAirlockCandidate({ ...environment, ship: createModularHome() }, clearance)).toBeNull();
+    expect(
+      evaAirlockCandidate({ ...environment, ship: createModularHome() }, clearance),
+    ).toBeNull();
     expect(evaAirlockCandidate({ ...environment, ship: createHome() }, clearance)).toBeNull();
   });
 
@@ -160,7 +162,11 @@ describe('detached EVA core', () => {
   });
 
   test('pays out and rewinds the cable along real corners', () => {
-    const route = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }];
+    const route = [
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+      { x: 10, y: 10 },
+    ];
     expect(evaRouteLength(route)).toBe(20);
     expect(evaPosition(route, 15)).toEqual({ x: 10, y: 5 });
     expect(evaTether(route, 15)).toEqual([
@@ -168,23 +174,31 @@ describe('detached EVA core', () => {
       { x: 10, y: 0 },
       { x: 10, y: 5 },
     ]);
-    expect(evaTether(route, 5)).toEqual([{ x: 0, y: 0 }, { x: 5, y: 0 }]);
+    expect(evaTether(route, 5)).toEqual([
+      { x: 0, y: 0 },
+      { x: 5, y: 0 },
+    ]);
     expect(evaTether(route, 0)).toEqual([{ x: 0, y: 0 }]);
   });
 
   test('requires physical arrival, stopped and locked drive, and exclusive work availability', () => {
     const { environment, hatch, plan } = fixture();
-    expect(startEvaExcursion(plan, environment, { x: hatch.guide.x + 1, y: hatch.guide.y })).toBeNull();
+    expect(
+      startEvaExcursion(plan, environment, { x: hatch.guide.x + 1, y: hatch.guide.y }),
+    ).toBeNull();
     expect(startEvaExcursion(plan, { ...environment, driveLocked: false }, hatch.guide)).toBeNull();
-    expect(startEvaExcursion(plan, { ...environment, workAvailable: false }, hatch.guide)).toBeNull();
+    expect(
+      startEvaExcursion(plan, { ...environment, workAvailable: false }, hatch.guide),
+    ).toBeNull();
   });
 
   test('walks continuously, holds work without power, and returns holding one pending receipt', () => {
     const { environment, plan, state } = fixture();
     const first = tickEvaExcursion(state, 1 / 30, environment);
     expect(first.distance).toBeCloseTo(plan.speed / 30);
-    expect(evaDistance(evaExcursionReadout(first).position, evaExcursionReadout(state).position))
-      .toBeLessThanOrEqual(plan.speed / 30 + 1e-8);
+    expect(
+      evaDistance(evaExcursionReadout(first).position, evaExcursionReadout(state).position),
+    ).toBeLessThanOrEqual(plan.speed / 30 + 1e-8);
     expect(evaPendingReceipt(first)).toBeNull();
     const work = advanceTo(first, 'work', environment);
     expect(work.progress).toBe(0);
@@ -233,8 +247,9 @@ describe('detached EVA core', () => {
       stock: 1,
       deepStock: 0,
     };
-    expect(tickEvaExcursion(cargo, 1, { ...environment, targets: [...environment.targets, blocker] }))
-      .toEqual(cargo);
+    expect(
+      tickEvaExcursion(cargo, 1, { ...environment, targets: [...environment.targets, blocker] }),
+    ).toEqual(cargo);
     expect(tickEvaExcursion(cargo, 1, environment).distance).toBeLessThan(cargo.distance);
   });
 
@@ -246,8 +261,7 @@ describe('detached EVA core', () => {
       targets: environment.targets.map((target) =>
         target.id === 'wreck'
           ? { ...target, position: { x: target.position.x + 100, y: target.position.y } }
-          : target,
-      ),
+          : target),
     };
     const recalled = tickEvaExcursion(work, 1 / 30, moved);
     expect(recalled.recalled).toBe(true);
@@ -266,8 +280,9 @@ describe('detached EVA core', () => {
       expect(restored).toEqual(saved);
       expect(restored).not.toBe(saved);
       if (!restored) throw new Error('Valid save rejected');
-      expect(tickEvaExcursion(restored, 1 / 30, environment))
-        .toEqual(tickEvaExcursion(saved, 1 / 30, environment));
+      expect(tickEvaExcursion(restored, 1 / 30, environment)).toEqual(
+        tickEvaExcursion(saved, 1 / 30, environment),
+      );
     }
     expect(restoreEvaExcursion({ ...state, distance: Infinity })).toBeNull();
     expect(restoreEvaExcursion({ ...state, phase: 'returned' })).toBeNull();
@@ -325,13 +340,28 @@ describe('detached pressure interlocks', () => {
     const returnSealed = recallEvaAirlock(chamber, true);
     const normal = tickEvaAirlock(returnSealed, 2, 2, false, true, true);
     expect(evaAirlockReadout(normal)).toMatchObject({
-      innerOpen: true, outerOpen: false, pressure: 1, driveLocked: true,
+      innerOpen: true,
+      outerOpen: false,
+      pressure: 1,
+      driveLocked: true,
     });
     const done = crossEvaAirlock(normal, 'leave', true, true, true, true);
     expect(evaAirlockReadout(done)).toMatchObject({
-      actorLocation: 'interior', driveLocked: false, tetherAttached: false,
+      actorLocation: 'interior',
+      driveLocked: false,
+      tetherAttached: false,
     });
-    for (const state of [sealed, partial, blocked, open, outside, chamber, returnSealed, normal, done]) {
+    for (const state of [
+      sealed,
+      partial,
+      blocked,
+      open,
+      outside,
+      chamber,
+      returnSealed,
+      normal,
+      done,
+    ]) {
       expect(validEvaAirlock(JSON.parse(JSON.stringify(state)))).toBe(true);
       const { innerOpen, outerOpen } = evaAirlockReadout(state);
       expect(innerOpen && outerOpen).toBe(false);
@@ -339,7 +369,14 @@ describe('detached pressure interlocks', () => {
   });
 
   test('recall before exit reverses pressure without putting the actor outside', () => {
-    const partial = tickEvaAirlock(enterEvaAirlock(emptyEvaAirlock(), entry), 1, 2, true, false, true);
+    const partial = tickEvaAirlock(
+      enterEvaAirlock(emptyEvaAirlock(), entry),
+      1,
+      2,
+      true,
+      false,
+      true,
+    );
     const recalled = recallEvaAirlock(partial, true);
     expect(recalled.pressure).toBe(0.5);
     expect(recalled.phase).toBe('repressurizing');

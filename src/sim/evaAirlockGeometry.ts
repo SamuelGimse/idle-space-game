@@ -42,14 +42,13 @@ export function evaAirlockCandidate(
     !Number.isFinite(clearance) ||
     clearance <= 0 ||
     clearance >= sourceTileSize / 2
-  ) return null;
+  )
+    return null;
   const room = ship.rooms.find((entry) => entry.id === 'airlock');
   const locker = stationFor('evaLocker', ship)?.tiles[0];
   const innerDoor = ship.doors.find(
     (door) =>
-      !door.passage &&
-      door.roomIds.includes('airlock') &&
-      door.roomIds.includes('main-corridor'),
+      !door.passage && door.roomIds.includes('airlock') && door.roomIds.includes('main-corridor'),
   );
   if (!room || !locker || !innerDoor) return null;
   const chamber = {
@@ -61,7 +60,8 @@ export function evaAirlockCandidate(
     !isWalkable(ship, chamber) ||
     !ship.walls.some((wall) => tileKey(wall) === tileKey(outerWall)) ||
     ship.doors.some((door) => door.tiles.some((tile) => tileKey(tile) === tileKey(outerWall)))
-  ) return null;
+  )
+    return null;
   const interiorRoute = shortestRoute(ship, locker, new Set([tileKey(chamber)]));
   if (!interiorRoute) return null;
   const anchor = shipAnchorFor(ship);

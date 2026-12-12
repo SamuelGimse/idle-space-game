@@ -55,7 +55,8 @@ export function validEvaAirlock(state: EvaAirlockState): boolean {
     !Number.isFinite(state.pressure) ||
     state.pressure < 0 ||
     state.pressure > 1
-  ) return false;
+  )
+    return false;
   const { innerOpen, outerOpen } = evaAirlockReadout(state);
   return (!innerOpen || state.pressure === 1) && (!outerOpen || state.pressure === 0);
 }
@@ -72,7 +73,8 @@ export function enterEvaAirlock(state: EvaAirlockState, facts: EvaEntryFacts): E
     !facts.enteredChamber ||
     !facts.innerDoorClear ||
     !facts.outerDoorClear
-  ) return state;
+  )
+    return state;
   return { ...state, phase: 'depressurizing' };
 }
 
@@ -90,11 +92,16 @@ export function tickEvaAirlock(
     seconds <= 0 ||
     !Number.isFinite(cycleSeconds) ||
     cycleSeconds <= 0
-  ) return state;
+  )
+    return state;
   const change = seconds / cycleSeconds;
   if (state.phase === 'depressurizing' && powered) {
     const pressure = Math.max(0, state.pressure - change);
-    return { ...state, pressure, phase: pressure === 0 && outerDoorClear ? 'exit-open' : state.phase };
+    return {
+      ...state,
+      pressure,
+      phase: pressure === 0 && outerDoorClear ? 'exit-open' : state.phase,
+    };
   }
   if (state.phase === 'repressurizing' && (powered || manualReturn)) {
     const pressure = Math.min(1, state.pressure + change);
@@ -109,7 +116,8 @@ export function recallEvaAirlock(state: EvaAirlockState, outerDoorClear: boolean
   if (
     state.phase === 'depressurizing' ||
     ((state.phase === 'exit-open' || state.phase === 'return-open') && outerDoorClear)
-  ) return { ...state, phase: 'repressurizing' };
+  )
+    return { ...state, phase: 'repressurizing' };
   return state;
 }
 
@@ -124,8 +132,7 @@ export function crossEvaAirlock(
   if (!validEvaAirlock(state) || !crossed || !driveStopped || !suitedAndTethered || !doorwayClear)
     return state;
   if (crossing === 'exit' && state.phase === 'exit-open') return { ...state, phase: 'outside' };
-  if (crossing === 'return' && state.phase === 'outside')
-    return { ...state, phase: 'return-open' };
+  if (crossing === 'return' && state.phase === 'outside') return { ...state, phase: 'return-open' };
   if (crossing === 'leave' && state.phase === 'inner-open') return { ...state, phase: 'complete' };
   return state;
 }

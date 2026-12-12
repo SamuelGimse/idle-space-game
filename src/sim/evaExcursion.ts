@@ -56,7 +56,9 @@ function validWork(work: EvaWork): boolean {
     typeof work?.targetId === 'string' &&
     !!work.targetId &&
     ((work.kind === 'salvage' && typeof work.unitId === 'string' && !!work.unitId) ||
-      (work.kind === 'repair' && Number.isSafeInteger(work.damageVersion) && work.damageVersion >= 0))
+      (work.kind === 'repair' &&
+        Number.isSafeInteger(work.damageVersion) &&
+        work.damageVersion >= 0))
   );
 }
 
@@ -85,10 +87,13 @@ export function validEvaExcursion(state: EvaExcursion): boolean {
     state.distance > evaRouteLength(state.plan.route) ||
     state.progress < 0 ||
     state.progress > state.plan.workSeconds
-  ) return false;
+  )
+    return false;
   const complete = state.progress === state.plan.workSeconds;
   if (state.phase === 'outbound')
-    return state.progress === 0 && !state.recalled && state.distance < evaRouteLength(state.plan.route);
+    return (
+      state.progress === 0 && !state.recalled && state.distance < evaRouteLength(state.plan.route)
+    );
   if (state.phase === 'work')
     return !complete && !state.recalled && state.distance === evaRouteLength(state.plan.route);
   if (!complete && !state.recalled) return false;
@@ -134,7 +139,8 @@ export function startEvaExcursion(
     !shipSafe(plan, environment) ||
     !workReady(plan, environment) ||
     !evaTravelClear(environment, plan.route, 0, evaRouteLength(plan.route), plan.clearance)
-  ) return null;
+  )
+    return null;
   return {
     version: 1,
     plan: structuredClone(plan),
@@ -162,18 +168,19 @@ export function tickEvaExcursion(
     !positive(seconds) ||
     state.phase === 'returned' ||
     !shipSafe(state.plan, environment)
-  ) return state;
+  )
+    return state;
   const { plan } = state;
   const length = evaRouteLength(plan.route);
-  const current = state.phase !== 'inbound' && !workReady(plan, environment)
-    ? recallEvaExcursion(state)
-    : state;
+  const current =
+    state.phase !== 'inbound' && !workReady(plan, environment) ? recallEvaExcursion(state) : state;
   if (current.phase === 'returned') return current;
   if (current.phase === 'work') {
     if (
       !environment.workPowered ||
       !evaTravelClear(environment, plan.route, 0, length, plan.clearance)
-    ) return current;
+    )
+      return current;
     const progress = Math.min(plan.workSeconds, current.progress + seconds);
     return { ...current, progress, phase: progress === plan.workSeconds ? 'inbound' : 'work' };
   }
@@ -187,8 +194,12 @@ export function tickEvaExcursion(
   )
     return outbound ? recallEvaExcursion(current) : current;
   const phase = outbound
-    ? (distance === length ? 'work' : 'outbound')
-    : (distance === 0 ? 'returned' : 'inbound');
+    ? distance === length
+      ? 'work'
+      : 'outbound'
+    : distance === 0
+      ? 'returned'
+      : 'inbound';
   return { ...current, distance, phase };
 }
 
@@ -213,7 +224,8 @@ export function evaPendingReceipt(state: EvaExcursion) {
     !validEvaExcursion(state) ||
     state.phase !== 'returned' ||
     state.progress !== state.plan.workSeconds
-  ) return null;
+  )
+    return null;
   return { orderId: state.plan.orderId, work: structuredClone(state.plan.work) };
 }
 
