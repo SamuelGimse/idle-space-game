@@ -82,8 +82,7 @@ function paintBatteryMeter(
   color: string,
 ): void {
   label.forEach((letter, index) =>
-    paintGlyph(c, 4 + index * 4, y, batteryGlyphs[letter], '#d8e8da'),
-  );
+    paintGlyph(c, 4 + index * 4, y, batteryGlyphs[letter], '#d8e8da'));
   block(c, 17, y, 11, 5, '#526c70');
   block(c, 18, y + 1, 9, 3, '#18252d');
   const fill = Math.ceil(Math.max(0, Math.min(1, value)) * 9);

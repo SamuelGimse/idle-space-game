@@ -888,7 +888,9 @@ export function startScene(
   let areas = interactiveAreas(world, parts);
   let progress = world.doors.map((door) => Number(!door.open));
   const engine = world.rooms.find((room) => room.id === 'engine');
-  const coffin = world.starterDeck ? world.fixtures.find((item) => item.id === 'coffin') : undefined;
+  const coffin = world.starterDeck
+    ? world.fixtures.find((item) => item.id === 'coffin')
+    : undefined;
   let greenhouse = prepareGreenhouse(world);
   paintDeck(base, world, art, evaMode, greenhouse);
   let geometry = world.rooms;
