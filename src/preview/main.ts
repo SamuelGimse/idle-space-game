@@ -1241,8 +1241,14 @@ async function start(): Promise<void> {
       if (food.meal && (station.id === 'foodFridge' || station.id === 'foodCultivator')) {
         content.append(
           block('small', food.meal.state),
-          block('small', `Reserved: ${food.meal.heldTomatoes} tomatoes · ${food.meal.heldCultured} cultured`),
-          block('small', `Meals: Ellie ${food.meal.consumed.ellie} · Callum ${food.meal.consumed.callum}`),
+          block(
+            'small',
+            `Reserved: ${food.meal.heldTomatoes} tomatoes · ${food.meal.heldCultured} cultured`,
+          ),
+          block(
+            'small',
+            `Meals: Ellie ${food.meal.consumed.ellie} · Callum ${food.meal.consumed.callum}`,
+          ),
         );
       }
       if (food.active && station.id === 'foodFridge') {

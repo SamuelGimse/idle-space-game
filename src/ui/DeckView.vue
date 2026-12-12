@@ -389,7 +389,8 @@ function changeTransportPolicy(event: Event): void {
             >
               <small>{{ food.meal.state }}</small>
               <small>Reserved tomatoes: {{ food.meal.heldTomatoes }}</small>
-              <small>Meals: Ellie {{ food.meal.consumed.ellie }} · Callum {{ food.meal.consumed.callum }}</small>
+              <small>Meals: Ellie {{ food.meal.consumed.ellie }} · Callum
+                {{ food.meal.consumed.callum }}</small>
             </template>
           </template>
           <template

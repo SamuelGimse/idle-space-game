@@ -17,13 +17,7 @@ import type {
 } from './world.ts';
 
 export type ChildActivity =
-  | 'bunk'
-  | 'childStool'
-  | 'desk'
-  | 'ellie'
-  | 'garden'
-  | 'wash'
-  | 'television';
+  'bunk' | 'childStool' | 'desk' | 'ellie' | 'garden' | 'wash' | 'television';
 
 const goals: Record<ChildActivity, Destination> = {
   bunk: { id: 'bunk', tiles: [{ x: 14, y: 4 }], facing: 'west' },

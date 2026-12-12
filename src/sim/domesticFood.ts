@@ -112,7 +112,10 @@ export class DomesticFood {
       return;
     }
     this.progress += dt;
-    while (this.progress >= cultureSeconds - 1e-8 && this.cultured + this.held('cultured') < cultureCapacity) {
+    while (
+      this.progress >= cultureSeconds - 1e-8 &&
+      this.cultured + this.held('cultured') < cultureCapacity
+    ) {
       this.progress = Math.max(0, this.progress - cultureSeconds);
       this.cultured++;
     }

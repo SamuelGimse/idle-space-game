@@ -132,7 +132,9 @@ export class DomesticMeals {
     if (mask === undefined || mask === 3) return null;
     const available = sources.reduce((total, source) => total + this.food.available(source), 0);
     if (!available) return null;
-    const diners = recipients.filter((recipient) => !(mask & bitFor(recipient))).slice(0, available);
+    const diners = recipients
+      .filter((recipient) => !(mask & bitFor(recipient)))
+      .slice(0, available);
     const chair = this.destination('diningChair', travel);
     const source = this.nextSource(travel);
     if (
@@ -187,12 +189,7 @@ export class DomesticMeals {
     this.state.retryAt = elapsed + 1;
   }
 
-  private collect(
-    source: MealSource,
-    travel: Journey,
-    child: EllieRoutine,
-    elapsed: number,
-  ): void {
+  private collect(source: MealSource, travel: Journey, child: EllieRoutine, elapsed: number): void {
     const order = this.state.order;
     if (!order) return;
     const remaining = order.diners.slice(order.plates.length);
@@ -217,17 +214,13 @@ export class DomesticMeals {
     if (!order || !Number.isFinite(delta) || delta <= 0) return;
     if (!arrived(travel, this.destination(order.target, travel))) return;
     if (order.target !== 'diningChair') {
-      this.collect(
-        order.target === 'foodFridge' ? 'tomato' : 'cultured',
-        travel,
-        child,
-        elapsed,
-      );
+      this.collect(order.target === 'foodFridge' ? 'tomato' : 'cultured', travel, child, elapsed);
       return;
     }
     if (
       order.diners.includes('ellie') &&
-      (child.goal !== 'childStool' || !arrived(child.travel, stationFor('childStool', child.travel.ship)))
+      (child.goal !== 'childStool' ||
+        !arrived(child.travel, stationFor('childStool', child.travel.ship)))
     )
       return;
     order.progress = Math.min(eatingSeconds, order.progress + delta);
@@ -291,7 +284,9 @@ export class DomesticMeals {
         diners.length === 0 ||
         diners.length > recipients.length ||
         new Set(diners).size !== diners.length ||
-        !diners.every((recipient) => recipients.includes(recipient) && !(mask & bitFor(recipient))) ||
+        !diners.every(
+          (recipient) => recipients.includes(recipient) && !(mask & bitFor(recipient)),
+        ) ||
         (diners.length === 2 && diners[0] !== 'ellie') ||
         !Array.isArray(plates) ||
         plates.length > diners.length ||

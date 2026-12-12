@@ -233,7 +233,9 @@ export class SessionPersistence {
     if (!this.writable)
       throw new Error('Local save is locked or unavailable in this tab. Use Save file.');
     const { record, journal } = this.capture();
-    const commit = this.pending.catch(() => {}).then(() => writeDatabase(record, this.slot, this.database));
+    const commit = this.pending
+      .catch(() => {})
+      .then(() => writeDatabase(record, this.slot, this.database));
     this.pending = commit;
     try {
       await commit;

@@ -744,7 +744,8 @@ export class CrewDirector {
       const activities: readonly ChildActivity[] = ['garden', 'ellie', 'television', 'garden'];
       const next = activities[this.childChoice % activities.length] ?? 'garden';
       this.childChoice++;
-      this.nextChildChoice = this.elapsed + 18 * (this.meals?.multiplier('ellie', this.elapsed) ?? 1);
+      this.nextChildChoice =
+        this.elapsed + 18 * (this.meals?.multiplier('ellie', this.elapsed) ?? 1);
       this.child.setActivity(next);
     }
   }
