@@ -172,6 +172,7 @@ import {
 } from './route.ts';
 import {
   paintSelection,
+  paintSelectionCorners,
 } from './selection.ts';
 import {
   drawStarfield,
@@ -1189,29 +1190,14 @@ export function startScene(
         );
       }
       if (mining && state.miningRange === 'cannon') {
-        if (mining.bow.length) {
-          const selected = mining.bow.filter(
-            (mount) => !state.selectedBow || mount.id === state.selectedBow,
-          );
-          for (const mount of selected)
-            paintRange(
-              screen,
-              relativePoint(mount.muzzle),
-              mining.cannonRange * camera.zoom,
-              -Math.PI / 2,
-              '#f0c991c0',
-              '#d79b6728',
-            );
-        } else {
-          paintRange(
-            screen,
-            relativePoint(mining.cannon),
-            mining.cannonRange * camera.zoom,
-            0,
-            '#f0c991c0',
-            '#d79b6728',
-          );
-        }
+        paintRange(
+          screen,
+          relativePoint(mining.cannon),
+          mining.cannonRange * camera.zoom,
+          0,
+          '#f0c991c0',
+          '#d79b6728',
+        );
       }
     });
     {
@@ -1431,10 +1417,11 @@ export function startScene(
             : undefined,
         );
         for (const mount of mining.bow) {
+          const point = relativePoint(mount.muzzle);
           paintBowMiningCannon(
             screen,
             art.equipment,
-            relativePoint(mount.muzzle),
+            point,
             zoom,
             state.mining?.aimVector(mount.muzzle, flight, mount.id),
             {
@@ -1446,6 +1433,15 @@ export function startScene(
             mount.id === 'cannon-port',
             mount.scale,
           );
+          if (state.selectedBow === mount.id) {
+            const bounds = miningExteriorBounds(mount.muzzle, 'cannon', true, mount.scale);
+            const corner = relativePoint(bounds);
+            paintSelectionCorners(
+              screen,
+              { ...corner, width: bounds.width * zoom, height: bounds.height * zoom },
+              true,
+            );
+          }
         }
       });
     }

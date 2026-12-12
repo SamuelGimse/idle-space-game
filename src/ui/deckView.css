@@ -1008,24 +1008,11 @@ select {
   border-color: #588b8c;
   background: #111e25f5;
 }
-.mode-guns .edge-panel {
-  border-color: #a07553;
-}
 .mode-flight .edge-panel {
   border-color: #6d8f87;
 }
 .edge-hud.radar-open:has(.edge-panel) {
   --flight-controls-height: calc(var(--toolbar-overlay-height) + var(--hud-page) + 36px);
-}
-.gun-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 7px;
-  padding-block-end: 4px;
-}
-.gun-actions small {
-  color: #c4ad96;
 }
 .flight-details {
   color: #d1bda0;
