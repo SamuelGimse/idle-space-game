@@ -1,0 +1,52 @@
+name: Verify integrated radar and HUD
+on:
+  push:
+    branches: [qa/55-62-live-verify]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 0200bd77cff7b9a40e0fb9aabd27d13b6b544757
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - name: Apply exact project formatter only to integration files
+        run: |
+          npm run format
+          git add -- src/ui/useDeckView.ts src/ui/DeckView.vue src/ui/RadarMap.vue src/preview/main.ts src/preview/index.html src/preview/radarPlot.ts
+          git diff --exit-code
+          git diff --cached --check
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m "Apply exact project formatter to radar integration"
+            git push origin HEAD:refs/heads/task/55-62-live-integration
+          fi
+          git rev-parse HEAD
+      - run: npm run verify
+      - run: npm run build:offline
+      - run: python -m pip install playwright==1.55.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python qa/phase4/browser-radar-live.py --vue
+      - run: python qa/phase4/browser-radar-live.py --offline
+      - run: python qa/phase4/browser-radar-map.py
+      - run: python qa/phase4/browser-mobile-hud.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-ui-evidence
+          path: qa-output/
+          if-no-files-found: ignore
+          retention-days: 7
