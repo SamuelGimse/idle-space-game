@@ -88,7 +88,13 @@ export class ActorGroup {
       const stillNeeded =
         higher.reservedTiles.some((tile) => tileKey(tile) === record.conflict) ||
         (higher.route?.some((tile) => tileKey(tile) === record.conflict) ?? false);
-      if (!stillNeeded || actor.route === null) this.release(actor);
+      if (!stillNeeded || actor.route === null || higher.state === 'arrived') {
+        this.release(actor);
+        // A route can end on the shared tile. Once that actor has settled, route around it.
+        if (stillNeeded && higher.state === 'arrived') {
+          actor.rerouteAround(this.occupiedByOthers(actor));
+        }
+      }
     }
   }
 

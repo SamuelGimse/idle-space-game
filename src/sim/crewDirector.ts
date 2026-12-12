@@ -9,7 +9,9 @@ import type {
   DomesticMeals,
 } from './domesticMeals.ts';
 import type {
-  ChildActivity,
+  EllieGame,
+} from './elliePlay.ts';
+import type {
   EllieRoutine,
 } from './ellieRoutine.ts';
 import {
@@ -53,6 +55,21 @@ const autonomousStationIds = ['reactor', 'garden', 'furnace', 'tools', 'desk'] a
 const maintenanceCooldownMinutes = 90;
 const leisureStations = ['coffee', 'television', 'armchair', 'bookshelf', 'diningChair'] as const;
 const priorities: Record<OrderPriority, number> = { high: 0, normal: 1, low: 2 };
+const freeTime: readonly (EllieGame | 'garden' | 'television')[] = [
+  'garden',
+  'football',
+  'draw',
+  'sing',
+  'dance',
+  'television',
+  'run-circle',
+  'paper-plane',
+  'jump-bunk',
+  'fly',
+  'bubbles',
+  'teddy-tea',
+  'hopscotch',
+];
 
 function normalizeMinute(minute: number): number {
   return ((minute % dayMinutes) + dayMinutes) % dayMinutes;
@@ -872,7 +889,11 @@ export class CrewDirector {
   }
 
   private updateChild(): void {
-    if (!this.child || this.meals?.active) return;
+    if (!this.child) return;
+    if (this.meals?.active) {
+      this.child.stopPlay();
+      return;
+    }
     if (this.family.active) return;
     if (this.childPhase === 'sleep') {
       this.child.setActivity('bunk');
@@ -886,18 +907,29 @@ export class CrewDirector {
       this.child.setActivity('desk');
       return;
     }
+    const next = freeTime[this.childChoice % freeTime.length] ?? 'garden';
+    if (this.child.isPlaying) {
+      this.nextChildChoice = Math.max(this.nextChildChoice, this.elapsed + 8);
+      // A meal or a family visit can interrupt the walk to a game. Offer it again.
+      if (this.child.play?.id === next) this.childChoice++;
+      return;
+    }
     if (
       this.child.goal === 'bunk' ||
       this.child.goal === 'desk' ||
       this.child.goal === 'wash' ||
-      (this.child.arrived && this.elapsed >= this.nextChildChoice)
+      ((this.child.arrived || this.child.travel.state === 'blocked') &&
+        this.elapsed >= this.nextChildChoice)
     ) {
-      const activities: readonly ChildActivity[] = ['garden', 'ellie', 'television', 'garden'];
-      const next = activities[this.childChoice % activities.length] ?? 'garden';
-      this.childChoice++;
       this.nextChildChoice =
         this.elapsed + 18 * (this.meals?.multiplier('ellie', this.elapsed) ?? 1);
-      this.child.setActivity(next);
+      if (next === 'garden' || next === 'television') {
+        this.childChoice++;
+        this.child.setActivity(next);
+      } else if (!this.child.startPlay(next)) {
+        this.childChoice++;
+        this.child.setActivity('garden');
+      }
     }
   }
 }

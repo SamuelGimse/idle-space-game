@@ -2002,6 +2002,7 @@ async function start(): Promise<void> {
       ellieFeet: ellie.feet,
       ellieSleeping: director.childSleeping,
       ellieDirection: ellie.travel.direction,
+      elliePlay: ellie.play,
       pcLevel: director.level,
       plantsReady: director.plantsReady,
       carriedMaterial: session.callumCargo,
