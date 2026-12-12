@@ -620,7 +620,11 @@ export class CrewSession {
         saved.construction.orders.length)
     )
       throw new Error('Storage not recovered');
-    if (this.frozenSeeds.total && !this.exploration.coffinFound && (!this.starterDeck || !this.cargoRestored))
+    if (
+      this.frozenSeeds.total &&
+      !this.exploration.coffinFound &&
+      (!this.starterDeck || !this.cargoRestored)
+    )
       throw new Error('No storage for frozen samples');
     this.construction.restore(saved.construction);
     const builderTool = saved.builderTool ?? null;

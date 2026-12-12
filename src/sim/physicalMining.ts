@@ -196,7 +196,7 @@ export class PhysicalMining {
   fragmentMaterial(id: string): CollectedMaterial {
     const source = fragmentSource(id);
     const target = source ? this.universe.target(source) : undefined;
-    return target?.kind === 'comet' ? 'frozenSeeds' : target?.ore ?? 'ironOre';
+    return target?.kind === 'comet' ? 'frozenSeeds' : (target?.ore ?? 'ironOre');
   }
 
   get carriedMaterial() {
@@ -281,17 +281,24 @@ export class PhysicalMining {
     const canFire = typeof operational === 'boolean' ? operational : operational.cannon;
     const canCollect = typeof operational === 'boolean' ? operational : operational.collector;
     this.inbound = canCollect ? this.captureCandidates(mounts.collector) : [];
-    const bow = canFire ? mounts.bow.flatMap(({ id, muzzle }) => {
-      if (this.damagedCannons.has(id)) return [];
-      const clearShot = this.shotClearance(position, muzzle);
-      return this.cannon.wantsPower(muzzle, null, clearShot) ? [{ muzzle, clearShot }] : [];
-    }) : [];
+    const bow = canFire
+      ? mounts.bow.flatMap(({ id, muzzle }) => {
+        if (this.damagedCannons.has(id)) return [];
+        const clearShot = this.shotClearance(position, muzzle);
+        return this.cannon.wantsPower(muzzle, null, clearShot) ? [{ muzzle, clearShot }] : [];
+      })
+      : [];
     const selected = bow.length ? bow[(this.cannon.shotSequence - 1) % bow.length] : undefined;
-    const charging = this.canOperateCannon && this.cannon.automaticEnabled &&
-      !this.cannon.upgrade && this.cannon.recharge < 1;
+    const charging =
+      this.canOperateCannon &&
+      this.cannon.automaticEnabled &&
+      !this.cannon.upgrade &&
+      this.cannon.recharge < 1;
     const requestCannon =
       canFire &&
-      (this.world.starterDeck ? !!selected || charging : this.cannon.wantsPower(mounts.cannon, 'south'));
+      (this.world.starterDeck
+        ? !!selected || charging
+        : this.cannon.wantsPower(mounts.cannon, 'south'));
     const available = Math.max(0, watts);
     const collector =
       this.inbound.length && available >= this.collector.watts ? this.collector.watts : 0;
@@ -400,9 +407,17 @@ export class PhysicalMining {
   get debrisSites() {
     return this.cannon.debrisSources.flatMap(({ id, count }) => {
       const target = this.universe.target(id);
-      return target ? [{
-        id, count, name: target.name, position: target.position, seed: target.kind === 'comet',
-      }] : [];
+      return target
+        ? [
+          {
+            id,
+            count,
+            name: target.name,
+            position: target.position,
+            seed: target.kind === 'comet',
+          },
+        ]
+        : [];
     });
   }
 

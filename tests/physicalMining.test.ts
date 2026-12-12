@@ -86,10 +86,14 @@ test('compact mining resumes EVA repairs and timed unloading through a checkpoin
   until(session, () => session.systems.stopped && session.systems.withinRange('asteroid'), 240);
   const asteroid = session.systems.target('asteroid');
   ok(asteroid);
-  until(session, () => {
-    const health = session.mining?.cannon.healthBar(asteroid);
-    return health !== undefined && health > 0 && health < 1;
-  }, 180);
+  until(
+    session,
+    () => {
+      const health = session.mining?.cannon.healthBar(asteroid);
+      return health !== undefined && health > 0 && health < 1;
+    },
+    180,
+  );
   until(session, () => !session.systems.universe.remaining('asteroid'), 720);
   equal(session.mining?.cannon.healthBar(asteroid), 0);
   session.setCourse('asteroid');
@@ -165,7 +169,10 @@ test('a compact turret tracks a copper asteroid aft, uses the clear mount, and r
   const copper = session.systems.target('sector:1:0:mineral');
   const [port, starboard] = miningMounts(world)?.bow ?? [];
   ok(mining && copper && copper.ore === 'copperOre' && port && starboard);
-  const relative = rotateShipPoint({ x: starboard.muzzle.x - 70, y: starboard.muzzle.y + copper.radius + 75 }, 1);
+  const relative = rotateShipPoint(
+    { x: starboard.muzzle.x - 70, y: starboard.muzzle.y + copper.radius + 75 },
+    1,
+  );
   session.systems.restore({
     ...session.systems.snapshot(),
     heading: 1,

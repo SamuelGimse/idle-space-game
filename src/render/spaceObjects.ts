@@ -261,11 +261,19 @@ export function paintMiningImpact(
   const random = generator(impact.id + 491);
   const scale = Math.max(0.6, zoom);
   const count = impact.shattered ? 18 : 9;
-  const colors: readonly [string, string, string] =
-    impact.ice ? ['#e3faff', '#a5d9e9', '#5893b5'] : ['#ffe2b1', '#cd946a', '#88776d'];
+  const colors: readonly [string, string, string] = impact.ice
+    ? ['#e3faff', '#a5d9e9', '#5893b5']
+    : ['#ffe2b1', '#cd946a', '#88776d'];
   c.save();
   if (age < 0.45)
-    halo(c, point.x, point.y, (7 + age * 20) * scale, impact.ice ? '#83cee8' : '#e7af77', 0.4 * (1 - age));
+    halo(
+      c,
+      point.x,
+      point.y,
+      (7 + age * 20) * scale,
+      impact.ice ? '#83cee8' : '#e7af77',
+      0.4 * (1 - age),
+    );
   for (let i = 0; i < count; i++) {
     const angle = random() * twoPi;
     const distance = (3 + random() * (impact.shattered ? 46 : 21)) * (1 - (1 - age) ** 2) * scale;

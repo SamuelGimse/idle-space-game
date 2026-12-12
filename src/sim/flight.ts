@@ -645,11 +645,14 @@ export class ShipSystems {
     const cometDock = intercept.kind === 'comet' ? this.cometDock(intercept, hull) : undefined;
     if (cometDock) {
       // Leave room for the comet's drift while turning around its current position.
-      const clearance = Math.max(0, Math.min(
-        length(difference(intercept.position, destination.position)),
-        targetGap(this.location, target, hull, [destination]) - 2,
-        targetGap(cometDock, target, hull, [destination]) - 2,
-      ));
+      const clearance = Math.max(
+        0,
+        Math.min(
+          length(difference(intercept.position, destination.position)),
+          targetGap(this.location, target, hull, [destination]) - 2,
+          targetGap(cometDock, target, hull, [destination]) - 2,
+        ),
+      );
       const liveComet = { ...destination, radius: destination.radius + clearance };
       const preferred = this.safeRoute(
         planFlight(this.location, target, hull, [...obstacles, liveComet], cometDock),

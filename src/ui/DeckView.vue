@@ -1314,7 +1314,11 @@ function changeTransportPolicy(event: Event): void {
                   v-if="targetView.health !== null && !targetView.cometSearch?.result"
                 >
                   <small>{{ targetView.kind === 'comet' ? 'Ice crust' : 'Asteroid health' }}</small>
-                  <strong>{{ targetView.kind === 'comet' && targetView.health === 0 ? 'Cracked' : targetView.health }}</strong>
+                  <strong>{{
+                    targetView.kind === 'comet' && targetView.health === 0
+                      ? 'Cracked'
+                      : targetView.health
+                  }}</strong>
                 </template>
               </div>
               <section
@@ -1798,7 +1802,8 @@ function changeTransportPolicy(event: Event): void {
                   type="button"
                   @click="setCourse(site.id)"
                 >
-                  Return to {{ site.name }} · {{ site.seed ? 'Frozen seed' : `${site.count} fragments` }}
+                  Return to {{ site.name }} ·
+                  {{ site.seed ? 'Frozen seed' : `${site.count} fragments` }}
                 </button>
                 <small
                   v-if="miningReadout.omittedDebrisSites"

@@ -214,7 +214,11 @@ export function orientedHull(ship: Ship, turn: ShipTurn): readonly Rectangle[] {
 }
 
 // Closed slabs: contact with the clearance envelope is rejected.
-export function segmentTouchesRectangle(start: FloorTile, end: FloorTile, rectangle: Rectangle): boolean {
+export function segmentTouchesRectangle(
+  start: FloorTile,
+  end: FloorTile,
+  rectangle: Rectangle,
+): boolean {
   let entry = 0;
   let exit = 1;
   for (const axis of ['x', 'y'] as const) {

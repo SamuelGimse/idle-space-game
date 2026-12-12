@@ -134,7 +134,9 @@ export function cannonLevel(level: number, expanded = false) {
   const salvo = expanded ? 1 + tier : 1;
   if (entry) {
     const range = expanded && level < 4 ? entry.range + (4 - level) * 30 : entry.range;
-    const spreadDegrees = expanded ? (compactSpread[level - 1] ?? entry.spreadDegrees) : entry.spreadDegrees;
+    const spreadDegrees = expanded
+      ? (compactSpread[level - 1] ?? entry.spreadDegrees)
+      : entry.spreadDegrees;
     return { ...entry, range, spreadDegrees, salvo, upgradeMaterial: 'ironBar' as const };
   }
   const cost = equipmentUpgradeCost(level);
