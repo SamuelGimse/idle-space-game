@@ -22,6 +22,10 @@ import type {
 export const buildCatalog = {
   workshop: 'Workshop module',
   storage: 'Storage module',
+  'corridor-straight': 'Straight corridor',
+  'corridor-corner': 'Corner corridor',
+  'corridor-tee': 'T-junction corridor',
+  'corridor-cross': 'Cross corridor',
 } as const;
 export type BuildKind = keyof typeof buildCatalog;
 export const buildDuration = 10;

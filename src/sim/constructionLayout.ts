@@ -2,6 +2,18 @@ import {
   expansionPorts,
 } from '../content/home.ts';
 import {
+  type BlueprintPlacement,
+  validPlacement,
+} from './blueprintPlacement.ts';
+import type {
+  CorridorKind,
+} from './corridorGeometry.ts';
+import {
+  commitCorridor,
+  emptyCorridorTopology,
+  previewCorridor,
+} from './corridorTopology.ts';
+import {
   shortestRoute,
 } from './path.ts';
 import {
@@ -19,13 +31,26 @@ import {
   tilePosition,
 } from './shipGeometry.ts';
 
-export type BlueprintPlacement = FloorTile & {
-  readonly rotation: 0 | 90 | 180 | 270;
-  readonly mirrored: boolean;
-};
+export type { BlueprintPlacement } from './blueprintPlacement.ts';
+export { validPlacement } from './blueprintPlacement.ts';
+
+export const corridorKinds = {
+  'corridor-straight': 'straight',
+  'corridor-corner': 'corner',
+  'corridor-tee': 'tee',
+  'corridor-cross': 'cross',
+} as const satisfies Record<string, CorridorKind>;
+
+export type CorridorBuildKind = keyof typeof corridorKinds;
+export type ConstructionKind = 'workshop' | 'storage' | CorridorBuildKind;
+
+export function isCorridorKind(kind: ConstructionKind): kind is CorridorBuildKind {
+  return Object.hasOwn(corridorKinds, kind);
+}
+
 export type PlacedBlueprint = BlueprintPlacement & {
   readonly id: string;
-  readonly kind: 'workshop' | 'storage';
+  readonly kind: ConstructionKind;
 };
 export type ConstructionPlan = {
   readonly ship: Ship;
@@ -35,6 +60,9 @@ export type ConstructionPlan = {
 };
 
 export function blueprintRoom(blueprint: PlacedBlueprint): Room {
+  if (isCorridorKind(blueprint.kind)) {
+    return { id: 'module-' + blueprint.id, x: blueprint.x, y: blueprint.y, width: 1, height: 1 };
+  }
   const sideways = blueprint.rotation === 90 || blueprint.rotation === 270;
   const width = blueprint.kind === 'workshop' ? 4 : 5;
   const height = 3;
@@ -45,20 +73,6 @@ export function blueprintRoom(blueprint: PlacedBlueprint): Room {
     width: sideways ? height : width,
     height: sideways ? width : height,
   };
-}
-
-// Temporary bounded construction area; the renderer keeps the original origin.
-export function validPlacement(placement: BlueprintPlacement): boolean {
-  return (
-    Number.isSafeInteger(placement.x) &&
-    Number.isSafeInteger(placement.y) &&
-    placement.x >= 0 &&
-    placement.x <= 96 &&
-    placement.y >= -2 &&
-    placement.y <= 32 &&
-    [0, 90, 180, 270].includes(placement.rotation) &&
-    typeof placement.mirrored === 'boolean'
-  );
 }
 
 function offsetsFor(ship: Ship): Record<string, number> {
@@ -99,8 +113,77 @@ function clearsExterior(world: Ship, room: Room): boolean {
   );
 }
 
+function corridorPlan(
+  world: Ship,
+  blueprint: PlacedBlueprint,
+  kind: CorridorBuildKind,
+): ConstructionPlan | null {
+  const port = expansionPorts(world).find((entry) => tileKey(entry.tile) === tileKey(blueprint));
+  if (!port) return null;
+  // The Vue world contains reactive objects. Copy only serializable ship geometry;
+  // the topology planner must not clone actors or reactive door proxies.
+  const base = JSON.parse(
+    JSON.stringify({
+      rooms: world.rooms,
+      fixtures: world.fixtures,
+      floorTiles: world.floorTiles,
+      walls: world.walls,
+      doors: world.doors,
+      layoutId: world.layoutId,
+    }),
+  ) as Ship;
+  if (world.lockedRooms) Object.assign(base, { lockedRooms: new Set(world.lockedRooms) });
+  const topology = emptyCorridorTopology();
+  const proposal = previewCorridor(base, topology, {
+    id: blueprint.id,
+    portId: port.id,
+    kind: corridorKinds[kind],
+    rotation: blueprint.rotation,
+    mirrored: blueprint.mirrored,
+    lane: blueprint.lane ?? 0,
+  });
+  if (!proposal) return null;
+  const committed = commitCorridor(base, topology, proposal);
+  const module = committed?.topology.modules[0];
+  if (!module) return null;
+  // Unused mouths become physical bulkheads within the original footprint.
+  const caps = module.connectors
+    .filter((connector) => connector.sealed)
+    .flatMap((connector) => connector.tiles);
+  const capKeys = new Set(caps.map(tileKey));
+  const room: Room = {
+    ...module.origin,
+    id: 'module-' + blueprint.id,
+    width: 6,
+    height: 6,
+    corridor: {
+      floor: module.floor.filter((point) => !capKeys.has(tileKey(point))),
+      walls: [...module.walls, ...caps],
+      attachment: module.door,
+    },
+  };
+  try {
+    const geometry = buildShip([...world.rooms, room], world.fixtures, 1, offsetsFor(world));
+    const ship: Ship = {
+      ...geometry,
+      ...(world.lockedRooms ? { lockedRooms: new Set(world.lockedRooms) } : {}),
+    };
+    const door = ship.doors.find((entry) => entry.id === module.door.id);
+    if (
+      !door ||
+      !room.corridor?.floor.every((point) =>
+        shortestRoute(ship, module.approach, new Set([tileKey(point)])))
+    )
+      return null;
+    return { ship, room, door, approach: module.approach };
+  } catch {
+    return null;
+  }
+}
+
 function computePlan(world: Ship, blueprint: PlacedBlueprint): ConstructionPlan | null {
   if (!validPlacement(blueprint)) return null;
+  if (isCorridorKind(blueprint.kind)) return corridorPlan(world, blueprint, blueprint.kind);
   const room = blueprintRoom(blueprint);
   if (!clearsExterior(world, room)) return null;
   try {
@@ -240,6 +323,17 @@ export function suggestedPlacement(
   kind: PlacedBlueprint['kind'],
   id: string,
 ): BlueprintPlacement | null {
+  if (isCorridorKind(kind)) {
+    for (const port of expansionPorts(world)) {
+      for (const rotation of [0, 90, 180, 270] as const) {
+        for (const lane of [0, 1] as const) {
+          const placement = { ...port.tile, rotation, mirrored: false, lane };
+          if (planConstruction(world, { ...placement, kind, id })) return placement;
+        }
+      }
+    }
+    return null;
+  }
   if (world.layoutId === 'home-v4') {
     const width = kind === 'workshop' ? 4 : 5;
     for (const port of expansionPorts(world)) {

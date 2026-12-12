@@ -5,7 +5,7 @@ import {
 import {
   type BlueprintPlacement,
   validPlacement,
-} from './constructionLayout.ts';
+} from './blueprintPlacement.ts';
 import {
   shortestRoute,
 } from './path.ts';

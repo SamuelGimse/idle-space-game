@@ -629,14 +629,19 @@ async function start(): Promise<void> {
     container.append(block('strong', `Build queue · ${session.buildRows.length}`));
     if (!manageOnly) {
       container.append(
-        block('small', '1 Iron bar per prototype room · place an outline before construction.'),
+        block('small', '1 Iron bar per prototype module · place an outline before construction.'),
       );
     }
     const actions = block('div', '', 'actions');
     for (const [kind, label] of [
       ['workshop', 'Queue workshop module'],
       ['storage', 'Queue storage module'],
+      ['corridor-straight', 'Queue Straight corridor'],
+      ['corridor-corner', 'Queue Corner corridor'],
+      ['corridor-tee', 'Queue T-junction corridor'],
+      ['corridor-cross', 'Queue Cross corridor'],
     ] as const) {
+      if (session.layoutId !== 'home-v4' && kind.startsWith('corridor-')) continue;
       const order = button(label, () => {
         if (session.requestBuild(kind)) inform('Blueprint queued');
         else inform('Storage unavailable or computer queue full.');
@@ -721,7 +726,9 @@ async function start(): Promise<void> {
     container.append(
       block(
         'small',
-        'Click a floor-grid position or use the arrows. Gold square marks the new hatch.',
+        editor.corridor
+          ? 'Select an expansion hatch or use the arrows. Gold marks the entrance.'
+          : 'Click a floor-grid position or use the arrows. Gold square marks the new hatch.',
       ),
     );
     const actions = block('div', '', 'actions');
@@ -743,6 +750,7 @@ async function start(): Promise<void> {
       button('Rotate 90°', () => edit(() => editor.rotate())),
       button('Mirror', () => edit(() => editor.mirror())),
     );
+    if (editor.corridor) actions.append(button('Swap lane', () => edit(() => editor.swapLane())));
     const confirm = button('Confirm blueprint', () => {
       if (editor.confirm()) inform('Construction site placed');
       else inform('Invalid construction site');
