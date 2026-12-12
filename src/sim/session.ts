@@ -1299,6 +1299,7 @@ export class CrewSession {
       condition,
       state,
       orderRequirement: this.smeltIronRequirement,
+      level: this.equipmentLevels.smelter,
       batch: equipmentBatch(this.equipmentLevels.smelter),
       recipes: this.smeltingChoices,
       charge: recipe ? { input: recipe.input.material, output: recipe.output?.material } : null,
@@ -3014,6 +3015,8 @@ export class CrewSession {
           inputQuantity: recipe.input.quantity * batch,
           input: materialNames[recipe.input.material],
           output: materialNames[recipe.output.material],
+          inputMaterial: recipe.input.material,
+          outputMaterial: recipe.output.material,
           seconds: (recipe.durationSeconds / equipmentSpeed(level)).toFixed(1),
           canOrder:
             this.smeltIronRequirement === null &&

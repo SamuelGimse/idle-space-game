@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import {
   computed,
+  ref,
 } from 'vue';
 
+import type {
+  SmeltingRecipeId,
+} from '../content/recipes.ts';
 import type {
   SpriteSet,
 } from '../render/crew.ts';
@@ -291,9 +295,14 @@ const {
   toggleControls,
 } = useDeckView(props.sprites);
 
+const smelterFeed = ref<SmeltingRecipeId>('smeltIron');
+
 function useScrap(): void {
   if (furnace.value.condition === 'Unrestored') openRoom('smelter');
-  else select(stationFor('furnace'));
+  else {
+    smelterFeed.value = 'reclaimScrap';
+    select(stationFor('furnace'));
+  }
 }
 
 const panelIcons = {
@@ -745,7 +754,7 @@ function changeTransportPolicy(event: Event): void {
         <div
           v-else-if="panel && !gunMode && (!docked || panel !== 'radar')"
           class="panel popover"
-          :class="{ 'edge-panel': docked }"
+          :class="{ 'edge-panel': docked, 'smelter-panel': docked && panel === 'production' }"
         >
           <div
             class="heading"
@@ -765,7 +774,7 @@ function changeTransportPolicy(event: Event): void {
             </button>
           </div>
           <HudPages
-            :docked="docked"
+            :docked="docked && panel !== 'production'"
             :layout-key="hudPageKey"
           >
             <section
@@ -1040,6 +1049,7 @@ function changeTransportPolicy(event: Event): void {
             </template>
             <ProductionPanel
               v-else-if="panel === 'production' || panel === 'inventory'"
+              v-model:feed="smelterFeed"
               :mode="panel"
               :docked="docked"
               :ore="ironOre"

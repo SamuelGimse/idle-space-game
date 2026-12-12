@@ -177,8 +177,20 @@ def run(page, origin, output):
     mined = export_save(page)
     assert mined['production']['stock']['ironOre'] >= 7
     work_shift(page)
-    for _ in range(7):
-        open_station(page, 13.5, 23.5, 'Smelter')
+    open_station(page, 13.5, 23.5, 'Smelter')
+    oven = page.get_by_role('region', name='Furnace chamber')
+    load = oven.get_by_role('form', name='Load furnace')
+    feed = load.get_by_role('combobox', name='Furnace material')
+    expect(load.get_by_role('button')).to_have_count(1)
+    expect(feed.locator('option[value="smeltCopper"]')).to_be_disabled()
+    feed.select_option('reclaimScrap')
+    expect(load.get_by_role('img', name='2 Scrap to 1 Iron bar', exact=True)).to_be_visible()
+    expect(load.get_by_role('button', name='Reclaim scrap', exact=True)).to_be_visible()
+    feed.select_option('smeltIron')
+    expect(oven.get_by_role('combobox', name='Automatic machine priority')).to_be_hidden()
+    for index in range(7):
+        if index:
+            open_station(page, 13.5, 23.5, 'Smelter')
         control(page, 'Smelt iron').click()
         finish_production(page)
     assert export_save(page)['production']['stock']['ironBar'] == 7
