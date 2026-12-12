@@ -82,7 +82,7 @@ jobs:
                       page.screenshot(path=str(output / f'starter-bridge-{zoom}x.png'))
                   fit.click()
                   expect(fit).to_have_text('Fit')
-                  for label in ('Work PC', 'Build PC'):
+                  for label in ('Work PC', 'Construction PC'):
                       button(page, label).click()
                       page.wait_for_timeout(200)
                       expect(page.locator('.popover')).to_contain_text('offline')
