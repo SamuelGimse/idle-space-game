@@ -46,6 +46,7 @@ test('component production shares reservations, requires active work and deliver
     arrive(orders, recipe.stationId);
     expect(orders.furnaceWorking).toBe(false);
     orders.tick(60);
+    expect(orders.workCraft('craft', 60, false)).toBe(false);
     expect(orders.get('craft')?.progressSeconds).toBe(0);
     expect(orders.workCraft('craft', recipe.durationSeconds / 2)).toBe(false);
     const saved = orders.snapshot();
@@ -82,7 +83,22 @@ test('physical Callum crafting resumes from a saved workshop job', () => {
     expect(session.ironBars.available).toBe(0);
     advanceUntil(session, () =>
       session.productionRows.some((row) => row.status.startsWith('Crafting · ')));
-    session.tick(0.2);
+    advanceUntil(session, () =>
+      session.snapshot().production.orders.some(
+        (entry) => entry.recipeId === recipe.id && entry.progressSeconds >= 1,
+      ));
+    expect(session.craftPowerDemand).toBe(recipe.powerWatts);
+    expect(session.craftPowerSupplied).toBe(recipe.powerWatts);
+    if (recipe.powerWatts > 0) {
+      session.systems.solarEnabled = false;
+      const before = session.snapshot().production;
+      for (let step = 0; step < 50; step++) session.tick(0.1);
+      expect(session.craftPowered).toBe(false);
+      expect(session.craftPowerSupplied).toBe(0);
+      expect(session.snapshot().production).toEqual(before);
+      expect(session.productionRows.some((row) => row.status.startsWith('Waiting for solar power')))
+        .toBe(true);
+    }
     const saved = session.snapshot();
     const order = saved.production.orders.find((entry) => entry.recipeId === recipe.id);
     if (!order) throw new Error('Missing crafting order');
@@ -92,9 +108,24 @@ test('physical Callum crafting resumes from a saved workshop job', () => {
     const restored = new CrewSession(createModularHome(false));
     restored.restore(saved);
     session = restored;
+    session.systems.solarEnabled = true;
+    session.director.setClock(420);
     advanceUntil(session, () => session.components[recipe.output.material].total === 1);
     expect(session.ironBars.total).toBe(0);
   }
+  expect(session.requestUpgrade('radar')).toBe(true);
+  expect(session.systems.universe.radarLevel).toBe(2);
+  expect(session.components.metalPlate.total).toBe(0);
+  expect(session.requestUpgrade('radar')).toBe(false);
+  expect(session.requestUpgrade('computer')).toBe(true);
+  expect(session.director.capacity).toBe(5);
+  expect(session.components.mechanicalPart.total).toBe(0);
+  expect(session.requestUpgrade('computer')).toBe(false);
+  const loaded = new CrewSession(createModularHome(false));
+  loaded.restore(session.snapshot());
+  expect(loaded.director.capacity).toBe(5);
+  expect(loaded.systems.universe.radarLevel).toBe(2);
+  expect(loaded.components).toEqual(session.components);
   expect(new CrewSession(createModularHome()).requestCraft('craftPlate')).toBe(false);
   expect(new CrewSession(createHome()).requestCraft('craftPart')).toBe(false);
 });

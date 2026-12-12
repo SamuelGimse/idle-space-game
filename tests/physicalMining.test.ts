@@ -102,6 +102,13 @@ test('fresh physical mining candidate delivers ore and bars before coffin and pa
   until(session, () => session.ironBars.total >= 1, 300);
   ok(session.requestSmeltIron('second'));
   until(session, () => session.ironBars.total >= 2, 300);
+  equal(session.requestCannonUpgrade(), false);
+  restoreRoom(session, 'makerLab');
+  equal(session.constructionAvailable, true);
+  ok(session.requestSmeltIron('upgrade-material-1'));
+  until(session, () => session.ironBars.total >= 1, 300);
+  ok(session.requestSmeltIron('upgrade-material-2'));
+  until(session, () => session.ironBars.total >= 2, 300);
   ok(session.requestCannonUpgrade());
   equal(session.ironBars.reserved, 2);
   until(session, () => session.mining?.cannon.level === 2, 360);

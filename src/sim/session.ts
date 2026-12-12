@@ -472,7 +472,11 @@ export class CrewSession {
     const readout = mining.readout;
     const ready = this.collectorAvailable && this.cargoRestored;
     const canUpgrade =
-      this.constructionAvailable && this.canOrder && ready && this.storageReady && !mining.pendingCount;
+      this.constructionAvailable &&
+      this.canOrder &&
+      ready &&
+      this.storageReady &&
+      !mining.pendingCount;
     const position = this.systems.position;
     const sites = mining.debrisSites.map((site) => ({
       ...site,
@@ -566,7 +570,8 @@ export class CrewSession {
 
   get craftPowered(): boolean {
     const demand = this.craftPowerDemand;
-    const otherDemand = (this.production.furnaceWorking ? 60 : 0) + (this.exploration.mining ? 40 : 0);
+    const otherDemand =
+      (this.production.furnaceWorking ? 60 : 0) + (this.exploration.mining ? 40 : 0);
     return demand === 0 || this.systems.generation - otherDemand >= demand;
   }
 

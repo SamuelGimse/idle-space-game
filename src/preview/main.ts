@@ -1014,7 +1014,10 @@ async function start(): Promise<void> {
   function upgradeControls(container: HTMLElement): void {
     container.append(
       block('strong', 'Equipment upgrades'),
-      block('small', 'Work PC, radar and prototype collector upgrades apply immediately. Physical mining upgrades require active work.'),
+      block(
+        'small',
+        'Work PC, radar and prototype collector upgrades apply immediately. Physical mining upgrades require active work.',
+      ),
     );
     for (const option of session.upgradeOptions) {
       const upgrade = button(option.label, () => {
@@ -1026,7 +1029,10 @@ async function start(): Promise<void> {
       container.append(block('small', option.detail), upgrade);
     }
     container.append(
-      block('small', `Metal plates: ${session.components.metalPlate.available} · Mechanical parts: ${session.components.mechanicalPart.available}`),
+      block(
+        'small',
+        `Metal plates: ${session.components.metalPlate.available} · Mechanical parts: ${session.components.mechanicalPart.available}`,
+      ),
     );
   }
 
