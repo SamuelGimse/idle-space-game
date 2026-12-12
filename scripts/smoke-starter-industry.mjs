@@ -494,12 +494,8 @@ test('automatic course detours around an intermediate wreck and stops at the ast
   const mounts = miningMounts(ship);
   assert.ok(wreck && asteroid && mounts?.bow.length === 2);
   const destination = {
-    x:
-      asteroid.position.x -
-      Math.max(...mounts.bow.map((mount) => mount.muzzle.x)) -
-      asteroid.radius -
-      80,
-    y: asteroid.position.y - (mounts.bow[0].muzzle.y + mounts.bow[1].muzzle.y) / 2,
+    x: asteroid.position.x - mounts.bow[0].muzzle.x - asteroid.radius - 80,
+    y: asteroid.position.y - mounts.bow[0].muzzle.y,
   };
   const dx = destination.x - wreck.position.x;
   const dy = destination.y - wreck.position.y;

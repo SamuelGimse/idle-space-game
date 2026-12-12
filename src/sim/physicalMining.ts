@@ -31,7 +31,9 @@ import {
   bowCannonIds,
   isBowCannonId,
   miningMounts,
+  orientedHull,
   rotateShipPoint,
+  segmentTouchesRectangle,
   type ShipTurn,
 } from './shipGeometry.ts';
 import type {
@@ -109,6 +111,8 @@ function arrived(travel: Journey, destination: Destination): boolean {
   );
 }
 
+export type CollectedMaterial = OreId | 'frozenSeeds';
+
 export class PhysicalMining {
   cannon: MiningCannon;
   collectorEnabled = true;
@@ -174,6 +178,12 @@ export class PhysicalMining {
       ?.repair;
   }
 
+  get activeBowMuzzle(): FloorTile | undefined {
+    return miningMounts(this.world, this.forwardCannons)?.bow.find(
+      (mount) => !this.damagedCannons.has(mount.id),
+    )?.muzzle;
+  }
+
   moveCannon(id: BowCannonId): boolean {
     if (!this.cannonRepairPoint(id) || this.cannon.upgrade) return false;
     if (!this.forwardCannons.delete(id)) this.forwardCannons.add(id);
@@ -198,13 +208,14 @@ export class PhysicalMining {
     return Number(!!this.cannon.upgrade) + Number(!!this.magnetUpgrade);
   }
 
-  private oreForFragment(id: string): OreId {
+  fragmentMaterial(id: string): CollectedMaterial {
     const source = fragmentSource(id);
-    return (source && this.universe.target(source)?.ore) || 'ironOre';
+    const target = source ? this.universe.target(source) : undefined;
+    return target?.kind === 'comet' ? 'frozenSeeds' : (target?.ore ?? 'ironOre');
   }
 
   get carriedMaterial() {
-    if (this.carrying) return this.oreForFragment(this.carrying);
+    if (this.carrying) return this.fragmentMaterial(this.carrying);
     if (this.cannon.upgrade?.stage === 'carrying')
       return this.cannon.nextUpgrade?.upgradeMaterial ?? null;
     if (this.magnetUpgrade?.stage === 'carrying') return this.collectorNext?.material ?? null;
@@ -220,7 +231,7 @@ export class PhysicalMining {
   }
 
   get pipCargo() {
-    return this.carrier === 'pip' && this.carrying ? this.oreForFragment(this.carrying) : null;
+    return this.carrier === 'pip' && this.carrying ? this.fragmentMaterial(this.carrying) : null;
   }
 
   private compactDelivered(id: string): void {
@@ -244,6 +255,15 @@ export class PhysicalMining {
       cannon: offset(mounts.cannon),
       collector: offset(mounts.collector),
       bow: mounts.bow.map(({ id, muzzle }) => ({ id, muzzle: offset(muzzle) })),
+    };
+  }
+
+  private shotClearance(position: FloorTile, muzzle: FloorTile) {
+    const parts = orientedHull(this.world, this.heading());
+    const origin = { x: muzzle.x - position.x, y: muzzle.y - position.y };
+    return (point: FloorTile): boolean => {
+      const end = { x: point.x - position.x, y: point.y - position.y };
+      return !parts.some((part) => segmentTouchesRectangle(origin, end, part));
     };
   }
 
@@ -276,17 +296,24 @@ export class PhysicalMining {
     const canFire = typeof operational === 'boolean' ? operational : operational.cannon;
     const canCollect = typeof operational === 'boolean' ? operational : operational.collector;
     this.inbound = canCollect ? this.captureCandidates(mounts.collector) : [];
-    const forward = rotateShipPoint({ x: 1, y: 0 }, this.heading());
     const bow = canFire
-      ? mounts.bow.filter(
-        ({ id, muzzle }) =>
-          !this.damagedCannons.has(id) && this.cannon.wantsPower(muzzle, forward),
-      )
+      ? mounts.bow.flatMap(({ id, muzzle }) => {
+        if (this.damagedCannons.has(id)) return [];
+        const clearShot = this.shotClearance(position, muzzle);
+        return this.cannon.wantsPower(muzzle, null, clearShot) ? [{ muzzle, clearShot }] : [];
+      })
       : [];
     const selected = bow.length ? bow[(this.cannon.shotSequence - 1) % bow.length] : undefined;
+    const charging =
+      this.canOperateCannon &&
+      this.cannon.automaticEnabled &&
+      !this.cannon.upgrade &&
+      this.cannon.recharge < 1;
     const requestCannon =
       canFire &&
-      (this.world.starterDeck ? !!selected : this.cannon.wantsPower(mounts.cannon, 'south'));
+      (this.world.starterDeck
+        ? !!selected || charging
+        : this.cannon.wantsPower(mounts.cannon, 'south'));
     const available = Math.max(0, watts);
     const collector =
       this.inbound.length && available >= this.collector.watts ? this.collector.watts : 0;
@@ -296,11 +323,11 @@ export class PhysicalMining {
         : 0;
     this.power = { cannon, collector };
     const captured = this.cannon.tick(dt, {
-      muzzle: selected?.muzzle ?? mounts.cannon,
+      muzzle: selected?.muzzle ?? mounts.bow[0]?.muzzle ?? mounts.cannon,
       operational: canFire,
       grantedWatts: cannon,
       southFacing: !this.world.starterDeck,
-      ...(this.world.starterDeck ? { forward } : {}),
+      ...(this.world.starterDeck ? { clearShot: selected?.clearShot ?? (() => false) } : {}),
       ...(collector
         ? { capture: { ids: this.inbound, intake: mounts.collector, speed: this.collector.speed } }
         : {}),
@@ -358,10 +385,8 @@ export class PhysicalMining {
     if (this.damagedCannons.has(id)) return undefined;
     const turn = this.heading();
     const mount = rotateShipPoint(muzzle, turn);
-    const aim = this.cannon.aimVector(
-      { x: position.x + mount.x, y: position.y + mount.y },
-      rotateShipPoint({ x: 1, y: 0 }, turn),
-    );
+    const origin = { x: position.x + mount.x, y: position.y + mount.y };
+    const aim = this.cannon.aimVector(origin, null, this.shotClearance(position, origin));
     const inverse = ([0, 3, 2, 1] as const)[turn];
     return aim ? rotateShipPoint(aim, inverse) : undefined;
   }
@@ -401,7 +426,17 @@ export class PhysicalMining {
   get debrisSites() {
     return this.cannon.debrisSources.flatMap(({ id, count }) => {
       const target = this.universe.target(id);
-      return target ? [{ id, count, name: target.name, position: target.position }] : [];
+      return target
+        ? [
+          {
+            id,
+            count,
+            name: target.name,
+            position: target.position,
+            seed: target.kind === 'comet',
+          },
+        ]
+        : [];
     });
   }
 
@@ -467,7 +502,7 @@ export class PhysicalMining {
     travel: Journey,
     dt: number,
     storageSpace: boolean,
-    deposit: (material: OreId) => void,
+    deposit: (material: CollectedMaterial) => void,
     worker: TransportWorker = 'callum',
     allowOre = true,
     freeStorage = Infinity,
@@ -487,7 +522,7 @@ export class PhysicalMining {
           }
           const items = this.buffer.splice(0, Math.min(this.collector.unloadBatch, freeStorage));
           for (const fragment of items) {
-            deposit(this.oreForFragment(fragment));
+            deposit(this.fragmentMaterial(fragment));
             this.delivered.push(fragment);
             this.compactDelivered(fragment);
           }
@@ -500,7 +535,7 @@ export class PhysicalMining {
       }
       case 'mining:ore-deliver': {
         if (!this.carrying) return false;
-        deposit(this.oreForFragment(this.carrying));
+        deposit(this.fragmentMaterial(this.carrying));
         this.delivered.push(this.carrying);
         this.compactDelivered(this.carrying);
         this.carrying = null;

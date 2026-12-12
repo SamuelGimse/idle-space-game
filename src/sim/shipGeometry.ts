@@ -213,6 +213,31 @@ export function orientedHull(ship: Ship, turn: ShipTurn): readonly Rectangle[] {
   return shape;
 }
 
+// Closed slabs: contact with the clearance envelope is rejected.
+export function segmentTouchesRectangle(
+  start: FloorTile,
+  end: FloorTile,
+  rectangle: Rectangle,
+): boolean {
+  let entry = 0;
+  let exit = 1;
+  for (const axis of ['x', 'y'] as const) {
+    const minimum = rectangle[axis];
+    const maximum = minimum + (axis === 'x' ? rectangle.width : rectangle.height);
+    const delta = end[axis] - start[axis];
+    if (delta === 0) {
+      if (start[axis] < minimum || start[axis] > maximum) return false;
+      continue;
+    }
+    const first = (minimum - start[axis]) / delta;
+    const second = (maximum - start[axis]) / delta;
+    entry = Math.max(entry, Math.min(first, second));
+    exit = Math.min(exit, Math.max(first, second));
+    if (entry > exit) return false;
+  }
+  return true;
+}
+
 export function distanceToHull(point: FloorTile, parts: readonly Rectangle[]): number {
   let minimum = Infinity;
   for (const part of parts) {

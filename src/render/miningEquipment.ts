@@ -189,8 +189,9 @@ function paintExteriorCannon(
   c.scale(zoom, zoom);
   if (bow) c.rotate(-Math.PI / 2);
   c.drawImage(texture(art, 'cannonBase'), -17, -24);
-  const aim = bow && velocity ? { x: -velocity.y, y: velocity.x } : velocity;
-  const frame = cannonAimFrame(damaged ? undefined : aim);
+  const frame = bow ? neutralFrame : cannonAimFrame(velocity);
+  c.save();
+  if (bow && velocity && !damaged) c.rotate(Math.atan2(velocity.y, velocity.x));
   c.drawImage(
     texture(art, 'cannonBarrels'),
     (frame % 3) * barrelCell,
@@ -202,6 +203,7 @@ function paintExteriorCannon(
     barrelCell,
     barrelCell,
   );
+  c.restore();
   if (damaged) {
     block(c, -9, -21, 6, 2, '#e99b5c');
     block(c, -5, -19, 2, 4, '#713b34');

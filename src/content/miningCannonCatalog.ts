@@ -120,6 +120,8 @@ export const cannonLevels: readonly CannonLevel[] = [
   },
 ];
 
+const compactSpread = [16, 15, 14, 13, 12, 11, 10, 8, 6, 5] as const;
+
 export function cannonMaxLevel(expanded: boolean): number {
   return expanded ? equipmentMaxLevel : cannonLevels.length;
 }
@@ -132,7 +134,10 @@ export function cannonLevel(level: number, expanded = false) {
   const salvo = expanded ? 1 + tier : 1;
   if (entry) {
     const range = expanded && level < 4 ? entry.range + (4 - level) * 30 : entry.range;
-    return { ...entry, range, salvo, upgradeMaterial: 'ironBar' as const };
+    const spreadDegrees = expanded
+      ? (compactSpread[level - 1] ?? entry.spreadDegrees)
+      : entry.spreadDegrees;
+    return { ...entry, range, spreadDegrees, salvo, upgradeMaterial: 'ironBar' as const };
   }
   const cost = equipmentUpgradeCost(level);
   const beyondOriginal = level - cannonLevels.length;

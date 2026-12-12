@@ -9,6 +9,7 @@ import type {
   FloorTile,
 } from './ship.ts';
 import {
+  cometContainsSeeds,
   hashCoordinates,
   type SpaceTarget,
   type SpaceTargetId,
@@ -19,15 +20,18 @@ const projectileSpeed = 320;
 const fragmentDrag = 0.8;
 const maxFragments = 4096;
 const maxProjectiles = 32;
+const firstComet = 'sector:0:0:comet';
 const fixedStep = 1 / 30;
 const epsilon = 1e-8;
 export const miningImpactLifetime = 0.55;
 
 export type MiningImpact = {
   readonly id: number;
+  readonly targetId: SpaceTargetId;
   readonly position: FloorTile;
   readonly age: number;
   readonly shattered: boolean;
+  readonly ice?: true;
 };
 
 type Projectile = {
@@ -55,6 +59,7 @@ type Upgrade = {
 };
 
 type FiringDirection = 'east' | 'south' | FloorTile | null;
+type ShotClearance = (end: FloorTile) => boolean;
 
 function forwardProjection(direction: FiringDirection, x: number, y: number): number {
   if (direction === 'east') return x;
@@ -84,6 +89,7 @@ export type CannonContext = {
   readonly southFacing?: boolean;
   readonly eastFacing?: boolean;
   readonly forward?: FloorTile;
+  readonly clearShot?: ShotClearance;
   readonly capture?: { ids: readonly string[]; intake: FloorTile; speed: number };
 };
 
@@ -109,7 +115,7 @@ function validPoint(point: FloorTile): boolean {
 }
 
 function maximumHealth(target: SpaceTarget): number {
-  return Math.ceil(target.stock / 2);
+  return target.kind === 'comet' ? 2 : Math.ceil(target.stock / 2);
 }
 
 function fragmentId(parentId: string, ordinal: number): string {
@@ -220,11 +226,64 @@ export class MiningCannon {
     this.automatic = enabled;
   }
 
+  private canHit(target: SpaceTarget | undefined): target is SpaceTarget {
+    return target?.kind === 'asteroid' || (this.expanded && target?.kind === 'comet');
+  }
+
+  private yieldsFragments(target: SpaceTarget): boolean {
+    return (
+      target.kind === 'asteroid' ||
+      (this.expanded &&
+        target.kind === 'comet' &&
+        (target.id === firstComet || cometContainsSeeds(target.id)))
+    );
+  }
+
+  hasReleasedSeed(id: SpaceTargetId): boolean {
+    return this.emitted.has(id) || this.retired.has(id);
+  }
+
+  breakComet(id: SpaceTargetId, source: FloorTile): boolean {
+    const comet = this.universe.target(id);
+    if (!this.expanded || comet?.kind !== 'comet' || !validPoint(source)) return false;
+    const releasesSeed = this.yieldsFragments(comet);
+    if (releasesSeed && this.activeFragments >= maxFragments) return false;
+    if (!this.universe.consume(id)) return false;
+    this.damage.delete(id);
+    if (releasesSeed) {
+      const dx = source.x - comet.position.x;
+      const dy = source.y - comet.position.y;
+      const distance = Math.hypot(dx, dy);
+      const direction =
+        distance > epsilon ? { x: dx / distance, y: dy / distance } : { x: -1, y: 0 };
+      const position = {
+        x: comet.position.x + direction.x * (comet.radius + 4),
+        y: comet.position.y + direction.y * (comet.radius + 4),
+      };
+      this.emitFragment(id, 0, position, { x: direction.x * 30, y: direction.y * 30 });
+      this.emitted.set(id, 1);
+    }
+    return true;
+  }
+
+  private targetHealth(target: SpaceTarget): number {
+    return this.universe.remaining(target.id)
+      ? (this.damage.get(target.id) ?? maximumHealth(target))
+      : 0;
+  }
+
   health(id: SpaceTargetId): number | null {
     const target = this.universe.target(id);
-    if (!target || target.kind !== 'asteroid') return null;
-    if (!this.universe.remaining(id)) return 0;
-    return this.damage.get(id) ?? maximumHealth(target);
+    return this.canHit(target) ? this.targetHealth(target) : null;
+  }
+
+  healthBar(target: SpaceTarget): number | undefined {
+    const health = this.damage.get(target.id);
+    if (health !== undefined && this.universe.remaining(target.id))
+      return health / maximumHealth(target);
+    if (this.visibleImpacts.some((impact) => impact.shattered && impact.targetId === target.id))
+      return 0;
+    return undefined;
   }
 
   get collectedIds(): readonly string[] {
@@ -269,25 +328,38 @@ export class MiningCannon {
     return ids;
   }
 
-  wantsPower(muzzle: FloorTile, direction: FiringDirection = null): boolean {
-    return this.automatic && !this.pending && !!this.nearest(muzzle, direction);
+  wantsPower(
+    muzzle: FloorTile,
+    direction: FiringDirection = null,
+    clearShot?: ShotClearance,
+  ): boolean {
+    return this.automatic && !this.pending && !!this.nearest(muzzle, direction, clearShot);
   }
 
-  aimVector(muzzle: FloorTile, direction: FiringDirection): FloorTile | undefined {
-    if (!this.automatic) return undefined;
-    const target = this.nearest(muzzle, direction);
+  aimVector(
+    muzzle: FloorTile,
+    direction: FiringDirection,
+    clearShot?: ShotClearance,
+  ): FloorTile | undefined {
+    if (!this.automatic || this.pending) return undefined;
+    const target = this.nearest(muzzle, direction, clearShot);
     return target
       ? { x: target.position.x - muzzle.x, y: target.position.y - muzzle.y }
       : undefined;
   }
 
-  private nearest(muzzle: FloorTile, direction: FiringDirection): SpaceTarget | undefined {
+  private nearest(
+    muzzle: FloorTile,
+    direction: FiringDirection,
+    clearShot?: ShotClearance,
+  ): SpaceTarget | undefined {
     const range = this.settings.range;
     return this.universe
       .around(muzzle, range)
       .filter(
         (target) =>
-          target.kind === 'asteroid' &&
+          this.canHit(target) &&
+          this.targetHealth(target) > 0 &&
           !this.universe.hasExtractionReservation(target.id) &&
           forwardProjection(
             direction,
@@ -295,18 +367,32 @@ export class MiningCannon {
             target.position.y - muzzle.y,
           ) >= 0 &&
           gap(muzzle, target) <= range &&
-          this.debris.length + this.collected.size + this.universe.remaining(target.id) <=
-            maxFragments,
+          (!this.yieldsFragments(target) ||
+            this.activeFragments + this.universe.remaining(target.id) <= maxFragments) &&
+          (!clearShot || clearShot(this.shotEnd(muzzle, target.position, target))),
       )
       .sort((a, b) => gap(muzzle, a) - gap(muzzle, b) || compareId(a.id, b.id))[0];
   }
 
-  private fire(muzzle: FloorTile, target: SpaceTarget, direction: FiringDirection): void {
+  private shotEnd(start: FloorTile, end: FloorTile, target: SpaceTarget): FloorTile {
+    const fraction = Math.min(1, projectileContact(start, end, target.position, target.radius));
+    return {
+      x: start.x + (end.x - start.x) * fraction,
+      y: start.y + (end.y - start.y) * fraction,
+    };
+  }
+
+  private fire(
+    muzzle: FloorTile,
+    target: SpaceTarget,
+    direction: FiringDirection,
+    clearShot?: ShotClearance,
+  ): void {
     const settings = this.settings;
     this.cooldown = settings.cooldownSeconds;
     const count = Math.min(settings.salvo, maxProjectiles - this.shots.length);
     for (let index = 0; index < count && this.nextShotId < Number.MAX_SAFE_INTEGER; index++) {
-      this.fireShot(muzzle, target, direction, settings);
+      this.fireShot(muzzle, target, direction, settings, clearShot);
     }
   }
 
@@ -315,12 +401,22 @@ export class MiningCannon {
     target: SpaceTarget,
     direction: FiringDirection,
     settings: ReturnType<typeof cannonLevel>,
+    clearShot?: ShotClearance,
   ): void {
     const id = this.nextShotId++;
     const random = hashCoordinates(id, this.level, 43) / 4294967296;
     const spread = ((random * 2 - 1) * settings.spreadDegrees * Math.PI) / 180;
-    const aim = Math.atan2(target.position.y - muzzle.y, target.position.x - muzzle.x) + spread;
+    const bearing = Math.atan2(target.position.y - muzzle.y, target.position.x - muzzle.x);
+    let aim = bearing + spread;
     if (forwardProjection(direction, Math.cos(aim), Math.sin(aim)) <= 0) return;
+    if (clearShot) {
+      const end = {
+        x: muzzle.x + Math.cos(aim) * settings.range,
+        y: muzzle.y + Math.sin(aim) * settings.range,
+      };
+      // A miss may pass the target, but the launch must still clear the hull.
+      if (!clearShot(this.shotEnd(muzzle, end, target))) aim = bearing;
+    }
     this.shots.push({
       id,
       targetId: target.id,
@@ -331,30 +427,51 @@ export class MiningCannon {
     });
   }
 
-  private hit(target: SpaceTarget, shot: Projectile): void {
-    if (target.kind !== 'asteroid' || this.universe.hasExtractionReservation(target.id)) return;
-    const health = this.health(target.id);
-    const quantity = this.universe.remaining(target.id);
-    if (health === null || health <= 0 || quantity <= 0) return;
-    const remainingHealth = health - shot.damage;
+  private emitFragment(
+    parentId: SpaceTargetId,
+    ordinal: number,
+    position: FloorTile,
+    velocity: FloorTile,
+  ): void {
+    this.debris.push({
+      id: fragmentId(parentId, ordinal),
+      parentId,
+      ordinal,
+      quantity: 1,
+      position,
+      velocity,
+    });
+  }
+
+  private hit(target: SpaceTarget, shot: Projectile, impact: FloorTile): void {
+    if (!this.canHit(target) || this.universe.hasExtractionReservation(target.id)) return;
+    const health = this.targetHealth(target);
+    if (health <= 0) return;
+    const remainingHealth = Math.max(0, health - shot.damage);
     if (remainingHealth > 0) {
       this.damage.set(target.id, remainingHealth);
       return;
     }
+    if (target.kind === 'comet') {
+      this.breakComet(target.id, impact);
+      return;
+    }
+    const quantity = this.universe.remaining(target.id);
     // If the persistent registry is full, defer destruction; never discard ore.
     if (this.debris.length + this.collected.size + quantity > maxFragments) return;
     for (let ordinal = 0; ordinal < quantity; ordinal++) {
       const angle = (hashCoordinates(shot.id, ordinal, 430) / 4294967296) * Math.PI * 2;
       const speed = 20 + (hashCoordinates(shot.id, ordinal, 431) / 4294967296) * 30;
       if (!this.universe.consume(target.id)) throw new Error('Inconsistent asteroid stock');
-      this.debris.push({
-        id: fragmentId(target.id, ordinal),
-        parentId: target.id,
+      this.emitFragment(
+        target.id,
         ordinal,
-        quantity: 1,
-        position: { ...target.position },
-        velocity: { x: Math.cos(angle) * speed, y: Math.sin(angle) * speed },
-      });
+        { ...target.position },
+        {
+          x: Math.cos(angle) * speed,
+          y: Math.sin(angle) * speed,
+        },
+      );
     }
     this.damage.delete(target.id);
     this.emitted.set(target.id, quantity);
@@ -386,16 +503,19 @@ export class MiningCannon {
       }
     }
     if (closest) {
-      this.hit(closest, shot);
-      if (closest.kind === 'asteroid') {
+      const impact = {
+        x: start.x + (end.x - start.x) * contact,
+        y: start.y + (end.y - start.y) * contact,
+      };
+      this.hit(closest, shot, impact);
+      if (this.canHit(closest)) {
         this.visibleImpacts.push({
           id: shot.id,
-          position: {
-            x: start.x + (end.x - start.x) * contact,
-            y: start.y + (end.y - start.y) * contact,
-          },
+          targetId: closest.id,
+          position: impact,
           age: 0,
-          shattered: this.health(closest.id) === 0,
+          shattered: this.targetHealth(closest) === 0,
+          ...(closest.kind === 'comet' ? { ice: true } : {}),
         });
       }
       return null;
@@ -471,9 +591,9 @@ export class MiningCannon {
     if (this.cooldown > epsilon) return captured;
     const facing =
       context.forward ?? (context.eastFacing ? 'east' : context.southFacing ? 'south' : null);
-    const target = this.nearest(context.muzzle, facing);
+    const target = this.nearest(context.muzzle, facing, context.clearShot);
     if (target && this.nextShotId < Number.MAX_SAFE_INTEGER)
-      this.fire(context.muzzle, target, facing);
+      this.fire(context.muzzle, target, facing, context.clearShot);
     return captured;
   }
 
@@ -580,27 +700,28 @@ export class MiningCannon {
     for (const [id, health] of saved.damage) {
       const target = universe.target(id);
       if (
-        target?.kind !== 'asteroid' ||
+        !cannon.canHit(target) ||
         universe.remaining(id) <= 0 ||
         cannon.damage.has(id) ||
         !Number.isSafeInteger(health) ||
         health <= 0 ||
         health >= maximumHealth(target)
       )
-        throw new Error('Invalid asteroid health');
+        throw new Error('Invalid mining target health');
       cannon.damage.set(id, health);
     }
     for (const [id, quantity] of saved.retired ?? []) {
       const target = universe.target(id);
       if (
-        target?.kind !== 'asteroid' ||
+        !target ||
+        !cannon.yieldsFragments(target) ||
         universe.remaining(id) !== 0 ||
         cannon.retired.has(id) ||
         !Number.isSafeInteger(quantity) ||
         quantity <= 0 ||
         quantity > target.stock
       )
-        throw new Error('Invalid retired asteroid');
+        throw new Error('Invalid retired fragments');
       cannon.retired.set(id, quantity);
       cannon.retiredTotal += quantity;
     }
@@ -608,7 +729,8 @@ export class MiningCannon {
     for (const [id, quantity] of saved.emitted) {
       const target = universe.target(id);
       if (
-        target?.kind !== 'asteroid' ||
+        !target ||
+        !cannon.yieldsFragments(target) ||
         universe.remaining(id) !== 0 ||
         cannon.emitted.has(id) ||
         cannon.retired.has(id) ||
@@ -658,7 +780,7 @@ export class MiningCannon {
         !Number.isSafeInteger(shot.id) ||
         shot.id <= previousId ||
         shot.id >= saved.nextShotId ||
-        universe.target(shot.targetId)?.kind !== 'asteroid' ||
+        !cannon.canHit(universe.target(shot.targetId)) ||
         !validPoint(shot.position) ||
         !validPoint(shot.velocity) ||
         Math.abs(Math.hypot(shot.velocity.x, shot.velocity.y) - projectileSpeed) > epsilon ||

@@ -123,6 +123,7 @@ import {
   priorityOf,
 } from './orderPriority.ts';
 import {
+  type CollectedMaterial,
   PhysicalMining,
 } from './physicalMining.ts';
 import {
@@ -310,6 +311,7 @@ export class CrewSession {
         this.production.inFlightUnits +
         (this.mining?.bufferedCount ?? 0) +
         (this.mining?.storageReserved ?? 0),
+      () => this.mining?.activeBowMuzzle,
     );
     this.mining = physicalMining
       ? new PhysicalMining(world, this.systems.universe, this.inventory, () => this.systems.heading)
@@ -648,8 +650,12 @@ export class CrewSession {
         saved.construction.orders.length)
     )
       throw new Error('Storage not recovered');
-    if (this.frozenSeeds.total && !this.exploration.coffinFound)
-      throw new Error('Frozen samples require the Storage Coffin');
+    if (
+      this.frozenSeeds.total &&
+      !this.exploration.coffinFound &&
+      (!this.starterDeck || !this.cargoRestored)
+    )
+      throw new Error('No storage for frozen samples');
     this.construction.restore(saved.construction);
     const builderTool = saved.builderTool ?? null;
     if (
@@ -963,6 +969,7 @@ export class CrewSession {
       this.ironBars.total +
       this.advancedMetalUnits +
       this.scrap.total +
+      this.frozenSeeds.total +
       this.components.metalPlate.total +
       this.components.metalRod.total +
       this.components.mechanicalPart.total +
@@ -1414,6 +1421,7 @@ export class CrewSession {
         target.kind === 'comet'
           ? {
             result: remaining === 0 ? this.cometResult(id) : null,
+            ...(this.mining?.cannon.hasReleasedSeed(id) ? { released: true } : {}),
             requirement: remaining > 0 ? this.cometSearchRequirement(id) : null,
           }
           : null,
@@ -1568,7 +1576,7 @@ export class CrewSession {
   }
 
   private cometResult(id: SpaceTargetId): CometSearchResult {
-    return cometContainsSeeds(id) ? 'seeds' : 'empty';
+    return this.mining?.cannon.hasReleasedSeed(id) || cometContainsSeeds(id) ? 'seeds' : 'empty';
   }
 
   private cometSearchRequirement(id: SpaceTargetId): string | null {
@@ -1583,11 +1591,14 @@ export class CrewSession {
   searchComet(id: SpaceTargetId): CometSearchResult | null {
     const query = this.targetReadout(id)?.cometSearch;
     if (!query || query.result || query.requirement) return null;
+    if (this.starterDeck && this.mining) {
+      if (!this.mining.cannon.breakComet(id, this.systems.position)) return null;
+    } else {
+      if (!this.systems.universe.consume(id)) return null;
+      if (this.cometResult(id) === 'seeds') this.inventory.deposit('frozenSeeds', 1);
+    }
     this.releaseManualControl();
-    const result = this.cometResult(id);
-    if (result === 'seeds') this.inventory.deposit('frozenSeeds', 1);
-    this.systems.universe.consume(id);
-    return result;
+    return this.cometResult(id);
   }
 
   get canMine(): boolean {
@@ -2370,6 +2381,11 @@ export class CrewSession {
     );
   }
 
+  private receiveMinedMaterial(material: CollectedMaterial): void {
+    if (material === 'frozenSeeds') this.inventory.deposit(material, 1);
+    else this.production.receiveOre(1, material);
+  }
+
   private tickBot(dt: number): void {
     if (this.builderTool === 'assigned') {
       const holding = !!this.builderCargo;
@@ -2401,7 +2417,7 @@ export class CrewSession {
             this.bot.travel,
             dt,
             this.miningStorageSpace,
-            (material) => this.production.receiveOre(1, material),
+            (material) => this.receiveMinedMaterial(material),
             'pip',
             true,
             this.miningStorageSlots,
@@ -2499,7 +2515,7 @@ export class CrewSession {
           this.travel,
           dt,
           this.miningStorageSpace,
-          (material) => this.production.receiveOre(1, material),
+          (material) => this.receiveMinedMaterial(material),
           'callum',
           this.miningOreWorker === 'callum',
           this.miningStorageSlots,
@@ -3173,7 +3189,7 @@ export class CrewSession {
       this.evaReadout,
       this.evaVisuals,
       this.mining?.cannon.shotSequence,
-      this.mining?.cannon.health('asteroid'),
+      this.mining?.cannon.impacts.at(-1)?.id,
       this.canRecoverCoffin,
       this.canSalvageWreck,
       this.canMine,

@@ -179,8 +179,10 @@ import {
   paintPlanet,
 } from './space.ts';
 import {
+  paintFrozenSeed,
   paintMiningImpact,
   paintSpaceObject,
+  paintTargetHealth,
   spaceObjectExtent,
   spaceObjectPadding,
   spaceObjectRadius,
@@ -1190,14 +1192,29 @@ export function startScene(
         );
       }
       if (mining && state.miningRange === 'cannon') {
-        paintRange(
-          screen,
-          relativePoint(mining.cannon),
-          mining.cannonRange * camera.zoom,
-          0,
-          '#f0c991c0',
-          '#d79b6728',
-        );
+        if (mining.bow.length) {
+          const selected = mining.bow.filter(
+            (mount) => !state.selectedBow || mount.id === state.selectedBow,
+          );
+          for (const mount of selected)
+            paintRange(
+              screen,
+              relativePoint(mount.muzzle),
+              mining.cannonRange * camera.zoom,
+              null,
+              '#f0c991c0',
+              '#d79b6728',
+            );
+        } else {
+          paintRange(
+            screen,
+            relativePoint(mining.cannon),
+            mining.cannonRange * camera.zoom,
+            0,
+            '#f0c991c0',
+            '#d79b6728',
+          );
+        }
       }
     });
     {
@@ -1261,6 +1278,8 @@ export function startScene(
           screen.arc(point.x, point.y, target.radius * camera.zoom, 0, Math.PI * 2);
           screen.stroke();
         }
+        const healthBar = state.mining?.cannon.healthBar(target);
+        if (healthBar !== undefined) paintTargetHealth(screen, target, point, radius, healthBar);
         if (!camera.exteriorView || (state.universe && !state.universe.isKnown(target.id)))
           continue;
         screen.fillStyle = '#b4a18d';
@@ -1381,7 +1400,9 @@ export function startScene(
       }
       for (const fragment of mining.fragments) {
         const point = worldPoint(fragment.position);
-        paintEvaOre(screen, art.equipment, point.x, point.y, Math.max(3, 7 * zoom));
+        if (state.mining?.fragmentMaterial(fragment.id) === 'frozenSeeds')
+          paintFrozenSeed(screen, point, Math.max(6, 8 * zoom));
+        else paintEvaOre(screen, art.equipment, point.x, point.y, Math.max(3, 7 * zoom));
       }
       for (const shot of mining.projectiles) {
         const point = worldPoint(shot.position);
