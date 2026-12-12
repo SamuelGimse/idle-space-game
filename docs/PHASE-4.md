@@ -49,7 +49,7 @@ Alle aktive rom nås fra hovedgangen; alle seks utbyggingshatcher nås uten å k
 | Cargo Hold | Låst | Kun fysisk arbeidstid, ingen materialer |
 | Smelter | Låst | Scrap og arbeid |
 | Collection Room | Låst | Materialer og arbeid, balanse gjenstår |
-| Workshop | Låst | Materialer og arbeid; fysisk crafting-rom, oppskrifter og balanse avklares |
+| Workshop | Låst | 2 iron bars og arbeid; fysisk Workbench og Fabricator med komponentoppskrifter |
 | Airlock | Låst | Materialer og arbeid, balanse gjenstår |
 | Robot Bay | Låst | Materialer og arbeid, balanse gjenstår |
 | Greenhouse | Låst | Materialer og arbeid, balanse gjenstår |
@@ -57,6 +57,8 @@ Alle aktive rom nås fra hovedgangen; alle seks utbyggingshatcher nås uten å k
 | Mining Probe Bay | Låst | Materialer, arbeid og relevant teknologi |
 
 Cockpitens pilotkontroller, Engine Bay, hovedgangen og ett solcellepanel er operative. Work PC og Build PC er separat låst og har mørke skjermer ved ny start. Ingen aktive produksjonsroboter ved ny spillstart. Gamle saves skal ikke miste allerede låste opp maskiner, terminaler og roboter.
+
+Crafting og Build PC-oppgraderinger følger [Workshop crafting](design/WORKSHOP-CRAFTING.md). Komponenter produseres fysisk og gir valgfrie oppgraderinger etter Workshop-opplåsing; ingen nye startavhengigheter. Foreløpig kraftkrav: Workbench 0 W, Fabricator 20 W.
 
 Låste rom er fysisk til stede, mørke og nedbrutte. Klikk åpner rommets egen restaureringsmeny med tilstand, krav, prioritet og fremdrift. Reservasjon, fysisk henting, arbeid og ferdigstillelse skal være del av eksisterende ordremodell. Oppdrag opprettes og gjennomføres også mens Work PC er låst; når den er opplåst, viser den eksisterende oppdrag uten at spilleren må besøke PC for å bestille dem. Låste maskiner er ute av drift, og vanlig fritids-AI velger ikke låste rom. Arbeidsfremdrift overlever pause, søvn og lagring. Rommet får lys og funksjoner først når restaureringen tillater det.
 

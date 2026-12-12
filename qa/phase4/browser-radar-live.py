@@ -65,10 +65,15 @@ def run(browser, origin, output, vue):
     button(page, 'Back to radar').click()
     expect(region.get_by_text('Current course', exact=False)).to_have_count(0)
 
-    button(page, 'Upgrade radar').click()
-    expect(region).to_contain_text('Range 3600 px')
+    expect(button(page, 'Upgrade radar')).to_have_count(0)
+    button(page, 'Open Construction PC').click()
+    expect(page.get_by_text('Construction PC is offline.', exact=False)).to_be_visible()
+    expect(button(page, 'Upgrade radar')).to_have_count(0)
+    button(page, 'Close panel' if vue else 'Close').click()
+    radar.click()
+    expect(region).to_contain_text('Range 1800 px')
     expect(region.get_by_role('button', name='Inspect Iron asteroid')).to_be_visible()
-    expect(region).to_contain_text('Within radar range')
+    expect(region).to_contain_text('Outside radar range')
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
     page.screenshot(path=str(output / ('radar-live-vue.png' if vue else 'radar-live-offline.png')))
 
@@ -78,7 +83,7 @@ def run(browser, origin, output, vue):
     assert not errors, errors
     context.close()
     print('PASS live radar:', 'Vue' if vue else 'generated offline',
-          'known objects, keyboard, marker inspection, return, upgrade, explicit course')
+          'known objects, keyboard, marker inspection, return, locked Build PC, explicit course')
 
 
 def main():

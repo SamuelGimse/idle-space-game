@@ -56,6 +56,10 @@ const {
   scrap,
   components,
   craftingRecipes,
+  legacyLayout,
+  upgradeOptions,
+  craftPowerSummary,
+  requestUpgrade,
   requestCraft,
   restorationRows,
   food,
@@ -98,7 +102,6 @@ const {
   toggleCannon,
   toggleMagnet,
   toggleMiningPriority,
-  upgradeCannon,
   cancelMiningUpgrade,
   flight,
   furnace,
@@ -718,14 +721,21 @@ function changeTransportPolicy(event: Event): void {
             <template
               v-else
             >
-              <small>Each upgrade adds two manual queue slots. Prototype upgrade; material costs are not
-                implemented yet.</small>
+              <small>Each upgrade adds two manual queue slots.</small>
               <button
+                v-if="legacyLayout"
                 type="button"
                 :disabled="!canUpgrade"
                 @click="upgradePc"
               >
                 {{ upgradeLabel }}
+              </button>
+              <button
+                v-else
+                type="button"
+                @click="select(stationFor('constructionPc'))"
+              >
+                Open Construction PC
               </button>
             </template>
           </template>
@@ -735,24 +745,49 @@ function changeTransportPolicy(event: Event): void {
             <small>Construction PC is offline. Restore Workshop to bring it online. Restore existing
               rooms from their own menus.</small>
           </template>
-          <BuildQueuePanel
+          <template
             v-else-if="panel === 'construction'"
-            :rows="buildRows"
-            :can-order="canOrder && storageReady"
-            :placement-active="placementActive"
-            :placement-description="placementDescription"
-            :placement-valid="placementValid"
-            @add="addBuild"
-            @move="moveBuild"
-            @cancel="cancelBuild"
-            @pause="pauseBuild"
-            @place="beginBlueprint"
-            @nudge="nudgeBlueprint"
-            @rotate="rotateBlueprint"
-            @mirror="mirrorBlueprint"
-            @confirm="confirmBlueprint"
-            @dismiss="cancelBlueprint"
-          />
+          >
+            <BuildQueuePanel
+              :rows="buildRows"
+              :can-order="canOrder && storageReady"
+              :placement-active="placementActive"
+              :placement-description="placementDescription"
+              :placement-valid="placementValid"
+              @add="addBuild"
+              @move="moveBuild"
+              @cancel="cancelBuild"
+              @pause="pauseBuild"
+              @place="beginBlueprint"
+              @nudge="nudgeBlueprint"
+              @rotate="rotateBlueprint"
+              @mirror="mirrorBlueprint"
+              @confirm="confirmBlueprint"
+              @dismiss="cancelBlueprint"
+            />
+            <template
+              v-if="!legacyLayout"
+            >
+              <strong>Equipment upgrades</strong>
+              <small>Work PC, radar and prototype collector upgrades apply immediately. Physical mining
+                upgrades require active work.</small>
+              <div
+                v-for="option in upgradeOptions"
+                :key="option.id"
+              >
+                <small>{{ option.detail }}</small>
+                <button
+                  type="button"
+                  :disabled="!option.canOrder"
+                  @click="requestUpgrade(option.id)"
+                >
+                  {{ option.label }}
+                </button>
+              </div>
+              <small>Metal plates: {{ components.metalPlate.available }} · Mechanical parts:
+                {{ components.mechanicalPart.available }}</small>
+            </template>
+          </template>
           <ProductionPanel
             v-else-if="panel === 'production' || panel === 'inventory'"
             :mode="panel"
@@ -894,13 +929,20 @@ function changeTransportPolicy(event: Event): void {
             <small>Radar L{{ radar.level }} · {{ radar.range }} px ·
               {{ radar.discoveries }} discoveries</small>
             <button
+              v-if="legacyLayout"
               type="button"
               :disabled="radar.level >= 3"
               @click="upgradeRadar"
             >
               Upgrade radar
             </button>
-            <small>Prototype upgrade · no material cost yet.</small>
+            <button
+              v-else
+              type="button"
+              @click="select(stationFor('constructionPc'))"
+            >
+              Open Construction PC
+            </button>
             <RadarMap
               :map="radarMap"
               :details="radarTargets"
@@ -1034,6 +1076,7 @@ function changeTransportPolicy(event: Event): void {
             >
               <small>Crafting workshop · Workbench and Fabricator</small>
               <small>Iron bars available: {{ ironBars.available }}</small>
+              <small>{{ craftPowerSummary }}</small>
               <div
                 v-for="recipe in craftingRecipes"
                 :key="recipe.id"
@@ -1186,10 +1229,9 @@ function changeTransportPolicy(event: Event): void {
                 {{ miningReadout.next.upgradeSeconds }} s active work</small>
               <button
                 type="button"
-                :disabled="!miningReadout.canUpgradeCannon"
-                @click="upgradeCannon"
+                @click="select(stationFor('constructionPc'))"
               >
-                Upgrade cannon
+                Open Construction PC
               </button>
             </template>
             <template
@@ -1250,10 +1292,9 @@ function changeTransportPolicy(event: Event): void {
                 {{ miningReadout.collectorNext.seconds }} s active work</small>
               <button
                 type="button"
-                :disabled="!miningReadout.canUpgradeCollector"
-                @click="upgradeCollector"
+                @click="select(stationFor('constructionPc'))"
               >
-                Upgrade collector
+                Open Construction PC
               </button>
             </template>
             <template
@@ -1300,11 +1341,19 @@ function changeTransportPolicy(event: Event): void {
               Restore Collection Room
             </button>
             <button
+              v-if="legacyLayout"
               type="button"
               :disabled="collectorLevel >= 3 || !collectorAvailable"
               @click="upgradeCollector"
             >
               Upgrade collector
+            </button>
+            <button
+              v-else
+              type="button"
+              @click="select(stationFor('constructionPc'))"
+            >
+              Open Construction PC
             </button>
             <small>Prototype upgrade. Physical collector and magnet are planned.</small>
           </template>

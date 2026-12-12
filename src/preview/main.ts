@@ -187,8 +187,8 @@ async function start(): Promise<void> {
     ironOre: art.equipment.stockIronOre?.toDataURL() ?? '',
     ironBar: art.equipment.stockIronIngot?.toDataURL() ?? '',
     scrap: art.equipment.stockIronOre?.toDataURL() ?? '',
-    metalPlate: art.equipment.stockIronIngot?.toDataURL() ?? '',
-    mechanicalPart: art.equipment.stockIronIngot?.toDataURL() ?? '',
+    metalPlate: art.equipment.stockMetalPlate?.toDataURL() ?? '',
+    mechanicalPart: art.equipment.stockMechanicalPart?.toDataURL() ?? '',
   };
   element<HTMLImageElement>('callum').src = art.callum;
   element<HTMLImageElement>('ellie').src = art.ellie;
@@ -795,16 +795,19 @@ async function start(): Promise<void> {
           'Work PC level ' + director.level + ' / 5 · Each upgrade adds two manual slots.',
         ),
       );
-      const upgrade = button(session.upgradeLabel, () => {
-        director.upgradeComputer();
-        renderPanel();
-        updateStatus();
-      });
-      upgrade.disabled = !session.canUpgrade;
-      container.append(
-        upgrade,
-        block('small', 'Prototype upgrade: costs are not implemented yet.'),
-      );
+      if (session.layoutId === 'home-v4') {
+        container.append(
+          button('Open Construction PC', () => choose(stationFor('constructionPc'))),
+        );
+      } else {
+        const upgrade = button(session.upgradeLabel, () => {
+          session.requestUpgrade('computer');
+          renderPanel();
+          updateStatus();
+        });
+        upgrade.disabled = !session.canUpgrade;
+        container.append(upgrade, block('small', 'Prototype upgrade · no material cost yet.'));
+      }
       return;
     }
     container.append(block('small', session.queueSummary));
@@ -1027,6 +1030,32 @@ async function start(): Promise<void> {
     );
   }
 
+  function upgradeControls(container: HTMLElement): void {
+    container.append(
+      block('strong', 'Equipment upgrades'),
+      block(
+        'small',
+        'Work PC, radar and prototype collector upgrades apply immediately. Physical mining upgrades require active work.',
+      ),
+    );
+    for (const option of session.upgradeOptions) {
+      const upgrade = button(option.label, () => {
+        if (!session.requestUpgrade(option.id))
+          inform('Upgrade unavailable or insufficient materials');
+        renderPanel();
+        updateStatus();
+      });
+      upgrade.disabled = !option.canOrder;
+      container.append(block('small', option.detail), upgrade);
+    }
+    container.append(
+      block(
+        'small',
+        `Metal plates: ${session.components.metalPlate.available} · Mechanical parts: ${session.components.mechanicalPart.available}`,
+      ),
+    );
+  }
+
   function radarControls(container: HTMLElement): void {
     const universe = session.systems.universe;
     container.append(
@@ -1035,12 +1064,16 @@ async function start(): Promise<void> {
         `Radar L${universe.radarLevel} · ${universe.radarRange} px · ${universe.knownIds.length} discoveries`,
       ),
     );
-    const upgrade = button('Upgrade radar', () => {
-      session.upgradeRadar();
-      renderPanel();
-    });
-    upgrade.disabled = universe.radarLevel >= 3;
-    container.append(upgrade, block('small', 'Prototype upgrade · no material cost yet.'));
+    if (session.layoutId === 'home-v4') {
+      container.append(button('Open Construction PC', () => choose(stationFor('constructionPc'))));
+    } else {
+      const upgrade = button('Upgrade radar', () => {
+        session.upgradeRadar();
+        renderPanel();
+      });
+      upgrade.disabled = universe.radarLevel >= 3;
+      container.append(upgrade, block('small', 'Prototype upgrade · no material cost yet.'));
+    }
     const map = readRadarMap(session.systems, radarSelection);
     const region = block('section', '', 'radar-map');
     region.setAttribute('aria-label', 'Navigation map');
@@ -1262,6 +1295,7 @@ async function start(): Promise<void> {
       if (session.constructionAvailable) {
         blueprintControls(content);
         buildControls(content);
+        if (session.layoutId === 'home-v4') upgradeControls(content);
       } else
         content.append(
           block(
@@ -1308,7 +1342,10 @@ async function start(): Promise<void> {
           );
       } else if (room.roomId === 'makerLab') {
         content.append(block('small', 'Crafting workshop · Workbench and Fabricator'));
-        content.append(block('small', `Iron bars available: ${session.ironBars.available}`));
+        content.append(
+          block('small', `Iron bars available: ${session.ironBars.available}`),
+          block('small', session.craftPowerSummary),
+        );
         for (const recipe of session.craftingRecipes) {
           const order = button(recipe.label, () => {
             if (!session.requestCraft(recipe.id))
@@ -1433,15 +1470,9 @@ async function start(): Promise<void> {
         if (next) {
           const bars = 'upgradeBars' in next ? next.upgradeBars : next.bars;
           const seconds = 'upgradeSeconds' in next ? next.upgradeSeconds : next.seconds;
-          const order = button(cannon ? 'Upgrade cannon' : 'Upgrade collector', () => {
-            if (cannon) session.requestCannonUpgrade();
-            else session.upgradeCollector();
-            renderPanel();
-          });
-          order.disabled = cannon ? !info.canUpgradeCannon : !info.canUpgradeCollector;
           content.append(
             block('small', `Next level: ${bars} iron bars · ${seconds} s work`),
-            order,
+            button('Open Construction PC', () => choose(stationFor('constructionPc'))),
           );
         }
         if (upgrade) {
@@ -1462,11 +1493,15 @@ async function start(): Promise<void> {
       }
     } else if (panel === 'collector') {
       const level = session.systems.universe.collectorLevel;
-      const upgrade = button('Upgrade collector', () => {
-        session.upgradeCollector();
-        renderPanel();
-      });
-      upgrade.disabled = level >= 3 || !session.collectorAvailable;
+      const upgrade =
+        session.layoutId === 'home-v4'
+          ? button('Open Construction PC', () => choose(stationFor('constructionPc')))
+          : button('Upgrade collector', () => {
+            session.upgradeCollector();
+            renderPanel();
+          });
+      upgrade.disabled =
+        session.layoutId !== 'home-v4' && (level >= 3 || !session.collectorAvailable);
       if (!session.collectorAvailable) {
         content.append(button('Restore Collection Room', () => openRoom('collection')));
       }

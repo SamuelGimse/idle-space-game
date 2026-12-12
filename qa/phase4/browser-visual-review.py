@@ -209,15 +209,14 @@ def review_context(browser, origin, output, profile_name, options, state, fixtur
             close(page)
         assert not errors, errors
         print('PASS visual review', prefix, 'frozen full snapshot, real canvas pick and captures')
-        # The optional cockpit probe is terminal: if the fixture triggers a Vue
-        # render error, keep that evidence rather than using the broken page
-        # for subsequent assertions. It never counts as a passed check.
+        # A normal furniture selection opens the station panel, not a popover.
+        # Preserve the screenshot and require the real canvas pick to succeed.
         if not mobile and state == 'restored':
             click_tile(page, 67.5, 13.5)
             page.wait_for_timeout(350)
-            heading = page.locator('.popover .heading strong')
-            observed = heading.inner_text() if heading.count() else 'No panel opened'
-            matched = observed == 'Ellie’s observation seat' and not errors
+            selection = page.locator('.panel.selection .detail')
+            observed = selection.inner_text() if selection.count() else 'No station selected'
+            matched = 'Ellie’s observation seat' in observed and not errors
             path = output / (prefix + '-child-seat-probe.png')
             page.screenshot(path=str(path), animations='disabled')
             metadata.append({
@@ -228,6 +227,7 @@ def review_context(browser, origin, output, profile_name, options, state, fixtur
             })
             print('CHILD SEAT PROBE', profile_name, observed, 'PASS' if matched else 'REVIEW',
                   'page errors:', errors)
+            assert matched, (observed, errors)
 
     finally:
         context.close()

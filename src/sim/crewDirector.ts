@@ -96,6 +96,7 @@ export class CrewDirector {
   private readonly harvest: () => boolean;
   private readonly meals: DomesticMeals | null;
   private readonly mayEat: () => boolean;
+  private readonly payComputerUpgrade: () => boolean;
   private readonly exclusiveWork: () => boolean;
   private lastPhase: CrewPhase = 'work';
   private autoIndex = 0;
@@ -127,6 +128,7 @@ export class CrewDirector {
     harvest: () => boolean = () => true,
     meals: DomesticMeals | null = null,
     mayEat: () => boolean = () => true,
+    payComputerUpgrade: () => boolean = () => true,
     exclusiveWork: () => boolean = () => false,
   ) {
     this.travel = travel;
@@ -142,6 +144,7 @@ export class CrewDirector {
     this.harvest = harvest;
     this.meals = meals;
     this.mayEat = mayEat;
+    this.payComputerUpgrade = payComputerUpgrade;
     this.exclusiveWork = exclusiveWork;
   }
 
@@ -403,8 +406,14 @@ export class CrewDirector {
   }
 
   upgradeComputer(): number {
-    if (!terminalAvailable(this.travel.ship, 'desk')) return this.capacity;
-    this.computerLevel = Math.min(computer.maxLevel, this.computerLevel + 1);
+    if (
+      !terminalAvailable(this.travel.ship, 'desk') ||
+      !terminalAvailable(this.travel.ship, 'constructionPc') ||
+      this.computerLevel >= computer.maxLevel ||
+      !this.payComputerUpgrade()
+    )
+      return this.capacity;
+    this.computerLevel++;
     return this.capacity;
   }
 
