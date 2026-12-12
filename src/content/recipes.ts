@@ -4,7 +4,7 @@ import type {
 
 export type Recipe = {
   readonly id: string;
-  readonly stationId: 'furnace';
+  readonly stationId: 'furnace' | 'craftBench' | 'makerBench';
   readonly label: string;
   readonly input: { readonly material: MaterialId; readonly quantity: number };
   readonly durationSeconds: number;
@@ -19,3 +19,38 @@ export const smeltIron = {
   input: { material: 'ironOre', quantity: 1 },
   output: { material: 'ironBar', quantity: 1 },
 } as const satisfies Recipe;
+
+// Prototype balance: one physical unit in, one physical component out.
+export const craftRecipes = [
+  {
+    id: 'craftPlate',
+    stationId: 'craftBench',
+    label: 'Craft metal plate',
+    durationSeconds: 8,
+    input: { material: 'ironBar', quantity: 1 },
+    output: { material: 'metalPlate', quantity: 1 },
+  },
+  {
+    id: 'craftPart',
+    stationId: 'makerBench',
+    label: 'Craft mechanical part',
+    durationSeconds: 16,
+    input: { material: 'ironBar', quantity: 1 },
+    output: { material: 'mechanicalPart', quantity: 1 },
+  },
+] as const satisfies readonly Recipe[];
+
+export type CraftRecipeId = (typeof craftRecipes)[number]['id'];
+export type RecipeId = typeof smeltIron.id | CraftRecipeId;
+
+const recipes = [smeltIron, ...craftRecipes];
+
+export function isRecipeId(id: string): id is RecipeId {
+  return recipes.some((recipe) => recipe.id === id);
+}
+
+export function recipeFor(id: RecipeId): Recipe {
+  const recipe = recipes.find((entry) => entry.id === id);
+  if (!recipe) throw new Error('Unknown production recipe');
+  return recipe;
+}

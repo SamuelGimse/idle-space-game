@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type {
+  ComponentId,
   StockView,
 } from '../sim/inventory.ts';
 import {
@@ -28,6 +29,7 @@ const props = defineProps<{
   ore: StockView;
   bars: StockView;
   scrap?: StockView | undefined;
+  components?: Partial<Record<ComponentId, StockView>> | undefined;
   cargoRestored?: boolean;
   rows: readonly ProductionRow[];
   summary: string;
@@ -73,6 +75,7 @@ function assign(id: string, event: Event): void {
         :ore="ore"
         :bars="bars"
         :scrap="scrap"
+        :components="components"
         :temporary="temporaryStorage ?? !storageReady"
       />
       <small

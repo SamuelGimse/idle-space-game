@@ -5,6 +5,9 @@ import {
   stationsFor,
 } from '../content/home.ts';
 import {
+  type CraftRecipeId,
+  craftRecipes,
+  recipeFor,
   smeltIron,
 } from '../content/recipes.ts';
 import {
@@ -61,6 +64,9 @@ import {
   Inventory,
 } from './inventory.ts';
 import {
+  materialNames,
+} from './inventoryGrid.ts';
+import {
   Journey,
 } from './journey.ts';
 import {
@@ -72,7 +78,7 @@ import {
   machinePriorities,
   type MachinePriority,
   ProductionOrders,
-  productionStatusLabels,
+  productionStatusLabel,
   transportLabel,
 } from './production.ts';
 import {
@@ -202,6 +208,7 @@ export class CrewSession {
         this.systems.furnaceDamaged ||
         this.restoration.active ||
         !!this.mining?.callumCargo ||
+        !!this.production.craftingOrder ||
         this.food.carryingHarvest,
       () => this.food.canHarvest && (!this.food.active || !this.callumCargo),
       () => this.food.harvest(),
@@ -315,6 +322,13 @@ export class CrewSession {
     this.actors.resetYields();
     this.production.restore(saved.production);
     if (saved.restoration) this.restoration.restore(saved.restoration);
+    if (
+      !this.workshopRestored &&
+      (saved.production.orders.some((order) => order.recipeId !== smeltIron.id) ||
+        this.components.metalPlate.total ||
+        this.components.mechanicalPart.total)
+    )
+      throw new Error('Workshop not restored');
     if (this.food.active) {
       this.food.restore(saved.food ?? new DomesticFood(this.world).snapshot());
     }
@@ -322,6 +336,8 @@ export class CrewSession {
       !this.storageReady &&
       (this.ironOre.total ||
         this.ironBars.total ||
+        this.components.metalPlate.total ||
+        this.components.mechanicalPart.total ||
         saved.production.orders.length ||
         saved.construction.orders.length)
     )
@@ -417,9 +433,9 @@ export class CrewSession {
       this.ironOre.total +
       this.ironBars.total +
       this.scrap.total +
-      Number(!!this.carriedMaterial) +
-      this.production.furnaceOre +
-      this.production.furnaceBars +
+      this.components.metalPlate.total +
+      this.components.mechanicalPart.total +
+      this.production.inFlightUnits +
       (this.mining?.storageReserved ?? 0)
     );
   }
@@ -574,7 +590,9 @@ export class CrewSession {
   }
 
   get furnaceReadout() {
-    const order = this.production.pending.find((entry) => entry.status === 'smelting');
+    const order = this.production.pending.find(
+      (entry) => entry.stationId === 'furnace' && entry.status === 'smelting',
+    );
     const condition = !this.furnaceRestored
       ? 'Unrestored'
       : this.systems.furnaceDamaged
@@ -1000,6 +1018,11 @@ export class CrewSession {
       const seat = stationFor('pilotSeat', this.world);
       if (seat && this.travel.canReach(seat)) return { ...seat, id: 'manual-flight' };
     }
+    const craft = this.production.craftingOrder;
+    if (craft && !this.construction.carried && this.workshopRestored) {
+      const station = stationFor(craft.stationId, this.world);
+      if (station && this.travel.canReach(station)) return { ...station, id: 'craft:' + craft.id };
+    }
     if (construction) return construction;
     if (this.collectorAvailable && this.storageReady && !this.systems.manualRequested)
       return (
@@ -1015,6 +1038,20 @@ export class CrewSession {
 
   private workExternal(dt: number): void {
     if (this.carriedMaterial && !this.bot.enabled) return;
+    const craft = this.production.craftingOrder;
+    if (this.travel.active?.id.startsWith('craft:')) {
+      if (
+        craft &&
+        this.workshopRestored &&
+        this.travel.active.id === 'craft:' + craft.id &&
+        stationFor(craft.stationId, this.world)?.tiles.some(
+          (point) => point.x === this.travel.position.x && point.y === this.travel.position.y,
+        ) &&
+        this.production.workCraft(craft.id, dt)
+      )
+        this.travel.cancel();
+      return;
+    }
     if (this.travel.active?.id.startsWith('mining:')) {
       if (
         this.mining?.work(
@@ -1128,7 +1165,9 @@ export class CrewSession {
         : this.systems.furnaceDamaged
           ? 'Furnace paused · waiting for repair'
           : 'Furnace paused · waiting for solar power';
-    if (this.production.pendingCount) return 'Waiting for iron ore';
+    if (this.production.craftingOrder) return 'Callum · Workshop crafting';
+    const waiting = this.production.pending[0];
+    if (waiting) return productionStatusLabel(waiting);
     return this.botAvailable
       ? 'No transport pending · Pip explores when idle'
       : 'No robot installed';
@@ -1214,6 +1253,7 @@ export class CrewSession {
     if (this.travel.active?.id.startsWith('mining:'))
       return 'Mining logistics · ' + this.travel.state;
     if (this.travel.active?.id.startsWith('restore:')) return 'Restoration · ' + this.travel.state;
+    if (this.travel.active?.id.startsWith('craft:')) return 'Crafting · ' + this.travel.state;
     if (this.food.meals?.active) return this.foodReadout.meal?.state ?? 'Meal';
     if (this.travel.active?.id === 'food-delivery') {
       return 'Delivering garden food to the refrigerator';
@@ -1308,6 +1348,43 @@ export class CrewSession {
     return this.production.stock('ironBar');
   }
 
+  get workshopRestored(): boolean {
+    return this.world.layoutId === 'home-v4' && !this.world.lockedRooms?.has('makerLab');
+  }
+
+  get components() {
+    return {
+      metalPlate: this.production.stock('metalPlate'),
+      mechanicalPart: this.production.stock('mechanicalPart'),
+    };
+  }
+
+  get craftingRecipes() {
+    return craftRecipes.map((recipe) => ({
+      id: recipe.id,
+      label: recipe.label,
+      detail: `${recipe.stationId === 'craftBench' ? 'Workbench' : 'Fabricator'} · ${recipe.input.quantity} ${materialNames[recipe.input.material]} · ${recipe.durationSeconds} s active work`,
+      canOrder:
+        this.workshopRestored &&
+        this.storageReady &&
+        this.canOrder &&
+        this.production.stock(recipe.input.material).available >= recipe.input.quantity,
+    }));
+  }
+
+  requestCraft(recipeId: CraftRecipeId): boolean {
+    const recipe = this.craftingRecipes.find((entry) => entry.id === recipeId);
+    if (!recipe?.canOrder) return false;
+    let orderId: string;
+    do {
+      orderId = `craft-${this.nextProductionId++}`;
+    } while (this.production.get(orderId));
+    this.production.submit(orderId, recipeId);
+    this.dispatchTransport();
+    this.director.refreshProduction();
+    return true;
+  }
+
   get carriedMaterial() {
     return this.production.carriedMaterial;
   }
@@ -1317,37 +1394,45 @@ export class CrewSession {
   }
 
   get productionSummary(): string {
-    const carried =
-      this.carriedMaterial === 'ironOre'
-        ? '1 Iron ore'
-        : this.carriedMaterial === 'ironBar'
-          ? '1 Iron bar'
-          : 'Empty';
+    const carried = this.carriedMaterial ? '1 ' + materialNames[this.carriedMaterial] : 'Empty';
     return `Carrying: ${carried}${this.carriedMaterial && this.bot.enabled ? ' (Pip)' : ''} · Furnace: ${this.production.furnaceOre} ore / ${this.production.furnaceBars} bar · Delivered: ${this.production.completed}`;
   }
 
   get productionRows(): readonly ProductionRow[] {
-    return this.production.pending.map((order) => ({
-      id: order.id,
-      label: isAutomaticOrder(order.id) ? smeltIron.label + ' · Automatic' : smeltIron.label,
-      status:
-        order.status === 'smelting'
-          ? `${this.systems.furnacePowered ? productionStatusLabels[order.status] : this.systems.furnaceDamaged ? 'Waiting for repair' : 'Waiting for solar power'} · ${Math.min(99, Math.floor((order.progressSeconds / smeltIron.durationSeconds) * 100))}%`
-          : productionStatusLabels[order.status],
-      canCancel: canCancelProduction(order),
-      assignment: this.assignments.get(order.id) ?? 'default',
-      worker:
-        order.status === 'smelting'
-          ? 'Furnace'
-          : this.production.nextTransport(() => true)?.orderId === order.id
-            ? this.transportWorker
-            : transportModeLabels[this.assignments.get(order.id) ?? this.policy],
-      locked: order.status === 'carrying-ore' || order.status === 'carrying-bar',
-    }));
+    return this.production.pending.map((order) => {
+      const recipe = recipeFor(order.recipeId);
+      const crafting = order.stationId !== 'furnace';
+      const state =
+        !crafting && order.status === 'smelting' && !this.systems.furnacePowered
+          ? this.systems.furnaceDamaged
+            ? 'Waiting for repair'
+            : 'Waiting for solar power'
+          : productionStatusLabel(order);
+      return {
+        id: order.id,
+        label: isAutomaticOrder(order.id) ? recipe.label + ' · Automatic' : recipe.label,
+        status:
+          order.status === 'smelting'
+            ? `${state} · ${Math.min(99, Math.floor((order.progressSeconds / recipe.durationSeconds) * 100))}%`
+            : state,
+        canCancel: canCancelProduction(order),
+        assignment: this.assignments.get(order.id) ?? 'default',
+        worker:
+          order.status === 'smelting'
+            ? crafting
+              ? 'Callum'
+              : 'Furnace'
+            : this.production.nextTransport(() => true)?.orderId === order.id
+              ? this.transportWorker
+              : transportModeLabels[this.assignments.get(order.id) ?? this.policy],
+        locked: order.status === 'carrying-ore' || order.status === 'carrying-bar',
+      };
+    });
   }
 
   requestSmeltIron(id?: string): boolean {
-    if (id !== undefined && this.production.get(id)) return true;
+    if (id !== undefined && this.production.get(id))
+      return this.production.get(id)?.recipeId === smeltIron.id;
     if (
       !this.furnaceRestored ||
       !this.cargoRestored ||

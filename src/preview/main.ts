@@ -183,6 +183,8 @@ async function start(): Promise<void> {
     ironOre: art.equipment.stockIronOre?.toDataURL() ?? '',
     ironBar: art.equipment.stockIronIngot?.toDataURL() ?? '',
     scrap: art.equipment.stockIronOre?.toDataURL() ?? '',
+    metalPlate: art.equipment.stockIronIngot?.toDataURL() ?? '',
+    mechanicalPart: art.equipment.stockIronIngot?.toDataURL() ?? '',
   };
   element<HTMLImageElement>('callum').src = art.callum;
   element<HTMLImageElement>('ellie').src = art.ellie;
@@ -240,7 +242,7 @@ async function start(): Promise<void> {
 
   function choose(station: Station | undefined): void {
     if (!station) return;
-    if (station.id === 'makerBench') {
+    if (station.id === 'makerBench' || station.id === 'craftBench') {
       openRoom('makerLab');
       return;
     }
@@ -338,7 +340,12 @@ async function start(): Promise<void> {
 
   function storageControls(container: HTMLElement): void {
     const page = inventoryPage(
-      { ironOre: session.ironOre, ironBar: session.ironBars, scrap: session.scrap },
+      {
+        ironOre: session.ironOre,
+        ironBar: session.ironBars,
+        scrap: session.scrap,
+        ...session.components,
+      },
       inventoryPageIndex,
     );
     inventoryPageIndex = page.page;
@@ -1214,11 +1221,23 @@ async function start(): Promise<void> {
             ),
           );
       } else if (room.roomId === 'makerLab') {
+        content.append(block('small', 'Crafting workshop · Workbench and Fabricator'));
+        content.append(block('small', `Iron bars available: ${session.ironBars.available}`));
+        for (const recipe of session.craftingRecipes) {
+          const order = button(recipe.label, () => {
+            if (!session.requestCraft(recipe.id))
+              inform('Missing materials, prerequisites or queue full');
+            renderPanel();
+          });
+          order.disabled = !recipe.canOrder;
+          content.append(block('small', recipe.detail), order);
+        }
         content.append(
           block(
             'small',
-            'Crafting workshop · Fabricator installed. Component recipes are not available yet.',
+            `Metal plates: ${session.components.metalPlate.total} · Mechanical parts: ${session.components.mechanicalPart.total}`,
           ),
+          block('small', 'Components are delivered to storage. Manage orders at the Work PC.'),
         );
       } else if (room.roomId === 'storage') {
         if (room.canRecoverScrap)

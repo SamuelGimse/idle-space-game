@@ -5,6 +5,7 @@ import {
 } from 'vue';
 
 import type {
+  ComponentId,
   StockView,
 } from '../sim/inventory.ts';
 import {
@@ -17,13 +18,19 @@ const props = defineProps<{
   ore: StockView;
   bars: StockView;
   scrap?: StockView | undefined;
+  components?: Partial<Record<ComponentId, StockView>> | undefined;
   temporary?: boolean;
 }>();
 const page = ref(0);
 const selected = ref(0);
 const grid = computed(() =>
   inventoryPage(
-    { ironOre: props.ore, ironBar: props.bars, ...(props.scrap ? { scrap: props.scrap } : {}) },
+    {
+      ironOre: props.ore,
+      ironBar: props.bars,
+      ...(props.scrap ? { scrap: props.scrap } : {}),
+      ...props.components,
+    },
     page.value,
   ));
 const description = computed(() => {
@@ -156,8 +163,13 @@ function changePage(displacement: number): void {
 .ironOre {
   background-image: url('../assets/items/stockIronOre.png');
 }
-.ironBar {
+.ironBar,
+.metalPlate,
+.mechanicalPart {
   background-image: url('../assets/items/stockIronIngot.png');
+}
+.mechanicalPart {
+  filter: sepia(0.6);
 }
 .quantity,
 .reservation {
