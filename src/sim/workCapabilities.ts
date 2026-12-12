@@ -142,11 +142,13 @@ function manual(ref: WorkOrderRef, context: Context): WorkCapabilities {
 function production(ref: WorkOrderRef, context: Context): WorkCapabilities {
   const order = context.snapshot.production.orders.find((entry) => entry.id === ref.id);
   if (!order) return missing(ref, 'stale-order');
-  if (order.status === 'completed' || order.status === 'cancelled')
+  if (order.status === 'completed' || order.status === 'cancelled') {
     return missing(ref, 'terminal-order');
+  }
   const carrying = order.status === 'carrying-ore' || order.status === 'carrying-bar';
-  const worker =
-    order.status === 'smelting' ? 'furnace' : carrying ? (context.botEnabled ? 'pip' : 'callum') : null;
+  let worker: WorkCapabilities['effectiveWorker'] = null;
+  if (order.status === 'smelting') worker = 'furnace';
+  if (carrying) worker = context.botEnabled ? 'pip' : 'callum';
   const row = makeRow(
     ref,
     order.status,
@@ -158,16 +160,15 @@ function production(ref: WorkOrderRef, context: Context): WorkCapabilities {
     },
     worker,
   );
+  const assignments: Assignments = {
+    default: allowed,
+    auto: allowed,
+    callum: allowed,
+    pip: context.botAvailable ? allowed : denied('unavailable-worker'),
+  };
   return {
     ...row,
-    assignments: carrying
-      ? allAssignments('cargo-in-transit')
-      : {
-        default: allowed,
-        auto: allowed,
-        callum: allowed,
-        pip: context.botAvailable ? allowed : denied('unavailable-worker'),
-      },
+    assignments: carrying ? allAssignments('cargo-in-transit') : assignments,
     requestedAssignment:
       context.snapshot.transportAssignments.find(([id]) => id === order.id)?.[1] ?? 'default',
   };
@@ -180,13 +181,8 @@ function construction(ref: WorkOrderRef, context: Context): WorkCapabilities {
   if (!order) return missing(ref, 'stale-order');
   if (order.stage) {
     const blocked = denied(order.stage === 'carrying' ? 'cargo-in-transit' : 'active-site');
-    return makeRow(
-      ref,
-      order.stage,
-      1,
-      { cancel: blocked, moveUp: blocked, moveDown: blocked },
-      'callum',
-    );
+    const actions = { cancel: blocked, moveUp: blocked, moveDown: blocked };
+    return makeRow(ref, order.stage, 1, actions, 'callum');
   }
   return makeRow(ref, order.placement ? 'placed' : 'unplaced', 1, {
     cancel: allowed,
