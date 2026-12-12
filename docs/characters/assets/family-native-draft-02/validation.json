@@ -1,0 +1,26 @@
+{
+  "status": "structural-checks-passed; visual-review-required",
+  "sourceBase": "55cad69fbf064c31a5d509b4321167f761302b54",
+  "sourceBlob": "5dc9d2ef4c5cbdfb181f9fe50f2e2f3980a7710b",
+  "counts": {
+    "clips": 40,
+    "bodyFrames": 108,
+    "propFrames": 25,
+    "frameRefs": 172,
+    "opaqueBodyPixels": 20810,
+    "foregroundPixels": 160
+  },
+  "passed": [
+    "PNG decode/encode roundtrip byte-for-byte pixels for every generated image",
+    "24x32 native cell parity against generated body and mask cels",
+    "binary alpha, mask copies opaque body pixels",
+    "unique noncolliding clip IDs, positive integer durations, same actor frame refs",
+    "integer local anchors and referenced prop IDs, in-bounds attachment coordinates",
+    "three integer-scaled static contact sheets with deterministic cell placement"
+  ],
+  "notRun": [
+    "Actual game renderer/furniture anchor review",
+    "User visual approval",
+    "Node 24 npm verify at commit time"
+  ]
+}
