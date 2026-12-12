@@ -147,6 +147,10 @@ import {
   drawStarfield,
   paintPlanet,
 } from './space.ts';
+import {
+  paintWeld,
+  paintWorkProgress,
+} from './workEffects.ts';
 
 export type SceneOptions = {
   power: Power;
@@ -171,6 +175,9 @@ export type SceneOptions = {
   botActivity?: PipPose;
   televisionActive?: boolean;
   blueprints?: readonly BlueprintVisual[];
+  buildingProgress?: number;
+  restorationAccess?: string;
+  restorationWeld?: { progress: number };
   solarEnabled?: boolean;
   flightPosition?: FloorTile;
   flightThrust?: FloorTile;
@@ -768,13 +775,24 @@ export function startScene(
     for (const room of world.rooms) {
       if (!world.lockedRooms?.has(room.id)) continue;
       const at = position(room);
-      block(c, at.x, at.y, room.width * tile, room.height * tile, '#080910c9');
+      if (state.restorationAccess === room.id && !camera.exteriorView) {
+        const centerY = feet.y - 14;
+        const darkness = c.createRadialGradient(feet.x, centerY, 8, feet.x, centerY, 34);
+        darkness.addColorStop(0, '#08091036');
+        darkness.addColorStop(1, '#080910c9');
+        c.fillStyle = darkness;
+        c.fillRect(at.x, at.y, room.width * tile, room.height * tile);
+      } else {
+        block(c, at.x, at.y, room.width * tile, room.height * tile, '#080910c9');
+      }
       // Damaged floor marks are deterministic and never create additional collision cells.
       for (let index = 0; index < room.width; index += 2) {
         block(c, at.x + 5 + index * tile, at.y + room.height * tile - 9, 8, 2, '#49362a');
         block(c, at.x + 7 + index * tile, at.y + room.height * tile - 7, 2, 2, '#2e2524');
       }
     }
+    if (state.restorationWeld && !state.eva?.outside && !camera.exteriorView)
+      paintWeld(c, feet, travel.direction, time, state.reducedEffects ?? false);
     if (state.grid) {
       paintGrid(c, world);
       for (const station of stationsFor(world))
@@ -1013,6 +1031,11 @@ export function startScene(
         screen.fillRect(point.x, point.y, part.width * camera.zoom, part.height * camera.zoom);
       }
       screen.restore();
+    }
+    const workProgress = state.restorationWeld?.progress ?? state.buildingProgress;
+    if (workProgress !== undefined && !state.eva?.outside && !camera.exteriorView) {
+      const head = camera.toViewport({ x: feet.x, y: feet.y - 32 });
+      paintWorkProgress(screen, head, camera.zoom, workProgress);
     }
   }
   function hit(event: MouseEvent): Hotspot | undefined {

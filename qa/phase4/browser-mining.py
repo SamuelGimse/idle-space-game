@@ -103,6 +103,7 @@ def run(context, url, output, offline):
     expect(stable.get_by_text('Game saved locally', exact=True)).to_be_visible()
     close(stable, offline)
 
+    context.add_init_script(RESTORATION['WORK_EFFECTS_PROBE'])
     context.add_init_script('''
         window.magnetRangeDraws = 0;
         const drawDash = CanvasRenderingContext2D.prototype.setLineDash;
@@ -121,6 +122,7 @@ def run(context, url, output, offline):
     assert len(initial['restoration']['locked']) == 9
     for name in ('storage', 'smelter', 'collection'):
         restore_room(page, name, offline)
+    assert page.evaluate('window.workEffects.weld > 0 && window.workEffects.progress > 0')
 
     ready = export(page, offline)
     assert all(name not in ready['restoration']['locked'] for name in ROOMS)

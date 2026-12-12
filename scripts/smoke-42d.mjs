@@ -44,6 +44,7 @@ function arrive(travel, goal) {
 }
 
 function finish(restoration, travel, id) {
+  travel.setRestorationAccess(() => restoration.accessRoom);
   assert.equal(restoration.request(id), true, id);
   const recipe = restorationRecipes[id];
   if (recipe.quantity) {
@@ -55,8 +56,16 @@ function finish(restoration, travel, id) {
     assert.equal(restoration.cargo, recipe.material);
     assert.equal(restoration.cancel(id), false);
   }
+  if (id !== 'pip') {
+    const entry = restoration.destination(travel);
+    assert.ok(entry?.id.endsWith(':door'));
+    arrive(travel, entry);
+    assert.equal(restoration.work(travel, 1), true);
+    assert.equal(restoration.readout(id).progress, 0);
+    assert.equal(restoration.welding(travel), null);
+  }
   const work = restoration.destination(travel);
-  assert.ok(work?.id.endsWith(':work'));
+  assert.ok(work?.id.endsWith(id === 'pip' ? ':work' : ':weld'));
   arrive(travel, work);
   assert.equal(restoration.work(travel, recipe.seconds), true);
   assert.equal(restoration.readout(id).locked, false);

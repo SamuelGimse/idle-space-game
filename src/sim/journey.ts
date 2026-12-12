@@ -38,6 +38,7 @@ function heading(from: FloorTile, to: FloorTile): Direction {
 export class Journey {
   private readonly world: Ship;
   private readonly actor: Actor;
+  private restorationAccess: () => string | null = () => null;
   private order: Destination | null = null;
   private path: FloorTile[] | null = null;
   private yieldGoal: Destination | null = null;
@@ -68,7 +69,7 @@ export class Journey {
 
   restore(saved: ReturnType<Journey['snapshot']>): void {
     if (
-      !isWalkable(this.world, saved.position) ||
+      !isWalkable(this.world, saved.position, this.restorationAccess()) ||
       !Number.isFinite(saved.progress) ||
       saved.progress < 0 ||
       saved.progress >= 1 ||
@@ -78,7 +79,7 @@ export class Journey {
       throw new Error('Invalid saved actor');
     if (
       saved.stepEnd &&
-      (!isWalkable(this.world, saved.stepEnd) ||
+      (!isWalkable(this.world, saved.stepEnd, this.restorationAccess()) ||
         Math.abs(saved.stepEnd.x - saved.position.x) +
           Math.abs(saved.stepEnd.y - saved.position.y) !==
           1)
@@ -119,7 +120,15 @@ export class Journey {
   }
 
   canReach(goal: Destination): boolean {
-    return shortestRoute(this.world, this.position, new Set(goal.tiles.map(tileKey))) !== null;
+    return this.findRoute(new Set(goal.tiles.map(tileKey))) !== null;
+  }
+
+  setRestorationAccess(access: () => string | null): void {
+    this.restorationAccess = access;
+  }
+
+  findRoute(goals: ReadonlySet<string>, avoid?: ReadonlySet<string>): FloorTile[] | null {
+    return shortestRoute(this.world, this.position, goals, avoid, this.restorationAccess());
   }
 
   get reservedTiles(): readonly FloorTile[] {
@@ -149,7 +158,7 @@ export class Journey {
   rerouteAround(avoid: ReadonlySet<string>): boolean {
     const goal = this.yieldGoal ?? this.order;
     if (!goal || this.stepEnd) return false;
-    const route = shortestRoute(this.world, this.position, new Set(goal.tiles.map(tileKey)), avoid);
+    const route = this.findRoute(new Set(goal.tiles.map(tileKey)), avoid);
     if (!route) return false;
     this.path = route;
     this.turn();
@@ -213,9 +222,7 @@ export class Journey {
 
   refresh(): void {
     const target = this.yieldGoal ?? this.order;
-    this.path = target
-      ? shortestRoute(this.world, this.actor.position, new Set(target.tiles.map(tileKey)))
-      : null;
+    this.path = target ? this.findRoute(new Set(target.tiles.map(tileKey))) : null;
     this.traffic = false;
     this.turn();
   }
@@ -234,7 +241,7 @@ export class Journey {
     let distance = elapsedSeconds * this.actor.speed;
     while (distance > epsilon) {
       const next = this.path?.[1];
-      if (next && !isWalkable(this.world, next)) {
+      if (next && !isWalkable(this.world, next, this.restorationAccess())) {
         this.refresh();
         continue;
       }

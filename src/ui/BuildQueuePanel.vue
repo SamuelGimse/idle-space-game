@@ -12,6 +12,9 @@ import type {
 import {
   capabilityReason,
 } from '../sim/workCapabilities.ts';
+import {
+  default as ReadoutGauge,
+} from './ReadoutGauge.vue';
 
 defineProps<{
   rows: readonly BuildRow[];
@@ -243,6 +246,14 @@ function drop(index: number): void {
         >
           Cancel
         </button>
+        <ReadoutGauge
+          v-if="order.progress !== null"
+          class="build-progress"
+          :label="`Construction progress · ${order.label}`"
+          :value="order.progress"
+          :maximum="1"
+          :description="`${Math.floor(order.progress * 100)}%`"
+        />
       </div>
     </div>
   </section>
@@ -281,6 +292,9 @@ function drop(index: number): void {
 }
 .build-label {
   flex: 1 1 140px;
+}
+.build-progress {
+  flex-basis: 100%;
 }
 small {
   display: block;

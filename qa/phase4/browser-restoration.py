@@ -12,10 +12,19 @@ from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 ROOMS = {
-    'storage': (9.5, 7.5, 'Cargo hold'),
+    'storage': (6.5, 8.5, 'Cargo hold'),
     'smelter': (17.5, 7.5, 'Smelter'),
     'collection': (17.5, 18.5, 'Collection room'),
 }
+WORK_EFFECTS_PROBE = '''
+    window.workEffects = { weld: 0, progress: 0 };
+    const paintWorkRect = CanvasRenderingContext2D.prototype.fillRect;
+    CanvasRenderingContext2D.prototype.fillRect = function (...rect) {
+      if (this.fillStyle === '#d9f8ff') window.workEffects.weld++;
+      if (this.fillStyle === '#634d46') window.workEffects.progress++;
+      return paintWorkRect.apply(this, rect);
+    };
+'''
 
 
 def button(page, name):
@@ -73,6 +82,7 @@ def run(page, origin, output):
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.clock.install()
+    page.add_init_script(WORK_EFFECTS_PROBE)
     page.goto(origin, wait_until='load')
     expect(page.locator('canvas.deck')).to_be_visible()
     expect(button(page, 'Settings')).to_be_visible()
@@ -90,6 +100,8 @@ def run(page, origin, output):
     assert not initial['restoration']['pipCommissioned']
     assert not initial['pip']['enabled']
     assert all(initial['production']['stock'].get(key, 0) == 0 for key in ('scrap', 'ironOre', 'ironBar'))
+    cargo_hatch = next(door['id'] for door in initial['doors'] if 'storage' in json.loads(door['id']))
+    assert not next(door['open'] for door in initial['doors'] if door['id'] == cargo_hatch)
 
     button(page, 'Settings').click()
     button(page, 'Test controls').click()
@@ -123,6 +135,7 @@ def run(page, origin, output):
     open_room(page, 'storage')
     expect(page.locator('.popover')).to_contain_text('No materials required')
     button(page, 'Restore Room').click()
+    assert page.evaluate('window.workEffects.weld') == 0
     close(page)
     button(page, 'Work PC').click()
     expect(page.locator('.popover')).to_contain_text('Work PC is offline')
@@ -132,12 +145,16 @@ def run(page, origin, output):
     gauge = page.get_by_role('progressbar', name='Restoration')
     until(page, lambda: gauge.is_visible() and float(gauge.get_attribute('value') or 0) > 0.05,
           seconds=180, increment=1)
+    assert page.evaluate('window.workEffects.weld > 0 && window.workEffects.progress > 0')
     close(page)
     mid = export_save(page)
     order = next(order for order in mid['restoration']['orders'] if order['roomId'] == 'storage')
     assert 0 < order['progress'] < 10, order
     assert order['collected']
     assert 'storage' in mid['restoration']['locked']
+    assert next(door['open'] for door in mid['doors'] if door['id'] == cargo_hatch)
+    callum = mid['callum']['position']
+    assert 6 <= callum['x'] < 13 and 4 <= callum['y'] < 11, callum
 
     open_room(page, 'storage')
     until(page, lambda: operational(page))

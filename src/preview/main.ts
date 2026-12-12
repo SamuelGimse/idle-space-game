@@ -44,9 +44,6 @@ import {
   workTabs,
 } from '../sim/panels.ts';
 import {
-  shortestRoute,
-} from '../sim/path.ts';
-import {
   machinePriorities,
 } from '../sim/production.ts';
 import {
@@ -712,6 +709,16 @@ async function start(): Promise<void> {
       pause.title = capabilityReason(pauseAction);
       controls.append(pause, cancel);
       row.append(title, controls);
+      if (order.progress !== null) {
+        row.append(
+          meter(
+            `Construction progress · ${order.label}`,
+            order.progress,
+            1,
+            `${Math.floor(order.progress * 100)}%`,
+          ),
+        );
+      }
       list.append(row);
     }
     container.append(list);
@@ -1757,10 +1764,12 @@ async function start(): Promise<void> {
 
   function routeForSelection() {
     if (!selected) return travel.route;
-    return shortestRoute(world, world.astronaut.position, new Set(selected.tiles.map(tileKey)));
+    return travel.findRoute(new Set(selected.tiles.map(tileKey)));
   }
 
   function read(): SceneOptions {
+    const { buildingProgress, restorationWeld } = session;
+    const { accessRoom } = session.restoration;
     const highlight =
       hovered?.action === 'select'
         ? hovered.fixture
@@ -1787,6 +1796,9 @@ async function start(): Promise<void> {
       botActivity: session.bot.pose,
       furnaceWorking: session.furnaceWorking,
       televisionActive: session.televisionActive,
+      ...(buildingProgress !== null ? { buildingProgress } : {}),
+      ...(restorationWeld ? { restorationWeld } : {}),
+      ...(accessRoom ? { restorationAccess: accessRoom } : {}),
       blueprints: [
         ...session.blueprints.filter((entry) => entry.room.id !== 'module-' + editor.id),
         ...(editor.preview ? [editor.preview] : []),

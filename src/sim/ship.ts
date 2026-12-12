@@ -328,15 +328,25 @@ export function shipIndex(ship: Ship): ShipIndex {
   return index;
 }
 
-export function isWalkable(ship: Ship, point: FloorTile): boolean {
+export function isWalkable(ship: Ship, point: FloorTile, restorationRoom?: string | null): boolean {
   if (!Number.isInteger(point.x) || !Number.isInteger(point.y)) return false;
   const index = shipIndex(ship);
   const key = tileKey(point);
+  const door = index.doors.get(key);
   if (ship.lockedRooms?.size) {
-    if (ship.rooms.some((room) => ship.lockedRooms?.has(room.id) && contains(room, point)))
+    if (
+      ship.rooms.some(
+        (room) =>
+          room.id !== restorationRoom && ship.lockedRooms?.has(room.id) && contains(room, point),
+      )
+    )
       return false;
-    const door = index.doors.get(key);
-    if (door?.roomIds.some((id) => ship.lockedRooms?.has(id))) return false;
+    if (
+      door?.roomIds.some(
+        (id) => ship.lockedRooms?.has(id) && (id !== restorationRoom || !door.open),
+      )
+    )
+      return false;
   }
-  return !index.occupied.has(key) && (index.floor.has(key) || index.doors.get(key)?.open === true);
+  return !index.occupied.has(key) && (index.floor.has(key) || door?.open === true);
 }
