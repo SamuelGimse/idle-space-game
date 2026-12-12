@@ -157,6 +157,11 @@ def run(context, url, output, offline):
     expect(button(page, 'Automatic: Off')).to_be_visible()
     button(page, 'Automatic: Off').click()
     close(page, offline)
+    # The floor-integrated magnet reaches the south wall. Both its body and
+    # the walkable recessed pole shoe must open the same collector panel.
+    click_tile(page, 16.75, 21.625, offline)
+    expect(button(page, 'Magnet: On')).to_be_visible()
+    close(page, offline)
     click_tile(page, 16.75, 20, offline)
     expect(button(page, 'Magnet: On')).to_be_visible()
     expect(button(page, 'Automatic: On')).to_have_count(0)
@@ -165,6 +170,7 @@ def run(context, url, output, offline):
     expect(collector_readout(page, 'Field', offline)).to_have_text(re.compile(r'Inactive$'))
     assert page.evaluate('window.magnetRangeDraws') == 0
     close(page, offline)
+    page.screenshot(path=str(output / ('mining-equipment-offline.png' if offline else 'mining-equipment-vue.png')))
 
     button(page, 'Radar').click()
     button(page, 'Inspect Iron asteroid').click()

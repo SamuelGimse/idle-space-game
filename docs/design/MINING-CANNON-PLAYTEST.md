@@ -51,8 +51,7 @@ and physical routes; upgrades remain Callum's work. Existing furnace
 transport takes precedence for Pip before mining pickup. Once loaded,
 the same worker retains the ore even if routes or policy change.
 
-Starter hardware uses provisional procedural pixel art mounted on the
-south wall, not approved replacement assets. The 4096-identity budget
+Starter hardware uses native indexed mining art with a south-facing floor magnet, a recessed wall mouth, and nine pre-rasterized cannon angles. The pole shoe is flush with the last walkable floor tile; collision and service coordinates are unchanged. See `MINING-EQUIPMENT-ART.md`. The 4096-identity budget
 now limits unresolved sources only. After every fragment from an asteroid
 has been physically delivered, individual IDs are replaced by one
 validated retired-source record. Universe depletion remains the permanent

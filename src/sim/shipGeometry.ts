@@ -173,14 +173,27 @@ export function miningRoomControls(ship: Ship) {
   const origin = tilePosition(room);
   const approach = { x: room.x + Math.floor((room.width * 3) / 4), y: room.y + room.height - 2 };
   const cannonCenter = tilePosition(approach).x + sourceTileSize / 2;
-  const collector: Rectangle = { ...tilePosition(receiver), width: 24, height: 32 };
+  const southWall = origin.y + room.height * sourceTileSize;
+  const receiverPosition = tilePosition(receiver);
+  const collector: Rectangle = {
+    ...receiverPosition,
+    width: 24,
+    height: southWall - receiverPosition.y,
+  };
+  // The final tile is a recessed, walkable pole shoe, not an extra fixture.
+  const collectorFloor: Rectangle = {
+    x: collector.x,
+    y: receiverPosition.y + receiver.height * sourceTileSize,
+    width: collector.width,
+    height: collector.height - receiver.height * sourceTileSize,
+  };
   const cannon: Rectangle = {
     x: cannonCenter - 15,
     y: origin.y + room.height * sourceTileSize - 12,
     width: 30,
     height: 12,
   };
-  return { cannon, collector, approach, southWall: origin.y + room.height * sourceTileSize };
+  return { cannon, collector, collectorFloor, approach, southWall };
 }
 
 /** Exterior mounts align with their equipment on the two sides of the room. */

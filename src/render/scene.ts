@@ -120,6 +120,13 @@ import {
   railCenters,
 } from './hull.ts';
 import {
+  miningExteriorBounds,
+  paintCannonMount,
+  paintMagnetFloor,
+  paintMagneticReceiver,
+  paintMiningExterior,
+} from './miningEquipment.ts';
+import {
   drawActor,
   drawCarriedMaterial,
   drawSeatedPilot,
@@ -132,8 +139,6 @@ import {
   surface,
 } from './pixels.ts';
 import {
-  paintCannonMount,
-  paintMagneticReceiver,
   paintRestorationFixture,
 } from './restoration.ts';
 import {
@@ -374,8 +379,10 @@ function paintFixture(
   available: boolean,
 ): void {
   const { item, image, bounds } = furniture;
-  if (item.id === 'collectorIntake' && state.mining) {
-    paintAt(c, item, () => paintMagneticReceiver(c));
+  const mining = state.mining;
+  if (item.id === 'collectorIntake' && mining) {
+    paintAt(c, item, () =>
+      paintMagneticReceiver(c, art.equipment, mining.powerAllocation.collector > 0));
   } else {
     c.drawImage(image, bounds.x, bounds.y);
   }
@@ -462,7 +469,7 @@ function depth(
     items.push({
       depth: cannon.y + cannon.height,
       bounds: cannon,
-      paint: () => paintCannonMount(c, cannon),
+      paint: () => paintCannonMount(c, cannon, art.equipment),
     });
   }
   if (state.botFeet && botPose) {
@@ -729,6 +736,14 @@ export function startScene(
         (state.solarEnabled ?? true) && !state.evaSolarDamaged,
       );
     powered(c, world, state.power);
+    const collectorFloor = state.mining ? miningRoomControls(world)?.collectorFloor : undefined;
+    if (collectorFloor && state.mining)
+      paintMagnetFloor(
+        c,
+        collectorFloor,
+        art.equipment,
+        state.mining.powerAllocation.collector > 0,
+      );
     const childFeet = state.ellieFeet ?? { x: 14, y: 14 };
     const callumPose = callumMotion.update(travel.feet, time, travel.direction);
     const elliePose = ellieMotion.update(childFeet, time, state.ellieDirection);
@@ -1008,20 +1023,15 @@ export function startScene(
         screen.lineTo(point.x, point.y);
         screen.stroke();
       }
-      const cannon = relativePoint(mining.cannon);
-      const intake = relativePoint(mining.collector);
-      const size = Math.max(4, 12 * zoom);
-      block(screen, cannon.x - size / 2, cannon.y - size / 2, size, size, '#58636b');
-      const shot = mining.projectiles.at(-1);
-      const angle = shot ? Math.atan2(shot.velocity.y, shot.velocity.x) : Math.PI / 2;
-      screen.save();
-      screen.translate(cannon.x, cannon.y);
-      screen.rotate(angle);
-      block(screen, 0, -2 * zoom, 13 * zoom, 4 * zoom, '#b5b2a4');
-      screen.restore();
-      block(screen, intake.x - size / 2, intake.y - size / 2, size, size, '#374b53');
-      const glow = mining.collector.active ? '#a2f5cb' : '#7db5a6';
-      block(screen, intake.x - size / 4, intake.y, size / 2, size / 3, glow);
+      paintMiningExterior(
+        screen,
+        art.equipment,
+        relativePoint(mining.cannon),
+        relativePoint(mining.collector),
+        zoom,
+        mining.projectiles.at(-1)?.velocity,
+        mining.collector.active,
+      );
     }
     if (camera.exteriorView && state.grid) {
       screen.save();
@@ -1054,12 +1064,10 @@ export function startScene(
         const interior = controls?.[action];
         if (interior && contains(interior, local)) return { action, ...interior };
         const mount = mining[action];
-        const bounds = {
-          x: shipAnchor.x + mount.x - 12,
-          y: shipAnchor.y + mount.y - 12,
-          width: 24,
-          height: 24,
-        };
+        const bounds = miningExteriorBounds(
+          { x: shipAnchor.x + mount.x, y: shipAnchor.y + mount.y },
+          action,
+        );
         if (contains(bounds, local)) return { action, ...bounds };
       }
     }

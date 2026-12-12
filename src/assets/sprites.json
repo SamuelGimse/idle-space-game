@@ -697,6 +697,31 @@
       "size": [32, 34]
     },
     {
+      "id": "cannonBarrels",
+      "file": "mining/cannonBarrels.png",
+      "size": [96, 96]
+    },
+    {
+      "id": "cannonBase",
+      "file": "mining/cannonBase.png",
+      "size": [34, 22]
+    },
+    {
+      "id": "cannonConsole",
+      "file": "mining/cannonConsole.png",
+      "size": [30, 12]
+    },
+    {
+      "id": "magnetFloor",
+      "file": "mining/magnetFloor.png",
+      "size": [24, 48]
+    },
+    {
+      "id": "magnetPort",
+      "file": "mining/magnetPort.png",
+      "size": [24, 24]
+    },
+    {
       "id": "evaCrew",
       "file": "eva/evaCrew.png",
       "size": [128, 128],
