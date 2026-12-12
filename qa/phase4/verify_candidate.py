@@ -163,7 +163,7 @@ def browser_check(suffix):
                 return request.call(this, name, ...args);
               };
             })()""")
-            page.get_by_role('link', name='Play current Vue test build').click()
+            page.locator('a[href="./docs/candidate.html"]').click()
             expect(page.locator('canvas.deck')).to_be_visible()
             page.get_by_role('button', name='Settings', exact=True).click()
             page.get_by_role('button', name='Game', exact=True).click()
