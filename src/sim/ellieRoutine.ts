@@ -101,7 +101,9 @@ export class EllieRoutine {
       const station = stationFor(id === 'wash' ? 'bath' : id, this.travel.ship);
       if (station) {
         const tiles =
-          id === 'desk' ? station.tiles.map((point) => ({ ...point, x: point.x + 1 })) : station.tiles;
+          id === 'desk'
+            ? station.tiles.map((point) => ({ ...point, x: point.x + 1 }))
+            : station.tiles;
         return { ...goals[id], tiles, facing: station.facing };
       }
     }

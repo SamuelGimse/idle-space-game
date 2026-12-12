@@ -183,7 +183,9 @@ export function distanceToHull(point: FloorTile, parts: readonly Rectangle[]): n
 
 /** Interior equipment and the walk-up point for the flush-mounted cannon. */
 export function miningRoomControls(ship: Ship) {
-  const room = ship.rooms.find((entry) => entry.id === (ship.starterDeck ? 'storage' : 'collection'));
+  const room = ship.rooms.find(
+    (entry) => entry.id === (ship.starterDeck ? 'storage' : 'collection'),
+  );
   const receiver = ship.fixtures.find((entry) => entry.id === 'collectorIntake');
   if (!room || !receiver) return null;
   if (ship.starterDeck) {

@@ -421,7 +421,8 @@ function paintFixture(
   const { item, image, bounds, starterArt } = furniture;
   const mining = state.mining;
   if (item.id === 'collectorIntake' && mining) {
-    const ready = mining.bufferedCount > 0 && (state.reducedEffects || Math.floor(time * 2) % 2 === 0);
+    const ready =
+      mining.bufferedCount > 0 && (state.reducedEffects || Math.floor(time * 2) % 2 === 0);
     paintAt(c, item, () =>
       paintMagneticReceiver(
         c,

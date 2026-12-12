@@ -250,7 +250,7 @@ export class BuildQueue {
       const material = buildMaterial(order.kind);
       const capacity = availability.get(material) ?? 0;
       availability.set(material, capacity - 1);
-      return order.reserved === (capacity > 0);
+      return order.reserved === capacity > 0;
     });
     if (current) return;
     for (const order of eligible) this.inventory.release('construction:' + order.id);
@@ -259,7 +259,11 @@ export class BuildQueue {
         ? order
         : {
           ...order,
-          reserved: this.inventory.reserve('construction:' + order.id, buildMaterial(order.kind), 1),
+          reserved: this.inventory.reserve(
+            'construction:' + order.id,
+            buildMaterial(order.kind),
+            1,
+          ),
         });
     this.changeCount++;
   }
@@ -329,7 +333,8 @@ export class BuildQueue {
     )
       return;
     if (!order.stage) {
-      if (!this.inventory.withdraw('construction:' + order.id, buildMaterial(order.kind), 1)) return;
+      if (!this.inventory.withdraw('construction:' + order.id, buildMaterial(order.kind), 1))
+        return;
       this.replace(order, { ...order, reserved: false, stage: 'carrying', progress: 0 });
       return;
     }

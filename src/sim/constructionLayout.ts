@@ -198,7 +198,9 @@ function isExpansionConnection(world: Ship, room: Room, door: Door): boolean {
     expansionPorts(world).some(
       (port) =>
         door.roomIds.includes(port.roomId) &&
-        (port.facing === 'north' ? room.y + room.height === port.tile.y : room.y === port.tile.y + 1),
+        (port.facing === 'north'
+          ? room.y + room.height === port.tile.y
+          : room.y === port.tile.y + 1),
     )
   );
 }
@@ -287,7 +289,10 @@ function computePlan(world: Ship, blueprint: PlacedBlueprint): ConstructionPlan 
       if (!isWalkable(world, approach) || !isWalkable(ship, interior)) continue;
       // Structural connectivity is checked independently of temporary closed doors.
       if (!shortestRoute(ship, approach, new Set([tileKey(interior)]))) continue;
-      if (equipment && !shortestRoute(ship, interior, new Set(equipment.station.tiles.map(tileKey))))
+      if (
+        equipment &&
+        !shortestRoute(ship, interior, new Set(equipment.station.tiles.map(tileKey)))
+      )
         continue;
       return { ship, room, door, approach };
     }
@@ -370,7 +375,14 @@ export function suggestedPlacement(
   if (world.layoutId === 'home-v4') {
     for (const port of expansionPorts(world)) {
       for (const rotation of [0, 90] as const) {
-        const { width, height } = blueprintRoom({ x: 0, y: 0, id, kind, rotation, mirrored: false });
+        const { width, height } = blueprintRoom({
+          x: 0,
+          y: 0,
+          id,
+          kind,
+          rotation,
+          mirrored: false,
+        });
         for (let x = port.tile.x - width + 1; x <= port.tile.x; x++) {
           const placement = {
             x,

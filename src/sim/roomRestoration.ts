@@ -89,8 +89,10 @@ export class RoomRestoration {
   }
 
   get robotInstalled(): boolean {
-    return this.pipCommissioned &&
-      (this.ship.starterDeck === true || !this.ship.lockedRooms?.has('robotBay'));
+    return (
+      this.pipCommissioned &&
+      (this.ship.starterDeck === true || !this.ship.lockedRooms?.has('robotBay'))
+    );
   }
 
   get rows() {
@@ -444,9 +446,9 @@ export class RoomRestoration {
         this.starterDeck
           ? !starterDeckLocks.includes(id)
           : !(modularRoomIds as readonly string[]).includes(id) ||
-              (starterRooms as readonly string[]).includes(id),
-      ) ||
-      (this.starterDeck && saved.locked.includes('storage') !== saved.locked.includes('collection')) ||
+            (starterRooms as readonly string[]).includes(id)) ||
+      (this.starterDeck &&
+        saved.locked.includes('storage') !== saved.locked.includes('collection')) ||
       (saved.accessRoom !== undefined &&
         (!saved.locked.includes(saved.accessRoom) || !this.roomEntry(saved.accessRoom)))
     ) {
@@ -497,9 +499,8 @@ export class RoomRestoration {
       }
       const recipe = restorationRecipes[order.roomId];
       if (
-        restorationRecipe(order.roomId, this.starterDeck)?.prerequisites.some(
-          (id) => this.ship.lockedRooms?.has(id),
-        )
+        restorationRecipe(order.roomId, this.starterDeck)?.prerequisites.some((id) =>
+          this.ship.lockedRooms?.has(id))
       ) {
         throw new Error('Invalid restoration prerequisites');
       }

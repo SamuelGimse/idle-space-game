@@ -66,14 +66,20 @@ test('compact mining resumes EVA repairs and timed unloading through a checkpoin
 
   let session = starter();
   restoreRoom(session, 'storage');
-  deepStrictEqual(session.miningReadout?.bowCannons.map((mount) => mount.damaged), [true, true]);
+  deepStrictEqual(
+    session.miningReadout?.bowCannons.map((mount) => mount.damaged),
+    [true, true],
+  );
   ok(session.requestEvaCannonRepair('cannon-port'));
   until(session, () => !!session.evaVisuals?.outside, 45);
   const duringEva = session.snapshot();
   session = starter();
   session.restore(duringEva);
   until(session, () => !session.evaReadout?.active);
-  deepStrictEqual(session.miningReadout?.bowCannons.map((mount) => mount.damaged), [false, true]);
+  deepStrictEqual(
+    session.miningReadout?.bowCannons.map((mount) => mount.damaged),
+    [false, true],
+  );
 
   session.setCourse('asteroid');
   until(session, () => session.systems.stopped && session.systems.withinRange('asteroid'), 240);

@@ -336,7 +336,10 @@ export function shipIndex(ship: Ship): ShipIndex {
     doorList: ship.doors,
     floor: new Set(ship.floorTiles.map(tileKey)),
     occupied: new Set(
-      ship.fixtures.filter((fixture) => !fixture.walkable).flatMap(tilesIn).map(tileKey),
+      ship.fixtures
+        .filter((fixture) => !fixture.walkable)
+        .flatMap(tilesIn)
+        .map(tileKey),
     ),
     doors,
   };

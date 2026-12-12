@@ -163,10 +163,13 @@ export class MiningProbe {
     if (!station || !point) return null;
     const advanced = id === 'advancedProbeCradle';
     const room = this.ship.rooms.find(
-      (entry) => (advanced ? entry.moduleKind === 'probeBay' : entry.id === 'airlock') &&
+      (entry) =>
+        (advanced ? entry.moduleKind === 'probeBay' : entry.id === 'airlock') &&
         contains(entry, point),
     );
-    const door = this.ship.doors.find((entry) => room && !entry.passage && entry.roomIds.includes(room.id));
+    const door = this.ship.doors.find(
+      (entry) => room && !entry.passage && entry.roomIds.includes(room.id),
+    );
     const tile = door?.tiles[0];
     if (!room || !door || !tile || this.ship.lockedRooms?.has(room.id)) return null;
     const x = tile.x < room.x ? -1 : tile.x >= room.x + room.width ? 1 : 0;
@@ -257,10 +260,12 @@ export class MiningProbe {
   }
 
   private arrived(destination: Destination): boolean {
-    return this.travel.active?.id === destination.id &&
+    return (
+      this.travel.active?.id === destination.id &&
       this.travel.state === 'arrived' &&
       !this.travel.yielded &&
-      sameTile(this.travel.position, destination.tiles[0]);
+      sameTile(this.travel.position, destination.tiles[0])
+    );
   }
 
   private static phase(mission: Mission, phase: Phase, progress = 0): void {
@@ -322,8 +327,12 @@ export class MiningProbe {
         break;
       case 'clear':
         if (abort) this.finish();
-        else if (this.arrived(bay.clear) && this.chamberClear(bay.room) &&
-          bay.door.open && this.actors.toggleDoor(bay.door)) {
+        else if (
+          this.arrived(bay.clear) &&
+          this.chamberClear(bay.room) &&
+          bay.door.open &&
+          this.actors.toggleDoor(bay.door)
+        ) {
           MiningProbe.phase(mission, 'depressurizing');
         }
         break;
@@ -342,14 +351,17 @@ export class MiningProbe {
       case 'sampling': {
         const point = mission.route.at(-1);
         const target = this.systems.universe.target(mission.targetId);
-        const atSite = !!point && !!target &&
+        const atSite =
+          !!point &&
+          !!target &&
           Math.abs(evaDistance(point, target.position) - target.radius - margin) < margin / 2;
         if (!abort && atSite && this.time(mission, seconds)) {
           while (
             mission.cargo < bay.capacity &&
             this.stock.canReceive(mission.cargo + 1) &&
             this.systems.universe.consume(mission.targetId)
-          ) mission.cargo++;
+          )
+            mission.cargo++;
         } else if (!abort && atSite) break;
         MiningProbe.phase(mission, 'returning');
         break;
@@ -361,7 +373,8 @@ export class MiningProbe {
         if (this.time(mission, seconds)) MiningProbe.phase(mission, 'repressurizing');
         break;
       case 'repressurizing':
-        if (!this.time(mission, seconds) || (!bay.door.open && !this.actors.toggleDoor(bay.door))) break;
+        if (!this.time(mission, seconds) || (!bay.door.open && !this.actors.toggleDoor(bay.door)))
+          break;
         if (!mission.cargo) this.finish();
         else {
           MiningProbe.phase(mission, 'pickup');
@@ -395,13 +408,14 @@ export class MiningProbe {
       targetId: job?.targetId ?? null,
       bayId: job?.bayId ?? null,
       status: job ? phaseLabels[job.phase] : 'Docked',
-      pressure: !job || !isSealed(job.phase)
-        ? 1
-        : job.phase === 'depressurizing'
-          ? 1 - job.progress / cycleSeconds
-          : job.phase === 'repressurizing'
-            ? job.progress / cycleSeconds
-            : 0,
+      pressure:
+        !job || !isSealed(job.phase)
+          ? 1
+          : job.phase === 'depressurizing'
+            ? 1 - job.progress / cycleSeconds
+            : job.phase === 'repressurizing'
+              ? job.progress / cycleSeconds
+              : 0,
       floorOpen: job?.phase === 'lowering' || job?.phase === 'raising',
       cargo: job?.cargo ?? 0,
       completed: this.completed,
@@ -431,9 +445,12 @@ export class MiningProbe {
       const bay = this.bay(job.bayId);
       const target = this.systems.universe.target(job.targetId);
       const duration = phaseDuration(job.phase);
-      const destination = job.phase === 'delivery'
-        ? this.deliverGoal()
-        : job.phase === 'setup' || job.phase === 'pickup' ? bay?.setup : bay?.clear;
+      const destination =
+        job.phase === 'delivery'
+          ? this.deliverGoal()
+          : job.phase === 'setup' || job.phase === 'pickup'
+            ? bay?.setup
+            : bay?.clear;
       const sealed = isSealed(job.phase);
       if (
         (job.bayId !== 'probeCradle' && job.bayId !== 'advancedProbeCradle') ||
@@ -462,7 +479,8 @@ export class MiningProbe {
         !Number.isSafeInteger(job.sourceStock) ||
         job.sourceStock < 1 ||
         this.systems.universe.remaining(job.targetId) !== job.sourceStock - job.cargo ||
-        (job.cargo > 0 && !['returning', 'raising', 'repressurizing', 'pickup', 'delivery'].includes(job.phase)) ||
+        (job.cargo > 0 &&
+          !['returning', 'raising', 'repressurizing', 'pickup', 'delivery'].includes(job.phase)) ||
         (job.cargo === 0 && ['pickup', 'delivery'].includes(job.phase)) ||
         bay.door.open === sealed ||
         !destination ||
@@ -470,8 +488,10 @@ export class MiningProbe {
         this.travel.active.tiles.length !== 1 ||
         !sameTile(this.travel.active.tiles[0], destination.tiles[0]) ||
         (sealed && (!this.arrived(bay.clear) || !this.chamberClear(bay.room)))
-      ) throw new Error('Invalid mining probe mission');
-      if (!this.systems.lockEva()) throw new Error('Cannot lock flight for the saved probe mission');
+      )
+        throw new Error('Invalid mining probe mission');
+      if (!this.systems.lockEva())
+        throw new Error('Cannot lock flight for the saved probe mission');
     }
     this.mission = structuredClone(job);
     this.completed = save.completed;

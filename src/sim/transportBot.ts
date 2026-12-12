@@ -137,27 +137,26 @@ export class TransportBot {
       ? this.world.rooms.find((room) => room.id === 'main-corridor')
       : undefined;
     for (let attempt = 0; attempt < patrol.length; attempt++) {
-      const route =
-        spine
-          ? ([
-            { id: 'pip-look', tiles: [{ x: spine.x + 3, y: spine.y }], facing: 'east' },
-            {
-              id: 'pip-inspect',
-              tiles: [{ x: spine.x + Math.floor(spine.width / 2), y: spine.y + 1 }],
-              facing: 'south',
-            },
-            {
-              id: 'pip-dock',
-              tiles: stationFor('robotDock', this.world)?.tiles ?? [],
-              facing: 'east',
-            },
-            {
-              id: 'pip-dock',
-              tiles: stationFor('robotDockTwo', this.world)?.tiles ?? [],
-              facing: 'east',
-            },
-          ] as const)
-          : this.world.layoutId === 'home-v4'
+      const route = spine
+        ? ([
+          { id: 'pip-look', tiles: [{ x: spine.x + 3, y: spine.y }], facing: 'east' },
+          {
+            id: 'pip-inspect',
+            tiles: [{ x: spine.x + Math.floor(spine.width / 2), y: spine.y + 1 }],
+            facing: 'south',
+          },
+          {
+            id: 'pip-dock',
+            tiles: stationFor('robotDock', this.world)?.tiles ?? [],
+            facing: 'east',
+          },
+          {
+            id: 'pip-dock',
+            tiles: stationFor('robotDockTwo', this.world)?.tiles ?? [],
+            facing: 'east',
+          },
+        ] as const)
+        : this.world.layoutId === 'home-v4'
           ? ([
             { id: 'pip-look', tiles: [{ x: 16, y: 12 }], facing: 'east' },
             { id: 'pip-inspect', tiles: [{ x: 35, y: 13 }], facing: 'south' },
