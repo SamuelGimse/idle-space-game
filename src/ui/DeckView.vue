@@ -28,6 +28,9 @@ import {
   default as InventoryGrid,
 } from './InventoryGrid.vue';
 import {
+  default as OrderPriorityControls,
+} from './OrderPriorityControls.vue';
+import {
   default as PixelIcon,
 } from './PixelIcon.vue';
 import {
@@ -71,6 +74,8 @@ const {
   orderRestoration,
   cancelRestoration,
   pauseRestoration,
+  cycleRestorationPriority,
+  moveRestoration,
   recoverScrap,
   soundEnabled,
   toggleSound,
@@ -185,6 +190,8 @@ const {
   activeWorkCapability,
   pauseWork,
   pauseProduction,
+  cycleProductionPriority,
+  moveProduction,
   productionRows,
   productionSummary,
   ironOre,
@@ -631,6 +638,13 @@ function changeTransportPolicy(event: Event): void {
                   :description="`${Math.floor(order.progress * 100)}%`"
                 />
                 <small>{{ order.status }} · Callum</small>
+                <OrderPriorityControls
+                  :order-id="order.id"
+                  :priority="order.priority"
+                  :capabilities="order.capabilities"
+                  @cycle="cycleRestorationPriority"
+                  @move="moveRestoration"
+                />
                 <button
                   v-if="order.capabilities.actions.resume.allowed"
                   type="button"
@@ -695,6 +709,8 @@ function changeTransportPolicy(event: Event): void {
               :can-order="canOrder"
               @cancel="cancelProduction"
               @pause="pauseProduction"
+              @order-priority="cycleProductionPriority"
+              @move-order="moveProduction"
               @assign="assignTransport"
             />
             <template
@@ -807,6 +823,8 @@ function changeTransportPolicy(event: Event): void {
             @order="orderIron"
             @cancel="cancelProduction"
             @pause="pauseProduction"
+            @order-priority="cycleProductionPriority"
+            @move-order="moveProduction"
             @inspect="perform"
             @assign="assignTransport"
           />
@@ -865,6 +883,8 @@ function changeTransportPolicy(event: Event): void {
               :can-order="canOrder"
               @cancel="cancelProduction"
               @pause="pauseProduction"
+              @order-priority="cycleProductionPriority"
+              @move-order="moveProduction"
               @assign="assignTransport"
             />
           </template>

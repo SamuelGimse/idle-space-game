@@ -25,6 +25,9 @@ import type {
   Destination,
   Journey,
 } from './journey.ts';
+import {
+  priorityRank,
+} from './orderPriority.ts';
 import type {
   ProductionOrders,
   TransportTask,
@@ -706,7 +709,16 @@ export class CrewDirector {
         return !!station && this.travel.canReach(station);
       })
       : undefined;
-    if (transport && (!manual || manual.priority !== 'high' || this.production?.carriedMaterial)) {
+    const transportPriority = transport
+      ? (this.production?.transportPriority(transport) ?? 'normal')
+      : 'normal';
+    if (
+      transport &&
+      (!manual ||
+        this.production?.carriedMaterial ||
+        priorityRank(transportPriority) < priorityRank(manual.priority) ||
+        (transportPriority === manual.priority && manual.priority !== 'high'))
+    ) {
       this.suspendJob();
       const destination = stationFor(transport.stationId, this.travel.ship);
       if (!destination) throw new Error('Missing production station');

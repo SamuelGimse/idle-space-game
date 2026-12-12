@@ -11,6 +11,9 @@ import {
   restorationRecipes,
 } from '../content/restorationCatalog.ts';
 import type {
+  OrderPriority,
+} from './crewDirector.ts';
+import type {
   Inventory,
   MaterialId,
 } from './inventory.ts';
@@ -22,6 +25,12 @@ import type {
   Journey,
 } from './journey.ts';
 import {
+  isOrderPriority,
+  movePriorityOrder,
+  prioritizedOrders,
+  priorityOf,
+} from './orderPriority.ts';
+import {
   contains,
   type Ship,
 } from './ship.ts';
@@ -31,7 +40,16 @@ type RestorationOrder = {
   progress: number;
   collected: boolean;
   paused?: boolean;
+  priority?: OrderPriority;
 };
+
+export function restorationCarrying(order: RestorationOrder): boolean {
+  return order.collected && restorationRecipes[order.roomId].quantity > 0 && order.progress === 0;
+}
+
+function canReorderRestoration(order: RestorationOrder): boolean {
+  return !restorationCarrying(order);
+}
 
 type RestorationSnapshot = {
   locked: string[];
@@ -62,8 +80,9 @@ export class RoomRestoration {
   }
 
   get rows() {
-    return this.orders.map((order) => ({
+    return prioritizedOrders(this.orders).map((order) => ({
       id: order.roomId,
+      priority: priorityOf(order),
       label:
         (order.roomId === 'pip' ? 'Commission ' : 'Restore ') +
         restorationRecipes[order.roomId].name,
@@ -147,6 +166,28 @@ export class RoomRestoration {
     return true;
   }
 
+  setPriority(roomId: string, priority: OrderPriority): boolean {
+    const order = this.orders.find((entry) => entry.roomId === roomId);
+    if (
+      !order ||
+      !canReorderRestoration(order) ||
+      !isOrderPriority(priority) ||
+      priorityOf(order) === priority
+    )
+      return false;
+    order.priority = priority;
+    return true;
+  }
+
+  moveOrder(roomId: string, displacement: number): boolean {
+    const order = this.orders.find((entry) => entry.roomId === roomId);
+    if (!order || !canReorderRestoration(order)) return false;
+    const next = movePriorityOrder(this.orders, order, canReorderRestoration, displacement);
+    if (!next) return false;
+    this.orders = next;
+    return true;
+  }
+
   cancel(roomId: string): boolean {
     const order = this.orders.find((entry) => entry.roomId === roomId);
     if (!order || (order.collected && restorationRecipes[order.roomId].quantity > 0)) {
@@ -165,15 +206,12 @@ export class RoomRestoration {
   }
 
   private get carriedOrder(): RestorationOrder | undefined {
-    return this.orders.find(
-      (order) =>
-        order.collected && restorationRecipes[order.roomId].quantity > 0 && order.progress === 0,
-    );
+    return this.orders.find(restorationCarrying);
   }
 
   destination(travel: Journey): Destination | null {
     const carrying = this.carriedOrder;
-    for (const order of carrying ? [carrying] : this.orders) {
+    for (const order of carrying ? [carrying] : prioritizedOrders(this.orders)) {
       if (order.paused) continue;
       if (!order.collected) {
         const stock = stationFor('coffin', this.ship);
@@ -296,6 +334,7 @@ export class RoomRestoration {
         !this.pending(order.roomId) ||
         typeof order.collected !== 'boolean' ||
         (order.paused !== undefined && typeof order.paused !== 'boolean') ||
+        (order.priority !== undefined && !isOrderPriority(order.priority)) ||
         (order.paused &&
           order.collected &&
           order.progress === 0 &&

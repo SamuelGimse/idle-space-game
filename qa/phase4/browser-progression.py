@@ -129,6 +129,35 @@ def run(page, origin, output):
     assert stock(mined, 'ironBar') == 0
     assert dict(mined['systems']['universe']['extracted'])['wreck'] == 1
 
+    # Priority and ordering use real mined ore, with Callum asleep so no pickup
+    # can race the controls. Reload the edited queue, then cancel both orders.
+    clock(page, '00:00 Sleep')
+    smelter(page)
+    button(page, 'Smelt iron').click()
+    button(page, 'Smelt iron').click()
+    close(page)
+    queued = export_save(page)
+    first, second = [entry['id'] for entry in queued['production']['orders']
+                     if entry['status'] == 'reserved']
+    smelter(page)
+    button(page, 'Move ' + second + ' up within priority').click()
+    expect(button(page, 'Move ' + second + ' up within priority')).to_be_disabled()
+    button(page, 'Priority of ' + first).click()
+    expect(button(page, 'Priority of ' + first)).to_have_text('high')
+    close(page)
+    reordered = export_save(page)
+    active = [entry for entry in reordered['production']['orders']
+              if entry['status'] == 'reserved']
+    assert [entry['id'] for entry in active] == [second, first]
+    assert active[1]['priority'] == 'high'
+    assert stock(reordered, 'ironOre') == 6
+    import_save(page, reordered)
+    smelter(page)
+    expect(button(page, 'Priority of ' + first)).to_have_text('high')
+    button(page, 'Cancel ' + first).click()
+    button(page, 'Cancel ' + second).click()
+    close(page)
+
     # Observe a real reservation and a physical load. Sleep interrupts the
     # transport, but neither cancellation nor another actor can take its ore.
     clock(page, '07:00 Work')

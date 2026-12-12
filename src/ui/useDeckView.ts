@@ -678,6 +678,12 @@ export function useDeckView(sprites: SpriteSet) {
   function pauseBuild(id: string, paused: boolean): void {
     if (session.setBuildPaused(id, paused)) queueRevision.value++;
   }
+  function cycleRestorationPriority(id: string): void {
+    if (session.cycleRestorationPriority(id)) queueRevision.value++;
+  }
+  function moveRestoration(id: string, displacement: number): void {
+    if (session.moveRestoration(id, displacement)) queueRevision.value++;
+  }
   function pauseRestoration(id: string, paused: boolean): void {
     if (session.setRestorationPaused(id, paused)) queueRevision.value++;
   }
@@ -891,6 +897,12 @@ export function useDeckView(sprites: SpriteSet) {
   }
   function pauseWork(id: number, paused: boolean): void {
     if (director.setPaused(id, paused)) queueRevision.value++;
+  }
+  function cycleProductionPriority(id: string): void {
+    if (session.cycleProductionPriority(id)) queueRevision.value++;
+  }
+  function moveProduction(id: string, displacement: number): void {
+    if (session.moveProduction(id, displacement)) queueRevision.value++;
   }
   function pauseProduction(id: string, paused: boolean): void {
     if (session.setProductionPaused(id, paused)) queueRevision.value++;
@@ -1160,6 +1172,8 @@ export function useDeckView(sprites: SpriteSet) {
       queueRevision.value++;
     },
     pauseRestoration,
+    cycleRestorationPriority,
+    moveRestoration,
     cancelRestoration: (id: string) => {
       if (!session.cancelRestoration(id)) inform('Materials already collected');
       queueRevision.value++;
@@ -1287,6 +1301,8 @@ export function useDeckView(sprites: SpriteSet) {
     activeWorkCapability,
     pauseWork,
     pauseProduction,
+    cycleProductionPriority,
+    moveProduction,
     productionRows,
     productionSummary,
     ironOre,

@@ -9,8 +9,17 @@ import {
   createModularHome,
 } from '../src/content/home.ts';
 import {
+  Inventory,
+} from '../src/sim/inventory.ts';
+import {
+  Journey,
+} from '../src/sim/journey.ts';
+import {
   type ProductionStatus,
 } from '../src/sim/production.ts';
+import {
+  RoomRestoration,
+} from '../src/sim/roomRestoration.ts';
 import {
   CrewSession,
 } from '../src/sim/session.ts';
@@ -118,4 +127,42 @@ it('restoration pause persists across a session save', () => {
   expect(restored.restorationRows[0]?.capabilities.actions.resume.allowed).toBe(true);
   expect(restored.setRestorationPaused('storage', false)).toBe(true);
   expect(restored.restoration.active).toBe(true);
+});
+
+it('production priority capabilities match the real queue and preserve state in session saves', () => {
+  const session = new CrewSession(createHome(), undefined, 1);
+  expect(session.requestSmeltIron('A')).toBe(true);
+  expect(session.requestSmeltIron('B')).toBe(true);
+  expect(session.productionRows[1]?.capabilities.actions.moveUp.allowed).toBe(true);
+  expect(session.cycleProductionPriority('B')).toBe(true);
+  expect(session.productionRows[0]?.id).toBe('B');
+  expect(session.productionRows[0]?.priority).toBe('high');
+  expect(session.productionRows[0]?.capabilities.actions.moveDown.allowed).toBe(false);
+  const restored = new CrewSession(createHome());
+  restored.restore(session.snapshot());
+  expect(restored.productionRows[0]?.priority).toBe('high');
+  expect(restored.ironOre.reserved).toBe(1);
+});
+
+it('restoration priority and reorder select physical work without changing its reservations', () => {
+  const world = createModularHome();
+  world.lockedRooms?.delete('storage');
+  for (const door of world.doors) {
+    if (door.roomIds.includes('storage')) door.open = true;
+  }
+  const inventory = new Inventory({ ironOre: 0, ironBar: 0, scrap: 5 });
+  const restoration = new RoomRestoration(world, inventory);
+  const travel = new Journey(world);
+  expect(restoration.request('smelter')).toBe(true);
+  expect(restoration.request('collection')).toBe(true);
+  expect(restoration.moveOrder('collection', -1)).toBe(true);
+  expect(restoration.destination(travel)?.id).toBe('restore:collection:collect');
+  expect(restoration.setPriority('smelter', 'high')).toBe(true);
+  expect(restoration.destination(travel)?.id).toBe('restore:smelter:collect');
+  const saved = restoration.snapshot();
+  const next = new RoomRestoration(world, new Inventory({ ironOre: 0, ironBar: 0, scrap: 5 }));
+  next.restore(saved);
+  expect(next.rows[0]?.priority).toBe('high');
+  expect(inventory.view('scrap').reserved).toBe(5);
+  expect(next.destination(travel)?.id).toBe('restore:smelter:collect');
 });

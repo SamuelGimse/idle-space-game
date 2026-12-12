@@ -5,6 +5,9 @@ import {
   type RecipeId,
   smeltIron,
 } from '../content/recipes.ts';
+import type {
+  OrderPriority,
+} from './crewDirector.ts';
 import {
   Inventory,
   type MaterialId,
@@ -14,6 +17,12 @@ import {
 import {
   materialNames,
 } from './inventoryGrid.ts';
+import {
+  isOrderPriority,
+  movePriorityOrder,
+  prioritizedOrders,
+  priorityOf,
+} from './orderPriority.ts';
 
 export const machinePriorities = ['off', 'low', 'normal', 'high'] as const;
 export type MachinePriority = (typeof machinePriorities)[number];
@@ -38,6 +47,7 @@ export type ProductionOrder = {
   readonly status: ProductionStatus;
   readonly progressSeconds: number;
   readonly paused?: boolean;
+  readonly priority?: OrderPriority;
 };
 export type TransportTask = {
   readonly orderId: string;
@@ -85,6 +95,10 @@ function terminal(status: ProductionStatus): boolean {
 
 export function canCancelProduction(order: ProductionOrder): boolean {
   return order.status === 'reserved' || order.status === 'waiting-materials';
+}
+
+export function canReorderProduction(order: ProductionOrder): boolean {
+  return !isAutomaticOrder(order.id) && canCancelProduction(order);
 }
 
 export function canPauseProduction(order: ProductionOrder): boolean {
@@ -174,6 +188,8 @@ export class ProductionOrders {
         (isAutomaticOrder(order.id) && order.recipeId !== smeltIron.id) ||
         !Object.hasOwn(productionStatusLabels, order.status) ||
         (order.paused !== undefined && typeof order.paused !== 'boolean') ||
+        (order.priority !== undefined &&
+          (!isOrderPriority(order.priority) || isAutomaticOrder(order.id))) ||
         (order.paused === true && !canPauseProduction(order) && !terminal(order.status)) ||
         !Number.isFinite(order.progressSeconds) ||
         order.progressSeconds < 0 ||
@@ -199,7 +215,7 @@ export class ProductionOrders {
   }
 
   get pending(): readonly ProductionOrder[] {
-    return [...this.orders.values()].filter((order) => !terminal(order.status));
+    return prioritizedOrders([...this.orders.values()].filter((order) => !terminal(order.status)));
   }
 
   get pendingCount(): number {
@@ -293,8 +309,54 @@ export class ProductionOrders {
     const order = this.orders.get(id);
     if (!order || !canPauseProduction(order) || !!order.paused === paused) return false;
     this.orders.set(id, { ...order, paused });
+    if (!paused) this.allocateWaiting();
     this.changeCount++;
     return true;
+  }
+
+  setPriority(id: string, priority: OrderPriority): boolean {
+    const order = this.orders.get(id);
+    if (!order || !canReorderProduction(order) || !isOrderPriority(priority)) return false;
+    if (priorityOf(order) === priority) return false;
+    this.orders.set(id, { ...order, priority });
+    this.reallocateManualWaiting();
+    return true;
+  }
+
+  moveOrder(id: string, displacement: number): boolean {
+    const order = this.orders.get(id);
+    if (!order || !canReorderProduction(order)) return false;
+    const next = movePriorityOrder(
+      [...this.orders.values()],
+      order,
+      canReorderProduction,
+      displacement,
+    );
+    if (!next) return false;
+    this.orders.clear();
+    for (const entry of next) this.orders.set(entry.id, entry);
+    this.reallocateManualWaiting();
+    return true;
+  }
+
+  transportPriority(task: TransportTask): OrderPriority {
+    const order = this.get(task.orderId);
+    if (!order) return 'normal';
+    if (isAutomaticOrder(order.id))
+      return this.automaticPriority === 'off' ? 'normal' : this.automaticPriority;
+    return priorityOf(order);
+  }
+
+  private reallocateManualWaiting(): void {
+    // Never take a paused reservation, an automatic reservation, or another
+    // subsystem's reservation. No material has left storage at this boundary.
+    for (const order of this.pending) {
+      if (!canReorderProduction(order) || order.paused || order.status !== 'reserved') continue;
+      this.inventory.release('production:' + order.id);
+      this.orders.set(order.id, { ...order, status: 'waiting-materials' });
+    }
+    this.allocateWaiting();
+    this.changeCount++;
   }
 
   cancel(id: string): boolean {
@@ -334,7 +396,9 @@ export class ProductionOrders {
       current.recipeId !== task.recipeId
     )
       return false;
-    return task.action === 'collect-ore' ? !this.inFlight : this.inFlight?.id === task.orderId;
+    return task.action === 'collect-ore'
+      ? this.nextTransport(() => true)?.orderId === task.orderId
+      : this.inFlight?.id === task.orderId;
   }
 
   /** Called only after the actor has reached this task's physical use point. */
@@ -410,8 +474,13 @@ export class ProductionOrders {
   }
 
   private allocateWaiting(): void {
-    for (const order of this.orders.values()) {
-      if (order.status !== 'waiting-materials') continue;
+    const pending = this.pending;
+    const automatic = pending.filter((order) => isAutomaticOrder(order.id));
+    const manual = pending.filter((order) => !isAutomaticOrder(order.id));
+    const queue =
+      this.automaticPriority === 'high' ? [...automatic, ...manual] : [...manual, ...automatic];
+    for (const order of queue) {
+      if (order.paused || order.status !== 'waiting-materials') continue;
       const { material, quantity } = recipeFor(order.recipeId).input;
       if (!this.inventory.reserve('production:' + order.id, material, quantity)) continue;
       this.orders.set(order.id, { ...order, status: 'reserved' });

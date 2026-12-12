@@ -24,6 +24,9 @@ import {
   default as InventoryGrid,
 } from './InventoryGrid.vue';
 import {
+  default as OrderPriorityControls,
+} from './OrderPriorityControls.vue';
+import {
   default as ReadoutGauge,
 } from './ReadoutGauge.vue';
 
@@ -48,6 +51,8 @@ const emit = defineEmits<{
   priority: [priority: MachinePriority];
   cancel: [id: string];
   pause: [id: string, paused: boolean];
+  orderPriority: [id: string];
+  moveOrder: [id: string, displacement: number];
   inspect: [];
   assign: [id: string, mode: TransportMode | 'default'];
 }>();
@@ -170,6 +175,7 @@ function assign(id: string, event: Event): void {
         >Manual queue full.</small>
       </div>
       <strong>Production queue · {{ rows.length }}</strong>
+      <small>Priority first · arrows reorder waiting orders within the same priority.</small>
       <div
         class="queue-list"
       >
@@ -186,6 +192,13 @@ function assign(id: string, event: Event): void {
           <div
             class="row-controls"
           >
+            <OrderPriorityControls
+              :order-id="order.id"
+              :priority="order.priority"
+              :capabilities="order.capabilities"
+              @cycle="emit('orderPriority', $event)"
+              @move="(id, displacement) => emit('moveOrder', id, displacement)"
+            />
             <select
               :value="order.assignment"
               :aria-label="`Assign ${order.id}`"
