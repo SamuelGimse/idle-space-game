@@ -254,7 +254,7 @@ export class ProductionOrders {
     if (!id.trim()) throw new Error('Invalid order ID');
     const existing = this.get(id);
     if (existing) {
-      if (existing.recipeId !== recipeId) throw new Error('Order ID already used for another recipe');
+      if (existing.recipeId !== recipeId) throw new Error('Order recipe mismatch');
       return existing;
     }
     const recipe = recipeFor(recipeId);
