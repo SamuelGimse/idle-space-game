@@ -1467,7 +1467,10 @@ async function start(): Promise<void> {
       );
     if (session.evaEnabled && target.kind === 'wreck')
       container.append(
-        block('small', 'Physical EVA · restore Airlock and approach within 240 px. The ship brakes automatically.'),
+        block(
+          'small',
+          'Physical EVA · restore Airlock and approach within 240 px. The ship brakes automatically.',
+        ),
       );
     container.append(button('Back to radar', () => show('radar')));
   }

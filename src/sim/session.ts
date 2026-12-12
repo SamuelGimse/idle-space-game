@@ -920,12 +920,7 @@ export class CrewSession {
   private evaWreckAvailable(id: SpaceTargetId): boolean {
     return (
       this.systems.universe.isKnown(id) &&
-      this.exploration.canSalvage(
-        this.systems.position,
-        id,
-        this.systems.hull,
-        evaSalvageRange,
-      ) &&
+      this.exploration.canSalvage(this.systems.position, id, this.systems.hull, evaSalvageRange) &&
       (id !== 'wreck' || !this.exploration.coffinFound)
     );
   }
@@ -1446,9 +1441,10 @@ export class CrewSession {
       kind: target.kind,
       distance: Math.round(distance),
       remaining,
-      inRange: this.evaEnabled && target.kind === 'wreck'
-        ? distance <= evaSalvageRange
-        : this.systems.withinRange(id) || this.systems.orbitTarget === id,
+      inRange:
+        this.evaEnabled && target.kind === 'wreck'
+          ? distance <= evaSalvageRange
+          : this.systems.withinRange(id) || this.systems.orbitTarget === id,
       stopped: this.systems.stopped,
       orbit:
         target.kind === 'planet'
@@ -1685,9 +1681,10 @@ export class CrewSession {
         Math.hypot(target.position.x - position.x, target.position.y - position.y),
       ),
       remaining: this.systems.universe.remaining(target.id),
-      inRange: this.evaEnabled && target.kind === 'wreck'
-        ? this.systems.gapTo(target.id) <= evaSalvageRange
-        : this.systems.withinRange(target.id),
+      inRange:
+        this.evaEnabled && target.kind === 'wreck'
+          ? this.systems.gapTo(target.id) <= evaSalvageRange
+          : this.systems.withinRange(target.id),
       canSalvage: this.evaEnabled
         ? this.canStartEva && this.evaWreckAvailable(target.id)
         : this.cargoRestored &&

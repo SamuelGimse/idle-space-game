@@ -271,8 +271,7 @@ export class EvaMission {
     const hatch = this.ship.doors.find(
       (door) => door.roomIds.includes('airlock') && door.roomIds.includes('main-corridor'),
     );
-    if (!locker || !hatch?.open || !this.travel.canReach(destination('suit', locker)))
-      return false;
+    if (!locker || !hatch?.open || !this.travel.canReach(destination('suit', locker))) return false;
     if (!this.systems.reserveEvaBraking()) return false;
     prepare();
     this.pending = work;
@@ -375,7 +374,9 @@ export class EvaMission {
       this.mission?.hatch.innerDoorId === id ||
       (!!this.pending &&
         this.ship.doors.some(
-          (door) => door.id === id && door.roomIds.includes('airlock') &&
+          (door) =>
+            door.id === id &&
+            door.roomIds.includes('airlock') &&
             door.roomIds.includes('main-corridor'),
         ))
     );
@@ -446,7 +447,8 @@ export class EvaMission {
       const work = this.pending;
       this.pending = null;
       if (!this.startMission(work, () => {})) {
-        this.failure = 'EVA cancelled: target out of range or no clear Airlock route after braking.';
+        this.failure =
+          'EVA cancelled: target out of range or no clear Airlock route after braking.';
         this.finish();
       }
       return;

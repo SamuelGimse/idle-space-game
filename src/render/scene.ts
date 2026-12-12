@@ -1039,7 +1039,10 @@ export function startScene(
     const regionKey = `${left},${top},${viewWidth},${viewHeight}`;
     const feet = actorFeet(travel.feet);
     const evaState = String(state.eva?.outside) + ':' + String(state.eva?.suited);
-    if (shipVisible && (now - lastPaint >= 29 || regionKey !== lastRegion || evaState !== lastEvaState)) {
+    if (
+      shipVisible &&
+      (now - lastPaint >= 29 || regionKey !== lastRegion || evaState !== lastEvaState)
+    ) {
       const dt = lastPaint ? Math.min(0.2, (now - lastPaint) / 1000) : 0;
       lastPaint = now;
       lastRegion = regionKey;
@@ -1432,7 +1435,11 @@ export function startScene(
       const floating = world.starterDeck === true && !eva.working;
       const direction =
         eva.working && eva.workPoint ? evaFacing(eva.position, eva.workPoint, 'south') : undefined;
-      const { position: smooth, pose, bank } = evaMotion.frame(
+      const {
+        position: smooth,
+        pose,
+        bank,
+      } = evaMotion.frame(
         now,
         frameSeconds,
         {

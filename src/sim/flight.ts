@@ -230,7 +230,8 @@ export class ShipSystems {
   }
 
   restoreEvaBraking(): boolean {
-    if (this.manualRequested || this.autoTarget || this.orbitDestination || this.course) return false;
+    if (this.manualRequested || this.autoTarget || this.orbitDestination || this.course)
+      return false;
     if (!this.stopped && !this.braking) return false;
     return this.reserveEvaBraking();
   }

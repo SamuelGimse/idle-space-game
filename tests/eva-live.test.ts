@@ -241,9 +241,19 @@ test('moving manual and automatic EVA requests brake, reload and begin only when
       velocity: { x: -20, y: 0 },
       manualRequested,
     });
-    session.director.setClock(420);
+    session.director.setClock(9 * 60);
     if (!manualRequested) ok(session.systems.setAuto('asteroid'));
-    ok(session.targetReadout('wreck')?.canSalvage);
+    ok(
+      session.targetReadout('wreck')?.canSalvage,
+      JSON.stringify({
+        manualRequested,
+        ready: session.canStartEva,
+        exclusive: session.director.canStartExclusiveWork,
+        cargo: session.callumCargo,
+        gap: session.systems.gapTo('wreck'),
+        target: session.targetReadout('wreck'),
+      }),
+    );
     ok(session.requestEvaSalvage('wreck'));
     equal(session.evaReadout?.phase, 'braking');
     equal(session.systems.manualRequested, false);

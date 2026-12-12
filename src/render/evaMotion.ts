@@ -37,7 +37,11 @@ export class EvaMotionView {
         sample.workFacing,
       );
       if (sample.working) {
-        this.pose = { ...this.pose, direction: sample.workFacing ?? this.pose.direction, moving: false };
+        this.pose = {
+          ...this.pose,
+          direction: sample.workFacing ?? this.pose.direction,
+          moving: false,
+        };
       }
       this.sampled = sample;
     }
