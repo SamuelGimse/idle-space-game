@@ -58,6 +58,9 @@ import type {
   MachinePriority,
 } from '../sim/production.ts';
 import {
+  readRadarMap,
+} from '../sim/radarMap.ts';
+import {
   downloadCheckpoint,
   importCheckpoint,
   SessionPersistence,
@@ -364,18 +367,30 @@ export function useDeckView(sprites: SpriteSet) {
     return session.roomReadout(selectedRoomId.value);
   });
   const selectedSpaceTarget = ref<SpaceTargetId | null>(null);
+  const radarSelection = ref<SpaceTargetId | null>(null);
   const selectedFurniture = ref('');
   const targetView = computed(() => {
     void queueRevision.value;
     return selectedSpaceTarget.value ? session.targetReadout(selectedSpaceTarget.value) : undefined;
   });
-  const radarTargets = computed(() => {
+  const radarMap = computed(() => {
     void queueRevision.value;
-    return session.radarTargets.slice(0, 30).flatMap((target) => {
+    return readRadarMap(session.systems, radarSelection.value);
+  });
+  const radarTargets = computed(() =>
+    radarMap.value.targets.flatMap((target) => {
       const readout = session.targetReadout(target.id);
       return readout ? [readout] : [];
-    });
-  });
+    }));
+  function inspectRadarTarget(id: SpaceTargetId): void {
+    if (!session.targetReadout(id)) return;
+    radarSelection.value = id;
+    openTarget(id);
+  }
+  function setRadarCourse(id: SpaceTargetId): void {
+    const target = session.targetReadout(id);
+    if (target && target.remaining > 0) setCourse(id);
+  }
   const radar = computed(() => {
     void queueRevision.value;
     const universe = session.systems.universe;
@@ -888,6 +903,11 @@ export function useDeckView(sprites: SpriteSet) {
   }
   function keyboard(event: KeyboardEvent) {
     if (
+      event.code === 'Space' &&
+      event.target instanceof HTMLButtonElement &&
+      event.target.closest('.radar-map')
+    ) return;
+    if (
       event.altKey ||
       event.ctrlKey ||
       event.metaKey ||
@@ -1045,7 +1065,10 @@ export function useDeckView(sprites: SpriteSet) {
     furnace,
     solar,
     radar,
+    radarMap,
     radarTargets,
+    inspectRadarTarget,
+    setRadarCourse,
     collectorLevel,
     collectorAvailable,
     openRoom,
