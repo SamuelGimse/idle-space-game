@@ -2,13 +2,18 @@
 
 | Build | Entry point | Status |
 | --- | --- | --- |
-| Compact starter | [Play compact starter](starter-deck.html) | Separate save; six rooms, four hatches, mining, EVA and equipment progression |
+| Compact starter v4 | [Play compact starter and exploration](starter-deck.html) | Separate v4 saves, heading cruise, orbital probes, detailed wrecks and ice comets |
+| Compact starter v3 | [Open compact v3 saves](starter-deck-v3.html) | Earlier ship layout with its original saves |
 | 42d | [Play](index.html) | Existing stable offline HTML, unchanged |
 | 42d legacy | [Play legacy](legacy.html) | Archived legacy layout |
 | 42e meals | [Play experiment](42e-meals.html) | Experimental offline HTML; browser acceptance pending |
 | Phase 4 Vue candidate | [Play test build](candidate.html) | Node 24 build and browser persistence smoke passed; separate saves, not stable |
 
 42e applies the existing meal patch to the actual 42d HTML rather than the older 42c TypeScript source. The patch introduces physical portion collection, scheduled meals, food reservation and return, and temporary food bonuses as documented in [the experiment](../experiments/42e-meals/README.md). The experimental IndexedDB database, local storage journal and writer lock have separate names. Export a stable save before testing. Do not import an experimental save back into the stable build.
+
+## Compact starter v4
+
+This test build combines the updated starter ship and its equipment with the exploration changes. Browser tests covered the cruise controls, save reload, Cargo restoration, a physical 120-second probe sortie in orbit, and frozen seeds recovered from a comet. [Build metadata](starter-deck-build.json) identifies the source revision and the exact tested artifact.
 
 ## Vue candidate
 
