@@ -70,11 +70,17 @@ def open_target(page, title):
     button(page, 'Radar').click()
     target = button(page, 'Inspect ' + title)
     next_target = button(page, 'Next radar target')
-    # The compact radar exposes only one target at a time.
+    selected = page.get_by_role('complementary', name='Radar telemetry').get_by_role(
+        'button', name='Inspect', exact=False,
+    )
+    # Advancing must change target even after the selected ID reorders the map.
     for _ in range(30):
         if target.is_visible() or not next_target.is_enabled():
             break
+        previous = selected.get_attribute('aria-label')
+        assert previous
         next_target.click()
+        expect(selected).not_to_have_attribute('aria-label', previous)
     target.click()
     expect(page.locator('.popover .heading strong')).to_have_text(title)
 

@@ -2,7 +2,6 @@
 import {
   computed,
   ref,
-  watch,
 } from 'vue';
 
 import type {
@@ -39,31 +38,32 @@ const emit = defineEmits<{
   course: [id: SpaceTargetId];
 }>();
 
-const offset = ref(0);
-const target = computed(() => props.targets[offset.value]);
+const selected = ref<SpaceTargetId | null>(null);
+const targets = computed(() =>
+  [...props.targets].sort(
+    (first, second) => first.distance - second.distance || first.id.localeCompare(second.id),
+  ));
+const offset = computed(() =>
+  Math.max(
+    0,
+    targets.value.findIndex((entry) => entry.id === selected.value),
+  ));
+const target = computed(() => targets.value[offset.value]);
 const displayIndex = computed(() =>
-  props.targets.length ? `${offset.value + 1}/${props.targets.length}` : '0');
+  targets.value.length ? `${offset.value + 1}/${targets.value.length}` : '0');
 const telemetryLabel = computed(() => `Radar L${props.level} · ${props.discoveries} known`);
 const rangeLabel = computed(() => (props.map.range === null ? '—' : `${props.map.range} px`));
 
-watch(
-  () => props.targets.length,
-  (count) => {
-    offset.value = Math.max(0, Math.min(offset.value, count - 1));
-  },
-);
-
 function select(id: SpaceTargetId): void {
-  const index = props.targets.findIndex((entry) => entry.id === id);
-  if (index < 0) return;
-  offset.value = index;
+  if (!targets.value.some((entry) => entry.id === id)) return;
+  selected.value = id;
   emit('select', id);
 }
 
 function step(direction: number): void {
-  const count = props.targets.length;
+  const count = targets.value.length;
   if (!count) return;
-  const entry = props.targets[(offset.value + direction + count) % count];
+  const entry = targets.value[(offset.value + direction + count) % count];
   if (entry) select(entry.id);
 }
 </script>
