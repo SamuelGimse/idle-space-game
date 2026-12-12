@@ -394,6 +394,10 @@ export class CrewSession {
     return this.cargoRestored && (this.exploration.coffinFound || this.temporaryUsed < 8);
   }
 
+  get miningVisuals() {
+    return this.collectorAvailable && this.mining ? this.mining.visuals : null;
+  }
+
   get miningReadout() {
     const mining = this.mining;
     if (!mining) return null;
@@ -671,7 +675,9 @@ export class CrewSession {
       : this.canSalvageWreck
         ? 'Wreck in range · ready to salvage'
         : 'Approach Svale wreck and stop';
-    const mining = this.exploration.mining
+    const mining = this.mining
+      ? `Automatic cannon L${this.mining.cannon.level} · ${this.mining.readout.buffered} ore buffered`
+      : this.exploration.mining
       ? `Mining · ${Math.floor(this.exploration.progress * 100)}%${this.systems.generation >= 40 ? '' : ' · no power'}`
       : `${this.exploration.asteroidOre} ore remaining`;
     return `${storage} · ${wreck} · ${mining}`;
@@ -1265,6 +1271,8 @@ export class CrewSession {
       this.systems.universe.snapshot().extracted,
       this.navigationSummary,
       this.miningReadout,
+      this.mining?.cannon.snapshot().nextShotId,
+      this.mining?.cannon.health('asteroid'),
       this.canRecoverCoffin,
       this.canSalvageWreck,
       this.canMine,

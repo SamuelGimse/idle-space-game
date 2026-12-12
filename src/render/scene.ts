@@ -14,6 +14,9 @@ import type {
 import {
   type Journey,
 } from '../sim/journey.ts';
+import type {
+  PhysicalMining,
+} from '../sim/physicalMining.ts';
 import {
   contains,
   type Fixture,
@@ -152,6 +155,7 @@ export type SceneOptions = {
   solarEnabled?: boolean;
   flightPosition?: FloorTile;
   flightThrust?: FloorTile;
+  mining?: NonNullable<PhysicalMining['visuals']>;
   universe?: Universe;
   pilotSeated?: boolean;
   coffinFound?: boolean;
@@ -812,6 +816,45 @@ export function startScene(
       viewWidth * camera.zoom,
       viewHeight * camera.zoom,
     );
+    if (state.mining) {
+      const mining = state.mining;
+      const relativePoint = (point: FloorTile) =>
+        camera.toViewport({ x: shipAnchor.x + point.x, y: shipAnchor.y + point.y });
+      const worldPoint = (point: FloorTile) =>
+        relativePoint({ x: point.x - flight.x, y: point.y - flight.y });
+      const zoom = camera.zoom;
+      for (const fragment of mining.fragments) {
+        const point = worldPoint(fragment.position);
+        const size = Math.max(2, 4 * zoom);
+        block(screen, point.x - size / 2, point.y - size / 2, size, size, '#b8906c');
+      }
+      for (const shot of mining.projectiles) {
+        const point = worldPoint(shot.position);
+        const tail = worldPoint({
+          x: shot.position.x - shot.velocity.x / 25,
+          y: shot.position.y - shot.velocity.y / 25,
+        });
+        screen.strokeStyle = '#f8be77';
+        screen.lineWidth = Math.max(1, 2 * zoom);
+        screen.beginPath();
+        screen.moveTo(tail.x, tail.y);
+        screen.lineTo(point.x, point.y);
+        screen.stroke();
+      }
+      const cannon = relativePoint(mining.cannon);
+      const intake = relativePoint(mining.collector);
+      const size = Math.max(4, 12 * zoom);
+      block(screen, cannon.x - size / 2, cannon.y - size / 2, size, size, '#58636b');
+      const shot = mining.projectiles.at(-1);
+      const angle = shot ? Math.atan2(shot.velocity.y, shot.velocity.x) : Math.PI / 2;
+      screen.save();
+      screen.translate(cannon.x, cannon.y);
+      screen.rotate(angle);
+      block(screen, 0, -2 * zoom, 13 * zoom, 4 * zoom, '#b5b2a4');
+      screen.restore();
+      block(screen, intake.x - size / 2, intake.y - size / 2, size, size, '#374b53');
+      block(screen, intake.x - size / 4, intake.y, size / 2, size / 3, '#7db5a6');
+    }
     if (camera.exteriorView && state.grid) {
       screen.save();
       screen.fillStyle = '#64e3ac55';
@@ -831,6 +874,18 @@ export function startScene(
     );
     const area = areas.find((entry) => contains(entry, local));
     const state = read();
+    if (state.mining) {
+      for (const action of ['cannon', 'collector'] as const) {
+        const mount = state.mining[action];
+        const bounds = {
+          x: shipAnchor.x + mount.x - 12,
+          y: shipAnchor.y + mount.y - 12,
+          width: 24,
+          height: 24,
+        };
+        if (contains(bounds, local)) return { action, ...bounds };
+      }
+    }
     if (camera.exteriorView && state.flightPosition) {
       const flight = state.flightPosition;
       const location = {

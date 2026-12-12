@@ -14,6 +14,7 @@ export type Panel =
   | 'cockpit'
   | 'radar'
   | 'target'
+  | 'cannon'
   | 'collector'
   | 'solar'
   | 'settings'

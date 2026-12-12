@@ -107,7 +107,8 @@ async function start(): Promise<void> {
   const stations = stationsFor(world);
   const stationFor = (id: Station['id']) => findStation(id, world);
   const mealsEnabled = new URLSearchParams(window.location.search).get('meals') === '1';
-  const session = new CrewSession(world, undefined, 20, mealsEnabled);
+  const miningEnabled = new URLSearchParams(window.location.search).get('mining') === '1';
+  const session = new CrewSession(world, undefined, 20, mealsEnabled, miningEnabled);
   session.setTransportPolicy('auto');
   const persistence = new SessionPersistence(session);
   const resumed = await persistence.open();
@@ -265,7 +266,9 @@ async function start(): Promise<void> {
     editor.cancel();
     selected = station;
     selectedSpaceTarget = null;
-    panel = stationPanelFor(station.id);
+    panel = session.miningEnabled && station.id === 'collectorIntake'
+      ? 'collector'
+      : stationPanelFor(station.id);
     if (panel === 'computer') workTab = 'work';
     session.setComputerOpen(panel === 'computer');
     renderPanel();
@@ -479,7 +482,7 @@ async function start(): Promise<void> {
         updateStatus();
       });
       order.disabled =
-        !session.canOrder || !session.exploration.coffinFound || !session.furnaceRestored;
+        !session.canOrder || !session.storageReady || !session.furnaceRestored;
       const inspection = button('Inspect furnace', () => {
         const station = stationFor('furnace');
         if (station) queueOrder(station);
@@ -503,7 +506,7 @@ async function start(): Promise<void> {
         priorities,
         block('small', 'Automatic orders reserve available ore without using manual queue slots.'),
       );
-      if (!session.exploration.coffinFound)
+      if (!session.storageReady)
         container.append(block('small', 'Waiting for storage recovery.'));
       if (!session.canOrder) container.append(block('small', 'Manual queue full.'));
     }
@@ -563,7 +566,7 @@ async function start(): Promise<void> {
         renderPanel();
       });
       order.disabled =
-        !session.canOrder || !session.exploration.coffinFound || !session.furnaceRestored;
+        !session.canOrder || !session.storageReady || !session.furnaceRestored;
       actions.append(order);
     }
     if (!manageOnly) container.append(actions);
@@ -1029,6 +1032,7 @@ async function start(): Promise<void> {
       region,
       button('Open collector', () => show('collector')),
     );
+    if (session.miningEnabled) container.append(button('Open Mining Cannon', () => show('cannon')));
   }
 
   function targetControls(container: HTMLElement): void {
@@ -1072,12 +1076,18 @@ async function start(): Promise<void> {
       container.append(block('small', target.miningRequirement));
     }
     const actions = block('div', '', 'actions');
-    actions.append(course, collect);
+    actions.append(course);
+    if (session.miningEnabled && target.kind === 'asteroid') {
+      readout.append(block('small', 'Asteroid health'), block('strong', String(target.health)));
+      actions.append(button('Mining Cannon', () => show('cannon')));
+    } else actions.append(collect);
     container.append(
       actions,
       block(
         'small',
-        'Prototype resource operation. Physical mining, EVA and probes are planned replacements.',
+        session.miningEnabled && target.kind === 'asteroid'
+          ? 'Automatic physical mining. Set course and stop within cannon range.'
+          : 'Prototype resource operation. Physical EVA and probes are planned replacements.',
       ),
       button('Back to radar', () => show('radar')),
     );
@@ -1129,7 +1139,8 @@ async function start(): Promise<void> {
       target: selectedSpaceTarget
         ? (session.targetReadout(selectedSpaceTarget)?.name ?? 'Target')
         : 'Target',
-      collector: 'Collector',
+      cannon: 'Mining Cannon',
+      collector: 'Magnetic Collector',
       solar: 'Solar array',
       settings: 'Settings',
       room: roomNames[selectedRoomId] ?? 'Room',
@@ -1219,7 +1230,62 @@ async function start(): Promise<void> {
         }),
       );
     }
-    if (panel === 'collector') {
+    if ((panel === 'cannon' || panel === 'collector') && session.mining) {
+      const mining = session.mining;
+      const info = session.miningReadout;
+      if (info) {
+        const cannon = panel === 'cannon';
+        const equipment = cannon ? info.cannon : info.collector;
+        content.append(
+          block('small', `Level ${equipment.level} / ${cannon ? 10 : 3} · ${info.ready ? 'Operational' : 'Offline'}`),
+          block('small', `Range ${equipment.range} px · Power ${cannon ? info.power.cannon : info.power.collector} / ${equipment.watts} W`),
+        );
+        if (!info.ready) content.append(button('Restore Collection Room', () => openRoom('collection')));
+        if (cannon) {
+          content.append(
+            block('small', `Interval ${info.cannon.cooldownSeconds} s · Spread ±${info.cannon.spreadDegrees}°`),
+            button(info.automatic ? 'Automatic: On' : 'Automatic: Off', () => {
+              mining.cannon.setAutomatic(!mining.cannon.automaticEnabled);
+              renderPanel();
+            }),
+          );
+        } else {
+          content.append(
+            block('small', `Buffer ${info.buffered} / ${info.collector.capacity} · Incoming ${info.incoming} · Delivered ${info.delivered}`),
+            button(info.collectorEnabled ? 'Magnet: On' : 'Magnet: Off', () => {
+              mining.collectorEnabled = !mining.collectorEnabled;
+              renderPanel();
+            }),
+          );
+        }
+        content.append(button(info.cannonFirst ? 'Priority: Cannon first' : 'Priority: Collector first', () => {
+          mining.cannonFirst = !mining.cannonFirst;
+          renderPanel();
+        }));
+        const next = cannon ? info.next : info.collectorNext;
+        const upgrade = cannon ? info.upgrade : info.collectorUpgrade;
+        if (next) {
+          const bars = 'upgradeBars' in next ? next.upgradeBars : next.bars;
+          const seconds = 'upgradeSeconds' in next ? next.upgradeSeconds : next.seconds;
+          const order = button(cannon ? 'Upgrade cannon' : 'Upgrade collector', () => {
+            if (cannon) session.requestCannonUpgrade();
+            else session.upgradeCollector();
+            renderPanel();
+          });
+          order.disabled = !info.canUpgrade || !!info.upgrade || !!info.collectorUpgrade || session.ironBars.available < bars;
+          content.append(block('small', `Next level: ${bars} iron bars · ${seconds} s work`), order);
+        }
+        if (upgrade) {
+          const cancel = button('Cancel upgrade', () => {
+            if (cannon) mining.cannon.cancelUpgrade();
+            else mining.cancelCollector();
+            renderPanel();
+          });
+          cancel.disabled = upgrade.stage !== 'reserved';
+          content.append(block('small', `Upgrade: ${upgrade.stage} · ${Math.floor(upgrade.progressSeconds)} s worked`), cancel);
+        }
+      }
+    } else if (panel === 'collector') {
       const level = session.systems.universe.collectorLevel;
       const upgrade = button('Upgrade collector', () => {
         session.upgradeCollector();
@@ -1449,6 +1515,7 @@ async function start(): Promise<void> {
       flightPosition: session.systems.position,
       flightThrust: session.systems.thrust,
       universe: session.systems.universe,
+      ...(session.miningVisuals ? { mining: session.miningVisuals } : {}),
       pilotSeated: session.pilotSeated,
       coffinFound: session.exploration.coffinFound,
       asteroidOre: session.exploration.asteroidOre,
@@ -1483,6 +1550,7 @@ async function start(): Promise<void> {
           'radar',
           'target',
           'solar',
+          'cannon',
           'collector',
           'room',
         ].includes(panel) ||
@@ -1541,7 +1609,7 @@ async function start(): Promise<void> {
         close();
         return;
       }
-      if (hit.action === 'solar') show('solar');
+      if (hit.action === 'solar' || hit.action === 'cannon' || hit.action === 'collector') show(hit.action);
       else if (hit.action === 'hatch') toggleDoor(hit.door);
       else if (hit.action === 'room') openRoom(hit.roomId);
       else if (hit.action === 'expansion') {
