@@ -16,7 +16,8 @@ Portable checkpoints are edition-specific and cross-edition imports reject.
    several actual hits; misses do not consume ore.
 4. The separate magnetic collector pulls fragments to its intake, with
    finite four-unit buffer, one inbound reservation and no direct inventory
-   deposit. Callum physically picks up one unit and delivers to the crate.
+   deposit. Callum or commissioned Pip physically picks up one unit and
+   delivers to the crate. The carrier cannot change until delivery.
 5. Smelt ore using the existing furnace and physical production queue.
    Temporary storage reserves the furnace's return slot and incoming ore;
    eight material units maximum until the unique coffin is recovered.
@@ -37,13 +38,21 @@ and five watts for the domestic system are reserved before granting
 remaining watts to cannon and collector, respecting the chosen priority.
 Prototype asteroid extraction is disabled only in the mining candidate.
 The existing prototype wreck recovery remains unchanged; full EVA is
-a separate task. Collection deliveries use Callum; robot transport
-for this new source is not part of this initial candidate. Starter
-hardware uses provisional procedural pixel art mounted on the south
-wall, not approved replacement assets. Physical fragment registry has
-a finite lifetime budget of 4096 identities; it rejects further
-destruction rather than discard ore. Complete integration requires
-acceptance and a longer-running registry compaction design.
+a separate task. Commissioned Pip follows the existing transport policy
+and physical routes; upgrades remain Callum's work. Existing furnace
+transport takes precedence for Pip before mining pickup. Once loaded,
+the same worker retains the ore even if routes or policy change.
+
+Starter hardware uses provisional procedural pixel art mounted on the
+south wall, not approved replacement assets. The 4096-identity budget
+now limits unresolved sources only. After every fragment from an asteroid
+has been physically delivered, individual IDs are replaced by one
+validated retired-source record. Universe depletion remains the permanent
+tombstone; no new stock or duplicate delivery is created. The cumulative
+readout includes retired units. Mining snapshot v2 accepts and compacts
+valid v1 checkpoints (carried ore defaults to Callum); older builds reject
+v2 rather than silently dropping the new state. Existing world/save-size
+limits still apply.
 
 #2 remains open. Do not promote this branch to the published stable
 build or overwrite existing save databases. Run real Node 24 CI and

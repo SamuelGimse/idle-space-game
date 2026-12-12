@@ -88,6 +88,7 @@ import {
   isTransportMode,
   type TransportMode,
   transportModeLabels,
+  type TransportWorker,
 } from './transportPolicy.ts';
 
 type Home = ReturnType<typeof createHome>;
@@ -175,7 +176,7 @@ export class CrewSession {
     this.actors = new ActorGroup(world);
     this.travel = travel;
     this.ellie = new EllieRoutine(world, world.daughter);
-    this.bot = new TransportBot(world, this.production);
+    this.bot = new TransportBot(world, this.production, () => !!this.mining?.pipCargo);
     this.director = new CrewDirector(
       travel,
       this.ellie,
@@ -189,7 +190,7 @@ export class CrewSession {
         !this.bot.enabled &&
         !this.construction.carried &&
         !this.restoration.cargo &&
-        !this.mining?.carriedMaterial &&
+        !this.mining?.callumCargo &&
         !this.food.carryingHarvest,
       () => this.externalDestination(),
       (dt) => this.workExternal(dt),
@@ -199,7 +200,7 @@ export class CrewSession {
         this.construction.active ||
         this.systems.furnaceDamaged ||
         this.restoration.active ||
-        !!this.mining?.carriedMaterial ||
+        !!this.mining?.callumCargo ||
         this.food.carryingHarvest,
       () => this.food.canHarvest && (!this.food.active || !this.callumCargo),
       () => this.food.harvest(),
@@ -359,8 +360,9 @@ export class CrewSession {
     this.food.meals?.validateActors(this.travel, this.ellie, this.director.elapsedMinutes);
     if (
       (this.bot.enabled && this.director.transport) ||
+      (this.mining?.pipCargo && (!this.botAvailable || saved.pip.task || (this.bot.enabled && this.carriedMaterial))) ||
       (this.construction.carried && this.carriedMaterial && !this.bot.enabled) ||
-      (this.mining?.carriedMaterial &&
+      (this.mining?.callumCargo &&
         (this.construction.carried ||
           this.restoration.cargo ||
           (!this.bot.enabled && this.carriedMaterial))) ||
@@ -881,10 +883,48 @@ export class CrewSession {
       this.travel.cancel();
   }
 
+  private get miningOreWorker(): TransportWorker {
+    const mining = this.mining;
+    if (mining?.oreCarrier) return mining.oreCarrier;
+    if (!mining || !this.botAvailable || this.policy === 'callum') return 'callum';
+    if (this.policy === 'pip') return 'pip';
+    return this.pipMiningReady ? 'pip' : 'callum';
+  }
+
+  private get pipMiningReady(): boolean {
+    return (
+      this.botAvailable &&
+      !this.bot.currentTask &&
+      !(this.bot.enabled && this.carriedMaterial) &&
+      !(this.bot.enabled && this.production.nextTransport((id) => {
+        const station = stationFor(id, this.world);
+        return !!station && this.bot.travel.canReach(station);
+      })) &&
+      !!this.mining?.destination(this.bot.travel, this.miningStorageSpace, 'pip')
+    );
+  }
+
+  private tickBot(dt: number): void {
+    const mining = this.mining;
+    if (
+      mining &&
+      (mining.pipCargo ||
+        (this.collectorAvailable && this.storageReady && this.miningOreWorker === 'pip' && this.pipMiningReady))
+    ) {
+      this.bot.tick(dt, {
+        holding: !!mining.pipCargo,
+        destination: mining.destination(this.bot.travel, this.miningStorageSpace, 'pip'),
+        arrive: () =>
+          mining.work(this.bot.travel, dt, this.miningStorageSpace, () =>
+            this.production.receiveOre(1), 'pip'),
+      });
+    } else this.bot.tick(dt);
+  }
+
   private externalDestination() {
     if (this.carriedMaterial && !this.bot.enabled) return null;
     if (this.food.carryingHarvest) return this.food.destination(this.travel);
-    if (this.mining?.carriedMaterial)
+    if (this.mining?.callumCargo)
       return this.mining.destination(this.travel, this.miningStorageSpace);
     const restore = this.restoration.destination(this.travel);
     if (
@@ -912,7 +952,9 @@ export class CrewSession {
     }
     if (construction) return construction;
     if (this.collectorAvailable && this.storageReady && !this.systems.manualRequested)
-      return this.mining?.destination(this.travel, this.miningStorageSpace) ?? null;
+      return this.mining?.destination(
+        this.travel, this.miningStorageSpace, 'callum', this.miningOreWorker === 'callum',
+      ) ?? null;
     return null;
   }
 
@@ -920,8 +962,10 @@ export class CrewSession {
     if (this.carriedMaterial && !this.bot.enabled) return;
     if (this.travel.active?.id.startsWith('mining:')) {
       if (
-        this.mining?.work(this.travel, dt, this.miningStorageSpace, () =>
-          this.production.receiveOre(1))
+        this.mining?.work(
+          this.travel, dt, this.miningStorageSpace, () => this.production.receiveOre(1),
+          'callum', this.miningOreWorker === 'callum',
+        )
       )
         this.travel.cancel();
       return;
@@ -982,7 +1026,7 @@ export class CrewSession {
   }
 
   get canChangeBotAssignment(): boolean {
-    return !this.carriedMaterial;
+    return !this.carriedMaterial && !this.mining?.pipCargo;
   }
 
   get transportSummary(): string {
@@ -1059,7 +1103,7 @@ export class CrewSession {
 
   private dispatchTransport(): void {
     // Once picked up, the same actor must deliver the actual carried unit.
-    if (this.carriedMaterial || !this.botAvailable) return;
+    if (this.carriedMaterial || this.mining?.pipCargo || !this.botAvailable) return;
     const task = this.production.nextTransport(() => true);
     const mode = task ? (this.assignments.get(task.orderId) ?? this.policy) : this.policy;
     const canReach = (journey: Journey) =>
@@ -1081,7 +1125,7 @@ export class CrewSession {
 
   get callumCargo() {
     return (
-      this.mining?.carriedMaterial ??
+      this.mining?.callumCargo ??
       (this.construction.carried
         ? ('ironBar' as const)
         : (this.restoration.cargo ?? (this.bot.enabled ? null : this.carriedMaterial)))
@@ -1089,7 +1133,7 @@ export class CrewSession {
   }
 
   get botCargo() {
-    return this.bot.enabled ? this.carriedMaterial : null;
+    return this.mining?.pipCargo ?? (this.bot.enabled ? this.carriedMaterial : null);
   }
 
   get televisionActive(): boolean {
@@ -1307,7 +1351,7 @@ export class CrewSession {
       this.systems.universe.snapshot().extracted,
       this.navigationSummary,
       this.miningReadout,
-      this.mining?.cannon.snapshot().nextShotId,
+      this.mining?.cannon.shotSequence,
       this.mining?.cannon.health('asteroid'),
       this.canRecoverCoffin,
       this.canSalvageWreck,
@@ -1357,7 +1401,7 @@ export class CrewSession {
     this.automaticProduction();
     this.dispatchTransport();
     this.director.tick(dt);
-    if (this.botAvailable) this.bot.tick(dt);
+    if (this.botAvailable) this.tickBot(dt);
     this.systems.tick(dt, this.manualFlightReady);
     if (this.mining) {
       const available =

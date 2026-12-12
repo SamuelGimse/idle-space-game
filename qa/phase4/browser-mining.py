@@ -134,12 +134,16 @@ def run(context, url, output, offline):
     page.screenshot(path=str(output / ('mining-offline.png' if offline else 'mining-vue.png')))
     close(page, offline)
     mined = export(page, offline)
-    assert mined['mining']['delivered']
-    assert mined['production']['stock']['ironOre'] == len(mined['mining']['delivered'])
+    def delivered_total(snapshot):
+        mining = snapshot['mining']
+        return len(mining['delivered']) + sum(count for _, count in mining['cannon']['retired'])
+
+    assert delivered_total(mined) >= 1
+    assert mined['production']['stock']['ironOre'] == delivered_total(mined)
     assert not mined['exploration']['coffinFound']
     import_save(page, mined)
     loaded = export(page, offline)
-    assert set(mined['mining']['delivered']).issubset(loaded['mining']['delivered'])
+    assert delivered_total(loaded) >= delivered_total(mined)
 
     MEALS['settings'](page)
     button(page, 'Save').click()
