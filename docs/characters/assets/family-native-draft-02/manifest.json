@@ -8,16 +8,10 @@
     "bodySha": "5dc9d2ef4c5cbdfb181f9fe50f2e2f3980a7710b",
     "propsSha": "aa01bc91e9ddbd33f22eccffd521c2f855d36493"
   },
-  "frameSize": [
-    24,
-    32
-  ],
+  "frameSize": [24, 32],
   "gutterPx": 1,
   "alpha": "binary",
-  "footAnchor": [
-    12,
-    32
-  ],
+  "footAnchor": [12, 32],
   "actorPolicy": {
     "callum": {
       "playable": true,
@@ -33,374 +27,165 @@
   },
   "body": {
     "image": "body-draft.png",
-    "size": [
-      312,
-      306
-    ]
+    "size": [312, 306]
   },
   "foreground": {
     "image": "foreground-draft.png",
-    "size": [
-      312,
-      306
-    ],
+    "size": [312, 306],
     "meaning": "Exact copied hand pixels composited above front prop; mock furniture foreground remains separate."
   },
   "props": {
     "image": "props-draft.png",
-    "size": [
-      144,
-      72
-    ],
+    "size": [144, 72],
     "frames": [
       {
         "id": "callum.can.south",
-        "rect": [
-          1,
-          1,
-          16,
-          16
-        ],
-        "anchor": [
-          8,
-          8
-        ],
+        "rect": [1, 1, 16, 16],
+        "anchor": [8, 8],
         "status": "draft-visual-review-required"
       },
       {
         "id": "callum.canTilt.south",
-        "rect": [
-          19,
-          1,
-          16,
-          16
-        ],
-        "anchor": [
-          8,
-          8
-        ],
+        "rect": [19, 1, 16, 16],
+        "anchor": [8, 8],
         "status": "draft-visual-review-required"
       },
       {
         "id": "callum.plate.south",
-        "rect": [
-          37,
-          1,
-          16,
-          16
-        ],
-        "anchor": [
-          8,
-          8
-        ],
+        "rect": [37, 1, 16, 16],
+        "anchor": [8, 8],
         "status": "draft-visual-review-required"
       },
       {
         "id": "callum.can.north",
-        "rect": [
-          55,
-          1,
-          16,
-          16
-        ],
-        "anchor": [
-          8,
-          8
-        ],
+        "rect": [55, 1, 16, 16],
+        "anchor": [8, 8],
         "status": "draft-visual-review-required"
       },
       {
         "id": "callum.canTilt.north",
-        "rect": [
-          73,
-          1,
-          16,
-          16
-        ],
-        "anchor": [
-          8,
-          8
-        ],
+        "rect": [73, 1, 16, 16],
+        "anchor": [8, 8],
         "status": "draft-visual-review-required"
       },
       {
         "id": "callum.plate.north",
-        "rect": [
-          91,
-          1,
-          16,
-          16
-        ],
-        "anchor": [
-          8,
-          8
-        ],
+        "rect": [91, 1, 16, 16],
+        "anchor": [8, 8],
         "status": "draft-visual-review-required"
       },
       {
         "id": "callum.pillow",
-        "rect": [
-          109,
-          1,
-          16,
-          16
-        ],
-        "anchor": [
-          8,
-          8
-        ],
+        "rect": [109, 1, 16, 16],
+        "anchor": [8, 8],
         "status": "draft-visual-review-required"
       },
       {
         "id": "callum.quilt",
-        "rect": [
-          127,
-          1,
-          16,
-          16
-        ],
-        "anchor": [
-          8,
-          8
-        ],
+        "rect": [127, 1, 16, 16],
+        "anchor": [8, 8],
         "status": "draft-visual-review-required"
       },
       {
         "id": "ellie.can.south",
-        "rect": [
-          1,
-          19,
-          16,
-          16
-        ],
-        "anchor": [
-          8,
-          8
-        ],
+        "rect": [1, 19, 16, 16],
+        "anchor": [8, 8],
         "status": "draft-visual-review-required"
       },
       {
         "id": "ellie.canTilt.south",
-        "rect": [
-          19,
-          19,
-          16,
-          16
-        ],
-        "anchor": [
-          8,
-          8
-        ],
+        "rect": [19, 19, 16, 16],
+        "anchor": [8, 8],
         "status": "draft-visual-review-required"
       },
       {
         "id": "ellie.plate.south",
-        "rect": [
-          37,
-          19,
-          16,
-          16
-        ],
-        "anchor": [
-          8,
-          8
-        ],
+        "rect": [37, 19, 16, 16],
+        "anchor": [8, 8],
         "status": "draft-visual-review-required"
       },
       {
         "id": "ellie.can.north",
-        "rect": [
-          55,
-          19,
-          16,
-          16
-        ],
-        "anchor": [
-          8,
-          8
-        ],
+        "rect": [55, 19, 16, 16],
+        "anchor": [8, 8],
         "status": "draft-visual-review-required"
       },
       {
         "id": "ellie.canTilt.north",
-        "rect": [
-          73,
-          19,
-          16,
-          16
-        ],
-        "anchor": [
-          8,
-          8
-        ],
+        "rect": [73, 19, 16, 16],
+        "anchor": [8, 8],
         "status": "draft-visual-review-required"
       },
       {
         "id": "ellie.plate.north",
-        "rect": [
-          91,
-          19,
-          16,
-          16
-        ],
-        "anchor": [
-          8,
-          8
-        ],
+        "rect": [91, 19, 16, 16],
+        "anchor": [8, 8],
         "status": "draft-visual-review-required"
       },
       {
         "id": "ellie.pillow",
-        "rect": [
-          109,
-          19,
-          16,
-          16
-        ],
-        "anchor": [
-          8,
-          8
-        ],
+        "rect": [109, 19, 16, 16],
+        "anchor": [8, 8],
         "status": "draft-visual-review-required"
       },
       {
         "id": "ellie.quilt",
-        "rect": [
-          127,
-          19,
-          16,
-          16
-        ],
-        "anchor": [
-          8,
-          8
-        ],
+        "rect": [127, 19, 16, 16],
+        "anchor": [8, 8],
         "status": "draft-visual-review-required"
       },
       {
         "id": "ellie.bun",
-        "rect": [
-          1,
-          37,
-          16,
-          16
-        ],
-        "anchor": [
-          8,
-          8
-        ],
+        "rect": [1, 37, 16, 16],
+        "anchor": [8, 8],
         "status": "draft-visual-review-required"
       },
       {
         "id": "callum.toast",
-        "rect": [
-          19,
-          37,
-          16,
-          16
-        ],
-        "anchor": [
-          8,
-          8
-        ],
+        "rect": [19, 37, 16, 16],
+        "anchor": [8, 8],
         "status": "draft-visual-review-required"
       },
       {
         "id": "callum.mug",
-        "rect": [
-          37,
-          37,
-          16,
-          16
-        ],
-        "anchor": [
-          8,
-          8
-        ],
+        "rect": [37, 37, 16, 16],
+        "anchor": [8, 8],
         "status": "draft-visual-review-required"
       },
       {
         "id": "callum.tomato",
-        "rect": [
-          55,
-          37,
-          16,
-          16
-        ],
-        "anchor": [
-          8,
-          8
-        ],
+        "rect": [55, 37, 16, 16],
+        "anchor": [8, 8],
         "status": "draft-visual-review-required"
       },
       {
         "id": "ellie.toast",
-        "rect": [
-          73,
-          37,
-          16,
-          16
-        ],
-        "anchor": [
-          8,
-          8
-        ],
+        "rect": [73, 37, 16, 16],
+        "anchor": [8, 8],
         "status": "draft-visual-review-required"
       },
       {
         "id": "ellie.mug",
-        "rect": [
-          91,
-          37,
-          16,
-          16
-        ],
-        "anchor": [
-          8,
-          8
-        ],
+        "rect": [91, 37, 16, 16],
+        "anchor": [8, 8],
         "status": "draft-visual-review-required"
       },
       {
         "id": "ellie.tomato",
-        "rect": [
-          109,
-          37,
-          16,
-          16
-        ],
-        "anchor": [
-          8,
-          8
-        ],
+        "rect": [109, 37, 16, 16],
+        "anchor": [8, 8],
         "status": "draft-visual-review-required"
       },
       {
         "id": "mock.tableEdge",
-        "rect": [
-          127,
-          37,
-          16,
-          16
-        ],
-        "anchor": [
-          8,
-          8
-        ],
+        "rect": [127, 37, 16, 16],
+        "anchor": [8, 8],
         "status": "draft-visual-review-required"
       },
       {
         "id": "mock.bedRail",
-        "rect": [
-          1,
-          55,
-          16,
-          16
-        ],
-        "anchor": [
-          8,
-          8
-        ],
+        "rect": [1, 55, 16, 16],
+        "anchor": [8, 8],
         "status": "draft-visual-review-required"
       }
     ]
@@ -409,1649 +194,701 @@
     {
       "id": "callum.south.standing",
       "actor": "callum",
-      "rect": [
-        1,
-        1,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        1,
-        1,
-        24,
-        32
-      ],
-      "source": [
-        "callum-000"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [1, 1, 24, 32],
+      "foregroundRect": [1, 1, 24, 32],
+      "source": ["callum-000"],
+      "anchor": [12, 32],
       "attachments": [],
       "hand": null
     },
     {
       "id": "callum.south.sitHalf",
       "actor": "callum",
-      "rect": [
-        27,
-        1,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        27,
-        1,
-        24,
-        32
-      ],
-      "source": [
-        "callum-000"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [27, 1, 24, 32],
+      "foregroundRect": [27, 1, 24, 32],
+      "source": ["callum-000"],
+      "anchor": [12, 32],
       "attachments": [],
       "hand": null
     },
     {
       "id": "callum.south.seated",
       "actor": "callum",
-      "rect": [
-        53,
-        1,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        53,
-        1,
-        24,
-        32
-      ],
-      "source": [
-        "callum-000"
-      ],
-      "anchor": [
-        12,
-        25
-      ],
+      "rect": [53, 1, 24, 32],
+      "foregroundRect": [53, 1, 24, 32],
+      "source": ["callum-000"],
+      "anchor": [12, 25],
       "attachments": [],
       "hand": null
     },
     {
       "id": "callum.south.bite.0",
       "actor": "callum",
-      "rect": [
-        79,
-        1,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        79,
-        1,
-        24,
-        32
-      ],
-      "source": [
-        "callum-000"
-      ],
-      "anchor": [
-        12,
-        25
-      ],
+      "rect": [79, 1, 24, 32],
+      "foregroundRect": [79, 1, 24, 32],
+      "source": ["callum-000"],
+      "anchor": [12, 25],
       "attachments": [],
       "hand": null
     },
     {
       "id": "callum.south.bite.1",
       "actor": "callum",
-      "rect": [
-        105,
-        1,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        105,
-        1,
-        24,
-        32
-      ],
-      "source": [
-        "callum-000"
-      ],
-      "anchor": [
-        12,
-        25
-      ],
+      "rect": [105, 1, 24, 32],
+      "foregroundRect": [105, 1, 24, 32],
+      "source": ["callum-000"],
+      "anchor": [12, 25],
       "attachments": [
         {
           "prop": "callum.toast",
-          "at": [
-            16,
-            14
-          ],
+          "at": [16, 14],
           "layer": "front"
         }
       ],
-      "hand": [
-        15,
-        13
-      ]
+      "hand": [15, 13]
     },
     {
       "id": "callum.south.bite.2",
       "actor": "callum",
-      "rect": [
-        131,
-        1,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        131,
-        1,
-        24,
-        32
-      ],
-      "source": [
-        "callum-000"
-      ],
-      "anchor": [
-        12,
-        25
-      ],
+      "rect": [131, 1, 24, 32],
+      "foregroundRect": [131, 1, 24, 32],
+      "source": ["callum-000"],
+      "anchor": [12, 25],
       "attachments": [
         {
           "prop": "callum.toast",
-          "at": [
-            16,
-            13
-          ],
+          "at": [16, 13],
           "layer": "front"
         }
       ],
-      "hand": [
-        15,
-        13
-      ]
+      "hand": [15, 13]
     },
     {
       "id": "callum.south.sip.0",
       "actor": "callum",
-      "rect": [
-        157,
-        1,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        157,
-        1,
-        24,
-        32
-      ],
-      "source": [
-        "callum-000"
-      ],
-      "anchor": [
-        12,
-        25
-      ],
+      "rect": [157, 1, 24, 32],
+      "foregroundRect": [157, 1, 24, 32],
+      "source": ["callum-000"],
+      "anchor": [12, 25],
       "attachments": [],
       "hand": null
     },
     {
       "id": "callum.south.sip.1",
       "actor": "callum",
-      "rect": [
-        183,
-        1,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        183,
-        1,
-        24,
-        32
-      ],
-      "source": [
-        "callum-000"
-      ],
-      "anchor": [
-        12,
-        25
-      ],
+      "rect": [183, 1, 24, 32],
+      "foregroundRect": [183, 1, 24, 32],
+      "source": ["callum-000"],
+      "anchor": [12, 25],
       "attachments": [
         {
           "prop": "callum.mug",
-          "at": [
-            16,
-            15
-          ],
+          "at": [16, 15],
           "layer": "front"
         }
       ],
-      "hand": [
-        15,
-        14
-      ]
+      "hand": [15, 14]
     },
     {
       "id": "callum.south.sip.2",
       "actor": "callum",
-      "rect": [
-        209,
-        1,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        209,
-        1,
-        24,
-        32
-      ],
-      "source": [
-        "callum-000"
-      ],
-      "anchor": [
-        12,
-        25
-      ],
+      "rect": [209, 1, 24, 32],
+      "foregroundRect": [209, 1, 24, 32],
+      "source": ["callum-000"],
+      "anchor": [12, 25],
       "attachments": [
         {
           "prop": "callum.mug",
-          "at": [
-            16,
-            14
-          ],
+          "at": [16, 14],
           "layer": "front"
         }
       ],
-      "hand": [
-        15,
-        14
-      ]
+      "hand": [15, 14]
     },
     {
       "id": "callum.south.waterPlant.0",
       "actor": "callum",
-      "rect": [
-        235,
-        1,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        235,
-        1,
-        24,
-        32
-      ],
-      "source": [
-        "callum-000"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [235, 1, 24, 32],
+      "foregroundRect": [235, 1, 24, 32],
+      "source": ["callum-000"],
+      "anchor": [12, 32],
       "attachments": [],
       "hand": null
     },
     {
       "id": "callum.south.waterPlant.1",
       "actor": "callum",
-      "rect": [
-        261,
-        1,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        261,
-        1,
-        24,
-        32
-      ],
-      "source": [
-        "callum-000"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [261, 1, 24, 32],
+      "foregroundRect": [261, 1, 24, 32],
+      "source": ["callum-000"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "callum.can.south",
-          "at": [
-            16,
-            23
-          ],
+          "at": [16, 23],
           "layer": "front"
         }
       ],
-      "hand": [
-        15,
-        22
-      ]
+      "hand": [15, 22]
     },
     {
       "id": "callum.south.waterPlant.2",
       "actor": "callum",
-      "rect": [
-        287,
-        1,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        287,
-        1,
-        24,
-        32
-      ],
-      "source": [
-        "callum-000"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [287, 1, 24, 32],
+      "foregroundRect": [287, 1, 24, 32],
+      "source": ["callum-000"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "callum.canTilt.south",
-          "at": [
-            16,
-            22
-          ],
+          "at": [16, 22],
           "layer": "front"
         }
       ],
-      "hand": [
-        15,
-        22
-      ]
+      "hand": [15, 22]
     },
     {
       "id": "callum.south.harvest.0",
       "actor": "callum",
-      "rect": [
-        1,
-        35,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        1,
-        35,
-        24,
-        32
-      ],
-      "source": [
-        "callum-000"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [1, 35, 24, 32],
+      "foregroundRect": [1, 35, 24, 32],
+      "source": ["callum-000"],
+      "anchor": [12, 32],
       "attachments": [],
       "hand": null
     },
     {
       "id": "callum.south.harvest.1",
       "actor": "callum",
-      "rect": [
-        27,
-        35,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        27,
-        35,
-        24,
-        32
-      ],
-      "source": [
-        "callum-000"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [27, 35, 24, 32],
+      "foregroundRect": [27, 35, 24, 32],
+      "source": ["callum-000"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "callum.tomato",
-          "at": [
-            16,
-            26
-          ],
+          "at": [16, 26],
           "layer": "front"
         }
       ],
-      "hand": [
-        15,
-        25
-      ]
+      "hand": [15, 25]
     },
     {
       "id": "callum.south.harvest.2",
       "actor": "callum",
-      "rect": [
-        53,
-        35,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        53,
-        35,
-        24,
-        32
-      ],
-      "source": [
-        "callum-000"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [53, 35, 24, 32],
+      "foregroundRect": [53, 35, 24, 32],
+      "source": ["callum-000"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "callum.tomato",
-          "at": [
-            16,
-            25
-          ],
+          "at": [16, 25],
           "layer": "front"
         }
       ],
-      "hand": [
-        15,
-        25
-      ]
+      "hand": [15, 25]
     },
     {
       "id": "callum.south.carry.0",
       "actor": "callum",
-      "rect": [
-        79,
-        35,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        79,
-        35,
-        24,
-        32
-      ],
-      "source": [
-        "callum-001"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [79, 35, 24, 32],
+      "foregroundRect": [79, 35, 24, 32],
+      "source": ["callum-001"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "callum.plate.south",
-          "at": [
-            12,
-            21
-          ],
+          "at": [12, 21],
           "layer": "front"
         }
       ],
-      "hand": [
-        15,
-        21
-      ]
+      "hand": [15, 21]
     },
     {
       "id": "callum.south.carry.1",
       "actor": "callum",
-      "rect": [
-        105,
-        35,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        105,
-        35,
-        24,
-        32
-      ],
-      "source": [
-        "callum-002"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [105, 35, 24, 32],
+      "foregroundRect": [105, 35, 24, 32],
+      "source": ["callum-002"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "callum.plate.south",
-          "at": [
-            12,
-            21
-          ],
+          "at": [12, 21],
           "layer": "front"
         }
       ],
-      "hand": [
-        15,
-        21
-      ]
+      "hand": [15, 21]
     },
     {
       "id": "callum.south.carry.2",
       "actor": "callum",
-      "rect": [
-        131,
-        35,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        131,
-        35,
-        24,
-        32
-      ],
-      "source": [
-        "callum-003"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [131, 35, 24, 32],
+      "foregroundRect": [131, 35, 24, 32],
+      "source": ["callum-003"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "callum.plate.south",
-          "at": [
-            12,
-            21
-          ],
+          "at": [12, 21],
           "layer": "front"
         }
       ],
-      "hand": [
-        15,
-        21
-      ]
+      "hand": [15, 21]
     },
     {
       "id": "callum.south.carry.3",
       "actor": "callum",
-      "rect": [
-        157,
-        35,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        157,
-        35,
-        24,
-        32
-      ],
-      "source": [
-        "callum-004"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [157, 35, 24, 32],
+      "foregroundRect": [157, 35, 24, 32],
+      "source": ["callum-004"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "callum.plate.south",
-          "at": [
-            12,
-            21
-          ],
+          "at": [12, 21],
           "layer": "front"
         }
       ],
-      "hand": [
-        15,
-        21
-      ]
+      "hand": [15, 21]
     },
     {
       "id": "callum.south.carry.4",
       "actor": "callum",
-      "rect": [
-        183,
-        35,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        183,
-        35,
-        24,
-        32
-      ],
-      "source": [
-        "callum-005"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [183, 35, 24, 32],
+      "foregroundRect": [183, 35, 24, 32],
+      "source": ["callum-005"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "callum.plate.south",
-          "at": [
-            12,
-            21
-          ],
+          "at": [12, 21],
           "layer": "front"
         }
       ],
-      "hand": [
-        15,
-        21
-      ]
+      "hand": [15, 21]
     },
     {
       "id": "callum.south.carry.5",
       "actor": "callum",
-      "rect": [
-        209,
-        35,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        209,
-        35,
-        24,
-        32
-      ],
-      "source": [
-        "callum-006"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [209, 35, 24, 32],
+      "foregroundRect": [209, 35, 24, 32],
+      "source": ["callum-006"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "callum.plate.south",
-          "at": [
-            12,
-            21
-          ],
+          "at": [12, 21],
           "layer": "front"
         }
       ],
-      "hand": [
-        15,
-        21
-      ]
+      "hand": [15, 21]
     },
     {
       "id": "callum.south.carry.6",
       "actor": "callum",
-      "rect": [
-        235,
-        35,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        235,
-        35,
-        24,
-        32
-      ],
-      "source": [
-        "callum-007"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [235, 35, 24, 32],
+      "foregroundRect": [235, 35, 24, 32],
+      "source": ["callum-007"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "callum.plate.south",
-          "at": [
-            12,
-            21
-          ],
+          "at": [12, 21],
           "layer": "front"
         }
       ],
-      "hand": [
-        15,
-        21
-      ]
+      "hand": [15, 21]
     },
     {
       "id": "callum.south.carry.7",
       "actor": "callum",
-      "rect": [
-        261,
-        35,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        261,
-        35,
-        24,
-        32
-      ],
-      "source": [
-        "callum-008"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [261, 35, 24, 32],
+      "foregroundRect": [261, 35, 24, 32],
+      "source": ["callum-008"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "callum.plate.south",
-          "at": [
-            12,
-            21
-          ],
+          "at": [12, 21],
           "layer": "front"
         }
       ],
-      "hand": [
-        15,
-        21
-      ]
+      "hand": [15, 21]
     },
     {
       "id": "callum.north.standing",
       "actor": "callum",
-      "rect": [
-        287,
-        35,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        287,
-        35,
-        24,
-        32
-      ],
-      "source": [
-        "callum-027"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [287, 35, 24, 32],
+      "foregroundRect": [287, 35, 24, 32],
+      "source": ["callum-027"],
+      "anchor": [12, 32],
       "attachments": [],
       "hand": null
     },
     {
       "id": "callum.north.sitHalf",
       "actor": "callum",
-      "rect": [
-        1,
-        69,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        1,
-        69,
-        24,
-        32
-      ],
-      "source": [
-        "callum-027"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [1, 69, 24, 32],
+      "foregroundRect": [1, 69, 24, 32],
+      "source": ["callum-027"],
+      "anchor": [12, 32],
       "attachments": [],
       "hand": null
     },
     {
       "id": "callum.north.seated",
       "actor": "callum",
-      "rect": [
-        27,
-        69,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        27,
-        69,
-        24,
-        32
-      ],
-      "source": [
-        "callum-027"
-      ],
-      "anchor": [
-        12,
-        25
-      ],
+      "rect": [27, 69, 24, 32],
+      "foregroundRect": [27, 69, 24, 32],
+      "source": ["callum-027"],
+      "anchor": [12, 25],
       "attachments": [],
       "hand": null
     },
     {
       "id": "callum.north.bite.0",
       "actor": "callum",
-      "rect": [
-        53,
-        69,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        53,
-        69,
-        24,
-        32
-      ],
-      "source": [
-        "callum-027"
-      ],
-      "anchor": [
-        12,
-        25
-      ],
+      "rect": [53, 69, 24, 32],
+      "foregroundRect": [53, 69, 24, 32],
+      "source": ["callum-027"],
+      "anchor": [12, 25],
       "attachments": [],
       "hand": null
     },
     {
       "id": "callum.north.bite.1",
       "actor": "callum",
-      "rect": [
-        79,
-        69,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        79,
-        69,
-        24,
-        32
-      ],
-      "source": [
-        "callum-027"
-      ],
-      "anchor": [
-        12,
-        25
-      ],
+      "rect": [79, 69, 24, 32],
+      "foregroundRect": [79, 69, 24, 32],
+      "source": ["callum-027"],
+      "anchor": [12, 25],
       "attachments": [
         {
           "prop": "callum.toast",
-          "at": [
-            6,
-            14
-          ],
+          "at": [6, 14],
           "layer": "behind"
         }
       ],
-      "hand": [
-        7,
-        13
-      ]
+      "hand": [7, 13]
     },
     {
       "id": "callum.north.bite.2",
       "actor": "callum",
-      "rect": [
-        105,
-        69,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        105,
-        69,
-        24,
-        32
-      ],
-      "source": [
-        "callum-027"
-      ],
-      "anchor": [
-        12,
-        25
-      ],
+      "rect": [105, 69, 24, 32],
+      "foregroundRect": [105, 69, 24, 32],
+      "source": ["callum-027"],
+      "anchor": [12, 25],
       "attachments": [
         {
           "prop": "callum.toast",
-          "at": [
-            6,
-            13
-          ],
+          "at": [6, 13],
           "layer": "behind"
         }
       ],
-      "hand": [
-        7,
-        13
-      ]
+      "hand": [7, 13]
     },
     {
       "id": "callum.north.sip.0",
       "actor": "callum",
-      "rect": [
-        131,
-        69,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        131,
-        69,
-        24,
-        32
-      ],
-      "source": [
-        "callum-027"
-      ],
-      "anchor": [
-        12,
-        25
-      ],
+      "rect": [131, 69, 24, 32],
+      "foregroundRect": [131, 69, 24, 32],
+      "source": ["callum-027"],
+      "anchor": [12, 25],
       "attachments": [],
       "hand": null
     },
     {
       "id": "callum.north.sip.1",
       "actor": "callum",
-      "rect": [
-        157,
-        69,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        157,
-        69,
-        24,
-        32
-      ],
-      "source": [
-        "callum-027"
-      ],
-      "anchor": [
-        12,
-        25
-      ],
+      "rect": [157, 69, 24, 32],
+      "foregroundRect": [157, 69, 24, 32],
+      "source": ["callum-027"],
+      "anchor": [12, 25],
       "attachments": [
         {
           "prop": "callum.mug",
-          "at": [
-            6,
-            15
-          ],
+          "at": [6, 15],
           "layer": "behind"
         }
       ],
-      "hand": [
-        7,
-        14
-      ]
+      "hand": [7, 14]
     },
     {
       "id": "callum.north.sip.2",
       "actor": "callum",
-      "rect": [
-        183,
-        69,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        183,
-        69,
-        24,
-        32
-      ],
-      "source": [
-        "callum-027"
-      ],
-      "anchor": [
-        12,
-        25
-      ],
+      "rect": [183, 69, 24, 32],
+      "foregroundRect": [183, 69, 24, 32],
+      "source": ["callum-027"],
+      "anchor": [12, 25],
       "attachments": [
         {
           "prop": "callum.mug",
-          "at": [
-            6,
-            14
-          ],
+          "at": [6, 14],
           "layer": "behind"
         }
       ],
-      "hand": [
-        7,
-        14
-      ]
+      "hand": [7, 14]
     },
     {
       "id": "callum.north.waterPlant.0",
       "actor": "callum",
-      "rect": [
-        209,
-        69,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        209,
-        69,
-        24,
-        32
-      ],
-      "source": [
-        "callum-027"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [209, 69, 24, 32],
+      "foregroundRect": [209, 69, 24, 32],
+      "source": ["callum-027"],
+      "anchor": [12, 32],
       "attachments": [],
       "hand": null
     },
     {
       "id": "callum.north.waterPlant.1",
       "actor": "callum",
-      "rect": [
-        235,
-        69,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        235,
-        69,
-        24,
-        32
-      ],
-      "source": [
-        "callum-027"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [235, 69, 24, 32],
+      "foregroundRect": [235, 69, 24, 32],
+      "source": ["callum-027"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "callum.can.north",
-          "at": [
-            6,
-            23
-          ],
+          "at": [6, 23],
           "layer": "behind"
         }
       ],
-      "hand": [
-        7,
-        22
-      ]
+      "hand": [7, 22]
     },
     {
       "id": "callum.north.waterPlant.2",
       "actor": "callum",
-      "rect": [
-        261,
-        69,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        261,
-        69,
-        24,
-        32
-      ],
-      "source": [
-        "callum-027"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [261, 69, 24, 32],
+      "foregroundRect": [261, 69, 24, 32],
+      "source": ["callum-027"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "callum.canTilt.north",
-          "at": [
-            6,
-            22
-          ],
+          "at": [6, 22],
           "layer": "behind"
         }
       ],
-      "hand": [
-        7,
-        22
-      ]
+      "hand": [7, 22]
     },
     {
       "id": "callum.north.harvest.0",
       "actor": "callum",
-      "rect": [
-        287,
-        69,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        287,
-        69,
-        24,
-        32
-      ],
-      "source": [
-        "callum-027"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [287, 69, 24, 32],
+      "foregroundRect": [287, 69, 24, 32],
+      "source": ["callum-027"],
+      "anchor": [12, 32],
       "attachments": [],
       "hand": null
     },
     {
       "id": "callum.north.harvest.1",
       "actor": "callum",
-      "rect": [
-        1,
-        103,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        1,
-        103,
-        24,
-        32
-      ],
-      "source": [
-        "callum-027"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [1, 103, 24, 32],
+      "foregroundRect": [1, 103, 24, 32],
+      "source": ["callum-027"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "callum.tomato",
-          "at": [
-            6,
-            26
-          ],
+          "at": [6, 26],
           "layer": "behind"
         }
       ],
-      "hand": [
-        7,
-        25
-      ]
+      "hand": [7, 25]
     },
     {
       "id": "callum.north.harvest.2",
       "actor": "callum",
-      "rect": [
-        27,
-        103,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        27,
-        103,
-        24,
-        32
-      ],
-      "source": [
-        "callum-027"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [27, 103, 24, 32],
+      "foregroundRect": [27, 103, 24, 32],
+      "source": ["callum-027"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "callum.tomato",
-          "at": [
-            6,
-            25
-          ],
+          "at": [6, 25],
           "layer": "behind"
         }
       ],
-      "hand": [
-        7,
-        25
-      ]
+      "hand": [7, 25]
     },
     {
       "id": "callum.north.carry.0",
       "actor": "callum",
-      "rect": [
-        53,
-        103,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        53,
-        103,
-        24,
-        32
-      ],
-      "source": [
-        "callum-028"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [53, 103, 24, 32],
+      "foregroundRect": [53, 103, 24, 32],
+      "source": ["callum-028"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "callum.plate.north",
-          "at": [
-            12,
-            21
-          ],
+          "at": [12, 21],
           "layer": "behind"
         }
       ],
-      "hand": [
-        7,
-        21
-      ]
+      "hand": [7, 21]
     },
     {
       "id": "callum.north.carry.1",
       "actor": "callum",
-      "rect": [
-        79,
-        103,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        79,
-        103,
-        24,
-        32
-      ],
-      "source": [
-        "callum-029"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [79, 103, 24, 32],
+      "foregroundRect": [79, 103, 24, 32],
+      "source": ["callum-029"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "callum.plate.north",
-          "at": [
-            12,
-            21
-          ],
+          "at": [12, 21],
           "layer": "behind"
         }
       ],
-      "hand": [
-        7,
-        21
-      ]
+      "hand": [7, 21]
     },
     {
       "id": "callum.north.carry.2",
       "actor": "callum",
-      "rect": [
-        105,
-        103,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        105,
-        103,
-        24,
-        32
-      ],
-      "source": [
-        "callum-030"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [105, 103, 24, 32],
+      "foregroundRect": [105, 103, 24, 32],
+      "source": ["callum-030"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "callum.plate.north",
-          "at": [
-            12,
-            21
-          ],
+          "at": [12, 21],
           "layer": "behind"
         }
       ],
-      "hand": [
-        7,
-        21
-      ]
+      "hand": [7, 21]
     },
     {
       "id": "callum.north.carry.3",
       "actor": "callum",
-      "rect": [
-        131,
-        103,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        131,
-        103,
-        24,
-        32
-      ],
-      "source": [
-        "callum-031"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [131, 103, 24, 32],
+      "foregroundRect": [131, 103, 24, 32],
+      "source": ["callum-031"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "callum.plate.north",
-          "at": [
-            12,
-            21
-          ],
+          "at": [12, 21],
           "layer": "behind"
         }
       ],
-      "hand": [
-        7,
-        21
-      ]
+      "hand": [7, 21]
     },
     {
       "id": "callum.north.carry.4",
       "actor": "callum",
-      "rect": [
-        157,
-        103,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        157,
-        103,
-        24,
-        32
-      ],
-      "source": [
-        "callum-032"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [157, 103, 24, 32],
+      "foregroundRect": [157, 103, 24, 32],
+      "source": ["callum-032"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "callum.plate.north",
-          "at": [
-            12,
-            21
-          ],
+          "at": [12, 21],
           "layer": "behind"
         }
       ],
-      "hand": [
-        7,
-        21
-      ]
+      "hand": [7, 21]
     },
     {
       "id": "callum.north.carry.5",
       "actor": "callum",
-      "rect": [
-        183,
-        103,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        183,
-        103,
-        24,
-        32
-      ],
-      "source": [
-        "callum-033"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [183, 103, 24, 32],
+      "foregroundRect": [183, 103, 24, 32],
+      "source": ["callum-033"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "callum.plate.north",
-          "at": [
-            12,
-            21
-          ],
+          "at": [12, 21],
           "layer": "behind"
         }
       ],
-      "hand": [
-        7,
-        21
-      ]
+      "hand": [7, 21]
     },
     {
       "id": "callum.north.carry.6",
       "actor": "callum",
-      "rect": [
-        209,
-        103,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        209,
-        103,
-        24,
-        32
-      ],
-      "source": [
-        "callum-034"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [209, 103, 24, 32],
+      "foregroundRect": [209, 103, 24, 32],
+      "source": ["callum-034"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "callum.plate.north",
-          "at": [
-            12,
-            21
-          ],
+          "at": [12, 21],
           "layer": "behind"
         }
       ],
-      "hand": [
-        7,
-        21
-      ]
+      "hand": [7, 21]
     },
     {
       "id": "callum.north.carry.7",
       "actor": "callum",
-      "rect": [
-        235,
-        103,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        235,
-        103,
-        24,
-        32
-      ],
-      "source": [
-        "callum-035"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [235, 103, 24, 32],
+      "foregroundRect": [235, 103, 24, 32],
+      "source": ["callum-035"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "callum.plate.north",
-          "at": [
-            12,
-            21
-          ],
+          "at": [12, 21],
           "layer": "behind"
         }
       ],
-      "hand": [
-        7,
-        21
-      ]
+      "hand": [7, 21]
     },
     {
       "id": "callum.east.bedStand",
       "actor": "callum",
-      "rect": [
-        261,
-        103,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        261,
-        103,
-        24,
-        32
-      ],
-      "source": [
-        "callum-018"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [261, 103, 24, 32],
+      "foregroundRect": [261, 103, 24, 32],
+      "source": ["callum-018"],
+      "anchor": [12, 32],
       "attachments": [],
       "hand": null
     },
     {
       "id": "callum.east.bedSit",
       "actor": "callum",
-      "rect": [
-        287,
-        103,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        287,
-        103,
-        24,
-        32
-      ],
-      "source": [
-        "callum-037"
-      ],
-      "anchor": [
-        10,
-        25
-      ],
+      "rect": [287, 103, 24, 32],
+      "foregroundRect": [287, 103, 24, 32],
+      "source": ["callum-037"],
+      "anchor": [10, 25],
       "attachments": [],
       "hand": null
     },
     {
       "id": "callum.east.bedLean",
       "actor": "callum",
-      "rect": [
-        1,
-        137,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        1,
-        137,
-        24,
-        32
-      ],
-      "source": [
-        "callum-037"
-      ],
-      "anchor": [
-        12,
-        27
-      ],
+      "rect": [1, 137, 24, 32],
+      "foregroundRect": [1, 137, 24, 32],
+      "source": ["callum-037"],
+      "anchor": [12, 27],
       "attachments": [],
       "hand": null
     },
     {
       "id": "callum.east.bedSleep",
       "actor": "callum",
-      "rect": [
-        27,
-        137,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        27,
-        137,
-        24,
-        32
-      ],
-      "source": [
-        "callum-075"
-      ],
-      "anchor": [
-        12,
-        27
-      ],
+      "rect": [27, 137, 24, 32],
+      "foregroundRect": [27, 137, 24, 32],
+      "source": ["callum-075"],
+      "anchor": [12, 27],
       "attachments": [
         {
           "prop": "callum.pillow",
-          "at": [
-            17,
-            25
-          ],
+          "at": [17, 25],
           "layer": "behind"
         },
         {
           "prop": "callum.quilt",
-          "at": [
-            12,
-            29
-          ],
+          "at": [12, 29],
           "layer": "front"
         }
       ],
@@ -2060,115 +897,49 @@
     {
       "id": "callum.west.bedStand",
       "actor": "callum",
-      "rect": [
-        53,
-        137,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        53,
-        137,
-        24,
-        32
-      ],
-      "source": [
-        "callum-009"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [53, 137, 24, 32],
+      "foregroundRect": [53, 137, 24, 32],
+      "source": ["callum-009"],
+      "anchor": [12, 32],
       "attachments": [],
       "hand": null
     },
     {
       "id": "callum.west.bedSit",
       "actor": "callum",
-      "rect": [
-        79,
-        137,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        79,
-        137,
-        24,
-        32
-      ],
-      "source": [
-        "callum-039"
-      ],
-      "anchor": [
-        14,
-        25
-      ],
+      "rect": [79, 137, 24, 32],
+      "foregroundRect": [79, 137, 24, 32],
+      "source": ["callum-039"],
+      "anchor": [14, 25],
       "attachments": [],
       "hand": null
     },
     {
       "id": "callum.west.bedLean",
       "actor": "callum",
-      "rect": [
-        105,
-        137,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        105,
-        137,
-        24,
-        32
-      ],
-      "source": [
-        "callum-039"
-      ],
-      "anchor": [
-        12,
-        27
-      ],
+      "rect": [105, 137, 24, 32],
+      "foregroundRect": [105, 137, 24, 32],
+      "source": ["callum-039"],
+      "anchor": [12, 27],
       "attachments": [],
       "hand": null
     },
     {
       "id": "callum.west.bedSleep",
       "actor": "callum",
-      "rect": [
-        131,
-        137,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        131,
-        137,
-        24,
-        32
-      ],
-      "source": [
-        "callum-088"
-      ],
-      "anchor": [
-        12,
-        27
-      ],
+      "rect": [131, 137, 24, 32],
+      "foregroundRect": [131, 137, 24, 32],
+      "source": ["callum-088"],
+      "anchor": [12, 27],
       "attachments": [
         {
           "prop": "callum.pillow",
-          "at": [
-            7,
-            25
-          ],
+          "at": [7, 25],
           "layer": "behind"
         },
         {
           "prop": "callum.quilt",
-          "at": [
-            12,
-            29
-          ],
+          "at": [12, 29],
           "layer": "front"
         }
       ],
@@ -2177,1657 +948,706 @@
     {
       "id": "ellie.south.standing",
       "actor": "ellie",
-      "rect": [
-        157,
-        137,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        157,
-        137,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-000"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [157, 137, 24, 32],
+      "foregroundRect": [157, 137, 24, 32],
+      "source": ["ellie-000"],
+      "anchor": [12, 32],
       "attachments": [],
       "hand": null
     },
     {
       "id": "ellie.south.sitHalf",
       "actor": "ellie",
-      "rect": [
-        183,
-        137,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        183,
-        137,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-000"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [183, 137, 24, 32],
+      "foregroundRect": [183, 137, 24, 32],
+      "source": ["ellie-000"],
+      "anchor": [12, 32],
       "attachments": [],
       "hand": null
     },
     {
       "id": "ellie.south.seated",
       "actor": "ellie",
-      "rect": [
-        209,
-        137,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        209,
-        137,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-000"
-      ],
-      "anchor": [
-        12,
-        29
-      ],
+      "rect": [209, 137, 24, 32],
+      "foregroundRect": [209, 137, 24, 32],
+      "source": ["ellie-000"],
+      "anchor": [12, 29],
       "attachments": [],
       "hand": null
     },
     {
       "id": "ellie.south.bite.0",
       "actor": "ellie",
-      "rect": [
-        235,
-        137,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        235,
-        137,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-000"
-      ],
-      "anchor": [
-        12,
-        29
-      ],
+      "rect": [235, 137, 24, 32],
+      "foregroundRect": [235, 137, 24, 32],
+      "source": ["ellie-000"],
+      "anchor": [12, 29],
       "attachments": [],
       "hand": null
     },
     {
       "id": "ellie.south.bite.1",
       "actor": "ellie",
-      "rect": [
-        261,
-        137,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        261,
-        137,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-000"
-      ],
-      "anchor": [
-        12,
-        29
-      ],
+      "rect": [261, 137, 24, 32],
+      "foregroundRect": [261, 137, 24, 32],
+      "source": ["ellie-000"],
+      "anchor": [12, 29],
       "attachments": [
         {
           "prop": "ellie.toast",
-          "at": [
-            15,
-            27
-          ],
+          "at": [15, 27],
           "layer": "front"
         }
       ],
-      "hand": [
-        14,
-        26
-      ]
+      "hand": [14, 26]
     },
     {
       "id": "ellie.south.bite.2",
       "actor": "ellie",
-      "rect": [
-        287,
-        137,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        287,
-        137,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-000"
-      ],
-      "anchor": [
-        12,
-        29
-      ],
+      "rect": [287, 137, 24, 32],
+      "foregroundRect": [287, 137, 24, 32],
+      "source": ["ellie-000"],
+      "anchor": [12, 29],
       "attachments": [
         {
           "prop": "ellie.toast",
-          "at": [
-            15,
-            26
-          ],
+          "at": [15, 26],
           "layer": "front"
         }
       ],
-      "hand": [
-        14,
-        26
-      ]
+      "hand": [14, 26]
     },
     {
       "id": "ellie.south.sip.0",
       "actor": "ellie",
-      "rect": [
-        1,
-        171,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        1,
-        171,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-000"
-      ],
-      "anchor": [
-        12,
-        29
-      ],
+      "rect": [1, 171, 24, 32],
+      "foregroundRect": [1, 171, 24, 32],
+      "source": ["ellie-000"],
+      "anchor": [12, 29],
       "attachments": [],
       "hand": null
     },
     {
       "id": "ellie.south.sip.1",
       "actor": "ellie",
-      "rect": [
-        27,
-        171,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        27,
-        171,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-000"
-      ],
-      "anchor": [
-        12,
-        29
-      ],
+      "rect": [27, 171, 24, 32],
+      "foregroundRect": [27, 171, 24, 32],
+      "source": ["ellie-000"],
+      "anchor": [12, 29],
       "attachments": [
         {
           "prop": "ellie.mug",
-          "at": [
-            15,
-            27
-          ],
+          "at": [15, 27],
           "layer": "front"
         }
       ],
-      "hand": [
-        14,
-        26
-      ]
+      "hand": [14, 26]
     },
     {
       "id": "ellie.south.sip.2",
       "actor": "ellie",
-      "rect": [
-        53,
-        171,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        53,
-        171,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-000"
-      ],
-      "anchor": [
-        12,
-        29
-      ],
+      "rect": [53, 171, 24, 32],
+      "foregroundRect": [53, 171, 24, 32],
+      "source": ["ellie-000"],
+      "anchor": [12, 29],
       "attachments": [
         {
           "prop": "ellie.mug",
-          "at": [
-            15,
-            26
-          ],
+          "at": [15, 26],
           "layer": "front"
         }
       ],
-      "hand": [
-        14,
-        26
-      ]
+      "hand": [14, 26]
     },
     {
       "id": "ellie.south.waterPlant.0",
       "actor": "ellie",
-      "rect": [
-        79,
-        171,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        79,
-        171,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-000"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [79, 171, 24, 32],
+      "foregroundRect": [79, 171, 24, 32],
+      "source": ["ellie-000"],
+      "anchor": [12, 32],
       "attachments": [],
       "hand": null
     },
     {
       "id": "ellie.south.waterPlant.1",
       "actor": "ellie",
-      "rect": [
-        105,
-        171,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        105,
-        171,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-000"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [105, 171, 24, 32],
+      "foregroundRect": [105, 171, 24, 32],
+      "source": ["ellie-000"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "ellie.can.south",
-          "at": [
-            15,
-            29
-          ],
+          "at": [15, 29],
           "layer": "front"
         }
       ],
-      "hand": [
-        14,
-        28
-      ]
+      "hand": [14, 28]
     },
     {
       "id": "ellie.south.waterPlant.2",
       "actor": "ellie",
-      "rect": [
-        131,
-        171,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        131,
-        171,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-000"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [131, 171, 24, 32],
+      "foregroundRect": [131, 171, 24, 32],
+      "source": ["ellie-000"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "ellie.canTilt.south",
-          "at": [
-            15,
-            28
-          ],
+          "at": [15, 28],
           "layer": "front"
         }
       ],
-      "hand": [
-        14,
-        28
-      ]
+      "hand": [14, 28]
     },
     {
       "id": "ellie.south.harvest.0",
       "actor": "ellie",
-      "rect": [
-        157,
-        171,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        157,
-        171,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-000"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [157, 171, 24, 32],
+      "foregroundRect": [157, 171, 24, 32],
+      "source": ["ellie-000"],
+      "anchor": [12, 32],
       "attachments": [],
       "hand": null
     },
     {
       "id": "ellie.south.harvest.1",
       "actor": "ellie",
-      "rect": [
-        183,
-        171,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        183,
-        171,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-000"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [183, 171, 24, 32],
+      "foregroundRect": [183, 171, 24, 32],
+      "source": ["ellie-000"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "ellie.tomato",
-          "at": [
-            15,
-            30
-          ],
+          "at": [15, 30],
           "layer": "front"
         }
       ],
-      "hand": [
-        14,
-        29
-      ]
+      "hand": [14, 29]
     },
     {
       "id": "ellie.south.harvest.2",
       "actor": "ellie",
-      "rect": [
-        209,
-        171,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        209,
-        171,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-000"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [209, 171, 24, 32],
+      "foregroundRect": [209, 171, 24, 32],
+      "source": ["ellie-000"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "ellie.tomato",
-          "at": [
-            15,
-            29
-          ],
+          "at": [15, 29],
           "layer": "front"
         }
       ],
-      "hand": [
-        14,
-        29
-      ]
+      "hand": [14, 29]
     },
     {
       "id": "ellie.south.carry.0",
       "actor": "ellie",
-      "rect": [
-        235,
-        171,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        235,
-        171,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-001"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [235, 171, 24, 32],
+      "foregroundRect": [235, 171, 24, 32],
+      "source": ["ellie-001"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "ellie.plate.south",
-          "at": [
-            12,
-            28
-          ],
+          "at": [12, 28],
           "layer": "front"
         }
       ],
-      "hand": [
-        14,
-        28
-      ]
+      "hand": [14, 28]
     },
     {
       "id": "ellie.south.carry.1",
       "actor": "ellie",
-      "rect": [
-        261,
-        171,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        261,
-        171,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-002"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [261, 171, 24, 32],
+      "foregroundRect": [261, 171, 24, 32],
+      "source": ["ellie-002"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "ellie.plate.south",
-          "at": [
-            12,
-            28
-          ],
+          "at": [12, 28],
           "layer": "front"
         }
       ],
-      "hand": [
-        14,
-        28
-      ]
+      "hand": [14, 28]
     },
     {
       "id": "ellie.south.carry.2",
       "actor": "ellie",
-      "rect": [
-        287,
-        171,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        287,
-        171,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-003"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [287, 171, 24, 32],
+      "foregroundRect": [287, 171, 24, 32],
+      "source": ["ellie-003"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "ellie.plate.south",
-          "at": [
-            12,
-            28
-          ],
+          "at": [12, 28],
           "layer": "front"
         }
       ],
-      "hand": [
-        14,
-        28
-      ]
+      "hand": [14, 28]
     },
     {
       "id": "ellie.south.carry.3",
       "actor": "ellie",
-      "rect": [
-        1,
-        205,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        1,
-        205,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-004"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [1, 205, 24, 32],
+      "foregroundRect": [1, 205, 24, 32],
+      "source": ["ellie-004"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "ellie.plate.south",
-          "at": [
-            12,
-            28
-          ],
+          "at": [12, 28],
           "layer": "front"
         }
       ],
-      "hand": [
-        14,
-        28
-      ]
+      "hand": [14, 28]
     },
     {
       "id": "ellie.south.carry.4",
       "actor": "ellie",
-      "rect": [
-        27,
-        205,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        27,
-        205,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-005"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [27, 205, 24, 32],
+      "foregroundRect": [27, 205, 24, 32],
+      "source": ["ellie-005"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "ellie.plate.south",
-          "at": [
-            12,
-            28
-          ],
+          "at": [12, 28],
           "layer": "front"
         }
       ],
-      "hand": [
-        14,
-        28
-      ]
+      "hand": [14, 28]
     },
     {
       "id": "ellie.south.carry.5",
       "actor": "ellie",
-      "rect": [
-        53,
-        205,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        53,
-        205,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-006"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [53, 205, 24, 32],
+      "foregroundRect": [53, 205, 24, 32],
+      "source": ["ellie-006"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "ellie.plate.south",
-          "at": [
-            12,
-            28
-          ],
+          "at": [12, 28],
           "layer": "front"
         }
       ],
-      "hand": [
-        14,
-        28
-      ]
+      "hand": [14, 28]
     },
     {
       "id": "ellie.south.carry.6",
       "actor": "ellie",
-      "rect": [
-        79,
-        205,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        79,
-        205,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-007"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [79, 205, 24, 32],
+      "foregroundRect": [79, 205, 24, 32],
+      "source": ["ellie-007"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "ellie.plate.south",
-          "at": [
-            12,
-            28
-          ],
+          "at": [12, 28],
           "layer": "front"
         }
       ],
-      "hand": [
-        14,
-        28
-      ]
+      "hand": [14, 28]
     },
     {
       "id": "ellie.south.carry.7",
       "actor": "ellie",
-      "rect": [
-        105,
-        205,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        105,
-        205,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-008"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [105, 205, 24, 32],
+      "foregroundRect": [105, 205, 24, 32],
+      "source": ["ellie-008"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "ellie.plate.south",
-          "at": [
-            12,
-            28
-          ],
+          "at": [12, 28],
           "layer": "front"
         }
       ],
-      "hand": [
-        14,
-        28
-      ]
+      "hand": [14, 28]
     },
     {
       "id": "ellie.north.standing",
       "actor": "ellie",
-      "rect": [
-        131,
-        205,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        131,
-        205,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-027"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [131, 205, 24, 32],
+      "foregroundRect": [131, 205, 24, 32],
+      "source": ["ellie-027"],
+      "anchor": [12, 32],
       "attachments": [],
       "hand": null
     },
     {
       "id": "ellie.north.sitHalf",
       "actor": "ellie",
-      "rect": [
-        157,
-        205,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        157,
-        205,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-027"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [157, 205, 24, 32],
+      "foregroundRect": [157, 205, 24, 32],
+      "source": ["ellie-027"],
+      "anchor": [12, 32],
       "attachments": [],
       "hand": null
     },
     {
       "id": "ellie.north.seated",
       "actor": "ellie",
-      "rect": [
-        183,
-        205,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        183,
-        205,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-027"
-      ],
-      "anchor": [
-        12,
-        29
-      ],
+      "rect": [183, 205, 24, 32],
+      "foregroundRect": [183, 205, 24, 32],
+      "source": ["ellie-027"],
+      "anchor": [12, 29],
       "attachments": [],
       "hand": null
     },
     {
       "id": "ellie.north.bite.0",
       "actor": "ellie",
-      "rect": [
-        209,
-        205,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        209,
-        205,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-027"
-      ],
-      "anchor": [
-        12,
-        29
-      ],
+      "rect": [209, 205, 24, 32],
+      "foregroundRect": [209, 205, 24, 32],
+      "source": ["ellie-027"],
+      "anchor": [12, 29],
       "attachments": [],
       "hand": null
     },
     {
       "id": "ellie.north.bite.1",
       "actor": "ellie",
-      "rect": [
-        235,
-        205,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        235,
-        205,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-027"
-      ],
-      "anchor": [
-        12,
-        29
-      ],
+      "rect": [235, 205, 24, 32],
+      "foregroundRect": [235, 205, 24, 32],
+      "source": ["ellie-027"],
+      "anchor": [12, 29],
       "attachments": [
         {
           "prop": "ellie.toast",
-          "at": [
-            8,
-            27
-          ],
+          "at": [8, 27],
           "layer": "behind"
         }
       ],
-      "hand": [
-        9,
-        26
-      ]
+      "hand": [9, 26]
     },
     {
       "id": "ellie.north.bite.2",
       "actor": "ellie",
-      "rect": [
-        261,
-        205,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        261,
-        205,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-027"
-      ],
-      "anchor": [
-        12,
-        29
-      ],
+      "rect": [261, 205, 24, 32],
+      "foregroundRect": [261, 205, 24, 32],
+      "source": ["ellie-027"],
+      "anchor": [12, 29],
       "attachments": [
         {
           "prop": "ellie.toast",
-          "at": [
-            8,
-            26
-          ],
+          "at": [8, 26],
           "layer": "behind"
         }
       ],
-      "hand": [
-        9,
-        26
-      ]
+      "hand": [9, 26]
     },
     {
       "id": "ellie.north.sip.0",
       "actor": "ellie",
-      "rect": [
-        287,
-        205,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        287,
-        205,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-027"
-      ],
-      "anchor": [
-        12,
-        29
-      ],
+      "rect": [287, 205, 24, 32],
+      "foregroundRect": [287, 205, 24, 32],
+      "source": ["ellie-027"],
+      "anchor": [12, 29],
       "attachments": [],
       "hand": null
     },
     {
       "id": "ellie.north.sip.1",
       "actor": "ellie",
-      "rect": [
-        1,
-        239,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        1,
-        239,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-027"
-      ],
-      "anchor": [
-        12,
-        29
-      ],
+      "rect": [1, 239, 24, 32],
+      "foregroundRect": [1, 239, 24, 32],
+      "source": ["ellie-027"],
+      "anchor": [12, 29],
       "attachments": [
         {
           "prop": "ellie.mug",
-          "at": [
-            8,
-            27
-          ],
+          "at": [8, 27],
           "layer": "behind"
         }
       ],
-      "hand": [
-        9,
-        26
-      ]
+      "hand": [9, 26]
     },
     {
       "id": "ellie.north.sip.2",
       "actor": "ellie",
-      "rect": [
-        27,
-        239,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        27,
-        239,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-027"
-      ],
-      "anchor": [
-        12,
-        29
-      ],
+      "rect": [27, 239, 24, 32],
+      "foregroundRect": [27, 239, 24, 32],
+      "source": ["ellie-027"],
+      "anchor": [12, 29],
       "attachments": [
         {
           "prop": "ellie.mug",
-          "at": [
-            8,
-            26
-          ],
+          "at": [8, 26],
           "layer": "behind"
         }
       ],
-      "hand": [
-        9,
-        26
-      ]
+      "hand": [9, 26]
     },
     {
       "id": "ellie.north.waterPlant.0",
       "actor": "ellie",
-      "rect": [
-        53,
-        239,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        53,
-        239,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-027"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [53, 239, 24, 32],
+      "foregroundRect": [53, 239, 24, 32],
+      "source": ["ellie-027"],
+      "anchor": [12, 32],
       "attachments": [],
       "hand": null
     },
     {
       "id": "ellie.north.waterPlant.1",
       "actor": "ellie",
-      "rect": [
-        79,
-        239,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        79,
-        239,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-027"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [79, 239, 24, 32],
+      "foregroundRect": [79, 239, 24, 32],
+      "source": ["ellie-027"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "ellie.can.north",
-          "at": [
-            8,
-            29
-          ],
+          "at": [8, 29],
           "layer": "behind"
         }
       ],
-      "hand": [
-        9,
-        28
-      ]
+      "hand": [9, 28]
     },
     {
       "id": "ellie.north.waterPlant.2",
       "actor": "ellie",
-      "rect": [
-        105,
-        239,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        105,
-        239,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-027"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [105, 239, 24, 32],
+      "foregroundRect": [105, 239, 24, 32],
+      "source": ["ellie-027"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "ellie.canTilt.north",
-          "at": [
-            8,
-            28
-          ],
+          "at": [8, 28],
           "layer": "behind"
         }
       ],
-      "hand": [
-        9,
-        28
-      ]
+      "hand": [9, 28]
     },
     {
       "id": "ellie.north.harvest.0",
       "actor": "ellie",
-      "rect": [
-        131,
-        239,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        131,
-        239,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-027"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [131, 239, 24, 32],
+      "foregroundRect": [131, 239, 24, 32],
+      "source": ["ellie-027"],
+      "anchor": [12, 32],
       "attachments": [],
       "hand": null
     },
     {
       "id": "ellie.north.harvest.1",
       "actor": "ellie",
-      "rect": [
-        157,
-        239,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        157,
-        239,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-027"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [157, 239, 24, 32],
+      "foregroundRect": [157, 239, 24, 32],
+      "source": ["ellie-027"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "ellie.tomato",
-          "at": [
-            8,
-            30
-          ],
+          "at": [8, 30],
           "layer": "behind"
         }
       ],
-      "hand": [
-        9,
-        29
-      ]
+      "hand": [9, 29]
     },
     {
       "id": "ellie.north.harvest.2",
       "actor": "ellie",
-      "rect": [
-        183,
-        239,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        183,
-        239,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-027"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [183, 239, 24, 32],
+      "foregroundRect": [183, 239, 24, 32],
+      "source": ["ellie-027"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "ellie.tomato",
-          "at": [
-            8,
-            29
-          ],
+          "at": [8, 29],
           "layer": "behind"
         }
       ],
-      "hand": [
-        9,
-        29
-      ]
+      "hand": [9, 29]
     },
     {
       "id": "ellie.north.carry.0",
       "actor": "ellie",
-      "rect": [
-        209,
-        239,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        209,
-        239,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-028"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [209, 239, 24, 32],
+      "foregroundRect": [209, 239, 24, 32],
+      "source": ["ellie-028"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "ellie.plate.north",
-          "at": [
-            12,
-            28
-          ],
+          "at": [12, 28],
           "layer": "behind"
         }
       ],
-      "hand": [
-        9,
-        28
-      ]
+      "hand": [9, 28]
     },
     {
       "id": "ellie.north.carry.1",
       "actor": "ellie",
-      "rect": [
-        235,
-        239,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        235,
-        239,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-029"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [235, 239, 24, 32],
+      "foregroundRect": [235, 239, 24, 32],
+      "source": ["ellie-029"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "ellie.plate.north",
-          "at": [
-            12,
-            28
-          ],
+          "at": [12, 28],
           "layer": "behind"
         }
       ],
-      "hand": [
-        9,
-        28
-      ]
+      "hand": [9, 28]
     },
     {
       "id": "ellie.north.carry.2",
       "actor": "ellie",
-      "rect": [
-        261,
-        239,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        261,
-        239,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-030"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [261, 239, 24, 32],
+      "foregroundRect": [261, 239, 24, 32],
+      "source": ["ellie-030"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "ellie.plate.north",
-          "at": [
-            12,
-            28
-          ],
+          "at": [12, 28],
           "layer": "behind"
         }
       ],
-      "hand": [
-        9,
-        28
-      ]
+      "hand": [9, 28]
     },
     {
       "id": "ellie.north.carry.3",
       "actor": "ellie",
-      "rect": [
-        287,
-        239,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        287,
-        239,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-031"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [287, 239, 24, 32],
+      "foregroundRect": [287, 239, 24, 32],
+      "source": ["ellie-031"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "ellie.plate.north",
-          "at": [
-            12,
-            28
-          ],
+          "at": [12, 28],
           "layer": "behind"
         }
       ],
-      "hand": [
-        9,
-        28
-      ]
+      "hand": [9, 28]
     },
     {
       "id": "ellie.north.carry.4",
       "actor": "ellie",
-      "rect": [
-        1,
-        273,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        1,
-        273,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-032"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [1, 273, 24, 32],
+      "foregroundRect": [1, 273, 24, 32],
+      "source": ["ellie-032"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "ellie.plate.north",
-          "at": [
-            12,
-            28
-          ],
+          "at": [12, 28],
           "layer": "behind"
         }
       ],
-      "hand": [
-        9,
-        28
-      ]
+      "hand": [9, 28]
     },
     {
       "id": "ellie.north.carry.5",
       "actor": "ellie",
-      "rect": [
-        27,
-        273,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        27,
-        273,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-033"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [27, 273, 24, 32],
+      "foregroundRect": [27, 273, 24, 32],
+      "source": ["ellie-033"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "ellie.plate.north",
-          "at": [
-            12,
-            28
-          ],
+          "at": [12, 28],
           "layer": "behind"
         }
       ],
-      "hand": [
-        9,
-        28
-      ]
+      "hand": [9, 28]
     },
     {
       "id": "ellie.north.carry.6",
       "actor": "ellie",
-      "rect": [
-        53,
-        273,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        53,
-        273,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-034"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [53, 273, 24, 32],
+      "foregroundRect": [53, 273, 24, 32],
+      "source": ["ellie-034"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "ellie.plate.north",
-          "at": [
-            12,
-            28
-          ],
+          "at": [12, 28],
           "layer": "behind"
         }
       ],
-      "hand": [
-        9,
-        28
-      ]
+      "hand": [9, 28]
     },
     {
       "id": "ellie.north.carry.7",
       "actor": "ellie",
-      "rect": [
-        79,
-        273,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        79,
-        273,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-035"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [79, 273, 24, 32],
+      "foregroundRect": [79, 273, 24, 32],
+      "source": ["ellie-035"],
+      "anchor": [12, 32],
       "attachments": [
         {
           "prop": "ellie.plate.north",
-          "at": [
-            12,
-            28
-          ],
+          "at": [12, 28],
           "layer": "behind"
         }
       ],
-      "hand": [
-        9,
-        28
-      ]
+      "hand": [9, 28]
     },
     {
       "id": "ellie.east.bedStand",
       "actor": "ellie",
-      "rect": [
-        105,
-        273,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        105,
-        273,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-018"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [105, 273, 24, 32],
+      "foregroundRect": [105, 273, 24, 32],
+      "source": ["ellie-018"],
+      "anchor": [12, 32],
       "attachments": [],
       "hand": null
     },
     {
       "id": "ellie.east.bedSit",
       "actor": "ellie",
-      "rect": [
-        131,
-        273,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        131,
-        273,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-037"
-      ],
-      "anchor": [
-        11,
-        29
-      ],
+      "rect": [131, 273, 24, 32],
+      "foregroundRect": [131, 273, 24, 32],
+      "source": ["ellie-037"],
+      "anchor": [11, 29],
       "attachments": [],
       "hand": null
     },
     {
       "id": "ellie.east.bedLean",
       "actor": "ellie",
-      "rect": [
-        157,
-        273,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        157,
-        273,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-037"
-      ],
-      "anchor": [
-        12,
-        27
-      ],
+      "rect": [157, 273, 24, 32],
+      "foregroundRect": [157, 273, 24, 32],
+      "source": ["ellie-037"],
+      "anchor": [12, 27],
       "attachments": [],
       "hand": null
     },
     {
       "id": "ellie.east.bedSleep",
       "actor": "ellie",
-      "rect": [
-        183,
-        273,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        183,
-        273,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-065"
-      ],
-      "anchor": [
-        12,
-        27
-      ],
+      "rect": [183, 273, 24, 32],
+      "foregroundRect": [183, 273, 24, 32],
+      "source": ["ellie-065"],
+      "anchor": [12, 27],
       "attachments": [
         {
           "prop": "ellie.pillow",
-          "at": [
-            17,
-            25
-          ],
+          "at": [17, 25],
           "layer": "behind"
         },
         {
           "prop": "ellie.quilt",
-          "at": [
-            12,
-            29
-          ],
+          "at": [12, 29],
           "layer": "front"
         },
         {
           "prop": "ellie.bun",
-          "at": [
-            16,
-            27
-          ],
+          "at": [16, 27],
           "layer": "front"
         }
       ],
@@ -3836,123 +1656,54 @@
     {
       "id": "ellie.west.bedStand",
       "actor": "ellie",
-      "rect": [
-        209,
-        273,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        209,
-        273,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-009"
-      ],
-      "anchor": [
-        12,
-        32
-      ],
+      "rect": [209, 273, 24, 32],
+      "foregroundRect": [209, 273, 24, 32],
+      "source": ["ellie-009"],
+      "anchor": [12, 32],
       "attachments": [],
       "hand": null
     },
     {
       "id": "ellie.west.bedSit",
       "actor": "ellie",
-      "rect": [
-        235,
-        273,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        235,
-        273,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-039"
-      ],
-      "anchor": [
-        13,
-        29
-      ],
+      "rect": [235, 273, 24, 32],
+      "foregroundRect": [235, 273, 24, 32],
+      "source": ["ellie-039"],
+      "anchor": [13, 29],
       "attachments": [],
       "hand": null
     },
     {
       "id": "ellie.west.bedLean",
       "actor": "ellie",
-      "rect": [
-        261,
-        273,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        261,
-        273,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-039"
-      ],
-      "anchor": [
-        12,
-        27
-      ],
+      "rect": [261, 273, 24, 32],
+      "foregroundRect": [261, 273, 24, 32],
+      "source": ["ellie-039"],
+      "anchor": [12, 27],
       "attachments": [],
       "hand": null
     },
     {
       "id": "ellie.west.bedSleep",
       "actor": "ellie",
-      "rect": [
-        287,
-        273,
-        24,
-        32
-      ],
-      "foregroundRect": [
-        287,
-        273,
-        24,
-        32
-      ],
-      "source": [
-        "ellie-078"
-      ],
-      "anchor": [
-        12,
-        27
-      ],
+      "rect": [287, 273, 24, 32],
+      "foregroundRect": [287, 273, 24, 32],
+      "source": ["ellie-078"],
+      "anchor": [12, 27],
       "attachments": [
         {
           "prop": "ellie.pillow",
-          "at": [
-            7,
-            25
-          ],
+          "at": [7, 25],
           "layer": "behind"
         },
         {
           "prop": "ellie.quilt",
-          "at": [
-            12,
-            29
-          ],
+          "at": [12, 29],
           "layer": "front"
         },
         {
           "prop": "ellie.bun",
-          "at": [
-            8,
-            27
-          ],
+          "at": [8, 27],
           "layer": "front"
         }
       ],
@@ -5093,10 +2844,7 @@
     {
       "image": "preview-1x.png",
       "scale": 1,
-      "size": [
-        144,
-        320
-      ],
+      "size": [144, 320],
       "cells": [
         {
           "clip": "callum.seatedIdle.south",
@@ -5327,10 +3075,7 @@
     {
       "image": "preview-2x.png",
       "scale": 2,
-      "size": [
-        288,
-        640
-      ],
+      "size": [288, 640],
       "cells": [
         {
           "clip": "callum.seatedIdle.south",
@@ -5561,10 +3306,7 @@
     {
       "image": "preview-4x.png",
       "scale": 4,
-      "size": [
-        576,
-        1280
-      ],
+      "size": [576, 1280],
       "cells": [
         {
           "clip": "callum.seatedIdle.south",
