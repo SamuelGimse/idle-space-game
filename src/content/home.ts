@@ -148,6 +148,15 @@ const modularPlacements = modularRoomIds.flatMap((id, index) => {
   return [{ id: id as RoomPlacement['id'], x, y }];
 });
 const modularEquipment = instantiateRooms([...endPlacements, ...modularPlacements]);
+const fullBridge: Room = { id: 'cockpit', x: 63, y: 4, width: 7, height: 18, roundedBow: true };
+const bridgeTerminals: readonly Fixture[] = [
+  { id: 'desk', x: 64, y: 6, width: 2, height: 2 },
+  { id: 'constructionPc', x: 64, y: 18, width: 1, height: 2 },
+];
+const bridgeTerminalGoals = {
+  desk: { x: 65, y: 8 },
+  constructionPc: { x: 64, y: 20 },
+} as const;
 const modularSlots: Room[] = modularRoomIds.map((id, index) => ({
   id,
   x: roomColumn(index),
@@ -180,7 +189,8 @@ const crossPassages: Room[] = crossColumns.flatMap((x, index) => [
   { id: `cross-s${index + 1}`, x, y: 15, width: 2, height: 7 },
 ]);
 export const modularRooms = [
-  ...modularEquipment.rooms.filter((room) => room.id === 'engine' || room.id === 'cockpit'),
+  ...modularEquipment.rooms.filter((room) => room.id === 'engine'),
+  fullBridge,
   spine,
   ...modularSlots,
   ...crossPassages,
@@ -191,6 +201,8 @@ export const modularStations: readonly Station[] = [
   ...stationOrder.map((id) => {
     const station = modularEquipment.stations.find((entry) => entry.id === id);
     if (!station) throw new Error('Missing modular station ' + id);
+    if (id === 'desk' || id === 'constructionPc')
+      return { ...station, tiles: [bridgeTerminalGoals[id]] };
     return id === 'garden'
       ? {
         ...station,
@@ -241,7 +253,13 @@ export function expansionPorts(ship: Ship): readonly ExpansionPort[] {
 export function createModularHome(locked = true): ReturnType<typeof createHome> {
   const ship = buildShip(
     modularRooms,
-    [...modularEquipment.furniture, ...installedEquipment.map((entry) => entry.fixture), childSeat],
+    [
+      ...modularEquipment.furniture.filter((fixture) =>
+        fixture.id !== 'desk' && fixture.id !== 'constructionPc'),
+      ...bridgeTerminals,
+      ...installedEquipment.map((entry) => entry.fixture),
+      childSeat,
+    ],
     1,
   );
   const start = modularStations.find((entry) => entry.id === 'pilotSeat')?.tiles[0];

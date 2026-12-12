@@ -114,6 +114,7 @@ function paintJoint(c: Surface, piece: HullPiece) {
 }
 
 export function railCenters(room: Room) {
+  if (room.roundedBow) return [12, 40];
   if (room.id === 'cockpit') return [9, 103];
   if (room.id === 'cabin' || room.id === 'kitchen') return [24, room.width * 16 - 24];
   if (room.id === 'storage') return [12, 99];

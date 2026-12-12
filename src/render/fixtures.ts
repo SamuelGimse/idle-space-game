@@ -16,6 +16,7 @@ import {
   type Fixture,
   type FloorTile,
   type Rectangle,
+  roundedBowRight,
 } from '../sim/ship.ts';
 import {
   modularSolarPosition,
@@ -177,7 +178,16 @@ export function interactiveAreas(world: GameState, parts: Part[]) {
         areas.push({ x, y: y + offset, width: 161, height: 34, action: 'solar' });
       }
     }
-    if (room.id === 'cockpit')
+    if (room.roundedBow) {
+      for (let row = -16; row < room.height * tile + 16; row++)
+        areas.push({
+          x: x + roundedBowRight(room, row) - 16,
+          y: y + row,
+          width: 16,
+          height: 1,
+          action: 'bridge',
+        });
+    } else if (room.id === 'cockpit')
       areas.push({ x: x + 112, y: y - 16, width: 24, height: 112, action: 'bridge' });
   }
   return areas;
@@ -234,8 +244,9 @@ export function illuminate(
         sources.push({ x: x + 17, y: y + 39, radius: 55, rgb: [1.22, 0.71, 0.36] });
     }
     if (room.id === 'cockpit') {
-      if (power.bridge) sources.push({ x: x + 96, y: y + 40, radius: 68, rgb: [0.21, 1.45, 1.06] });
-      sources.push({ x: x + 114, y: y + 40, radius: 86, rgb: [0.69, 0.53, 0.51] });
+      const center = room.roundedBow ? y + room.height * 8 : y + 40;
+      if (power.bridge) sources.push({ x: x + 96, y: center, radius: 68, rgb: [0.21, 1.45, 1.06] });
+      sources.push({ x: x + 114, y: center, radius: 86, rgb: [0.69, 0.53, 0.51] });
     }
   }
   for (const door of world.doors) {

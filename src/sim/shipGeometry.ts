@@ -5,10 +5,11 @@ import {
 import {
   composeHull,
 } from './hullLayout.ts';
-import type {
-  FloorTile,
-  Rectangle,
-  Ship,
+import {
+  type FloorTile,
+  type Rectangle,
+  roundedBowRight,
+  type Ship,
 } from './ship.ts';
 
 export const sourceTileSize = 16;
@@ -85,7 +86,14 @@ export function collisionParts(ship: Ship): readonly Rectangle[] {
   for (const corner of hull.corners) addArt(corner.sprite, tilePosition(corner.origin));
   for (const door of ship.doors) for (const point of door.tiles) addTile(point);
   const cockpit = ship.rooms.find((room) => room.id === 'cockpit');
-  if (cockpit) {
+  if (cockpit?.roundedBow) {
+    const position = tilePosition(cockpit);
+    for (let row = -16; row < cockpit.height * 16 + 16; row++) {
+      const y = position.y + row;
+      rows.set(y, subtractSpan(rows.get(y) ?? [], position.x, position.x + (cockpit.width + 2) * 16));
+      add({ x: position.x, y, width: roundedBowRight(cockpit, row), height: 1 });
+    }
+  } else if (cockpit) {
     const position = tilePosition(cockpit);
     // Same cleared region and glass silhouette as paintBridge.
     for (let y = position.y - 16; y < position.y + 96; y++) {

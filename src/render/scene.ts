@@ -189,7 +189,7 @@ function paintDeck(c: Surface, world: GameState, art: SpriteSet) {
     block(c, at.x + 5, at.y + 11, 6, 1, '#c68b4e');
   }
   const bridge = world.rooms.find((room) => room.id === 'cockpit');
-  if (bridge) paintAt(c, bridge, () => paintBridge(c, art.equipment));
+  if (bridge) paintAt(c, bridge, () => paintBridge(c, art.equipment, bridge));
 }
 
 function powered(c: Surface, world: GameState, power: Power) {
