@@ -47,6 +47,10 @@ test('component production shares reservations, requires active work and deliver
     expect(orders.furnaceWorking).toBe(false);
     orders.tick(60);
     expect(orders.get('craft')?.progressSeconds).toBe(0);
+    if (recipe.powerWatts > 0) {
+      expect(orders.workCraft('craft', 60, false)).toBe(false);
+      expect(orders.get('craft')?.progressSeconds).toBe(0);
+    }
     expect(orders.workCraft('craft', recipe.durationSeconds / 2)).toBe(false);
     const saved = orders.snapshot();
     orders = new ProductionOrders();
@@ -83,6 +87,17 @@ test('physical Callum crafting resumes from a saved workshop job', () => {
     advanceUntil(session, () =>
       session.productionRows.some((row) => row.status.startsWith('Crafting · ')));
     session.tick(0.2);
+    if (recipe.powerWatts > 0) {
+      const progress = session.production.craftingOrder?.progressSeconds;
+      session.systems.solarEnabled = false;
+      expect(session.craftPowered).toBe(false);
+      expect(session.solarReadout.demand).toBeGreaterThanOrEqual(recipe.powerWatts);
+      session.tick(4);
+      expect(session.production.craftingOrder?.progressSeconds).toBe(progress);
+      expect(session.productionRows[0]?.status).toContain('Waiting for solar power');
+      session.systems.solarEnabled = true;
+      expect(session.craftPowered).toBe(true);
+    }
     const saved = session.snapshot();
     const order = saved.production.orders.find((entry) => entry.recipeId === recipe.id);
     if (!order) throw new Error('Missing crafting order');

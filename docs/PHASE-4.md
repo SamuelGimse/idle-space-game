@@ -49,7 +49,7 @@ Alle aktive rom nås fra hovedgangen; alle seks utbyggingshatcher nås uten å k
 | Cargo Hold | Låst | Kun fysisk arbeidstid, ingen materialer |
 | Smelter | Låst | Scrap og arbeid |
 | Collection Room | Låst | Materialer og arbeid, balanse gjenstår |
-| Workshop | Låst | Materialer og arbeid; fysisk crafting-rom, oppskrifter og balanse avklares |
+| Workshop | Låst | Materialer og arbeid; fysisk crafting-rom, oppskrifter og foreløpig balanse |
 | Airlock | Låst | Materialer og arbeid, balanse gjenstår |
 | Robot Bay | Låst | Materialer og arbeid, balanse gjenstår |
 | Greenhouse | Låst | Materialer og arbeid, balanse gjenstår |
@@ -88,3 +88,7 @@ Salvage er en fysisk EVA-oppgave: drakt, luftsluse med separate trykkluker, sikk
 Mining Probe Bay har sentral sonde med fri gangvei rundt, som i smelterommet. Gulvet under sonden åpnes: etter ombordstigning av Callum eller kompatibel mining-droid, forsegling og trykkutjevning senkes/slippes sonden ned, før den starter motor og flyr til planeten. Stabil bane er et krav. Langvarig oppdrag begrenses av mining-nivå, mineraler og lagringskapasitet; reisetid og drift kan oppgraderes. Besetningen er utilgjengelig for andre oppgaver. Retur gjennom samme luke, lossing og fysisk transport til lager. Lagre aktivt oppdrag, last og besetning. Rommet er låst ved ny start. 7 × 7 er en tidligere prinsippskisse, ikke et låst mål.
 
 Ingen av disse fysiske utvinningssystemene er implementert i 42b. 42b beholder 42s eksplisitt merkede prototypehandlinger.
+
+### Foreløpig Workshop-strøm
+
+Arbeidsbenken er manuell (0 W). Fabricator trenger 40 W tilgjengelig solstrøm under aktiv komponentproduksjon. Eksisterende mining, dyrking og smelting beholder strømreglene sine; Workshop bruker restkapasitet. Materialer og fremdrift beholdes ved strømtap. Verdiene er foreløpige og skal balanseres etter spilltest.

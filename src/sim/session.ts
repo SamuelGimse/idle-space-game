@@ -216,7 +216,7 @@ export class CrewSession {
         this.systems.furnaceDamaged ||
         this.restoration.active ||
         !!this.mining?.callumCargo ||
-        !!this.production.craftingOrder ||
+        (!!this.production.craftingOrder && this.craftPowered) ||
         this.food.carryingHarvest,
       () => this.food.canHarvest && (!this.food.active || !this.callumCargo),
       () => this.food.harvest(),
@@ -553,6 +553,23 @@ export class CrewSession {
     });
   }
 
+  get craftPowerDemand(): number {
+    const order = this.production.craftingOrder;
+    return order ? recipeFor(order.recipeId).powerWatts : 0;
+  }
+
+  get craftPowered(): boolean {
+    if (this.craftPowerDemand === 0) return true;
+    const mining = this.mining?.powerAllocation;
+    const available =
+      this.systems.generation -
+      (this.exploration.mining ? 40 : 0) -
+      (mining?.cannon ?? 0) -
+      (mining?.collector ?? 0) -
+      this.foodReadout.demand;
+    return available >= this.craftPowerDemand;
+  }
+
   get foodPowered(): boolean {
     const industrial =
       (this.production.furnaceWorking ? 60 : 0) + (this.exploration.mining ? 40 : 0);
@@ -646,7 +663,10 @@ export class CrewSession {
 
   get solarReadout() {
     const demand =
-      this.furnaceReadout.demand + (this.exploration.mining ? 40 : 0) + this.foodReadout.demand;
+      this.furnaceReadout.demand +
+      (this.exploration.mining ? 40 : 0) +
+      this.foodReadout.demand +
+      this.craftPowerDemand;
     const mining = this.mining?.powerAllocation;
     return {
       generation: this.systems.generation,
@@ -1041,7 +1061,7 @@ export class CrewSession {
       if (seat && this.travel.canReach(seat)) return { ...seat, id: 'manual-flight' };
     }
     const craft = this.production.craftingOrder;
-    if (craft && !this.construction.carried && this.workshopRestored) {
+    if (craft && this.craftPowered && !this.construction.carried && this.workshopRestored) {
       const station = stationFor(craft.stationId, this.world);
       if (station && this.travel.canReach(station)) return { ...station, id: 'craft:' + craft.id };
     }
@@ -1069,7 +1089,7 @@ export class CrewSession {
         stationFor(craft.stationId, this.world)?.tiles.some(
           (point) => point.x === this.travel.position.x && point.y === this.travel.position.y,
         ) &&
-        this.production.workCraft(craft.id, dt)
+        this.production.workCraft(craft.id, dt, this.craftPowered)
       )
         this.travel.cancel();
       return;
@@ -1191,7 +1211,8 @@ export class CrewSession {
         : this.systems.furnaceDamaged
           ? 'Furnace paused · waiting for repair'
           : 'Furnace paused · waiting for solar power';
-    if (this.production.craftingOrder) return 'Callum · Workshop crafting';
+    if (this.production.craftingOrder)
+      return this.craftPowered ? 'Callum · Workshop crafting' : 'Workshop · Waiting for power';
     const waiting = this.production.pending[0];
     if (waiting) return productionStatusLabel(waiting);
     return this.botAvailable
@@ -1402,7 +1423,7 @@ export class CrewSession {
     return craftRecipes.map((recipe) => ({
       id: recipe.id,
       label: recipe.label,
-      detail: `${recipe.stationId === 'craftBench' ? 'Workbench' : 'Fabricator'} · ${recipe.input.quantity} ${materialNames[recipe.input.material]} · ${recipe.durationSeconds} s active work`,
+      detail: `${recipe.stationId === 'craftBench' ? 'Workbench' : 'Fabricator'} · ${recipe.input.quantity} ${materialNames[recipe.input.material]} · ${recipe.durationSeconds} s active work · ${recipe.powerWatts} W`,
       canOrder:
         this.workshopRestored &&
         this.storageReady &&
@@ -1443,12 +1464,12 @@ export class CrewSession {
     return this.production.pending.map((order) => {
       const recipe = recipeFor(order.recipeId);
       const crafting = order.stationId !== 'furnace';
-      const state =
-        !order.paused && !crafting && order.status === 'smelting' && !this.systems.furnacePowered
-          ? this.systems.furnaceDamaged
-            ? 'Waiting for repair'
-            : 'Waiting for solar power'
-          : productionStatusLabel(order);
+      let state = productionStatusLabel(order);
+      if (!order.paused && order.status === 'smelting') {
+        if (crafting && !this.craftPowered) state = 'Waiting for solar power';
+        else if (!crafting && !this.systems.furnacePowered)
+          state = this.systems.furnaceDamaged ? 'Waiting for repair' : 'Waiting for solar power';
+      }
       const worker =
         order.status === 'smelting'
           ? crafting
@@ -1558,6 +1579,7 @@ export class CrewSession {
       director.queue,
       director.phase,
       this.productionRevision,
+      this.craftPowered,
       this.bot.enabled,
       this.policy,
       [...this.assignments],
