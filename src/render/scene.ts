@@ -369,10 +369,11 @@ function paintFixture(
     }
   });
   if (part) drawMachine(c, part, art, state.power, time, state.pcLevel ?? 1, available);
-  if (!available) paintAt(c, item, () => {
-    block(c, 1, 0, item.width * tile - 2, item.height * tile - 1, '#0a0b10d9');
-    block(c, 3, 4, 3, 2, '#a25d3c');
-  });
+  if (!available)
+    paintAt(c, item, () => {
+      block(c, 1, 0, item.width * tile - 2, item.height * tile - 1, '#0a0b10d9');
+      block(c, 3, 4, 3, 2, '#a25d3c');
+    });
 }
 
 function depth(
@@ -405,7 +406,16 @@ function depth(
             paintAt(c, entry.item, () => {
               for (const x of [0, 24, 48]) c.drawImage(crate, x, 16);
             });
-        } else paintFixture(c, entry, parts.get(entry.item), art, state, time, terminalAvailable(world, entry.item.id));
+        } else
+          paintFixture(
+            c,
+            entry,
+            parts.get(entry.item),
+            art,
+            state,
+            time,
+            terminalAvailable(world, entry.item.id),
+          );
       },
     }));
   if (state.botFeet && botPose) {

@@ -1148,7 +1148,13 @@ async function start(): Promise<void> {
     const content = block('div', '', 'stack');
     if (panel === 'computer') {
       if (session.workPcAvailable) computerControls(content);
-      else content.append(block('small', 'Work PC is offline. Restore Cargo hold to bring it online. Room repairs do not require a computer.'));
+      else
+        content.append(
+          block(
+            'small',
+            'Work PC is offline. Restore Cargo hold to bring it online. Room repairs do not require a computer.',
+          ),
+        );
     }
     if (panel === 'construction') {
       if (session.constructionAvailable) {
@@ -1199,7 +1205,12 @@ async function start(): Promise<void> {
             ),
           );
       } else if (room.roomId === 'makerLab') {
-        content.append(block('small', 'Crafting workshop · Fabricator installed. Component recipes are not available yet.'));
+        content.append(
+          block(
+            'small',
+            'Crafting workshop · Fabricator installed. Component recipes are not available yet.',
+          ),
+        );
       } else if (room.roomId === 'storage') {
         if (room.canRecoverScrap)
           content.append(

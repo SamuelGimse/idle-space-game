@@ -528,7 +528,8 @@ function changeTransportPolicy(event: Event): void {
           </div>
           <small
             v-if="panel === 'computer' && !workPcAvailable"
-          >Work PC is offline. Restore Cargo hold to bring it online. Room repairs do not require a computer.</small>
+          >Work PC is offline. Restore Cargo hold to bring it online. Room repairs do not require
+            a computer.</small>
           <template
             v-else-if="panel === 'computer'"
           >
@@ -635,7 +636,8 @@ function changeTransportPolicy(event: Event): void {
           <template
             v-else-if="panel === 'construction' && !constructionAvailable"
           >
-            <small>Construction PC is offline. Restore Workshop to bring it online. Restore existing rooms from their own menus.</small>
+            <small>Construction PC is offline. Restore Workshop to bring it online. Restore existing
+              rooms from their own menus.</small>
           </template>
           <BuildQueuePanel
             v-else-if="panel === 'construction'"
@@ -895,7 +897,8 @@ function changeTransportPolicy(event: Event): void {
             >Restoration requirements and equipment are planned for a later system.</small>
             <small
               v-else-if="restoreRoom.roomId === 'makerLab'"
-            >Crafting workshop · Fabricator installed. Component recipes are not available yet.</small>
+            >Crafting workshop · Fabricator installed. Component recipes are not available
+              yet.</small>
             <template
               v-else-if="restoreRoom.roomId === 'storage'"
             >

@@ -90,7 +90,10 @@ export function collisionParts(ship: Ship): readonly Rectangle[] {
     const position = tilePosition(cockpit);
     for (let row = -16; row < cockpit.height * 16 + 16; row++) {
       const y = position.y + row;
-      rows.set(y, subtractSpan(rows.get(y) ?? [], position.x, position.x + (cockpit.width + 2) * 16));
+      rows.set(
+        y,
+        subtractSpan(rows.get(y) ?? [], position.x, position.x + (cockpit.width + 2) * 16),
+      );
       add({ x: position.x, y, width: roundedBowRight(cockpit, row), height: 1 });
     }
   } else if (cockpit) {

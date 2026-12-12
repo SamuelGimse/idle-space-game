@@ -207,7 +207,11 @@ export class CrewSession {
       machinePriority: this.machinePriority,
       layout: (this.world.layoutId ?? 'home-v3') as HomeLayout,
       ...(this.world.layoutId === 'home-v4'
-        ? { bridgeRevision: 2 as const, restoration: this.restoration.snapshot(), food: this.food.snapshot() }
+        ? {
+          bridgeRevision: 2 as const,
+          restoration: this.restoration.snapshot(),
+          food: this.food.snapshot(),
+        }
         : {}),
       doors: this.world.doors.map((door) => ({ id: door.id, open: door.open })),
       production: this.production.snapshot(),
@@ -232,7 +236,9 @@ export class CrewSession {
         'Different ship layout. Open the matching Modular or Legacy edition to load this file.',
       );
     if (this.world.layoutId === 'home-v4' && saved.bridgeRevision !== 2)
-      throw new Error('Previous modular bridge layout. Start a new expedition; older saves are preserved.');
+      throw new Error(
+        'Previous modular bridge layout. Start a new expedition; older saves are preserved.',
+      );
     const checked = new CrewSession(
       this.world.layoutId === 'home-v4' ? createModularHome() : createHome(),
       undefined,

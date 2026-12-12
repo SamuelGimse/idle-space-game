@@ -96,7 +96,8 @@ export function contains(bounds: Rectangle, tile: FloorTile): boolean {
     tile.x < bounds.x + bounds.width &&
     tile.y >= bounds.y &&
     tile.y < bounds.y + bounds.height &&
-    (!('roundedBow' in bounds) || bounds.roundedBow !== true ||
+    (!('roundedBow' in bounds) ||
+      bounds.roundedBow !== true ||
       tile.x < bounds.x + roundedBowFloorWidth(bounds as Room, Math.floor(tile.y - bounds.y)))
   );
 }
@@ -136,8 +137,8 @@ function wallTiles(room: Room): FloorTile[] {
   return tilesIn(border).filter((tile) => {
     if (contains(room, tile)) return false;
     if (!room.roundedBow) return true;
-    return [-1, 0, 1].some((dy) => [-1, 0, 1].some((dx) =>
-      contains(room, { x: tile.x + dx, y: tile.y + dy })));
+    return [-1, 0, 1].some((dy) =>
+      [-1, 0, 1].some((dx) => contains(room, { x: tile.x + dx, y: tile.y + dy })));
   });
 }
 

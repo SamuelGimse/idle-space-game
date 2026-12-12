@@ -43,7 +43,8 @@ export const restorationRecipes = {
     quantity: 2,
     seconds: 24,
     prerequisites: ['smelter'],
-    service: 'Crafting workshop and fabricator restored; Build PC online. Component recipes are planned.',
+    service:
+      'Crafting workshop and fabricator restored; Build PC online. Component recipes are planned.',
   },
   airlock: {
     name: 'Airlock',

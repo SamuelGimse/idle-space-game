@@ -38,7 +38,8 @@ test('full beam bridge has physical rounded corners, separate terminals and a cl
   expect(expansionPorts(world)).toHaveLength(6);
   expect(world.doors.filter((door) => door.roomIds.includes('cockpit'))).toHaveLength(1);
   expect(world.doors.find((door) => door.roomIds.includes('cockpit'))?.tiles).toEqual([
-    { x: 62, y: 12 }, { x: 62, y: 13 },
+    { x: 62, y: 12 },
+    { x: 62, y: 13 },
   ]);
   expect(isWalkable(world, { x: 69, y: 4 })).toBe(false);
   expect(isWalkable(world, { x: 69, y: 21 })).toBe(false);
@@ -51,18 +52,29 @@ test('full beam bridge has physical rounded corners, separate terminals and a cl
     expect(contains(bridge, fixture)).toBe(true);
     const station = stationFor(id, world);
     if (!station) throw new Error('Missing terminal/seat');
-    expect(shortestRoute(world, world.astronaut.position, new Set(station.tiles.map(tileKey)))).not.toBeNull();
+    expect(
+      shortestRoute(world, world.astronaut.position, new Set(station.tiles.map(tileKey))),
+    ).not.toBeNull();
   }
   expect(world.fixtures.find((item) => item.id === 'desk')?.y).toBeLessThan(12);
   expect(world.fixtures.find((item) => item.id === 'constructionPc')?.y).toBeGreaterThan(13);
-  expect(createHome().rooms.find((room) => room.id === 'cockpit')).toMatchObject({ width: 7, height: 5 });
+  expect(createHome().rooms.find((room) => room.id === 'cockpit')).toMatchObject({
+    width: 7,
+    height: 5,
+  });
   const origin = tilePosition(bridge);
   const anchor = shipAnchorFor(world);
   const collision = collisionParts(world);
   for (const row of [-16, 0, 70, 160, 287, 303]) {
     const edge = roundedBowRight(bridge, row);
-    expect(collision.some((part) => contains(part, { x: origin.x + edge - 1 - anchor.x, y: origin.y + row - anchor.y }))).toBe(true);
-    expect(collision.some((part) => contains(part, { x: origin.x + edge - anchor.x, y: origin.y + row - anchor.y }))).toBe(false);
+    expect(
+      collision.some((part) =>
+        contains(part, { x: origin.x + edge - 1 - anchor.x, y: origin.y + row - anchor.y })),
+    ).toBe(true);
+    expect(
+      collision.some((part) =>
+        contains(part, { x: origin.x + edge - anchor.x, y: origin.y + row - anchor.y })),
+    ).toBe(false);
   }
 });
 

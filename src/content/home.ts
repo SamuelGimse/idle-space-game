@@ -254,8 +254,9 @@ export function createModularHome(locked = true): ReturnType<typeof createHome> 
   const ship = buildShip(
     modularRooms,
     [
-      ...modularEquipment.furniture.filter((fixture) =>
-        fixture.id !== 'desk' && fixture.id !== 'constructionPc'),
+      ...modularEquipment.furniture.filter(
+        (fixture) => fixture.id !== 'desk' && fixture.id !== 'constructionPc',
+      ),
       ...bridgeTerminals,
       ...installedEquipment.map((entry) => entry.fixture),
       childSeat,
