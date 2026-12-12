@@ -730,3 +730,294 @@ select {
     max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom));
   }
 }
+
+/* Compact starter instrumentation leaves the center of the view to the ship. */
+.edge-hud {
+  --edge-top: max(8px, env(safe-area-inset-top));
+  --edge-left: max(10px, env(safe-area-inset-left));
+  --edge-right: max(10px, env(safe-area-inset-right));
+  --edge-bottom: max(8px, env(safe-area-inset-bottom));
+  --toolbar-height: 40px;
+  --hud-page: clamp(94px, 16dvh, 132px);
+  --radar-size: clamp(132px, 17vw, 226px);
+  --radar-top: calc(var(--edge-top) + 55px);
+  --view-top: 0px;
+  --view-side: 0px;
+  --dock-spacing: calc(var(--toolbar-height) + var(--edge-bottom) + 11px);
+  --reserve: var(--dock-spacing);
+  background: #07080c;
+}
+.edge-hud[data-dock='tools'] {
+  --reserve: calc(var(--dock-spacing) + var(--hud-page) + 39px);
+}
+.edge-hud[data-dock='conveyor'] {
+  --reserve: calc(var(--dock-spacing) + 148px);
+}
+.edge-hud[data-dock='offline'] {
+  --reserve: calc(var(--dock-spacing) + 68px);
+}
+.edge-hud[data-dock='radar'] {
+  --view-side: calc(var(--radar-size) + 13px);
+}
+.edge-hud .deck {
+  inset: var(--view-top) var(--view-side) auto;
+  width: calc(100% - 2 * var(--view-side));
+  height: max(96px, calc(100% - var(--reserve) - var(--view-top)));
+}
+.edge-hud .crew,
+.edge-hud .camera-controls {
+  top: var(--edge-top);
+}
+.edge-hud .crew {
+  left: var(--edge-left);
+}
+.edge-hud .camera-controls {
+  right: var(--edge-right);
+}
+.edge-hud .current {
+  top: calc(var(--edge-top) + 45px);
+  left: var(--edge-left);
+  gap: 4px;
+  padding: 2px 5px;
+  height: auto;
+  font-size: 12px;
+}
+.edge-hud[data-dock='radar'] .current {
+  display: none;
+}
+.edge-hud .person {
+  min-width: 100px;
+  min-height: 32px;
+  height: 32px;
+  padding: 1px 6px 1px 2px;
+  gap: 5px;
+}
+.edge-hud .person img {
+  width: 29px;
+  height: 29px;
+}
+.edge-hud .person strong {
+  font-size: 13px;
+}
+.edge-hud .person small {
+  font-size: 11px;
+}
+.edge-hud .camera-controls button {
+  min-width: 29px;
+  min-height: 28px;
+  height: 28px;
+  padding: 2px 6px;
+  font-size: 13px;
+}
+.edge-hud .flight-hud {
+  top: calc(var(--edge-top) + 42px);
+  right: var(--edge-right);
+  width: min(150px, 40vw);
+  padding: 4px 6px;
+  gap: 3px;
+  font-size: 11px;
+}
+.edge-hud .dock {
+  inset: auto var(--edge-right) var(--edge-bottom) var(--edge-left);
+  width: min(940px, calc(100% - var(--edge-left) - var(--edge-right)));
+  min-width: 0;
+  max-width: none;
+  margin-inline: auto;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  z-index: 2;
+  pointer-events: none;
+}
+.edge-hud .dock > :not(.notice) {
+  pointer-events: auto;
+}
+.edge-hud .dock .notice {
+  position: absolute;
+  bottom: calc(100% + 5px);
+  pointer-events: none;
+  padding: 3px 8px;
+  font-size: 12px;
+}
+.edge-hud .dock .ship-toolbar {
+  width: auto;
+  grid-template-columns: none;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  max-width: 100%;
+}
+.edge-hud .ship-toolbar button {
+  min-height: 29px;
+  height: 29px;
+  padding: 2px 7px;
+  font-size: 13px;
+}
+.edge-hud .ship-toolbar kbd {
+  display: none;
+}
+.edge-hud .edge-panel,
+.edge-hud .edge-station {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-content: stretch;
+  gap: 3px;
+  padding: 4px 8px;
+  overflow: visible;
+  touch-action: manipulation;
+  font-size: 12px;
+}
+.edge-hud .edge-panel .heading {
+  position: static;
+  height: 27px;
+  min-width: 0;
+  font-size: 14px;
+  padding: 0 145px 0 0;
+  background: none;
+}
+.edge-hud .edge-station .detail {
+  min-height: 27px;
+  padding-inline-end: 145px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+}
+.edge-hud .edge-panel .close,
+.edge-hud .edge-station .close-bed {
+  position: absolute;
+  inset: 4px 5px auto auto;
+  width: 29px;
+}
+.edge-hud .edge-panel :deep(button),
+.edge-hud .edge-station :deep(button) {
+  min-height: 26px;
+  height: 26px;
+  font-size: 12px;
+  padding: 1px 6px;
+  gap: 4px;
+  white-space: normal;
+}
+.edge-hud :deep(.hud-flow) {
+  color: #e6cdb0;
+  overflow-wrap: anywhere;
+}
+.edge-hud :deep(.hud-flow > :is(button, small, strong, label, span)) {
+  display: inline-flex;
+  vertical-align: middle;
+  margin: 1px 5px 3px 0;
+  break-inside: avoid;
+}
+.edge-hud :deep(.hud-flow > small) {
+  line-height: 1.25;
+  max-width: 100%;
+}
+.edge-hud :deep(.hud-flow > :is(.queue-row, .gauges, .readout)) {
+  break-inside: avoid;
+  padding: 4px;
+  gap: 4px 7px;
+  margin-bottom: 4px;
+}
+.edge-hud :deep(.hud-flow .choices) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 3px;
+}
+.edge-hud :deep(.hud-flow .choices button) {
+  flex: 0 0 auto;
+  break-inside: avoid;
+}
+.edge-hud :deep(.hud-flow :is(.queue-list, .build-list, .work-queue, .production-panel, .build-queue, .recipe)) {
+  display: block;
+  max-height: none;
+  overflow: visible;
+  scrollbar-gutter: auto;
+}
+.edge-hud :deep(.hud-flow :is(.queue-row, .build-row, .order, .equipment-progress)) {
+  break-inside: avoid;
+}
+.edge-hud :deep(.hud-flow :is(.tabs, .build-actions, .row-controls)) {
+  gap: 4px;
+  margin-bottom: 3px;
+  break-inside: avoid;
+}
+.edge-hud :deep(.hud-flow .cruise) {
+  break-inside: avoid;
+  gap: 3px 7px;
+  margin-bottom: 4px;
+}
+.edge-hud :deep(.hud-flow .cruise > strong) {
+  display: none;
+}
+.edge-hud :deep(.hud-flow label) {
+  gap: 4px;
+}
+.edge-hud :deep(.hud-flow :is(select, input)) {
+  padding: 2px 4px;
+}
+.edge-hud :deep(.hud-flow .food-slots) {
+  width: min(250px, 100%);
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 2px;
+}
+@media (max-width: 880px) {
+  .edge-hud[data-dock='radar'] {
+    --view-side: 0px;
+    --view-top: calc(var(--radar-top) + var(--radar-size) + 32px);
+  }
+}
+@media (max-width: 720px), (max-height: 520px) {
+  .edge-hud .top-hud {
+    inset: var(--edge-top) var(--edge-right) auto var(--edge-left);
+    gap: 3px;
+  }
+  .edge-hud .top-hud > .current {
+    height: auto;
+  }
+  .edge-hud .top-hud .camera-controls {
+    justify-self: end;
+  }
+  .edge-hud[data-dock='radar'] {
+    --radar-top: calc(var(--edge-top) + 75px);
+  }
+}
+@media (max-width: 550px) {
+  .edge-hud {
+    --toolbar-height: 66px;
+    --radar-size: min(43vw, 165px);
+    --hud-page: clamp(92px, 17dvh, 123px);
+  }
+  .edge-hud[data-dock='conveyor'] {
+    --reserve: calc(var(--dock-spacing) + 166px);
+  }
+  .edge-hud .dock .ship-toolbar {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .edge-hud .ship-toolbar button {
+    font-size: 12px;
+    height: 29px;
+    min-height: 29px;
+    padding: 1px 3px;
+  }
+  .edge-hud :deep(.hud-flow > small) {
+    font-size: 11px;
+  }
+}
+@media (max-height: 500px) {
+  .edge-hud {
+    --hud-page: clamp(60px, 18dvh, 86px);
+    --radar-size: clamp(108px, 27dvh, 144px);
+  }
+  .edge-hud[data-dock='radar'] {
+    --view-top: 0px;
+    --view-side: calc(var(--radar-size) + 13px);
+    --radar-top: calc(var(--edge-top) + 43px);
+  }
+}

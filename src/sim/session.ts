@@ -96,6 +96,7 @@ import {
 } from './homeMigration.ts';
 import {
   Inventory,
+  type MaterialId,
 } from './inventory.ts';
 import {
   materialNames,
@@ -196,6 +197,7 @@ export type ProductionRow = {
   readonly label: string;
   readonly status: string;
   readonly canCancel: boolean;
+  readonly progress: number | null;
   readonly assignment: TransportMode | 'default';
   readonly worker: string;
   readonly priority: OrderPriority;
@@ -672,8 +674,23 @@ export class CrewSession {
     });
   }
 
+  get cannonRepairRequirement(): string | null {
+    if (this.exclusiveExteriorWork) return 'Finish the current exterior mission first.';
+    if (!this.eva?.ready) return 'Restore the Airlock first.';
+    if (this.systems.manualRequested) return 'Leave manual flight to repair a cannon.';
+    if (!this.systems.stopped) return 'Stop the ship to repair a cannon.';
+    if (this.callumCargo || this.food.carryingHarvest)
+      return 'Callum must deliver the cargo he is carrying.';
+    return null;
+  }
+
   requestEvaCannonRepair(id: BowCannonId): boolean {
-    if (!this.eva || !this.canStartEva) return false;
+    if (!this.eva || this.cannonRepairRequirement || !this.mining?.cannonNeedsRepair(id))
+      return false;
+    const hatch = this.world.doors.find(
+      (door) => !door.open && door.roomIds.includes('airlock') && door.roomIds.includes('main-corridor'),
+    );
+    if (hatch) this.toggleDoor(hatch);
     return this.eva.requestRepair(() => {
       this.director.suspendForExclusiveWork();
       this.exploration.stopMining();
@@ -740,6 +757,8 @@ export class CrewSession {
       ...readout,
       ready,
       cannonOperational: ready && mining.canOperateCannon,
+      repairRequirement: this.cannonRepairRequirement,
+      repairNeedsPark: this.systems.manualRequested || !this.systems.stopped,
       canUpgrade,
       canUpgradeCannon:
         canUpgrade &&
@@ -2203,6 +2222,23 @@ export class CrewSession {
       : 'Work queue full. Cancel a waiting order to free a slot.';
   }
 
+  private openFurnaceHatch(): void {
+    if (!this.starterDeck || !this.furnaceRestored) return;
+    const hatch = this.world.doors.find((door) =>
+      !door.open && door.roomIds.includes('smelter') && door.roomIds.includes('main-corridor'));
+    if (hatch) this.toggleDoor(hatch);
+  }
+
+  requestFurnaceInspection(): 'ready' | 'cargo' | 'restore' | 'blocked' | 'busy' | 'full' {
+    if (!this.furnaceRestored) return 'restore';
+    if (this.exclusiveExteriorWork || this.systems.manualRequested) return 'busy';
+    this.openFurnaceHatch();
+    const station = stationFor('furnace', this.world);
+    if (!station || !this.travel.canReach(station)) return 'blocked';
+    if (!this.director.prioritizeFurnaceInspection()) return 'full';
+    return this.callumCargo || this.food.carryingHarvest ? 'cargo' : 'ready';
+  }
+
   get smeltIronRequirement(): string | null {
     if (!this.furnaceRestored) return 'Restore the Smelter first.';
     if (!this.cargoRestored || !this.storageReady) return 'Recover storage before smelting iron.';
@@ -2349,6 +2385,8 @@ export class CrewSession {
             ? `${state} · ${Math.min(99, Math.floor((order.progressSeconds / recipe.durationSeconds) * 100))}%`
             : state,
         canCancel: canCancelProduction(order),
+        progress: order.status === 'smelting' ? order.progressSeconds / recipe.durationSeconds :
+          order.status === 'ready-output' || order.status === 'carrying-bar' ? 1 : null,
         assignment: this.assignments.get(order.id) ?? 'default',
         priority: priorityOf(order),
         worker: order.paused ? 'None' : worker,
@@ -2367,6 +2405,7 @@ export class CrewSession {
         orderId = `iron-${this.nextProductionId++}`;
       } while (this.production.get(orderId));
     }
+    this.openFurnaceHatch();
     const batch = this.batchFor(smeltIron.input.material, 'smelter');
     this.production.submit(orderId, smeltIron.id, batch > 1 ? { batch } : {});
     this.refreshProductionDispatch();
@@ -2374,12 +2413,13 @@ export class CrewSession {
   }
 
   private batchFor(
-    material: 'ironOre' | 'copperOre' | 'titaniumOre' | 'ironBar' | 'metalRod',
+    material: MaterialId,
     kind: 'smelter' | 'workshop',
+    units = 1,
   ): number {
     const capacity = equipmentBatch(this.equipmentLevels[kind]);
     const available = this.inventory.view(material).available;
-    return Math.max(1, Math.min(capacity, available));
+    return Math.max(1, Math.min(capacity, Math.floor(available / units)));
   }
 
   get smeltingChoices() {
@@ -2387,17 +2427,22 @@ export class CrewSession {
     return smeltingRecipes
       .filter((recipe) => this.starterDeck || recipe.id === smeltIron.id)
       .map((recipe) => {
-        const batch = this.batchFor(recipe.input.material, 'smelter');
+        const batch = this.batchFor(recipe.input.material, 'smelter', recipe.input.quantity);
+        const available = this.inventory.view(recipe.input.material).available;
         return {
           id: recipe.id,
           label: recipe.label,
           batch,
           required: recipe.level,
-          available: this.inventory.view(recipe.input.material).available,
+          available,
+          inputQuantity: recipe.input.quantity * batch,
           input: materialNames[recipe.input.material],
           output: materialNames[recipe.output.material],
           seconds: (recipe.durationSeconds / equipmentSpeed(level)).toFixed(1),
-          canOrder: this.smeltIronRequirement === null && recipe.level <= level,
+          canOrder:
+            this.smeltIronRequirement === null &&
+            recipe.level <= level &&
+            (recipe.id !== 'reclaimScrap' || available >= recipe.input.quantity),
         };
       });
   }
@@ -2406,6 +2451,7 @@ export class CrewSession {
     if (id === smeltIron.id) return this.requestSmeltIron();
     const choice = this.smeltingChoices.find((recipe) => recipe.id === id);
     if (!choice?.canOrder) return false;
+    this.openFurnaceHatch();
     return this.queueRecipe(id, 'smelt', choice.batch > 1 ? { batch: choice.batch } : {});
   }
 

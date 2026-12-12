@@ -43,19 +43,19 @@ export type InventorySlot = {
 };
 
 /** Virtual stacks are a projection of the existing ledger, not a second inventory. */
-export function inventoryPage(stock: GridStock, requestedPage: number) {
+export function inventoryPage(stock: GridStock, requestedPage: number, pageSize = slotsPerPage) {
   const emptyStock = { total: 0, reserved: 0, available: 0 };
   const used = materialIds.reduce(
     (sum, id) => sum + Math.ceil((stock[id] ?? emptyStock).total / stackLimit),
     0,
   );
-  const pages = Math.max(1, Math.ceil((used + 1) / slotsPerPage));
+  const pages = Math.max(1, Math.ceil((used + 1) / pageSize));
   const page = Math.max(
     0,
     Math.min(pages - 1, Number.isSafeInteger(requestedPage) ? requestedPage : 0),
   );
-  const slots = Array.from({ length: slotsPerPage }, (_, offset): InventorySlot => {
-    const index = page * slotsPerPage + offset;
+  const slots = Array.from({ length: pageSize }, (_, offset): InventorySlot => {
+    const index = page * pageSize + offset;
     let relative = index;
     for (const material of materialIds) {
       const value = stock[material] ?? emptyStock;
@@ -76,6 +76,6 @@ export function inventoryPage(stock: GridStock, requestedPage: number) {
 
 export function slotDescription(slot: InventorySlot): string {
   if (!slot.material) return 'Empty slot';
-  const label = slot.material === 'scrap' ? 'Scrap (room repairs)' : materialNames[slot.material];
+  const label = slot.material === 'scrap' ? 'Scrap (repairs or reclamation)' : materialNames[slot.material];
   return `${label} · ${slot.quantity} total · ${slot.reserved} reserved · ${slot.available} available`;
 }

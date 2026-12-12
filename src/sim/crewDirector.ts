@@ -281,7 +281,7 @@ export class CrewDirector {
   }
 
   get phase(): CrewPhase {
-    if (this.piloting()) return 'work';
+    if (this.piloting() || this.directedFurnaceWork()) return 'work';
     const phase = crewPhase(this.minute);
     if (phase === 'sleep' && this.travel.ship.starterDeck && this.hasNightWork()) return 'work';
     // Finish a real bedtime event even if walking took longer than its nominal window.
@@ -289,6 +289,14 @@ export class CrewDirector {
       return 'ellie-bedtime';
     }
     return phase;
+  }
+
+  private directedFurnaceWork(): CrewOrder | undefined {
+    if (!this.travel.ship.starterDeck) return undefined;
+    const isInspection = (order: CrewOrder) =>
+      order.stationId === 'furnace' && order.priority === 'high' && this.orderStatus(order) === 'Queued';
+    const active = this.activeOrder;
+    return active && isInspection(active) ? active : this.orders.find(isInspection);
   }
 
   private hasNightWork(): boolean {
@@ -489,6 +497,22 @@ export class CrewDirector {
     return true;
   }
 
+  prioritizeFurnaceInspection(): boolean {
+    const active = this.activeOrder;
+    if (active?.stationId === 'furnace') {
+      if (this.activeJob) this.activeJob.order = { ...active, priority: 'high' };
+      return true;
+    }
+    const existing = this.orders.find((order) => order.stationId === 'furnace');
+    if (!existing) return this.enqueue('furnace', 'high');
+    this.orders = [
+      { ...existing, paused: false, priority: 'high' },
+      ...this.orders.filter((order) => order.id !== existing.id),
+    ];
+    this.retryAfter = 0;
+    return true;
+  }
+
   setPriority(id: number, priority: OrderPriority): void {
     if (!Object.hasOwn(priorities, priority)) return;
     this.orders = this.orders.map((order) => (order.id === id ? { ...order, priority } : order));
@@ -567,6 +591,8 @@ export class CrewDirector {
   }
 
   suspendForExclusiveWork(): void {
+    if (this.child) this.meals?.cancel(this.travel, this.child, this.elapsed);
+    this.family.clear();
     this.suspendJob();
     this.retryAfter = 0;
   }
@@ -659,6 +685,11 @@ export class CrewDirector {
   }
 
   private availableManual(): number {
+    const directed = this.directedFurnaceWork();
+    if (directed) {
+      const index = this.orders.indexOf(directed);
+      if (index >= 0) return index;
+    }
     let bestIndex = -1;
     let bestPriority = Infinity;
     for (const [index, order] of this.orders.entries()) {
@@ -673,8 +704,10 @@ export class CrewDirector {
 
   private applySchedule(): void {
     const phase = this.phase;
+    const directed = this.directedFurnaceWork();
     if (this.meals?.active && this.child) {
       if (
+        !directed &&
         phase === 'work' &&
         this.childPhase === 'play' &&
         this.mayEat() &&
@@ -725,6 +758,7 @@ export class CrewDirector {
       }
     }
     if (
+      !directed &&
       this.meals &&
       this.child &&
       this.childPhase === 'play' &&
@@ -740,7 +774,11 @@ export class CrewDirector {
         return;
       }
     }
-    if (this.activeTransport || this.activeJob?.source === 'manual') return;
+    if (this.activeTransport) return;
+    if (this.activeJob?.source === 'manual') {
+      if (!directed || this.activeJob.order.id === directed.id) return;
+      this.suspendJob();
+    }
     const manualIndex = this.availableManual();
     const manual = this.orders[manualIndex];
     const transport = this.handlesTransport()

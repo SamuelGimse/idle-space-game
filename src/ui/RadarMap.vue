@@ -14,6 +14,7 @@ import type {
 
 const props = defineProps<{
   map: RadarMap;
+  mapOnly?: boolean;
   details?: readonly { id: SpaceTargetId; distance: number; remaining: number }[];
 }>();
 const emit = defineEmits<{
@@ -43,6 +44,7 @@ const rows = computed(() =>
     aria-label="Navigation map"
   >
     <div
+      v-if="!mapOnly"
       class="summary"
     >
       <span>Sector {{ sector }}</span>
@@ -113,15 +115,15 @@ const rows = computed(() =>
         </text>
       </g>
     </svg>
-    <small>North up · range ring uses world pixels · distant targets stay on the rim. Green line:
+    <small v-if="!mapOnly">North up · range ring uses world pixels · distant targets stay on the rim. Green line:
       movement, not bow heading.</small>
     <p
-      v-if="rows.length === 0"
+      v-if="!mapOnly && rows.length === 0"
     >
       No known targets to display.
     </p>
     <div
-      v-else
+      v-else-if="!mapOnly"
       class="targets"
     >
       <div
@@ -164,7 +166,7 @@ const rows = computed(() =>
       </div>
     </div>
     <small
-      v-if="map.omittedCount"
+      v-if="!mapOnly && map.omittedCount"
     >{{ map.omittedCount }} additional known targets not shown.</small>
   </section>
 </template>

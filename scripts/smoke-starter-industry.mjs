@@ -311,3 +311,54 @@ test('a welded corridor is walkable while the connected room remains an open fra
   assert.equal(session.roomExpansion.limit, 12);
   assert.ok(session.travel.ship.rooms.some((entry) => entry.id === 'module-' + room));
 });
+
+test('Callum wakes for a directed smelter visit and reclaims the two remaining scrap', () => {
+  const world = createStarterHome(false);
+  const session = new CrewSession(world, undefined, 0);
+  const station = stationFor('furnace', world);
+  const hatch = world.doors.find((door) => door.roomIds.includes('smelter'));
+  assert.ok(station && hatch);
+  if (hatch.open) assert.ok(session.toggleDoor(hatch));
+  session.director.setClock(0);
+  assert.equal(session.director.phase, 'sleep');
+  assert.equal(session.requestFurnaceInspection(), 'ready');
+  assert.equal(hatch.open, true);
+  for (let step = 0; step < 2700 &&
+    (session.travel.state !== 'arrived' || session.travel.active?.id !== station.id); step++)
+    session.tick(1 / 30);
+  assert.equal(session.travel.active?.id, station.id);
+  assert.equal(session.travel.state, 'arrived');
+
+  const saved = session.snapshot();
+  saved.production.stock.scrap = 2;
+  const restored = new CrewSession(createStarterHome(false));
+  restored.restore(saved);
+  restored.director.setClock(420);
+  assert.ok(restored.requestSmelting('reclaimScrap'));
+  assert.equal(restored.scrap.reserved, 2);
+  assert.equal(restored.requestSmelting('reclaimScrap'), false);
+  const previous = restored.ironBars.total;
+  for (let step = 0; step < 10800 && restored.ironBars.total === previous; step++)
+    restored.tick(1 / 30);
+  assert.equal(restored.ironBars.total, previous + 1, restored.status);
+  assert.equal(restored.scrap.total, 0);
+});
+
+test('a damaged starter cannon can be repaired at night with Cargo Hold still locked', () => {
+  const world = createStarterHome();
+  const session = new CrewSession(world);
+  const hatch = world.doors.find((door) => door.roomIds.includes('airlock'));
+  assert.ok(hatch);
+  if (hatch.open) assert.ok(session.toggleDoor(hatch));
+  session.director.setClock(0);
+  assert.equal(session.director.phase, 'sleep');
+  assert.equal(session.cargoRestored, false);
+  assert.ok(session.requestEvaCannonRepair('cannon-port'), session.cannonRepairRequirement);
+  assert.equal(hatch.open, true);
+  assert.equal(session.evaReadout?.active, true);
+  assert.equal(session.requestEvaCannonRepair('cannon-starboard'), false);
+  for (let step = 0; step < 5400 && session.evaReadout?.active; step++)
+    session.tick(1 / 30);
+  assert.equal(session.evaReadout?.active, false);
+  assert.deepEqual(session.miningReadout?.bowCannons.map((mount) => mount.damaged), [false, true]);
+});

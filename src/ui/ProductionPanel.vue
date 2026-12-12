@@ -39,6 +39,7 @@ import {
 } from './ReadoutGauge.vue';
 
 const props = defineProps<{
+  docked?: boolean;
   mode: 'production' | 'inventory' | 'computer' | 'robot';
   ore: StockView;
   bars: StockView;
@@ -66,6 +67,8 @@ const emit = defineEmits<{
   orderPriority: [id: string];
   moveOrder: [id: string, displacement: number];
   inspect: [];
+  work: [];
+  useScrap: [];
   assign: [id: string, mode: TransportMode | 'default'];
 }>();
 
@@ -100,10 +103,72 @@ function assign(id: string, event: Event): void {
         :components="components"
         :metals="metals"
         :temporary="temporaryStorage ?? !storageReady"
+        :docked="docked"
       />
       <small
         v-else
       >Storage not recovered. Navigate to Svale wreck.</small>
+      <button
+        v-if="docked && scrap?.available"
+        type="button"
+        @click="emit('useScrap')"
+      >
+        {{ furnace.condition === 'Unrestored' ? 'Use scrap to restore Smelter' : 'Reclaim scrap at Smelter' }}
+      </button>
+    </template>
+    <template v-else-if="docked && mode === 'production'">
+      <div class="smelter-tools">
+        <button
+          type="button"
+          @click="emit('inspect')"
+        >
+          Send Callum to Smelter
+        </button>
+        <button
+          type="button"
+          @click="emit('work')"
+        >
+          Open Work PC
+        </button>
+        <small>{{ furnace.state }} · {{ Math.floor(furnace.progress * 100) }}%</small>
+        <label>
+          Auto
+          <select
+            :value="machinePriority"
+            aria-label="Automatic machine priority"
+            @change="changePriority"
+          >
+            <option
+              v-for="priority in machinePriorities"
+              :key="priority"
+              :value="priority"
+            >
+              {{ priority }}
+            </option>
+          </select>
+        </label>
+      </div>
+      <div
+        v-for="recipe in furnace.recipes"
+        :key="recipe.id"
+        class="smelter-tools"
+      >
+        <button
+          type="button"
+          :disabled="!recipe.canOrder"
+          @click="emit('order', recipe.id)"
+        >
+          {{ recipe.label }}
+        </button>
+        <small v-if="recipe.required > 1 && !recipe.canOrder">Lv {{ recipe.required }}</small>
+        <small v-else>{{ recipe.inputQuantity }} {{ recipe.input }} → {{ recipe.batch }} {{ recipe.output }} · {{ recipe.available }} available</small>
+      </div>
+      <small v-if="furnace.orderRequirement">{{ furnace.orderRequirement }}</small>
+      <EquipmentProgress
+        v-if="equipment"
+        :option="equipment"
+        @upgrade="emit('upgrade', $event)"
+      />
     </template>
     <template
       v-else
@@ -288,6 +353,14 @@ function assign(id: string, event: Event): void {
 </template>
 
 <style scoped>
+.smelter-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  break-inside: avoid;
+  margin-bottom: 3px;
+}
 .production-panel,
 .recipe {
   display: grid;

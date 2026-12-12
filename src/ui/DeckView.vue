@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import {
+  computed,
+} from 'vue';
 import type {
   SpriteSet,
 } from '../render/crew.ts';
@@ -35,6 +38,9 @@ import {
   default as EquipmentProgress,
 } from './EquipmentProgress.vue';
 import {
+  default as HudPages,
+} from './HudPages.vue';
+import {
   default as InventoryGrid,
 } from './InventoryGrid.vue';
 import {
@@ -47,6 +53,9 @@ import {
   default as ProductionPanel,
 } from './ProductionPanel.vue';
 import {
+  default as RadarHud,
+} from './RadarHud.vue';
+import {
   default as RadarMap,
 } from './RadarMap.vue';
 import {
@@ -55,6 +64,9 @@ import {
 import {
   useDeckView,
 } from './useDeckView.ts';
+import {
+  default as WorkBelt,
+} from './WorkBelt.vue';
 import {
   default as WorkQueuePanel,
 } from './WorkQueuePanel.vue';
@@ -135,6 +147,7 @@ const {
   radar,
   radarMap,
   radarTargets,
+  selectRadarTarget,
   inspectRadarTarget,
   setRadarCourse,
   collectorLevel,
@@ -209,6 +222,8 @@ const {
   usedCapacity,
   ambient,
   taskQueue,
+  beltRows,
+  applyBeltAction,
   activeWorkCapability,
   pauseWork,
   pauseProduction,
@@ -220,6 +235,7 @@ const {
   ironBars,
   canOrder,
   orderSmelt,
+  sendCallumToFurnace,
   cancelProduction,
   queueSummary,
   activeOrderId,
@@ -241,6 +257,22 @@ const {
   toggleControls,
 } = useDeckView(props.sprites);
 
+function useScrap(): void {
+  if (furnace.value.condition === 'Unrestored') openRoom('smelter');
+  else select(stationFor('furnace'));
+}
+
+const docked = computed(() => starterDeck && controls.value);
+const dockLayout = computed(() => {
+  if (panel.value === 'radar') return 'radar';
+  if (panel.value === 'computer') return workPcAvailable.value ? 'conveyor' : 'offline';
+  if (panel.value || stationPanel.value) return 'tools';
+  return 'idle';
+});
+const hudPageKey = computed(() =>
+  [panel.value, settingsTab.value, placementActive.value, selection.value?.id, restoreRoom.value.roomId]
+    .join(':'));
+
 function changeTransportPolicy(event: Event): void {
   if (!(event.target instanceof HTMLSelectElement)) return;
   const mode = event.target.value;
@@ -251,6 +283,8 @@ function changeTransportPolicy(event: Event): void {
 <template>
   <section
     class="view"
+    :class="{ 'edge-hud': docked }"
+    :data-dock="dockLayout"
     aria-label="Ship interior"
   >
     <canvas
@@ -377,7 +411,7 @@ function changeTransportPolicy(event: Event): void {
           </button>
         </div>
         <aside
-          v-if="flight.mode !== 'Idle' || panel === 'cockpit'"
+          v-if="(!docked || panel !== 'radar') && (flight.mode !== 'Idle' || panel === 'cockpit')"
           class="panel flight-hud"
           aria-label="Flight telemetry"
         >
@@ -414,11 +448,21 @@ function changeTransportPolicy(event: Event): void {
           />
         </aside>
       </div>
-      <div
-        class="dock"
-      >
+      <RadarHud
+        v-if="docked && panel === 'radar'"
+        :map="radarMap"
+        :flight="flight"
+        :level="radar.level"
+        :discoveries="radar.discoveries"
+        :targets="radarTargets"
+        @close="close"
+        @select="selectRadarTarget"
+        @inspect="inspectRadarTarget"
+        @course="setRadarCourse"
+      />
+      <div class="dock">
         <div
-          v-if="hasHint"
+          v-if="docked ? !!note : hasHint"
           class="hint"
           :class="{ notice: note }"
         >
@@ -427,11 +471,43 @@ function changeTransportPolicy(event: Event): void {
         <div
           v-if="stationPanel"
           class="panel selection"
-          :class="{ 'bed-panel': isBed }"
+          :class="{ 'bed-panel': isBed && !docked, 'edge-station': docked }"
         >
           <span
             class="detail"
           ><small>{{ selectedRoom }}</small>{{ selection?.name }}</span>
+          <HudPages
+            :docked="docked"
+            :layout-key="hudPageKey"
+          >
+          <button
+            ref="actionButton"
+            type="button"
+            class="primary"
+            :class="{ 'rest-action': isBed }"
+            @click="perform"
+          >
+            {{ queueActionText }}
+          </button>
+          <button
+            v-if="isGarden"
+            type="button"
+            :aria-pressed="autoHarvestEnabled"
+            @click="toggleAutoHarvest"
+          >
+            {{ autoHarvestText }}
+          </button>
+          <button
+            v-if="isBed"
+            type="button"
+            aria-label="Reading lamp"
+            :aria-pressed="power.bed"
+            @click="toggleLight('bed')"
+          >
+            <PixelIcon
+              name="lamp"
+            />
+          </button>
           <span
             class="distance"
             :class="{ blocked: !route }"
@@ -545,34 +621,7 @@ function changeTransportPolicy(event: Event): void {
             :option="selectedEquipment"
             @upgrade="requestUpgrade"
           />
-          <button
-            ref="actionButton"
-            type="button"
-            class="primary"
-            :class="{ 'rest-action': isBed }"
-            @click="perform"
-          >
-            {{ queueActionText }}
-          </button>
-          <button
-            v-if="isGarden"
-            type="button"
-            :aria-pressed="autoHarvestEnabled"
-            @click="toggleAutoHarvest"
-          >
-            {{ autoHarvestText }}
-          </button>
-          <button
-            v-if="isBed"
-            type="button"
-            aria-label="Reading lamp"
-            :aria-pressed="power.bed"
-            @click="toggleLight('bed')"
-          >
-            <PixelIcon
-              name="lamp"
-            />
-          </button>
+          </HudPages>
           <button
             type="button"
             class="close-bed"
@@ -584,9 +633,21 @@ function changeTransportPolicy(event: Event): void {
             />
           </button>
         </div>
+        <WorkBelt
+          v-else-if="docked && panel === 'computer'"
+          :rows="beltRows"
+          :available="workPcAvailable"
+          :capacity="`${usedCapacity}/${director.capacity}`"
+          @close="close"
+          @cargo="openRoom('storage')"
+          @construction="select(stationFor('constructionPc'))"
+          @action="applyBeltAction"
+          @assign="assignTransport"
+        />
         <div
-          v-else-if="panel"
+          v-else-if="panel && (!docked || panel !== 'radar')"
           class="panel popover"
+          :class="{ 'edge-panel': docked }"
         >
           <div
             class="heading"
@@ -603,8 +664,12 @@ function changeTransportPolicy(event: Event): void {
               />
             </button>
           </div>
+          <HudPages
+            :docked="docked"
+            :layout-key="hudPageKey"
+          >
           <section
-            v-if="evaReadout?.active"
+            v-if="evaReadout?.active && !docked"
             class="eva-status"
             aria-label="EVA mission"
           >
@@ -846,6 +911,7 @@ function changeTransportPolicy(event: Event): void {
           <ProductionPanel
             v-else-if="panel === 'production' || panel === 'inventory'"
             :mode="panel"
+            :docked="docked"
             :ore="ironOre"
             :bars="ironBars"
             :scrap="scrap"
@@ -868,7 +934,9 @@ function changeTransportPolicy(event: Event): void {
             @pause="pauseProduction"
             @order-priority="cycleProductionPriority"
             @move-order="moveProduction"
-            @inspect="perform"
+            @inspect="docked ? sendCallumToFurnace() : perform()"
+            @work="select(stationFor('desk'))"
+            @use-scrap="useScrap"
             @assign="assignTransport"
           />
           <template
@@ -936,33 +1004,6 @@ function changeTransportPolicy(event: Event): void {
           >
             <small>{{ flight.mode }} · {{ flight.enginesOn ? 'Thrust active' : 'Engines off' }}</small>
             <div
-              class="gauges"
-            >
-              <ReadoutGauge
-                label="Speed"
-                :value="flight.speed"
-                :maximum="flight.maxSpeed"
-                :description="`${flight.speed.toFixed(1)} px/s`"
-              />
-              <ReadoutGauge
-                label="Acceleration"
-                :value="flight.thrust"
-                :maximum="flight.maxThrust"
-                :description="`${flight.thrust.toFixed(1)} px/s²`"
-              />
-            </div>
-            <div
-              class="readout"
-            >
-              <small>Heading</small><strong>{{ flight.direction }}</strong>
-              <small>Velocity X/Y</small><strong>{{ flight.velocity.x.toFixed(1) }} / {{ flight.velocity.y.toFixed(1) }}</strong>
-              <small>Destination</small><strong>{{ flight.target }}</strong>
-              <small>Hull distance</small><strong>{{
-                flight.distance === null ? '—' : `${Math.round(flight.distance)} px`
-              }}</strong>
-              <small>Position</small><strong>{{ Math.round(flight.position.x) }}, {{ Math.round(flight.position.y) }}</strong>
-            </div>
-            <div
               class="choices"
             >
               <button
@@ -991,6 +1032,33 @@ function changeTransportPolicy(event: Event): void {
               :disabled="!!evaReadout?.active || !!probeReadout?.active"
               @engage="setCruise"
             />
+            <div
+              class="gauges"
+            >
+              <ReadoutGauge
+                label="Speed"
+                :value="flight.speed"
+                :maximum="flight.maxSpeed"
+                :description="`${flight.speed.toFixed(1)} px/s`"
+              />
+              <ReadoutGauge
+                label="Acceleration"
+                :value="flight.thrust"
+                :maximum="flight.maxThrust"
+                :description="`${flight.thrust.toFixed(1)} px/s²`"
+              />
+            </div>
+            <div
+              class="readout"
+            >
+              <small>Heading</small><strong>{{ flight.direction }}</strong>
+              <small>Velocity X/Y</small><strong>{{ flight.velocity.x.toFixed(1) }} / {{ flight.velocity.y.toFixed(1) }}</strong>
+              <small>Destination</small><strong>{{ flight.target }}</strong>
+              <small>Hull distance</small><strong>{{
+                flight.distance === null ? '—' : `${Math.round(flight.distance)} px`
+              }}</strong>
+              <small>Position</small><strong>{{ Math.round(flight.position.x) }}, {{ Math.round(flight.position.y) }}</strong>
+            </div>
             <small>WASD thrust · Release to coast · Space brakes · Escape releases control.</small>
           </template>
           <template
@@ -1244,7 +1312,15 @@ function changeTransportPolicy(event: Event): void {
               >
                 Recover scrap from cargo
               </button>
+              <button
+                v-if="docked && scrap.available"
+                type="button"
+                @click="useScrap"
+              >
+                {{ furnace.condition === 'Unrestored' ? 'Use scrap to restore Smelter' : 'Reclaim scrap at Smelter' }}
+              </button>
               <InventoryGrid
+                :docked="docked"
                 :ore="ironOre"
                 :bars="ironBars"
                 :scrap="scrap"
@@ -1362,6 +1438,16 @@ function changeTransportPolicy(event: Event): void {
           >
             <small>Level {{ miningReadout.cannon.level }} / {{ miningReadout.cannonMaxLevel }} ·
               {{ miningReadout.cannonOperational ? 'Operational' : 'Offline' }}</small>
+            <small v-if="miningReadout.repairRequirement && miningReadout.bowCannons.some((mount) => mount.damaged)">
+              {{ miningReadout.repairRequirement }}
+            </small>
+            <button
+              v-if="miningReadout.repairNeedsPark && miningReadout.bowCannons.some((mount) => mount.damaged)"
+              type="button"
+              @click="manualFlight ? toggleManualFlight() : brakeFlight()"
+            >
+              {{ manualFlight ? 'Stop manual flight' : 'Brake / stop' }}
+            </button>
             <div
               v-for="mount in miningReadout.bowCannons"
               :key="mount.id"
@@ -1371,7 +1457,7 @@ function changeTransportPolicy(event: Event): void {
               <button
                 v-if="mount.damaged"
                 type="button"
-                :disabled="!evaReadout?.canStart"
+                :disabled="!!miningReadout.repairRequirement"
                 @click="requestEvaCannonRepair(mount.id)"
               >
                 {{
@@ -1719,14 +1805,15 @@ function changeTransportPolicy(event: Event): void {
               </button>
             </div>
           </template>
+          </HudPages>
           <span
-            v-if="note"
+            v-if="note && !docked"
             class="notification"
           >{{ note }}</span>
         </div>
         <nav
-          v-else
-          class="panel"
+          v-if="docked || (!panel && !stationPanel)"
+          class="panel ship-toolbar"
           aria-label="Ship controls"
         >
           <button
