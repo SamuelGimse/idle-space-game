@@ -31,12 +31,8 @@ import {
   tilePosition,
 } from './shipGeometry.ts';
 
-export type {
-  BlueprintPlacement,
-} from './blueprintPlacement.ts';
-export {
-  validPlacement,
-} from './blueprintPlacement.ts';
+export type { BlueprintPlacement } from './blueprintPlacement.ts';
+export { validPlacement } from './blueprintPlacement.ts';
 
 export const corridorKinds = {
   'corridor-straight': 'straight',

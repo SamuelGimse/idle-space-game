@@ -114,6 +114,10 @@ test('masked collision geometry leaves vacuum outside a straight corridor', () =
   expect(distanceToHull(center(plan.room.x + 3, plan.room.y + 3), parts)).toBe(0);
   const next = suggestedPlacement(world, 'storage', 'storage-after-corridor');
   if (!next) throw new Error('No remaining room placement');
-  const extended = planConstruction(world, { ...next, kind: 'storage', id: 'storage-after-corridor' });
+  const extended = planConstruction(world, {
+    ...next,
+    kind: 'storage',
+    id: 'storage-after-corridor',
+  });
   expect(extended?.ship.rooms.find((room) => room.id === plan.room.id)).toEqual(plan.room);
 });

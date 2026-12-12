@@ -54,8 +54,7 @@ export class BlueprintEditor {
     if (this.corridor) {
       const port = this.session.corridorHatches
         .toSorted(
-          (a, b) =>
-            Math.hypot(a.x - tile.x, a.y - tile.y) - Math.hypot(b.x - tile.x, b.y - tile.y),
+          (a, b) => Math.hypot(a.x - tile.x, a.y - tile.y) - Math.hypot(b.x - tile.x, b.y - tile.y),
         )
         .at(0);
       if (port) this.placement = { ...this.placement, ...port };

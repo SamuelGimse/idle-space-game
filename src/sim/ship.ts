@@ -263,7 +263,8 @@ export function buildShip(
       doors.some(
         (door) =>
           door.id === attachment.id ||
-          door.tiles.some((point) => attachment.tiles.some((tile) => tileKey(tile) === tileKey(point))),
+          door.tiles.some((point) =>
+            attachment.tiles.some((tile) => tileKey(tile) === tileKey(point))),
       )
     )
       throw new Error('Invalid corridor attachment: ' + room.id);
