@@ -21,7 +21,7 @@ import {
 } from '../src/sim/ship.ts';
 
 it('keeps one physical room for each shared service and four reachable expansion hatches', () => {
-  const ship = createStarterHome();
+  const ship = createStarterHome(false);
   expect(ship.rooms.filter(({ width, height }) => width === 5 && height === 5)).toHaveLength(6);
   expect(physicalRoomId(ship, 'collection')).toBe('storage');
   expect(physicalRoomId(ship, 'greenhouse')).toBe('kitchen');

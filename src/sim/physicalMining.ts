@@ -229,7 +229,7 @@ export class PhysicalMining {
     const free = capacity - this.buffer.length;
     if (!this.collectorEnabled || this.magnetUpgrade || free === 0) return [];
     const eligible = this.cannon.fragments.flatMap(({ id, position }) => {
-      if (this.world.starterDeck ? position.y > intake.y : position.y < intake.y) return [];
+      if (!this.world.starterDeck && position.y < intake.y) return [];
       const distance = Math.hypot(position.x - intake.x, position.y - intake.y);
       return distance <= range ? [{ id, distance }] : [];
     });

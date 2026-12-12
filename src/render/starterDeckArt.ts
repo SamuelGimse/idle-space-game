@@ -627,11 +627,9 @@ export function paintStarterFixtureLights(
   if (fixture.id !== 'console' || !power.bridge) return;
   const phase = reducedEffects ? 0 : Math.floor(time * 3);
   for (let y = 2, screen = 0; y + 14 < height; y += 18, screen++) {
-    const accent = screen === 1 ? '#e0b17d' : screen === 4 ? '#c3a3dd' : '#82e4d2';
-    const display = screen === 1 ? '#5a493e' : screen === 4 ? '#4c4061' : '#2c5961';
-    block(c, 2, y + 3, 12, 9, display);
+    block(c, 2, y + 3, 12, 9, screen % 2 === 0 ? '#306361' : '#2c535f');
     for (let i = 0; i < 10; i++) {
-      block(c, 3 + i, y + 8 - ((i * 2 + phase + screen) % 4), 1, 1, accent);
+      block(c, 3 + i, y + 8 - ((i * 2 + phase + screen) % 4), 1, 1, mint);
     }
     block(c, 3, y + 10, 3, 1, '#6aa9a0');
     block(c, 4, y + 12, 2, 1, (screen + phase) % 3 === 0 ? red : brass);

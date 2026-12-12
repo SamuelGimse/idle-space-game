@@ -49,6 +49,9 @@ import type {
 import {
   type SpaceTargetId,
 } from '../sim/exploration.ts';
+import type {
+  CruiseCourse,
+} from '../sim/flight.ts';
 import {
   Journey,
 } from '../sim/journey.ts';
@@ -232,6 +235,10 @@ export function useDeckView(sprites: SpriteSet) {
             ? 'workshop'
             : null;
     return equipmentOptions.value.find((option) => option.id === id);
+  });
+  const roomExpansion = computed(() => {
+    void queueRevision.value;
+    return session.roomExpansion;
   });
   const legacyLayout = session.layoutId !== 'home-v4';
   const upgradeOptions = computed(() => {
@@ -1246,6 +1253,7 @@ export function useDeckView(sprites: SpriteSet) {
     metals,
     smelterUpgrade,
     selectedEquipment,
+    roomExpansion,
     craftingRecipes,
     roomRecipes,
     starterDeck: session.starterDeck,
@@ -1254,6 +1262,10 @@ export function useDeckView(sprites: SpriteSet) {
     craftPowerSummary,
     requestUpgrade: (id: UpgradeKind) => {
       if (!session.requestUpgrade(id)) inform('Upgrade unavailable or insufficient materials');
+      queueRevision.value++;
+    },
+    setCruise: (course: CruiseCourse) => {
+      if (!session.setCruise(course)) inform('Cruise unavailable');
       queueRevision.value++;
     },
     requestCraft: (id: CraftRecipeId) => {

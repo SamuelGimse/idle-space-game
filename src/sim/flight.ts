@@ -40,6 +40,27 @@ const starterBatteryRate = 40;
 const orbitSpeed = 86;
 const orbitClearance = 46;
 const orbitApproach = 300;
+const cruiseDistance = 1150;
+const cruiseClearance = 28;
+
+export type CruiseCourse = {
+  heading: number;
+  speed: number;
+  obstacles: 'avoid' | 'stop';
+};
+
+function validCruise(course: CruiseCourse): boolean {
+  return (
+    !!course &&
+    Number.isFinite(course.heading) &&
+    course.heading >= 0 &&
+    course.heading < 360 &&
+    Number.isFinite(course.speed) &&
+    course.speed >= 1 &&
+    course.speed <= maximumSpeed &&
+    (course.obstacles === 'avoid' || course.obstacles === 'stop')
+  );
+}
 const zero = (): FloorTile => ({ x: 0, y: 0 });
 const length = (point: FloorTile): number => Math.hypot(point.x, point.y);
 const difference = (a: FloorTile, b: FloorTile): FloorTile => ({ x: a.x - b.x, y: a.y - b.y });
@@ -87,6 +108,8 @@ export class ShipSystems {
   private evaSolarDamaged = false;
   readonly universe: Universe;
   private autoRoute: FloorTile[] = [];
+  private course: CruiseCourse | null = null;
+  private courseStopsAtEnd = false;
   private location: FloorTile = zero();
   private motion: FloorTile = zero();
   private force: FloorTile = zero();
@@ -116,7 +139,7 @@ export class ShipSystems {
   }
 
   set manualRequested(requested: boolean) {
-    if (requested && this.orbitDestination) this.brake();
+    if (requested && (this.orbitDestination || this.course)) this.brake();
     this.manualControl = !this.evaHold && requested;
   }
 
@@ -126,6 +149,10 @@ export class ShipSystems {
 
   set autoTarget(target: SpaceTargetId | null) {
     this.autoDestination = this.evaHold ? null : target;
+  }
+
+  get cruiseCourse(): CruiseCourse | null {
+    return this.course ? { ...this.course } : null;
   }
 
   get evaLocked(): boolean {
@@ -210,6 +237,7 @@ export class ShipSystems {
       this.speed <= epsilon &&
       !this.autoTarget &&
       !this.orbitDestination &&
+      !this.course &&
       !this.braking &&
       (!this.manualRequested || this.pressed.size === 0)
     );
@@ -308,7 +336,11 @@ export class ShipSystems {
     if (
       code === 'Space' &&
       down &&
-      (this.manualRequested || this.autoTarget || this.orbitDestination || this.speed > epsilon)
+      (this.manualRequested ||
+        this.autoTarget ||
+        this.orbitDestination ||
+        this.course ||
+        this.speed > epsilon)
     ) {
       this.brake();
       return true;
@@ -323,11 +355,13 @@ export class ShipSystems {
 
   releaseKeys(): void {
     this.pressed.clear();
-    if (!this.autoTarget && !this.braking) this.force = zero();
+    if (!this.autoTarget && !this.course && !this.braking) this.force = zero();
   }
 
   brake(): void {
     this.orbitDestination = null;
+    this.course = null;
+    this.courseStopsAtEnd = false;
     this.autoTarget = null;
     this.autoRoute = [];
     this.braking = this.speed > epsilon;
@@ -361,6 +395,8 @@ export class ShipSystems {
     }
     if (!this.target(target)) throw new Error('Unknown navigation target');
     this.orbitDestination = null;
+    this.course = null;
+    this.courseStopsAtEnd = false;
     this.manualRequested = false;
     this.releaseKeys();
     this.autoTarget = target;
@@ -371,6 +407,99 @@ export class ShipSystems {
       this.autoRoute = this.plan(target);
       if (!this.autoRoute.length) this.autoTarget = null;
     }
+  }
+
+  setCruise(course: CruiseCourse): boolean {
+    if (!this.ship.starterDeck || this.evaHold || !validCruise(course)) return false;
+    this.orbitDestination = null;
+    this.manualRequested = false;
+    this.autoTarget = null;
+    this.autoRoute = [];
+    this.course = { ...course };
+    this.courseStopsAtEnd = false;
+    this.braking = this.speed > epsilon;
+    this.releaseKeys();
+    return true;
+  }
+
+  private planCruise(course: CruiseCourse): FloorTile[] {
+    const radians = (course.heading * Math.PI) / 180;
+    const bearing = { x: Math.sin(radians), y: -Math.cos(radians) };
+    const end = plus(this.location, scaled(bearing, cruiseDistance));
+    if (!pointValid(end)) return [];
+    const hull = this.hull;
+    const reach = hullRadius(hull);
+    const obstacles = this.universe
+      .inBounds(segmentBounds(this.location, end, reach + 420))
+      .filter(
+        (target) =>
+          segmentDistance(target.position, this.location, end) <= reach + target.radius + 250,
+      );
+    const contact = firstContact(this.location, end, hull, obstacles, cruiseClearance);
+    this.courseStopsAtEnd = false;
+    if (contact > 1) return [end];
+    if (course.obstacles === 'stop') {
+      const distance = contact * cruiseDistance;
+      this.courseStopsAtEnd = true;
+      return distance > 1 ? [plus(this.location, scaled(bearing, distance))] : [];
+    }
+
+    // Plan against inflated obstacles so orbital drift does not erase the detour clearance.
+    for (const lookAhead of [cruiseDistance, cruiseDistance + 550, cruiseDistance + 1100]) {
+      const rejoin = plus(this.location, scaled(bearing, lookAhead));
+      if (!pointValid(rejoin)) break;
+      const local = this.universe.inBounds(segmentBounds(this.location, rejoin, reach + 420));
+      const spaced = local
+        .filter(
+          (target) =>
+            segmentDistance(target.position, this.location, rejoin) <= reach + target.radius + 250,
+        )
+        .map((target) => {
+          const gap = targetGap(this.location, target.id, hull, [target]);
+          return { ...target, radius: target.radius + Math.max(0, Math.min(10, gap - 1)) };
+        });
+      const detour = planFlight(this.location, '', hull, spaced, rejoin);
+      if (detour.length) return detour;
+    }
+    return [];
+  }
+
+  private cruiseStep(dt: number): void {
+    const course = this.course;
+    if (!course) return;
+    if (!this.autoRoute.length) this.autoRoute = this.planCruise(course);
+    const point = this.autoRoute[0];
+    if (!point) {
+      this.brake();
+      if (this.braking) this.decelerate(dt);
+      return;
+    }
+    const delta = difference(point, this.location);
+    const distance = length(delta);
+    const halt = this.courseStopsAtEnd || this.autoRoute.length > 1;
+    const direction = distance > epsilon ? scaled(delta, 1 / distance) : zero();
+    const before = this.speed;
+    const desired = halt
+      ? Math.min(course.speed, Math.sqrt(2 * brakingAcceleration * distance))
+      : course.speed;
+    const speed = Math.max(
+      0,
+      Math.min(before + acceleration * dt, Math.max(before - brakingAcceleration * dt, desired)),
+    );
+    const travel = ((before + speed) * dt) / 2;
+    this.force = scaled(direction, (speed - before) / dt);
+    this.motion = scaled(direction, speed);
+    if (travel < distance - epsilon) {
+      this.move(plus(this.location, scaled(direction, travel)), dt);
+      return;
+    }
+    if (!this.move(point, dt)) return;
+    this.autoRoute.shift();
+    if (halt) {
+      this.motion = zero();
+      this.force = zero();
+    }
+    if (!this.autoRoute.length && this.courseStopsAtEnd) this.brake();
   }
 
   repairFurnace(dt: number): boolean {
@@ -391,6 +520,8 @@ export class ShipSystems {
     this.autoRoute = [];
     this.autoTarget = null;
     this.orbitDestination = null;
+    this.course = null;
+    this.courseStopsAtEnd = false;
     this.braking = false;
     this.releaseKeys();
   }
@@ -530,6 +661,7 @@ export class ShipSystems {
     if (this.geometry !== this.ship.rooms) {
       this.geometry = this.ship.rooms;
       if (this.autoTarget) this.setAuto(this.autoTarget);
+      else if (this.course) this.setCruise(this.course);
     }
     this.force = zero();
     if (this.braking) {
@@ -538,6 +670,8 @@ export class ShipSystems {
       this.orbitStep(this.orbitDestination, dt);
     } else if (this.autoTarget && !this.manualRequested) {
       this.autoStep(dt);
+    } else if (this.course && !this.manualRequested) {
+      this.cruiseStep(dt);
     } else {
       const before = this.motion;
       if (this.manualRequested && atPilot) {
@@ -593,6 +727,9 @@ export class ShipSystems {
       autoTarget: this.autoTarget,
       ...(this.orbitDestination ? { orbitTarget: this.orbitDestination } : {}),
       autoRoute: this.autoRoute.map((point) => ({ ...point })),
+      ...(this.course
+        ? { cruiseCourse: this.cruiseCourse, cruiseStop: this.courseStopsAtEnd }
+        : {}),
       universe: this.universe.snapshot(),
       damage: {
         furnace: this.damaged,
@@ -642,6 +779,7 @@ export class ShipSystems {
     this.batteryWatts = 0;
     this.batteryLoadWatts = 0;
     this.orbitDestination = null;
+    this.course = null;
     this.universe.restore(saved?.universe);
     this.solarEnabled = saved?.solarEnabled ?? true;
     this.manualRequested = saved?.manualRequested ?? false;
@@ -676,11 +814,26 @@ export class ShipSystems {
         throw new Error('Invalid orbit state');
       this.orbitDestination = orbit;
     }
+    const course = saved?.cruiseCourse;
+    if (
+      course &&
+      (!this.ship.starterDeck ||
+        target ||
+        orbit !== undefined ||
+        this.manualRequested ||
+        !validCruise(course) ||
+        typeof saved?.cruiseStop !== 'boolean' ||
+        (saved.cruiseStop && course.obstacles !== 'stop'))
+    )
+      throw new Error('Invalid cruise course');
+    if (!course && saved?.cruiseStop !== undefined) throw new Error('Invalid cruise stop state');
+    this.course = course ? { ...course } : null;
+    this.courseStopsAtEnd = course ? (saved?.cruiseStop ?? false) : false;
     const route = saved?.autoRoute ?? [];
     if (
       !Array.isArray(route) ||
       route.length > 256 ||
-      (!target && route.length > 0) ||
+      (!target && !course && route.length > 0) ||
       route.some((point) => !pointValid(point))
     )
       throw new Error('Invalid flight route');
@@ -698,6 +851,10 @@ export class ShipSystems {
       const end = safeFlight(previous, point, this.hull, obstacles);
       if (length(difference(end, point)) > 1e-6) valid = false;
       previous = point;
+    }
+    if (course && !valid) {
+      this.autoRoute = [];
+      this.courseStopsAtEnd = false;
     }
     const destination = target ? this.target(target) : undefined;
     if (

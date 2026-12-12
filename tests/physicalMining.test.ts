@@ -150,6 +150,43 @@ for (const mode of ['manual', 'cruise'] as const) {
   });
 }
 
+test('compact magnet activates around loose ore while flying and respects Off', () => {
+  const world = createStarterHome(false);
+  const session = new CrewSession(world, undefined, 0, false, true, true);
+  const mining = session.mining;
+  const asteroid = session.systems.target('asteroid');
+  const mounts = miningMounts(world);
+  const port = mounts?.bow[0];
+  ok(mining && asteroid && mounts && port);
+  ok(mining.repairCannon(port.id));
+  mining.collectorEnabled = false;
+  session.systems.restore({
+    ...session.systems.snapshot(),
+    position: {
+      x: asteroid.position.x - port.muzzle.x - asteroid.radius - 82,
+      y: asteroid.position.y - port.muzzle.y,
+    },
+  });
+  until(session, () => mining.cannon.fragments.length > 0, 240);
+  const fragment = mining.cannon.fragments[0];
+  ok(fragment);
+  session.systems.restore({
+    ...session.systems.snapshot(),
+    position: {
+      x: asteroid.position.x + 320,
+      y: fragment.position.y - mounts.collector.y - 90,
+    },
+  });
+  ok(session.setCruise({ heading: 0, speed: 8, obstacles: 'avoid' }));
+  until(session, () => session.systems.speed > 2, 10);
+  equal(mining.powerAllocation.collector, 0);
+  mining.collectorEnabled = true;
+  until(session, () => mining.powerAllocation.collector > 0, 4);
+  ok(session.systems.speed > 0);
+  until(session, () => mining.readout.captured > 0, 8);
+  equal(session.systems.collisions, 0);
+});
+
 test('starter scrap remains available for repairs and old smelting queues can be cleared', () => {
   const session = fresh();
   restoreRoom(session, 'storage');

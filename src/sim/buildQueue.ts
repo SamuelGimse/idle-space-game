@@ -8,6 +8,9 @@ import {
 } from '../content/home.ts';
 import {
   type BlueprintPlacement,
+  compactRoomCount,
+  compactRoomLimit,
+  isCorridorKind,
   type PlacedBlueprint,
   planConstruction,
   replaceGeometry,
@@ -28,6 +31,7 @@ import type {
 export const buildCatalog = {
   workshop: 'Workshop module',
   storage: 'Storage module',
+  hullRoom: 'Hull room',
   ...expansionModuleNames,
   'corridor-straight': 'Straight corridor',
   'corridor-corner': 'Corner corridor',
@@ -37,7 +41,17 @@ export const buildCatalog = {
 export type BuildKind = keyof typeof buildCatalog;
 export const buildDuration = 10;
 
+export function buildSeconds(kind: BuildKind, compact: boolean): number {
+  if (!compact) return buildDuration;
+  return isCorridorKind(kind) ? 1 / 30 : 180;
+}
+
+export function buildQuantity(kind: BuildKind): number {
+  return kind === 'hullRoom' ? 3 : 1;
+}
+
 export function buildMaterial(kind: BuildKind): MaterialId {
+  if (kind === 'hullRoom') return 'metalPlate';
   return kind === 'robotBay' || kind === 'probeBay' ? 'metalRod' : 'ironBar';
 }
 
@@ -58,7 +72,7 @@ type BuildSnapshot = {
   inspection?: string;
 };
 
-function validateSnapshot(saved: BuildSnapshot): void {
+function validateSnapshot(saved: BuildSnapshot, compact: boolean): void {
   if (
     !saved ||
     !Array.isArray(saved.orders) ||
@@ -109,7 +123,7 @@ function validateSnapshot(saved: BuildSnapshot): void {
       !['carrying', 'building'].includes(order.stage) ||
       !Number.isFinite(order.progress) ||
       (order.progress ?? -1) < 0 ||
-      (order.progress ?? 0) >= buildDuration ||
+      (order.progress ?? 0) >= buildSeconds(order.kind, compact) ||
       (order.stage === 'carrying' && order.progress !== 0)
     ) {
       throw new Error('Invalid saved construction progress');
@@ -164,7 +178,12 @@ export class BuildQueue {
   }
 
   canAdd(kind: BuildKind): boolean {
-    if (!Object.hasOwn(buildCatalog, kind)) return false;
+    if (!Object.hasOwn(buildCatalog, kind) || (kind === 'hullRoom' && !this.world?.starterDeck))
+      return false;
+    if (this.world?.starterDeck && !isCorridorKind(kind)) {
+      const awaiting = this.orders.filter((entry) => !isCorridorKind(entry.kind)).length;
+      if (compactRoomCount(this.world) + awaiting >= compactRoomLimit) return false;
+    }
     if (!isExpansionRoomKind(kind)) return true;
     return (
       this.world?.starterDeck === true &&
@@ -244,13 +263,14 @@ export class BuildQueue {
     for (const order of eligible) {
       const material = buildMaterial(order.kind);
       const capacity = availability.get(material) ?? this.inventory.view(material).available;
-      availability.set(material, capacity + Number(order.reserved));
+      availability.set(material, capacity + (order.reserved ? buildQuantity(order.kind) : 0));
     }
     const current = eligible.every((order) => {
       const material = buildMaterial(order.kind);
       const capacity = availability.get(material) ?? 0;
-      availability.set(material, capacity - 1);
-      return order.reserved === capacity > 0;
+      const quantity = buildQuantity(order.kind);
+      if (capacity >= quantity) availability.set(material, capacity - quantity);
+      return order.reserved === capacity >= quantity;
     });
     if (current) return;
     for (const order of eligible) this.inventory.release('construction:' + order.id);
@@ -262,7 +282,7 @@ export class BuildQueue {
           reserved: this.inventory.reserve(
             'construction:' + order.id,
             buildMaterial(order.kind),
-            1,
+            buildQuantity(order.kind),
           ),
         });
     this.changeCount++;
@@ -333,7 +353,13 @@ export class BuildQueue {
     )
       return;
     if (!order.stage) {
-      if (!this.inventory.withdraw('construction:' + order.id, buildMaterial(order.kind), 1))
+      if (
+        !this.inventory.withdraw(
+          'construction:' + order.id,
+          buildMaterial(order.kind),
+          buildQuantity(order.kind),
+        )
+      )
         return;
       this.replace(order, { ...order, reserved: false, stage: 'carrying', progress: 0 });
       return;
@@ -342,8 +368,9 @@ export class BuildQueue {
       this.replace(order, { ...order, stage: 'building' });
       return;
     }
-    const progress = Math.min(buildDuration, (order.progress ?? 0) + seconds);
-    if (progress < buildDuration - 1e-8) {
+    const duration = buildSeconds(order.kind, this.world.starterDeck === true);
+    const progress = Math.min(duration, (order.progress ?? 0) + seconds);
+    if (progress < duration - 1e-8) {
       this.orders = this.orders.map((entry) =>
         entry.id === order.id ? { ...order, progress } : entry);
       if (Math.floor(progress * 10) !== Math.floor((order.progress ?? 0) * 10)) this.changeCount++;
@@ -384,7 +411,7 @@ export class BuildQueue {
   }
 
   restoreGeometry(saved: BuildSnapshot): void {
-    validateSnapshot(saved);
+    validateSnapshot(saved, this.world?.starterDeck === true);
     if (!this.world || !this.base) return;
     let geometry = this.base;
     for (const blueprint of saved.completed ?? []) {
@@ -398,9 +425,19 @@ export class BuildQueue {
   }
 
   restore(saved: BuildSnapshot): void {
-    validateSnapshot(saved);
-    if (!this.world?.starterDeck && saved.orders.some((order) => isExpansionRoomKind(order.kind)))
+    validateSnapshot(saved, this.world?.starterDeck === true);
+    if (
+      !this.world?.starterDeck &&
+      saved.orders.some((order) => order.kind === 'hullRoom' || isExpansionRoomKind(order.kind))
+    )
       throw new Error('Saved expansion requires the compact deck');
+    if (
+      this.world?.starterDeck &&
+      compactRoomCount(this.world) +
+        saved.orders.filter((order) => !isCorridorKind(order.kind)).length >
+        compactRoomLimit
+    )
+      throw new Error('Compact room limit exceeded');
     for (const order of saved.orders) {
       if (
         order.placement &&

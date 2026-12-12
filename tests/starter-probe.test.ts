@@ -64,6 +64,7 @@ test('compact probe seals the shared chamber, conserves cargo, and resumes a ret
   ok(session.mineTarget(planetId));
   equal(session.mineTarget(planetId), false);
   equal(session.canStartEva, false);
+  equal(session.setCruise({ heading: 90, speed: 30, obstacles: 'avoid' }), false);
   equal(session.toggleDoor(door), false);
   until(session, () => !!session.probeReadout?.floorOpen);
   equal(door.open, false);
@@ -100,6 +101,8 @@ test('compact probe seals the shared chamber, conserves cargo, and resumes a ret
   equal(resumed.session.systems.orbitTarget, planetId);
   resumed.session.tick(5);
   equal(resumed.session.ironOre.total, 1);
+  ok(resumed.session.setCruise({ heading: 90, speed: 30, obstacles: 'avoid' }));
+  equal(resumed.session.systems.orbitTarget, null);
 });
 
 test('recall during the pressure cycle reopens the chamber without an ore receipt', () => {

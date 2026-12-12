@@ -49,7 +49,20 @@ export const corridorKinds = {
 } as const satisfies Record<string, CorridorKind>;
 
 export type CorridorBuildKind = keyof typeof corridorKinds;
-export type ConstructionKind = 'workshop' | 'storage' | CorridorBuildKind | ExpansionRoomKind;
+export type ConstructionKind =
+  'workshop' | 'storage' | 'hullRoom' | CorridorBuildKind | ExpansionRoomKind;
+
+export const compactRoomLimit = 12;
+
+export function compactRoomCount(ship: Ship): number {
+  return ship.rooms.filter(
+    (room) =>
+      room.id !== 'main-corridor' &&
+      room.id !== 'engine' &&
+      room.id !== 'cockpit' &&
+      !room.corridor,
+  ).length;
+}
 
 export function isCorridorKind(kind: ConstructionKind): kind is CorridorBuildKind {
   return Object.hasOwn(corridorKinds, kind);
@@ -73,7 +86,7 @@ export function blueprintRoom(blueprint: PlacedBlueprint): Room {
   const sideways = blueprint.rotation === 90 || blueprint.rotation === 270;
   const width = blueprint.kind === 'workshop' ? 4 : 5;
   const moduleKind = isExpansionRoomKind(blueprint.kind) ? blueprint.kind : null;
-  const height = moduleKind ? 5 : 3;
+  const height = moduleKind || blueprint.kind === 'hullRoom' ? 5 : 3;
   return {
     id: 'module-' + blueprint.id,
     x: blueprint.x,
@@ -232,7 +245,7 @@ function isExpansionConnection(world: Ship, room: Room, door: Door): boolean {
 }
 
 function starterModulePlan(world: Ship, room: Room): ConstructionPlan | null {
-  if (!clearsExterior(world, room)) return null;
+  if (compactRoomCount(world) >= compactRoomLimit || !clearsExterior(world, room)) return null;
   const equipment = expansionEquipment(room);
   const fixtures = equipment ? [...world.fixtures, equipment.fixture] : world.fixtures;
   const existingDoors = new Set(world.doors.map((door) => door.id));
@@ -276,7 +289,11 @@ function starterModulePlan(world: Ship, room: Room): ConstructionPlan | null {
 }
 
 function computePlan(world: Ship, blueprint: PlacedBlueprint): ConstructionPlan | null {
-  if (!validPlacement(blueprint, world.starterDeck)) return null;
+  if (
+    !validPlacement(blueprint, world.starterDeck) ||
+    (blueprint.kind === 'hullRoom' && !world.starterDeck)
+  )
+    return null;
   if (isCorridorKind(blueprint.kind)) return corridorPlan(world, blueprint, blueprint.kind);
   const room = blueprintRoom(blueprint);
   if (!clearsExterior(world, room)) return null;

@@ -13,7 +13,10 @@ EVA systems together. It has its own save namespace and geometry revision.
 
 All six rooms have a five-by-five interior. The short two-tile spine links the full-width engine bay and cockpit. Four blank
 bulkheads accept corridor blueprints in the Construction PC. Build a corridor
-before attaching an expansion room to its finished hatch. The EVA side hatch
+before attaching an expansion room to its finished hatch. Corridor floors open
+on delivery. The initial six ordinary rooms can grow to twelve. New rooms are
+open frames during 180 seconds of assembly. An empty hull room costs three
+metal plates. The EVA side hatch
 and the recessed probe cradle have separate lanes. Living Quarters pairs two
 beds with a sofa, television and lounge table. Both PCs start offline in aft
 cockpit corners. The storage room includes two starter robot chargers.
@@ -28,7 +31,8 @@ on the radar. The advanced modules still require physical transport and assembly
 
 The new hull uses a separate checkpoint slot from the previous compact deck.
 The greenhouse starts with one plant. Callum wakes for reachable work or manual
-flight while Ellie keeps her own schedule.
+flight while Ellie keeps her own schedule. Cruise control accepts a heading
+and speed and can either go around an obstacle or stop with clearance.
 
 ## Early production
 

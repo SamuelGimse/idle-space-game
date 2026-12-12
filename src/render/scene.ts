@@ -234,13 +234,13 @@ function paintRange(
   c: Surface,
   point: FloorTile,
   radius: number,
-  start: number,
+  start: number | null,
   color: string,
   fill: string,
 ): void {
   c.save();
   c.beginPath();
-  c.arc(point.x, point.y, radius, start, start + Math.PI);
+  c.arc(point.x, point.y, radius, start ?? 0, start === null ? 2 * Math.PI : start + Math.PI);
   c.fillStyle = fill;
   c.fill();
   c.beginPath();
@@ -427,6 +427,10 @@ function prepareFurniture(
   cached.translate(padding, padding);
   if (!item.walkable) {
     block(cached, 2, item.height * tile - 4, item.width * tile - 4, 5, '#08070e91');
+  }
+  if (starterDeck && item.id === 'pilotSeat' && art.equipment.pilotSeat) {
+    cached.drawImage(art.equipment.pilotSeat, -2, 0, 20, 32);
+    return { item, image: cached.canvas, bounds, starterArt: true };
   }
   if (starterDeck && paintStarterFixture(cached, item)) {
     return { item, image: cached.canvas, bounds, starterArt: true };
@@ -720,7 +724,7 @@ export function startScene(
   cameraChanged: (camera: ShipCamera) => void = () => {},
 ) {
   const shipAnchor = shipAnchorFor(world);
-  let { width, height } = expandedSceneSize(world.rooms, []);
+  let { width, height } = expandedSceneSize(world.rooms, [], world.starterDeck);
   const camera = new ShipCamera(
     { width, height },
     {
@@ -775,7 +779,7 @@ export function startScene(
   const ellieMotion = new CrewMotion(4);
   const botMotion = new CrewMotion(3);
   function refreshLayout(blueprints: readonly BlueprintVisual[]): void {
-    const size = expandedSceneSize(world.rooms, blueprints);
+    const size = expandedSceneSize(world.rooms, blueprints, world.starterDeck);
     const lockState = [...(world.lockedRooms ?? [])].join(',');
     if (
       geometry === world.rooms &&
@@ -1005,7 +1009,7 @@ export function startScene(
         screen,
         relativePoint(mining.collector),
         mining.collector.range * camera.zoom,
-        mining.collectorNorth ? Math.PI : 0,
+        mining.collectorNorth ? null : 0,
         '#7de5c2c0',
         '#6dc1ab28',
       );

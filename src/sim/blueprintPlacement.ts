@@ -13,9 +13,9 @@ export function validPlacement(placement: BlueprintPlacement, compact = false): 
   return (
     Number.isSafeInteger(placement.x) &&
     Number.isSafeInteger(placement.y) &&
-    placement.x >= (compact ? -24 : 0) &&
+    placement.x >= (compact ? -4 : 0) &&
     placement.x <= 96 &&
-    placement.y >= (compact ? -24 : -2) &&
+    placement.y >= -2 &&
     placement.y <= (compact ? 64 : 32) &&
     [0, 90, 180, 270].includes(placement.rotation) &&
     typeof placement.mirrored === 'boolean' &&

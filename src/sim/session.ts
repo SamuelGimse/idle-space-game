@@ -42,10 +42,11 @@ import {
 } from './actorGroup.ts';
 import {
   buildCatalog,
-  buildDuration,
   type BuildKind,
   buildMaterial,
+  buildQuantity,
   BuildQueue,
+  buildSeconds,
 } from './buildQueue.ts';
 import {
   simulationStep,
@@ -54,6 +55,8 @@ import {
 import {
   type BlueprintPlacement,
   blueprintRoom,
+  compactRoomCount,
+  compactRoomLimit,
   isCorridorKind,
   planConstruction,
 } from './constructionLayout.ts';
@@ -83,6 +86,7 @@ import {
 import {
   acceleration,
   brakingAcceleration,
+  type CruiseCourse,
   maximumSpeed,
   ShipSystems,
 } from './flight.ts';
@@ -817,7 +821,9 @@ export class CrewSession {
     const context = workCapabilityContext(this);
     return this.construction.rows.map((order) => {
       const material = materialNames[buildMaterial(order.kind)].toLowerCase();
-      let status = 'Waiting for ' + material;
+      const quantity = buildQuantity(order.kind);
+      let status =
+        quantity === 1 ? 'Waiting for ' + material : `Waiting for ${quantity} × ${material}`;
       if (order.paused) status = 'Paused by player';
       else if (order.stage === 'carrying') status = 'Carrying ' + material;
       else if (order.stage === 'building') status = 'Building';
@@ -831,7 +837,10 @@ export class CrewSession {
         id: order.id,
         label: buildCatalog[order.kind],
         status,
-        progress: order.stage === 'building' ? (order.progress ?? 0) / buildDuration : null,
+        progress:
+          order.stage === 'building'
+            ? (order.progress ?? 0) / buildSeconds(order.kind, this.starterDeck)
+            : null,
         reserved: order.reserved,
         placed: !!order.placement,
         locked: !!order.stage,
@@ -853,7 +862,7 @@ export class CrewSession {
         entry.stage === 'building' &&
         this.travel.active?.id === entry.id + ':site',
     );
-    return order ? (order.progress ?? 0) / buildDuration : null;
+    return order ? (order.progress ?? 0) / buildSeconds(order.kind, this.starterDeck) : null;
   }
 
   get restorationWeld() {
@@ -933,13 +942,15 @@ export class CrewSession {
         ? 'Orbit mode'
         : systems.autoTarget
           ? 'Autopilot'
-          : this.manualFlightReady
-            ? 'Manual'
-            : systems.manualRequested
-              ? 'Awaiting pilot'
-              : systems.speed > 0.001
-                ? 'Coasting'
-                : 'Idle';
+          : systems.cruiseCourse
+            ? 'Cruise control'
+            : this.manualFlightReady
+              ? 'Manual'
+              : systems.manualRequested
+                ? 'Awaiting pilot'
+                : systems.speed > 0.001
+                  ? 'Coasting'
+                  : 'Idle';
     return {
       mode,
       direction,
@@ -949,7 +960,10 @@ export class CrewSession {
       thrust: Math.hypot(thrust.x, thrust.y),
       maxThrust: Math.max(acceleration, brakingAcceleration),
       enginesOn: systems.enginesOn,
-      target: target?.name ?? 'No destination',
+      target:
+        target?.name ??
+        (systems.cruiseCourse ? `Heading ${systems.cruiseCourse.heading}°` : 'No destination'),
+      course: systems.cruiseCourse,
       distance: target ? Math.max(0, systems.gapTo(target.id)) : null,
       position: systems.position,
       probe: this.probe?.readout.flight ?? this.exploration.probe,
@@ -1065,13 +1079,15 @@ export class CrewSession {
       ? 'Orbit mode · ' + (this.systems.target(orbit)?.name ?? orbit)
       : target
         ? 'Autopilot · ' + (this.systems.target(target)?.name ?? target)
-        : this.manualFlightReady
-          ? 'WASD controls active'
-          : this.systems.manualRequested
-            ? 'Waiting for pilot'
-            : this.systems.speed > 0.001
-              ? 'Coasting'
-              : 'Flight idle';
+        : this.systems.cruiseCourse
+          ? 'Cruise · ' + this.systems.cruiseCourse.heading + '°'
+          : this.manualFlightReady
+            ? 'WASD controls active'
+            : this.systems.manualRequested
+              ? 'Waiting for pilot'
+              : this.systems.speed > 0.001
+                ? 'Coasting'
+                : 'Flight idle';
     return `${mode} · X ${Math.round(position.x)} Y ${Math.round(position.y)} · ${this.systems.speed.toFixed(1)} px/s · Engines ${this.systems.enginesOn ? 'on' : 'off'}`;
   }
 
@@ -1568,6 +1584,13 @@ export class CrewSession {
     return this.exploration.startMining(this.systems.position, id, this.systems.orbitTarget === id);
   }
 
+  setCruise(course: CruiseCourse): boolean {
+    if (this.exclusiveExteriorWork || !this.systems.setCruise(course)) return false;
+    if (this.travel.active?.id === 'manual-flight') this.travel.cancel();
+    this.exploration.stopMining();
+    return true;
+  }
+
   brakeFlight(): void {
     if (this.probe?.requestOrbitExit()) return;
     this.systems.brake();
@@ -1636,11 +1659,27 @@ export class CrewSession {
     this.restore(fresh.snapshot());
   }
 
+  get roomExpansion() {
+    return this.starterDeck
+      ? {
+        rooms: compactRoomCount(this.world),
+        limit: compactRoomLimit,
+        canAdd:
+          this.construction.canAdd('hullRoom') &&
+            expansionPorts(this.world).some((port) => !port.undeveloped),
+      }
+      : null;
+  }
+
   get blueprints() {
     return this.construction.blueprints.map((blueprint) => {
       const plan = planConstruction(this.world, blueprint);
+      const order = this.construction.rows.find((entry) => entry.id === blueprint.id);
       return {
         room: plan?.room ?? blueprintRoom(blueprint),
+        ...(order?.stage === 'building' && this.starterDeck && !isCorridorKind(order.kind)
+          ? { framing: (order.progress ?? 0) / buildSeconds(order.kind, true) }
+          : {}),
         door: plan?.door,
         valid: !!plan && this.systems.canInstall(plan.ship),
       };
@@ -2435,6 +2474,7 @@ export class CrewSession {
       this.systems.manualRequested,
       this.systems.autoTarget,
       this.systems.orbitTarget,
+      this.systems.cruiseCourse,
       this.systems.stopped,
       this.systems.enginesOn,
       Math.floor(this.systems.speed),
@@ -2551,11 +2591,11 @@ export class CrewSession {
           cultureWatts;
       const miningHardwareReady =
         !this.exclusiveExteriorWork && this.cargoRestored && this.collectorAvailable;
-      const collectorOperational =
+      const parkedMining =
         miningHardwareReady && this.systems.stopped && !this.systems.manualRequested;
       const miningOperational = {
-        cannon: this.starterDeck ? miningHardwareReady : collectorOperational,
-        collector: collectorOperational,
+        cannon: this.starterDeck ? miningHardwareReady : parkedMining,
+        collector: this.starterDeck ? miningHardwareReady : parkedMining,
       };
       let remaining = dt;
       while (remaining > 1e-9) {
