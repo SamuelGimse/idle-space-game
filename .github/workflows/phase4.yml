@@ -94,6 +94,8 @@ jobs:
       - run: python qa/phase4/browser-vue.py
       - name: Vue restoration progression and portable save
         run: python qa/phase4/browser-restoration.py
+      - name: Vue full material progression and Pip
+        run: python qa/phase4/browser-progression.py
       - name: Native touch pinch and selection
         run: python qa/phase4/browser-touch.py
       - uses: actions/checkout@v4
