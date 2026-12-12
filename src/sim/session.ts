@@ -1044,6 +1044,9 @@ export class CrewSession {
         craft &&
         this.workshopRestored &&
         this.travel.active.id === 'craft:' + craft.id &&
+        stationFor(craft.stationId, this.world)?.tiles.some(
+          (point) => point.x === this.travel.position.x && point.y === this.travel.position.y,
+        ) &&
         this.production.workCraft(craft.id, dt)
       )
         this.travel.cancel();

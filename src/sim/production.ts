@@ -220,11 +220,13 @@ export class ProductionOrders {
   }
 
   get furnaceOre(): number {
-    return Number(this.inFlight?.stationId === 'furnace' && this.inFlight.status === 'smelting');
+    const order = this.inFlight;
+    return Number(order?.stationId === 'furnace' && order.status === 'smelting');
   }
 
   get furnaceBars(): number {
-    return Number(this.inFlight?.stationId === 'furnace' && this.inFlight.status === 'ready-output');
+    const order = this.inFlight;
+    return Number(order?.stationId === 'furnace' && order.status === 'ready-output');
   }
 
   get furnaceWorking(): boolean {
