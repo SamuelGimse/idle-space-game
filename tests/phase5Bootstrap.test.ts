@@ -193,8 +193,7 @@ describe('phase 5 bootstrap proposal reference (not gameplay)', () => {
 
   it('detects the original coffin and Airlock cycle and missing prerequisites', () => {
     const cyclic = graph('oreFirst').map((node) =>
-      node.id === 'firstOre' ? { ...node, needs: ['starterHardware', 'coffin'] } : node,
-    );
+      node.id === 'firstOre' ? { ...node, needs: ['starterHardware', 'coffin'] } : node);
     expect(() => topologicalOrder(cyclic)).toThrow('Cycle or missing prerequisite');
     expect(() => topologicalOrder([{ id: 'probe', needs: ['missing'] }])).toThrow();
     for (const proposal of ['oreFirst', 'coffinFirst'] as const) {
