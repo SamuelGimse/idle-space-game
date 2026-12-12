@@ -2,10 +2,17 @@ import {
   restorationRecipes,
 } from '../content/restorationCatalog.ts';
 import {
+  priorityPeers,
+} from './orderPriority.ts';
+import {
   canCancelProduction,
   canPauseProduction,
+  canReorderProduction,
   isAutomaticOrder,
 } from './production.ts';
+import {
+  restorationCarrying,
+} from './roomRestoration.ts';
 import type {
   CrewSession,
 } from './session.ts';
@@ -178,6 +185,13 @@ function production(ref: WorkOrderRef, context: Context): WorkCapabilities {
   const pauseGuard = canPauseProduction(order)
     ? allowed
     : denied(carrying ? 'cargo-in-transit' : 'unsupported-action');
+  const peers = priorityPeers(context.snapshot.production.orders, order, canReorderProduction);
+  const priority = canReorderProduction(order)
+    ? allowed
+    : denied(carrying ? 'cargo-in-transit' : isAutomaticOrder(order.id) ? 'unsupported-action' : 'active-order');
+  const moves = priority.allowed
+    ? moveCapabilities(peers.indexOf(order), peers.length)
+    : { moveUp: priority, moveDown: priority };
   const row = makeRow(
     ref,
     order.paused ? 'paused' : order.status,
@@ -188,6 +202,8 @@ function production(ref: WorkOrderRef, context: Context): WorkCapabilities {
         : denied(carrying ? 'cargo-in-transit' : 'material-consumed'),
       pause: order.paused ? denied('already-paused') : pauseGuard,
       resume: order.paused ? pauseGuard : denied('not-paused'),
+      priority,
+      ...moves,
     },
     worker,
   );
@@ -236,10 +252,16 @@ function construction(ref: WorkOrderRef, context: Context): WorkCapabilities {
 }
 
 function restoration(ref: WorkOrderRef, context: Context): WorkCapabilities {
-  const order = context.snapshot.restoration?.orders.find((entry) => entry.roomId === ref.id);
+  const orders = context.snapshot.restoration?.orders ?? [];
+  const order = orders.find((entry) => entry.roomId === ref.id);
   if (!order) return missing(ref, 'stale-order');
   const paid = restorationRecipes[order.roomId].quantity > 0;
-  const carrying = paid && order.collected && order.progress === 0;
+  const carrying = restorationCarrying(order);
+  const peers = priorityPeers(orders, order, (entry) => !restorationCarrying(entry));
+  const priority = carrying ? denied('cargo-in-transit') : allowed;
+  const moves = priority.allowed
+    ? moveCapabilities(peers.indexOf(order), peers.length)
+    : { moveUp: priority, moveDown: priority };
   const stage = !order.collected ? 'awaiting-materials' : carrying ? 'carrying' : 'work';
   const pause = carrying ? denied('cargo-in-transit') : allowed;
   return makeRow(
@@ -249,6 +271,8 @@ function restoration(ref: WorkOrderRef, context: Context): WorkCapabilities {
     {
       pause: order.paused ? denied('already-paused') : pause,
       resume: order.paused ? pause : denied('not-paused'),
+      priority,
+      ...moves,
       cancel:
         !order.collected || !paid
           ? allowed

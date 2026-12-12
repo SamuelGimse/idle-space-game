@@ -119,3 +119,18 @@ it('restoration pause persists across a session save', () => {
   expect(restored.setRestorationPaused('storage', false)).toBe(true);
   expect(restored.restoration.active).toBe(true);
 });
+
+it('production priority capabilities match the real queue and preserve state in session saves', () => {
+  const session = new CrewSession(createHome(), undefined, 1);
+  expect(session.requestSmeltIron('A')).toBe(true);
+  expect(session.requestSmeltIron('B')).toBe(true);
+  expect(session.productionRows[1]?.capabilities.actions.moveUp.allowed).toBe(true);
+  expect(session.cycleProductionPriority('B')).toBe(true);
+  expect(session.productionRows[0]?.id).toBe('B');
+  expect(session.productionRows[0]?.priority).toBe('high');
+  expect(session.productionRows[0]?.capabilities.actions.moveDown.allowed).toBe(false);
+  const restored = new CrewSession(createHome());
+  restored.restore(session.snapshot());
+  expect(restored.productionRows[0]?.priority).toBe('high');
+  expect(restored.ironOre.reserved).toBe(1);
+});
