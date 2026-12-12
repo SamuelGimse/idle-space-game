@@ -23,6 +23,9 @@ import {
   PhysicalMining,
 } from '../src/sim/physicalMining.ts';
 import {
+  ProductionOrders,
+} from '../src/sim/production.ts';
+import {
   CrewSession,
 } from '../src/sim/session.ts';
 import {
@@ -65,17 +68,20 @@ test('starter scrap remains available for repairs and old smelting queues can be
   equal(session.productionRows.length, 0);
   const ready = session.snapshot();
 
-  session.production.receiveOre(1);
+  session.restore({
+    ...ready,
+    production: { ...ready.production, stock: { ...ready.production.stock, ironOre: 1 } },
+  });
   equal(session.requestSmeltIron('real-ore'), true);
   equal(session.ironOre.reserved, 1);
   equal(session.scrap.total, 2);
-  session.restore(ready);
 
+  const previous = new ProductionOrders(ready.production.stock);
   for (let index = 0; index < session.director.capacity; index++) {
-    session.production.submit(`previous-smelt-${index}`);
+    previous.submit(`previous-smelt-${index}`);
   }
   const loaded = fresh();
-  loaded.restore(session.snapshot());
+  loaded.restore({ ...ready, production: previous.snapshot() });
   equal(loaded.requestRestoration('collection'), false);
   equal(
     loaded.roomReadout('collection').queueRequirement,
