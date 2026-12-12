@@ -1,0 +1,490 @@
+import {
+  cannonLevel,
+  cannonLevels,
+} from '../content/miningCannonCatalog.ts';
+import type {
+  Inventory,
+} from './inventory.ts';
+import type {
+  FloorTile,
+} from './ship.ts';
+import {
+  hashCoordinates,
+  type SpaceTarget,
+  type SpaceTargetId,
+  type Universe,
+} from './universe.ts';
+
+const projectileSpeed = 320;
+const fragmentDrag = 0.8;
+const maxFragments = 4096;
+const fixedStep = 1 / 30;
+const epsilon = 1e-8;
+
+type Projectile = {
+  readonly id: number;
+  readonly targetId: SpaceTargetId;
+  readonly position: FloorTile;
+  readonly velocity: FloorTile;
+  readonly remainingRange: number;
+  readonly damage: number;
+};
+
+type Fragment = {
+  readonly id: string;
+  readonly parentId: SpaceTargetId;
+  readonly ordinal: number;
+  readonly quantity: 1;
+  readonly position: FloorTile;
+  readonly velocity: FloorTile;
+};
+
+type Upgrade = {
+  readonly targetLevel: number;
+  readonly stage: 'reserved' | 'carrying' | 'working';
+  readonly progressSeconds: number;
+};
+
+export type CannonSnapshot = {
+  readonly version: 1;
+  readonly level: number;
+  readonly automatic: boolean;
+  readonly cooldown: number;
+  readonly nextShotId: number;
+  readonly damage: readonly (readonly [SpaceTargetId, number])[];
+  readonly emitted: readonly (readonly [SpaceTargetId, number])[];
+  readonly projectiles: readonly Projectile[];
+  readonly fragments: readonly Fragment[];
+  readonly upgrade: Upgrade | null;
+};
+
+export type CannonContext = {
+  readonly muzzle: FloorTile;
+  readonly operational: boolean;
+  readonly grantedWatts: number;
+};
+
+function compareId(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function gap(point: FloorTile, target: SpaceTarget): number {
+  return Math.max(
+    0,
+    Math.hypot(target.position.x - point.x, target.position.y - point.y) - target.radius,
+  );
+}
+
+function validPoint(point: FloorTile): boolean {
+  return (
+    !!point &&
+    Number.isFinite(point.x) &&
+    Number.isFinite(point.y) &&
+    Math.abs(point.x) <= 4_100_000_000 &&
+    Math.abs(point.y) <= 4_100_000_000
+  );
+}
+
+function maximumHealth(target: SpaceTarget): number {
+  return Math.ceil(target.stock / 2);
+}
+
+function fragmentId(parentId: string, ordinal: number): string {
+  return 'fragment:' + parentId + ':' + ordinal;
+}
+
+function reservationId(level: number): string {
+  return 'cannon-upgrade-' + level;
+}
+
+function copyMotion<T extends { position: FloorTile; velocity: FloorTile }>(item: T): T {
+  return { ...item, position: { ...item.position }, velocity: { ...item.velocity } };
+}
+
+/** Earliest swept-circle contact, including grazing and initial overlap. */
+export function projectileContact(
+  start: FloorTile,
+  end: FloorTile,
+  center: FloorTile,
+  radius: number,
+): number {
+  const x = start.x - center.x;
+  const y = start.y - center.y;
+  const outside = x * x + y * y - radius * radius;
+  if (outside <= 0) return 0;
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const squared = dx * dx + dy * dy;
+  if (squared === 0) return Infinity;
+  const dot = x * dx + y * dy;
+  const discriminant = dot * dot - squared * outside;
+  if (dot >= 0 || discriminant < 0) return Infinity;
+  const fraction = (-dot - Math.sqrt(discriminant)) / squared;
+  return fraction >= 0 && fraction <= 1 ? fraction : Infinity;
+}
+
+/** Isolated Phase 5 model. The session must supply real power and an exterior muzzle. */
+export class MiningCannon {
+  private currentLevel = 1;
+  private automatic = true;
+  private cooldown = 0;
+  private nextShotId = 1;
+  private readonly damage = new Map<SpaceTargetId, number>();
+  private readonly emitted = new Map<SpaceTargetId, number>();
+  private shots: Projectile[] = [];
+  private debris: Fragment[] = [];
+  private pending: Upgrade | null = null;
+
+  constructor(
+    private readonly universe: Universe,
+    private readonly inventory: Inventory,
+  ) {}
+
+  get level(): number {
+    return this.currentLevel;
+  }
+
+  get settings() {
+    return cannonLevel(this.level);
+  }
+
+  get nextUpgrade() {
+    return cannonLevels[this.level] ?? null;
+  }
+
+  get automaticEnabled(): boolean {
+    return this.automatic;
+  }
+
+  get upgrade(): Upgrade | null {
+    return this.pending ? { ...this.pending } : null;
+  }
+
+  get projectiles(): readonly Projectile[] {
+    return this.shots.map(copyMotion);
+  }
+
+  get fragments(): readonly Fragment[] {
+    return this.debris.map(copyMotion);
+  }
+
+  setAutomatic(enabled: boolean): void {
+    this.automatic = enabled;
+  }
+
+  health(id: SpaceTargetId): number | null {
+    const target = this.universe.target(id);
+    if (!target || target.kind !== 'asteroid') return null;
+    if (!this.universe.remaining(id)) return 0;
+    return this.damage.get(id) ?? maximumHealth(target);
+  }
+
+  private nearest(muzzle: FloorTile): SpaceTarget | undefined {
+    const range = this.settings.range;
+    return this.universe
+      .around(muzzle, range)
+      .filter(
+        (target) =>
+          target.kind === 'asteroid' &&
+          gap(muzzle, target) <= range &&
+          this.debris.length + this.universe.remaining(target.id) <= maxFragments,
+      )
+      .sort((a, b) => gap(muzzle, a) - gap(muzzle, b) || compareId(a.id, b.id))[0];
+  }
+
+  private fire(muzzle: FloorTile, target: SpaceTarget): void {
+    const settings = this.settings;
+    const id = this.nextShotId++;
+    const random = hashCoordinates(id, this.level, 43) / 4294967296;
+    const spread = ((random * 2 - 1) * settings.spreadDegrees * Math.PI) / 180;
+    const aim = Math.atan2(target.position.y - muzzle.y, target.position.x - muzzle.x) + spread;
+    this.shots.push({
+      id,
+      targetId: target.id,
+      position: { ...muzzle },
+      velocity: { x: Math.cos(aim) * projectileSpeed, y: Math.sin(aim) * projectileSpeed },
+      remainingRange: settings.range,
+      damage: settings.damage,
+    });
+    this.cooldown = settings.cooldownSeconds;
+  }
+
+  private hit(target: SpaceTarget, shot: Projectile): void {
+    if (target.kind !== 'asteroid') return;
+    const health = this.health(target.id);
+    const quantity = this.universe.remaining(target.id);
+    if (health === null || health <= 0 || quantity <= 0) return;
+    const remainingHealth = health - shot.damage;
+    if (remainingHealth > 0) {
+      this.damage.set(target.id, remainingHealth);
+      return;
+    }
+    // If the persistent registry is full, defer destruction; never discard ore.
+    if (this.debris.length + quantity > maxFragments) return;
+    for (let ordinal = 0; ordinal < quantity; ordinal++) {
+      const angle = (hashCoordinates(shot.id, ordinal, 430) / 4294967296) * Math.PI * 2;
+      const speed = 20 + (hashCoordinates(shot.id, ordinal, 431) / 4294967296) * 30;
+      if (!this.universe.consume(target.id)) throw new Error('Inconsistent asteroid stock');
+      this.debris.push({
+        id: fragmentId(target.id, ordinal),
+        parentId: target.id,
+        ordinal,
+        quantity: 1,
+        position: { ...target.position },
+        velocity: { x: Math.cos(angle) * speed, y: Math.sin(angle) * speed },
+      });
+    }
+    this.damage.delete(target.id);
+    this.emitted.set(target.id, quantity);
+  }
+
+  private advanceShot(shot: Projectile, dt: number): Projectile | null {
+    const distance = Math.min(shot.remainingRange, projectileSpeed * dt);
+    const start = shot.position;
+    const end = {
+      x: start.x + (shot.velocity.x * distance) / projectileSpeed,
+      y: start.y + (shot.velocity.y * distance) / projectileSpeed,
+    };
+    const candidates = this.universe.inBounds({
+      x: Math.min(start.x, end.x),
+      y: Math.min(start.y, end.y),
+      width: Math.abs(end.x - start.x),
+      height: Math.abs(end.y - start.y),
+    });
+    let closest: SpaceTarget | undefined;
+    let contact = Infinity;
+    for (const target of candidates) {
+      const fraction = projectileContact(start, end, target.position, target.radius);
+      if (
+        fraction <= 1 &&
+        (fraction < contact || (fraction === contact && closest && target.id < closest.id))
+      ) {
+        closest = target;
+        contact = fraction;
+      }
+    }
+    if (closest) {
+      this.hit(closest, shot);
+      return null;
+    }
+    const remainingRange = shot.remainingRange - distance;
+    return remainingRange <= epsilon ? null : { ...shot, position: end, remainingRange };
+  }
+
+  private advanceFragments(dt: number): void {
+    const decay = Math.exp(-fragmentDrag * dt);
+    const travel = (1 - decay) / fragmentDrag;
+    this.debris = this.debris.map((fragment) => ({
+      ...fragment,
+      position: {
+        x: fragment.position.x + fragment.velocity.x * travel,
+        y: fragment.position.y + fragment.velocity.y * travel,
+      },
+      velocity: { x: fragment.velocity.x * decay, y: fragment.velocity.y * decay },
+    }));
+  }
+
+  tick(dt: number, context: CannonContext): void {
+    if (!Number.isFinite(dt) || dt <= 0 || dt > fixedStep + epsilon)
+      throw new Error('Cannon requires a fixed simulation step');
+    this.advanceFragments(dt);
+    this.shots = this.shots.flatMap((shot) => {
+      const next = this.advanceShot(shot, dt);
+      return next ? [next] : [];
+    });
+    if (
+      !context.operational ||
+      !this.automatic ||
+      this.pending ||
+      !validPoint(context.muzzle) ||
+      !Number.isFinite(context.grantedWatts) ||
+      context.grantedWatts < this.settings.watts
+    )
+      return;
+    this.cooldown = Math.max(0, this.cooldown - dt);
+    if (this.cooldown > epsilon) return;
+    const target = this.nearest(context.muzzle);
+    if (target && this.nextShotId < Number.MAX_SAFE_INTEGER) this.fire(context.muzzle, target);
+  }
+
+  /** Reserve at order creation. The worker must physically visit storage and the cannon. */
+  requestUpgrade(operational: boolean): boolean {
+    const next = this.nextUpgrade;
+    if (!operational || this.pending || !next) return false;
+    if (!this.inventory.reserve(reservationId(next.level), 'ironBar', next.upgradeBars))
+      return false;
+    this.pending = { targetLevel: next.level, stage: 'reserved', progressSeconds: 0 };
+    return true;
+  }
+
+  cancelUpgrade(): boolean {
+    if (this.pending?.stage !== 'reserved') return false;
+    this.inventory.release(reservationId(this.pending.targetLevel));
+    this.pending = null;
+    return true;
+  }
+
+  /** Called at the actual storage pickup, never at order creation. */
+  pickupUpgrade(): boolean {
+    const upgrade = this.pending;
+    if (upgrade?.stage !== 'reserved') return false;
+    const next = cannonLevel(upgrade.targetLevel);
+    if (!this.inventory.withdraw(reservationId(next.level), 'ironBar', next.upgradeBars))
+      return false;
+    this.pending = { ...upgrade, stage: 'carrying' };
+    return true;
+  }
+
+  /** Called only after the same carrier reaches the upgrade station. */
+  deliverUpgrade(): boolean {
+    if (this.pending?.stage !== 'carrying') return false;
+    this.pending = { ...this.pending, stage: 'working' };
+    return true;
+  }
+
+  /** The work scheduler supplies time spent working at the station, not wall time. */
+  workUpgrade(dt: number): boolean {
+    if (this.pending?.stage !== 'working' || !Number.isFinite(dt) || dt <= 0) return false;
+    const next = cannonLevel(this.pending.targetLevel);
+    const progressSeconds = this.pending.progressSeconds + dt;
+    if (progressSeconds + epsilon < next.upgradeSeconds) {
+      this.pending = { ...this.pending, progressSeconds };
+      return false;
+    }
+    this.currentLevel = next.level;
+    this.cooldown = Math.min(this.cooldown, next.cooldownSeconds);
+    this.pending = null;
+    return true;
+  }
+
+  snapshot(): CannonSnapshot {
+    return {
+      version: 1,
+      level: this.level,
+      automatic: this.automatic,
+      cooldown: this.cooldown,
+      nextShotId: this.nextShotId,
+      damage: [...this.damage.entries()].sort(([a], [b]) => compareId(a, b)),
+      emitted: [...this.emitted.entries()].sort(([a], [b]) => compareId(a, b)),
+      projectiles: this.projectiles,
+      fragments: this.fragments,
+      upgrade: this.upgrade,
+    };
+  }
+
+  /** Restore into a detached session after Universe and Inventory have been restored. */
+  static fromSnapshot(universe: Universe, inventory: Inventory, saved: CannonSnapshot) {
+    const cannon = new MiningCannon(universe, inventory);
+    const settings = cannonLevel(saved.level);
+    if (
+      saved.version !== 1 ||
+      typeof saved.automatic !== 'boolean' ||
+      !Number.isFinite(saved.cooldown) ||
+      saved.cooldown < 0 ||
+      saved.cooldown > settings.cooldownSeconds ||
+      !Number.isSafeInteger(saved.nextShotId) ||
+      saved.nextShotId < 1 ||
+      !Array.isArray(saved.damage) ||
+      !Array.isArray(saved.emitted) ||
+      !Array.isArray(saved.projectiles) ||
+      !Array.isArray(saved.fragments) ||
+      saved.fragments.length > maxFragments ||
+      saved.emitted.length > maxFragments ||
+      saved.damage.length > 100_000 ||
+      saved.projectiles.length > 8
+    )
+      throw new Error('Invalid cannon save');
+    for (const [id, health] of saved.damage) {
+      const target = universe.target(id);
+      if (
+        target?.kind !== 'asteroid' ||
+        universe.remaining(id) <= 0 ||
+        cannon.damage.has(id) ||
+        !Number.isSafeInteger(health) ||
+        health <= 0 ||
+        health >= maximumHealth(target)
+      )
+        throw new Error('Invalid asteroid health');
+      cannon.damage.set(id, health);
+    }
+    let total = 0;
+    for (const [id, quantity] of saved.emitted) {
+      const target = universe.target(id);
+      if (
+        target?.kind !== 'asteroid' ||
+        universe.remaining(id) !== 0 ||
+        cannon.emitted.has(id) ||
+        !Number.isSafeInteger(quantity) ||
+        quantity <= 0 ||
+        quantity > target.stock
+      )
+        throw new Error('Invalid emitted ore');
+      cannon.emitted.set(id, quantity);
+      total += quantity;
+    }
+    const fragmentIds = new Set<string>();
+    for (const fragment of saved.fragments) {
+      if (
+        fragment.quantity !== 1 ||
+        !Number.isSafeInteger(fragment.ordinal) ||
+        fragment.ordinal < 0 ||
+        fragment.ordinal >= (cannon.emitted.get(fragment.parentId) ?? 0) ||
+        fragment.id !== fragmentId(fragment.parentId, fragment.ordinal) ||
+        fragmentIds.has(fragment.id) ||
+        !validPoint(fragment.position) ||
+        !validPoint(fragment.velocity) ||
+        Math.hypot(fragment.velocity.x, fragment.velocity.y) > 50 + epsilon
+      )
+        throw new Error('Invalid fragment');
+      fragmentIds.add(fragment.id);
+    }
+    if (total !== saved.fragments.length) throw new Error('Missing fragments');
+    let previousId = 0;
+    for (const shot of saved.projectiles) {
+      if (
+        !Number.isSafeInteger(shot.id) ||
+        shot.id <= previousId ||
+        shot.id >= saved.nextShotId ||
+        universe.target(shot.targetId)?.kind !== 'asteroid' ||
+        !validPoint(shot.position) ||
+        !validPoint(shot.velocity) ||
+        Math.abs(Math.hypot(shot.velocity.x, shot.velocity.y) - projectileSpeed) > epsilon ||
+        !Number.isFinite(shot.remainingRange) ||
+        shot.remainingRange <= 0 ||
+        shot.remainingRange > settings.range ||
+        !Number.isSafeInteger(shot.damage) ||
+        shot.damage < 1 ||
+        shot.damage > settings.damage
+      )
+        throw new Error('Invalid projectile');
+      previousId = shot.id;
+    }
+    if (saved.upgrade !== null) {
+      const upgrade = saved.upgrade;
+      const next = cannonLevels[saved.level];
+      if (
+        !next ||
+        upgrade.targetLevel !== next.level ||
+        !['reserved', 'carrying', 'working'].includes(upgrade.stage) ||
+        !Number.isFinite(upgrade.progressSeconds) ||
+        upgrade.progressSeconds < 0 ||
+        upgrade.progressSeconds >= next.upgradeSeconds ||
+        (upgrade.stage !== 'working' && upgrade.progressSeconds !== 0)
+      )
+        throw new Error('Invalid cannon upgrade');
+      if (
+        upgrade.stage === 'reserved' &&
+        !inventory.reserve(reservationId(next.level), 'ironBar', next.upgradeBars)
+      )
+        throw new Error('Missing reserved upgrade material');
+      cannon.pending = { ...upgrade };
+    }
+    cannon.currentLevel = saved.level;
+    cannon.automatic = saved.automatic;
+    cannon.cooldown = saved.cooldown;
+    cannon.nextShotId = saved.nextShotId;
+    cannon.shots = saved.projectiles.map(copyMotion);
+    cannon.debris = saved.fragments.map(copyMotion);
+    return cannon;
+  }
+}
