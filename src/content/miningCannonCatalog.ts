@@ -1,4 +1,11 @@
-// Candidate values for #23. Do not activate in the live session before acceptance.
+import {
+  equipmentMaxLevel,
+  equipmentTier,
+  equipmentUpgradeCost,
+  validEquipmentLevel,
+} from './equipmentProgression.ts';
+
+// The original levels preserve combat tuning and in-progress upgrades from old saves.
 export type CannonLevel = {
   readonly level: number;
   readonly range: number;
@@ -113,8 +120,29 @@ export const cannonLevels: readonly CannonLevel[] = [
   },
 ];
 
-export function cannonLevel(level: number): CannonLevel {
+export function cannonMaxLevel(expanded: boolean): number {
+  return expanded ? equipmentMaxLevel : cannonLevels.length;
+}
+
+export function cannonLevel(level: number, expanded = false) {
+  if (!validEquipmentLevel(level) || level > cannonMaxLevel(expanded))
+    throw new Error('Invalid cannon level');
   const entry = cannonLevels[level - 1];
-  if (!Number.isInteger(level) || !entry) throw new Error('Invalid cannon level');
-  return entry;
+  const tier = equipmentTier(level);
+  const salvo = expanded ? 1 + tier : 1;
+  if (entry) return { ...entry, salvo, upgradeMaterial: 'ironBar' as const };
+  const cost = equipmentUpgradeCost(level);
+  const beyondOriginal = level - cannonLevels.length;
+  return {
+    level,
+    salvo,
+    range: 970 + 12 * beyondOriginal + 20 * (tier - 1),
+    cooldownSeconds: 2 + 1 / (1 + beyondOriginal * 0.12),
+    spreadDegrees: 1 + 4 / (1 + beyondOriginal * 0.06),
+    damage: 3 + tier,
+    watts: 50 + 2 * (tier - 1),
+    upgradeBars: cost.quantity + Math.ceil(beyondOriginal / 3),
+    upgradeMaterial: cost.material,
+    upgradeSeconds: 90 + level * 3 + 25 * tier,
+  };
 }

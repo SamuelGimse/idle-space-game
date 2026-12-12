@@ -9,6 +9,14 @@ export type Rectangle = FloorTile & {
   readonly height: number;
 };
 
+export type HatchFacing = 'north' | 'east' | 'south' | 'west';
+
+export type CorridorExit = {
+  readonly facing: HatchFacing;
+  readonly tile: FloorTile;
+  readonly approach: FloorTile;
+};
+
 export type Room = Rectangle & {
   readonly id: string;
   readonly moduleKind?: 'advancedWorkshop' | 'robotBay' | 'probeBay';
@@ -17,6 +25,8 @@ export type Room = Rectangle & {
     readonly floor: readonly FloorTile[];
     readonly walls: readonly FloorTile[];
     readonly attachment: Door;
+    readonly exits?: readonly CorridorExit[];
+    readonly connections?: readonly Door[];
   };
 };
 
@@ -268,8 +278,8 @@ export function buildShip(
   }
 
   for (const room of rooms) {
-    const attachment = room.corridor?.attachment;
-    if (!attachment) continue;
+    if (!room.corridor) continue;
+    for (const attachment of [room.corridor.attachment, ...(room.corridor.connections ?? [])]) {
     if (
       !attachment.roomIds.includes(room.id) ||
       !attachment.roomIds.every((id) => rooms.some((entry) => entry.id === id)) ||
@@ -283,7 +293,8 @@ export function buildShip(
       )
     )
       throw new Error('Invalid corridor attachment: ' + room.id);
-    doors.push({ ...attachment });
+      doors.push({ ...attachment });
+    }
   }
 
   for (const door of doors) {

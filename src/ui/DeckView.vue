@@ -6,6 +6,9 @@ import {
   lightControls,
 } from '../render/fixtures.ts';
 import {
+  materialNames,
+} from '../sim/inventoryGrid.ts';
+import {
   settingsTabs,
   targetAction,
   workTabs,
@@ -24,6 +27,9 @@ import {
 import {
   default as BuildQueuePanel,
 } from './BuildQueuePanel.vue';
+import {
+  default as EquipmentProgress,
+} from './EquipmentProgress.vue';
 import {
   default as InventoryGrid,
 } from './InventoryGrid.vue';
@@ -58,6 +64,9 @@ const {
   cargoRestored,
   scrap,
   components,
+  metals,
+  smelterUpgrade,
+  selectedEquipment,
   roomRecipes,
   starterDeck,
   legacyLayout,
@@ -202,7 +211,7 @@ const {
   ironOre,
   ironBars,
   canOrder,
-  orderIron,
+  orderSmelt,
   cancelProduction,
   queueSummary,
   activeOrderId,
@@ -516,6 +525,11 @@ function changeTransportPolicy(event: Event): void {
               Open solar array
             </button>
           </template>
+          <EquipmentProgress
+            v-if="selectedEquipment"
+            :option="selectedEquipment"
+            @upgrade="requestUpgrade"
+          />
           <button
             ref="actionButton"
             type="button"
@@ -820,6 +834,8 @@ function changeTransportPolicy(event: Event): void {
             :bars="ironBars"
             :scrap="scrap"
             :components="components"
+            :metals="metals"
+            :equipment="smelterUpgrade"
             :cargo-restored="cargoRestored"
             :rows="productionRows"
             :summary="productionSummary"
@@ -829,7 +845,8 @@ function changeTransportPolicy(event: Event): void {
             :temporary-storage="!coffinFound"
             :can-order="canOrder"
             @priority="setMachinePriority"
-            @order="orderIron"
+            @order="orderSmelt"
+            @upgrade="requestUpgrade"
             @cancel="cancelProduction"
             @pause="pauseProduction"
             @order-priority="cycleProductionPriority"
@@ -1098,6 +1115,11 @@ function changeTransportPolicy(event: Event): void {
             <small>{{
               restoreRoom.locked ? 'Offline · restoration required' : 'Operational'
             }}</small>
+            <EquipmentProgress
+              v-if="selectedEquipment && !restoreRoom.locked"
+              :option="selectedEquipment"
+              @upgrade="requestUpgrade"
+            />
             <template
               v-if="restoreRoom.locked && restoreRoom.supported"
             >
@@ -1166,6 +1188,7 @@ function changeTransportPolicy(event: Event): void {
                 :bars="ironBars"
                 :scrap="scrap"
                 :components="components"
+                :metals="metals"
                 :temporary="!coffinFound"
               />
               <small
@@ -1275,7 +1298,7 @@ function changeTransportPolicy(event: Event): void {
           <template
             v-else-if="panel === 'cannon' && miningReadout"
           >
-            <small>Level {{ miningReadout.cannon.level }} / 10 ·
+            <small>Level {{ miningReadout.cannon.level }} / {{ miningReadout.cannonMaxLevel }} ·
               {{ miningReadout.cannonOperational ? 'Operational' : 'Offline' }}</small>
             <div
               v-for="mount in miningReadout.bowCannons"
@@ -1299,9 +1322,10 @@ function changeTransportPolicy(event: Event): void {
             <div
               class="readout"
             >
-              <small>Interval</small><strong>{{ miningReadout.cannon.cooldownSeconds }} s</strong>
+              <small>Interval</small><strong>{{ miningReadout.cannon.cooldownSeconds.toFixed(1) }} s</strong>
               <small>Range</small><strong>{{ miningReadout.cannon.range }} px</strong>
-              <small>Spread</small><strong>±{{ miningReadout.cannon.spreadDegrees }}°</strong>
+              <small>Spread</small><strong>±{{ miningReadout.cannon.spreadDegrees.toFixed(1) }}°</strong>
+              <small>Salvo</small><strong>{{ miningReadout.cannon.salvo }}</strong>
               <small>Power</small><strong>{{ miningReadout.power.cannon }} / {{ miningReadout.cannon.watts }} W</strong>
             </div>
             <button
@@ -1321,7 +1345,7 @@ function changeTransportPolicy(event: Event): void {
             <template
               v-if="miningReadout.next"
             >
-              <small>Next level: {{ miningReadout.next.upgradeBars }} iron bars ·
+              <small>Next level: {{ miningReadout.next.upgradeBars }} × {{ materialNames[miningReadout.next.upgradeMaterial] }} ·
                 {{ miningReadout.next.upgradeSeconds }} s active work</small>
               <button
                 type="button"
@@ -1355,7 +1379,7 @@ function changeTransportPolicy(event: Event): void {
           <template
             v-else-if="panel === 'collector' && miningReadout"
           >
-            <small>Level {{ miningReadout.collector.level }} / 3 ·
+            <small>Level {{ miningReadout.collector.level }} / {{ miningReadout.collectorMaxLevel }} ·
               {{ miningReadout.ready ? 'Operational' : 'Offline' }}</small>
             <div
               class="readout"
@@ -1391,7 +1415,7 @@ function changeTransportPolicy(event: Event): void {
             <template
               v-if="miningReadout.collectorNext"
             >
-              <small>Next level: {{ miningReadout.collectorNext.bars }} iron bars ·
+              <small>Next level: {{ miningReadout.collectorNext.bars }} × {{ materialNames[miningReadout.collectorNext.material] }} ·
                 {{ miningReadout.collectorNext.seconds }} s active work</small>
               <button
                 type="button"
@@ -1415,9 +1439,8 @@ function changeTransportPolicy(event: Event): void {
             </template>
             <small
               v-if="miningReadout.bowCannons.length"
-            >Callum or Pip unloads at the blinking magnet. One item enters the Storage Coffin
-              every 2 seconds of work. Fly to a debris site to bring its fragments into collector
-              range.</small>
+            >Callum or Pip unloads up to {{ miningReadout.collector.unloadBatch }} ore every 2 seconds.
+              Fly to a debris site to bring fragments into range.</small>
             <small
               v-else
             >Callum or commissioned Pip delivers captured ore. Full buffer or storage stops new

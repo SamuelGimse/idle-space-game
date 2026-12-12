@@ -5,6 +5,7 @@ import {
 } from '../content/expansionEquipment.ts';
 import {
   expansionPorts,
+  hatchDirections,
 } from '../content/home.ts';
 import {
   type BlueprintPlacement,
@@ -23,6 +24,7 @@ import {
 } from './path.ts';
 import {
   buildShip,
+  contains,
   type Door,
   type FloorTile,
   isWalkable,
@@ -160,15 +162,31 @@ function corridorPlan(
     .filter((connector) => connector.sealed)
     .flatMap((connector) => connector.tiles);
   const capKeys = new Set(caps.map(tileKey));
+  const exits = world.starterDeck
+    ? module.connectors.filter((connector) => connector.sealed).flatMap((connector) => {
+      const facing = connector.side;
+      const delta = hatchDirections[facing];
+      return connector.tiles.map((approach) => ({
+        facing,
+        approach,
+        tile: { x: approach.x + delta.x, y: approach.y + delta.y },
+      }));
+    })
+    : [];
+  if (exits.some(({ tile }) =>
+      world.floorTiles.some((point) => tileKey(point) === tileKey(tile)) ||
+      world.doors.some((door) => door.tiles.some((point) => tileKey(point) === tileKey(tile))),
+  )) return null;
   const room: Room = {
     ...module.origin,
     id: 'module-' + blueprint.id,
     width: 6,
     height: 6,
     corridor: {
-      floor: module.floor.filter((point) => !capKeys.has(tileKey(point))),
-      walls: [...module.walls, ...caps],
+      floor: world.starterDeck ? module.floor : module.floor.filter((point) => !capKeys.has(tileKey(point))),
+      walls: [...module.walls, ...(world.starterDeck ? exits.map((exit) => exit.tile) : caps)],
       attachment: module.door,
+      ...(world.starterDeck ? { exits } : {}),
     },
   };
   try {
@@ -205,8 +223,46 @@ function isExpansionConnection(world: Ship, room: Room, door: Door): boolean {
   );
 }
 
+function starterModulePlan(world: Ship, room: Room): ConstructionPlan | null {
+  if (!clearsExterior(world, room)) return null;
+  const equipment = expansionEquipment(room);
+  const fixtures = equipment ? [...world.fixtures, equipment.fixture] : world.fixtures;
+  const existingDoors = new Set(world.doors.map((door) => door.id));
+  for (const port of expansionPorts(world)) {
+    if (port.undeveloped || !isWalkable(world, port.approach)) continue;
+    const corridor = world.rooms.find((entry) => entry.id === port.roomId)?.corridor;
+    if (!corridor) continue;
+    const delta = hatchDirections[port.facing];
+    const interior = { x: port.tile.x + delta.x, y: port.tile.y + delta.y };
+    if (!contains(room, interior) || contains(room, port.tile)) continue;
+    const roomIds: Door['roomIds'] = delta.x + delta.y < 0
+      ? [room.id, port.roomId] : [port.roomId, room.id];
+    const connection = { id: JSON.stringify(roomIds), roomIds, tiles: [port.tile], open: true };
+    const layout = world.rooms.map((entry) =>
+      entry.id === port.roomId
+        ? { ...entry, corridor: { ...corridor, connections: [...(corridor.connections ?? []), connection] } }
+        : entry);
+    try {
+      const geometry = buildShip([...layout, room], fixtures, 1, offsetsFor(world), existingDoors);
+      const ship: Ship = {
+        ...geometry,
+        starterDeck: true,
+        ...(world.lockedRooms ? { lockedRooms: new Set(world.lockedRooms) } : {}),
+      };
+      const door = ship.doors.find((entry) => entry.id === connection.id);
+      if (!door || !shortestRoute(ship, port.approach, new Set([tileKey(interior)]))) continue;
+      if (equipment && !shortestRoute(ship, interior, new Set(equipment.station.tiles.map(tileKey))))
+        continue;
+      return { ship, room, door, approach: port.approach };
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}
+
 function computePlan(world: Ship, blueprint: PlacedBlueprint): ConstructionPlan | null {
-  if (!validPlacement(blueprint)) return null;
+  if (!validPlacement(blueprint, world.starterDeck)) return null;
   if (isCorridorKind(blueprint.kind)) return corridorPlan(world, blueprint, blueprint.kind);
   const room = blueprintRoom(blueprint);
   if (!clearsExterior(world, room)) return null;
@@ -215,6 +271,7 @@ function computePlan(world: Ship, blueprint: PlacedBlueprint): ConstructionPlan 
     (!world.starterDeck || world.rooms.some((entry) => entry.moduleKind === room.moduleKind))
   )
     return null;
+  if (world.starterDeck) return starterModulePlan(world, room);
   try {
     const offsets = offsetsFor(world);
     const layout = [...world.rooms, room];
@@ -374,6 +431,7 @@ export function suggestedPlacement(
   }
   if (world.layoutId === 'home-v4') {
     for (const port of expansionPorts(world)) {
+      if (port.undeveloped) continue;
       for (const rotation of [0, 90] as const) {
         const { width, height } = blueprintRoom({
           x: 0,
@@ -383,10 +441,16 @@ export function suggestedPlacement(
           rotation,
           mirrored: false,
         });
-        for (let x = port.tile.x - width + 1; x <= port.tile.x; x++) {
+        const horizontal = port.facing === 'east' || port.facing === 'west';
+        const span = horizontal ? height : width;
+        for (let offset = 0; offset < span; offset++) {
           const placement = {
-            x,
-            y: port.facing === 'north' ? port.tile.y - height : port.tile.y + 1,
+            x: horizontal
+              ? port.facing === 'west' ? port.tile.x - width : port.tile.x + 1
+              : port.tile.x - offset,
+            y: horizontal
+              ? port.tile.y - offset
+              : port.facing === 'north' ? port.tile.y - height : port.tile.y + 1,
             rotation,
             mirrored: false,
           };
@@ -395,6 +459,7 @@ export function suggestedPlacement(
       }
     }
   }
+  if (world.starterDeck) return null;
   for (let y = -2; y <= 32; y++) {
     for (let x = 0; x <= 96; x++) {
       const placement = { x, y, rotation: 0, mirrored: false } as const;

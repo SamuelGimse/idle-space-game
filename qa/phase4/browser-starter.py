@@ -10,7 +10,7 @@ from threading import Thread
 from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
-SUFFIX = ':42e-meals:phase5-mining:eva:starter-deck'
+SUFFIX = ':42e-meals:phase5-mining:eva:starter-deck-v4'
 JOURNAL = 'idle-space-game:home-checkpoint-v1' + SUFFIX
 
 
@@ -45,7 +45,7 @@ def main():
             page.get_by_role('button', name='Close panel', exact=True).click()
             record = save(page)
             current = record['current']
-            assert current['bridgeRevision'] == 3, current
+            assert current['bridgeRevision'] == 4, current
             assert current['layout'] == 'home-v4'
             assert set(current['restoration']['locked']) == {
                 'storage', 'collection', 'smelter', 'sheetPress', 'rodMachine',
@@ -60,7 +60,7 @@ def main():
             with page.expect_download() as download:
                 page.get_by_role('button', name='Save file', exact=True).click()
             exported = json.loads(Path(download.value.path()).read_text(encoding='utf-8'))
-            assert exported['bridgeRevision'] == 3
+            assert exported['bridgeRevision'] == 4
             page.reload()
             expect(page.get_by_text('Saved game resumed', exact=True)).to_be_visible()
             assert save(page)['revision'] > record['revision']

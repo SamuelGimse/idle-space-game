@@ -1,4 +1,7 @@
 import {
+  equipmentBatch,
+} from '../content/equipmentProgression.ts';
+import {
   type Fixture,
   type Room,
   roundedBowFloorWidth,
@@ -182,8 +185,6 @@ function growBed(c: Surface): void {
   for (const y of [6, 21, 35]) {
     block(c, 4, y, 24, 9, '#2e3938');
     block(c, 4, y + 8, 24, 1, '#68735e');
-    plant(c, 6, y - 1);
-    plant(c, 17, y - 1);
   }
   block(c, 27, 5, 2, 36, '#637b73');
   block(c, 27, 10, 1, 23, '#9fb7a1');
@@ -454,16 +455,52 @@ function corridor(c: Surface, width: number, height: number): void {
   }
 }
 
+function paintEngineConnections(c: Surface): void {
+  // Fuel runs along the protected bay floor from the stern tank to the reactor.
+  for (const x of [26, 37]) {
+    block(c, x, 122, 5, 43, '#241f2a');
+    block(c, x + 1, 124, 3, 39, '#8e604b');
+    block(c, x + 1, 126, 1, 34, '#bd9067');
+    for (const y of [132, 156]) {
+      block(c, x - 1, y, 7, 4, '#474b55');
+      block(c, x, y, 5, 1, '#a8aaa0');
+    }
+  }
+
+  // Battery trunk bends toward the starboard side of the central aisle.
+  block(c, 44, 34, 18, 7, '#292731');
+  block(c, 57, 37, 6, 68, '#292731');
+  block(c, 58, 101, 22, 6, '#292731');
+  for (const [index, color] of ['#b58065', '#768fa0', '#c1a570'].entries()) {
+    block(c, 46, 35 + index * 2, 13 + index, 1, color);
+    block(c, 58 + index * 2, 35 + index * 2, 1, 68 + index);
+    block(c, 58 + index * 2, 102 + index, 22 - index * 2, 1, color);
+  }
+  for (const y of [52, 84]) block(c, 56, y, 8, 3, '#756f6c');
+}
+
 export function paintStarterFloor(c: Surface, room: Room): void {
   const width = room.width * tile;
   const height = room.height * tile;
   switch (room.id) {
     case 'main-corridor':
       corridor(c, width, height);
+      for (const [index, color] of ['#b58065', '#768fa0', '#c1a570'].entries())
+        block(c, -tile, 6 + index, width - 8 + tile, 1, color);
+      break;
+    case 'engine':
+      paintEngineConnections(c);
+      break;
+    case 'storage':
+      for (let dot = 0; dot < 11; dot++) {
+        block(c, width - 2 - dot, 2 + Math.floor(dot * 0.44), 1, 1, '#b8b4aa65');
+        block(c, width - 2 - Math.floor(dot * 0.45), 2 + dot, 1, 1, '#b8b4aa65');
+      }
+      block(c, width - 9, 4, 1, 4, '#b8b4aa65');
+      block(c, width - 7, 8, 5, 1, '#b8b4aa65');
       break;
     case 'kitchen':
       block(c, 0, 0, width, height, '#245f533d');
-      for (let y = 21; y < height - 6; y += 19) plant(c, 1, y);
       break;
     case 'cabin':
       block(c, 32, 17, 46, 31, '#443648');
@@ -496,14 +533,13 @@ export function paintStarterFloor(c: Surface, room: Room): void {
 
 export function paintGreenhouseGlass(c: Surface, room: Room): void {
   const width = room.width * tile;
-  for (let x = 0; x < width; x += tile) {
-    c.clearRect(x + 2, -12, 12, 8);
-    block(c, x + 2, -12, 12, 8, '#468982a0');
-    block(c, x + 2, -13, 12, 1, '#9acdc0');
-    block(c, x + 2, -4, 12, 1, '#6ea49d');
-    block(c, x + 3, -11, 2, 1, '#c0e4d1');
-    block(c, x + 4, -10, 2, 1, '#aad9ca');
-    block(c, x + 5, -9, 2, 1, '#82bdb2');
+  c.clearRect(1, -12, width - 2, 9);
+  block(c, 1, -12, width - 2, 9, '#46898288');
+  block(c, 1, -13, width - 2, 1, '#9acdc0');
+  block(c, 1, -3, width - 2, 1, '#6ea49d');
+  for (const x of [6, width / 2 - 7, width - 18]) {
+    block(c, x, -11, 11, 1, '#c0e4d1a0');
+    block(c, x + 4, -9, 7, 1, '#82bdb27a');
   }
 }
 
@@ -522,6 +558,19 @@ export function paintStarterRoomLights(
       block(c, x - 1, y - 1, 10, 4, '#d7a46d35');
       block(c, x, y, 8, 2, '#c4a578');
       block(c, x + 1, y, 6, 1, '#f2d9a7');
+    }
+  }
+  if (ceiling && room.id === 'engine') {
+    const cycle = time % 180;
+    const fade = reducedEffects || cycle > 2 || time < 180
+      ? 1 : 0.55 + 0.45 * Math.abs(cycle - 1);
+    for (const y of [52, 84, 154]) {
+      block(c, 64, y - 2, 6, 5, '#252731');
+      c.save();
+      c.globalAlpha *= fade;
+      block(c, 65, y - 1, 4, 2, '#c8ca98');
+      block(c, 66, y - 1, 2, 1, '#f0dfb2');
+      c.restore();
     }
   }
   if (ceiling && room.id === 'kitchen') {
@@ -550,10 +599,14 @@ export function paintStarterFixtureLights(
   available: boolean,
   planted: boolean,
   reducedEffects: boolean,
+  greenhouseLevel = 1,
 ): void {
   const height = fixture.height * tile;
-  if (fixture.id === 'garden' && planted) {
-    for (const y of [5, 20, 34]) plant(c, 7, y, true);
+  if (fixture.id === 'garden') {
+    const count = Math.min(6, equipmentBatch(greenhouseLevel));
+    for (let index = 0; index < count; index++) {
+      plant(c, index % 2 === 0 ? 6 : 17, [5, 20, 34][Math.floor(index / 2)] ?? 5, planted);
+    }
   }
   if (fixture.id === 'bed' && power.bed) {
     block(c, 2, 3, 5, 3, '#dda373');
@@ -575,9 +628,11 @@ export function paintStarterFixtureLights(
   if (fixture.id !== 'console' || !power.bridge) return;
   const phase = reducedEffects ? 0 : Math.floor(time * 3);
   for (let y = 2, screen = 0; y + 14 < height; y += 18, screen++) {
-    block(c, 2, y + 3, 12, 9, screen % 2 === 0 ? '#306361' : '#2c535f');
+    const accent = screen === 1 ? '#e0b17d' : screen === 4 ? '#c3a3dd' : '#82e4d2';
+    const display = screen === 1 ? '#5a493e' : screen === 4 ? '#4c4061' : '#2c5961';
+    block(c, 2, y + 3, 12, 9, display);
     for (let i = 0; i < 10; i++) {
-      block(c, 3 + i, y + 8 - ((i * 2 + phase + screen) % 4), 1, 1, mint);
+      block(c, 3 + i, y + 8 - ((i * 2 + phase + screen) % 4), 1, 1, accent);
     }
     block(c, 3, y + 10, 3, 1, '#6aa9a0');
     block(c, 4, y + 12, 2, 1, (screen + phase) % 3 === 0 ? red : brass);

@@ -1,4 +1,8 @@
 import {
+  equipmentSpeed,
+  equipmentTier,
+} from '../content/equipmentProgression.ts';
+import {
   stationFor,
 } from '../content/home.ts';
 import type {
@@ -118,6 +122,7 @@ export class MiningProbe {
   private mission: Mission | null = null;
   private completed = 0;
   private readonly ship: Ship;
+  private readonly level: () => number;
   private readonly systems: ShipSystems;
   private readonly travel: Journey;
   private readonly actors: ActorGroup;
@@ -131,8 +136,10 @@ export class MiningProbe {
     actors: ActorGroup,
     otherActors: readonly Journey[],
     stock: Stock,
+    level: () => number = () => 1,
   ) {
     this.ship = ship;
+    this.level = level;
     this.systems = systems;
     this.travel = travel;
     this.actors = actors;
@@ -193,8 +200,8 @@ export class MiningProbe {
         x: origin.x + guide.x - anchor.x + sourceTileSize / 2,
         y: origin.y + guide.y - anchor.y + sourceTileSize / 2,
       },
-      range: advanced ? 960 : 600,
-      capacity: advanced ? 3 : 1,
+      range: (advanced ? 960 : 600) + (this.level() - 1) * 12 + equipmentTier(this.level()) * 30,
+      capacity: (advanced ? 3 : 1) + equipmentTier(this.level()),
     };
   }
 
@@ -230,7 +237,7 @@ export class MiningProbe {
     const target = this.systems.universe.target(id);
     if (target?.kind !== 'planet' || !this.systems.universe.isKnown(id))
       return 'Select a known planet';
-    if (this.systems.gapTo(id) > (this.bay('advancedProbeCradle')?.range ?? 600))
+    if (this.systems.gapTo(id) > (this.bay('advancedProbeCradle')?.range ?? this.bay('probeCradle')?.range ?? 600))
       return 'Move closer to the planet';
     return null;
   }
@@ -299,9 +306,10 @@ export class MiningProbe {
 
   private fly(mission: Mission, seconds: number, outward: boolean): void {
     const distance = evaRouteLength(mission.route);
+    const movement = speed * equipmentSpeed(this.level()) * seconds;
     const next = outward
-      ? Math.min(distance, mission.distance + speed * seconds)
-      : Math.max(0, mission.distance - speed * seconds);
+      ? Math.min(distance, mission.distance + movement)
+      : Math.max(0, mission.distance - movement);
     if (evaTravelClear(this.space(), mission.route, mission.distance, next, probeClearance)) {
       mission.distance = next;
       if (outward && next >= distance) MiningProbe.phase(mission, 'sampling');
@@ -405,6 +413,7 @@ export class MiningProbe {
     const job = this.mission;
     return {
       active: !!job,
+      level: this.level(),
       targetId: job?.targetId ?? null,
       bayId: job?.bayId ?? null,
       status: job ? phaseLabels[job.phase] : 'Docked',

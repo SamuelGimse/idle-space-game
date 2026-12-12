@@ -47,6 +47,10 @@ import {
   bedAreas,
 } from './selection.ts';
 
+import type {
+  BowCannonId,
+} from '../sim/shipGeometry.ts';
+
 export const lightControls = [
   { id: 'ceiling', label: 'Ceiling', key: 'T' },
   { id: 'bed', label: 'Reading lamp', key: 'B' },
@@ -63,7 +67,8 @@ export type Hotspot = Rectangle &
   (
     | { action: Circuit }
     | { action: 'solar' }
-    | { action: 'cannon' | 'collector' }
+    | { action: 'cannon'; cannonId?: BowCannonId }
+    | { action: 'collector' }
     | { action: 'hatch'; door: Door }
     | { action: 'select'; fixture: Fixture }
     | { action: 'actor'; actorId: 'callum' | 'ellie' | 'pip' }
@@ -121,6 +126,7 @@ export function placeParts(world: GameState, art: EquipmentArt): Part[] {
 export function interactiveAreas(world: GameState, parts: Part[]) {
   const areas: Hotspot[] = [];
   for (const port of expansionPorts(world)) {
+    if (port.undeveloped) continue;
     areas.push({
       ...position(port.tile),
       width: 16,

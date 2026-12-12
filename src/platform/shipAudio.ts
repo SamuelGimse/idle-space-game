@@ -34,7 +34,7 @@ const stepIds = ['step_metal_a', 'step_metal_b', 'step_metal_c', 'step_metal_d']
 const tilePixels = 16;
 
 // Manifest v0.2: radii in world tiles, cooldowns in real presentation seconds.
-// The files already contain the near-silence mix. Do not add gain or new triggers.
+// Preserve the cue radii and cooldowns while using a louder compact-deck mix.
 const radius = {
   furnace: 5,
   pip: 3,
@@ -75,6 +75,7 @@ export class ShipAudio {
   private readonly loopRetries = new Map<LoopName, { id: string; until: number }>();
   private readonly voices = new Map<HTMLAudioElement, () => void>();
   private readonly cooldowns = new Map<string, number>();
+  private mix: { context: AudioContext; input: GainNode } | null = null;
   private active = false;
   private disposed = false;
   private baseline: AudioState | null = null;
@@ -96,6 +97,21 @@ export class ShipAudio {
   toggle(): boolean {
     if (this.disposed) return false;
     this.active = !this.active;
+    if (this.active && this.ship.starterDeck && typeof AudioContext === 'function') {
+      if (!this.mix) {
+        const context = new AudioContext();
+        const input = context.createGain();
+        const limiter = context.createDynamicsCompressor();
+        input.gain.value = 2.8;
+        limiter.threshold.value = -14;
+        limiter.knee.value = 14;
+        limiter.ratio.value = 5;
+        input.connect(limiter);
+        limiter.connect(context.destination);
+        this.mix = { context, input };
+      }
+      void this.mix.context.resume().catch(() => {});
+    }
     this.reset();
     return this.active;
   }
@@ -120,7 +136,16 @@ export class ShipAudio {
     this.reset();
     this.active = false;
     this.cooldowns.clear();
+    void this.mix?.context.close().catch(() => {});
+    this.mix = null;
     document.removeEventListener('visibilitychange', this.onVisibility);
+  }
+
+  private connect(audio: HTMLAudioElement): () => void {
+    if (!this.mix) return () => {};
+    const node = this.mix.context.createMediaElementSource(audio);
+    node.connect(this.mix.input);
+    return () => node.disconnect();
   }
 
   private playOnce(
@@ -133,11 +158,13 @@ export class ShipAudio {
     if (volume < 0.025 || this.voices.size >= 2) return;
     if (seconds < (this.cooldowns.get(source) ?? -Infinity)) return;
     const audio = clip(id);
+    const disconnect = this.connect(audio);
     audio.volume = Math.min(1, volume);
     const release = () => {
       audio.removeEventListener('ended', release);
       audio.removeEventListener('error', release);
       this.voices.delete(audio);
+      disconnect();
     };
     this.voices.set(audio, release);
     this.cooldowns.set(source, seconds + interval);
@@ -173,8 +200,12 @@ export class ShipAudio {
     if (retry?.id === id && this.previousTime < retry.until) return;
     this.loopRetries.delete(name);
     const audio = clip(id, true);
+    const disconnect = this.connect(audio);
     audio.volume = 0;
-    const release = () => audio.removeEventListener('error', failed);
+    const release = () => {
+      audio.removeEventListener('error', failed);
+      disconnect();
+    };
     const loop: Loop = { id, audio, volume: 0, release };
     const failed = () => {
       if (this.loops.get(name) !== loop) return;

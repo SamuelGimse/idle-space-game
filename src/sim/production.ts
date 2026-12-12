@@ -1,5 +1,13 @@
 import {
+  equipmentBatch,
+  equipmentMaxLevel,
+  validEquipmentLevel,
+} from '../content/equipmentProgression.ts';
+import {
+  equipmentForRecipe,
+  equipmentRecipe,
   isInstallationRecipe,
+  isSmeltingRecipe,
   isRecipeId,
   type Recipe,
   recipeFor,
@@ -13,6 +21,7 @@ import {
   Inventory,
   type MaterialId,
   type MaterialStock,
+  type OreId,
   type StockView,
 } from './inventory.ts';
 import {
@@ -47,9 +56,37 @@ export type ProductionOrder = {
   readonly stationId: Recipe['stationId'];
   readonly status: ProductionStatus;
   readonly progressSeconds: number;
+  readonly batch?: number;
+  readonly equipmentLevel?: number;
   readonly paused?: boolean;
   readonly priority?: OrderPriority;
 };
+type RecipeSelection = Pick<ProductionOrder, 'recipeId' | 'batch' | 'equipmentLevel'>;
+
+export function productionRecipe(order: RecipeSelection): Recipe {
+  const equipment = equipmentForRecipe(order.recipeId);
+  if (equipment) return equipmentRecipe(equipment, order.equipmentLevel ?? 2);
+  const recipe = recipeFor(order.recipeId);
+  const batch = order.batch ?? 1;
+  if (batch === 1 || !recipe.output) return recipe;
+  return {
+    ...recipe,
+    input: { ...recipe.input, quantity: recipe.input.quantity * batch },
+    output: { ...recipe.output, quantity: recipe.output.quantity * batch },
+  };
+}
+
+function validSelection(order: RecipeSelection): boolean {
+  const batch = order.batch ?? 1;
+  const equipment = equipmentForRecipe(order.recipeId);
+  if (equipment)
+    return order.batch === undefined && order.equipmentLevel !== undefined &&
+      order.equipmentLevel >= 2 && validEquipmentLevel(order.equipmentLevel);
+  return order.equipmentLevel === undefined &&
+    Number.isSafeInteger(batch) && batch > 0 && batch <= equipmentBatch(equipmentMaxLevel) &&
+    (batch === 1 || !isInstallationRecipe(order.recipeId));
+}
+
 export type TransportTask = {
   readonly orderId: string;
   readonly action: 'collect-ore' | 'deliver-ore' | 'collect-bar' | 'deliver-bar';
@@ -118,19 +155,21 @@ export function canPauseProduction(order: ProductionOrder): boolean {
 export function productionStatusLabel(order: ProductionOrder): string {
   if (order.paused) return 'Paused by player';
   if (order.recipeId === smeltIron.id) return productionStatusLabels[order.status];
-  const recipe = recipeFor(order.recipeId);
+  const recipe = productionRecipe(order);
   switch (order.status) {
     case 'waiting-materials':
       return 'Waiting for ' + materialNames[recipe.input.material].toLowerCase();
     case 'carrying-ore':
       if (!recipe.output) return 'Carrying component to equipment';
+      if (isSmeltingRecipe(order.recipeId)) return 'Carrying ore to furnace';
       return recipe.stationId === 'sheetPress' || recipe.stationId === 'rodMachine'
         ? 'Carrying materials to the Smelter room'
         : 'Carrying materials to Workshop';
     case 'smelting':
+      if (isSmeltingRecipe(order.recipeId)) return 'Smelting';
       return recipe.output ? 'Crafting' : 'Installing equipment';
     case 'ready-output':
-      return 'Component ready for collection';
+      return isSmeltingRecipe(order.recipeId) ? 'Bars ready for collection' : 'Component ready for collection';
     case 'carrying-bar':
       return 'Carrying component to storage';
     default:
@@ -140,7 +179,7 @@ export function productionStatusLabel(order: ProductionOrder): string {
 
 function validInstallationStage(order: ProductionOrder): boolean {
   if (!isInstallationRecipe(order.recipeId)) return true;
-  const duration = recipeFor(order.recipeId).durationSeconds;
+  const duration = productionRecipe(order).durationSeconds;
   switch (order.status) {
     case 'waiting-materials':
     case 'reserved':
@@ -215,7 +254,8 @@ export class ProductionOrders {
         !order.id.trim() ||
         seen.has(order.id) ||
         !isRecipeId(order.recipeId) ||
-        order.stationId !== recipeFor(order.recipeId).stationId ||
+        !validSelection(order) ||
+        order.stationId !== productionRecipe(order).stationId ||
         (isAutomaticOrder(order.id) && order.recipeId !== smeltIron.id) ||
         !Object.hasOwn(productionStatusLabels, order.status) ||
         (order.paused !== undefined && typeof order.paused !== 'boolean') ||
@@ -224,12 +264,12 @@ export class ProductionOrders {
         (order.paused === true && !canPauseProduction(order) && !terminal(order.status)) ||
         !Number.isFinite(order.progressSeconds) ||
         order.progressSeconds < 0 ||
-        order.progressSeconds > recipeFor(order.recipeId).durationSeconds ||
+        order.progressSeconds > productionRecipe(order).durationSeconds ||
         !validInstallationStage(order)
       )
         throw new Error('Invalid saved production order');
       seen.add(order.id);
-      const { input } = recipeFor(order.recipeId);
+      const { input } = productionRecipe(order);
       if (
         order.status === 'reserved' &&
         !this.inventory.reserve('production:' + order.id, input.material, input.quantity)
@@ -258,8 +298,8 @@ export class ProductionOrders {
     return this.pending.filter((order) => !isAutomaticOrder(order.id)).length;
   }
 
-  receiveOre(quantity: number): void {
-    this.inventory.deposit('ironOre', quantity);
+  receiveOre(quantity: number, material: OreId = 'ironOre'): void {
+    this.inventory.deposit(material, quantity);
     this.allocateWaiting();
     this.changeCount++;
   }
@@ -271,20 +311,33 @@ export class ProductionOrders {
   get carriedMaterial(): MaterialId | null {
     const order = this.inFlight;
     if (!order) return null;
-    const recipe = recipeFor(order.recipeId);
+    const recipe = productionRecipe(order);
     if (order.status === 'carrying-ore') return recipe.input.material;
     if (order.status === 'carrying-bar') return recipe.output?.material ?? null;
     return null;
   }
 
+  get carriedQuantity(): number {
+    const order = this.inFlight;
+    if (!order) return 0;
+    const recipe = productionRecipe(order);
+    if (order.status === 'carrying-ore') return recipe.input.quantity;
+    if (order.status === 'carrying-bar') return recipe.output?.quantity ?? 0;
+    return 0;
+  }
+
   get furnaceOre(): number {
     const order = this.inFlight;
-    return Number(order?.stationId === 'furnace' && order.status === 'smelting');
+    return order?.status === 'smelting' && isSmeltingRecipe(order.recipeId)
+      ? productionRecipe(order).input.quantity
+      : 0;
   }
 
   get furnaceBars(): number {
     const order = this.inFlight;
-    return Number(order?.stationId === 'furnace' && order.status === 'ready-output');
+    return order?.status === 'ready-output' && isSmeltingRecipe(order.recipeId)
+      ? (productionRecipe(order).output?.quantity ?? 0)
+      : 0;
   }
 
   get furnaceWorking(): boolean {
@@ -292,12 +345,15 @@ export class ProductionOrders {
   }
 
   get inFlightUnits(): number {
-    return Number(!!this.inFlight);
+    const order = this.inFlight;
+    if (!order) return 0;
+    const recipe = productionRecipe(order);
+    return Math.max(recipe.input.quantity, recipe.output?.quantity ?? 0);
   }
 
   get craftingOrder(): ProductionOrder | undefined {
     const order = this.inFlight;
-    return order?.status === 'smelting' && order.stationId !== 'furnace' && !order.paused
+    return order?.status === 'smelting' && !isSmeltingRecipe(order.recipeId) && !order.paused
       ? order
       : undefined;
   }
@@ -314,11 +370,19 @@ export class ProductionOrders {
     return this.inventory.view(material);
   }
 
-  submit(id: string, recipeId: RecipeId = smeltIron.id): ProductionOrder {
+  submit(
+    id: string,
+    recipeId: RecipeId = smeltIron.id,
+    options: Omit<RecipeSelection, 'recipeId'> = {},
+  ): ProductionOrder {
+    const selection = { recipeId, ...options };
+    if (!validSelection(selection)) throw new Error('Invalid production selection');
     if (!id.trim()) throw new Error('Invalid order ID');
     const existing = this.get(id);
     if (existing) {
-      if (existing.recipeId !== recipeId) throw new Error('Order recipe mismatch');
+      if (existing.recipeId !== recipeId || existing.batch !== selection.batch ||
+          existing.equipmentLevel !== selection.equipmentLevel)
+        throw new Error('Order recipe mismatch');
       return existing;
     }
     const recipe = recipeFor(recipeId);
@@ -326,7 +390,7 @@ export class ProductionOrders {
       throw new Error('Automatic order requires furnace recipe');
     const order: ProductionOrder = {
       id,
-      recipeId,
+      ...selection,
       stationId: recipe.stationId,
       status: 'waiting-materials',
       progressSeconds: 0,
@@ -438,7 +502,7 @@ export class ProductionOrders {
     if (!this.isCurrent(task)) return false;
     const order = this.orders.get(task.orderId);
     if (!order) return false;
-    const { input, output } = recipeFor(order.recipeId);
+    const { input, output } = productionRecipe(order);
     switch (task.action) {
       case 'collect-ore':
         if (!this.inventory.withdraw('production:' + order.id, input.material, input.quantity)) {
@@ -464,11 +528,11 @@ export class ProductionOrders {
   }
 
   /** Test supply until step 27. Furnace processing is independent of crew work. */
-  tick(seconds: number, powered = true): void {
+  tick(seconds: number, powered = true, efficiency = 1): void {
     if (!powered || !Number.isFinite(seconds) || seconds <= 0) return;
     const order = this.inFlight;
-    if (order?.status !== 'smelting' || order.stationId !== 'furnace' || order.paused) return;
-    this.advance(order, seconds);
+    if (order?.status !== 'smelting' || !isSmeltingRecipe(order.recipeId) || order.paused) return;
+    this.advance(order, seconds * efficiency);
   }
 
   /** Called by Callum's existing external-work dispatcher only at the station. */
@@ -476,7 +540,7 @@ export class ProductionOrders {
     orderId: string,
     seconds: number,
     powered = true,
-    install: (id: RecipeId) => boolean = () => false,
+    install: (id: RecipeId, order: ProductionOrder) => boolean = () => false,
   ): boolean {
     const order = this.craftingOrder;
     if (!powered || !order || order.id !== orderId || !Number.isFinite(seconds) || seconds <= 0)
@@ -489,9 +553,9 @@ export class ProductionOrders {
   private advance(
     order: ProductionOrder,
     seconds: number,
-    install: (id: RecipeId) => boolean = () => false,
+    install: (id: RecipeId, order: ProductionOrder) => boolean = () => false,
   ): void {
-    const { durationSeconds, output } = recipeFor(order.recipeId);
+    const { durationSeconds, output } = productionRecipe(order);
     const progressSeconds = Math.min(durationSeconds, order.progressSeconds + seconds);
     const complete = progressSeconds >= durationSeconds - 1e-8;
     const next = {
@@ -500,7 +564,7 @@ export class ProductionOrders {
     };
     if (complete) {
       if (!output) {
-        if (!install(order.recipeId)) return;
+        if (!install(order.recipeId, order)) return;
         this.transition(next, 'completed');
         this.completedCount++;
         this.allocateWaiting();
@@ -530,7 +594,7 @@ export class ProductionOrders {
       this.automaticPriority === 'high' ? [...automatic, ...manual] : [...manual, ...automatic];
     for (const order of queue) {
       if (order.paused || order.status !== 'waiting-materials') continue;
-      const { material, quantity } = recipeFor(order.recipeId).input;
+      const { material, quantity } = productionRecipe(order).input;
       if (!this.inventory.reserve('production:' + order.id, material, quantity)) continue;
       this.orders.set(order.id, { ...order, status: 'reserved' });
     }

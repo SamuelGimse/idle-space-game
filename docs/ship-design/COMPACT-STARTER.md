@@ -11,11 +11,24 @@ EVA systems together. It has its own save namespace and geometry revision.
 | North | Cargo and Collection | Greenhouse Galley | Living Quarters |
 | South | EVA and Probe | Smelter | Workshop and Research |
 
-All six rooms have a five-by-five interior. The two-tile spine reaches four sealed
-expansion hatches and the full-width engine bay and cockpit. The EVA side hatch
+All six rooms have a five-by-five interior. The short two-tile spine links the full-width engine bay and cockpit. Four blank
+bulkheads accept corridor blueprints in the Construction PC. Build a corridor
+before attaching an expansion room to its finished hatch. The EVA side hatch
 and the recessed probe cradle have separate lanes. Living Quarters pairs two
 beds with a sofa, television and lounge table. Both PCs start offline in aft
 cockpit corners. The storage room includes two starter robot chargers.
+
+## Equipment progression
+
+The smelter, greenhouse, workshop, mining probe, cannons and magnet reach level
+100. Standard levels improve speed or reach. Every 10 levels adds capacity or
+another shot per cannon salvo. The first smelter evolution unlocks copper and
+two-bar batches. Level 20 unlocks titanium. Look for separate mineral asteroids
+on the radar. The advanced modules still require physical transport and assembly.
+
+The new hull uses a separate checkpoint slot from the previous compact deck.
+The greenhouse starts with one plant. Callum wakes for reachable work or manual
+flight while Ellie keeps her own schedule.
 
 ## Early production
 

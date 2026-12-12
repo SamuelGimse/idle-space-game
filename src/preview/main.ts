@@ -187,6 +187,10 @@ async function start(): Promise<void> {
   const itemIcons = {
     ironOre: art.equipment.stockIronOre?.toDataURL() ?? '',
     ironBar: art.equipment.stockIronIngot?.toDataURL() ?? '',
+    copperOre: art.equipment.stockIronOre?.toDataURL() ?? '',
+    copperBar: art.equipment.stockIronIngot?.toDataURL() ?? '',
+    titaniumOre: art.equipment.stockIronOre?.toDataURL() ?? '',
+    titaniumBar: art.equipment.stockIronIngot?.toDataURL() ?? '',
     scrap: art.equipment.stockIronOre?.toDataURL() ?? '',
     metalPlate: art.equipment.stockMetalPlate?.toDataURL() ?? '',
     mechanicalPart: art.equipment.stockMechanicalPart?.toDataURL() ?? '',

@@ -20,7 +20,42 @@ function sprite(c: Surface, art: EquipmentArt, id: string, x: number, y: number)
   c.drawImage(image, x, y);
 }
 
-function paintRoundedBridge(c: Surface, room: Room): void {
+function paintPanoramicFloor(c: Surface, room: Room): void {
+  const height = room.height * 16;
+  for (let y = 0; y < height; y++) {
+    const floor = roundedBowFloorWidth(room, Math.floor(y / 16)) * 16;
+    const side = y < 9 || y >= height - 9;
+    if (side && y % 16 !== 8) {
+      c.clearRect(2, y, floor - 4, 1);
+      block(c, 2, y, floor - 4, 1, y === 8 || y === height - 9 ? '#8bbbc6' : '#28556570');
+    }
+    const pane = y % 16 > 1;
+    if (pane) {
+      c.clearRect(floor - 10, y, 8, 1);
+      block(c, floor - 10, y, 8, 1, '#38677770');
+      block(c, floor - 11, y, 1, 1, '#6d979f');
+      if (y % 16 === 4) block(c, floor - 8, y, 4, 1, '#b0d4d0');
+    }
+    if ((y < height / 2 - 16 || y >= height / 2 + 16) && pane) {
+      block(c, 1, y, 3, 1, '#5a8593');
+      block(c, 4, y, 1, 1, '#305969');
+    }
+  }
+
+  for (const top of [-16, height]) {
+    for (let offset = 3; offset < 13; offset++) {
+      const y = top + offset;
+      const end = roundedBowRight(room, y) - 11;
+      for (let x = 3; x < end; x += 16) {
+        const width = Math.min(14, end - x);
+        c.clearRect(x, y, width, 1);
+        block(c, x, y, width, 1, offset === 3 || offset === 12 ? '#7397a1' : '#284e6475');
+      }
+    }
+  }
+}
+
+function paintRoundedBridge(c: Surface, room: Room, panoramic: boolean): void {
   const height = room.height * 16;
   const end = (room.width + 2) * 16;
   // Draw exactly the same outline used by the collision model. The shared
@@ -41,12 +76,13 @@ function paintRoundedBridge(c: Surface, room: Room): void {
     block(c, edge - 2, row, 1, 1, '#a18468');
     block(c, edge - 1, row, 1, 1, ink);
   }
+  if (panoramic) paintPanoramicFloor(c, room);
 }
 
 // Legacy seven by five deck remains unchanged.
-export function paintBridge(c: Surface, art: EquipmentArt, room?: Room): void {
+export function paintBridge(c: Surface, art: EquipmentArt, room?: Room, panoramic = false): void {
   if (room?.roundedBow) {
-    paintRoundedBridge(c, room);
+    paintRoundedBridge(c, room, panoramic);
     return;
   }
   c.clearRect(112, -16, 24, 112);

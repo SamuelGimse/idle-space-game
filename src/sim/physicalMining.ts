@@ -1,8 +1,17 @@
 import {
+  equipmentBatch,
+  equipmentMaxLevel,
+  equipmentTier,
+  equipmentUpgradeCost,
+  exteriorEquipmentScale,
+  validEquipmentLevel,
+} from '../content/equipmentProgression.ts';
+import {
   stationFor,
 } from '../content/home.ts';
 import type {
   Inventory,
+  OreId,
 } from './inventory.ts';
 import type {
   Destination,
@@ -10,6 +19,7 @@ import type {
 } from './journey.ts';
 import {
   type CannonSnapshot,
+  fragmentSource,
   MiningCannon,
 } from './miningCannon.ts';
 import type {
@@ -34,6 +44,27 @@ const collectorLevels = [
   { level: 2, range: 360, capacity: 6, speed: 60, watts: 25, bars: 3, seconds: 45 },
   { level: 3, range: 480, capacity: 8, speed: 90, watts: 30, bars: 8, seconds: 120 },
 ] as const;
+
+function collectorLevel(level: number, expanded: boolean) {
+  if (!validEquipmentLevel(level) || (!expanded && level > collectorLevels.length)) return null;
+  const entry = collectorLevels[level - 1];
+  const unloadBatch = expanded ? equipmentBatch(level) : 1;
+  if (entry) return { ...entry, material: 'ironBar' as const, unloadBatch };
+  const cost = equipmentUpgradeCost(level);
+  const higher = level - collectorLevels.length;
+  const tier = equipmentTier(level);
+  return {
+    level,
+    material: cost.material,
+    range: 480 + higher * 14 + tier * 30,
+    capacity: 8 + Math.floor(higher / 2) + 3 * tier,
+    speed: 90 + higher * 3 + 8 * tier,
+    watts: 30 + tier * 2,
+    bars: cost.quantity,
+    seconds: cost.seconds,
+    unloadBatch,
+  };
+}
 
 type CollectorUpgrade = {
   targetLevel: number;
@@ -97,7 +128,7 @@ export class PhysicalMining {
     this.world = world;
     this.universe = universe;
     this.inventory = inventory;
-    this.cannon = new MiningCannon(universe, inventory);
+    this.cannon = new MiningCannon(universe, inventory, this.collectorNorth);
     if (world.starterDeck) this.damagedCannons = new Set(bowCannonIds);
   }
 
@@ -131,13 +162,13 @@ export class PhysicalMining {
   }
 
   get collector() {
-    const level = collectorLevels[this.level - 1];
+    const level = collectorLevel(this.level, this.collectorNorth);
     if (!level) throw new Error('Invalid collector level');
     return level;
   }
 
   get collectorNext() {
-    return collectorLevels[this.level] ?? null;
+    return collectorLevel(this.level + 1, this.collectorNorth);
   }
 
   get collectorUpgrade() {
@@ -148,10 +179,15 @@ export class PhysicalMining {
     return Number(!!this.cannon.upgrade) + Number(!!this.magnetUpgrade);
   }
 
+  private oreForFragment(id: string): OreId {
+    const source = fragmentSource(id);
+    return (source && this.universe.target(source)?.ore) || 'ironOre';
+  }
+
   get carriedMaterial() {
-    if (this.carrying) return 'ironOre' as const;
-    if (this.cannon.upgrade?.stage === 'carrying' || this.magnetUpgrade?.stage === 'carrying')
-      return 'ironBar' as const;
+    if (this.carrying) return this.oreForFragment(this.carrying);
+    if (this.cannon.upgrade?.stage === 'carrying') return this.cannon.nextUpgrade?.upgradeMaterial ?? null;
+    if (this.magnetUpgrade?.stage === 'carrying') return this.collectorNext?.material ?? null;
     return null;
   }
 
@@ -164,7 +200,7 @@ export class PhysicalMining {
   }
 
   get pipCargo() {
-    return this.carrier === 'pip' ? ('ironOre' as const) : null;
+    return this.carrier === 'pip' && this.carrying ? this.oreForFragment(this.carrying) : null;
   }
 
   private compactDelivered(id: string): void {
@@ -259,10 +295,13 @@ export class PhysicalMining {
     const carrying = Number(!!this.carrying);
     return {
       cannon: this.cannon.settings,
+      cannonMaxLevel: this.cannon.maxLevel,
+      recharge: this.cannon.recharge,
       next: this.cannon.nextUpgrade,
       automatic: this.cannon.automaticEnabled,
       upgrade: this.cannon.upgrade,
       collector: this.collector,
+      collectorMaxLevel: this.collectorNorth ? equipmentMaxLevel : collectorLevels.length,
       collectorNext: this.collectorNext,
       collectorUpgrade: this.collectorUpgrade,
       collectorEnabled: this.collectorEnabled,
@@ -286,6 +325,11 @@ export class PhysicalMining {
     };
   }
 
+  aimVector(muzzle: FloorTile, position: FloorTile, id: BowCannonId): FloorTile | undefined {
+    if (this.damagedCannons.has(id)) return undefined;
+    return this.cannon.aimVector({ x: position.x + muzzle.x, y: position.y + muzzle.y }, 'east');
+  }
+
   get visuals() {
     const mounts = miningMounts(this.world);
     return mounts
@@ -294,6 +338,7 @@ export class PhysicalMining {
         bow: mounts.bow.map((mount) => ({
           ...mount,
           damaged: this.damagedCannons.has(mount.id),
+          scale: exteriorEquipmentScale(this.cannon.level),
         })),
         collector: {
           ...mounts.collector,
@@ -301,8 +346,11 @@ export class PhysicalMining {
           active: this.collectorActive,
           enabled: this.collectorOn,
           buffered: this.bufferedCount > 0,
+          scale: this.collectorNorth ? exteriorEquipmentScale(this.level) : 1,
         },
         automatic: this.cannon.automaticEnabled,
+        cannonRange: this.cannon.settings.range,
+        recharge: this.cannon.recharge,
         projectiles: this.cannon.projectiles,
         fragments: this.cannon.fragments,
       }
@@ -327,7 +375,7 @@ export class PhysicalMining {
   requestCollector(operational: boolean): boolean {
     const next = this.collectorNext;
     if (!operational || !next || this.pendingCount || this.carriedMaterial) return false;
-    if (!this.inventory.reserve(upgradeKey, 'ironBar', next.bars)) return false;
+    if (!this.inventory.reserve(upgradeKey, next.material, next.bars)) return false;
     this.magnetUpgrade = { targetLevel: next.level, stage: 'reserved', progressSeconds: 0 };
     return true;
   }
@@ -382,9 +430,10 @@ export class PhysicalMining {
     travel: Journey,
     dt: number,
     storageSpace: boolean,
-    deposit: () => void,
+    deposit: (material: OreId) => void,
     worker: TransportWorker = 'callum',
     allowOre = true,
+    freeStorage = Infinity,
   ): boolean {
     const target = this.destination(travel, storageSpace, worker, allowOre);
     if (!target || !arrived(travel, target)) return false;
@@ -399,12 +448,14 @@ export class PhysicalMining {
             this.unloadingProgress = progress;
             return false;
           }
-          deposit();
+          const items = this.buffer.splice(0, Math.min(this.collector.unloadBatch, freeStorage));
+          for (const fragment of items) {
+            deposit(this.oreForFragment(fragment));
+            this.delivered.push(fragment);
+            this.compactDelivered(fragment);
+          }
           this.unloadingProgress = 0;
-          this.buffer.shift();
-          this.delivered.push(item);
-          this.compactDelivered(item);
-          return true;
+          return items.length > 0;
         }
         this.carrying = this.buffer.shift() ?? null;
         this.carrier = this.carrying ? worker : null;
@@ -412,7 +463,7 @@ export class PhysicalMining {
       }
       case 'mining:ore-deliver': {
         if (!this.carrying) return false;
-        deposit();
+        deposit(this.oreForFragment(this.carrying));
         this.delivered.push(this.carrying);
         this.compactDelivered(this.carrying);
         this.carrying = null;
@@ -429,7 +480,7 @@ export class PhysicalMining {
         const next = this.collectorNext;
         const upgrade = this.magnetUpgrade;
         if (!next || upgrade?.stage !== 'reserved') return false;
-        if (!this.inventory.withdraw(upgradeKey, 'ironBar', next.bars)) return false;
+        if (!this.inventory.withdraw(upgradeKey, next.material, next.bars)) return false;
         this.magnetUpgrade = { ...upgrade, stage: 'carrying' };
         return true;
       }
@@ -478,7 +529,7 @@ export class PhysicalMining {
   }
 
   restore(saved: MiningSnapshot): void {
-    const level = collectorLevels[saved.collectorLevel - 1];
+    const level = collectorLevel(saved.collectorLevel, this.collectorNorth);
     const damaged = saved.damagedCannons ?? (this.world.starterDeck ? bowCannonIds : []);
     const progress = saved.unloadingProgress ?? 0;
     const inbound =
@@ -511,7 +562,7 @@ export class PhysicalMining {
       (!saved.carrying && carrier !== null)
     )
       throw new Error('Invalid mining carrier');
-    const cannon = MiningCannon.fromSnapshot(this.universe, this.inventory, saved.cannon);
+    const cannon = MiningCannon.fromSnapshot(this.universe, this.inventory, saved.cannon, this.collectorNorth);
     const collected = new Set(cannon.collectedIds);
     const debris = new Set(cannon.fragments.map(({ id }) => id));
     const custody = [
@@ -534,7 +585,7 @@ export class PhysicalMining {
       throw new Error('Invalid mining custody');
     const upgrade = saved.collectorUpgrade;
     if (upgrade) {
-      const next = collectorLevels[saved.collectorLevel];
+      const next = collectorLevel(saved.collectorLevel + 1, this.collectorNorth);
       if (
         !next ||
         upgrade.targetLevel !== next.level ||
@@ -545,7 +596,7 @@ export class PhysicalMining {
         (upgrade.stage !== 'working' && upgrade.progressSeconds !== 0)
       )
         throw new Error('Invalid collector upgrade');
-      if (upgrade.stage === 'reserved' && !this.inventory.reserve(upgradeKey, 'ironBar', next.bars))
+      if (upgrade.stage === 'reserved' && !this.inventory.reserve(upgradeKey, next.material, next.bars))
         throw new Error('Missing collector upgrade material');
     }
     this.cannon = cannon;

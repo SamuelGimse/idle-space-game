@@ -4,9 +4,6 @@ import {
   stationsFor,
 } from '../content/home.ts';
 import {
-  recipeFor,
-} from '../content/recipes.ts';
-import {
   restorationRecipes,
 } from '../content/restorationCatalog.ts';
 import {
@@ -25,6 +22,9 @@ import type {
 import {
   materialIds,
 } from './inventoryGrid.ts';
+import {
+  productionRecipe,
+} from './production.ts';
 import {
   CrewSession,
 } from './session.ts';
@@ -150,7 +150,7 @@ function readLedger(session: CrewSession, saved: Snapshot): MigrationLedger {
   const entries: Custody[] = [];
   for (const order of saved.production.orders) {
     const owner = 'production:' + order.id;
-    const recipe = recipeFor(order.recipeId);
+    const recipe = productionRecipe(order);
     if (order.status === 'reserved') {
       entries.push({
         owner,
@@ -223,6 +223,7 @@ function readLedger(session: CrewSession, saved: Snapshot): MigrationLedger {
     ironBar: session.ironBars,
     scrap: session.scrap,
     ...session.components,
+    ...session.metals,
   };
   for (const material of materialIds) {
     const value = stock[material];

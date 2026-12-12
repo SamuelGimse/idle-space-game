@@ -19,6 +19,7 @@ import {
 } from '../content/home.ts';
 import type {
   CraftRecipeId,
+  SmeltingRecipeId,
 } from '../content/recipes.ts';
 import {
   starterEquipmentRestoration,
@@ -132,6 +133,7 @@ export function useDeckView(sprites: SpriteSet) {
     reactor: true,
   });
   const panel = ref<Panel>('');
+  const selectedBow = ref<BowCannonId | null>(null);
   const workTab = ref<WorkTab>('work');
   const settingsTab = ref<SettingsTab>('game');
   const selection = shallowRef<Station>();
@@ -200,6 +202,29 @@ export function useDeckView(sprites: SpriteSet) {
   const components = computed(() => {
     void queueRevision.value;
     return session.components;
+  });
+  const metals = computed(() => {
+    void queueRevision.value;
+    return session.metals;
+  });
+  const equipmentOptions = computed(() => {
+    void queueRevision.value;
+    return session.equipmentOptions;
+  });
+  const smelterUpgrade = computed(() =>
+    equipmentOptions.value.find((option) => option.id === 'smelter'));
+  const selectedEquipment = computed(() => {
+    const fixture = selection.value?.id;
+    const room = selectedRoomId.value;
+    const id =
+      fixture === 'garden' || fixture === 'foodCultivator' || room === 'kitchen' || room === 'greenhouse'
+        ? 'greenhouse'
+        : fixture === 'probeCradle' || room === 'probeBay'
+          ? 'probe'
+          : ['makerLab', 'advancedWorkshop', 'sheetPress', 'rodMachine'].includes(room ?? '')
+            ? 'workshop'
+            : null;
+    return equipmentOptions.value.find((option) => option.id === id);
   });
   const legacyLayout = session.layoutId !== 'home-v4';
   const upgradeOptions = computed(() => {
@@ -526,6 +551,10 @@ export function useDeckView(sprites: SpriteSet) {
       ellieDirection: ellie.travel.direction,
       pcLevel: pcLevel.value,
       plantsReady: director.plantsReady,
+      greenhouseLevel: session.foodReadout.level,
+      ...((panel.value === 'cannon' || panel.value === 'collector')
+        ? { miningRange: panel.value, selectedBow: selectedBow.value }
+        : {}),
       carriedMaterial: session.callumCargo,
       ...(session.food.active ? { carriedFood: session.food.carryingHarvest } : {}),
       ...(session.botAvailable ? { botFeet: botFeet.value } : {}),
@@ -596,6 +625,7 @@ export function useDeckView(sprites: SpriteSet) {
     editor.cancel();
     queueRevision.value++;
     panel.value = '';
+    selectedBow.value = null;
     session.setComputerOpen(false);
     selection.value = undefined;
     selectedSpaceTarget.value = null;
@@ -923,8 +953,8 @@ export function useDeckView(sprites: SpriteSet) {
       saving.value = false;
     }
   }
-  function orderIron() {
-    if (session.requestSmeltIron()) {
+  function orderSmelt(id: SmeltingRecipeId) {
+    if (session.requestSmelting(id)) {
       queueRevision.value++;
       inform('Production order added');
     } else if (session.smeltIronRequirement) inform(session.smeltIronRequirement);
@@ -1034,7 +1064,12 @@ export function useDeckView(sprites: SpriteSet) {
       close();
       return;
     }
-    if (hit.action === 'solar' || hit.action === 'cannon' || hit.action === 'collector') {
+    if (hit.action === 'cannon') {
+      if (panel.value !== 'cannon') show('cannon');
+      selectedBow.value = hit.cannonId ?? null;
+      return;
+    }
+    if (hit.action === 'solar' || hit.action === 'collector') {
       show(hit.action);
       return;
     }
@@ -1186,6 +1221,9 @@ export function useDeckView(sprites: SpriteSet) {
     cargoRestored,
     scrap,
     components,
+    metals,
+    smelterUpgrade,
+    selectedEquipment,
     craftingRecipes,
     roomRecipes,
     starterDeck: session.starterDeck,
@@ -1360,7 +1398,7 @@ export function useDeckView(sprites: SpriteSet) {
     ironOre,
     ironBars,
     canOrder,
-    orderIron,
+    orderSmelt,
     cancelProduction,
     queueSummary,
     activeOrderId,

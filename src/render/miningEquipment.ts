@@ -12,6 +12,12 @@ import {
 
 const barrelCell = 32;
 const neutralFrame = 4;
+type CannonIndicator = {
+  readonly enabled: boolean;
+  readonly damaged: boolean;
+  readonly recharge: number;
+  readonly reducedEffects: boolean;
+};
 const lampColors = {
   amber: { halo: '#ffad5554', light: '#ffb85a', core: '#ffe2a5' },
   green: { halo: '#87f67155', light: '#93f984', core: '#e7ffc9' },
@@ -23,6 +29,25 @@ function paintLamp(c: Surface, x: number, y: number, state: keyof typeof lampCol
   block(c, x - 1, y - 1, 8, 6, halo);
   block(c, x, y, 6, 4, light);
   block(c, x + 1, y, 4, 1, core);
+}
+
+function paintRechargeLamp(c: Surface, progress: number, reducedEffects: boolean): void {
+  if (progress >= 1) {
+    paintLamp(c, 7, -19, 'green');
+    return;
+  }
+  const red = Math.round(255 - 108 * progress);
+  const green = Math.round(148 + 101 * progress);
+  const blue = Math.round(57 + 75 * progress);
+  const phase = progress * (1 + 7 * progress);
+  const bright = reducedEffects || progress >= 0.97 || phase % 1 < 0.72;
+  const light = `rgb(${red} ${green} ${blue})`;
+  block(c, 7, -19, 6, 4, '#362a29');
+  if (bright) {
+    block(c, 6, -20, 8, 6, `rgb(${red} ${green} ${blue} / 0.3)`);
+    block(c, 7, -19, 6, 4, light);
+    block(c, 8, -19, 4, 1, '#fff0c4');
+  }
 }
 
 function texture(art: EquipmentArt, id: string): HTMLCanvasElement {
@@ -42,6 +67,22 @@ export function paintCannonMount(c: Surface, bounds: Rectangle, art: EquipmentAr
   c.drawImage(texture(art, 'cannonConsole'), bounds.x, bounds.y);
 }
 
+function paintHorseshoeMagnet(c: Surface, active: boolean): void {
+  block(c, -8, -15, 16, 10, '#241d2a');
+  block(c, -6, -17, 12, 9, '#843f48');
+  block(c, -8, -15, 5, 11, '#ab5250');
+  block(c, 3, -15, 5, 11, '#ab5250');
+  block(c, -6, -17, 12, 2, '#d17664');
+  block(c, -7, -9, 4, 5, '#bbcacc');
+  block(c, 3, -9, 4, 5, '#bbcacc');
+  block(c, -5, -5, 2, 1, active ? '#abf1ca' : '#6b808c');
+  block(c, 3, -5, 2, 1, active ? '#abf1ca' : '#6b808c');
+  block(c, 6, -15, 3, 2, '#c28a65');
+  block(c, 8, -14, 3, 9, '#704856');
+  block(c, 9, -12, 1, 7, '#c4785a');
+  block(c, 8, -5, 2, 5, '#6a8c9a');
+}
+
 export function paintMagneticReceiver(
   c: Surface,
   art: EquipmentArt,
@@ -50,9 +91,23 @@ export function paintMagneticReceiver(
     readonly northFacing: boolean;
     readonly enabled: boolean;
     readonly ready: boolean;
+    readonly scale?: number;
+    readonly early?: boolean;
   },
 ): void {
   if (state.northFacing) {
+    const size = state.scale ?? 1;
+    c.save();
+    c.translate(Math.round(16 * (1 - size)), 1);
+    c.scale(size, size);
+    if (state.early) {
+      c.translate(16, 19);
+      paintHorseshoeMagnet(c, state.active);
+      paintLamp(c, -11, -5, state.enabled ? 'green' : 'red');
+      if (state.ready) paintLamp(c, 6, -5, 'green');
+      c.restore();
+      return;
+    }
     block(c, 1, 3, 30, 12, '#151f28');
     block(c, 2, 2, 28, 12, '#42535a');
     block(c, 3, 3, 26, 3, '#82948b');
@@ -63,6 +118,7 @@ export function paintMagneticReceiver(
     if (state.ready) paintLamp(c, 3, 10, 'green');
     else block(c, 3, 10, 6, 4, '#244b3d');
     paintLamp(c, 23, 10, state.enabled ? 'green' : 'red');
+    c.restore();
     return;
   }
   c.drawImage(texture(art, 'magnetFloor'), 0, 0, 24, 32, 0, 0, 24, 32);
@@ -99,12 +155,13 @@ export function miningExteriorBounds(
   mount: FloorTile,
   kind: 'cannon' | 'collector',
   compact = false,
+  scale = 1,
 ): Rectangle {
   return kind === 'cannon'
     ? compact
-      ? { x: mount.x - 24, y: mount.y - 17, width: 32, height: 34 }
+      ? { x: mount.x - Math.max(16, 24 * scale), y: mount.y - 18, width: Math.max(22, 32 * scale), height: 36 }
       : { x: mount.x - 17, y: mount.y - 24, width: 34, height: 32 }
-    : { x: mount.x - 12, y: mount.y - (compact ? 0 : 24), width: 24, height: 24 };
+    : { x: mount.x - Math.max(9, 12 * scale), y: mount.y - (compact ? 0 : 24), width: Math.max(18, 24 * scale), height: Math.max(15, 24 * scale) };
 }
 
 function paintExteriorCannon(
@@ -113,7 +170,7 @@ function paintExteriorCannon(
   cannon: FloorTile,
   zoom: number,
   velocity: FloorTile | undefined,
-  status?: { readonly enabled: boolean; readonly damaged: boolean },
+  status?: CannonIndicator,
 ): void {
   const bow = status !== undefined;
   const damaged = status?.damaged ?? false;
@@ -143,7 +200,8 @@ function paintExteriorCannon(
     block(c, 3, -11, 4, 2, '#e99b5c');
   }
   if (status) {
-    paintLamp(c, 7, -19, status.enabled && !damaged ? 'green' : 'red');
+    if (status.enabled && !damaged) paintRechargeLamp(c, status.recharge, status.reducedEffects);
+    else paintLamp(c, 7, -19, 'red');
     if (damaged) paintLamp(c, -13, -19, 'amber');
   }
   c.restore();
@@ -155,18 +213,21 @@ export function paintBowMiningCannon(
   mount: FloorTile,
   zoom: number,
   velocity: FloorTile | undefined,
-  status: { readonly enabled: boolean; readonly damaged: boolean },
+  status: CannonIndicator,
   port: boolean,
+  scale: number,
 ): void {
   c.save();
   c.translate(Math.round(mount.x), Math.round(mount.y));
   c.scale(zoom, port ? zoom : -zoom);
-  block(c, -22, 7, 15, 13, '#1e2331');
-  block(c, -20, 8, 11, 10, '#657c88');
-  block(c, -19, 15, 9, 2, '#a3b2ad');
-  block(c, -17, 16, 2, 1, '#caa47c');
+  const length = Math.round(15 * scale);
+  const back = -Math.round(22 * scale);
+  block(c, back, 6, length, 10, '#1e2331');
+  block(c, back + 1, 7, length - 2, 7, '#657c88');
+  block(c, back + 2, 11, length - 4, 2, '#a3b2ad');
+  block(c, back + 3, 13, 2, 1, '#caa47c');
   c.restore();
-  paintExteriorCannon(c, art, mount, zoom, velocity, status);
+  paintExteriorCannon(c, art, mount, zoom * scale, velocity, status);
 }
 
 /** Muzzle and wall mouth stay at simulation coordinates. */
@@ -178,21 +239,26 @@ export function paintMiningExterior(
   zoom: number,
   velocity: FloorTile | undefined,
   active: boolean,
-  magnet?: { readonly enabled: boolean; readonly ready: boolean },
+  magnet?: { readonly enabled: boolean; readonly ready: boolean; readonly scale: number; readonly early: boolean },
 ): void {
   if (!magnet) paintExteriorCannon(c, art, cannon, zoom, velocity);
   c.save();
   c.translate(Math.round(collector.x), Math.round(collector.y));
   c.scale(zoom, zoom);
-  if (magnet) c.rotate(Math.PI);
-  c.drawImage(texture(art, 'magnetPort'), -12, -24);
+  if (magnet) {
+    c.rotate(Math.PI);
+    c.scale(magnet.scale, magnet.scale);
+  }
+  if (magnet?.early) paintHorseshoeMagnet(c, active);
+  else c.drawImage(texture(art, 'magnetPort'), -12, -24);
   if (active) {
     block(c, -5, -3, 10, 2, '#7ac9b0');
     block(c, -3, -2, 6, 1, '#c3f6d0');
   }
   if (magnet) {
-    paintLamp(c, -9, -13, magnet.enabled ? 'green' : 'red');
-    if (magnet.ready) paintLamp(c, 3, -13, 'green');
+    const y = magnet.early ? -9 : -13;
+    paintLamp(c, -9, y, magnet.enabled ? 'green' : 'red');
+    if (magnet.ready) paintLamp(c, 3, y, 'green');
   }
   c.restore();
 }

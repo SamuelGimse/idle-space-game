@@ -20,7 +20,7 @@ export const shipAnchor = { x: homeSceneSize.width / 2, y: homeSceneSize.height 
 
 export const modularSolarPosition = { x: 184, y: 408 } as const;
 const starterSolarPosition = { x: 4, y: 384 } as const;
-const starterShipAnchor = { x: 380, y: 272 } as const;
+const starterShipAnchor = { x: 332, y: 272 } as const;
 
 export function solarPositionFor(ship: Ship): FloorTile {
   return ship.starterDeck ? starterSolarPosition : modularSolarPosition;

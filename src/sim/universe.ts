@@ -1,4 +1,7 @@
 import type {
+  OreId,
+} from './inventory.ts';
+import type {
   FloorTile,
   Rectangle,
 } from './ship.ts';
@@ -20,6 +23,7 @@ export type SpaceTarget = {
   readonly radius: number;
   readonly stock: number;
   readonly deepStock: number;
+  readonly ore?: OreId;
   readonly orbit?: { readonly radius: number; readonly period: number; readonly phase: number };
 };
 
@@ -60,7 +64,7 @@ function validSector(value: number): boolean {
 }
 
 /** Each sector is independent of traversal order. Keep the original tutorial region clear. */
-export function generateSector(x: number, y: number): readonly SpaceTarget[] {
+export function generateSector(x: number, y: number, advancedOres = false): readonly SpaceTarget[] {
   if (!validSector(x) || !validSector(y)) return [];
   const targets: SpaceTarget[] = [];
   const home = Math.abs(x) <= 1 && Math.abs(y) <= 1;
@@ -98,6 +102,15 @@ export function generateSector(x: number, y: number): readonly SpaceTarget[] {
   }
   if (x === 0 && y === 0) {
     targets.push(make('wreck', 3120, 780, 48, 2));
+  }
+  if (advancedOres && (!home || (x === 0 && (y === 0 || y === -1)))) {
+    const copper = home ? y === 0 : fraction(x, y, 13) < 0.65;
+    targets.push({
+      ...make('asteroid', 3350 + offset(14), 2150 + offset(15), 54, 22 + Math.floor(fraction(x, y, 16) * 16)),
+      id: `sector:${x}:${y}:mineral`,
+      name: `${copper ? 'Copper' : 'Titanium'} asteroid ${name}`,
+      ore: copper ? 'copperOre' : 'titaniumOre',
+    });
   }
   // The first planet is close enough to discover with a radar upgrade, but not in the tutorial routes.
   if ((x === 0 && y === 0) || (!home && fraction(x, y, 8) > 0.42)) {
@@ -137,6 +150,12 @@ export class Universe {
   private nextScan = 0;
   private lastScan: FloorTile | null = null;
 
+  private readonly advancedOres: boolean;
+
+  constructor(advancedOres = false) {
+    this.advancedOres = advancedOres;
+  }
+
   get time(): number {
     return this.elapsed;
   }
@@ -154,7 +173,7 @@ export class Universe {
     const key = `${x}:${y}`;
     const cached = this.sectors.get(key);
     if (cached) return cached;
-    const result = generateSector(x, y);
+    const result = generateSector(x, y, this.advancedOres);
     if (this.sectors.size >= 256) {
       const oldest = this.sectors.keys().next().value;
       if (oldest !== undefined) this.sectors.delete(oldest);
@@ -167,7 +186,7 @@ export class Universe {
     const fixed = spaceTargets.find((target) => target.id === id);
     if (fixed) return fixed;
     if (typeof id !== 'string') return undefined;
-    const match = /^sector:(-?\d+):(-?\d+):(asteroid|wreck|planet)$/.exec(id);
+    const match = /^sector:(-?\d+):(-?\d+):(asteroid|mineral|wreck|planet)$/.exec(id);
     if (!match) return undefined;
     return this.sector(Number(match[1]), Number(match[2])).find((target) => target.id === id);
   }

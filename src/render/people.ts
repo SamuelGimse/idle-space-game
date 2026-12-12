@@ -80,11 +80,15 @@ export function drawCarriedMaterial(
     block(c, left + 1, top + 6, 8, 1, '#849995');
     return;
   }
-  const ore = material === 'ironOre';
+  const ore = material.endsWith('Ore');
+  const copper = material.startsWith('copper');
+  const titanium = material.startsWith('titanium');
+  const tint = copper ? '#ba774b' : titanium ? '#7793ac' : ore ? '#786353' : '#929b9b';
+  const highlight = copper ? '#edba80' : titanium ? '#c8e1e4' : ore ? '#bf9270' : '#e5ddd0';
   block(c, left + 1, top, 7, 1, '#21191a');
   block(c, left, top + 1, 9, 5, '#21191a');
-  block(c, left + 1, top + 1, 7, 4, ore ? '#786353' : '#929b9b');
-  block(c, left + 2, top + 1, 5, 1, ore ? '#bf9270' : '#e5ddd0');
+  block(c, left + 1, top + 1, 7, 4, tint);
+  block(c, left + 2, top + 1, 5, 1, highlight);
   block(c, left + 1, top + 4, 7, 1, ore ? '#513b31' : '#545e62');
   if (ore) {
     block(c, left + 2, top + 2, 2, 1, '#a27b5e');

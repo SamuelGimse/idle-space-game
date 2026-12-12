@@ -5,6 +5,7 @@ import {
 } from 'vue';
 
 import type {
+  AdvancedMetalId,
   ComponentId,
   StockView,
 } from '../sim/inventory.ts';
@@ -19,6 +20,7 @@ const props = defineProps<{
   bars: StockView;
   scrap?: StockView | undefined;
   components?: Partial<Record<ComponentId, StockView>> | undefined;
+  metals?: Partial<Record<AdvancedMetalId, StockView>> | undefined;
   temporary?: boolean;
 }>();
 const page = ref(0);
@@ -30,6 +32,7 @@ const grid = computed(() =>
       ironBar: props.bars,
       ...(props.scrap ? { scrap: props.scrap } : {}),
       ...props.components,
+      ...props.metals,
     },
     page.value,
   ));
@@ -160,11 +163,23 @@ function changePage(displacement: number): void {
   image-rendering: pixelated;
 }
 .scrap,
-.ironOre {
+.ironOre,
+.copperOre,
+.titaniumOre {
   background-image: url('../assets/items/stockIronOre.png');
 }
-.ironBar {
+.ironBar,
+.copperBar,
+.titaniumBar {
   background-image: url('../assets/items/stockIronIngot.png');
+}
+.copperOre,
+.copperBar {
+  filter: sepia(0.85) saturate(1.8) hue-rotate(342deg);
+}
+.titaniumOre,
+.titaniumBar {
+  filter: sepia(0.6) saturate(1.8) hue-rotate(162deg);
 }
 .metalPlate {
   background-image: url('../assets/items/stockMetalPlate.png');

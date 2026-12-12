@@ -96,6 +96,9 @@ export class CrewDirector {
   private readonly productionPowered: () => boolean;
   private readonly prioritizeExternal: () => boolean;
   private readonly canHarvest: () => boolean;
+  private readonly furnaceEfficiency: () => number;
+  private readonly gardenGrowth: () => number;
+  private readonly piloting: () => boolean;
   private readonly harvest: () => boolean;
   private readonly meals: DomesticMeals | null;
   private readonly mayEat: () => boolean;
@@ -133,6 +136,9 @@ export class CrewDirector {
     mayEat: () => boolean = () => true,
     authorizeComputerUpgrade: () => boolean = () => travel.ship.layoutId !== 'home-v4',
     exclusiveWork: () => boolean = () => false,
+    furnaceEfficiency: () => number = () => 1,
+    gardenGrowth: () => number = () => 120,
+    piloting: () => boolean = () => false,
   ) {
     this.travel = travel;
     this.child = child;
@@ -144,6 +150,9 @@ export class CrewDirector {
     this.productionPowered = productionPowered;
     this.prioritizeExternal = prioritizeExternal;
     this.canHarvest = canHarvest;
+    this.furnaceEfficiency = furnaceEfficiency;
+    this.gardenGrowth = gardenGrowth;
+    this.piloting = piloting;
     this.harvest = harvest;
     this.meals = meals;
     this.mayEat = mayEat;
@@ -272,12 +281,30 @@ export class CrewDirector {
   }
 
   get phase(): CrewPhase {
+    if (this.piloting()) return 'work';
     const phase = crewPhase(this.minute);
+    if (phase === 'sleep' && this.travel.ship.starterDeck && this.hasNightWork()) return 'work';
     // Finish a real bedtime event even if walking took longer than its nominal window.
     if (phase === 'work' && this.family.active === 'ellie-bedtime' && !this.family.complete) {
       return 'ellie-bedtime';
     }
     return phase;
+  }
+
+  private hasNightWork(): boolean {
+    const job = this.activeJob;
+    if (job && (job.source === 'manual' || job.source === 'harvest') &&
+        this.orderStatus(job.order) === 'Queued')
+      return true;
+    if (this.availableManual() >= 0 || this.externalDestination()) return true;
+    if (this.autoHarvest && this.gardenReady && this.canHarvest()) {
+      const garden = stationFor('garden', this.travel.ship);
+      if (garden && this.travel.canReach(garden)) return true;
+    }
+    return !!(this.handlesTransport() && this.production?.nextTransport((id) => {
+      const station = stationFor(id, this.travel.ship);
+      return !!station && this.travel.canReach(station);
+    }));
   }
 
   get childPhase(): ReturnType<typeof elliePhase> {
@@ -539,7 +566,7 @@ export class CrewDirector {
   }
 
   private advance(delta: number): void {
-    this.production?.tick(delta, this.productionPowered());
+    this.production?.tick(delta, this.productionPowered(), this.furnaceEfficiency());
     this.elapsed += delta;
     this.minuteOfDay = normalizeMinute(this.minuteOfDay + delta);
     if (this.elapsed >= this.nextGardenReadyAt) this.gardenReady = true;
@@ -603,7 +630,7 @@ export class CrewDirector {
     ) {
       this.gatheredHerbs++;
       this.gardenReady = false;
-      this.nextGardenReadyAt = this.elapsed + 120;
+      this.nextGardenReadyAt = this.elapsed + this.gardenGrowth();
     }
     if (job.source === 'maintenance') this.lastMaintenance.set(job.order.stationId, this.elapsed);
     if (job.source === 'manual') this.completedOrders++;

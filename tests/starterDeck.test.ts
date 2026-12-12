@@ -29,6 +29,9 @@ it('keeps one physical room for each shared service and four reachable expansion
   expect(physicalRoomId(ship, 'probeBay')).toBe('airlock');
   const ports = expansionPorts(ship);
   expect(ports).toHaveLength(4);
+  expect(ports.every((port) => port.undeveloped)).toBe(true);
+  expect(ship.rooms.some((room) => room.id.startsWith('cross-'))).toBe(false);
+  expect(ship.rooms.find((room) => room.id === 'cockpit')?.x).toBe(24);
   for (const { approach, tile } of ports) {
     const route = shortestRoute(ship, ship.astronaut.position, new Set([tileKey(approach)]));
     expect(route).not.toBeNull();

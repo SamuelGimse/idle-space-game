@@ -32,6 +32,17 @@ import {
   CrewSession,
 } from '../src/sim/session.ts';
 
+function finishBuild(queue, travel) {
+  for (let stage = 0; stage < 4; stage++) {
+    const goal = queue.destination(travel);
+    assert.ok(goal);
+    travel.go(goal);
+    travel.tick(1000);
+    assert.equal(travel.state, 'arrived');
+    queue.work(travel, buildDuration);
+  }
+}
+
 function deliver(orders, station) {
   const task = orders.nextTransport(() => true);
   assert.equal(task?.stationId, station);
@@ -65,7 +76,7 @@ test('compact fabrication conserves materials across physical delivery and a par
 
 test('three compact expansions consume their own materials and replay single-hatch geometry', () => {
   const world = createStarterHome(false);
-  const inventory = new Inventory({ ironOre: 0, ironBar: 1, metalRod: 2 });
+  const inventory = new Inventory({ ironOre: 0, ironBar: 4, metalRod: 2 });
   const queue = new BuildQueue(inventory, world);
   const legacy = new BuildQueue(inventory, createModularHome(false));
   assert.equal(legacy.canAdd('advancedWorkshop'), false);
@@ -76,7 +87,15 @@ test('three compact expansions consume their own materials and replay single-hat
     ['probeBay', 'advancedProbeCradle'],
   ];
   for (const [index, [kind, stationId]] of stations.entries()) {
-    const orderId = 'build-' + (index + 1);
+    const corridorId = 'build-' + (index * 2 + 1);
+    if (index === 0)
+      assert.ok(expansionPorts(world).every((port) => port.undeveloped));
+    queue.add('corridor-straight');
+    const corridor = queue.suggested(corridorId);
+    assert.ok(corridor && queue.place(corridorId, corridor));
+    finishBuild(queue, travel);
+
+    const orderId = 'build-' + (index * 2 + 2);
     const doorsBefore = world.doors.length;
     assert.equal(stationFor(stationId, world), undefined);
     queue.add(kind);
@@ -106,7 +125,7 @@ test('three compact expansions consume their own materials and replay single-hat
   }
   assert.equal(inventory.view('ironBar').total, 0);
   assert.equal(inventory.view('metalRod').total, 0);
-  assert.equal(expansionPorts(world).length, 1);
+  assert.equal(expansionPorts(world).filter((port) => port.undeveloped).length, 1);
 
   const loaded = createStarterHome(false);
   const restored = new BuildQueue(inventory, loaded);
@@ -136,6 +155,12 @@ test('smelter rod output pays for a Robot Bay through CrewSession and survives r
   until(() => session.components.metalPlate.total === 1);
   assert.ok(session.requestCraft('formRod'));
   until(() => session.components.metalRod.total === 1);
+  assert.ok(session.requestBuild('corridor-straight'));
+  const corridor = session.buildRows[0];
+  assert.ok(corridor);
+  const corridorPlacement = session.suggestBlueprint(corridor.id);
+  assert.ok(corridorPlacement && session.placeBlueprint(corridor.id, corridorPlacement));
+  until(() => !session.buildRows.length);
   assert.ok(session.requestBuild('robotBay'));
   const row = session.buildRows[0];
   assert.ok(row);
@@ -144,9 +169,60 @@ test('smelter rod output pays for a Robot Bay through CrewSession and survives r
   assert.ok(placement && session.placeBlueprint(row.id, placement));
   until(() => !!stationFor('bayRobotDock', world));
   assert.equal(session.components.metalRod.total, 0);
-  assert.equal(session.ironBars.total, 2);
+  assert.equal(session.ironBars.total, 1);
 
   const restored = new CrewSession(createStarterHome(false));
   restored.restore(session.snapshot());
   assert.deepEqual(restored.snapshot(), session.snapshot());
+});
+
+test('level ten smelter consumes a physical copper batch and resumes in-flight work', () => {
+  const setup = () => new CrewSession(createStarterHome(false), undefined, 0);
+  let session = setup();
+  const seed = session.snapshot();
+  seed.equipmentLevels.smelter = 9;
+  seed.production.stock.ironBar = 4;
+  seed.production.stock.copperOre = 2;
+  session.restore(seed);
+  session.director.setClock(60);
+  const until = (done) => {
+    for (let step = 0; step < 4500 && !done(); step++) session.tick(1 / 30);
+    assert.ok(done(), session.status);
+  };
+
+  assert.equal(session.director.phase, 'sleep');
+  assert.equal(session.requestSmelting('smeltCopper'), false);
+  assert.ok(session.requestUpgrade('smelter'));
+  until(() => session.furnaceReadout.batch === 2);
+  assert.equal(session.ironBars.total, 0);
+  assert.equal(session.requestSmelting('smeltTitanium'), false);
+  assert.ok(session.requestSmelting('smeltCopper'));
+  until(() => session.furnaceReadout.progress > 0.3);
+  assert.equal(session.metals.copperOre.total, 0);
+  assert.equal(session.metals.copperBar.total, 0);
+
+  const checkpoint = session.snapshot();
+  session = setup();
+  session.restore(checkpoint);
+  assert.equal(session.furnaceReadout.batch, 2);
+  until(() => session.metals.copperBar.total === 2);
+  assert.equal(session.metals.copperOre.total, 0);
+  assert.equal(session.metals.copperBar.total, 2);
+});
+
+test('manual flight wakes Callum at night and he returns to bed after leaving the controls', () => {
+  const session = new CrewSession(createStarterHome(false), undefined, 0);
+  session.director.setClock(60);
+  const until = (done) => {
+    for (let step = 0; step < 2700 && !done(); step++) session.tick(1 / 30);
+    assert.ok(done(), session.status);
+  };
+  until(() => session.travel.active?.id === 'bed' && session.travel.state === 'arrived');
+  session.toggleManualFlight();
+  until(() => session.manualFlightReady);
+  assert.ok(session.systems.setKey('KeyW', true));
+  until(() => session.systems.speed > 0);
+  session.toggleManualFlight();
+  until(() => session.travel.active?.id === 'bed' && session.travel.state === 'arrived');
+  assert.equal(session.director.phase, 'sleep');
 });

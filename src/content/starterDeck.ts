@@ -8,23 +8,25 @@ import type {
   Station,
 } from './roomTemplates.ts';
 
-// Leave six rows in front of the port-side openings for standard expansions.
+export const starterDeckRevision = 4;
+export const starterBulkheads = [
+  { id: 'port-cross-n1', roomId: 'kitchen', column: 2, facing: 'north' },
+  { id: 'port-cross-n2', roomId: 'cabin', column: 3, facing: 'north' },
+  { id: 'port-cross-s1', roomId: 'smelter', column: 4, facing: 'south' },
+  { id: 'port-cross-s2', roomId: 'makerLab', column: 3, facing: 'south' },
+] as const;
 const northRow = 7;
 const southRow = northRow + 9;
 export const starterDeckRooms = [
   { id: 'engine', x: 0, y: northRow, width: 5, height: 14 },
-  { id: 'cockpit', x: 30, y: northRow, width: 7, height: 14, roundedBow: true },
-  { id: 'main-corridor', x: 6, y: northRow + 6, width: 23, height: 2 },
+  { id: 'cockpit', x: 24, y: northRow, width: 7, height: 14, roundedBow: true },
+  { id: 'main-corridor', x: 6, y: northRow + 6, width: 17, height: 2 },
   { id: 'storage', x: 6, y: northRow, width: 5, height: 5 },
-  { id: 'kitchen', x: 15, y: northRow, width: 5, height: 5 },
-  { id: 'cabin', x: 24, y: northRow, width: 5, height: 5 },
+  { id: 'kitchen', x: 12, y: northRow, width: 5, height: 5 },
+  { id: 'cabin', x: 18, y: northRow, width: 5, height: 5 },
   { id: 'airlock', x: 6, y: southRow, width: 5, height: 5 },
-  { id: 'smelter', x: 15, y: southRow, width: 5, height: 5 },
-  { id: 'makerLab', x: 24, y: southRow, width: 5, height: 5 },
-  { id: 'cross-n1', x: 12, y: northRow, width: 2, height: 5 },
-  { id: 'cross-s1', x: 12, y: southRow, width: 2, height: 5 },
-  { id: 'cross-n2', x: 21, y: northRow, width: 2, height: 5 },
-  { id: 'cross-s2', x: 21, y: southRow, width: 2, height: 5 },
+  { id: 'smelter', x: 12, y: southRow, width: 5, height: 5 },
+  { id: 'makerLab', x: 18, y: southRow, width: 5, height: 5 },
 ] as const satisfies readonly Room[];
 
 export const starterDeckLocks: readonly string[] = [
@@ -106,7 +108,7 @@ export const starterDeckFixtures: readonly Fixture[] = [
   fixture('airlock', 'probeCradle', 2, 1, 2, 3),
   fixture('smelter', 'furnace', 0, 2, 3, 3),
   fixture('smelter', 'sheetPress', 0, 0, 2, 2),
-  fixture('smelter', 'rodMachine', 3, 3, 2, 2),
+  fixture('smelter', 'rodMachine', 3, 3, 1, 2),
   fixture('makerLab', 'makerBench', 0, 1, 2, 2),
   fixture('makerLab', 'labBench', 0, 3, 2, 2),
   fixture('makerLab', 'craftBench', 4, 2, 1, 2),
@@ -185,7 +187,7 @@ export const starterDeckStations: readonly Station[] = [
   station('airlock', 'probeCradle', 3, 0, 'south', 'Probe launch cradle'),
   station('smelter', 'furnace', 3, 2, 'west', 'Smelter', 'Check furnace', 'Inspecting the furnace'),
   station('smelter', 'sheetPress', 2, 1, 'west', 'Sheet metal press'),
-  station('smelter', 'rodMachine', 4, 2, 'south', 'Metal rod machine'),
+  station('smelter', 'rodMachine', 4, 3, 'west', 'Metal rod machine'),
   station('makerLab', 'makerBench', 2, 1, 'west', 'Fabricator'),
   station('makerLab', 'labBench', 2, 3, 'west', 'Research station'),
   station('makerLab', 'craftBench', 3, 2, 'east', 'Workbench'),

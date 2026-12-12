@@ -1,4 +1,9 @@
 import {
+  equipmentBatch,
+  equipmentSpeed,
+  equipmentTier,
+} from '../content/equipmentProgression.ts';
+import {
   stationFor,
 } from '../content/home.ts';
 import {
@@ -24,6 +29,7 @@ type DomesticFoodSnapshot = {
   tomatoes: number;
   cultured: number;
   carrying: boolean;
+  harvestQuantity?: number;
   enabled: boolean;
   progress: number;
   meals?: MealSnapshot;
@@ -32,15 +38,21 @@ type DomesticFoodSnapshot = {
 export class DomesticFood {
   private tomatoes = 0;
   private cultured = 2;
-  private carrying = false;
+  private harvestCargo = 0;
   private enabled = true;
   private progress = 0;
   readonly active: boolean;
   readonly meals: DomesticMeals | null;
   private readonly ship: Ship;
+  private readonly level: () => number;
 
-  constructor(ship: Ship, mealsEnabled = false) {
+  constructor(
+    ship: Ship,
+    mealsEnabled = false,
+    level: () => number = () => 1,
+  ) {
     this.ship = ship;
+    this.level = level;
     this.active = ship.layoutId === 'home-v4';
     this.meals =
       this.active && mealsEnabled
@@ -58,17 +70,30 @@ export class DomesticFood {
     return this.meals?.held(source) ?? 0;
   }
 
+  private get fridgeSlots(): number {
+    return fridgeCapacity + 2 * equipmentTier(this.level());
+  }
+
+  private get cultureSlots(): number {
+    return cultureCapacity + equipmentTier(this.level());
+  }
+
   get canHarvest(): boolean {
-    return !this.active || (!this.carrying && this.tomatoes + this.held('tomato') < fridgeCapacity);
+    return !this.active ||
+      (!this.harvestCargo && this.tomatoes + this.held('tomato') < this.fridgeSlots);
   }
 
   get carryingHarvest(): boolean {
-    return this.active && this.carrying;
+    return this.active && this.harvestCargo > 0;
   }
 
   harvest(): boolean {
     if (!this.canHarvest) return false;
-    if (this.active) this.carrying = true;
+    if (this.active)
+      this.harvestCargo = Math.min(
+        equipmentBatch(this.level()),
+        this.fridgeSlots - this.tomatoes - this.held('tomato'),
+      );
     return true;
   }
 
@@ -86,12 +111,12 @@ export class DomesticFood {
       travel.state !== 'arrived' ||
       travel.yielded ||
       !goal.tiles.some((point) => point.x === travel.position.x && point.y === travel.position.y) ||
-      this.tomatoes + this.held('tomato') >= fridgeCapacity
+      this.tomatoes + this.held('tomato') + this.harvestCargo > this.fridgeSlots
     ) {
       return false;
     }
-    this.tomatoes++;
-    this.carrying = false;
+    this.tomatoes += this.harvestCargo;
+    this.harvestCargo = 0;
     travel.cancel();
     return true;
   }
@@ -101,7 +126,7 @@ export class DomesticFood {
   }
 
   get powerDemand(): number {
-    return this.active && this.enabled && this.cultured + this.held('cultured') < cultureCapacity
+    return this.active && this.enabled && this.cultured + this.held('cultured') < this.cultureSlots
       ? cultureWatts
       : 0;
   }
@@ -111,44 +136,46 @@ export class DomesticFood {
       !this.active ||
       !this.enabled ||
       !powered ||
-      this.cultured + this.held('cultured') >= cultureCapacity ||
+      this.cultured + this.held('cultured') >= this.cultureSlots ||
       !Number.isFinite(dt) ||
       dt <= 0
     ) {
       return;
     }
-    this.progress += dt;
+    this.progress += dt * equipmentSpeed(this.level());
     while (
       this.progress >= cultureSeconds - 1e-8 &&
-      this.cultured + this.held('cultured') < cultureCapacity
+      this.cultured + this.held('cultured') < this.cultureSlots
     ) {
       this.progress = Math.max(0, this.progress - cultureSeconds);
       this.cultured++;
     }
-    if (this.cultured + this.held('cultured') >= cultureCapacity) this.progress = 0;
+    if (this.cultured + this.held('cultured') >= this.cultureSlots) this.progress = 0;
   }
 
   readout(powered: boolean, elapsed = 0) {
     const state = !this.enabled
       ? 'Off'
-      : this.cultured + this.held('cultured') >= cultureCapacity
+      : this.cultured + this.held('cultured') >= this.cultureSlots
         ? 'Tray full'
         : powered
           ? 'Cultivating'
           : 'Waiting for power';
     return {
       active: this.active,
+      level: this.level(),
       tomatoes: this.tomatoes,
-      fridgeCapacity,
+      fridgeCapacity: this.fridgeSlots,
       cultured: this.cultured,
-      cultureCapacity,
+      cultureCapacity: this.cultureSlots,
       carrying: this.carryingHarvest,
+      harvestQuantity: this.harvestCargo,
       enabled: this.enabled,
       progress: this.progress / cultureSeconds,
       state,
       demand: this.powerDemand,
       meal: this.meals?.readout(elapsed) ?? null,
-      slots: Array.from({ length: fridgeCapacity }, (_, index) => ({
+      slots: Array.from({ length: this.fridgeSlots }, (_, index) => ({
         index,
         filled: index < this.tomatoes,
       })),
@@ -159,7 +186,8 @@ export class DomesticFood {
     return {
       tomatoes: this.tomatoes,
       cultured: this.cultured,
-      carrying: this.carrying,
+      carrying: this.carryingHarvest,
+      ...(this.harvestCargo > 1 ? { harvestQuantity: this.harvestCargo } : {}),
       enabled: this.enabled,
       progress: this.progress,
       ...(this.meals ? { meals: this.meals.snapshot() } : {}),
@@ -176,28 +204,31 @@ export class DomesticFood {
     checkedMeals?.restore(saved.meals);
     const heldTomatoes = checkedMeals?.held('tomato') ?? 0;
     const heldCultured = checkedMeals?.held('cultured') ?? 0;
+    const cargo = saved.harvestQuantity ?? Number(saved.carrying);
     if (
+      !Number.isSafeInteger(cargo) || cargo < 0 || cargo > equipmentBatch(this.level()) ||
+      (cargo > 0) !== saved.carrying ||
       !Number.isSafeInteger(saved.tomatoes) ||
       saved.tomatoes < 0 ||
-      saved.tomatoes > fridgeCapacity ||
+      saved.tomatoes > this.fridgeSlots ||
       !Number.isSafeInteger(saved.cultured) ||
       saved.cultured < 0 ||
-      saved.cultured > cultureCapacity ||
+      saved.cultured > this.cultureSlots ||
       typeof saved.carrying !== 'boolean' ||
       typeof saved.enabled !== 'boolean' ||
       !Number.isFinite(saved.progress) ||
       saved.progress < 0 ||
       saved.progress >= cultureSeconds ||
-      saved.tomatoes + Number(saved.carrying) + heldTomatoes > fridgeCapacity ||
-      saved.cultured + heldCultured > cultureCapacity ||
-      (saved.cultured + heldCultured === cultureCapacity && saved.progress !== 0)
+      saved.tomatoes + cargo + heldTomatoes > this.fridgeSlots ||
+      saved.cultured + heldCultured > this.cultureSlots ||
+      (saved.cultured + heldCultured === this.cultureSlots && saved.progress !== 0)
     ) {
       throw new Error('Invalid domestic food save');
     }
     this.meals?.restore(checkedMeals?.snapshot());
     this.tomatoes = saved.tomatoes;
     this.cultured = saved.cultured;
-    this.carrying = saved.carrying;
+    this.harvestCargo = cargo;
     this.enabled = saved.enabled;
     this.progress = saved.progress;
   }

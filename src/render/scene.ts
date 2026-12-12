@@ -28,6 +28,7 @@ import {
   type Rectangle,
 } from '../sim/ship.ts';
 import {
+  type BowCannonId,
   collisionParts,
   miningRoomControls,
   shipAnchorFor,
@@ -188,6 +189,9 @@ export type SceneOptions = {
   ellieDirection?: Facing;
   pcLevel?: number;
   plantsReady?: boolean;
+  greenhouseLevel?: number;
+  miningRange?: 'cannon' | 'collector';
+  selectedBow?: BowCannonId | null;
   carriedMaterial?: MaterialId | null;
   carriedFood?: boolean;
   furnaceWorking?: boolean;
@@ -218,6 +222,28 @@ export type SceneOptions = {
   salvageReady?: boolean;
 };
 
+function paintRange(
+  c: Surface,
+  point: FloorTile,
+  radius: number,
+  start: number,
+  color: string,
+  fill: string,
+): void {
+  c.save();
+  c.beginPath();
+  c.arc(point.x, point.y, radius, start, start + Math.PI);
+  c.fillStyle = fill;
+  c.fill();
+  c.beginPath();
+  c.arc(point.x, point.y, radius, 0, 2 * Math.PI);
+  c.lineWidth = 2;
+  c.strokeStyle = color;
+  c.setLineDash([6, 4]);
+  c.stroke();
+  c.restore();
+}
+
 function paintDeck(c: Surface, world: GameState, art: SpriteSet, evaMode: boolean) {
   for (const room of world.rooms) {
     paintAt(c, room, () => {
@@ -244,6 +270,7 @@ function paintDeck(c: Surface, world: GameState, art: SpriteSet, evaMode: boolea
   const galley = world.starterDeck ? world.rooms.find((room) => room.id === 'kitchen') : undefined;
   if (galley) paintAt(c, galley, () => paintGreenhouseGlass(c, galley));
   for (const port of expansionPorts(world)) {
+    if (port.undeveloped) continue;
     const at = position(port.tile);
     block(c, at.x + 1, at.y + 2, 14, 12, '#151218');
     block(c, at.x + 2, at.y + 3, 12, 10, '#6e5141');
@@ -252,7 +279,7 @@ function paintDeck(c: Surface, world: GameState, art: SpriteSet, evaMode: boolea
     block(c, at.x + 5, at.y + 11, 6, 1, '#c68b4e');
   }
   const bridge = world.rooms.find((room) => room.id === 'cockpit');
-  if (bridge) paintAt(c, bridge, () => paintBridge(c, art.equipment, bridge));
+  if (bridge) paintAt(c, bridge, () => paintBridge(c, art.equipment, bridge, world.starterDeck === true));
 }
 
 function powered(
@@ -433,6 +460,8 @@ function paintFixture(
         active: mining.powerAllocation.collector > 0,
         northFacing: mining.collectorNorth,
         enabled: mining.collectorOn,
+        scale: mining.visuals?.collector.scale ?? 1,
+        early: mining.collector.level < 10,
         ready,
       }));
   } else {
@@ -448,6 +477,7 @@ function paintFixture(
         available,
         !!state.plantsReady,
         !!state.reducedEffects,
+        state.greenhouseLevel,
       );
       if (item.id === 'batteryBank' && state.battery) paintStarterBattery(c, state.battery);
       if (state.probeFloorOpen && item.id === (state.probeCradle ?? 'probeCradle')) {
@@ -958,20 +988,20 @@ export function startScene(
       x: flight.x + origin.x,
       y: flight.y + origin.y,
     });
-    if (mining?.collector.active) {
-      const intake = relativePoint(mining.collector);
-      const radius = mining.collector.range * camera.zoom;
-      screen.save();
-      screen.beginPath();
-      const startAngle = mining.collectorNorth ? Math.PI : 0;
-      screen.arc(intake.x, intake.y, radius, startAngle, startAngle + Math.PI);
-      screen.fillStyle = '#6dc1ab28';
-      screen.fill();
-      screen.strokeStyle = '#7de5c2c0';
-      screen.lineWidth = 2;
-      screen.setLineDash([6, 4]);
-      screen.stroke();
-      screen.restore();
+    if (mining && (state.miningRange === 'collector' || (!world.starterDeck && mining.collector.active))) {
+      paintRange(screen, relativePoint(mining.collector), mining.collector.range * camera.zoom,
+        mining.collectorNorth ? Math.PI : 0, '#7de5c2c0', '#6dc1ab28');
+    }
+    if (mining && state.miningRange === 'cannon') {
+      if (mining.bow.length) {
+        const selected = mining.bow.filter((mount) => !state.selectedBow || mount.id === state.selectedBow);
+        for (const mount of selected)
+          paintRange(screen, relativePoint(mount.muzzle), mining.cannonRange * camera.zoom,
+            -Math.PI / 2, '#f0c991c0', '#d79b6728');
+      } else {
+        paintRange(screen, relativePoint(mining.cannon), mining.cannonRange * camera.zoom,
+          0, '#f0c991c0', '#d79b6728');
+      }
     }
     {
       const edge = camera.toWorld({ x: canvas.width, y: canvas.height });
@@ -1134,6 +1164,8 @@ export function startScene(
         mining.collectorNorth
           ? {
             enabled: mining.collector.enabled,
+            scale: mining.collector.scale,
+            early: (state.mining?.collector.level ?? 1) < 10,
             ready:
               mining.collector.buffered &&
                 (state.reducedEffects || Math.floor(time * 2) % 2 === 0),
@@ -1146,9 +1178,15 @@ export function startScene(
           art.equipment,
           relativePoint(mount.muzzle),
           zoom,
-          mining.projectiles.at(-1)?.velocity,
-          { enabled: mining.automatic, damaged: mount.damaged },
+          state.mining?.aimVector(mount.muzzle, flight, mount.id),
+          {
+            enabled: mining.automatic,
+            damaged: mount.damaged,
+            recharge: mining.recharge,
+            reducedEffects: !!state.reducedEffects,
+          },
           mount.id === 'cannon-port',
+          mount.scale,
         );
       }
     }
@@ -1188,16 +1226,18 @@ export function startScene(
           { x: shipAnchor.x + mount.x, y: shipAnchor.y + mount.y },
           action,
           world.starterDeck,
+          action === 'collector' ? mining.collector.scale : 1,
         );
         if (contains(bounds, local)) return { action, ...bounds };
       }
-      for (const { muzzle } of mining.bow) {
+      for (const { id, muzzle, scale } of mining.bow) {
         const bounds = miningExteriorBounds(
           { x: shipAnchor.x + muzzle.x, y: shipAnchor.y + muzzle.y },
           'cannon',
           true,
+          scale,
         );
-        if (contains(bounds, local)) return { action: 'cannon', ...bounds };
+        if (contains(bounds, local)) return { action: 'cannon', cannonId: id, ...bounds };
       }
     }
     if (camera.exteriorView && state.flightPosition) {

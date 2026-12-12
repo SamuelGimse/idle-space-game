@@ -1,3 +1,7 @@
+import {
+  equipmentUpgradeCost,
+  type StationEquipmentId,
+} from './equipmentProgression.ts';
 import type {
   MaterialId,
 } from '../sim/inventory.ts';
@@ -13,7 +17,9 @@ export type Recipe = {
     | 'advancedWorkbench'
     | 'desk'
     | 'pilotSeat'
-    | 'collectorIntake';
+    | 'collectorIntake'
+    | 'garden'
+    | 'probeCradle';
   readonly label: string;
   readonly input: { readonly material: MaterialId; readonly quantity: number };
   readonly durationSeconds: number;
@@ -30,6 +36,34 @@ export const smeltIron = {
   input: { material: 'ironOre', quantity: 1 },
   output: { material: 'ironBar', quantity: 1 },
 } as const satisfies Recipe;
+
+export const smeltingRecipes = [
+  { ...smeltIron, level: 1 },
+  {
+    ...smeltIron,
+    id: 'smeltCopper',
+    label: 'Smelt copper',
+    level: 10,
+    durationSeconds: 15,
+    input: { material: 'copperOre', quantity: 1 },
+    output: { material: 'copperBar', quantity: 1 },
+  },
+  {
+    ...smeltIron,
+    id: 'smeltTitanium',
+    label: 'Smelt titanium',
+    level: 20,
+    durationSeconds: 20,
+    input: { material: 'titaniumOre', quantity: 1 },
+    output: { material: 'titaniumBar', quantity: 1 },
+  },
+] as const satisfies readonly (Recipe & { readonly level: number })[];
+
+export type SmeltingRecipeId = (typeof smeltingRecipes)[number]['id'];
+
+export function isSmeltingRecipe(id: RecipeId): id is SmeltingRecipeId {
+  return smeltingRecipes.some((recipe) => recipe.id === id);
+}
 
 // Prototype balance: one physical unit in, one physical component out.
 export const craftRecipes = [
@@ -124,27 +158,72 @@ export const installationRecipes = {
   },
 } as const satisfies Record<string, Recipe>;
 
+export const equipmentRecipes = {
+  smelter: {
+    id: 'upgradeSmelter',
+    stationId: 'furnace',
+    label: 'Upgrade smelter',
+  },
+  greenhouse: {
+    id: 'upgradeGreenhouse',
+    stationId: 'garden',
+    label: 'Upgrade greenhouse',
+  },
+  workshop: {
+    id: 'upgradeWorkshop',
+    stationId: 'craftBench',
+    label: 'Upgrade workshop',
+  },
+  probe: {
+    id: 'upgradeProbe',
+    stationId: 'probeCradle',
+    label: 'Upgrade mining probe',
+  },
+} as const satisfies Record<StationEquipmentId, Pick<Recipe, 'id' | 'stationId' | 'label'>>;
+
+export type EquipmentRecipeId = (typeof equipmentRecipes)[StationEquipmentId]['id'];
+
+export function equipmentForRecipe(id: RecipeId): StationEquipmentId | undefined {
+  return (Object.keys(equipmentRecipes) as StationEquipmentId[]).find(
+    (key) => equipmentRecipes[key].id === id,
+  );
+}
+
+export function equipmentRecipe(kind: StationEquipmentId, level: number): Recipe {
+  const { material, quantity, seconds } = equipmentUpgradeCost(level);
+  return {
+    ...equipmentRecipes[kind],
+    input: { material, quantity },
+    durationSeconds: seconds,
+    powerWatts: 0,
+    output: null,
+  };
+}
+
 export type CraftRecipeId = CraftRecipe['id'];
 export type InstallationKind = keyof typeof installationRecipes;
 export type InstallationRecipeId = (typeof installationRecipes)[InstallationKind]['id'];
-export type RecipeId = typeof smeltIron.id | CraftRecipeId | InstallationRecipeId;
+export type RecipeId = SmeltingRecipeId | CraftRecipeId | InstallationRecipeId | EquipmentRecipeId;
 
 const recipes = [
-  smeltIron,
+  ...smeltingRecipes,
   ...craftRecipes,
   ...starterCraftRecipes,
   ...Object.values(installationRecipes),
 ];
 
-export function isInstallationRecipe(id: RecipeId): id is InstallationRecipeId {
-  return Object.values(installationRecipes).some((recipe) => recipe.id === id);
+export function isInstallationRecipe(id: RecipeId): id is InstallationRecipeId | EquipmentRecipeId {
+  return !!equipmentForRecipe(id) || Object.values(installationRecipes).some((recipe) => recipe.id === id);
 }
 
 export function isRecipeId(id: string): id is RecipeId {
-  return recipes.some((recipe) => recipe.id === id);
+  return recipes.some((recipe) => recipe.id === id) ||
+    Object.values(equipmentRecipes).some((recipe) => recipe.id === id);
 }
 
 export function recipeFor(id: RecipeId): Recipe {
+  const equipment = equipmentForRecipe(id);
+  if (equipment) return equipmentRecipe(equipment, 2);
   const recipe = recipes.find((entry) => entry.id === id);
   if (!recipe) throw new Error('Unknown production recipe');
   return recipe;

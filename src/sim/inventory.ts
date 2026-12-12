@@ -1,13 +1,23 @@
 export type ComponentId = 'metalPlate' | 'mechanicalPart' | 'metalRod';
-export type MaterialId = 'ironOre' | 'ironBar' | 'scrap' | ComponentId;
-export type MaterialStock = Readonly<{
-  ironOre: number;
-  ironBar: number;
-  scrap?: number;
-  metalPlate?: number;
-  mechanicalPart?: number;
-  metalRod?: number;
-}>;
+export type OreId = 'ironOre' | 'copperOre' | 'titaniumOre';
+export type AdvancedMetalId = 'copperOre' | 'copperBar' | 'titaniumOre' | 'titaniumBar';
+export type MaterialId = OreId | 'ironBar' | 'copperBar' | 'titaniumBar' | 'scrap' | ComponentId;
+
+const optionalMaterials = [
+  'scrap',
+  'metalPlate',
+  'mechanicalPart',
+  'metalRod',
+  'copperOre',
+  'copperBar',
+  'titaniumOre',
+  'titaniumBar',
+] as const satisfies readonly MaterialId[];
+
+export type MaterialStock = Readonly<
+  Record<'ironOre' | 'ironBar', number> &
+  Partial<Record<(typeof optionalMaterials)[number], number>>
+>;
 export type StockView = {
   readonly total: number;
   readonly reserved: number;
@@ -29,17 +39,26 @@ export class Inventory {
         throw new Error('Invalid stock quantity');
       }
     }
-    this.stock = { scrap: 0, metalPlate: 0, mechanicalPart: 0, metalRod: 0, ...stock };
+    this.stock = {
+      scrap: 0,
+      metalPlate: 0,
+      mechanicalPart: 0,
+      metalRod: 0,
+      copperOre: 0,
+      copperBar: 0,
+      titaniumOre: 0,
+      titaniumBar: 0,
+      ...stock,
+    };
   }
 
   snapshot(): MaterialStock {
-    const { scrap, metalPlate, mechanicalPart, metalRod, ...stock } = this.stock;
+    const stock = { ironOre: this.stock.ironOre, ironBar: this.stock.ironBar };
     return {
       ...stock,
-      ...(scrap ? { scrap } : {}),
-      ...(metalPlate ? { metalPlate } : {}),
-      ...(mechanicalPart ? { mechanicalPart } : {}),
-      ...(metalRod ? { metalRod } : {}),
+      ...Object.fromEntries(
+        optionalMaterials.filter((id) => this.stock[id] > 0).map((id) => [id, this.stock[id]]),
+      ),
     };
   }
 
@@ -49,15 +68,12 @@ export class Inventory {
         throw new Error('Invalid saved stock');
       }
     }
-    if (stock.scrap !== undefined && (!Number.isSafeInteger(stock.scrap) || stock.scrap < 0))
-      throw new Error('Invalid saved scrap');
-    for (const material of ['metalPlate', 'mechanicalPart', 'metalRod'] as const) {
+    for (const material of optionalMaterials) {
       const quantity = stock[material] ?? 0;
       if (!Number.isSafeInteger(quantity) || quantity < 0)
-        throw new Error('Invalid saved component stock');
+        throw new Error('Invalid saved stock');
       this.stock[material] = quantity;
     }
-    this.stock.scrap = stock.scrap ?? 0;
     this.stock.ironOre = stock.ironOre;
     this.stock.ironBar = stock.ironBar;
     this.reservations.clear();

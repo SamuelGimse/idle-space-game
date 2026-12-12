@@ -1,5 +1,9 @@
 <script setup lang="ts">
 import type {
+  SmeltingRecipeId,
+} from '../content/recipes.ts';
+import type {
+  AdvancedMetalId,
   ComponentId,
   StockView,
 } from '../sim/inventory.ts';
@@ -10,6 +14,7 @@ import {
 import type {
   CrewSession,
   ProductionRow,
+  UpgradeKind,
 } from '../sim/session.ts';
 import {
   isTransportMode,
@@ -20,6 +25,9 @@ import {
 import {
   capabilityReason,
 } from '../sim/workCapabilities.ts';
+import {
+  default as EquipmentProgress,
+} from './EquipmentProgress.vue';
 import {
   default as InventoryGrid,
 } from './InventoryGrid.vue';
@@ -36,6 +44,8 @@ const props = defineProps<{
   bars: StockView;
   scrap?: StockView | undefined;
   components?: Partial<Record<ComponentId, StockView>> | undefined;
+  metals?: Partial<Record<AdvancedMetalId, StockView>> | undefined;
+  equipment?: CrewSession['equipmentOptions'][number] | undefined;
   cargoRestored?: boolean;
   rows: readonly ProductionRow[];
   summary: string;
@@ -47,7 +57,8 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  order: [];
+  order: [id: SmeltingRecipeId];
+  upgrade: [id: UpgradeKind];
   priority: [priority: MachinePriority];
   cancel: [id: string];
   pause: [id: string, paused: boolean];
@@ -85,6 +96,7 @@ function assign(id: string, event: Event): void {
         :bars="bars"
         :scrap="scrap"
         :components="components"
+        :metals="metals"
         :temporary="temporaryStorage ?? !storageReady"
       />
       <small
@@ -99,6 +111,11 @@ function assign(id: string, event: Event): void {
         class="recipe"
       >
         <small>{{ furnace.condition }} · {{ furnace.state }}</small>
+        <EquipmentProgress
+          v-if="equipment"
+          :option="equipment"
+          @upgrade="emit('upgrade', $event)"
+        />
         <div
           class="gauges"
         >
@@ -117,14 +134,14 @@ function assign(id: string, event: Event): void {
           <ReadoutGauge
             label="Input"
             :value="furnace.ore"
-            :maximum="1"
-            :description="`${furnace.ore}/1 ore`"
+            :maximum="furnace.batch"
+            :description="`${furnace.ore}/${furnace.batch} ore`"
           />
           <ReadoutGauge
             label="Output"
             :value="furnace.bars"
-            :maximum="1"
-            :description="`${furnace.bars}/1 bar`"
+            :maximum="furnace.batch"
+            :description="`${furnace.bars}/${furnace.batch} bar`"
           />
           <ReadoutGauge
             v-if="furnace.condition === 'Damaged'"
@@ -134,17 +151,27 @@ function assign(id: string, event: Event): void {
             :description="`${Math.floor(furnace.repair * 100)}%`"
           />
         </div>
-        <small>Recipe: 1 Iron ore → 1 Iron bar · {{ ore.available }} ore available</small>
+        <div
+          v-for="recipe in furnace.recipes"
+          :key="recipe.id"
+          class="row-controls"
+        >
+          <small>{{ recipe.batch }} × {{ recipe.input }} → {{ recipe.batch }} ×
+            {{ recipe.output }} · {{ recipe.seconds }} s · {{ recipe.available }} ore available</small>
+          <button
+            type="button"
+            :disabled="!recipe.canOrder"
+            @click="emit('order', recipe.id)"
+          >
+            {{ recipe.label }}
+          </button>
+          <small
+            v-if="recipe.required > 1 && !recipe.canOrder"
+          >Requires smelter level {{ recipe.required }}</small>
+        </div>
         <div
           class="row-controls"
         >
-          <button
-            type="button"
-            :disabled="furnace.orderRequirement !== null"
-            @click="emit('order')"
-          >
-            Smelt iron
-          </button>
           <button
             type="button"
             :disabled="!canOrder"

@@ -1,5 +1,6 @@
 import {
   expansionPorts,
+  hatchDirections,
   stationsFor,
 } from '../content/home.ts';
 import {
@@ -189,7 +190,7 @@ export function planHatchCorridor(
     typeof blueprint.id !== 'string' ||
     blueprint.id.trim().length === 0 ||
     (blueprint.lane !== 0 && blueprint.lane !== 1) ||
-    !validPlacement({ ...port.tile, rotation: blueprint.rotation, mirrored: blueprint.mirrored }) ||
+    !validPlacement({ ...port.tile, rotation: blueprint.rotation, mirrored: blueprint.mirrored }, ship.starterDeck) ||
     !isWalkable(ship, port.approach) ||
     isWalkable(ship, port.tile)
   ) {
@@ -199,14 +200,12 @@ export function planHatchCorridor(
   if (ship.rooms.some((room) => room.id === roomId)) return null;
   const shape = corridorShape(blueprint.kind, blueprint);
   if (!shape) return null;
-  const incoming = port.facing === 'north' ? 'south' : 'north';
-  const mouth = shape.connectors.find((connector) => connector.side === incoming);
+  const incoming = { north: 'south', south: 'north', west: 'east', east: 'west' } as const;
+  const mouth = shape.connectors.find((connector) => connector.side === incoming[port.facing]);
   const localEntry = mouth?.tiles[blueprint.lane];
   if (!localEntry) return null;
-  const entry = {
-    x: port.tile.x,
-    y: port.tile.y + (port.facing === 'north' ? -1 : 1),
-  };
+  const direction = hatchDirections[port.facing];
+  const entry = { x: port.tile.x + direction.x, y: port.tile.y + direction.y };
   const origin = { x: entry.x - localEntry.x, y: entry.y - localEntry.y };
   const floor = shape.floor.map((point) => translate(point, origin));
   const walls = shape.walls.map((point) => translate(point, origin));
@@ -220,7 +219,7 @@ export function planHatchCorridor(
   }
 
   const roomIds: [string, string] =
-    port.facing === 'north' ? [roomId, port.roomId] : [port.roomId, roomId];
+    direction.x + direction.y < 0 ? [roomId, port.roomId] : [port.roomId, roomId];
   const door: Door = {
     id: JSON.stringify(roomIds),
     roomIds,

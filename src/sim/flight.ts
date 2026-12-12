@@ -81,7 +81,7 @@ export class ShipSystems {
   private autoDestination: SpaceTargetId | null = null;
   private evaHold = false;
   private evaSolarDamaged = false;
-  readonly universe = new Universe();
+  readonly universe: Universe;
   private autoRoute: FloorTile[] = [];
   private location: FloorTile = zero();
   private motion: FloorTile = zero();
@@ -100,6 +100,7 @@ export class ShipSystems {
   private readonly physicalMining: boolean;
 
   constructor(ship: Ship = createHome(), physicalMining = false) {
+    this.universe = new Universe(ship.starterDeck === true);
     this.physicalMining = physicalMining;
     this.ship = ship;
     this.geometry = ship.rooms;

@@ -2,6 +2,7 @@ import {
   buildShip,
   type Fixture,
   type FloorTile,
+  type HatchFacing,
   isWalkable,
   type Room,
   type Ship,
@@ -27,6 +28,7 @@ import {
 } from './roomTemplates.ts';
 import {
   physicalRoomId,
+  starterBulkheads,
   starterDeckDoorOffsets,
   starterDeckFixtures,
   starterDeckLocks,
@@ -267,10 +269,39 @@ export type ExpansionPort = {
   roomId: string;
   tile: FloorTile;
   approach: FloorTile;
-  facing: 'north' | 'south';
+  facing: HatchFacing;
+  undeveloped?: true;
 };
+
+export const hatchDirections = {
+  north: { x: 0, y: -1 },
+  east: { x: 1, y: 0 },
+  south: { x: 0, y: 1 },
+  west: { x: -1, y: 0 },
+} as const satisfies Record<HatchFacing, FloorTile>;
+
+function starterPorts(ship: Ship): ExpansionPort[] {
+  const walls = new Set(ship.walls.map(tileKey));
+  const bulkheads = starterBulkheads.flatMap(({ id, roomId, column, facing }): ExpansionPort[] => {
+    const room = ship.rooms.find((entry) => entry.id === roomId);
+    if (!room) return [];
+    const x = room.x + column;
+    const y = facing === 'north' ? room.y - 1 : room.y + room.height;
+    const tile = { x, y };
+    return walls.has(tileKey(tile))
+      ? [{ id, roomId, tile, approach: { x, y: y - hatchDirections[facing].y }, facing, undeveloped: true }]
+      : [];
+  });
+  const built = ship.rooms.flatMap((room) => (room.corridor?.exits ?? []).flatMap((exit, index) =>
+    walls.has(tileKey(exit.tile))
+      ? [{ id: `port-${room.id}-${index}`, roomId: room.id, ...exit }]
+      : [],
+  ));
+  return [...bulkheads, ...built];
+}
 export function expansionPorts(ship: Ship): readonly ExpansionPort[] {
   if (ship.layoutId !== 'home-v4') return [];
+  if (ship.starterDeck) return starterPorts(ship);
   return ship.rooms
     .filter((room) => room.id.startsWith('cross-'))
     .flatMap((room) => {

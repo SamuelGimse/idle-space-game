@@ -1,4 +1,7 @@
 import {
+  isSmeltingRecipe,
+} from '../content/recipes.ts';
+import {
   restorationRecipes,
 } from '../content/restorationCatalog.ts';
 import {
@@ -180,7 +183,7 @@ function production(ref: WorkOrderRef, context: Context): WorkCapabilities {
   const carrying = order.status === 'carrying-ore' || order.status === 'carrying-bar';
   let worker: WorkCapabilities['effectiveWorker'] = null;
   if (order.status === 'smelting' && !order.paused)
-    worker = order.stationId === 'furnace' ? 'furnace' : 'callum';
+    worker = isSmeltingRecipe(order.recipeId) ? 'furnace' : 'callum';
   if (carrying) worker = context.botEnabled ? 'pip' : 'callum';
   const pauseGuard = canPauseProduction(order)
     ? allowed

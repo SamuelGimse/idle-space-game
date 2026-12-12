@@ -48,7 +48,7 @@ const emit = defineEmits<{
 const dragging = ref<string | null>(null);
 const orderHelp = computed(() =>
   props.advancedModulesAvailable
-    ? 'Robot Bay and Probe Bay cost 1 metal rod each. Other modules cost 1 iron bar.'
+    ? 'Build a corridor before placing a room. Robot Bay and Probe Bay cost 1 metal rod each. Other modules cost 1 iron bar.'
     : '1 Iron bar per prototype module · place an outline before construction.');
 const expansionKinds = ['advancedWorkshop', 'robotBay', 'probeBay'] as const;
 const corridors = [
@@ -86,7 +86,7 @@ function drop(index: number): void {
       <small>{{ placementDescription }}</small>
       <small
         v-if="placementCorridor"
-      >Select an expansion hatch or use the arrows. Gold marks the entrance.</small>
+      >Pick a hull connection or cycle through the positions with the arrows. Gold marks the entrance.</small>
       <small
         v-else
       >Click a grid position or use the arrows. Gold marks the hatch.</small>

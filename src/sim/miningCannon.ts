@@ -1,6 +1,6 @@
 import {
   cannonLevel,
-  cannonLevels,
+  cannonMaxLevel,
 } from '../content/miningCannonCatalog.ts';
 import type {
   Inventory,
@@ -18,6 +18,7 @@ import {
 const projectileSpeed = 320;
 const fragmentDrag = 0.8;
 const maxFragments = 4096;
+const maxProjectiles = 32;
 const fixedStep = 1 / 30;
 const epsilon = 1e-8;
 
@@ -100,6 +101,10 @@ function fragmentId(parentId: string, ordinal: number): string {
   return 'fragment:' + parentId + ':' + ordinal;
 }
 
+export function fragmentSource(id: string): SpaceTargetId | undefined {
+  return /^fragment:(.+):(\d+)$/.exec(id)?.[1];
+}
+
 function reservationId(level: number): string {
   return 'cannon-upgrade-' + level;
 }
@@ -147,10 +152,16 @@ export class MiningCannon {
 
   private readonly universe: Universe;
   private readonly inventory: Inventory;
+  private readonly expanded: boolean;
 
-  constructor(universe: Universe, inventory: Inventory) {
+  constructor(
+    universe: Universe,
+    inventory: Inventory,
+    expanded = false,
+  ) {
     this.universe = universe;
     this.inventory = inventory;
+    this.expanded = expanded;
   }
 
   get level(): number {
@@ -158,11 +169,19 @@ export class MiningCannon {
   }
 
   get settings() {
-    return cannonLevel(this.level);
+    return cannonLevel(this.level, this.expanded);
+  }
+
+  get maxLevel(): number {
+    return cannonMaxLevel(this.expanded);
   }
 
   get nextUpgrade() {
-    return cannonLevels[this.level] ?? null;
+    return this.level < this.maxLevel ? cannonLevel(this.level + 1, this.expanded) : null;
+  }
+
+  get recharge(): number {
+    return 1 - this.cooldown / this.settings.cooldownSeconds;
   }
 
   get automaticEnabled(): boolean {
@@ -221,7 +240,7 @@ export class MiningCannon {
 
   /** Drop individual identities only after every fragment of this source was delivered. */
   retireDelivered(id: string, delivered: ReadonlySet<string>): readonly string[] {
-    const parent = /^fragment:(.+):(\d+)$/.exec(id)?.[1];
+    const parent = fragmentSource(id);
     if (!parent) return [];
     const quantity = this.emitted.get(parent);
     if (!quantity) return [];
@@ -236,6 +255,12 @@ export class MiningCannon {
 
   wantsPower(muzzle: FloorTile, direction: FiringDirection = null): boolean {
     return this.automatic && !this.pending && !!this.nearest(muzzle, direction);
+  }
+
+  aimVector(muzzle: FloorTile, direction: FiringDirection): FloorTile | undefined {
+    if (!this.automatic) return undefined;
+    const target = this.nearest(muzzle, direction);
+    return target ? { x: target.position.x - muzzle.x, y: target.position.y - muzzle.y } : undefined;
   }
 
   private nearest(muzzle: FloorTile, direction: FiringDirection): SpaceTarget | undefined {
@@ -257,11 +282,23 @@ export class MiningCannon {
 
   private fire(muzzle: FloorTile, target: SpaceTarget, direction: FiringDirection): void {
     const settings = this.settings;
+    this.cooldown = settings.cooldownSeconds;
+    const count = Math.min(settings.salvo, maxProjectiles - this.shots.length);
+    for (let index = 0; index < count && this.nextShotId < Number.MAX_SAFE_INTEGER; index++) {
+      this.fireShot(muzzle, target, direction, settings);
+    }
+  }
+
+  private fireShot(
+    muzzle: FloorTile,
+    target: SpaceTarget,
+    direction: FiringDirection,
+    settings: ReturnType<typeof cannonLevel>,
+  ): void {
     const id = this.nextShotId++;
     const random = hashCoordinates(id, this.level, 43) / 4294967296;
     const spread = ((random * 2 - 1) * settings.spreadDegrees * Math.PI) / 180;
     const aim = Math.atan2(target.position.y - muzzle.y, target.position.x - muzzle.x) + spread;
-    this.cooldown = settings.cooldownSeconds;
     if (direction === 'east' ? Math.cos(aim) <= 0 : direction === 'south' && Math.sin(aim) <= 0)
       return;
     this.shots.push({
@@ -408,7 +445,7 @@ export class MiningCannon {
   requestUpgrade(operational: boolean): boolean {
     const next = this.nextUpgrade;
     if (!operational || this.pending || !next) return false;
-    if (!this.inventory.reserve(reservationId(next.level), 'ironBar', next.upgradeBars))
+    if (!this.inventory.reserve(reservationId(next.level), next.upgradeMaterial, next.upgradeBars))
       return false;
     this.pending = { targetLevel: next.level, stage: 'reserved', progressSeconds: 0 };
     return true;
@@ -425,8 +462,8 @@ export class MiningCannon {
   pickupUpgrade(): boolean {
     const upgrade = this.pending;
     if (upgrade?.stage !== 'reserved') return false;
-    const next = cannonLevel(upgrade.targetLevel);
-    if (!this.inventory.withdraw(reservationId(next.level), 'ironBar', next.upgradeBars))
+    const next = cannonLevel(upgrade.targetLevel, this.expanded);
+    if (!this.inventory.withdraw(reservationId(next.level), next.upgradeMaterial, next.upgradeBars))
       return false;
     this.pending = { ...upgrade, stage: 'carrying' };
     return true;
@@ -442,7 +479,7 @@ export class MiningCannon {
   /** The work scheduler supplies time spent working at the station, not wall time. */
   workUpgrade(dt: number): boolean {
     if (this.pending?.stage !== 'working' || !Number.isFinite(dt) || dt <= 0) return false;
-    const next = cannonLevel(this.pending.targetLevel);
+    const next = cannonLevel(this.pending.targetLevel, this.expanded);
     const progressSeconds = this.pending.progressSeconds + dt;
     if (progressSeconds + epsilon < next.upgradeSeconds) {
       this.pending = { ...this.pending, progressSeconds };
@@ -472,9 +509,14 @@ export class MiningCannon {
   }
 
   /** Restore into a detached session after Universe and Inventory have been restored. */
-  static fromSnapshot(universe: Universe, inventory: Inventory, saved: CannonSnapshot) {
-    const cannon = new MiningCannon(universe, inventory);
-    const settings = cannonLevel(saved.level);
+  static fromSnapshot(
+    universe: Universe,
+    inventory: Inventory,
+    saved: CannonSnapshot,
+    expanded = false,
+  ) {
+    const cannon = new MiningCannon(universe, inventory, expanded);
+    const settings = cannonLevel(saved.level, expanded);
     if (
       (saved.version !== 1 && saved.version !== 2) ||
       (saved.version === 1 && saved.retired !== undefined) ||
@@ -494,7 +536,7 @@ export class MiningCannon {
       saved.fragments.length + saved.collected.length > maxFragments ||
       saved.emitted.length > maxFragments ||
       saved.damage.length > 100_000 ||
-      saved.projectiles.length > 8
+      saved.projectiles.length > (expanded ? maxProjectiles : 8)
     )
       throw new Error('Invalid cannon save');
     for (const [id, health] of saved.damage) {
@@ -594,7 +636,7 @@ export class MiningCannon {
     }
     if (saved.upgrade !== null) {
       const upgrade = saved.upgrade;
-      const next = cannonLevels[saved.level];
+      const next = saved.level < cannon.maxLevel ? cannonLevel(saved.level + 1, expanded) : null;
       if (
         !next ||
         upgrade.targetLevel !== next.level ||
@@ -607,7 +649,7 @@ export class MiningCannon {
         throw new Error('Invalid cannon upgrade');
       if (
         upgrade.stage === 'reserved' &&
-        !inventory.reserve(reservationId(next.level), 'ironBar', next.upgradeBars)
+        !inventory.reserve(reservationId(next.level), next.upgradeMaterial, next.upgradeBars)
       )
         throw new Error('Missing reserved upgrade material');
       cannon.pending = { ...upgrade };
