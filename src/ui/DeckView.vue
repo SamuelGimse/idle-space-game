@@ -71,6 +71,9 @@ import {
   default as PixelIcon,
 } from './PixelIcon.vue';
 import {
+  default as PowerHud,
+} from './PowerHud.vue';
+import {
   default as ProductionPanel,
 } from './ProductionPanel.vue';
 import {
@@ -156,6 +159,7 @@ const {
   toggleDrivePipe,
   toggleDriveBoost,
   manualFlight,
+  exitManualFlight,
   machinePriority,
   setMachinePriority,
   setAutomaticSmeltingMaterial,
@@ -332,6 +336,7 @@ const docked = computed(() => starterDeck && controls.value);
 const workspace = computed(() => {
   if (placementActive.value || panel.value === 'construction') return 'build';
   if (panel.value === 'cannon') return 'guns';
+  if (panel.value === 'solar') return 'power';
   if (panel.value === 'radar' || panel.value === 'cockpit' || panel.value === 'target')
     return 'flight';
   if (
@@ -345,6 +350,7 @@ const workspace = computed(() => {
   return panel.value || 'ship';
 });
 const flightRadar = computed(() => docked.value && workspace.value === 'flight');
+const powerMode = computed(() => docked.value && workspace.value === 'power');
 const gunMode = computed(() => docked.value && workspace.value === 'guns' && !!miningReadout.value);
 const hudPageKey = computed(() =>
   [
@@ -512,6 +518,8 @@ function changeTransportPolicy(event: Event): void {
         >
           <FlightInstrument
             :flight="flight"
+            :manual-flight="manualFlight"
+            @exit-manual="exitManualFlight"
           />
           <DroneControl
             v-if="droneReadout?.active || droneReadout?.queued"
@@ -532,6 +540,7 @@ function changeTransportPolicy(event: Event): void {
         :map="radarMap"
         :closable="panel === 'radar'"
         :flight="flight"
+        :manual-flight="manualFlight"
         :level="radar.level"
         :discoveries="radar.discoveries"
         :targets="radarTargets"
@@ -543,6 +552,7 @@ function changeTransportPolicy(event: Event): void {
         @collector="show('collector')"
         @inspect="inspectRadarTarget"
         @course="setRadarCourse"
+        @exit-manual="exitManualFlight"
       >
         <DroneControl
           v-if="droneReadout?.active || droneReadout?.queued"
@@ -550,6 +560,17 @@ function changeTransportPolicy(event: Event): void {
           @recall="recallMiningDrone"
         />
       </RadarHud>
+      <PowerHud
+        v-if="powerMode"
+        :power="solar"
+        :solar-enabled="solarEnabled"
+        :eva="evaReadout"
+        @close="close"
+        @toggle-solar="toggleSolar"
+        @toggle-priority="togglePowerPriority"
+        @repair="requestEvaRepair"
+        @test-fault="testEvaSolarFault"
+      />
       <GunRack
         v-if="gunMode && miningReadout"
         :mining="miningReadout"
@@ -753,7 +774,7 @@ function changeTransportPolicy(event: Event): void {
           @assign="assignTransport"
         />
         <div
-          v-else-if="panel && !gunMode && (!docked || panel !== 'radar')"
+          v-else-if="panel && !gunMode && !powerMode && (!docked || panel !== 'radar')"
           class="panel popover"
           :class="{ 'edge-panel': docked, 'smelter-panel': docked && panel === 'production' }"
         >
@@ -1169,10 +1190,11 @@ function changeTransportPolicy(event: Event): void {
                 class="choices"
               >
                 <button
+                  v-if="!manualFlight"
                   type="button"
                   @click="toggleManualFlight"
                 >
-                  {{ manualFlight ? 'Stop manual flight' : 'Start manual flight' }}
+                  Start manual flight
                 </button>
                 <button
                   type="button"
@@ -1303,15 +1325,17 @@ function changeTransportPolicy(event: Event): void {
                 {{
                   targetView.orbit?.active
                     ? 'Orbit mode'
-                    : targetView.remaining === 0
-                      ? targetView.cometSearch
-                        ? 'Searched'
-                        : 'Exhausted'
-                      : !targetView.inRange
-                        ? 'Approach target'
-                        : !targetView.stopped
-                          ? 'Brake before operation'
-                          : 'In range'
+                    : targetView.orbit && !targetView.orbit.requirement
+                      ? 'Orbit available'
+                      : targetView.remaining === 0
+                        ? targetView.cometSearch
+                          ? 'Searched'
+                          : 'Exhausted'
+                        : !targetView.inRange
+                          ? 'Approach target'
+                          : !targetView.stopped
+                            ? 'Brake before operation'
+                            : 'In range'
                 }}</small>
               <div
                 class="choices"
@@ -1327,6 +1351,7 @@ function changeTransportPolicy(event: Event): void {
                   v-if="targetView.orbit"
                   type="button"
                   :disabled="!!targetView.orbit.requirement"
+                  :title="targetView.orbit.requirement ?? undefined"
                   @click="targetView.orbit.active ? brakeFlight() : enterOrbit(targetView.id)"
                 >
                   {{ targetView.orbit.active ? 'Exit orbit' : 'Enter orbit' }}

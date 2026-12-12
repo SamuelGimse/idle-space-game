@@ -357,6 +357,12 @@ export class ShipSystems {
   get generation(): number {
     return this.solarEnabled && !this.evaSolarDamaged ? solarArrayWatts : 0;
   }
+  get solarCapacity(): number {
+    return solarArrayWatts;
+  }
+  get electricalCapacity(): number {
+    return this.solarCapacity + (this.batteryCharge === null ? 0 : starterBatteryRate);
+  }
   get availablePower(): number {
     const reserve = Math.min(starterBatteryRate, (this.batteryCharge ?? 0) / simulationStep);
     return this.generation + reserve;
@@ -370,7 +376,7 @@ export class ShipSystems {
   }
   get batteryGauges() {
     if (this.batteryCharge === null) return null;
-    const scale = solarArrayWatts + starterBatteryRate;
+    const scale = this.electricalCapacity;
     return {
       generation: this.generation / scale,
       usage: this.batteryLoadWatts / scale,
@@ -462,12 +468,14 @@ export class ShipSystems {
       this.orbitRadius(planet) + orbitApproach
     )
       return 'Approach the planet to enter orbit.';
-    return this.stopped ? null : 'Stop the ship to enter orbit.';
+    const manualCapture = this.ship.starterDeck && this.manualRequested && !this.autoTarget;
+    return this.stopped || manualCapture ? null : 'Stop the ship to enter orbit.';
   }
 
   enterOrbit(id: SpaceTargetId): boolean {
     if (this.orbitRequirement(id)) return false;
     this.manualRequested = false;
+    this.braking = false;
     this.releaseKeys();
     this.orbitDestination = id;
     return true;

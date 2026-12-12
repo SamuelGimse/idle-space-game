@@ -251,6 +251,16 @@ export const demoTimes = [
   { minute: 420, label: '07:00 Work' },
 ] as const;
 
+const idleElectricalDraw = {
+  smelter: 0,
+  workshop: 0,
+  cultivator: 0,
+  cannons: 0,
+  collector: 0,
+  pipCharger: 0,
+  extraction: 0,
+};
+
 export class CrewSession {
   readonly travel: Journey;
   readonly director: CrewDirector;
@@ -276,6 +286,7 @@ export class CrewSession {
   private automaticSmeltingMaterial: AutomaticSmeltingMaterial = smeltIron.id;
   private completingComputerInstallation = false;
   private powerPriority: PowerPriority = 'production';
+  private electricalDraw = idleElectricalDraw;
   private builderTool: 'installed' | 'assigned' | null = null;
   private policy: TransportMode = 'callum';
   private readonly assignments = new Map<string, TransportMode>();
@@ -543,6 +554,7 @@ export class CrewSession {
     }
     this.construction.restoreGeometry(saved.construction);
     this.systems.restore(saved.systems);
+    this.electricalDraw = idleElectricalDraw;
     const queuedDrone = saved.queuedDrone ?? null;
     if (
       queuedDrone !== null &&
@@ -1356,7 +1368,10 @@ export class CrewSession {
     const battery = this.systems.battery;
     return {
       generation: this.systems.generation,
-      capacity: 100,
+      capacity: this.systems.solarCapacity,
+      electricalCapacity: this.systems.electricalCapacity,
+      draw: this.electricalDraw,
+      totalDraw: Object.values(this.electricalDraw).reduce((sum, watts) => sum + watts, 0),
       demand: demand + (mining?.cannon ?? 0) + (mining?.collector ?? 0),
       powerPriority: this.starterDeck ? this.powerPriorityLabel : null,
       battery: battery && {
@@ -2094,12 +2109,7 @@ export class CrewSession {
   }
 
   enterOrbit(id: SpaceTargetId): boolean {
-    if (
-      this.exclusiveExteriorWork ||
-      (this.starterDeck && this.systems.manualRequested) ||
-      !this.systems.enterOrbit(id)
-    )
-      return false;
+    if (this.exclusiveExteriorWork || !this.systems.enterOrbit(id)) return false;
     if (this.travel.active?.id === 'manual-flight') this.travel.cancel();
     this.exploration.stopMining();
     return true;
@@ -3168,7 +3178,7 @@ export class CrewSession {
       this.systems.solarEnabled,
       this.systems.battery,
       this.powerPriority,
-      this.systems.batteryGauges?.usage,
+      this.electricalDraw,
       this.systems.manualRequested,
       this.systems.autoTarget,
       this.systems.orbitTarget,
@@ -3261,7 +3271,8 @@ export class CrewSession {
       ? {
         solar: this.systems.generation,
         available: this.systems.availablePower,
-        industrial: (this.furnaceWorking ? 60 : 0) + this.craftPowerSupplied,
+        smelter: this.furnaceWorking ? 60 : 0,
+        workshop: this.craftPowerSupplied,
       }
       : null;
     this.director.tick(dt);
@@ -3276,15 +3287,16 @@ export class CrewSession {
       (this.exploration.probe ? this.systems.orbitTarget === miningTarget : this.systems.stopped) &&
       !this.systems.manualRequested &&
       (!miningTarget || !this.miningRequirement(miningTarget));
+    const industrialWatts = batteryStep ? batteryStep.smelter + batteryStep.workshop : 0;
     const extractionWatts =
       batteryStep &&
       miningTarget &&
       canPowerExtraction &&
-      batteryStep.available - batteryStep.industrial - priorityWatts >= 40
+      batteryStep.available - industrialWatts - priorityWatts >= 40
         ? 40
         : 0;
     const foodDemand = this.food.powerDemand;
-    let used = (batteryStep?.industrial ?? 0) + extractionWatts;
+    let used = industrialWatts + extractionWatts;
     if (this.mining && !miningFirst) {
       const available = batteryStep
         ? batteryStep.available - used - foodDemand
@@ -3311,11 +3323,22 @@ export class CrewSession {
       this.systems.orbitTarget,
     );
     if (batteryStep) {
-      const supplied = used + (foodPowered ? foodDemand : 0);
-      const chargerWatts = this.botAvailable
+      const cultivator = foodPowered ? foodDemand : 0;
+      const supplied = used + cultivator;
+      const pipCharger = this.botAvailable
         ? this.bot.receiveCharge(dt, batteryStep.available - supplied)
         : 0;
-      this.systems.settleBattery(dt, batteryStep.solar, supplied + chargerWatts);
+      const mining = this.mining?.powerAllocation;
+      this.electricalDraw = {
+        smelter: batteryStep.smelter,
+        workshop: batteryStep.workshop,
+        cultivator,
+        cannons: mining?.cannon ?? 0,
+        collector: mining?.collector ?? 0,
+        pipCharger,
+        extraction: extractionWatts,
+      };
+      this.systems.settleBattery(dt, batteryStep.solar, supplied + pipCharger);
     }
     this.construction.allocate();
     for (const id of this.assignments.keys()) {

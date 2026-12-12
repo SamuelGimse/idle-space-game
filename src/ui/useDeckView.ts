@@ -881,6 +881,9 @@ export function useDeckView(sprites: SpriteSet) {
     session.toggleManualFlight();
     queueRevision.value++;
   }
+  function exitManualFlight(): void {
+    if (session.systems.manualRequested) toggleManualFlight();
+  }
   function setMachinePriority(priority: MachinePriority): void {
     session.setMachinePriority(priority);
     update();
@@ -1548,6 +1551,7 @@ export function useDeckView(sprites: SpriteSet) {
     toggleDrivePipe,
     toggleDriveBoost,
     manualFlight,
+    exitManualFlight,
     machinePriority,
     setMachinePriority,
     setAutomaticSmeltingMaterial,

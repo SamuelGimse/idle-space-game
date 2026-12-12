@@ -761,7 +761,8 @@ select {
   height: auto;
   font-size: 12px;
 }
-.edge-hud.radar-open .current {
+.edge-hud.radar-open .current,
+.edge-hud.mode-power .current {
   display: none;
 }
 .edge-hud .person {
@@ -960,7 +961,8 @@ select {
     justify-self: end;
   }
   .edge-hud.radar-open,
-  .edge-hud.mode-guns {
+  .edge-hud.mode-guns,
+  .edge-hud.mode-power {
     --radar-top: calc(var(--edge-top) + 75px);
   }
 }
@@ -991,7 +993,8 @@ select {
     --radar-size: min(145px, 43vw);
   }
   .edge-hud.radar-open,
-  .edge-hud.mode-guns {
+  .edge-hud.mode-guns,
+  .edge-hud.mode-power {
     --radar-top: calc(var(--edge-top) + 43px);
   }
 }
