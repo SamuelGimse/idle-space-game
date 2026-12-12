@@ -68,6 +68,7 @@ function engage(): void {
       Obstacles
       <select
         v-model="obstacles"
+        aria-label="Obstacle handling"
       >
         <option
           value="avoid"
