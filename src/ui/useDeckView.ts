@@ -758,11 +758,6 @@ export function useDeckView(sprites: SpriteSet) {
     if (mining) mining.collectorEnabled = !mining.collectorEnabled;
     update();
   }
-  function toggleMiningPriority(): void {
-    const mining = session.mining;
-    if (mining) mining.cannonFirst = !mining.cannonFirst;
-    update();
-  }
   function upgradeCannon(): void {
     if (!session.requestCannonUpgrade()) inform('Upgrade unavailable or insufficient iron bars');
     update();
@@ -1223,7 +1218,6 @@ export function useDeckView(sprites: SpriteSet) {
     testEvaSolarFault,
     toggleCannon,
     toggleMagnet,
-    toggleMiningPriority,
     upgradeCannon,
     cancelMiningUpgrade,
     flight,

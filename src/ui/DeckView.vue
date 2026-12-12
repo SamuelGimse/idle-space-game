@@ -108,7 +108,6 @@ const {
   testEvaSolarFault,
   toggleCannon,
   toggleMagnet,
-  toggleMiningPriority,
   cancelMiningUpgrade,
   flight,
   furnace,
@@ -1241,12 +1240,6 @@ function changeTransportPolicy(event: Event): void {
             >
               {{ miningReadout.automatic ? 'Automatic: On' : 'Automatic: Off' }}
             </button>
-            <button
-              type="button"
-              @click="toggleMiningPriority"
-            >
-              Priority: {{ miningReadout.cannonFirst ? 'Cannon first' : 'Collector first' }}
-            </button>
             <template
               v-if="miningReadout.next"
             >
@@ -1284,6 +1277,8 @@ function changeTransportPolicy(event: Event): void {
               class="readout"
             >
               <small>Range</small><strong>{{ miningReadout.collector.range }} px</strong>
+              <small>Field</small><strong>{{ miningReadout.collectorActive ? 'Active' : 'Inactive' }}</strong>
+              <small>Caught total</small><strong>{{ miningReadout.captured }} ore</strong>
               <small>Buffer</small><strong>{{ miningReadout.buffered }} / {{ miningReadout.collector.capacity }}</strong>
               <small>Incoming</small><strong>{{ miningReadout.incoming }}</strong>
               <small>Delivered</small><strong>{{ miningReadout.delivered }}</strong>
@@ -1303,12 +1298,6 @@ function changeTransportPolicy(event: Event): void {
               @click="toggleMagnet"
             >
               {{ miningReadout.collectorEnabled ? 'Magnet: On' : 'Magnet: Off' }}
-            </button>
-            <button
-              type="button"
-              @click="toggleMiningPriority"
-            >
-              Priority: {{ miningReadout.cannonFirst ? 'Cannon first' : 'Collector first' }}
             </button>
             <template
               v-if="miningReadout.collectorNext"

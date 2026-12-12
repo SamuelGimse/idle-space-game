@@ -29,6 +29,7 @@ import {
 } from '../sim/ship.ts';
 import {
   collisionParts,
+  miningRoomControls,
   modularSolarPosition,
   shipAnchorFor,
 } from '../sim/shipGeometry.ts';
@@ -131,6 +132,8 @@ import {
   surface,
 } from './pixels.ts';
 import {
+  paintCannonMount,
+  paintMagneticReceiver,
   paintRestorationFixture,
 } from './restoration.ts';
 import {
@@ -364,7 +367,11 @@ function paintFixture(
   available: boolean,
 ): void {
   const { item, image, bounds } = furniture;
-  c.drawImage(image, bounds.x, bounds.y);
+  if (item.id === 'collectorIntake' && state.mining) {
+    paintAt(c, item, () => paintMagneticReceiver(c));
+  } else {
+    c.drawImage(image, bounds.x, bounds.y);
+  }
   paintAt(c, item, () => {
     if (item.id === 'garden') {
       const modular = state.carriedFood !== undefined;
@@ -443,6 +450,14 @@ function depth(
           );
       },
     }));
+  const cannon = state.mining ? miningRoomControls(world)?.cannon : undefined;
+  if (cannon) {
+    items.push({
+      depth: cannon.y + cannon.height,
+      bounds: cannon,
+      paint: () => paintCannonMount(c, cannon),
+    });
+  }
   if (state.botFeet && botPose) {
     const feet = actorFeet(state.botFeet);
     const image = art.equipment.pip;
@@ -815,10 +830,27 @@ export function startScene(
     composite.restore();
     const flight = state.flightPosition ?? { x: 0, y: 0 };
     const origin = camera.toWorld({ x: 0, y: 0 });
+    const mining = state.mining?.visuals;
+    const relativePoint = (point: FloorTile) =>
+      camera.toViewport({ x: shipAnchor.x + point.x, y: shipAnchor.y + point.y });
     drawStarfield(screen, canvas.width, canvas.height, {
       x: flight.x + origin.x,
       y: flight.y + origin.y,
     });
+    if (mining?.collector.active) {
+      const intake = relativePoint(mining.collector);
+      const radius = mining.collector.range * camera.zoom;
+      screen.save();
+      screen.beginPath();
+      screen.arc(intake.x, intake.y, radius, 0, Math.PI);
+      screen.fillStyle = '#6dc1ab28';
+      screen.fill();
+      screen.strokeStyle = '#7de5c2c0';
+      screen.lineWidth = 2;
+      screen.setLineDash([6, 4]);
+      screen.stroke();
+      screen.restore();
+    }
     {
       const edge = camera.toWorld({ x: canvas.width, y: canvas.height });
       const targets =
@@ -935,10 +967,7 @@ export function startScene(
       );
       screen.restore();
     } else if (evaMode) evaMotion = new CrewMotion(2);
-    const mining = state.mining?.visuals;
     if (mining) {
-      const relativePoint = (point: FloorTile) =>
-        camera.toViewport({ x: shipAnchor.x + point.x, y: shipAnchor.y + point.y });
       const worldPoint = (point: FloorTile) =>
         relativePoint({ x: point.x - flight.x, y: point.y - flight.y });
       const zoom = camera.zoom;
@@ -973,7 +1002,8 @@ export function startScene(
       block(screen, 0, -2 * zoom, 13 * zoom, 4 * zoom, '#b5b2a4');
       screen.restore();
       block(screen, intake.x - size / 2, intake.y - size / 2, size, size, '#374b53');
-      block(screen, intake.x - size / 4, intake.y, size / 2, size / 3, '#7db5a6');
+      const glow = mining.collector.active ? '#a2f5cb' : '#7db5a6';
+      block(screen, intake.x - size / 4, intake.y, size / 2, size / 3, glow);
     }
     if (camera.exteriorView && state.grid) {
       screen.save();
@@ -996,7 +1026,10 @@ export function startScene(
     const state = read();
     const mining = state.mining?.visuals;
     if (mining) {
+      const controls = miningRoomControls(world);
       for (const action of ['cannon', 'collector'] as const) {
+        const interior = controls?.[action];
+        if (interior && contains(interior, local)) return { action, ...interior };
         const mount = mining[action];
         const bounds = {
           x: shipAnchor.x + mount.x - 12,

@@ -1440,6 +1440,11 @@ async function start(): Promise<void> {
             }),
           );
         storageControls(content);
+      } else if (room.roomId === 'collection' && session.miningEnabled) {
+        content.append(
+          button('Mining Cannon', () => show('cannon')),
+          button('Magnetic Collector', () => show('collector')),
+        );
       }
     }
     if (panel === 'cockpit') cockpitControls(content);
@@ -1505,6 +1510,8 @@ async function start(): Promise<void> {
           );
         } else {
           content.append(
+            block('small', `Field: ${info.collectorActive ? 'Active' : 'Inactive'}`),
+            block('small', `Caught total: ${info.captured} ore`),
             block(
               'small',
               `Buffer ${info.buffered} / ${info.collector.capacity} · Incoming ${info.incoming} · Delivered ${info.delivered}`,
@@ -1516,12 +1523,6 @@ async function start(): Promise<void> {
             }),
           );
         }
-        content.append(
-          button(info.cannonFirst ? 'Priority: Cannon first' : 'Priority: Collector first', () => {
-            mining.cannonFirst = !mining.cannonFirst;
-            renderPanel();
-          }),
-        );
         if (!cannon && info.debrisSites.length) {
           content.append(block('strong', 'Outstanding debris sites'));
           for (const site of info.debrisSites)

@@ -11,6 +11,7 @@ import {
 
 import {
   createModularHome,
+  stationFor,
 } from '../src/content/home.ts';
 import {
   simulationStep,
@@ -111,6 +112,22 @@ test('fresh physical mining candidate delivers ore and bars before coffin and pa
   until(session, () => session.ironBars.total >= 2, 300);
   ok(session.requestCannonUpgrade());
   equal(session.ironBars.reserved, 2);
+  until(session, () => session.mining?.cannon.upgrade?.stage === 'working', 360);
+  const upgrading = session.snapshot();
+  const oldStation = stationFor('collectorIntake', session.travel.ship);
+  const oldPosition = oldStation?.tiles[0];
+  ok(oldStation && oldPosition);
+  session.restore({
+    ...upgrading,
+    callum: {
+      ...upgrading.callum,
+      position: oldPosition,
+      stepEnd: null,
+      progress: 0,
+      order: { ...oldStation, id: 'mining:cannon-work' },
+    },
+  });
+  until(session, () => session.travel.active?.id === 'mining:cannon-install');
   until(session, () => session.mining?.cannon.level === 2, 360);
   equal(session.ironBars.total, 0);
   equal(session.mining.cannon.upgrade, null);
@@ -133,6 +150,43 @@ test('collector reserves finite capacity, preserves power-off custody and restor
   const mounts = miningMounts(world);
   ok(mounts);
   const position = { x: 1900 - mounts.cannon.x, y: 700 - mounts.cannon.y - 136 };
+  for (let step = 0; step < 30 * 720 && mining.readout.incoming < 2; step++) {
+    mining.tick(simulationStep, position, true, 95);
+  }
+  equal(mining.readout.incoming, mining.collector.capacity);
+  equal(mining.readout.captured, 0);
+  equal(mining.readout.collectorActive, true);
+  equal(mining.visuals?.collector.range, mining.collector.range);
+  const pulling = mining.snapshot();
+  mining.tick(simulationStep, position, true, 0);
+  equal(mining.readout.collectorActive, false);
+  equal(mining.visuals?.collector.active, false);
+  deepStrictEqual(mining.snapshot().inbound, pulling.inbound);
+  const restored = new PhysicalMining(world, universe, inventory);
+  restored.restore(pulling);
+  deepStrictEqual(restored.snapshot(), pulling);
+  const firstInbound = pulling.inbound[0];
+  ok(firstInbound);
+  const intake = { x: position.x + mounts.collector.x, y: position.y + mounts.collector.y };
+  restored.restore({
+    ...pulling,
+    version: 2,
+    cannonFirst: true,
+    inbound: firstInbound,
+    cannon: {
+      ...pulling.cannon,
+      fragments: pulling.cannon.fragments.map((fragment) => ({ ...fragment, position: intake })),
+    },
+  });
+  equal(restored.readout.incoming, 1);
+  restored.tick(simulationStep, position, true, 95);
+  equal(restored.readout.buffered, 4, 'All four fragments can arrive on the same tick');
+  equal(restored.readout.captured, 4);
+  equal(restored.readout.fragments, 4);
+  throws(
+    () => restored.restore({ ...pulling, inbound: [firstInbound, firstInbound] }),
+    /Invalid mining custody/,
+  );
   for (let step = 0; step < 30 * 720; step++) {
     mining.tick(simulationStep, position, true, 95);
     ok(mining.readout.buffered + mining.readout.incoming <= mining.collector.capacity);
@@ -146,7 +200,6 @@ test('collector reserves finite capacity, preserves power-off custody and restor
   mining.tick(simulationStep, position, true, 0);
   equal(mining.readout.power.collector, 0);
   const saved = mining.snapshot();
-  const restored = new PhysicalMining(world, universe, inventory);
   restored.restore(saved);
   deepStrictEqual(restored.snapshot(), saved);
   throws(
@@ -179,10 +232,13 @@ test('v1 lifetime registry compacts without replaying a single delivered unit', 
   mining.restore({
     ...oldMining,
     version: 1,
+    cannonFirst: false,
+    inbound: null,
     cannon: { ...oldCannon, version: 1, emitted, collected: delivered },
     delivered,
   });
   equal(mining.readout.delivered, 4096);
+  equal(mining.readout.captured, 4096);
   equal(mining.cannon.activeFragments, 0);
   equal(mining.snapshot().delivered.length, 0);
   equal(inventory.view('ironOre').total, 0);

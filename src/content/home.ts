@@ -8,6 +8,9 @@ import {
   tileKey,
 } from '../sim/ship.ts';
 import {
+  miningRoomControls,
+} from '../sim/shipGeometry.ts';
+import {
   createWorld,
 } from '../sim/world.ts';
 import {
@@ -92,7 +95,19 @@ export function stationsFor(ship?: Ship): readonly Station[] {
   return ship?.layoutId === 'home-v4' ? modularStations : stations;
 }
 
-export function stationFor(id: Fixture['id'], ship?: Ship) {
+export function stationFor(id: Fixture['id'], ship?: Ship): Station | undefined {
+  if (id === 'miningCannon') {
+    const controls = ship && miningRoomControls(ship);
+    if (!controls) return undefined;
+    return {
+      id,
+      name: 'Mining Cannon',
+      action: 'Inspect mining cannon',
+      result: 'Inspecting the mining cannon',
+      tiles: [controls.approach],
+      facing: 'south',
+    };
+  }
   const key = id === 'console' ? 'pilotSeat' : id;
   return stationsFor(ship).find((item) => item.id === key);
 }

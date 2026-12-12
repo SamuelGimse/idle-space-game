@@ -33,8 +33,7 @@ def clock(page, offline):
     close(page, offline)
 
 
-def click_room(page, name, offline):
-    x, y, title = ROOMS[name]
+def click_tile(page, x, y, offline):
     button(page, 'Fit ship').click()
     page.clock.run_for(100)
     box = page.locator('#deck' if offline else 'canvas.deck').bounding_box()
@@ -43,6 +42,11 @@ def click_room(page, name, offline):
     left = box['x'] + (box['width'] - 1240 * scale) / 2
     top = box['y'] + (box['height'] - 480 * scale) / 2
     page.mouse.click(left + (88 + x * 16) * scale, top + (48 + y * 16) * scale)
+
+
+def click_room(page, name, offline):
+    x, y, title = ROOMS[name]
+    click_tile(page, x, y, offline)
     expect(page.locator('#details .heading strong' if offline else '.popover .heading strong')).to_have_text(title)
 
 
@@ -69,11 +73,6 @@ def collector(page):
     button(page, 'Open collector').click()
 
 
-def cannon(page):
-    button(page, 'Radar').click()
-    button(page, 'Open Mining Cannon').click()
-
-
 def delivered(page, offline):
     if offline:
         readout = page.get_by_text(re.compile(r'Buffer \d+ / \d+ · Incoming \d+ · Delivered \d+'))
@@ -87,6 +86,13 @@ def delivered(page, offline):
     return int(readout.locator('xpath=following-sibling::strong[1]').inner_text())
 
 
+def collector_readout(page, label, offline):
+    if offline:
+        return page.get_by_text(re.compile(rf'^{label}: '))
+    name = page.locator('.popover .readout small').filter(has_text=re.compile(rf'^{label}$'))
+    return name.locator('xpath=following-sibling::strong[1]')
+
+
 def run(context, url, output, offline):
     errors = []
     stable = open_game(context, url, errors, offline)
@@ -97,6 +103,16 @@ def run(context, url, output, offline):
     expect(stable.get_by_text('Game saved locally', exact=True)).to_be_visible()
     close(stable, offline)
 
+    context.add_init_script('''
+        window.magnetRangeDraws = 0;
+        const drawDash = CanvasRenderingContext2D.prototype.setLineDash;
+        CanvasRenderingContext2D.prototype.setLineDash = function (pattern) {
+          if (pattern.length === 2 && pattern[0] === 6 && pattern[1] === 4) {
+            window.magnetRangeDraws++;
+          }
+          return drawDash.call(this, pattern);
+        };
+    ''')
     page = open_game(context, url + '?mining=1', errors, offline)
     initial = export(page, offline)
     assert initial['mining']['delivered'] == []
@@ -112,14 +128,24 @@ def run(context, url, output, offline):
     assert not ready['exploration']['coffinFound']
     clock(page, offline)
 
-    cannon(page)
+    click_tile(page, 19.5, 21.625, offline)
     expect(button(page, 'Automatic: On')).to_be_visible()
+    expect(button(page, 'Magnet: On')).to_have_count(0)
+    expect(page.get_by_role('button', name=re.compile(r'^Priority: .* first$'))).to_have_count(0)
     expect(button(page, 'Upgrade cannon')).to_have_count(0)
     expect(button(page, 'Open Construction PC')).to_be_visible()
     expect(page.get_by_text('Level 1 / 10', exact=False)).to_be_visible()
     button(page, 'Automatic: On').click()
     expect(button(page, 'Automatic: Off')).to_be_visible()
     button(page, 'Automatic: Off').click()
+    close(page, offline)
+    click_tile(page, 16.75, 20, offline)
+    expect(button(page, 'Magnet: On')).to_be_visible()
+    expect(button(page, 'Automatic: On')).to_have_count(0)
+    expect(page.get_by_role('button', name=re.compile(r'^Priority: .* first$'))).to_have_count(0)
+    expect(collector_readout(page, 'Caught total', offline)).to_have_text(re.compile(r'0 ore$'))
+    expect(collector_readout(page, 'Field', offline)).to_have_text(re.compile(r'Inactive$'))
+    assert page.evaluate('window.magnetRangeDraws') == 0
     close(page, offline)
 
     button(page, 'Radar').click()
@@ -132,7 +158,17 @@ def run(context, url, output, offline):
     expect(button(page, 'Magnet: On')).to_be_visible()
     expect(button(page, 'Upgrade collector')).to_have_count(0)
     expect(button(page, 'Open Construction PC')).to_be_visible()
+    until(page, lambda: page.evaluate('window.magnetRangeDraws') > 0, seconds=1080, increment=2)
+    expect(collector_readout(page, 'Field', offline)).to_have_text(re.compile(r'\bActive$'))
+    button(page, 'Magnet: On').click()
+    page.clock.run_for(100)
+    expect(collector_readout(page, 'Field', offline)).to_have_text(re.compile(r'Inactive$'))
+    page.evaluate('window.magnetRangeDraws = 0')
+    page.clock.run_for(250)
+    assert page.evaluate('window.magnetRangeDraws') == 0
+    button(page, 'Magnet: Off').click()
     until(page, lambda: delivered(page, offline) >= 1, seconds=1080)
+    expect(collector_readout(page, 'Caught total', offline)).to_have_text(re.compile(r'[1-9]\d* ore$'))
     page.screenshot(path=str(output / ('mining-offline.png' if offline else 'mining-vue.png')))
     close(page, offline)
     mined = export(page, offline)

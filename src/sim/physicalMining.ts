@@ -39,18 +39,18 @@ type CollectorUpgrade = {
 };
 
 export type MiningSnapshot = {
-  version: 1 | 2;
   cannon: CannonSnapshot;
   collectorLevel: number;
   collectorEnabled: boolean;
-  cannonFirst: boolean;
-  inbound: string | null;
   buffer: readonly string[];
   carrying: string | null;
   oreCarrier?: TransportWorker | null;
   delivered: readonly string[];
   collectorUpgrade: CollectorUpgrade | null;
-};
+} & (
+  | { version: 1 | 2; cannonFirst: boolean; inbound: string | null }
+  | { version: 3; inbound: readonly string[] }
+);
 
 type PowerAllocation = { cannon: number; collector: number };
 const zeroPower: PowerAllocation = { cannon: 0, collector: 0 };
@@ -72,9 +72,8 @@ function arrived(travel: Journey, destination: Destination): boolean {
 export class PhysicalMining {
   cannon: MiningCannon;
   collectorEnabled = true;
-  cannonFirst = false;
   private level = 1;
-  private inbound: string | null = null;
+  private inbound: string[] = [];
   private buffer: string[] = [];
   private carrying: string | null = null;
   private carrier: TransportWorker | null = null;
@@ -148,78 +147,75 @@ export class PhysicalMining {
     };
   }
 
-  private candidate(intake: FloorTile): string | null {
-    if (
-      !this.collectorEnabled ||
-      this.magnetUpgrade ||
-      this.buffer.length >= this.collector.capacity
-    )
-      return null;
-    const distance = (point: FloorTile) => Math.hypot(point.x - intake.x, point.y - intake.y);
-    const eligible = this.cannon.fragments.filter(
-      (fragment) =>
-        fragment.position.y >= intake.y && distance(fragment.position) <= this.collector.range,
-    );
-    if (this.inbound && eligible.some((fragment) => fragment.id === this.inbound))
-      return this.inbound;
-    return (
-      eligible.sort(
-        (a, b) => distance(a.position) - distance(b.position) || compareId(a.id, b.id),
-      )[0]?.id ?? null
-    );
+  private captureCandidates(intake: FloorTile): string[] {
+    const { capacity, range } = this.collector;
+    const free = capacity - this.buffer.length;
+    if (!this.collectorEnabled || this.magnetUpgrade || free === 0) return [];
+    const eligible = this.cannon.fragments.flatMap(({ id, position }) => {
+      if (position.y < intake.y) return [];
+      const distance = Math.hypot(position.x - intake.x, position.y - intake.y);
+      return distance <= range ? [{ id, distance }] : [];
+    });
+    const inRange = new Set(eligible.map(({ id }) => id));
+    const selected = this.inbound.filter((id) => inRange.has(id));
+    if (selected.length === free) return selected;
+    const waiting = eligible
+      .filter(({ id }) => !selected.includes(id))
+      .sort((a, b) => a.distance - b.distance || compareId(a.id, b.id));
+    return [...selected, ...waiting.slice(0, free - selected.length).map(({ id }) => id)];
   }
 
   tick(dt: number, position: FloorTile, operational: boolean, watts: number): void {
     const mounts = this.mounts(position);
     if (!mounts) return;
-    this.inbound = operational ? this.candidate(mounts.collector) : null;
+    this.inbound = operational ? this.captureCandidates(mounts.collector) : [];
     const requestCannon = operational && this.cannon.wantsPower(mounts.cannon, true);
-    const requestCollector = !!this.inbound;
     const available = Math.max(0, watts);
-    let cannon = 0;
-    let collector = 0;
-    if (this.cannonFirst) {
-      if (requestCannon && available >= this.cannon.settings.watts)
-        cannon = this.cannon.settings.watts;
-      if (requestCollector && available - cannon >= this.collector.watts)
-        collector = this.collector.watts;
-    } else {
-      if (requestCollector && available >= this.collector.watts) collector = this.collector.watts;
-      if (requestCannon && available - collector >= this.cannon.settings.watts)
-        cannon = this.cannon.settings.watts;
-    }
+    const collector =
+      this.inbound.length && available >= this.collector.watts ? this.collector.watts : 0;
+    const cannon =
+      requestCannon && available - collector >= this.cannon.settings.watts
+        ? this.cannon.settings.watts
+        : 0;
     this.power = { cannon, collector };
     const captured = this.cannon.tick(dt, {
       muzzle: mounts.cannon,
       operational,
       grantedWatts: cannon,
       southFacing: true,
-      ...(collector && this.inbound
-        ? { capture: { id: this.inbound, intake: mounts.collector, speed: this.collector.speed } }
+      ...(collector
+        ? { capture: { ids: this.inbound, intake: mounts.collector, speed: this.collector.speed } }
         : {}),
     });
-    if (captured) {
-      this.buffer.push(captured);
-      this.inbound = null;
+    if (captured.length) {
+      this.buffer.push(...captured);
+      this.inbound = this.inbound.filter((id) => !captured.includes(id));
     }
   }
 
+  private get collectorActive(): boolean {
+    return this.collectorEnabled && this.power.collector > 0;
+  }
+
   get readout() {
+    const delivered = this.delivered.length + this.cannon.retiredDelivered;
+    const carrying = Number(!!this.carrying);
     return {
       cannon: this.cannon.settings,
       next: this.cannon.nextUpgrade,
       automatic: this.cannon.automaticEnabled,
       upgrade: this.cannon.upgrade,
-      cannonFirst: this.cannonFirst,
       collector: this.collector,
       collectorNext: this.collectorNext,
       collectorUpgrade: this.collectorUpgrade,
       collectorEnabled: this.collectorEnabled,
+      collectorActive: this.collectorActive,
       power: this.power,
-      incoming: Number(!!this.inbound),
+      incoming: this.inbound.length,
       buffered: this.buffer.length,
-      carrying: Number(!!this.carrying),
-      delivered: this.delivered.length + this.cannon.retiredDelivered,
+      carrying,
+      delivered,
+      captured: this.buffer.length + carrying + delivered,
       oreCarrier: this.oreCarrier,
       activeFragments: this.cannon.activeFragments,
       fragments: this.cannon.fragmentCount,
@@ -229,7 +225,16 @@ export class PhysicalMining {
   get visuals() {
     const mounts = miningMounts(this.world);
     return mounts
-      ? { ...mounts, projectiles: this.cannon.projectiles, fragments: this.cannon.fragments }
+      ? {
+        ...mounts,
+        collector: {
+          ...mounts.collector,
+          range: this.collector.range,
+          active: this.collectorActive,
+        },
+        projectiles: this.cannon.projectiles,
+        fragments: this.cannon.fragments,
+      }
       : null;
   }
 
@@ -263,7 +268,11 @@ export class PhysicalMining {
     return true;
   }
 
-  private job(travel: Journey, id: string, stationId: 'coffin' | 'collectorIntake') {
+  private job(
+    travel: Journey,
+    id: string,
+    stationId: 'coffin' | 'collectorIntake' | 'miningCannon',
+  ) {
     const station = stationFor(stationId, this.world);
     return station && travel.canReach(station) ? { ...station, id } : null;
   }
@@ -280,11 +289,13 @@ export class PhysicalMining {
     if (upgrade) {
       if (worker !== 'callum') return null;
       const kind = this.cannon.upgrade ? 'cannon' : 'collector';
+      const station = kind === 'cannon' ? 'miningCannon' : 'collectorIntake';
       if (upgrade.stage === 'reserved') {
-        if (!this.job(travel, 'mining:check', 'collectorIntake')) return null;
+        if (!this.job(travel, 'mining:check', station)) return null;
         return this.job(travel, 'mining:' + kind + '-pickup', 'coffin');
       }
-      return this.job(travel, 'mining:' + kind + '-work', 'collectorIntake');
+      const workId = kind === 'cannon' ? 'mining:cannon-install' : 'mining:collector-work';
+      return this.job(travel, workId, station);
     }
     if (
       !allowOre ||
@@ -324,7 +335,7 @@ export class PhysicalMining {
       }
       case 'mining:cannon-pickup':
         return this.cannon.pickupUpgrade();
-      case 'mining:cannon-work':
+      case 'mining:cannon-install':
         return this.cannon.upgrade?.stage === 'carrying'
           ? this.cannon.deliverUpgrade()
           : this.cannon.workUpgrade(dt);
@@ -359,14 +370,13 @@ export class PhysicalMining {
     }
   }
 
-  snapshot(): MiningSnapshot {
+  snapshot(): Extract<MiningSnapshot, { version: 3 }> {
     return {
-      version: 2,
+      version: 3,
       cannon: this.cannon.snapshot(),
       collectorLevel: this.level,
       collectorEnabled: this.collectorEnabled,
-      cannonFirst: this.cannonFirst,
-      inbound: this.inbound,
+      inbound: [...this.inbound],
       buffer: [...this.buffer],
       carrying: this.carrying,
       oreCarrier: this.carrier,
@@ -377,17 +387,20 @@ export class PhysicalMining {
 
   restore(saved: MiningSnapshot): void {
     const level = collectorLevels[saved.collectorLevel - 1];
+    const inbound =
+      saved.version === 3 ? saved.inbound : saved.inbound === null ? [] : [saved.inbound];
     if (
-      (saved.version !== 1 && saved.version !== 2) ||
-      saved.cannon.version !== saved.version ||
+      (saved.version !== 1 && saved.version !== 2 && saved.version !== 3) ||
+      saved.cannon.version !== Math.min(saved.version, 2) ||
       (saved.version === 1 && saved.oreCarrier !== undefined) ||
       !Number.isInteger(saved.collectorLevel) ||
       !level ||
       typeof saved.collectorEnabled !== 'boolean' ||
-      typeof saved.cannonFirst !== 'boolean' ||
+      (saved.version !== 3 && typeof saved.cannonFirst !== 'boolean') ||
       !Array.isArray(saved.buffer) ||
       !Array.isArray(saved.delivered) ||
-      saved.buffer.length + Number(saved.inbound !== null) > level.capacity
+      !Array.isArray(inbound) ||
+      saved.buffer.length + inbound.length > level.capacity
     )
       throw new Error('Invalid collector save');
     const carrier = saved.version === 1 ? (saved.carrying ? 'callum' : null) : saved.oreCarrier;
@@ -398,6 +411,7 @@ export class PhysicalMining {
       throw new Error('Invalid mining carrier');
     const cannon = MiningCannon.fromSnapshot(this.universe, this.inventory, saved.cannon);
     const collected = new Set(cannon.collectedIds);
+    const debris = new Set(cannon.fragments.map(({ id }) => id));
     const custody = [
       ...saved.buffer,
       ...saved.delivered,
@@ -407,7 +421,8 @@ export class PhysicalMining {
       new Set(custody).size !== custody.length ||
       custody.length !== collected.size ||
       custody.some((id) => !collected.has(id)) ||
-      (saved.inbound !== null && !cannon.fragments.some((item) => item.id === saved.inbound)) ||
+      new Set(inbound).size !== inbound.length ||
+      inbound.some((id) => !debris.has(id)) ||
       (saved.carrying !== null && typeof saved.carrying !== 'string') ||
       (saved.cannon.upgrade && saved.collectorUpgrade) ||
       (saved.carrying &&
@@ -434,8 +449,7 @@ export class PhysicalMining {
     this.cannon = cannon;
     this.level = level.level;
     this.collectorEnabled = saved.collectorEnabled;
-    this.cannonFirst = saved.cannonFirst;
-    this.inbound = saved.inbound;
+    this.inbound = [...inbound];
     this.buffer = [...saved.buffer];
     this.carrying = saved.carrying;
     this.carrier = carrier ?? null;
