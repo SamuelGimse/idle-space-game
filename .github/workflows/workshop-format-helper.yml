@@ -1,0 +1,22 @@
+name: Workshop strict formatter diagnostics
+on:
+  push:
+    branches: [qa/85-workshop-final-format]
+permissions:
+  contents: read
+jobs:
+  format:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm run format
+      - name: Exact project-formatted sources
+        run: git diff --no-ext-diff -- src/sim/session.ts src/preview/main.ts tests/workshop.test.ts
+      - run: npm run lint
+      - run: npm run typecheck
