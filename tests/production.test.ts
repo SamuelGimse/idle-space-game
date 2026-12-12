@@ -103,3 +103,43 @@ describe('production pause', () => {
     expect(restored.get('A')?.status).toBe('ready-output');
   });
 });
+
+describe('production order priority', () => {
+  it('reallocates waiting reservations but preserves paused reservations and rejects stale pickup', () => {
+    const orders = new ProductionOrders();
+    orders.submit('A');
+    orders.submit('B');
+    const stale = orders.nextTransport(() => true);
+    if (!stale) throw new Error('Missing pickup');
+    expect(orders.setPriority('B', 'high')).toBe(true);
+    expect(orders.get('A')?.status).toBe('waiting-materials');
+    expect(orders.get('B')?.status).toBe('reserved');
+    expect(orders.arrive(stale)).toBe(false);
+    expect(orders.stock('ironOre')).toEqual(reservedStock);
+    expect(orders.setPaused('B', true)).toBe(true);
+    expect(orders.setPriority('A', 'high')).toBe(true);
+    expect(orders.get('B')?.status).toBe('reserved');
+    expect(orders.nextTransport(() => true)).toBeNull();
+    expect(orders.setPaused('B', false)).toBe(true);
+    const task = orders.nextTransport(() => true);
+    if (!task) throw new Error('Missing resumed pickup');
+    expect(task.orderId).toBe('B');
+    expect(orders.arrive(task)).toBe(true);
+    expect(orders.setPriority('B', 'low')).toBe(false);
+    expect(orders.moveOrder('B', -1)).toBe(false);
+  });
+
+  it('reorders equal-priority work, including crafting, and restores the order', () => {
+    const orders = new ProductionOrders({ ironOre: 1, ironBar: 1 });
+    orders.submit('A');
+    orders.submit('B', 'craftPart');
+    expect(orders.moveOrder('B', -1)).toBe(true);
+    expect(orders.nextTransport(() => true)?.orderId).toBe('B');
+    const restored = new ProductionOrders();
+    restored.restore(orders.snapshot());
+    expect(restored.pending.map((order) => order.id)).toEqual(['B', 'A']);
+    expect(restored.nextTransport(() => true)?.orderId).toBe('B');
+    expect(restored.stock('ironOre')).toEqual(reservedStock);
+    expect(restored.stock('ironBar')).toEqual(reservedStock);
+  });
+});

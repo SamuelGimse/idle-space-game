@@ -77,6 +77,10 @@ import {
   Journey,
 } from './journey.ts';
 import {
+  nextOrderPriority,
+  priorityOf,
+} from './orderPriority.ts';
+import {
   PhysicalMining,
 } from './physicalMining.ts';
 import {
@@ -146,6 +150,7 @@ export type ProductionRow = {
   readonly canCancel: boolean;
   readonly assignment: TransportMode | 'default';
   readonly worker: string;
+  readonly priority: OrderPriority;
   readonly locked: boolean;
   readonly capabilities: WorkCapabilities;
 };
@@ -630,6 +635,15 @@ export class CrewSession {
     }));
   }
 
+  cycleRestorationPriority(id: string): boolean {
+    const row = this.restoration.rows.find((order) => order.id === id);
+    return !!row && this.restoration.setPriority(id, nextOrderPriority(row.priority));
+  }
+
+  moveRestoration(id: string, displacement: number): boolean {
+    return this.restoration.moveOrder(id, displacement);
+  }
+
   setRestorationPaused(id: string, paused: boolean): boolean {
     return this.restoration.setPaused(id, paused);
   }
@@ -851,6 +865,7 @@ export class CrewSession {
           this.cancelProduction(order.id);
       }
     }
+    this.refreshProductionDispatch();
   }
 
   private automaticProduction(): void {
@@ -1673,8 +1688,7 @@ export class CrewSession {
   cyclePriority(id: number): void {
     const row = this.director.queue.find((order) => order.id === id);
     if (!row) return;
-    const next = row.priority === 'normal' ? 'high' : row.priority === 'high' ? 'low' : 'normal';
-    this.director.setPriority(id, next);
+    this.director.setPriority(id, nextOrderPriority(row.priority));
   }
 
   get usedCapacity(): number {
@@ -1741,8 +1755,7 @@ export class CrewSession {
       orderId = `${prefix}-${this.nextProductionId++}`;
     } while (this.production.get(orderId));
     this.production.submit(orderId, recipeId);
-    this.dispatchTransport();
-    this.director.refreshProduction();
+    this.refreshProductionDispatch();
     return true;
   }
 
@@ -1793,6 +1806,7 @@ export class CrewSession {
             : state,
         canCancel: canCancelProduction(order),
         assignment: this.assignments.get(order.id) ?? 'default',
+        priority: priorityOf(order),
         worker: order.paused ? 'None' : worker,
         locked: order.status === 'carrying-ore' || order.status === 'carrying-bar',
       };
@@ -1817,16 +1831,33 @@ export class CrewSession {
       } while (this.production.get(orderId));
     }
     this.production.submit(orderId);
+    this.refreshProductionDispatch();
+    return true;
+  }
+
+  cycleProductionPriority(id: string): boolean {
+    const order = this.production.get(id);
+    if (!order || !this.production.setPriority(id, nextOrderPriority(priorityOf(order))))
+      return false;
+    this.refreshProductionDispatch();
+    return true;
+  }
+
+  moveProduction(id: string, displacement: number): boolean {
+    if (!this.production.moveOrder(id, displacement)) return false;
+    this.refreshProductionDispatch();
+    return true;
+  }
+
+  private refreshProductionDispatch(): void {
     this.dispatchTransport();
     this.director.refreshProduction();
-    return true;
+    this.bot.refresh();
   }
 
   setProductionPaused(id: string, paused: boolean): boolean {
     if (!this.production.setPaused(id, paused)) return false;
-    this.dispatchTransport();
-    this.director.refreshProduction();
-    this.bot.refresh();
+    this.refreshProductionDispatch();
     return true;
   }
 
@@ -1835,9 +1866,7 @@ export class CrewSession {
     if (cancelled) {
       if (isAutomaticOrder(id)) this.production.automaticPriority = 'off';
       this.assignments.delete(id);
-      this.dispatchTransport();
-      this.director.refreshProduction();
-      this.bot.refresh();
+      this.refreshProductionDispatch();
     }
     return cancelled;
   }
