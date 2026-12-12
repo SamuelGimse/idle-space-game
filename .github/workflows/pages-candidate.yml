@@ -240,3 +240,4 @@ jobs:
             qa-output/
           if-no-files-found: ignore
           retention-days: 7
+          overwrite: true
