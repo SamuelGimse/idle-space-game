@@ -23,6 +23,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -32,7 +33,7 @@ jobs:
           python-version: '3.12'
       - name: Verify exact green source
         run: |
-          test "$(git rev-parse HEAD^)" = "$SOURCE_COMMIT"
+          git merge-base --is-ancestor "$SOURCE_COMMIT" HEAD
           test "$(git diff --name-only "$SOURCE_COMMIT" HEAD)" = '.github/workflows/pages-candidate.yml'
           node --version
           npm --version
@@ -83,7 +84,7 @@ jobs:
                   page = browser.new_page()
                   errors = []
                   page.on('pageerror', lambda error: errors.append(str(error)))
-                  page.add_init_script("""() => {
+                  page.add_init_script("""(() => {
                     window.openedDatabases = [];
                     const nativeOpen = IDBFactory.prototype.open;
                     IDBFactory.prototype.open = function(name, ...args) {
@@ -94,7 +95,7 @@ jobs:
                       'idle-space-game:home-checkpoint-v1:modular',
                       'idle-space-game:42e-meals:home-checkpoint-v1'
                     ]) localStorage.setItem(key, JSON.stringify({marker: key}));
-                  }""".replace('() => {', '(' + '() => {', 1) + ')()')
+                  })()""")
                   page.goto(f'http://127.0.0.1:{server.server_port}/')
                   expect(page.locator('canvas.deck')).to_be_visible()
                   page.get_by_role('button', name='Settings', exact=True).click()
