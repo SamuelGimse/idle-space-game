@@ -19,7 +19,21 @@ export const homeSceneSize = { width: 656, height: 352 } as const;
 export const shipAnchor = { x: homeSceneSize.width / 2, y: homeSceneSize.height / 2 } as const;
 
 export const modularSolarPosition = { x: 184, y: 408 } as const;
+const starterSolarPosition = { x: 4, y: 384 } as const;
+const starterShipAnchor = { x: 380, y: 272 } as const;
+
+export function solarPositionFor(ship: Ship): FloorTile {
+  return ship.starterDeck ? starterSolarPosition : modularSolarPosition;
+}
+
+export function sternOffsetFor(ship: Ship): number {
+  if (!ship.starterDeck) return 0;
+  const engine = ship.rooms.find((room) => room.id === 'engine');
+  return engine ? (engine.height - 5) * (sourceTileSize / 2) : 0;
+}
+
 export function shipAnchorFor(ship: Ship): FloorTile {
+  if (ship.starterDeck) return starterShipAnchor;
   return ship.layoutId === 'home-v4' ? { x: 648, y: 256 } : shipAnchor;
 }
 export function tilePosition(point: FloorTile): FloorTile {
@@ -111,17 +125,19 @@ export function collisionParts(ship: Ship): readonly Rectangle[] {
   const engine = ship.rooms.find((room) => room.id === 'engine');
   if (engine) {
     const position = tilePosition(engine);
+    const sternOffset = sternOffsetFor(ship);
     for (const part of sternArtParts) {
       if (ship.layoutId === 'home-v4' && (part.y < 0 || part.y >= 80)) continue;
-      add({ ...part, x: position.x + part.x, y: position.y + part.y });
+      add({ ...part, x: position.x + part.x, y: position.y + sternOffset + part.y });
     }
     if (ship.layoutId === 'home-v4') {
+      const solar = solarPositionFor(ship);
       for (const part of sternArtParts) {
         if (part.y >= 88)
           add({
             ...part,
-            x: modularSolarPosition.x + part.x,
-            y: modularSolarPosition.y + part.y - 88,
+            x: solar.x + part.x,
+            y: solar.y + part.y - 88,
           });
       }
     }
@@ -167,9 +183,25 @@ export function distanceToHull(point: FloorTile, parts: readonly Rectangle[]): n
 
 /** Interior equipment and the walk-up point for the flush-mounted cannon. */
 export function miningRoomControls(ship: Ship) {
-  const room = ship.rooms.find((entry) => entry.id === 'collection');
+  const room = ship.rooms.find(
+    (entry) => entry.id === (ship.starterDeck ? 'storage' : 'collection'),
+  );
   const receiver = ship.fixtures.find((entry) => entry.id === 'collectorIntake');
   if (!room || !receiver) return null;
+  if (ship.starterDeck) {
+    const collector = {
+      ...tilePosition(receiver),
+      width: receiver.width * sourceTileSize,
+      height: receiver.height * sourceTileSize,
+    };
+    return {
+      collector,
+      collectorFloor: { ...collector, height: 0 },
+      cannon: { ...collector, width: 0, height: 0 },
+      approach: { x: receiver.x, y: receiver.y + receiver.height },
+      southWall: collector.y,
+    };
+  }
   const origin = tilePosition(room);
   const approach = { x: room.x + Math.floor((room.width * 3) / 4), y: room.y + room.height - 2 };
   const cannonCenter = tilePosition(approach).x + sourceTileSize / 2;
@@ -196,12 +228,39 @@ export function miningRoomControls(ship: Ship) {
   return { cannon, collector, collectorFloor, approach, southWall };
 }
 
-/** Exterior mounts align with their equipment on the two sides of the room. */
+export const bowCannonIds = ['cannon-port', 'cannon-starboard'] as const;
+export type BowCannonId = (typeof bowCannonIds)[number];
+
+export function isBowCannonId(id: string): id is BowCannonId {
+  return bowCannonIds.some((entry) => entry === id);
+}
+
+function bowCannonMounts(ship: Ship) {
+  const room = ship.rooms.find((entry) => entry.id === 'cockpit');
+  if (!ship.starterDeck || !room) return [];
+  const start = tilePosition(room);
+  const anchor = shipAnchorFor(ship);
+  return bowCannonIds.map((id, index) => {
+    const row = index === 0 ? 32 : room.height * sourceTileSize - 32;
+    const muzzle = {
+      x: start.x + roundedBowRight(room, row) + 22 - anchor.x,
+      y: start.y + row - anchor.y,
+    };
+    return { id, muzzle, repair: { x: muzzle.x + 8, y: muzzle.y } };
+  });
+}
+
+/** Mounts use ship-relative source pixels, shared by rendering and the simulation. */
 export function miningMounts(ship: Ship) {
   const controls = miningRoomControls(ship);
   if (!controls) return null;
   const anchor = shipAnchorFor(ship);
-  const y = controls.southWall + sourceTileSize + 8 - anchor.y;
+  const y = controls.southWall + (ship.starterDeck ? -24 : 24) - anchor.y;
   const mount = (bounds: Rectangle) => ({ x: bounds.x + bounds.width / 2 - anchor.x, y });
-  return { cannon: mount(controls.cannon), collector: mount(controls.collector) };
+  return {
+    cannon: mount(controls.cannon),
+    collector: mount(controls.collector),
+    collectorNorth: ship.starterDeck === true,
+    bow: bowCannonMounts(ship),
+  };
 }

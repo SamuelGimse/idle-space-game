@@ -2,6 +2,7 @@
 
 | Build | Entry point | Status |
 | --- | --- | --- |
+| Compact starter | [Play compact starter](starter-deck.html) | Separate save; six rooms, four hatches, mining, EVA and equipment progression |
 | 42d | [Play](index.html) | Existing stable offline HTML, unchanged |
 | 42d legacy | [Play legacy](legacy.html) | Archived legacy layout |
 | 42e meals | [Play experiment](42e-meals.html) | Experimental offline HTML; browser acceptance pending |

@@ -5,7 +5,15 @@ import type {
 export type Recipe = {
   readonly id: string;
   readonly stationId:
-    'furnace' | 'craftBench' | 'makerBench' | 'desk' | 'pilotSeat' | 'collectorIntake';
+    | 'furnace'
+    | 'craftBench'
+    | 'makerBench'
+    | 'sheetPress'
+    | 'rodMachine'
+    | 'advancedWorkbench'
+    | 'desk'
+    | 'pilotSeat'
+    | 'collectorIntake';
   readonly label: string;
   readonly input: { readonly material: MaterialId; readonly quantity: number };
   readonly durationSeconds: number;
@@ -45,6 +53,46 @@ export const craftRecipes = [
   },
 ] as const satisfies readonly Recipe[];
 
+export const starterCraftRecipes = [
+  {
+    id: 'pressSheet',
+    stationId: 'sheetPress',
+    label: 'Press sheet metal',
+    durationSeconds: 5,
+    powerWatts: 20,
+    input: { material: 'ironBar', quantity: 1 },
+    output: { material: 'metalPlate', quantity: 1 },
+  },
+  {
+    id: 'formRod',
+    stationId: 'rodMachine',
+    label: 'Form metal rod',
+    durationSeconds: 6,
+    powerWatts: 24,
+    input: { material: 'ironBar', quantity: 1 },
+    output: { material: 'metalRod', quantity: 1 },
+  },
+  {
+    id: 'craftAdvancedPart',
+    stationId: 'advancedWorkbench',
+    label: 'Machine mechanical part',
+    durationSeconds: 8,
+    powerWatts: 30,
+    input: { material: 'metalRod', quantity: 1 },
+    output: { material: 'mechanicalPart', quantity: 1 },
+  },
+] as const satisfies readonly Recipe[];
+
+type CraftRecipe = (typeof craftRecipes | typeof starterCraftRecipes)[number];
+
+export const craftStationNames = {
+  craftBench: 'Workbench',
+  makerBench: 'Fabricator',
+  sheetPress: 'Sheet metal press',
+  rodMachine: 'Rod machine',
+  advancedWorkbench: 'Advanced workbench',
+} as const satisfies Record<CraftRecipe['stationId'], string>;
+
 // Installation consumes the delivered component in place; there is no output shipment.
 export const installationRecipes = {
   computer: {
@@ -76,12 +124,17 @@ export const installationRecipes = {
   },
 } as const satisfies Record<string, Recipe>;
 
-export type CraftRecipeId = (typeof craftRecipes)[number]['id'];
+export type CraftRecipeId = CraftRecipe['id'];
 export type InstallationKind = keyof typeof installationRecipes;
 export type InstallationRecipeId = (typeof installationRecipes)[InstallationKind]['id'];
 export type RecipeId = typeof smeltIron.id | CraftRecipeId | InstallationRecipeId;
 
-const recipes = [smeltIron, ...craftRecipes, ...Object.values(installationRecipes)];
+const recipes = [
+  smeltIron,
+  ...craftRecipes,
+  ...starterCraftRecipes,
+  ...Object.values(installationRecipes),
+];
 
 export function isInstallationRecipe(id: RecipeId): id is InstallationRecipeId {
   return Object.values(installationRecipes).some((recipe) => recipe.id === id);

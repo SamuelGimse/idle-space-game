@@ -133,12 +133,17 @@ export class SessionPersistence {
       (session.mealsEnabled ? ':42e-meals' : '') +
       (session.miningEnabled ? ':phase5-mining' : '') +
       (session.evaEnabled ? ':eva' : '') +
-      (session.layoutId === 'home-v4' ? ':modular:bridge-v2' : '');
+      (session.starterDeck
+        ? ':starter-deck'
+        : session.layoutId === 'home-v4'
+          ? ':modular:bridge-v2'
+          : '');
     this.database =
       databaseName +
       (session.mealsEnabled ? '-42e-meals' : '') +
       (session.miningEnabled ? '-phase5-mining' : '') +
-      (session.evaEnabled ? '-eva' : '');
+      (session.evaEnabled ? '-eva' : '') +
+      (session.starterDeck ? '-starter-deck' : '');
     this.slot = slotName + suffix;
     this.journal = journalKey + suffix;
     this.lock = writerLock + suffix;

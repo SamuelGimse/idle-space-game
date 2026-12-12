@@ -172,6 +172,9 @@ function changePage(displacement: number): void {
 .mechanicalPart {
   background-image: url('../assets/items/stockMechanicalPart.png');
 }
+.metalRod {
+  background-image: url('../assets/items/stockMetalRod.png');
+}
 .quantity,
 .reservation {
   position: absolute;

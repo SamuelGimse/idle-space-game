@@ -100,6 +100,12 @@ export class DomesticFood {
     if (this.active) this.enabled = !this.enabled;
   }
 
+  get powerDemand(): number {
+    return this.active && this.enabled && this.cultured + this.held('cultured') < cultureCapacity
+      ? cultureWatts
+      : 0;
+  }
+
   tick(dt: number, powered: boolean): void {
     if (
       !this.active ||
@@ -140,10 +146,7 @@ export class DomesticFood {
       enabled: this.enabled,
       progress: this.progress / cultureSeconds,
       state,
-      demand:
-        this.active && this.enabled && this.cultured + this.held('cultured') < cultureCapacity
-          ? cultureWatts
-          : 0,
+      demand: this.powerDemand,
       meal: this.meals?.readout(elapsed) ?? null,
       slots: Array.from({ length: fridgeCapacity }, (_, index) => ({
         index,

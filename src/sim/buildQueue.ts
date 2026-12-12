@@ -1,4 +1,9 @@
 import {
+  expansionEquipment,
+  expansionModuleNames,
+  isExpansionRoomKind,
+} from '../content/expansionEquipment.ts';
+import {
   stationFor,
 } from '../content/home.ts';
 import {
@@ -10,6 +15,7 @@ import {
 } from './constructionLayout.ts';
 import type {
   Inventory,
+  MaterialId,
 } from './inventory.ts';
 import type {
   Destination,
@@ -22,6 +28,7 @@ import type {
 export const buildCatalog = {
   workshop: 'Workshop module',
   storage: 'Storage module',
+  ...expansionModuleNames,
   'corridor-straight': 'Straight corridor',
   'corridor-corner': 'Corner corridor',
   'corridor-tee': 'T-junction corridor',
@@ -29,6 +36,11 @@ export const buildCatalog = {
 } as const;
 export type BuildKind = keyof typeof buildCatalog;
 export const buildDuration = 10;
+
+export function buildMaterial(kind: BuildKind): MaterialId {
+  return kind === 'robotBay' || kind === 'probeBay' ? 'metalRod' : 'ironBar';
+}
+
 export type BuildOrder = {
   readonly id: string;
   readonly kind: BuildKind;
@@ -57,6 +69,7 @@ function validateSnapshot(saved: BuildSnapshot): void {
     throw new Error('Invalid construction snapshot');
   }
   const ids = new Set<string>();
+  const expansionKinds = new Set<BuildKind>();
   for (const order of [...saved.orders, ...(saved.completed ?? [])]) {
     if (!order || typeof order.id !== 'string') throw new Error('Invalid saved blueprint');
     const number = Number(order.id.slice(6));
@@ -69,6 +82,10 @@ function validateSnapshot(saved: BuildSnapshot): void {
       !Object.hasOwn(buildCatalog, order.kind)
     ) {
       throw new Error('Invalid saved blueprint');
+    }
+    if (isExpansionRoomKind(order.kind)) {
+      if (expansionKinds.has(order.kind)) throw new Error('Duplicate saved expansion module');
+      expansionKinds.add(order.kind);
     }
     ids.add(order.id);
   }
@@ -129,7 +146,11 @@ export class BuildQueue {
     return this.changeCount;
   }
   get carried(): boolean {
-    return this.orders.some((order) => order.stage === 'carrying');
+    return this.carriedMaterial !== null;
+  }
+  get carriedMaterial(): MaterialId | null {
+    const order = this.orders.find((entry) => entry.stage === 'carrying');
+    return order ? buildMaterial(order.kind) : null;
   }
   get active(): boolean {
     return (
@@ -142,8 +163,18 @@ export class BuildQueue {
       order.placement ? [{ ...order.placement, id: order.id, kind: order.kind }] : []);
   }
 
+  canAdd(kind: BuildKind): boolean {
+    if (!Object.hasOwn(buildCatalog, kind)) return false;
+    if (!isExpansionRoomKind(kind)) return true;
+    return (
+      this.world?.starterDeck === true &&
+      !this.orders.some((order) => order.kind === kind) &&
+      !this.completed.some((entry) => entry.kind === kind)
+    );
+  }
+
   add(kind: BuildKind): void {
-    if (!Object.hasOwn(buildCatalog, kind)) throw new Error('Unknown blueprint');
+    if (!this.canAdd(kind)) throw new Error('Unavailable blueprint');
     this.orders.push({ id: `build-${this.nextId++}`, kind, reserved: false });
     this.allocate();
     this.changeCount++;
@@ -209,16 +240,30 @@ export class BuildQueue {
 
   allocate(): void {
     const eligible = this.orders.filter((order) => !order.stage);
-    const capacity =
-      this.inventory.view('ironBar').available + eligible.filter((order) => order.reserved).length;
-    if (eligible.every((order, index) => order.reserved === index < capacity)) return;
+    const availability = new Map<MaterialId, number>();
+    for (const order of eligible) {
+      const material = buildMaterial(order.kind);
+      const capacity = availability.get(material) ?? this.inventory.view(material).available;
+      availability.set(material, capacity + Number(order.reserved));
+    }
+    const current = eligible.every((order) => {
+      const material = buildMaterial(order.kind);
+      const capacity = availability.get(material) ?? 0;
+      availability.set(material, capacity - 1);
+      return order.reserved === capacity > 0;
+    });
+    if (current) return;
     for (const order of eligible) this.inventory.release('construction:' + order.id);
     this.orders = this.orders.map((order) =>
       order.stage
         ? order
         : {
           ...order,
-          reserved: this.inventory.reserve('construction:' + order.id, 'ironBar', 1),
+          reserved: this.inventory.reserve(
+            'construction:' + order.id,
+            buildMaterial(order.kind),
+            1,
+          ),
         });
     this.changeCount++;
   }
@@ -227,9 +272,10 @@ export class BuildQueue {
     if (this.inspection && this.world) {
       const room = this.world.rooms.find((entry) => entry.id === this.inspection);
       if (room) {
+        const equipment = expansionEquipment(room);
         const goal: Destination = {
           id: 'inspect:' + room.id,
-          tiles: [
+          tiles: equipment?.station.tiles ?? [
             { x: room.x + Math.floor(room.width / 2), y: room.y + Math.floor(room.height / 2) },
           ],
           facing: 'south',
@@ -287,7 +333,8 @@ export class BuildQueue {
     )
       return;
     if (!order.stage) {
-      if (!this.inventory.withdraw('construction:' + order.id, 'ironBar', 1)) return;
+      if (!this.inventory.withdraw('construction:' + order.id, buildMaterial(order.kind), 1))
+        return;
       this.replace(order, { ...order, reserved: false, stage: 'carrying', progress: 0 });
       return;
     }
@@ -352,6 +399,8 @@ export class BuildQueue {
 
   restore(saved: BuildSnapshot): void {
     validateSnapshot(saved);
+    if (!this.world?.starterDeck && saved.orders.some((order) => isExpansionRoomKind(order.kind)))
+      throw new Error('Saved expansion requires the compact deck');
     for (const order of saved.orders) {
       if (
         order.placement &&

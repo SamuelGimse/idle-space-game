@@ -57,6 +57,7 @@ async function checkSource(path) {
 // not editable source. Validate their original Git blob hashes instead of
 // rewriting them with Prettier. Updating a release requires explicit review.
 const immutableArtifacts = {
+  'docs/starter-deck.html': 'ed2a5a1451a7447bec9f7c37748e64c943cead1c',
   'docs/candidate.html': 'e955a1037c11e5dc06675f1a43b3bec5ca7a47aa',
   'docs/42e-meals.html': '8950cc33948829828f2340b1f20aad94e44506e0',
   'docs/index.html': '50b782823727bb5e69f3ef2c82278f5f2eba3ec6',

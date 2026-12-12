@@ -53,8 +53,8 @@ import {
   type Ship,
 } from './ship.ts';
 import {
-  modularSolarPosition,
   shipAnchorFor,
+  solarPositionFor,
   sourceTileSize,
   tilePosition,
 } from './shipGeometry.ts';
@@ -118,6 +118,7 @@ export type EvaVisuals = {
 type WorkOwner = {
   available(work: EvaWork): boolean;
   deliver(work: EvaWork): boolean;
+  repairPoint?(targetId: string): FloorTile | undefined;
 };
 
 function same(first: FloorTile, second: FloorTile): boolean {
@@ -191,9 +192,9 @@ export class EvaMission {
   }
 
   private available(work: EvaWork): boolean {
-    return work.kind === 'repair'
-      ? work.targetId === 'solar' && this.solarDamaged && work.damageVersion === this.faultVersion
-      : this.owner.available(work);
+    if (work.kind === 'repair' && work.targetId === 'solar')
+      return this.solarDamaged && work.damageVersion === this.faultVersion;
+    return this.owner.available(work);
   }
 
   private worldPoint(tile: FloorTile): FloorTile {
@@ -215,12 +216,14 @@ export class EvaMission {
     return contains(corridor, point) && isWalkable(this.ship, point) ? point : null;
   }
 
-  private repairPoint(): FloorTile {
+  private repairPoint(targetId: string): FloorTile | undefined {
+    if (targetId !== 'solar') return this.owner.repairPoint?.(targetId);
     const position = this.systems.position;
     const anchor = shipAnchorFor(this.ship);
+    const solar = solarPositionFor(this.ship);
     return {
-      x: position.x + modularSolarPosition.x + 82 - anchor.x,
-      y: position.y + modularSolarPosition.y + 62 + clearance + 2 - anchor.y,
+      x: position.x + solar.x + 82 - anchor.x,
+      y: position.y + solar.y + 62 + clearance + 2 - anchor.y,
     };
   }
 
@@ -240,10 +243,11 @@ export class EvaMission {
     const door = this.ship.doors.find((entry) => entry.id === hatch.innerDoorId);
     if (!exit || !door?.open || !this.travel.canReach(destination('suit', hatch.locker)))
       return false;
+    const repair = work.kind === 'repair' ? this.repairPoint(work.targetId) : undefined;
     const route =
       work.kind === 'salvage'
         ? planWreckEvaRoute(space, hatch.guide, work.targetId, clearance)
-        : planEvaRoute(space, hatch.guide, this.repairPoint(), clearance);
+        : repair && planEvaRoute(space, hatch.guide, repair, clearance);
     if (
       !route ||
       route.some(
@@ -300,9 +304,9 @@ export class EvaMission {
     return true;
   }
 
-  requestRepair(prepare: () => void): boolean {
+  requestRepair(prepare: () => void, targetId = 'solar'): boolean {
     return this.begin(
-      { kind: 'repair', targetId: 'solar', damageVersion: this.faultVersion },
+      { kind: 'repair', targetId, damageVersion: targetId === 'solar' ? this.faultVersion : 0 },
       prepare,
     );
   }
@@ -466,8 +470,10 @@ export class EvaMission {
         }
         if (work.kind === 'repair') {
           if (!this.available(work)) return;
-          this.solarDamaged = false;
-          this.systems.setEvaSolarDamage(false);
+          if (work.targetId === 'solar') {
+            this.solarDamaged = false;
+            this.systems.setEvaSolarDamage(false);
+          } else if (!this.owner.deliver(work)) return;
           this.completed++;
           this.finish();
           return;
@@ -523,9 +529,14 @@ export class EvaMission {
     const outside =
       mission.phase === 'outside' || mission.phase === 'reentry' || mission.crossing > 0;
     const work = mission.plan.work;
+    const repair = work.kind === 'repair' ? this.repairPoint(work.targetId) : undefined;
     const workPoint =
       work.kind === 'repair'
-        ? { ...this.repairPoint(), y: this.repairPoint().y - clearance - 2 }
+        ? repair
+          ? work.targetId === 'solar'
+            ? { ...repair, y: repair.y - clearance - 2 }
+            : { ...repair, x: repair.x - 8 }
+          : null
         : (this.systems.target(work.targetId)?.position ?? null);
     const working =
       mission.excursion?.phase === 'work' &&
@@ -632,9 +643,9 @@ export class EvaMission {
           ? !this.owner.available(work) ||
             work.unitId !== work.targetId + ':' + this.systems.universe.remaining(work.targetId)
           : work.kind !== 'repair' ||
-            work.targetId !== 'solar' ||
-            !saved.solarDamaged ||
-            work.damageVersion !== saved.faultVersion) ||
+            (work.targetId === 'solar'
+              ? !saved.solarDamaged || work.damageVersion !== saved.faultVersion
+              : !this.owner.available(work))) ||
         (excursion !== null &&
           (!validEvaExcursion(excursion) ||
             JSON.stringify(excursion.plan) !== JSON.stringify(plan)))
@@ -673,13 +684,14 @@ export class EvaMission {
         throw new Error('Invalid EVA phase or actor ownership');
       const goal = plan.route.at(-1);
       const target = this.systems.target(work.targetId);
+      const repair = work.kind === 'repair' ? this.repairPoint(work.targetId) : undefined;
       if (
         !goal ||
         (work.kind === 'salvage' &&
           (!target ||
             target.kind !== 'wreck' ||
             Math.abs(evaDistance(goal, target.position) - target.radius - clearance - 1) > 1e-7)) ||
-        (work.kind === 'repair' && !same(goal, this.repairPoint()))
+        (work.kind === 'repair' && (!repair || !same(goal, repair)))
       )
         throw new Error('Invalid EVA work anchor');
     } else this.systems.unlockEva();

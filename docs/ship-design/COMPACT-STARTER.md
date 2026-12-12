@@ -1,0 +1,44 @@
+# Compact starter deck
+
+Open the compact build from the Pages launcher. Add `?starter=1` to the development
+URL to select the same deck. The compact deck runs the meals, physical mining and
+EVA systems together. It has its own save namespace and geometry revision.
+
+## Rooms and access
+
+| Side | Aft | Middle | Forward |
+| --- | --- | --- | --- |
+| North | Cargo and Collection | Greenhouse Galley | Living Quarters |
+| South | EVA and Probe | Smelter | Workshop and Research |
+
+All six rooms have a five-by-five interior. The two-tile spine reaches four sealed
+expansion hatches and the full-width engine bay and cockpit. The EVA side hatch
+and probe floor hatch are separate openings. Both PCs start offline in aft
+cockpit corners. The storage room includes two starter robot chargers.
+
+## Early production
+
+1. Restore Cargo and Collection, recover its scrap and activate the Work PC.
+2. Use the working Airlock to repair each damaged bow cannon from outside.
+3. Bring ore into the collector. A green pulse indicates a buffered fragment.
+   A worker must reach the intake and unload it. Each item transfers to storage
+   after two seconds of unloading.
+4. Restore the furnace and smelt ore into iron bars. Unlock Workshop and the
+   Build PC with the existing bar-based restoration.
+5. Install the sheet press and rod machine after restoring the basic Workshop.
+   The manual workbench and fabricator continue to support initial crafting.
+6. Commission Pip at the Cargo charger. Build a dedicated Robot Bay, Advanced
+   Workshop or Probe Bay at an expansion hatch as materials allow.
+
+The compact layout starts with a solar panel and a small chargeable battery.
+The opposite engine bay
+mount reserves physical space for a future warp fuel installation.
+
+## Verification
+
+Run the normal project checks and the compact browser check after a Vite build.
+
+```sh
+npm run verify
+python qa/phase4/browser-starter.py
+```

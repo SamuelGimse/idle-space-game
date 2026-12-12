@@ -35,7 +35,7 @@ export function evaOuterWall(ship: Ship): FloorTile | null {
   const room = ship.rooms.find((entry) => entry.id === 'airlock');
   if (!room) return null;
   const wall = {
-    x: room.x + Math.floor(room.width / 2),
+    x: room.x + (ship.starterDeck ? 1 : Math.floor(room.width / 2)),
     y: room.y + room.height,
   };
   return ship.walls.some((point) => tileKey(point) === tileKey(wall)) &&
@@ -68,7 +68,7 @@ export function evaAirlockCandidate(
   );
   if (!room || !locker || !innerDoor) return null;
   const chamber = {
-    x: room.x + Math.floor(room.width / 2),
+    x: room.x + (ship.starterDeck ? 1 : Math.floor(room.width / 2)),
     y: room.y + room.height - 1,
   };
   const outerWall = evaOuterWall(ship);

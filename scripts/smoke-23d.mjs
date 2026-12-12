@@ -83,13 +83,7 @@ test('Grid is a paginated projection of the single reservation ledger', () => {
   const inventory = new Inventory({ ironOre: 2600, ironBar: 180 });
   inventory.reserve('production:A', 'ironOre', 142);
   inventory.reserve('build:A', 'ironBar', 103);
-  const stock = () => ({
-    ironOre: inventory.view('ironOre'),
-    ironBar: inventory.view('ironBar'),
-    scrap: inventory.view('scrap'),
-    metalPlate: inventory.view('metalPlate'),
-    mechanicalPart: inventory.view('mechanicalPart'),
-  });
+  const stock = () => Object.fromEntries(materialIds.map((id) => [id, inventory.view(id)]));
   assert.deepEqual(gridTotals(stock()), stock());
   assert.equal(inventoryPage(stock(), 0).pages, 2);
   assert.equal(inventoryPage(stock(), -9).page, 0);

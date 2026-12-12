@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import {
+  computed,
   ref,
 } from 'vue';
 
+import {
+  expansionModuleNames,
+} from '../content/expansionEquipment.ts';
 import type {
   BuildKind,
 } from '../sim/buildQueue.ts';
@@ -16,13 +20,14 @@ import {
   default as ReadoutGauge,
 } from './ReadoutGauge.vue';
 
-defineProps<{
+const props = defineProps<{
   rows: readonly BuildRow[];
   canOrder: boolean;
   placementActive: boolean;
   placementDescription: string;
   placementValid: boolean;
   manageOnly?: boolean;
+  advancedModulesAvailable?: boolean;
   corridorsAvailable?: boolean;
   placementCorridor?: boolean;
 }>();
@@ -41,6 +46,11 @@ const emit = defineEmits<{
   dismiss: [];
 }>();
 const dragging = ref<string | null>(null);
+const orderHelp = computed(() =>
+  props.advancedModulesAvailable
+    ? 'Robot Bay and Probe Bay cost 1 metal rod each. Other modules cost 1 iron bar.'
+    : '1 Iron bar per prototype module · place an outline before construction.');
+const expansionKinds = ['advancedWorkshop', 'robotBay', 'probeBay'] as const;
 const corridors = [
   { kind: 'corridor-straight', label: 'Straight corridor' },
   { kind: 'corridor-corner', label: 'Corner corridor' },
@@ -67,7 +77,7 @@ function drop(index: number): void {
     <strong>Build queue</strong>
     <small
       v-if="!manageOnly"
-    >1 Iron bar per prototype module · place an outline before construction.</small>
+    >{{ orderHelp }}</small>
     <div
       v-if="placementActive && !manageOnly"
       class="placement"
@@ -163,6 +173,19 @@ function drop(index: number): void {
       >
         Queue storage module
       </button>
+      <template
+        v-if="advancedModulesAvailable"
+      >
+        <button
+          v-for="kind in expansionKinds"
+          :key="kind"
+          type="button"
+          :disabled="!canOrder"
+          @click="emit('add', kind)"
+        >
+          Queue {{ expansionModuleNames[kind] }}
+        </button>
+      </template>
       <template
         v-if="corridorsAvailable"
       >

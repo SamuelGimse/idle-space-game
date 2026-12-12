@@ -20,7 +20,7 @@ import {
   roundedBowRight,
 } from '../sim/ship.ts';
 import {
-  modularSolarPosition,
+  solarPositionFor,
 } from '../sim/shipGeometry.ts';
 import {
   type GameState,
@@ -99,12 +99,16 @@ export function placeParts(world: GameState, art: EquipmentArt): Part[] {
     const image = art[id];
     if (!image || !sprite?.light || !sprite.relativeRgb || !sprite.radius)
       throw new Error('Missing art for ' + id);
-    const x = position(fixture).x + (fixture.id === 'desk' && fixture.width === 2 ? 2 : dx);
-    const y = position(fixture).y + dy;
+    const origin = position(fixture);
+    const x = origin.x + (fixture.id === 'desk' && fixture.width === 2 ? 2 : dx);
+    const y = origin.y + dy;
     const [r = 0, g = 0, b = 0] = sprite.relativeRgb;
+    const compactLamp = world.starterDeck && fixture.id === 'bed';
+    const lightX = x + (sprite.light[0] ?? 0);
+    const lightY = y + (sprite.light[1] ?? 0);
     const light: Light = {
-      x: x + (sprite.light[0] ?? 0),
-      y: y + (sprite.light[1] ?? 0),
+      x: compactLamp ? origin.x + 4 : lightX,
+      y: compactLamp ? origin.y + 4 : lightY,
       radius: sprite.radius,
       rgb: [r, g, b],
       pulse: id === 'furnace',
@@ -136,7 +140,7 @@ export function interactiveAreas(world: GameState, parts: Part[]) {
       });
   }
   if (world.layoutId === 'home-v4')
-    areas.push({ ...modularSolarPosition, width: 164, height: 62, action: 'solar' });
+    areas.push({ ...solarPositionFor(world), width: 164, height: 62, action: 'solar' });
   for (const door of world.doors) {
     if (door.passage) continue;
     const locked = door.roomIds.find((id) => world.lockedRooms?.has(id));
@@ -204,6 +208,7 @@ export function barriers(world: GameState): Rectangle[] {
     blocks.push({ ...position(point), width: tile, height: tile });
   }
   for (const obj of world.fixtures) {
+    if (obj.walkable) continue;
     const { x, y } = position(obj);
     blocks.push({ x: x + 2, y: y + 2, width: obj.width * tile - 4, height: obj.height * tile - 5 });
   }
@@ -249,11 +254,26 @@ export function illuminate(
       });
       if (room.id === 'kitchen')
         sources.push({ x: x + 17, y: y + 39, radius: 55, rgb: [1.22, 0.71, 0.36] });
+      if (world.starterDeck && room.id === 'kitchen') {
+        for (const off of [16, 44, 70]) {
+          sources.push({ x: x + off, y: y + 4, radius: 51, rgb: [0.48, 0.95, 0.79] });
+        }
+      }
+      if (world.starterDeck && room.id === 'main-corridor') {
+        for (let off = 20; off < room.width * tile; off += 68) {
+          sources.push({ x: x + off, y: y + 6, radius: 42, rgb: [0.85, 0.6, 0.42] });
+        }
+      }
     }
     if (room.id === 'cockpit') {
       const center = room.roundedBow ? y + room.height * 8 : y + 40;
       if (power.bridge) sources.push({ x: x + 96, y: center, radius: 68, rgb: [0.21, 1.45, 1.06] });
       sources.push({ x: x + 114, y: center, radius: 86, rgb: [0.69, 0.53, 0.51] });
+      if (world.starterDeck && power.bridge) {
+        for (const row of [4, 6, 8]) {
+          sources.push({ x: x + 78, y: y + row * tile, radius: 49, rgb: [0.28, 0.84, 0.92] });
+        }
+      }
     }
   }
   for (const door of world.doors) {

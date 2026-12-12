@@ -11,6 +11,7 @@ import {
 
 import {
   createModularHome,
+  createStarterHome,
   stationFor,
 } from '../src/content/home.ts';
 import {
@@ -56,6 +57,97 @@ function restoreRoom(session: CrewSession, id: string): void {
   session.director.setClock(420);
   ok(session.requestRestoration(id), id);
   until(session, () => !session.roomReadout(id).locked);
+}
+
+test('compact mining resumes EVA repairs and timed unloading through a checkpoint', () => {
+  function starter(): CrewSession {
+    return new CrewSession(createStarterHome(), undefined, 0, false, true, true);
+  }
+
+  let session = starter();
+  restoreRoom(session, 'storage');
+  deepStrictEqual(
+    session.miningReadout?.bowCannons.map((mount) => mount.damaged),
+    [true, true],
+  );
+  ok(session.requestEvaCannonRepair('cannon-port'));
+  until(session, () => !!session.evaVisuals?.outside, 45);
+  const duringEva = session.snapshot();
+  session = starter();
+  session.restore(duringEva);
+  until(session, () => !session.evaReadout?.active);
+  deepStrictEqual(
+    session.miningReadout?.bowCannons.map((mount) => mount.damaged),
+    [false, true],
+  );
+
+  session.setCourse('asteroid');
+  until(session, () => session.systems.stopped && session.systems.withinRange('asteroid'), 240);
+  until(session, () => !session.systems.universe.remaining('asteroid'), 720);
+  session.setCourse('asteroid');
+  until(session, () => session.systems.stopped && session.systems.withinRange('asteroid'), 240);
+  until(session, () => (session.miningReadout?.unloadSecondsRemaining ?? Infinity) < 1.3, 180);
+  equal(session.travel.state, 'arrived');
+  equal(session.travel.active?.id, 'mining:ore-pickup');
+  equal(session.ironOre.total, 0);
+  const duringUnload = session.snapshot();
+  const progress = duringUnload.mining?.unloadingProgress;
+  ok(progress && progress < 2);
+  session = starter();
+  session.restore(duringUnload);
+  deepStrictEqual(session.snapshot().mining, duringUnload.mining);
+  let count = 0;
+  while (session.ironOre.total === 0 && count < 60) {
+    session.tick(simulationStep);
+    count++;
+  }
+  ok(Math.abs(count * simulationStep + progress - 2) < simulationStep);
+  equal(session.ironOre.total, 1);
+  equal(session.miningReadout?.delivered, 1);
+  equal(session.miningReadout?.carrying, 0);
+  equal(session.systems.collisions, 0);
+}, 30_000);
+
+for (const mode of ['manual', 'cruise'] as const) {
+  test(`armed compact bow cannon fires while flying in ${mode} mode`, () => {
+    const world = createStarterHome(false);
+    const session = new CrewSession(world, undefined, 0, false, true, true);
+    const mining = session.mining;
+    const asteroid = session.systems.target('asteroid');
+    const [port, starboard] = miningMounts(world)?.bow ?? [];
+    ok(mining && asteroid && port && starboard);
+    session.director.setClock(420);
+    session.systems.restore({
+      ...session.systems.snapshot(),
+      position: {
+        x: asteroid.position.x - port.muzzle.x - asteroid.radius - 110,
+        y: asteroid.position.y - (port.muzzle.y + starboard.muzzle.y) / 2,
+      },
+    });
+
+    if (mode === 'manual') {
+      session.toggleManualFlight();
+      until(session, () => session.manualFlightReady, 8);
+      ok(session.systems.setKey('KeyW', true));
+    } else {
+      session.setCourse(asteroid.id);
+      equal(session.systems.autoTarget, asteroid.id);
+    }
+
+    until(session, () => session.systems.speed > 0.5, 8);
+    equal(mining.cannon.shotSequence, 1);
+    ok(mining.repairCannon(port.id));
+    mining.cannon.setAutomatic(false);
+    session.tick(simulationStep);
+    equal(mining.cannon.shotSequence, 1);
+    mining.cannon.setAutomatic(true);
+    session.tick(simulationStep);
+    ok(session.systems.speed > 0.5);
+    equal(mining.cannon.shotSequence, 2);
+    equal(mining.cannon.projectiles.length, 1);
+    equal(mining.powerAllocation.collector, 0);
+    equal(mining.powerAllocation.cannon, mining.cannon.settings.watts);
+  });
 }
 
 test('starter scrap remains available for repairs and old smelting queues can be cleared', () => {

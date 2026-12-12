@@ -40,7 +40,9 @@ export class EllieRoutine {
         id: 'ellie',
         name: 'Ellie',
         speed: 1.5,
-        position: { x: 14, y: 14 },
+        position: world.starterDeck
+          ? (stationFor('ellie', world)?.tiles[0] ?? world.astronaut.position)
+          : { x: 14, y: 14 },
       },
     );
     this.travel.go(this.destination('garden'));
@@ -95,6 +97,16 @@ export class EllieRoutine {
   }
 
   private destination(id: ChildActivity): Destination {
+    if (this.travel.ship.starterDeck) {
+      const station = stationFor(id === 'wash' ? 'bath' : id, this.travel.ship);
+      if (station) {
+        const tiles =
+          id === 'desk'
+            ? station.tiles.map((point) => ({ ...point, x: point.x + 1 }))
+            : station.tiles;
+        return { ...goals[id], tiles, facing: station.facing };
+      }
+    }
     if (id === 'desk' && this.travel.ship.layoutId === 'home-v4')
       return { ...goals.desk, tiles: [{ x: 66, y: 8 }] };
     if (id === 'childStool') {

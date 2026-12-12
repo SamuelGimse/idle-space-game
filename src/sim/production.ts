@@ -123,7 +123,10 @@ export function productionStatusLabel(order: ProductionOrder): string {
     case 'waiting-materials':
       return 'Waiting for ' + materialNames[recipe.input.material].toLowerCase();
     case 'carrying-ore':
-      return recipe.output ? 'Carrying materials to Workshop' : 'Carrying component to equipment';
+      if (!recipe.output) return 'Carrying component to equipment';
+      return recipe.stationId === 'sheetPress' || recipe.stationId === 'rodMachine'
+        ? 'Carrying materials to the Smelter room'
+        : 'Carrying materials to Workshop';
     case 'smelting':
       return recipe.output ? 'Crafting' : 'Installing equipment';
     case 'ready-output':

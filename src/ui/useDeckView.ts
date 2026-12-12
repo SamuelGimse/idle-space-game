@@ -12,7 +12,7 @@ import {
 
 import {
   createSelectedHome,
-  roomNames,
+  roomNameFor,
   type Station,
   stationFor as findStation,
   stationsFor,
@@ -20,6 +20,9 @@ import {
 import type {
   CraftRecipeId,
 } from '../content/recipes.ts';
+import {
+  starterEquipmentRestoration,
+} from '../content/restorationCatalog.ts';
 import type {
   ShipCamera,
 } from '../render/camera.ts';
@@ -77,6 +80,9 @@ import {
   tileKey,
 } from '../sim/ship.ts';
 import type {
+  BowCannonId,
+} from '../sim/shipGeometry.ts';
+import type {
   TransportMode,
 } from '../sim/transportPolicy.ts';
 
@@ -90,9 +96,10 @@ export function useDeckView(sprites: SpriteSet) {
   const travel = shallowReactive(new Journey(world));
   const stations = stationsFor(world);
   const stationFor = (id: Station['id']) => findStation(id, world);
-  const mealsEnabled = new URLSearchParams(window.location.search).get('meals') === '1';
-  const miningEnabled = new URLSearchParams(window.location.search).get('mining') === '1';
-  const evaEnabled = new URLSearchParams(window.location.search).get('eva') === '1';
+  const editions = new URLSearchParams(window.location.search);
+  const mealsEnabled = world.starterDeck === true || editions.get('meals') === '1';
+  const miningEnabled = world.starterDeck === true || editions.get('mining') === '1';
+  const evaEnabled = world.starterDeck === true || editions.get('eva') === '1';
   const session = new CrewSession(world, travel, 20, mealsEnabled, miningEnabled, evaEnabled);
   session.setTransportPolicy('auto');
   const persistence = new SessionPersistence(session);
@@ -149,7 +156,7 @@ export function useDeckView(sprites: SpriteSet) {
           world.layoutId === 'home-v4'
             ? door.roomIds
               .filter((id) => id !== 'main-corridor')
-              .map((id) => roomNames[id] ?? id)
+              .map((id) => roomNameFor(world, id))
               .join(' / ')
             : (doorNames[index] ?? door.roomIds.join(' / ')),
         door,
@@ -207,6 +214,15 @@ export function useDeckView(sprites: SpriteSet) {
     void queueRevision.value;
     return session.craftingRecipes;
   });
+  const roomRecipes = computed(() => {
+    const room = selectedRoomId.value;
+    return craftingRecipes.value.filter((recipe) => {
+      if (room === 'sheetPress') return recipe.id === 'pressSheet';
+      if (room === 'rodMachine') return recipe.id === 'formRod';
+      if (room === 'advancedWorkshop') return recipe.id === 'craftAdvancedPart';
+      return room === 'makerLab' && (recipe.id === 'craftPlate' || recipe.id === 'craftPart');
+    });
+  });
   const canOrder = computed(() => {
     void queueRevision.value;
     return session.canOrder;
@@ -238,7 +254,7 @@ export function useDeckView(sprites: SpriteSet) {
   const selectedRoom = computed(() => {
     const obj = selectedItem.value;
     const room = world.rooms.find((entry) => obj && contains(entry, obj));
-    return room ? roomNames[room.id] : '';
+    return room ? roomNameFor(world, room.id) : '';
   });
   const status = computed(() => {
     void queueRevision.value;
@@ -277,7 +293,7 @@ export function useDeckView(sprites: SpriteSet) {
     if (target.action === 'solar') return 'Solar array';
     if (target.action === 'cannon') return 'Mining Cannon';
     if (target.action === 'collector') return 'Magnetic Collector';
-    if (target.action === 'room') return roomNames[target.roomId] ?? target.roomId;
+    if (target.action === 'room') return roomNameFor(world, target.roomId);
     if (target.action === 'expansion') return 'Sealed expansion hatch';
     if (target.action === 'hatch') return doorText(target.door);
     if (target.action === 'select')
@@ -373,6 +389,10 @@ export function useDeckView(sprites: SpriteSet) {
   const evaReadout = computed(() => {
     void queueRevision.value;
     return session.evaReadout;
+  });
+  const probeReadout = computed(() => {
+    void queueRevision.value;
+    return session.probeReadout;
   });
   const miningReadout = computed(() => {
     void queueRevision.value;
@@ -470,12 +490,12 @@ export function useDeckView(sprites: SpriteSet) {
       target: 'Target',
       cannon: 'Mining Cannon',
       collector: 'Magnetic Collector',
-      solar: 'Solar array',
+      solar: selection.value?.id === 'batteryBank' ? 'Battery bank' : 'Solar array',
       settings: 'Settings',
       tasks: 'Equipment directory',
       doors: 'Doors',
       lights: 'Lighting',
-      room: roomNames[selectedRoomId.value] ?? 'Room',
+      room: selectedRoomId.value ? restoreRoom.value.name : 'Room',
       expansion: 'Expansion hatch',
     };
     return titles[panel.value];
@@ -489,8 +509,11 @@ export function useDeckView(sprites: SpriteSet) {
     void minute.value;
     const { buildingProgress, restorationWeld } = session;
     const { accessRoom } = session.restoration;
+    const probe = session.probeReadout;
+    const probePosition = session.probePosition;
     return {
       power,
+      battery: session.systems.batteryGauges,
       ambient: ambient.value / 100,
       reducedEffects: reducedEffects.value,
       route: route.value,
@@ -526,6 +549,8 @@ export function useDeckView(sprites: SpriteSet) {
       evaMode: session.evaEnabled,
       evaSolarDamaged: session.evaReadout?.solarDamaged ?? false,
       ...(session.evaVisuals ? { eva: session.evaVisuals } : {}),
+      ...(probe?.bayId ? { probeCradle: probe.bayId, probeFloorOpen: probe.floorOpen } : {}),
+      ...(probePosition ? { probePosition } : {}),
       pilotSeated: session.pilotSeated,
       coffinFound: session.exploration.coffinFound,
       asteroidOre: session.exploration.asteroidOre,
@@ -602,6 +627,13 @@ export function useDeckView(sprites: SpriteSet) {
     if (room) {
       openRoom(room.id);
       return;
+    }
+    if (world.starterDeck) {
+      const equipment = starterEquipmentRestoration(station.id);
+      if (equipment || station.id === 'advancedWorkbench') {
+        openRoom(equipment ?? 'advancedWorkshop');
+        return;
+      }
     }
     if (
       station.id === 'coffin' &&
@@ -781,15 +813,26 @@ export function useDeckView(sprites: SpriteSet) {
     } else if (kind === 'wreck') {
       const result = session.salvageTarget(id);
       if (result) inform(result === 'coffin' ? 'Storage Coffin recovered' : 'Recovered 1 iron ore');
-    } else session.mineTarget(id);
+    } else if (!session.mineTarget(id) && kind === 'planet' && session.probe) {
+      inform('Probe unavailable: check the launch path and the chamber door');
+    }
     update();
   }
   function recallEva(): void {
     session.recallEva();
     update();
   }
+  function recallProbe(): void {
+    session.probe?.recall();
+    update();
+  }
   function requestEvaRepair(): void {
     if (!session.requestEvaRepair()) inform('EVA repair unavailable');
+    update();
+  }
+  function requestEvaCannonRepair(id: BowCannonId): void {
+    if (!session.requestEvaCannonRepair(id))
+      inform('Park the ship and make sure Callum can reach the Airlock');
     update();
   }
   function testEvaSolarFault(): void {
@@ -797,8 +840,8 @@ export function useDeckView(sprites: SpriteSet) {
     update();
   }
   function beginExpedition(): void {
-    if (session.eva?.active) {
-      inform('Recall EVA first');
+    if (session.exclusiveExteriorWork) {
+      inform('Finish the probe or EVA mission first');
       return;
     }
     if (!window.confirm('Start a new expedition? This resets the current unsaved session.')) return;
@@ -1144,6 +1187,8 @@ export function useDeckView(sprites: SpriteSet) {
     scrap,
     components,
     craftingRecipes,
+    roomRecipes,
+    starterDeck: session.starterDeck,
     legacyLayout,
     upgradeOptions,
     craftPowerSummary,
@@ -1214,7 +1259,10 @@ export function useDeckView(sprites: SpriteSet) {
     miningReadout,
     evaReadout,
     recallEva,
+    probeReadout,
+    recallProbe,
     requestEvaRepair,
+    requestEvaCannonRepair,
     testEvaSolarFault,
     toggleCannon,
     toggleMagnet,
