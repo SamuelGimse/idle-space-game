@@ -123,8 +123,9 @@ function differences(
   if (record(before) && record(after)) {
     const keys = new Set(Object.keys(before));
     if (includeAdded) for (const key of Object.keys(after)) keys.add(key);
-    return [...keys].sort().flatMap((key) =>
-      differences(before[key], after[key], pointer(path, key), includeAdded));
+    return [...keys]
+      .sort()
+      .flatMap((key) => differences(before[key], after[key], pointer(path, key), includeAdded));
   }
   return [{ path, before, after }];
 }
@@ -215,11 +216,7 @@ function readLedger(session: CrewSession, saved: Snapshot): MigrationLedger {
   return { stock, entries };
 }
 
-function geometryFindings(
-  source: Ship,
-  saved: Snapshot,
-  target: TargetLayout,
-): MigrationFinding[] {
+function geometryFindings(source: Ship, saved: Snapshot, target: TargetLayout): MigrationFinding[] {
   const findings: MigrationFinding[] = [];
   // Optimistic unlocked target geometry, not an approved restoration mapping.
   let geometry: Ship = target === 'home-v4' ? createModularHome(false) : createHome();
@@ -230,7 +227,8 @@ function geometryFindings(
       findings.push({
         code: 'GEOMETRY_CONFLICT',
         path: '/construction/completed/' + module.id,
-        detail: 'Existing module cannot retain its placement; explicit attachment mapping required.',
+        detail:
+          'Existing module cannot retain its placement; explicit attachment mapping required.',
       });
     }
   }
@@ -322,7 +320,9 @@ export function inspectMigration(input: unknown, targetLayout: TargetLayout): Mi
     });
   }
   const normalization = differences(original, normalized, '', false);
-  const unexpected = normalization.filter((change) => !documentedNormalization(change, sourceLayout));
+  const unexpected = normalization.filter(
+    (change) => !documentedNormalization(change, sourceLayout),
+  );
   let ledger: MigrationLedger;
   try {
     ledger = readLedger(session, normalized);

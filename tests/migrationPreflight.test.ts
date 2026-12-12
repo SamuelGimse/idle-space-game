@@ -171,6 +171,8 @@ test('conservation rejects changed materials, order IDs, clock or exploration st
   expect(result.findings.some((finding) => finding.code === 'LEDGER_CONFLICT')).toBe(true);
   expect(result.findings.some((finding) => finding.path === '/director/elapsed')).toBe(true);
   expect(result.findings.some((finding) => finding.path === '/production/orders/0/id')).toBe(true);
-  expect(result.findings.some((finding) => finding.path === '/systems/universe/discovered')).toBe(true);
+  expect(result.findings.some((finding) => finding.path === '/systems/universe/discovered')).toBe(
+    true,
+  );
   expect(validateMigrationConservation(source, source).conserved).toBe(true);
 });
