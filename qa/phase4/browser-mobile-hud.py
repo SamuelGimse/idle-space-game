@@ -10,7 +10,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
 
-from playwright.sync_api import expect, sync_playwright
+from playwright.sync_api import Error as PlaywrightError, expect, sync_playwright
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -125,13 +125,13 @@ def run(browser, origin, output, width, height, dpr, baseline=False):
             issues = []
             try:
                 hud_fits(page)
-            except AssertionError as error:
+            except (AssertionError, PlaywrightError) as error:
                 issues.append(str(error))
-            button(page, 'Settings').tap()
-            page.screenshot(path=str(output / f'baseline-settings-{name}.png'))
             try:
+                button(page, 'Settings').tap()
+                page.screenshot(path=str(output / f'baseline-settings-{name}.png'))
                 panel_fits(page, 'settings')
-            except AssertionError as error:
+            except (AssertionError, PlaywrightError) as error:
                 issues.append(str(error))
             print(f'BASELINE {name}: {issues}')
             return bool(issues)
@@ -174,8 +174,13 @@ def run(browser, origin, output, width, height, dpr, baseline=False):
         assert queue.locator('.order').count() >= 5
         assert queue.evaluate('(el) => el.scrollHeight > el.clientHeight')
         zoom = button(legacy, 'Fit ship').inner_text()
+        queue.scroll_into_view_if_needed()
         rect = box(queue)
-        legacy.mouse.move(rect['x'] + rect['width'] / 2, rect['y'] + rect['height'] / 2)
+        panel = box(legacy.locator('.popover'))
+        visible_top = max(rect['y'], panel['y'] + 50)
+        visible_bottom = min(rect['y'] + rect['height'], panel['y'] + panel['height'])
+        assert visible_top < visible_bottom
+        legacy.mouse.move(rect['x'] + rect['width'] / 2, (visible_top + visible_bottom) / 2)
         legacy.mouse.wheel(0, 500)
         for _ in range(10):
             if queue.evaluate('(el) => el.scrollTop') > 0:
@@ -214,6 +219,16 @@ def main():
                 assert any(results), 'Baseline did not reproduce a layout issue'
             else:
                 assert all(results)
+                desktop = browser.new_page(viewport={'width': 1440, 'height': 900})
+                desktop.goto(origin)
+                expect(desktop.locator('canvas.deck')).to_be_visible()
+                hud_fits(desktop)
+                button(desktop, 'Settings').click()
+                inside(desktop, desktop.locator('.popover'), 'desktop settings')
+                button(desktop, 'Close panel').click()
+                expect(desktop.locator('.popover')).to_have_count(0)
+                desktop.close()
+                print('PASS desktop HUD and Settings')
             browser.close()
     finally:
         server.shutdown()
