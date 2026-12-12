@@ -11,7 +11,7 @@
 
 ## Vue candidate
 
-The Pages root is a static launcher when served without Vite. The candidate is a snapshot of the green Phase 4 source commit `e2e977891cfc69e48d2a4c6e2749cf9a6087c800`, built in [workflow run 48874040579](https://github.com/SamuelGimse/idle-space-game/actions/runs/48874040579). The build-only persistence namespace `idle-space-game-candidate` is independent of stable and experimental saves. The generated HTML and [build metadata](candidate-build.json) are pinned to the exact artifact Git blob. Do not import candidate saves into stable. Later merges are not included automatically.
+The Pages root is a static launcher when served without Vite. The candidate is a snapshot of the green Phase 4 source commit `0fc78f517b1eb678a58e656848bee28a1b7dca91`, verified in [source CI 48882860865](https://github.com/SamuelGimse/idle-space-game/actions/runs/48882860865) and built in [candidate run 48945047361](https://github.com/SamuelGimse/idle-space-game/actions/runs/48945047361). The build-only persistence namespace `idle-space-game-candidate` remains independent of stable and experimental saves, and retains the previous candidate namespace. The generated HTML and [build metadata](candidate-build.json) pin the source, dependencies and exact artifact hashes. Candidate browser checks cover persistence, restoration, touch pinch zoom, audio and namespace isolation. Do not import candidate saves into stable. Later merges are not included automatically.
 
 ## Validation for this publication
 
