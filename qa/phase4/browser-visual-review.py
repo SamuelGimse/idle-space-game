@@ -180,13 +180,22 @@ def review_context(browser, origin, output, profile_name, options, state, fixtur
             click_tile(page, 41.5, 3.5)
             expect(page.locator('.popover .heading strong')).to_contain_text('Expansion')
             close(page)
-            # Work PC panel is an actual station. Directory access is not a pixel assertion.
-            button(page, 'Work PC').click()
-            expect(page.locator('.popover')).to_be_visible()
-            close(page)
+            if state == 'restored':
+                # Actual distinct child seat fixture; both actors are away from the cockpit.
+                click_tile(page, 67.5, 13.5)
+                expect(page.locator('.popover .heading strong')).to_have_text('Ellie’s observation seat')
+                close(page)
 
         after = export_save(page)
-        assert after == before, 'Renderer/UI-only review changed the frozen simulation snapshot'
+        differences = [key for key in before if before[key] != after.get(key)]
+        assert after == before, ('Renderer/UI-only review changed the frozen snapshot', differences)
+        # Work PC opening deliberately requests a computer visit in CrewDirector.
+        if not mobile:
+            button(page, 'Work PC').click()
+            expect(page.locator('.popover .heading strong')).to_have_text('Work PC')
+            capture(page, output, prefix + '-work-pc', metadata, state=state,
+                    zoom='Fit', profile=profile_name, intentionalMutation='computer visit')
+            close(page)
         # Deliberate door operation is separate from the immutability check.
         if not mobile and state == 'restored':
             page.keyboard.press('o')
