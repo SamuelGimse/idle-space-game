@@ -58,6 +58,9 @@ import type {
   MachinePriority,
 } from '../sim/production.ts';
 import {
+  readRadarMap,
+} from '../sim/radarMap.ts';
+import {
   downloadCheckpoint,
   importCheckpoint,
   SessionPersistence,
@@ -364,17 +367,15 @@ export function useDeckView(sprites: SpriteSet) {
     return session.roomReadout(selectedRoomId.value);
   });
   const selectedSpaceTarget = ref<SpaceTargetId | null>(null);
+  const radarSelection = ref<SpaceTargetId | null>(null);
   const selectedFurniture = ref('');
   const targetView = computed(() => {
     void queueRevision.value;
     return selectedSpaceTarget.value ? session.targetReadout(selectedSpaceTarget.value) : undefined;
   });
-  const radarTargets = computed(() => {
+  const navigationMap = computed(() => {
     void queueRevision.value;
-    return session.radarTargets.slice(0, 30).flatMap((target) => {
-      const readout = session.targetReadout(target.id);
-      return readout ? [readout] : [];
-    });
+    return readRadarMap(session.systems, radarSelection.value);
   });
   const radar = computed(() => {
     void queueRevision.value;
@@ -554,6 +555,16 @@ export function useDeckView(sprites: SpriteSet) {
     selectedSpaceTarget.value = id;
     panel.value = 'target';
     queueRevision.value++;
+  }
+  function inspectRadarTarget(id: SpaceTargetId): void {
+    if (!session.radarTargets.some((target) => target.id === id)) return;
+    radarSelection.value = id;
+    openTarget(id);
+  }
+  function courseRadarTarget(id: SpaceTargetId): void {
+    if (!session.radarTargets.some((target) => target.id === id && target.remaining > 0)) return;
+    radarSelection.value = id;
+    setCourse(id);
   }
   function cancel() {
     director.skipCurrent();
@@ -1045,7 +1056,9 @@ export function useDeckView(sprites: SpriteSet) {
     furnace,
     solar,
     radar,
-    radarTargets,
+    navigationMap,
+    inspectRadarTarget,
+    courseRadarTarget,
     collectorLevel,
     collectorAvailable,
     openRoom,

@@ -143,3 +143,12 @@ export function readRadarMap(
     selectedId,
   });
 }
+
+export function radarRows(map: RadarMap) {
+  return map.targets.map((target, index) => ({
+    ...target,
+    number: index + 1,
+    label: target.name + ' · ' + Math.round(target.distance) + ' px from center',
+    state: target.outsideRange ? 'Outside radar range' : 'Within radar range',
+  }));
+}

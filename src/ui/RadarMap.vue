@@ -7,13 +7,14 @@ import {
   type RadarMap,
   radarMapCenter,
   radarMapRadius,
+  radarRows,
 } from '../sim/radarMap.ts';
 import type {
   SpaceTargetId,
 } from '../sim/universe.ts';
 
-const props = defineProps<{ map: RadarMap }>();
-const emit = defineEmits<{ inspect: [id: SpaceTargetId] }>();
+const props = defineProps<{ map: RadarMap; courseActions?: boolean }>();
+const emit = defineEmits<{ inspect: [id: SpaceTargetId]; course: [id: SpaceTargetId] }>();
 const sector = computed(() => {
   const point = props.map.sector;
   return point ? point.x + ':' + point.y : 'Unknown';
@@ -21,13 +22,7 @@ const sector = computed(() => {
 const heading = computed(() =>
   props.map.heading === null ? 'Stationary' : (Math.round(props.map.heading) % 360) + '°');
 const range = computed(() => (props.map.range === null ? 'Unavailable' : props.map.range + ' px'));
-const rows = computed(() =>
-  props.map.targets.map((target, index) => ({
-    ...target,
-    number: index + 1,
-    label: target.name + ' · ' + Math.round(target.distance) + ' px from center',
-    state: target.outsideRange ? 'Outside radar range' : 'Within radar range',
-  })));
+const rows = computed(() => radarRows(props.map));
 </script>
 
 <template>
@@ -115,18 +110,32 @@ const rows = computed(() =>
       v-else
       class="targets"
     >
-      <button
+      <div
         v-for="target in rows"
         :key="target.id"
-        type="button"
-        :aria-pressed="target.selected"
-        @click="emit('inspect', target.id)"
+        class="target-row"
       >
-        <strong>{{ target.number }}. {{ target.label }}</strong>
-        <small>{{ target.state }}<template
-          v-if="target.course"
-        > · Current course</template></small>
-      </button>
+        <button
+          type="button"
+          :aria-label="'Inspect ' + target.name"
+          :aria-pressed="target.selected"
+          @click="emit('inspect', target.id)"
+        >
+          <strong>{{ target.number }}. {{ target.label }}</strong>
+          <small>{{ target.state }}<template
+            v-if="target.course"
+          > · Current course</template></small>
+        </button>
+        <button
+          v-if="courseActions"
+          type="button"
+          class="course-action"
+          :aria-label="'Course to ' + target.name"
+          @click="emit('course', target.id)"
+        >
+          Course
+        </button>
+      </div>
     </div>
     <small
       v-if="map.omittedCount"
@@ -196,6 +205,17 @@ text {
   max-height: 170px;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+.target-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px;
+}
+.target-row > button:only-child {
+  grid-column: 1 / -1;
+}
+.course-action {
+  align-content: center;
 }
 button {
   display: grid;

@@ -100,6 +100,8 @@ jobs:
           python qa/phase4/verify_candidate.py --expected-source "$source" --browser
       - name: Vue restoration progression and portable save
         run: python qa/phase4/browser-restoration.py
+      - name: Live Vue radar navigation
+        run: python qa/phase4/browser-radar-live.py
       - name: Vue full material progression and Pip
         run: python qa/phase4/browser-progression.py
       - name: Native touch pinch and selection
@@ -149,12 +151,16 @@ jobs:
       - run: npm run build:offline
       - run: python -m pip install playwright==1.55.0
       - run: python -m playwright install --with-deps chromium
+      - name: Standalone radar navigation
+        run: python qa/phase4/browser-radar-live.py --offline
       - name: Smoke freshly generated candidate, not published 42d
         run: python tests/browser-42c.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: offline-browser-evidence
-          path: test-output-42c/
+          path: |
+            test-output-42c/
+            qa-output/
           if-no-files-found: ignore
           retention-days: 7

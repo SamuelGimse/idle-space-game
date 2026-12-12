@@ -47,6 +47,9 @@ import {
   machinePriorities,
 } from '../sim/production.ts';
 import {
+  readRadarMap,
+} from '../sim/radarMap.ts';
+import {
   downloadCheckpoint,
   importCheckpoint,
   SessionPersistence,
@@ -65,6 +68,9 @@ import {
   transportModeLabels,
   transportModes,
 } from '../sim/transportPolicy.ts';
+import {
+  renderRadarMap,
+} from './radarMapView.ts';
 
 // Standalone test adapter. It deliberately reuses the Vue game's model and renderer.
 function element<T extends HTMLElement>(id: string): T {
@@ -124,6 +130,7 @@ async function start(): Promise<void> {
   let settingsTab: SettingsTab = 'game';
   let selected: Station | undefined;
   let selectedSpaceTarget: string | null = null;
+  let radarSelection: string | null = null;
   let selectedFurniture = '';
   let selectedRoomId = '';
   let selectedPort = '';
@@ -966,33 +973,23 @@ async function start(): Promise<void> {
     });
     upgrade.disabled = universe.radarLevel >= 3;
     container.append(upgrade, block('small', 'Prototype upgrade · no material cost yet.'));
-    const list = block('div', '', 'queue-list');
-    list.dataset.scrollKey = 'radar';
-    for (const target of session.radarTargets.slice(0, 30)) {
-      const row = block('div', '', 'queue-row');
-      const name = block('span', target.name);
-      const readout = session.targetReadout(target.id);
-      name.append(
-        block(
-          'small',
-          `${target.kind} · ${readout?.distance ?? target.distance} px from hull · ${target.remaining} resources`,
-        ),
-      );
-      const open = button('Inspect', () => openTarget(target.id));
-      open.setAttribute('aria-label', `Inspect ${target.name}`);
-      const course = button('Course', () => {
-        session.setCourse(target.id);
-        renderPanel();
-      });
-      course.setAttribute('aria-label', `Course to ${target.name}`);
-      const controls = block('div', '', 'row-controls');
-      controls.append(open, course);
-      row.append(name, controls);
-      list.append(row);
-    }
-    if (!list.childElementCount) list.append(block('small', 'No discoveries yet'));
+    const map = readRadarMap(session.systems, radarSelection);
     container.append(
-      list,
+      renderRadarMap(
+        map,
+        (id) => {
+          if (!session.radarTargets.some((target) => target.id === id)) return;
+          radarSelection = id;
+          openTarget(id);
+        },
+        (id) => {
+          if (!session.radarTargets.some((target) => target.id === id && target.remaining > 0))
+            return;
+          radarSelection = id;
+          session.setCourse(id);
+          renderPanel();
+        },
+      ),
       button('Open collector', () => show('collector')),
     );
   }
@@ -1045,6 +1042,7 @@ async function start(): Promise<void> {
         'small',
         'Prototype resource operation. Physical mining, EVA and probes are planned replacements.',
       ),
+      button('Back to radar', () => show('radar')),
     );
   }
 

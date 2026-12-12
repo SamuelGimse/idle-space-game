@@ -207,6 +207,73 @@
         flex: 1;
         padding: 6px 4px;
       }
+      .radar-map {
+        display: grid;
+        gap: 6px;
+        min-width: 0;
+      }
+      .radar-map .map {
+        width: 100%;
+        max-width: 280px;
+        justify-self: center;
+        background: #0e191a;
+        border: 1px solid #455e59;
+      }
+      .radar-map .ring,
+      .radar-map .crosshair {
+        fill: none;
+        stroke: #54716a;
+      }
+      .radar-map .secondary,
+      .radar-map .crosshair {
+        opacity: 0.45;
+      }
+      .radar-map .ship {
+        fill: #ffe2ac;
+      }
+      .radar-map .velocity {
+        stroke: #8dd6a2;
+        stroke-width: 2;
+      }
+      .radar-map .marker circle {
+        fill: #305b54;
+        stroke: #8dd6a2;
+      }
+      .radar-map .outside circle {
+        fill: #433327;
+        stroke: #d7aa72;
+        stroke-dasharray: 2 2;
+      }
+      .radar-map .course circle,
+      .radar-map .selected circle {
+        stroke: #ffe2ac;
+        stroke-width: 2;
+      }
+      .radar-map text {
+        fill: #ffe2ac;
+        text-anchor: middle;
+        font-size: 9px;
+      }
+      .radar-map .targets {
+        display: grid;
+        gap: 4px;
+        max-height: 170px;
+        overflow-y: auto;
+      }
+      .radar-map .target-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 4px;
+      }
+      .radar-map button {
+        display: grid;
+        gap: 3px;
+        min-width: 0;
+        min-height: 44px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        text-align: left;
+      }
       .queue-list {
         display: grid;
         gap: 4px;

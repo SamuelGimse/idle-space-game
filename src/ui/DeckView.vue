@@ -31,6 +31,9 @@ import {
   default as ProductionPanel,
 } from './ProductionPanel.vue';
 import {
+  default as RadarMap,
+} from './RadarMap.vue';
+import {
   default as ReadoutGauge,
 } from './ReadoutGauge.vue';
 import {
@@ -82,7 +85,9 @@ const {
   furnace,
   solar,
   radar,
-  radarTargets,
+  navigationMap,
+  inspectRadarTarget,
+  courseRadarTarget,
   collectorLevel,
   collectorAvailable,
   openRoom,
@@ -769,37 +774,12 @@ function changeTransportPolicy(event: Event): void {
               Upgrade radar
             </button>
             <small>Prototype upgrade · no material cost yet.</small>
-            <div
-              class="queue-list"
-            >
-              <div
-                v-for="target in radarTargets"
-                :key="target.id"
-                class="queue-row"
-              >
-                <span>{{ target.name
-                }}<small>{{ target.kind }} · {{ target.distance }} px from hull ·
-                  {{ target.remaining }} resources</small></span>
-                <div
-                  class="row-controls"
-                >
-                  <button
-                    type="button"
-                    :aria-label="`Inspect ${target.name}`"
-                    @click="openTarget(target.id)"
-                  >
-                    Inspect
-                  </button>
-                  <button
-                    type="button"
-                    :aria-label="`Course to ${target.name}`"
-                    @click="setCourse(target.id)"
-                  >
-                    Course
-                  </button>
-                </div>
-              </div>
-            </div>
+            <RadarMap
+              :map="navigationMap"
+              course-actions
+              @inspect="inspectRadarTarget"
+              @course="courseRadarTarget"
+            />
             <button
               type="button"
               @click="show('collector')"
@@ -851,6 +831,12 @@ function changeTransportPolicy(event: Event): void {
             >{{ targetView.miningRequirement }}</small>
             <small>Prototype resource operation. Physical mining, EVA and probes are planned
               replacements.</small>
+            <button
+              type="button"
+              @click="show('radar')"
+            >
+              Back to radar
+            </button>
           </template>
           <template
             v-else-if="panel === 'room'"
