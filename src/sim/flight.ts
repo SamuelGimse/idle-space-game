@@ -220,6 +220,21 @@ export class ShipSystems {
     return true;
   }
 
+  /** Reserve exclusive flight control while the normal drive brakes to a stop. */
+  reserveEvaBraking(): boolean {
+    if (this.evaHold || this.orbitDestination) return false;
+    this.manualRequested = false;
+    this.brake();
+    this.evaHold = true;
+    return true;
+  }
+
+  restoreEvaBraking(): boolean {
+    if (this.manualRequested || this.autoTarget || this.orbitDestination || this.course) return false;
+    if (!this.stopped && !this.braking) return false;
+    return this.reserveEvaBraking();
+  }
+
   unlockEva(): void {
     this.evaHold = false;
   }
@@ -997,6 +1012,11 @@ export class ShipSystems {
   private advance(dt: number, atPilot: boolean): void {
     this.boostFuel?.tick(dt);
     if (this.evaHold && !this.orbitDestination) {
+      if (this.braking) {
+        this.decelerate(dt);
+        this.advanceUniverse(dt);
+        return;
+      }
       this.force = zero();
       this.universe.advance(dt, this.location);
       return;

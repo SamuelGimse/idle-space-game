@@ -1361,7 +1361,9 @@ function changeTransportPolicy(event: Event): void {
                         : !targetView.inRange
                           ? 'Approach target'
                           : !targetView.stopped
-                            ? 'Brake before operation'
+                            ? targetView.kind === 'wreck' && evaReadout
+                              ? 'In EVA range · automatic braking'
+                              : 'Brake before operation'
                             : 'In range'
                 }}</small>
               <div
@@ -1520,7 +1522,7 @@ function changeTransportPolicy(event: Event): void {
                 v-else-if="evaReadout && targetView.kind === 'wreck'"
               >{{
                 evaReadout.ready
-                  ? 'Physical EVA · stop in range, finish carried work and order salvage.'
+                  ? 'Physical EVA · approach within 240 px of the wreck. The ship brakes automatically before exit.'
                   : 'Restore Airlock before salvage.'
               }}</small>
               <button

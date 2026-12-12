@@ -121,6 +121,9 @@ import {
   paintEvaTether,
 } from './eva.ts';
 import {
+  EvaMotionView,
+} from './evaMotion.ts';
+import {
   barriers,
   emit,
   type Hotspot,
@@ -922,7 +925,7 @@ export function startScene(
   let lightKey = '';
   let lighting: ReturnType<typeof illuminate> | undefined;
   const callumMotion = new CrewMotion(2, approvedWalkFrames, approvedWalkCycles.callum);
-  let evaMotion = new CrewMotion(2);
+  let evaMotion = new EvaMotionView();
   const ellieMotion = new CrewMotion(4, approvedWalkFrames, approvedWalkCycles.ellie);
   const botMotion = new CrewMotion(3);
   function refreshLayout(blueprints: readonly BlueprintVisual[]): void {
@@ -968,6 +971,7 @@ export function startScene(
   let previous = 0;
   let lastPaint = 0;
   let lastRegion = '';
+  let lastEvaState = '';
   let lastPipMoving = false;
   let request = 0;
 
@@ -1034,10 +1038,12 @@ export function startScene(
     const shipVisible = viewWidth > 0 && viewHeight > 0;
     const regionKey = `${left},${top},${viewWidth},${viewHeight}`;
     const feet = actorFeet(travel.feet);
-    if (shipVisible && (now - lastPaint >= 29 || regionKey !== lastRegion)) {
+    const evaState = String(state.eva?.outside) + ':' + String(state.eva?.suited);
+    if (shipVisible && (now - lastPaint >= 29 || regionKey !== lastRegion || evaState !== lastEvaState)) {
       const dt = lastPaint ? Math.min(0.2, (now - lastPaint) / 1000) : 0;
       lastPaint = now;
       lastRegion = regionKey;
+      lastEvaState = evaState;
       const key =
         Object.values(state.power).join() + world.doors.map((door) => door.open).join() + locks;
       if (!lighting || key !== lightKey) {
@@ -1416,40 +1422,48 @@ export function startScene(
     }
     const eva = state.eva;
     if (eva?.position) {
-      const toScreen = (point: FloorTile) =>
-        camera.toViewport({
-          x: shipAnchor.x + point.x - flight.x,
-          y: shipAnchor.y + point.y - flight.y,
-        });
+      // EVA positions and tether are sampled at the same physics instant as
+      // the ship. Subtract that sample, not the independently interpolated flight view.
+      const actualFlight = state.flightPosition ?? flight;
+      const relative = (point: FloorTile) => ({
+        x: point.x - actualFlight.x,
+        y: point.y - actualFlight.y,
+      });
+      const floating = world.starterDeck === true && !eva.working;
+      const direction =
+        eva.working && eva.workPoint ? evaFacing(eva.position, eva.workPoint, 'south') : undefined;
+      const { position: smooth, pose, bank } = evaMotion.frame(
+        now,
+        frameSeconds,
+        {
+          position: relative(eva.position),
+          time: state.universe?.time ?? time,
+          working: eva.working,
+          ...(direction ? { workFacing: direction } : {}),
+        },
+        floating,
+      );
+      const tether = eva.tether.map(relative);
+      if (tether.length > 1) tether[tether.length - 1] = smooth;
       const zoom = camera.zoom;
       paintEvaTether(
         screen,
         art.equipment,
-        eva.tether,
-        toScreen,
+        tether,
+        relativePoint,
         zoom,
         world.starterDeck && !state.reducedEffects ? time : undefined,
       );
-      const point = toScreen(eva.position);
-      const direction =
-        eva.working && eva.workPoint ? evaFacing(eva.position, eva.workPoint, 'south') : undefined;
-      const pose = evaMotion.update(
-        { x: eva.position.x / tile, y: eva.position.y / tile },
-        time,
-        direction,
-      );
+      const point = relativePoint(smooth);
       screen.save();
       screen.translate(point.x, point.y);
       screen.scale(zoom, zoom);
-      const floating = world.starterDeck && !eva.working;
-      if (floating) {
-        const bank = pose.direction === 'west' ? -1 : 1;
-        screen.rotate(
-          bank * (pose.moving ? 0.18 : 0.04) +
-            (state.reducedEffects ? 0 : Math.sin(time * 2) * 0.05),
-        );
-        if (pose.moving && !state.reducedEffects)
-          drawVentParticles(screen, -bank * 9, -3, time, '#9bd5e2', 11, 4);
+      if (floating && !state.reducedEffects) {
+        screen.rotate(bank + Math.sin(time * 2) * 0.025);
+        if (pose.moving) {
+          const side = pose.direction === 'west' ? 1 : -1;
+          drawVentParticles(screen, side * 9, -3, time, '#9bd5e2', 11, 4);
+        }
       }
       drawEvaCrew(
         screen,
@@ -1463,7 +1477,7 @@ export function startScene(
         !!state.reducedEffects,
       );
       screen.restore();
-    } else if (evaMode) evaMotion = new CrewMotion(2);
+    } else if (evaMode) evaMotion = new EvaMotionView();
     if (mining) {
       const worldPoint = (point: FloorTile) =>
         relativePoint({ x: point.x - flight.x, y: point.y - flight.y });

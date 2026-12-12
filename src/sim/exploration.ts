@@ -54,9 +54,10 @@ export function inInteractionRange(
   id: SpaceTargetId,
   parts: readonly Rectangle[],
   targets: readonly SpaceTarget[] = spaceTargets,
+  range = interactionGap,
 ): boolean {
   const gap = targetGap(position, id, parts, targets);
-  return gap >= -collisionEpsilon && gap <= interactionGap + collisionEpsilon;
+  return gap >= -collisionEpsilon && gap <= range + collisionEpsilon;
 }
 
 export function canOccupy(
@@ -302,26 +303,37 @@ export class Exploration {
     return true;
   }
 
-  canSalvage(position: FloorTile, id = 'wreck'): boolean {
+  canSalvage(
+    position: FloorTile,
+    id = 'wreck',
+    hull = collisionParts(this.ship),
+    range = interactionGap,
+  ): boolean {
+    const target = this.universe.target(id);
     return (
-      this.universe.target(id)?.kind === 'wreck' &&
+      target?.kind === 'wreck' &&
       this.universe.remaining(id) > 0 &&
-      this.inRange(position, id) &&
+      inInteractionRange(position, id, hull, [target], range) &&
       (id === 'wreck' || this.coffinFound)
     );
   }
 
   recover(position: FloorTile): boolean {
-    if (this.coffinFound || !this.canSalvage(position)) return false;
-    if (!this.universe.consume('wreck')) return false;
-    this.recovered = true;
-    return true;
+    return !this.coffinFound && this.salvage(position, () => {}) === 'coffin';
   }
 
-  salvage(position: FloorTile, deposit: () => void, id = 'wreck'): 'coffin' | 'ore' | null {
-    if (!this.canSalvage(position, id)) return null;
-    if (!this.coffinFound) return this.recover(position) ? 'coffin' : null;
-    if (!this.universe.consume(id)) return null;
+  salvage(
+    position: FloorTile,
+    deposit: () => void,
+    id = 'wreck',
+    hull = collisionParts(this.ship),
+    range = interactionGap,
+  ): 'coffin' | 'ore' | null {
+    if (!this.canSalvage(position, id, hull, range) || !this.universe.consume(id)) return null;
+    if (!this.coffinFound) {
+      this.recovered = true;
+      return 'coffin';
+    }
     deposit();
     return 'ore';
   }

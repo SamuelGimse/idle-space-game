@@ -68,6 +68,8 @@ const workSeconds = 8;
 const cycleSeconds = 3;
 const suitSeconds = 2;
 const surveyRadius = 2400;
+/** Provisional hull-to-wreck operating range; the actual tether route must also be clear. */
+export const evaSalvageRange = 240;
 const phases = [
   'suit',
   'chamber',
@@ -100,6 +102,7 @@ export type EvaMissionSave = {
   readonly solarDamaged: boolean;
   readonly completed: number;
   readonly mission: Mission | null;
+  readonly pending?: EvaWork;
 };
 
 export type EvaCargo = 'coffin' | 'ore' | null;
@@ -140,6 +143,8 @@ function clone<T>(value: T): T {
 /** One exclusive Callum order, using the real interior Journey and external route. */
 export class EvaMission {
   private mission: Mission | null = null;
+  private pending: EvaWork | null = null;
+  private failure: string | null = null;
   private nextId = 1;
   private faultVersion = 0;
   private completed = 0;
@@ -169,7 +174,7 @@ export class EvaMission {
   }
 
   get active(): boolean {
-    return this.mission !== null;
+    return this.mission !== null || this.pending !== null;
   }
 
   get ready(): boolean {
@@ -258,12 +263,26 @@ export class EvaMission {
 
   private begin(work: EvaWork, prepare: () => void): boolean {
     const shipRelative = work.kind === 'repair' && this.systems.orbitTarget !== null;
-    if (
-      this.active ||
-      !this.ready ||
-      !this.systems.canHoldForEva(shipRelative) ||
-      !this.available(work)
-    )
+    if (this.active || !this.ready || !this.available(work)) return false;
+    if (this.systems.canHoldForEva(shipRelative)) return this.startMission(work, prepare);
+    // Check interior access before reserving the drive. The exterior route
+    // is planned only after braking, using the actual stopped position.
+    const locker = stationFor('evaLocker', this.ship)?.tiles[0];
+    const hatch = this.ship.doors.find(
+      (door) => door.roomIds.includes('airlock') && door.roomIds.includes('main-corridor'),
+    );
+    if (!locker || !hatch?.open || !this.travel.canReach(destination('suit', locker)))
+      return false;
+    if (!this.systems.reserveEvaBraking()) return false;
+    prepare();
+    this.pending = work;
+    this.failure = null;
+    return true;
+  }
+
+  private startMission(work: EvaWork, prepare: () => void): boolean {
+    const shipRelative = work.kind === 'repair' && this.systems.orbitTarget !== null;
+    if (!this.ready || !this.systems.canHoldForEva(shipRelative) || !this.available(work))
       return false;
     const space = this.space(shipRelative);
     const hatch = evaAirlockCandidate(space, clearance);
@@ -289,6 +308,7 @@ export class EvaMission {
     )
       return false;
     prepare();
+    this.failure = null;
     this.mission = {
       phase: 'suit',
       ...(shipRelative ? { shipRelative: true } : {}),
@@ -319,7 +339,6 @@ export class EvaMission {
     if (
       !universe.isKnown(targetId) ||
       universe.target(targetId)?.kind !== 'wreck' ||
-      !this.systems.withinRange(targetId) ||
       universe.remaining(targetId) <= 0
     )
       return false;
@@ -344,11 +363,22 @@ export class EvaMission {
   }
 
   recall(): void {
+    if (this.pending) {
+      this.finish();
+      return;
+    }
     if (this.mission) this.mission.recall = true;
   }
 
   blocksDoor(id: string): boolean {
-    return this.mission?.hatch.innerDoorId === id;
+    return (
+      this.mission?.hatch.innerDoorId === id ||
+      (!!this.pending &&
+        this.ship.doors.some(
+          (door) => door.id === id && door.roomIds.includes('airlock') &&
+            door.roomIds.includes('main-corridor'),
+        ))
+    );
   }
 
   private arrived(id: string, point: FloorTile): boolean {
@@ -404,13 +434,25 @@ export class EvaMission {
 
   private finish(): void {
     this.mission = null;
+    this.pending = null;
     this.travel.cancel();
     this.systems.unlockEva();
   }
 
   tick(dt: number): void {
+    if (!Number.isFinite(dt) || dt <= 0 || !this.systems.evaLocked) return;
+    if (this.pending) {
+      if (!this.systems.canHoldForEva()) return;
+      const work = this.pending;
+      this.pending = null;
+      if (!this.startMission(work, () => {})) {
+        this.failure = 'EVA cancelled: target out of range or no clear Airlock route after braking.';
+        this.finish();
+      }
+      return;
+    }
     const mission = this.mission;
-    if (!mission || !Number.isFinite(dt) || dt <= 0 || !this.systems.evaLocked) return;
+    if (!mission) return;
     const work = mission.plan.work;
     switch (mission.phase) {
       case 'suit':
@@ -539,11 +581,14 @@ export class EvaMission {
     const excursion = mission?.excursion;
     const lock = mission ? evaAirlockReadout(mission.airlock) : null;
     return {
-      active: !!mission,
+      active: this.active,
       ready: this.ready,
+      failure: this.failure,
       phase:
-        mission?.phase === 'outside' ? (excursion?.phase ?? 'outside') : (mission?.phase ?? 'idle'),
-      targetId: mission?.plan.work.targetId ?? null,
+        mission?.phase === 'outside'
+          ? (excursion?.phase ?? 'outside')
+          : (mission?.phase ?? (this.pending ? 'braking' : 'idle')),
+      targetId: mission?.plan.work.targetId ?? this.pending?.targetId ?? null,
       pressure: lock?.pressure ?? 1,
       innerOpen: lock?.innerOpen ?? true,
       outerOpen: lock?.outerOpen ?? false,
@@ -625,6 +670,7 @@ export class EvaMission {
       solarDamaged: this.solarDamaged,
       completed: this.completed,
       mission: this.mission,
+      ...(this.pending ? { pending: this.pending } : {}),
     });
   }
 
@@ -644,6 +690,26 @@ export class EvaMission {
     )
       throw new Error('Invalid EVA save');
     const mission = saved.mission;
+    const pending = saved.pending;
+    if (pending !== undefined) {
+      const universe = this.systems.universe;
+      if (
+        mission ||
+        !pending ||
+        !this.ready ||
+        (pending.kind === 'salvage'
+          ? !universe.isKnown(pending.targetId) ||
+            universe.target(pending.targetId)?.kind !== 'wreck' ||
+            universe.remaining(pending.targetId) <= 0 ||
+            pending.unitId !== pending.targetId + ':' + universe.remaining(pending.targetId)
+          : pending.kind !== 'repair' ||
+            (pending.targetId === 'solar'
+              ? !saved.solarDamaged || pending.damageVersion !== saved.faultVersion
+              : !this.owner.available(pending))) ||
+        !this.systems.restoreEvaBraking()
+      )
+        throw new Error('Invalid pending EVA mission');
+    }
     let recallLegacyRepair = false;
     if (mission) {
       const { plan, hatch, phase, excursion, airlock } = mission;
@@ -741,12 +807,14 @@ export class EvaMission {
         (work.kind === 'repair' && (!repair || (!same(goal, repair) && !recallLegacyRepair)))
       )
         throw new Error('Invalid EVA work anchor');
-    } else this.systems.unlockEva();
+    } else if (!pending) this.systems.unlockEva();
     this.nextId = saved.nextId;
     this.faultVersion = saved.faultVersion;
     this.solarDamaged = saved.solarDamaged;
     this.completed = saved.completed;
     this.mission = clone(mission);
+    this.pending = pending ? clone(pending) : null;
+    this.failure = null;
     if (recallLegacyRepair) this.recall();
     this.systems.setEvaSolarDamage(this.solarDamaged);
   }
