@@ -170,6 +170,9 @@ const {
   usedCapacity,
   ambient,
   taskQueue,
+  activeWorkCapability,
+  pauseWork,
+  pauseProduction,
   productionRows,
   productionSummary,
   ironOre,
@@ -579,7 +582,7 @@ function changeTransportPolicy(event: Event): void {
                 <small>{{ order.status }} · Callum</small>
                 <button
                   type="button"
-                  :disabled="!order.canCancel"
+                  :disabled="!order.capabilities.actions.cancel.allowed"
                   @click="cancelRestoration(order.id)"
                 >
                   Cancel restoration
@@ -604,6 +607,8 @@ function changeTransportPolicy(event: Event): void {
                 :summary="queueSummary"
                 :active-id="activeOrderId"
                 :active-progress="activeProgress"
+                :active-capability="activeWorkCapability"
+                @pause="pauseWork"
                 @reorder="reorder"
                 @remove="removeOrder"
                 @priority="cyclePriority"
@@ -621,6 +626,7 @@ function changeTransportPolicy(event: Event): void {
               :storage-ready="storageReady"
               :can-order="canOrder"
               @cancel="cancelProduction"
+              @pause="pauseProduction"
               @assign="assignTransport"
             />
             <template
@@ -698,6 +704,7 @@ function changeTransportPolicy(event: Event): void {
             @priority="setMachinePriority"
             @order="orderIron"
             @cancel="cancelProduction"
+            @pause="pauseProduction"
             @inspect="perform"
             @assign="assignTransport"
           />
@@ -755,6 +762,7 @@ function changeTransportPolicy(event: Event): void {
               :storage-ready="storageReady"
               :can-order="canOrder"
               @cancel="cancelProduction"
+              @pause="pauseProduction"
               @assign="assignTransport"
             />
           </template>

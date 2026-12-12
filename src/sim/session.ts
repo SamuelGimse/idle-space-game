@@ -97,6 +97,11 @@ import {
   transportModeLabels,
   type TransportWorker,
 } from './transportPolicy.ts';
+import {
+  type WorkCapabilities,
+  workCapabilities,
+  workCapabilityContext,
+} from './workCapabilities.ts';
 
 type Home = ReturnType<typeof createHome>;
 
@@ -106,6 +111,7 @@ export type QueueRow = {
   priority: OrderPriority;
   status: string;
   progress: number;
+  capabilities: WorkCapabilities;
 };
 
 export type BuildRow = {
@@ -115,6 +121,7 @@ export type BuildRow = {
   readonly reserved: boolean;
   readonly placed: boolean;
   readonly locked: boolean;
+  readonly capabilities: WorkCapabilities;
 };
 
 export type ProductionRow = {
@@ -125,6 +132,7 @@ export type ProductionRow = {
   readonly assignment: TransportMode | 'default';
   readonly worker: string;
   readonly locked: boolean;
+  readonly capabilities: WorkCapabilities;
 };
 
 export { stationPanelFor } from './panels.ts';
@@ -499,6 +507,15 @@ export class CrewSession {
   requestRestoration(id: string): boolean {
     return this.canOrder && this.restoration.request(id);
   }
+  get restorationRows() {
+    if (!this.restoration.rows.length) return [];
+    const context = workCapabilityContext(this);
+    return this.restoration.rows.map((order) => ({
+      ...order,
+      capabilities: workCapabilities({ kind: 'restoration', id: order.id }, context),
+    }));
+  }
+
   cancelRestoration(id: string): boolean {
     return this.restoration.cancel(id);
   }
@@ -507,7 +524,10 @@ export class CrewSession {
   }
 
   get buildRows(): readonly BuildRow[] {
+    if (!this.construction.rows.length) return [];
+    const context = workCapabilityContext(this);
     return this.construction.rows.map((order) => ({
+      capabilities: workCapabilities({ kind: 'construction', id: order.id }, context),
       id: order.id,
       label: buildCatalog[order.kind],
       status:
@@ -1287,12 +1307,25 @@ export class CrewSession {
     return this.ellie.activity;
   }
 
+  get activeWorkCapability(): WorkCapabilities | null {
+    const id = this.director.activeOrderId;
+    return id === null
+      ? null
+      : workCapabilities({ kind: 'manual', id }, workCapabilityContext(this));
+  }
+
   get queueRows(): readonly QueueRow[] {
+    if (!this.director.queue.length) return [];
+    const context = workCapabilityContext(this);
     return this.director.queue.map((order) => ({
+      capabilities: workCapabilities({ kind: 'manual', id: order.id }, context),
       id: order.id,
       label: stationFor(order.stationId, this.world)?.action ?? order.stationId,
       priority: order.priority,
-      status: this.director.orderStatus(order),
+      status:
+        this.director.phase !== 'work' && this.director.orderStatus(order) === 'Queued'
+          ? 'Waiting for family schedule'
+          : this.director.orderStatus(order),
       progress: Math.round(
         (order.progressSeconds / workDefinition(order.stationId).duration) * 100,
       ),
@@ -1399,6 +1432,8 @@ export class CrewSession {
   }
 
   get productionRows(): readonly ProductionRow[] {
+    if (!this.production.pending.length) return [];
+    const context = workCapabilityContext(this);
     return this.production.pending.map((order) => {
       const recipe = recipeFor(order.recipeId);
       const crafting = order.stationId !== 'furnace';
@@ -1410,6 +1445,7 @@ export class CrewSession {
           : productionStatusLabel(order);
       return {
         id: order.id,
+        capabilities: workCapabilities({ kind: 'production', id: order.id }, context),
         label: isAutomaticOrder(order.id) ? recipe.label + ' · Automatic' : recipe.label,
         status:
           order.status === 'smelting'
@@ -1513,6 +1549,7 @@ export class CrewSession {
       this.machinePriority,
       this.manualFlightReady,
       director.queue,
+      director.phase,
       this.productionRevision,
       this.bot.enabled,
       this.policy,

@@ -171,6 +171,10 @@ export function useDeckView(sprites: SpriteSet) {
     void queueRevision.value;
     return session.queueRows;
   });
+  const activeWorkCapability = computed(() => {
+    void queueRevision.value;
+    return session.activeWorkCapability;
+  });
   const productionRows = computed(() => {
     void queueRevision.value;
     return session.productionRows;
@@ -384,7 +388,7 @@ export function useDeckView(sprites: SpriteSet) {
   });
   const restorationRows = computed(() => {
     void queueRevision.value;
-    return session.restoration.rows;
+    return session.restorationRows;
   });
   const selectedRoomId = ref('');
   const selectedPort = ref('');
@@ -841,6 +845,12 @@ export function useDeckView(sprites: SpriteSet) {
     queueRevision.value++;
     inform('Prototype PC upgrade applied');
   }
+  function pauseWork(id: number, paused: boolean): void {
+    if (director.setPaused(id, paused)) queueRevision.value++;
+  }
+  function pauseProduction(id: string, paused: boolean): void {
+    if (session.setProductionPaused(id, paused)) queueRevision.value++;
+  }
   function removeOrder(id: number) {
     director.cancel(id);
     queueRevision.value++;
@@ -1217,6 +1227,9 @@ export function useDeckView(sprites: SpriteSet) {
     usedCapacity,
     ambient,
     taskQueue,
+    activeWorkCapability,
+    pauseWork,
+    pauseProduction,
     productionRows,
     productionSummary,
     ironOre,

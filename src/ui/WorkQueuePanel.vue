@@ -2,22 +2,34 @@
 import {
   type QueueRow,
 } from '../sim/session.ts';
+import {
+  capabilityReason,
+  type WorkCapabilities,
+} from '../sim/workCapabilities.ts';
 
 const props = defineProps<{
   rows: readonly QueueRow[];
   summary: string;
   activeId: number | null;
   activeProgress: number;
+  activeCapability: WorkCapabilities | null;
 }>();
 
 const emit = defineEmits<{
   reorder: [id: number, displacement: number];
   remove: [id: number];
   priority: [id: number];
+  pause: [id: number, paused: boolean];
 }>();
 
 function cancelActive(): void {
-  if (props.activeId !== null) emit('remove', props.activeId);
+  if (props.activeId !== null && props.activeCapability?.actions.cancel.allowed)
+    emit('remove', props.activeId);
+}
+
+function pauseActive(): void {
+  if (props.activeId !== null && props.activeCapability?.actions.pause.allowed)
+    emit('pause', props.activeId, true);
 }
 </script>
 
@@ -29,7 +41,7 @@ function cancelActive(): void {
       class="overview"
     >{{ summary }}</span>
     <div
-      v-if="activeId !== null"
+      v-if="activeId !== null && activeCapability"
       class="active-order"
     >
       <progress
@@ -39,9 +51,19 @@ function cancelActive(): void {
       />
       <button
         type="button"
+        :disabled="!activeCapability.actions.cancel.allowed"
+        :title="capabilityReason(activeCapability.actions.cancel)"
         @click="cancelActive"
       >
         Cancel active order
+      </button>
+      <button
+        type="button"
+        :disabled="!activeCapability.actions.pause.allowed"
+        :title="capabilityReason(activeCapability.actions.pause)"
+        @click="pauseActive"
+      >
+        Pause active order
       </button>
     </div>
     <div
@@ -69,7 +91,8 @@ function cancelActive(): void {
         <button
           type="button"
           aria-label="Move order up"
-          :disabled="index === 0"
+          :disabled="!order.capabilities.actions.moveUp.allowed"
+          :title="capabilityReason(order.capabilities.actions.moveUp)"
           @click="emit('reorder', order.id, -1)"
         >
           ↑
@@ -77,19 +100,40 @@ function cancelActive(): void {
         <button
           type="button"
           aria-label="Move order down"
-          :disabled="index === rows.length - 1"
+          :disabled="!order.capabilities.actions.moveDown.allowed"
+          :title="capabilityReason(order.capabilities.actions.moveDown)"
           @click="emit('reorder', order.id, 1)"
         >
           ↓
         </button>
         <button
           type="button"
+          :disabled="!order.capabilities.actions.priority.allowed"
+          :title="capabilityReason(order.capabilities.actions.priority)"
           @click="emit('priority', order.id)"
         >
           {{ order.priority }}
         </button>
         <button
+          v-if="order.capabilities.actions.resume.allowed"
           type="button"
+          @click="emit('pause', order.id, false)"
+        >
+          Resume
+        </button>
+        <button
+          v-else
+          type="button"
+          :disabled="!order.capabilities.actions.pause.allowed"
+          :title="capabilityReason(order.capabilities.actions.pause)"
+          @click="emit('pause', order.id, true)"
+        >
+          Pause
+        </button>
+        <button
+          type="button"
+          :disabled="!order.capabilities.actions.cancel.allowed"
+          :title="capabilityReason(order.capabilities.actions.cancel)"
           @click="emit('remove', order.id)"
         >
           Remove
