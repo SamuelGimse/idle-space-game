@@ -2044,6 +2044,7 @@ async function start(): Promise<void> {
       ...(dronePosition ? { dronePosition } : {}),
       pilotSeated: session.pilotSeated,
       coffinFound: session.exploration.coffinFound,
+      coffinItems: session.storedMaterialUnits,
       asteroidOre: session.exploration.asteroidOre,
       wreckSalvaged: session.exploration.wreckSalvaged,
       salvageReady: session.canSalvageWreck,

@@ -192,6 +192,7 @@ import {
   paintCockpitPlants,
   paintGreenhouseGlass,
   paintStarterBattery,
+  paintStarterCoffinDisplay,
   paintStarterFixture,
   paintStarterFixtureLights,
   paintStarterFloor,
@@ -255,6 +256,7 @@ export type SceneOptions = {
   universe?: Universe;
   pilotSeated?: boolean;
   coffinFound?: boolean;
+  coffinItems?: number;
   asteroidOre?: number;
   wreckSalvaged?: boolean;
   salvageReady?: boolean;
@@ -282,7 +284,26 @@ function paintRange(
   c.restore();
 }
 
-function paintDeck(c: Surface, world: GameState, art: SpriteSet, evaMode: boolean) {
+function prepareGreenhouse(world: GameState) {
+  const room = world.starterDeck ? world.rooms.find((entry) => entry.id === 'kitchen') : undefined;
+  if (!room) return undefined;
+  const hatch = world.doors
+    .flatMap((door) => (door.roomIds.includes(room.id) ? door.tiles : []))
+    .find((point) => point.y === room.y - 1);
+  const hatchColumn = hatch ? hatch.x - room.x : undefined;
+  const glow = layer(room.width * tile, tile);
+  glow.translate(0, tile);
+  paintGreenhouseGlass(glow, room, hatchColumn, true);
+  return { room, hatchColumn, glow: glow.canvas };
+}
+
+function paintDeck(
+  c: Surface,
+  world: GameState,
+  art: SpriteSet,
+  evaMode: boolean,
+  greenhouse: ReturnType<typeof prepareGreenhouse>,
+) {
   for (const room of world.rooms) {
     paintAt(c, room, () => {
       if (evaMode && !world.starterDeck && room.id === 'airlock')
@@ -313,13 +334,9 @@ function paintDeck(c: Surface, world: GameState, art: SpriteSet, evaMode: boolea
     block(c, frame.x + 5, frame.y + 5, 6, 6, '#1a2228');
     block(c, frame.x + 6, frame.y + 7, 4, 2, '#c7a169');
   }
-  const galley = world.starterDeck ? world.rooms.find((room) => room.id === 'kitchen') : undefined;
-  if (galley) {
-    const hatch = world.doors
-      .flatMap((door) => (door.roomIds.includes(galley.id) ? door.tiles : []))
-      .find((point) => point.y === galley.y - 1);
-    const hatchColumn = hatch ? hatch.x - galley.x : undefined;
-    paintAt(c, galley, () => paintGreenhouseGlass(c, galley, hatchColumn));
+  if (greenhouse) {
+    const { room, hatchColumn } = greenhouse;
+    paintAt(c, room, () => paintGreenhouseGlass(c, room, hatchColumn));
   }
   for (const port of expansionPorts(world)) {
     if (port.undeveloped) continue;
@@ -657,7 +674,8 @@ function depth(
           if (crate)
             paintAt(c, entry.item, () => {
               if (world.starterDeck) {
-                for (const y of [6, 28, 50]) c.drawImage(crate, 9, y);
+                c.drawImage(crate, 3, 3);
+                c.drawImage(crate, 13, 13);
               } else {
                 for (const x of [0, 24, 48]) c.drawImage(crate, x, 16);
               }
@@ -870,7 +888,9 @@ export function startScene(
   let areas = interactiveAreas(world, parts);
   let progress = world.doors.map((door) => Number(!door.open));
   const engine = world.rooms.find((room) => room.id === 'engine');
-  paintDeck(base, world, art, evaMode);
+  const coffin = world.starterDeck ? world.fixtures.find((item) => item.id === 'coffin') : undefined;
+  let greenhouse = prepareGreenhouse(world);
+  paintDeck(base, world, art, evaMode, greenhouse);
   let geometry = world.rooms;
   let locks = [...(world.lockedRooms ?? [])].join(',');
   let lightKey = '';
@@ -908,8 +928,9 @@ export function startScene(
         prepareFurniture(item, art, evaMode, world.starterDeck === true));
       areas = interactiveAreas(world, parts);
       progress = world.doors.map((door) => Number(!door.open));
+      greenhouse = prepareGreenhouse(world);
     }
-    paintDeck(base, world, art, evaMode);
+    paintDeck(base, world, art, evaMode, greenhouse);
     lighting = undefined;
     camera.resizeWorld(size);
     notifyCamera();
@@ -1064,6 +1085,14 @@ export function startScene(
           : undefined;
       lighting(pixels.data, time, state.ambient, torch, visible, state.reducedEffects ?? false);
       c.putImageData(pixels, left, top);
+      if (greenhouse && state.power.ceiling && !world.lockedRooms?.has(greenhouse.room.id)) {
+        const { room, glow } = greenhouse;
+        paintAt(c, room, () => c.drawImage(glow, 0, -tile));
+      }
+      if (coffin && state.coffinFound && state.coffinItems !== undefined) {
+        const count = state.coffinItems;
+        paintAt(c, coffin, () => paintStarterCoffinDisplay(c, count, state.power.coffin));
+      }
       for (const room of world.rooms) {
         if (!world.lockedRooms?.has(room.id)) continue;
         const at = position(room);

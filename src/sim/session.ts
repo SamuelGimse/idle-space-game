@@ -978,6 +978,10 @@ export class CrewSession {
     return this.exploration.coffinFound || (this.miningEnabled && this.cargoRestored);
   }
 
+  get storedMaterialUnits(): number {
+    return this.inventory.totalUnits;
+  }
+
   private get temporaryUsed(): number {
     return (
       this.ironOre.total +
