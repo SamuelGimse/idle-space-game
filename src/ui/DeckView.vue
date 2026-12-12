@@ -51,6 +51,9 @@ const {
   botAvailable,
   cargoRestored,
   scrap,
+  components,
+  craftingRecipes,
+  requestCraft,
   restorationRows,
   food,
   pipRestoration,
@@ -683,6 +686,7 @@ function changeTransportPolicy(event: Event): void {
             :ore="ironOre"
             :bars="ironBars"
             :scrap="scrap"
+            :components="components"
             :cargo-restored="cargoRestored"
             :rows="productionRows"
             :summary="productionSummary"
@@ -939,10 +943,28 @@ function changeTransportPolicy(event: Event): void {
             <small
               v-else-if="restoreRoom.locked"
             >Restoration requirements and equipment are planned for a later system.</small>
-            <small
+            <template
               v-else-if="restoreRoom.roomId === 'makerLab'"
-            >Crafting workshop · Fabricator installed. Component recipes are not available
-              yet.</small>
+            >
+              <small>Crafting workshop · Workbench and Fabricator</small>
+              <small>Iron bars available: {{ ironBars.available }}</small>
+              <div
+                v-for="recipe in craftingRecipes"
+                :key="recipe.id"
+              >
+                <small>{{ recipe.detail }}</small>
+                <button
+                  type="button"
+                  :disabled="!recipe.canOrder"
+                  @click="requestCraft(recipe.id)"
+                >
+                  {{ recipe.label }}
+                </button>
+              </div>
+              <small>Metal plates: {{ components.metalPlate.total }} · Mechanical parts:
+                {{ components.mechanicalPart.total }}</small>
+              <small>Components are delivered to storage. Manage orders at the Work PC.</small>
+            </template>
             <template
               v-else-if="restoreRoom.roomId === 'storage'"
             >
@@ -957,6 +979,7 @@ function changeTransportPolicy(event: Event): void {
                 :ore="ironOre"
                 :bars="ironBars"
                 :scrap="scrap"
+                :components="components"
                 :temporary="!coffinFound"
               />
               <small

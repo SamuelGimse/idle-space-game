@@ -18,6 +18,9 @@ import {
   stationsFor,
 } from '../content/home.ts';
 import type {
+  CraftRecipeId,
+} from '../content/recipes.ts';
+import type {
   ShipCamera,
 } from '../render/camera.ts';
 import {
@@ -183,6 +186,14 @@ export function useDeckView(sprites: SpriteSet) {
   const ironBars = computed(() => {
     void queueRevision.value;
     return session.ironBars;
+  });
+  const components = computed(() => {
+    void queueRevision.value;
+    return session.components;
+  });
+  const craftingRecipes = computed(() => {
+    void queueRevision.value;
+    return session.craftingRecipes;
   });
   const canOrder = computed(() => {
     void queueRevision.value;
@@ -552,7 +563,7 @@ export function useDeckView(sprites: SpriteSet) {
   }
   function select(station: Station | undefined) {
     if (!station) return;
-    if (station.id === 'makerBench') {
+    if (station.id === 'makerBench' || station.id === 'craftBench') {
       openRoom('makerLab');
       return;
     }
@@ -1062,6 +1073,12 @@ export function useDeckView(sprites: SpriteSet) {
     botAvailable,
     cargoRestored,
     scrap,
+    components,
+    craftingRecipes,
+    requestCraft: (id: CraftRecipeId) => {
+      if (!session.requestCraft(id)) inform('Missing materials, prerequisites or queue full');
+      queueRevision.value++;
+    },
     restorationRows,
     food,
     pipRestoration,
