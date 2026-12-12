@@ -105,14 +105,9 @@ def run(context, url, output, offline):
     open_target(page, 'Svale wreck')
     until(page, salvage.is_enabled, seconds=240, increment=1)
     salvage.click()
-    try:
-        expect(button(page, 'Set course')).to_be_disabled()
-    except AssertionError:
-        print('EVA order rejected:', panel(page, offline).inner_text(), page.locator('body').inner_text()[-3000:])
-        close(page, offline)
-        rejected = export(page, offline)
-        print('EVA rejection checkpoint:', rejected)
-        raise
+    expect(button(page, 'Set course')).to_be_disabled()
+    # The EVA status is additional information, not a replacement for the
+    # target controls or Settings/portable-save panels.
     active = panel(page, offline)
     until(page, lambda: active.get_by_text('EVA · outbound', exact=True).is_visible(),
           seconds=240, increment=1)
