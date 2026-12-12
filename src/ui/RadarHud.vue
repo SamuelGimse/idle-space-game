@@ -86,7 +86,9 @@ function step(direction: number): void {
         :map="map"
         @inspect="select"
       />
-      <div class="radar-tools">
+      <div
+        class="radar-tools"
+      >
         <button
           type="button"
           @click="emit('cannon')"
