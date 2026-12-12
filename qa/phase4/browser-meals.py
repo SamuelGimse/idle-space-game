@@ -50,6 +50,9 @@ def open_game(context, url, errors, offline=False):
     page.clock.install()
     page.goto(url, wait_until='load')
     expect(page.locator('#deck' if offline else 'canvas.deck')).to_be_visible()
+    if offline:
+        # The standalone controls exist before its async asset/save bootstrap binds listeners.
+        expect(page.locator('#callum-status')).not_to_have_text('Loading', timeout=20000)
     expect(button(page, 'Settings')).to_be_visible()
     return page
 
