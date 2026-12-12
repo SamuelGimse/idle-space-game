@@ -207,9 +207,15 @@ export class ShipSystems {
     return this.evaHold;
   }
 
-  lockEva(): boolean {
-    if (!this.stopped || this.manualRequested) return false;
-    this.brake();
+  canHoldForEva(allowOrbit = false): boolean {
+    return (
+      !this.manualRequested && (this.stopped || (allowOrbit && this.orbitDestination !== null))
+    );
+  }
+
+  lockEva(allowOrbit = false): boolean {
+    if (!this.canHoldForEva(allowOrbit)) return false;
+    if (!this.orbitDestination) this.brake();
     this.evaHold = true;
     return true;
   }
@@ -579,6 +585,7 @@ export class ShipSystems {
   }
 
   brake(): void {
+    if (this.evaHold) return;
     this.orbitDestination = null;
     this.course = null;
     this.courseStopsAtEnd = false;
@@ -989,7 +996,7 @@ export class ShipSystems {
 
   private advance(dt: number, atPilot: boolean): void {
     this.boostFuel?.tick(dt);
-    if (this.evaHold) {
+    if (this.evaHold && !this.orbitDestination) {
       this.force = zero();
       this.universe.advance(dt, this.location);
       return;

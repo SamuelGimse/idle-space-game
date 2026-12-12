@@ -16,6 +16,9 @@ import {
   tile,
 } from './deck.ts';
 import {
+  railCenters,
+} from './hull.ts';
+import {
   block,
   type Surface,
 } from './pixels.ts';
@@ -589,15 +592,62 @@ export function paintCockpitPlants(c: Surface, room: Room): void {
   pottedPlant(c, 62, room.height * tile - 21, false);
 }
 
-export function paintGreenhouseGlass(c: Surface, room: Room): void {
+function paintGreenhouseCanopy(c: Surface, left: number, width: number): void {
+  if (width <= 0) return;
+  c.clearRect(left, -tile, width, tile);
+  const panes = Math.max(1, Math.round(width / 21));
+  for (let pane = 0; pane < panes; pane++) {
+    const start = Math.round((pane * width) / panes);
+    const end = Math.round(((pane + 1) * width) / panes);
+    for (let column = start; column < end; column++) {
+      const x = left + column;
+      const inset = column - start;
+      const shoulder = Math.abs((2 * column + 1) / width - 1);
+      const crown = -tile + Math.round(8 * shoulder ** 4);
+      const sill = -2 + Math.round(3 * shoulder ** 3);
+      const paneHeight = sill - crown - 3;
+      const first = column === start;
+      const last = column === end - 1;
+
+      // The crown and sill curve across the room, independently of the floor tiles.
+      block(c, x, crown, 1, 1, '#263740');
+      block(c, x, crown + 1, 1, 1, '#8baea0');
+      block(c, x, crown + 2, 1, 1, '#43635e');
+      block(c, x, sill, 1, 1, '#91b9a6');
+      block(c, x, sill + 1, 1, 2, '#455e59');
+      block(c, x, sill + 3, 1, 1, '#293738');
+      if (first || last) {
+        block(c, x, crown + 2, 1, paneHeight + 1, first ? '#6e8d85' : '#344c4d');
+        if (first) block(c, x, sill + 1, 1, 1, '#b9b18b');
+        continue;
+      }
+
+      block(c, x, crown + 3, 1, paneHeight, '#386d657c');
+      block(c, x, crown + 3, 1, 2, '#75a69b55');
+      block(c, x, sill - 2, 1, 2, '#77aa8540');
+      const reflection = inset - (pane % 2 === 0 ? 3 : 5);
+      if (reflection >= 0 && reflection < 9) {
+        const y = crown + 4 + Math.floor(reflection / 2);
+        if (y < sill) block(c, x, y, 1, 1, '#c2e6d3a5');
+        if (y + 3 < sill) block(c, x, y + 3, 1, 1, '#8dbfb275');
+      }
+      if (inset === end - start - 4 && paneHeight >= 8) block(c, x, sill - 4, 1, 2, '#9ec9b67a');
+    }
+  }
+}
+
+export function paintGreenhouseGlass(c: Surface, room: Room, hatchColumn?: number): void {
   const width = room.width * tile;
-  c.clearRect(1, -12, width - 2, 9);
-  block(c, 1, -12, width - 2, 9, '#46898288');
-  block(c, 1, -13, width - 2, 1, '#9acdc0');
-  block(c, 1, -3, width - 2, 1, '#6ea49d');
-  for (const x of [6, width / 2 - 7, width - 18]) {
-    block(c, x, -11, 11, 1, '#c0e4d1a0');
-    block(c, x + 4, -9, 7, 1, '#82bdb27a');
+  if (hatchColumn === undefined) {
+    paintGreenhouseCanopy(c, 0, width);
+  } else {
+    const hatch = hatchColumn * tile;
+    paintGreenhouseCanopy(c, 0, hatch);
+    paintGreenhouseCanopy(c, hatch + tile, width - hatch - tile);
+  }
+  for (const x of railCenters(room)) {
+    block(c, x - 6, -2, 12, 3, '#283d3a');
+    block(c, x - 5, -2, 10, 1, '#637b66');
   }
 }
 
@@ -631,9 +681,10 @@ export function paintStarterRoomLights(
     }
   }
   if (ceiling && room.id === 'kitchen') {
-    for (let x = 5; x < width - 5; x += tile) {
-      block(c, x - 2, -2, 10, 4, '#7becce3c');
-      block(c, x, -1, 6, 1, '#d6f2c2');
+    for (const x of railCenters(room)) {
+      block(c, x - 7, -1, 14, 4, '#7becce35');
+      block(c, x - 5, -1, 10, 1, '#78b490');
+      block(c, x - 4, -1, 8, 1, '#d6f2c2');
     }
   }
   if (bridge && room.id === 'cockpit') {

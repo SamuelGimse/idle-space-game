@@ -318,7 +318,13 @@ function paintDeck(c: Surface, world: GameState, art: SpriteSet, evaMode: boolea
     block(c, frame.x + 6, frame.y + 7, 4, 2, '#c7a169');
   }
   const galley = world.starterDeck ? world.rooms.find((room) => room.id === 'kitchen') : undefined;
-  if (galley) paintAt(c, galley, () => paintGreenhouseGlass(c, galley));
+  if (galley) {
+    const hatch = world.doors
+      .flatMap((door) => (door.roomIds.includes(galley.id) ? door.tiles : []))
+      .find((point) => point.y === galley.y - 1);
+    const hatchColumn = hatch ? hatch.x - galley.x : undefined;
+    paintAt(c, galley, () => paintGreenhouseGlass(c, galley, hatchColumn));
+  }
   for (const port of expansionPorts(world)) {
     if (port.undeveloped) continue;
     const at = position(port.tile);
@@ -346,7 +352,7 @@ function powered(
   for (const room of world.rooms)
     paintAt(c, room, () => {
       const ceiling = power.ceiling && !world.lockedRooms?.has(room.id);
-      if (ceiling)
+      if (ceiling && !(world.starterDeck && room.id === 'kitchen'))
         for (const x of railCenters(room)) {
           block(c, x - 7, -7, 14, 3, '#ff903c');
           block(c, x - 6, -6, 12, 1, '#fff1ad');

@@ -1209,12 +1209,14 @@ function changeTransportPolicy(event: Event): void {
                 <button
                   v-if="!manualFlight"
                   type="button"
+                  :disabled="flight.driveLocked"
                   @click="toggleManualFlight"
                 >
                   Start manual flight
                 </button>
                 <button
                   type="button"
+                  :disabled="flight.driveLocked"
                   @click="brakeFlight"
                 >
                   {{ flight.mode === 'Orbit mode' ? 'Exit orbit' : 'Brake / stop (Space)' }}
@@ -1735,7 +1737,7 @@ function changeTransportPolicy(event: Event): void {
                 <button
                   v-if="evaReadout.solarDamaged"
                   type="button"
-                  :disabled="!evaReadout.canStart"
+                  :disabled="!evaReadout.canRepair"
                   @click="requestEvaRepair"
                 >
                   Order exterior repair
