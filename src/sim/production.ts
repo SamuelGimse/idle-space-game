@@ -1,4 +1,5 @@
 import {
+  isInstallationRecipe,
   isRecipeId,
   type Recipe,
   recipeFor,
@@ -83,9 +84,13 @@ export function transportLabel(task: TransportTask): string {
     case 'deliver-ore':
       return 'Delivering ' + materialNames[recipe.input.material].toLowerCase();
     case 'collect-bar':
-      return 'Collecting ' + materialNames[recipe.output.material].toLowerCase();
+      return recipe.output
+        ? 'Collecting ' + materialNames[recipe.output.material].toLowerCase()
+        : 'No output to collect';
     case 'deliver-bar':
-      return 'Returning ' + materialNames[recipe.output.material].toLowerCase();
+      return recipe.output
+        ? 'Returning ' + materialNames[recipe.output.material].toLowerCase()
+        : 'No output to return';
   }
 }
 
@@ -118,15 +123,34 @@ export function productionStatusLabel(order: ProductionOrder): string {
     case 'waiting-materials':
       return 'Waiting for ' + materialNames[recipe.input.material].toLowerCase();
     case 'carrying-ore':
-      return 'Carrying materials to Workshop';
+      return recipe.output ? 'Carrying materials to Workshop' : 'Carrying component to equipment';
     case 'smelting':
-      return 'Crafting';
+      return recipe.output ? 'Crafting' : 'Installing equipment';
     case 'ready-output':
       return 'Component ready for collection';
     case 'carrying-bar':
       return 'Carrying component to storage';
     default:
       return productionStatusLabels[order.status];
+  }
+}
+
+function validInstallationStage(order: ProductionOrder): boolean {
+  if (!isInstallationRecipe(order.recipeId)) return true;
+  const duration = recipeFor(order.recipeId).durationSeconds;
+  switch (order.status) {
+    case 'waiting-materials':
+    case 'reserved':
+    case 'carrying-ore':
+    case 'cancelled':
+      return order.progressSeconds === 0;
+    case 'smelting':
+      return order.progressSeconds < duration;
+    case 'completed':
+      return order.progressSeconds === duration;
+    case 'ready-output':
+    case 'carrying-bar':
+      return false;
   }
 }
 
@@ -142,9 +166,13 @@ function transportFor(order: ProductionOrder): TransportTask | null {
     case 'carrying-ore':
       return { ...identity, action: 'deliver-ore', stationId: order.stationId };
     case 'ready-output':
-      return { ...identity, action: 'collect-bar', stationId: order.stationId };
+      return isInstallationRecipe(order.recipeId)
+        ? null
+        : { ...identity, action: 'collect-bar', stationId: order.stationId };
     case 'carrying-bar':
-      return { ...identity, action: 'deliver-bar', stationId: 'coffin' };
+      return isInstallationRecipe(order.recipeId)
+        ? null
+        : { ...identity, action: 'deliver-bar', stationId: 'coffin' };
     default:
       return null;
   }
@@ -193,7 +221,8 @@ export class ProductionOrders {
         (order.paused === true && !canPauseProduction(order) && !terminal(order.status)) ||
         !Number.isFinite(order.progressSeconds) ||
         order.progressSeconds < 0 ||
-        order.progressSeconds > recipeFor(order.recipeId).durationSeconds
+        order.progressSeconds > recipeFor(order.recipeId).durationSeconds ||
+        !validInstallationStage(order)
       )
         throw new Error('Invalid saved production order');
       seen.add(order.id);
@@ -241,7 +270,7 @@ export class ProductionOrders {
     if (!order) return null;
     const recipe = recipeFor(order.recipeId);
     if (order.status === 'carrying-ore') return recipe.input.material;
-    if (order.status === 'carrying-bar') return recipe.output.material;
+    if (order.status === 'carrying-bar') return recipe.output?.material ?? null;
     return null;
   }
 
@@ -418,9 +447,11 @@ export class ProductionOrders {
         this.transition(order, 'smelting');
         return true;
       case 'collect-bar':
+        if (!output) return false;
         this.transition(order, 'carrying-bar');
         return true;
       case 'deliver-bar':
+        if (!output) return false;
         this.inventory.deposit(output.material, output.quantity);
         this.transition(order, 'completed');
         this.completedCount++;
@@ -438,16 +469,26 @@ export class ProductionOrders {
   }
 
   /** Called by Callum's existing external-work dispatcher only at the station. */
-  workCraft(orderId: string, seconds: number, powered = true): boolean {
+  workCraft(
+    orderId: string,
+    seconds: number,
+    powered = true,
+    install: (id: RecipeId) => boolean = () => false,
+  ): boolean {
     const order = this.craftingOrder;
     if (!powered || !order || order.id !== orderId || !Number.isFinite(seconds) || seconds <= 0)
       return false;
-    this.advance(order, seconds);
-    return this.get(orderId)?.status === 'ready-output';
+    this.advance(order, seconds, install);
+    const status = this.get(orderId)?.status;
+    return status === 'ready-output' || status === 'completed';
   }
 
-  private advance(order: ProductionOrder, seconds: number): void {
-    const { durationSeconds } = recipeFor(order.recipeId);
+  private advance(
+    order: ProductionOrder,
+    seconds: number,
+    install: (id: RecipeId) => boolean = () => false,
+  ): void {
+    const { durationSeconds, output } = recipeFor(order.recipeId);
     const progressSeconds = Math.min(durationSeconds, order.progressSeconds + seconds);
     const complete = progressSeconds >= durationSeconds - 1e-8;
     const next = {
@@ -455,7 +496,12 @@ export class ProductionOrders {
       progressSeconds: complete ? durationSeconds : progressSeconds,
     };
     if (complete) {
-      this.transition(next, 'ready-output');
+      if (!output) {
+        if (!install(order.recipeId)) return;
+        this.transition(next, 'completed');
+        this.completedCount++;
+        this.allocateWaiting();
+      } else this.transition(next, 'ready-output');
       return;
     }
     this.orders.set(order.id, next);

@@ -156,17 +156,28 @@ function readLedger(session: CrewSession, saved: Snapshot): MigrationLedger {
         holder: 'inventory',
       });
     } else if (order.status === 'carrying-ore' || order.status === 'carrying-bar') {
+      const material = order.status === 'carrying-ore' ? recipe.input : recipe.output;
+      if (!material) throw new Error('Installation has no output cargo');
       entries.push({
         owner,
-        ...(order.status === 'carrying-ore' ? recipe.input : recipe.output),
+        ...material,
         state: 'carried',
         holder: session.transportWorker,
       });
     } else if (order.status === 'smelting' || order.status === 'ready-output') {
+      const material = order.status === 'smelting' ? recipe.input : recipe.output;
+      if (!material) throw new Error('Installation has no output stock');
       entries.push({
         owner,
-        ...(order.status === 'smelting' ? recipe.input : recipe.output),
+        ...material,
         state: 'machine',
+        holder: order.stationId,
+      });
+    } else if (order.status === 'completed' && !recipe.output) {
+      entries.push({
+        owner,
+        ...recipe.input,
+        state: 'paid',
         holder: order.stationId,
       });
     }

@@ -282,6 +282,7 @@ def run(page, origin, output):
         assert stock(crafted, material) == 1
         assert stock(crafted, 'ironBar') == 0
 
+    clock(page, '07:00 Work')
     button(page, 'Construction PC').click()
     expect(button(page, 'Upgrade radar')).to_be_enabled()
     expect(button(page, 'Upgrade Work PC')).to_be_enabled()
@@ -289,6 +290,16 @@ def run(page, origin, output):
     expect(button(page, 'Upgrade radar')).to_be_disabled()
     button(page, 'Upgrade Work PC').click()
     expect(button(page, 'Upgrade Work PC')).to_be_disabled()
+    close(page)
+    queued = export_save(page)
+    assert queued['systems']['universe']['radarLevel'] == 1
+    assert queued['director']['computerLevel'] == 1
+    installation_ids = {'installRadar', 'installComputer'}
+    assert {order['recipeId'] for order in queued['production']['orders']
+            if order['status'] not in ('completed', 'cancelled')} == installation_ids
+    smelter(page)
+    until(page, lambda: panel.get_by_text('No production orders', exact=True).is_visible(),
+          seconds=360, increment=4)
     close(page)
     button(page, 'Radar').click()
     expect(page.get_by_role('region', name='Navigation map')).to_contain_text('Range 3600 px')
@@ -302,10 +313,13 @@ def run(page, origin, output):
     assert upgraded['systems']['universe']['radarLevel'] == 2
     assert upgraded['director']['computerLevel'] == 2
     assert stock(upgraded, 'metalPlate') == stock(upgraded, 'mechanicalPart') == 0
+    installed = [order for order in upgraded['production']['orders']
+                 if order['recipeId'] in installation_ids]
+    assert len(installed) == 2 and all(order['status'] == 'completed' for order in installed)
     assert not errors, errors
     (output / 'vue-progression-ledger.json').write_text(json.dumps(upgraded, indent=2), encoding='utf-8')
     page.screenshot(path=str(output / 'vue-progression.png'))
-    print('PASS Vue 42d: Svale, six ore, physical smelting with interruption/reload, Workshop, Pip, construction, both crafting recipes and paid Build PC upgrades')
+    print('PASS Vue 42d: Svale, six ore, physical smelting with interruption/reload, Workshop, Pip, construction, both crafting recipes and physical paid Build PC installations')
 
 
 def main():

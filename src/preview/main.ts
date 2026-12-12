@@ -1096,7 +1096,7 @@ async function start(): Promise<void> {
       block('strong', 'Equipment upgrades'),
       block(
         'small',
-        'Work PC, radar and prototype collector upgrades apply immediately. Physical mining upgrades require active work.',
+        'Components are reserved, delivered and installed at the equipment. Manage orders at the Work PC.',
       ),
     );
     for (const option of session.upgradeOptions) {

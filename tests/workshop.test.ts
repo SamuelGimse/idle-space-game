@@ -10,10 +10,14 @@ import {
 } from '../src/content/home.ts';
 import {
   craftRecipes,
+  installationRecipes,
 } from '../src/content/recipes.ts';
 import {
   Inventory,
 } from '../src/sim/inventory.ts';
+import {
+  inspectMigration,
+} from '../src/sim/migrationPreflight.ts';
 import {
   ProductionOrders,
   type TransportTask,
@@ -116,14 +120,21 @@ test('physical Callum crafting resumes from a saved workshop job', () => {
     advanceUntil(session, () => session.components[recipe.output.material].total === 1);
     expect(session.ironBars.total).toBe(0);
   }
+  session.director.setClock(420);
   expect(session.requestUpgrade('radar')).toBe(true);
-  expect(session.systems.universe.radarLevel).toBe(2);
-  expect(session.components.metalPlate.total).toBe(0);
+  expect(session.systems.universe.radarLevel).toBe(1);
+  expect(session.components.metalPlate).toEqual({ total: 1, available: 0, reserved: 1 });
   expect(session.requestUpgrade('radar')).toBe(false);
+  expect(session.director.upgradeComputer()).toBe(3);
   expect(session.requestUpgrade('computer')).toBe(true);
-  expect(session.director.capacity).toBe(5);
-  expect(session.components.mechanicalPart.total).toBe(0);
+  expect(session.director.capacity).toBe(3);
+  expect(session.components.mechanicalPart).toEqual({ total: 1, available: 0, reserved: 1 });
   expect(session.requestUpgrade('computer')).toBe(false);
+  advanceUntil(session, () => session.systems.universe.radarLevel === 2);
+  advanceUntil(session, () => session.director.capacity === 5);
+  expect(session.components.metalPlate.total).toBe(0);
+  expect(session.components.mechanicalPart.total).toBe(0);
+  expect(session.productionRows).toHaveLength(0);
   const loaded = new CrewSession(createModularHome(false));
   loaded.restore(session.snapshot());
   expect(loaded.director.capacity).toBe(5);
@@ -131,4 +142,105 @@ test('physical Callum crafting resumes from a saved workshop job', () => {
   expect(loaded.components).toEqual(session.components);
   expect(new CrewSession(createModularHome()).requestCraft('craftPlate')).toBe(false);
   expect(new CrewSession(createHome()).requestCraft('craftPart')).toBe(false);
+});
+
+test('installation has no output and cannot apply an effect twice', () => {
+  const recipe = installationRecipes.radar;
+  const orders = new ProductionOrders({ ironOre: 0, ironBar: 0, metalPlate: 1 });
+  orders.submit('installation', recipe.id);
+  expect(orders.stock('metalPlate').reserved).toBe(1);
+  arrive(orders, 'coffin');
+  expect(orders.carriedMaterial).toBe('metalPlate');
+  arrive(orders, recipe.stationId);
+  let effects = 0;
+  const install = () => {
+    effects++;
+    return true;
+  };
+  expect(orders.workCraft('installation', recipe.durationSeconds / 2, true, install)).toBe(false);
+  expect(effects).toBe(0);
+  expect(orders.workCraft('installation', recipe.durationSeconds / 2, true, install)).toBe(true);
+  expect(effects).toBe(1);
+  expect(orders.workCraft('installation', 60, true, install)).toBe(false);
+  expect(effects).toBe(1);
+  expect(orders.nextTransport(() => true)).toBeNull();
+  expect(orders.stock('metalPlate').total).toBe(0);
+  const saved = orders.snapshot();
+  const copy = new ProductionOrders();
+  copy.restore(saved);
+  expect(copy.snapshot()).toEqual(saved);
+  expect(copy.workCraft('installation', 60, true, install)).toBe(false);
+  expect(effects).toBe(1);
+  const order = saved.orders[0];
+  if (!order) throw new Error('Missing installation');
+  expect(() => copy.restore({ ...saved, orders: [{ ...order, status: 'ready-output' }] })).toThrow(
+    'Invalid saved production order',
+  );
+});
+
+test('physical installation survives cargo, pause and saved progress without losing components', () => {
+  let session = new CrewSession(createModularHome(false), undefined, 0);
+  const initial = session.snapshot();
+  // Detached test fixture: browser progression independently crafts real components.
+  Object.assign(initial.production.stock, { metalPlate: 2, mechanicalPart: 1 });
+  session.restore(initial);
+  session.director.setClock(420);
+  expect(session.setTransportPolicy('pip')).toBe(true);
+  expect(session.requestUpgrade('radar')).toBe(true);
+  const queued = session.snapshot();
+  const order = queued.production.orders[0];
+  if (!order) throw new Error('Missing installation');
+  const id = order.id;
+  expect(order.status).toBe('reserved');
+  expect(session.components.metalPlate.available).toBe(1);
+  const duplicate = structuredClone(queued);
+  duplicate.production.orders.push({ ...order, id: 'duplicate-installation' });
+  expect(() => session.restore(duplicate)).toThrow('Invalid saved equipment installation');
+  expect(session.snapshot()).toEqual(queued);
+  expect(session.cancelProduction(id)).toBe(true);
+  expect(session.components.metalPlate.available).toBe(2);
+  expect(session.requestUpgrade('collector')).toBe(true);
+  const installation = session.productionRows[0];
+  if (!installation) throw new Error('Missing collector installation');
+  advanceUntil(session, () => session.botCargo === 'metalPlate');
+  expect(session.systems.universe.collectorLevel).toBe(1);
+  expect(session.cancelProduction(installation.id)).toBe(false);
+  expect(session.setProductionPaused(installation.id, true)).toBe(false);
+  const carrying = session.snapshot();
+  const restored = new CrewSession(createModularHome(false), undefined, 0);
+  restored.restore(carrying);
+  session = restored;
+  expect(session.botCargo).toBe('metalPlate');
+  expect(session.components.metalPlate.total).toBe(1);
+  advanceUntil(session, () =>
+    session
+      .snapshot()
+      .production.orders.some(
+        (entry) => entry.id === installation.id && entry.progressSeconds >= 1,
+      ));
+  expect(session.setProductionPaused(installation.id, true)).toBe(true);
+  const paused = session.snapshot();
+  for (let step = 0; step < 30; step++) session.tick(0.1);
+  expect(session.snapshot().production).toEqual(paused.production);
+  expect(session.systems.universe.collectorLevel).toBe(1);
+  session.restore(paused);
+  expect(session.setProductionPaused(installation.id, false)).toBe(true);
+  advanceUntil(session, () => session.systems.universe.collectorLevel === 2);
+  expect(session.productionRows).toHaveLength(0);
+  expect(session.components.metalPlate.total).toBe(1);
+  expect(session.carriedMaterial).toBeNull();
+  const completed = session.snapshot();
+  const report = inspectMigration(completed, 'home-v4');
+  expect(report.status).toBe('same-layout');
+  expect(report.ledger?.entries).toContainEqual({
+    owner: 'production:' + installation.id,
+    material: 'metalPlate',
+    quantity: 1,
+    state: 'paid',
+    holder: 'collectorIntake',
+  });
+  session.restore(completed);
+  for (let step = 0; step < 30; step++) session.tick(0.1);
+  expect(session.systems.universe.collectorLevel).toBe(2);
+  expect(session.components.metalPlate.total).toBe(1);
 });
