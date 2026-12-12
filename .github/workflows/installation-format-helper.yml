@@ -1,0 +1,22 @@
+name: Physical installation strict formatter diagnostics
+on:
+  push:
+    branches: [qa/85-installation-format]
+permissions:
+  contents: read
+jobs:
+  format:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm run format
+      - name: Exact project-formatted sources
+        run: git diff --no-ext-diff -- tests/workshop.test.ts src/ui/DeckView.vue src/content/recipes.ts
+      - run: npm run lint
+      - run: npm run typecheck
