@@ -46,11 +46,7 @@ export class DomesticFood {
   private readonly ship: Ship;
   private readonly level: () => number;
 
-  constructor(
-    ship: Ship,
-    mealsEnabled = false,
-    level: () => number = () => 1,
-  ) {
+  constructor(ship: Ship, mealsEnabled = false, level: () => number = () => 1) {
     this.ship = ship;
     this.level = level;
     this.active = ship.layoutId === 'home-v4';
@@ -79,8 +75,9 @@ export class DomesticFood {
   }
 
   get canHarvest(): boolean {
-    return !this.active ||
-      (!this.harvestCargo && this.tomatoes + this.held('tomato') < this.fridgeSlots);
+    return (
+      !this.active || (!this.harvestCargo && this.tomatoes + this.held('tomato') < this.fridgeSlots)
+    );
   }
 
   get carryingHarvest(): boolean {
@@ -206,8 +203,10 @@ export class DomesticFood {
     const heldCultured = checkedMeals?.held('cultured') ?? 0;
     const cargo = saved.harvestQuantity ?? Number(saved.carrying);
     if (
-      !Number.isSafeInteger(cargo) || cargo < 0 || cargo > equipmentBatch(this.level()) ||
-      (cargo > 0) !== saved.carrying ||
+      !Number.isSafeInteger(cargo) ||
+      cargo < 0 ||
+      cargo > equipmentBatch(this.level()) ||
+      cargo > 0 !== saved.carrying ||
       !Number.isSafeInteger(saved.tomatoes) ||
       saved.tomatoes < 0 ||
       saved.tomatoes > this.fridgeSlots ||

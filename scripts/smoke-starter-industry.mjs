@@ -88,8 +88,7 @@ test('three compact expansions consume their own materials and replay single-hat
   ];
   for (const [index, [kind, stationId]] of stations.entries()) {
     const corridorId = 'build-' + (index * 2 + 1);
-    if (index === 0)
-      assert.ok(expansionPorts(world).every((port) => port.undeveloped));
+    if (index === 0) assert.ok(expansionPorts(world).every((port) => port.undeveloped));
     queue.add('corridor-straight');
     const corridor = queue.suggested(corridorId);
     assert.ok(corridor && queue.place(corridorId, corridor));

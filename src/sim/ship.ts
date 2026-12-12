@@ -280,19 +280,19 @@ export function buildShip(
   for (const room of rooms) {
     if (!room.corridor) continue;
     for (const attachment of [room.corridor.attachment, ...(room.corridor.connections ?? [])]) {
-    if (
-      !attachment.roomIds.includes(room.id) ||
-      !attachment.roomIds.every((id) => rooms.some((entry) => entry.id === id)) ||
-      attachment.tiles.length !== 1 ||
-      attachment.tiles.some((point) => !walls.has(tileKey(point))) ||
-      doors.some(
-        (door) =>
-          door.id === attachment.id ||
-          door.tiles.some((point) =>
-            attachment.tiles.some((tile) => tileKey(tile) === tileKey(point))),
+      if (
+        !attachment.roomIds.includes(room.id) ||
+        !attachment.roomIds.every((id) => rooms.some((entry) => entry.id === id)) ||
+        attachment.tiles.length !== 1 ||
+        attachment.tiles.some((point) => !walls.has(tileKey(point))) ||
+        doors.some(
+          (door) =>
+            door.id === attachment.id ||
+            door.tiles.some((point) =>
+              attachment.tiles.some((tile) => tileKey(tile) === tileKey(point))),
+        )
       )
-    )
-      throw new Error('Invalid corridor attachment: ' + room.id);
+        throw new Error('Invalid corridor attachment: ' + room.id);
       doors.push({ ...attachment });
     }
   }

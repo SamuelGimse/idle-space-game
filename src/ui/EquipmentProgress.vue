@@ -9,7 +9,9 @@ const emit = defineEmits<{ upgrade: [id: UpgradeKind] }>();
 </script>
 
 <template>
-  <div class="equipment-progress">
+  <div
+    class="equipment-progress"
+  >
     <small>{{ option.detail }}</small>
     <button
       type="button"

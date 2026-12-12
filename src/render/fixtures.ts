@@ -19,6 +19,9 @@ import {
   type Rectangle,
   roundedBowRight,
 } from '../sim/ship.ts';
+import type {
+  BowCannonId,
+} from '../sim/shipGeometry.ts';
 import {
   solarPositionFor,
 } from '../sim/shipGeometry.ts';
@@ -46,10 +49,6 @@ import {
 import {
   bedAreas,
 } from './selection.ts';
-
-import type {
-  BowCannonId,
-} from '../sim/shipGeometry.ts';
 
 export const lightControls = [
   { id: 'ceiling', label: 'Ceiling', key: 'T' },

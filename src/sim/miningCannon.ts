@@ -154,11 +154,7 @@ export class MiningCannon {
   private readonly inventory: Inventory;
   private readonly expanded: boolean;
 
-  constructor(
-    universe: Universe,
-    inventory: Inventory,
-    expanded = false,
-  ) {
+  constructor(universe: Universe, inventory: Inventory, expanded = false) {
     this.universe = universe;
     this.inventory = inventory;
     this.expanded = expanded;
@@ -260,7 +256,9 @@ export class MiningCannon {
   aimVector(muzzle: FloorTile, direction: FiringDirection): FloorTile | undefined {
     if (!this.automatic) return undefined;
     const target = this.nearest(muzzle, direction);
-    return target ? { x: target.position.x - muzzle.x, y: target.position.y - muzzle.y } : undefined;
+    return target
+      ? { x: target.position.x - muzzle.x, y: target.position.y - muzzle.y }
+      : undefined;
   }
 
   private nearest(muzzle: FloorTile, direction: FiringDirection): SpaceTarget | undefined {

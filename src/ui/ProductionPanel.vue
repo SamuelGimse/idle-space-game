@@ -156,8 +156,8 @@ function assign(id: string, event: Event): void {
           :key="recipe.id"
           class="row-controls"
         >
-          <small>{{ recipe.batch }} × {{ recipe.input }} → {{ recipe.batch }} ×
-            {{ recipe.output }} · {{ recipe.seconds }} s · {{ recipe.available }} ore available</small>
+          <small>{{ recipe.batch }} × {{ recipe.input }} → {{ recipe.batch }} × {{ recipe.output }} ·
+            {{ recipe.seconds }} s · {{ recipe.available }} ore available</small>
           <button
             type="button"
             :disabled="!recipe.canOrder"

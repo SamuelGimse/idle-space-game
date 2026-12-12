@@ -217,7 +217,10 @@ export function useDeckView(sprites: SpriteSet) {
     const fixture = selection.value?.id;
     const room = selectedRoomId.value;
     const id =
-      fixture === 'garden' || fixture === 'foodCultivator' || room === 'kitchen' || room === 'greenhouse'
+      fixture === 'garden' ||
+      fixture === 'foodCultivator' ||
+      room === 'kitchen' ||
+      room === 'greenhouse'
         ? 'greenhouse'
         : fixture === 'probeCradle' || room === 'probeBay'
           ? 'probe'
@@ -552,7 +555,7 @@ export function useDeckView(sprites: SpriteSet) {
       pcLevel: pcLevel.value,
       plantsReady: director.plantsReady,
       greenhouseLevel: session.foodReadout.level,
-      ...((panel.value === 'cannon' || panel.value === 'collector')
+      ...(panel.value === 'cannon' || panel.value === 'collector'
         ? { miningRange: panel.value, selectedBow: selectedBow.value }
         : {}),
       carriedMaterial: session.callumCargo,

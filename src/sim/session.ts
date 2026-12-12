@@ -3,8 +3,8 @@ import {
   equipmentMaxLevel,
   equipmentSpeed,
   equipmentTier,
-  stationEquipmentIds,
   type StationEquipmentId,
+  stationEquipmentIds,
   validEquipmentLevel,
 } from '../content/equipmentProgression.ts';
 import {
@@ -26,9 +26,9 @@ import {
   isInstallationRecipe,
   isSmeltingRecipe,
   type RecipeId,
-  smeltIron,
-  smeltingRecipes,
   type SmeltingRecipeId,
+  smeltingRecipes,
+  smeltIron,
   starterCraftRecipes,
 } from '../content/recipes.ts';
 import {
@@ -113,8 +113,8 @@ import {
   canCancelProduction,
   isAutomaticOrder,
   machinePriorities,
-  type ProductionOrder,
   type MachinePriority,
+  type ProductionOrder,
   ProductionOrders,
   productionRecipe,
   productionStatusLabel,
@@ -1187,8 +1187,12 @@ export class CrewSession {
       this.equipmentLevels = { ...initialEquipmentLevels };
       return;
     }
-    if (!this.starterDeck || saved === null || Object.keys(saved).length !== stationEquipmentIds.length ||
-        !stationEquipmentIds.every((kind) => validEquipmentLevel(saved[kind])))
+    if (
+      !this.starterDeck ||
+      saved === null ||
+      Object.keys(saved).length !== stationEquipmentIds.length ||
+      !stationEquipmentIds.every((kind) => validEquipmentLevel(saved[kind]))
+    )
       throw new Error('Invalid equipment levels');
     this.equipmentLevels = { ...saved };
   }
@@ -1199,7 +1203,8 @@ export class CrewSession {
   }
 
   private equipmentRoomReady(kind: StationEquipmentId): boolean {
-    if (!this.starterDeck || !stationFor(equipmentRecipes[kind].stationId, this.world)) return false;
+    if (!this.starterDeck || !stationFor(equipmentRecipes[kind].stationId, this.world))
+      return false;
     switch (kind) {
       case 'smelter':
         return this.furnaceRestored;
@@ -1214,9 +1219,14 @@ export class CrewSession {
 
   private canUpgradeEquipment(kind: StationEquipmentId): boolean {
     const next = this.equipmentLevels[kind] + 1;
-    if (!this.equipmentRoomReady(kind) || !this.storageReady || !this.canOrder ||
-        next > equipmentMaxLevel || (kind === 'probe' && this.probe?.active) ||
-        this.production.pending.some((order) => order.recipeId === equipmentRecipes[kind].id))
+    if (
+      !this.equipmentRoomReady(kind) ||
+      !this.storageReady ||
+      !this.canOrder ||
+      next > equipmentMaxLevel ||
+      (kind === 'probe' && this.probe?.active) ||
+      this.production.pending.some((order) => order.recipeId === equipmentRecipes[kind].id)
+    )
       return false;
     const { input } = equipmentRecipe(kind, next);
     return this.inventory.view(input.material).available >= input.quantity;
@@ -1230,8 +1240,11 @@ export class CrewSession {
   }
 
   private completeEquipmentUpgrade(kind: StationEquipmentId, target: number | undefined): boolean {
-    if (!this.equipmentRoomReady(kind) || target === undefined ||
-        target !== this.equipmentLevels[kind] + 1)
+    if (
+      !this.equipmentRoomReady(kind) ||
+      target === undefined ||
+      target !== this.equipmentLevels[kind] + 1
+    )
       return false;
     this.equipmentLevels[kind] = target;
     return true;
@@ -1243,13 +1256,19 @@ export class CrewSession {
     for (const kind of stationEquipmentIds) {
       const level = this.equipmentLevels[kind];
       const related = orders.filter((order) => equipmentForRecipe(order.recipeId) === kind);
-      const pending = related.filter((order) =>
-        order.status !== 'completed' && order.status !== 'cancelled');
-      const reached = related.filter((order) => order.status === 'completed')
+      const pending = related.filter(
+        (order) => order.status !== 'completed' && order.status !== 'cancelled',
+      );
+      const reached = related
+        .filter((order) => order.status === 'completed')
         .map((order) => order.equipmentLevel ?? 0);
-      if (((level > 1 || related.length) && !this.equipmentRoomReady(kind)) ||
-          pending.length > 1 || pending.some((order) => order.equipmentLevel !== level + 1) ||
-          reached.some((target) => target > level) || reached.length !== new Set(reached).size)
+      if (
+        ((level > 1 || related.length) && !this.equipmentRoomReady(kind)) ||
+        pending.length > 1 ||
+        pending.some((order) => order.equipmentLevel !== level + 1) ||
+        reached.some((target) => target > level) ||
+        reached.length !== new Set(reached).size
+      )
         throw new Error('Invalid saved evolution order');
     }
     for (const order of orders) {
@@ -1279,9 +1298,10 @@ export class CrewSession {
       : level === equipmentMaxLevel
         ? 'Maximum level'
         : `${recipe.input.quantity} × ${materialNames[recipe.input.material]} · ${recipe.durationSeconds} s active work · next evolution L${evolution}`;
-    const progress = active?.status === 'smelting'
-      ? ` · ${Math.floor(active.progressSeconds * 100 / recipe.durationSeconds)}%`
-      : '';
+    const progress =
+      active?.status === 'smelting'
+        ? ` · ${Math.floor((active.progressSeconds * 100) / recipe.durationSeconds)}%`
+        : '';
     return {
       id: kind,
       label: recipe.label,
@@ -1412,7 +1432,11 @@ export class CrewSession {
 
   get upgradeOptions(): readonly UpgradeOption[] {
     const mining = this.miningReadout;
-    const options = [this.installationOption('computer'), this.installationOption('radar'), ...this.equipmentOptions];
+    const options = [
+      this.installationOption('computer'),
+      this.installationOption('radar'),
+      ...this.equipmentOptions,
+    ];
     if (mining) {
       if (mining.next)
         options.push({
@@ -1690,8 +1714,12 @@ export class CrewSession {
       if (seat && this.travel.canReach(seat)) return { ...seat, id: 'manual-flight' };
     }
     const craft = this.production.craftingOrder;
-    if (craft && this.craftPowered && !this.construction.carried &&
-        (!this.requiresWorkshop(craft) || this.workshopRestored)) {
+    if (
+      craft &&
+      this.craftPowered &&
+      !this.construction.carried &&
+      (!this.requiresWorkshop(craft) || this.workshopRestored)
+    ) {
       const station = stationFor(craft.stationId, this.world);
       if (station && this.travel.canReach(station)) return { ...station, id: 'craft:' + craft.id };
     }
@@ -1721,7 +1749,10 @@ export class CrewSession {
         ) &&
         this.production.workCraft(
           craft.id,
-          dt * (isInstallationRecipe(craft.recipeId) ? 1 : equipmentSpeed(this.equipmentLevels.workshop)),
+          dt *
+            (isInstallationRecipe(craft.recipeId)
+              ? 1
+              : equipmentSpeed(this.equipmentLevels.workshop)),
           this.craftPowered,
           (id, order) => this.completeInstallation(id, order),
         )
@@ -2197,7 +2228,9 @@ export class CrewSession {
       return {
         id: order.id,
         capabilities: workCapabilities({ kind: 'production', id: order.id }, context),
-        label: recipe.label + (isAutomaticOrder(order.id) ? ' · Automatic' : '') +
+        label:
+          recipe.label +
+          (isAutomaticOrder(order.id) ? ' · Automatic' : '') +
           ((order.batch ?? 1) > 1 ? ` ×${order.batch}` : ''),
         status:
           order.status === 'smelting'
@@ -2228,7 +2261,10 @@ export class CrewSession {
     return true;
   }
 
-  private batchFor(material: 'ironOre' | 'copperOre' | 'titaniumOre' | 'ironBar' | 'metalRod', kind: 'smelter' | 'workshop'): number {
+  private batchFor(
+    material: 'ironOre' | 'copperOre' | 'titaniumOre' | 'ironBar' | 'metalRod',
+    kind: 'smelter' | 'workshop',
+  ): number {
     const capacity = equipmentBatch(this.equipmentLevels[kind]);
     const available = this.inventory.view(material).available;
     return Math.max(1, Math.min(capacity, available));
@@ -2236,7 +2272,8 @@ export class CrewSession {
 
   get smeltingChoices() {
     const level = this.equipmentLevels.smelter;
-    return smeltingRecipes.filter((recipe) => this.starterDeck || recipe.id === smeltIron.id)
+    return smeltingRecipes
+      .filter((recipe) => this.starterDeck || recipe.id === smeltIron.id)
       .map((recipe) => {
         const batch = this.batchFor(recipe.input.material, 'smelter');
         return {

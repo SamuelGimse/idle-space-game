@@ -1,10 +1,10 @@
+import type {
+  MaterialId,
+} from '../sim/inventory.ts';
 import {
   equipmentUpgradeCost,
   type StationEquipmentId,
 } from './equipmentProgression.ts';
-import type {
-  MaterialId,
-} from '../sim/inventory.ts';
 
 export type Recipe = {
   readonly id: string;
@@ -213,12 +213,17 @@ const recipes = [
 ];
 
 export function isInstallationRecipe(id: RecipeId): id is InstallationRecipeId | EquipmentRecipeId {
-  return !!equipmentForRecipe(id) || Object.values(installationRecipes).some((recipe) => recipe.id === id);
+  return (
+    !!equipmentForRecipe(id) ||
+    Object.values(installationRecipes).some((recipe) => recipe.id === id)
+  );
 }
 
 export function isRecipeId(id: string): id is RecipeId {
-  return recipes.some((recipe) => recipe.id === id) ||
-    Object.values(equipmentRecipes).some((recipe) => recipe.id === id);
+  return (
+    recipes.some((recipe) => recipe.id === id) ||
+    Object.values(equipmentRecipes).some((recipe) => recipe.id === id)
+  );
 }
 
 export function recipeFor(id: RecipeId): Recipe {

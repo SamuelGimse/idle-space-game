@@ -7,8 +7,8 @@ import {
   equipmentForRecipe,
   equipmentRecipe,
   isInstallationRecipe,
-  isSmeltingRecipe,
   isRecipeId,
+  isSmeltingRecipe,
   type Recipe,
   recipeFor,
   type RecipeId,
@@ -80,11 +80,19 @@ function validSelection(order: RecipeSelection): boolean {
   const batch = order.batch ?? 1;
   const equipment = equipmentForRecipe(order.recipeId);
   if (equipment)
-    return order.batch === undefined && order.equipmentLevel !== undefined &&
-      order.equipmentLevel >= 2 && validEquipmentLevel(order.equipmentLevel);
-  return order.equipmentLevel === undefined &&
-    Number.isSafeInteger(batch) && batch > 0 && batch <= equipmentBatch(equipmentMaxLevel) &&
-    (batch === 1 || !isInstallationRecipe(order.recipeId));
+    return (
+      order.batch === undefined &&
+      order.equipmentLevel !== undefined &&
+      order.equipmentLevel >= 2 &&
+      validEquipmentLevel(order.equipmentLevel)
+    );
+  return (
+    order.equipmentLevel === undefined &&
+    Number.isSafeInteger(batch) &&
+    batch > 0 &&
+    batch <= equipmentBatch(equipmentMaxLevel) &&
+    (batch === 1 || !isInstallationRecipe(order.recipeId))
+  );
 }
 
 export type TransportTask = {
@@ -169,7 +177,9 @@ export function productionStatusLabel(order: ProductionOrder): string {
       if (isSmeltingRecipe(order.recipeId)) return 'Smelting';
       return recipe.output ? 'Crafting' : 'Installing equipment';
     case 'ready-output':
-      return isSmeltingRecipe(order.recipeId) ? 'Bars ready for collection' : 'Component ready for collection';
+      return isSmeltingRecipe(order.recipeId)
+        ? 'Bars ready for collection'
+        : 'Component ready for collection';
     case 'carrying-bar':
       return 'Carrying component to storage';
     default:
@@ -380,8 +390,11 @@ export class ProductionOrders {
     if (!id.trim()) throw new Error('Invalid order ID');
     const existing = this.get(id);
     if (existing) {
-      if (existing.recipeId !== recipeId || existing.batch !== selection.batch ||
-          existing.equipmentLevel !== selection.equipmentLevel)
+      if (
+        existing.recipeId !== recipeId ||
+        existing.batch !== selection.batch ||
+        existing.equipmentLevel !== selection.equipmentLevel
+      )
         throw new Error('Order recipe mismatch');
       return existing;
     }

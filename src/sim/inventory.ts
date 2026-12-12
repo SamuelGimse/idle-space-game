@@ -16,7 +16,7 @@ const optionalMaterials = [
 
 export type MaterialStock = Readonly<
   Record<'ironOre' | 'ironBar', number> &
-  Partial<Record<(typeof optionalMaterials)[number], number>>
+    Partial<Record<(typeof optionalMaterials)[number], number>>
 >;
 export type StockView = {
   readonly total: number;
@@ -70,8 +70,7 @@ export class Inventory {
     }
     for (const material of optionalMaterials) {
       const quantity = stock[material] ?? 0;
-      if (!Number.isSafeInteger(quantity) || quantity < 0)
-        throw new Error('Invalid saved stock');
+      if (!Number.isSafeInteger(quantity) || quantity < 0) throw new Error('Invalid saved stock');
       this.stock[material] = quantity;
     }
     this.stock.ironOre = stock.ironOre;

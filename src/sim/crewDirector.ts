@@ -293,18 +293,24 @@ export class CrewDirector {
 
   private hasNightWork(): boolean {
     const job = this.activeJob;
-    if (job && (job.source === 'manual' || job.source === 'harvest') &&
-        this.orderStatus(job.order) === 'Queued')
+    if (
+      job &&
+      (job.source === 'manual' || job.source === 'harvest') &&
+      this.orderStatus(job.order) === 'Queued'
+    )
       return true;
     if (this.availableManual() >= 0 || this.externalDestination()) return true;
     if (this.autoHarvest && this.gardenReady && this.canHarvest()) {
       const garden = stationFor('garden', this.travel.ship);
       if (garden && this.travel.canReach(garden)) return true;
     }
-    return !!(this.handlesTransport() && this.production?.nextTransport((id) => {
-      const station = stationFor(id, this.travel.ship);
-      return !!station && this.travel.canReach(station);
-    }));
+    return !!(
+      this.handlesTransport() &&
+      this.production?.nextTransport((id) => {
+        const station = stationFor(id, this.travel.ship);
+        return !!station && this.travel.canReach(station);
+      })
+    );
   }
 
   get childPhase(): ReturnType<typeof elliePhase> {

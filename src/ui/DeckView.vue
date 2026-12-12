@@ -1345,7 +1345,8 @@ function changeTransportPolicy(event: Event): void {
             <template
               v-if="miningReadout.next"
             >
-              <small>Next level: {{ miningReadout.next.upgradeBars }} × {{ materialNames[miningReadout.next.upgradeMaterial] }} ·
+              <small>Next level: {{ miningReadout.next.upgradeBars }} ×
+                {{ materialNames[miningReadout.next.upgradeMaterial] }} ·
                 {{ miningReadout.next.upgradeSeconds }} s active work</small>
               <button
                 type="button"
@@ -1415,7 +1416,8 @@ function changeTransportPolicy(event: Event): void {
             <template
               v-if="miningReadout.collectorNext"
             >
-              <small>Next level: {{ miningReadout.collectorNext.bars }} × {{ materialNames[miningReadout.collectorNext.material] }} ·
+              <small>Next level: {{ miningReadout.collectorNext.bars }} ×
+                {{ materialNames[miningReadout.collectorNext.material] }} ·
                 {{ miningReadout.collectorNext.seconds }} s active work</small>
               <button
                 type="button"
@@ -1439,8 +1441,8 @@ function changeTransportPolicy(event: Event): void {
             </template>
             <small
               v-if="miningReadout.bowCannons.length"
-            >Callum or Pip unloads up to {{ miningReadout.collector.unloadBatch }} ore every 2 seconds.
-              Fly to a debris site to bring fragments into range.</small>
+            >Callum or Pip unloads up to {{ miningReadout.collector.unloadBatch }} ore every 2
+              seconds. Fly to a debris site to bring fragments into range.</small>
             <small
               v-else
             >Callum or commissioned Pip delivers captured ore. Full buffer or storage stops new

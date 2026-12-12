@@ -106,7 +106,13 @@ export function generateSector(x: number, y: number, advancedOres = false): read
   if (advancedOres && (!home || (x === 0 && (y === 0 || y === -1)))) {
     const copper = home ? y === 0 : fraction(x, y, 13) < 0.65;
     targets.push({
-      ...make('asteroid', 3350 + offset(14), 2150 + offset(15), 54, 22 + Math.floor(fraction(x, y, 16) * 16)),
+      ...make(
+        'asteroid',
+        3350 + offset(14),
+        2150 + offset(15),
+        54,
+        22 + Math.floor(fraction(x, y, 16) * 16),
+      ),
       id: `sector:${x}:${y}:mineral`,
       name: `${copper ? 'Copper' : 'Titanium'} asteroid ${name}`,
       ore: copper ? 'copperOre' : 'titaniumOre',

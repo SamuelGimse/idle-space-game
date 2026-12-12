@@ -190,7 +190,10 @@ export function planHatchCorridor(
     typeof blueprint.id !== 'string' ||
     blueprint.id.trim().length === 0 ||
     (blueprint.lane !== 0 && blueprint.lane !== 1) ||
-    !validPlacement({ ...port.tile, rotation: blueprint.rotation, mirrored: blueprint.mirrored }, ship.starterDeck) ||
+    !validPlacement(
+      { ...port.tile, rotation: blueprint.rotation, mirrored: blueprint.mirrored },
+      ship.starterDeck,
+    ) ||
     !isWalkable(ship, port.approach) ||
     isWalkable(ship, port.tile)
   ) {

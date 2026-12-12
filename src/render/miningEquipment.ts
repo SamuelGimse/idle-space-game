@@ -159,9 +159,19 @@ export function miningExteriorBounds(
 ): Rectangle {
   return kind === 'cannon'
     ? compact
-      ? { x: mount.x - Math.max(16, 24 * scale), y: mount.y - 18, width: Math.max(22, 32 * scale), height: 36 }
+      ? {
+        x: mount.x - Math.max(16, 24 * scale),
+        y: mount.y - 18,
+        width: Math.max(22, 32 * scale),
+        height: 36,
+      }
       : { x: mount.x - 17, y: mount.y - 24, width: 34, height: 32 }
-    : { x: mount.x - Math.max(9, 12 * scale), y: mount.y - (compact ? 0 : 24), width: Math.max(18, 24 * scale), height: Math.max(15, 24 * scale) };
+    : {
+      x: mount.x - Math.max(9, 12 * scale),
+      y: mount.y - (compact ? 0 : 24),
+      width: Math.max(18, 24 * scale),
+      height: Math.max(15, 24 * scale),
+    };
 }
 
 function paintExteriorCannon(
@@ -239,7 +249,12 @@ export function paintMiningExterior(
   zoom: number,
   velocity: FloorTile | undefined,
   active: boolean,
-  magnet?: { readonly enabled: boolean; readonly ready: boolean; readonly scale: number; readonly early: boolean },
+  magnet?: {
+    readonly enabled: boolean;
+    readonly ready: boolean;
+    readonly scale: number;
+    readonly early: boolean;
+  },
 ): void {
   if (!magnet) paintExteriorCannon(c, art, cannon, zoom, velocity);
   c.save();

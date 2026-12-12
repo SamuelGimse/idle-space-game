@@ -289,14 +289,23 @@ function starterPorts(ship: Ship): ExpansionPort[] {
     const y = facing === 'north' ? room.y - 1 : room.y + room.height;
     const tile = { x, y };
     return walls.has(tileKey(tile))
-      ? [{ id, roomId, tile, approach: { x, y: y - hatchDirections[facing].y }, facing, undeveloped: true }]
+      ? [
+        {
+          id,
+          roomId,
+          tile,
+          approach: { x, y: y - hatchDirections[facing].y },
+          facing,
+          undeveloped: true,
+        },
+      ]
       : [];
   });
-  const built = ship.rooms.flatMap((room) => (room.corridor?.exits ?? []).flatMap((exit, index) =>
-    walls.has(tileKey(exit.tile))
-      ? [{ id: `port-${room.id}-${index}`, roomId: room.id, ...exit }]
-      : [],
-  ));
+  const built = ship.rooms.flatMap((room) =>
+    (room.corridor?.exits ?? []).flatMap((exit, index) =>
+      walls.has(tileKey(exit.tile))
+        ? [{ id: `port-${room.id}-${index}`, roomId: room.id, ...exit }]
+        : []));
   return [...bulkheads, ...built];
 }
 export function expansionPorts(ship: Ship): readonly ExpansionPort[] {

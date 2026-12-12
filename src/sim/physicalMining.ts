@@ -186,7 +186,8 @@ export class PhysicalMining {
 
   get carriedMaterial() {
     if (this.carrying) return this.oreForFragment(this.carrying);
-    if (this.cannon.upgrade?.stage === 'carrying') return this.cannon.nextUpgrade?.upgradeMaterial ?? null;
+    if (this.cannon.upgrade?.stage === 'carrying')
+      return this.cannon.nextUpgrade?.upgradeMaterial ?? null;
     if (this.magnetUpgrade?.stage === 'carrying') return this.collectorNext?.material ?? null;
     return null;
   }
@@ -562,7 +563,12 @@ export class PhysicalMining {
       (!saved.carrying && carrier !== null)
     )
       throw new Error('Invalid mining carrier');
-    const cannon = MiningCannon.fromSnapshot(this.universe, this.inventory, saved.cannon, this.collectorNorth);
+    const cannon = MiningCannon.fromSnapshot(
+      this.universe,
+      this.inventory,
+      saved.cannon,
+      this.collectorNorth,
+    );
     const collected = new Set(cannon.collectedIds);
     const debris = new Set(cannon.fragments.map(({ id }) => id));
     const custody = [
@@ -596,7 +602,10 @@ export class PhysicalMining {
         (upgrade.stage !== 'working' && upgrade.progressSeconds !== 0)
       )
         throw new Error('Invalid collector upgrade');
-      if (upgrade.stage === 'reserved' && !this.inventory.reserve(upgradeKey, next.material, next.bars))
+      if (
+        upgrade.stage === 'reserved' &&
+        !this.inventory.reserve(upgradeKey, next.material, next.bars)
+      )
         throw new Error('Missing collector upgrade material');
     }
     this.cannon = cannon;

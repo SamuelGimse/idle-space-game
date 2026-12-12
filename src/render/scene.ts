@@ -279,7 +279,8 @@ function paintDeck(c: Surface, world: GameState, art: SpriteSet, evaMode: boolea
     block(c, at.x + 5, at.y + 11, 6, 1, '#c68b4e');
   }
   const bridge = world.rooms.find((room) => room.id === 'cockpit');
-  if (bridge) paintAt(c, bridge, () => paintBridge(c, art.equipment, bridge, world.starterDeck === true));
+  if (bridge)
+    paintAt(c, bridge, () => paintBridge(c, art.equipment, bridge, world.starterDeck === true));
 }
 
 function powered(
@@ -988,19 +989,42 @@ export function startScene(
       x: flight.x + origin.x,
       y: flight.y + origin.y,
     });
-    if (mining && (state.miningRange === 'collector' || (!world.starterDeck && mining.collector.active))) {
-      paintRange(screen, relativePoint(mining.collector), mining.collector.range * camera.zoom,
-        mining.collectorNorth ? Math.PI : 0, '#7de5c2c0', '#6dc1ab28');
+    if (
+      mining &&
+      (state.miningRange === 'collector' || (!world.starterDeck && mining.collector.active))
+    ) {
+      paintRange(
+        screen,
+        relativePoint(mining.collector),
+        mining.collector.range * camera.zoom,
+        mining.collectorNorth ? Math.PI : 0,
+        '#7de5c2c0',
+        '#6dc1ab28',
+      );
     }
     if (mining && state.miningRange === 'cannon') {
       if (mining.bow.length) {
-        const selected = mining.bow.filter((mount) => !state.selectedBow || mount.id === state.selectedBow);
+        const selected = mining.bow.filter(
+          (mount) => !state.selectedBow || mount.id === state.selectedBow,
+        );
         for (const mount of selected)
-          paintRange(screen, relativePoint(mount.muzzle), mining.cannonRange * camera.zoom,
-            -Math.PI / 2, '#f0c991c0', '#d79b6728');
+          paintRange(
+            screen,
+            relativePoint(mount.muzzle),
+            mining.cannonRange * camera.zoom,
+            -Math.PI / 2,
+            '#f0c991c0',
+            '#d79b6728',
+          );
       } else {
-        paintRange(screen, relativePoint(mining.cannon), mining.cannonRange * camera.zoom,
-          0, '#f0c991c0', '#d79b6728');
+        paintRange(
+          screen,
+          relativePoint(mining.cannon),
+          mining.cannonRange * camera.zoom,
+          0,
+          '#f0c991c0',
+          '#d79b6728',
+        );
       }
     }
     {

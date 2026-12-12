@@ -237,7 +237,10 @@ export class MiningProbe {
     const target = this.systems.universe.target(id);
     if (target?.kind !== 'planet' || !this.systems.universe.isKnown(id))
       return 'Select a known planet';
-    if (this.systems.gapTo(id) > (this.bay('advancedProbeCradle')?.range ?? this.bay('probeCradle')?.range ?? 600))
+    if (
+      this.systems.gapTo(id) >
+      (this.bay('advancedProbeCradle')?.range ?? this.bay('probeCradle')?.range ?? 600)
+    )
       return 'Move closer to the planet';
     return null;
   }
