@@ -46,7 +46,14 @@ export function pickArea(
 }
 
 export function paintSelection(c: Surface, fixture: Fixture, selected: boolean) {
-  const { x, y, width, height } = footprint(fixture);
+  paintSelectionCorners(c, footprint(fixture), selected);
+}
+
+export function paintSelectionCorners(
+  c: Surface,
+  { x, y, width, height }: Rectangle,
+  selected: boolean,
+): void {
   const color = selected ? '#ffbc55' : '#ffedbd';
   for (const u of [-1, 1]) {
     for (const v of [-1, 1]) {

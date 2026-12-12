@@ -129,10 +129,11 @@ def run(page, origin, output):
 
     button(page, 'Radar').click()
     button(page, 'Cannons').click()
+    port = button(page, 'Port cannon')
+    port.click()
     repair = control(page, 'Repair port cannon by EVA')
     until(page, repair.is_enabled)
     repair.click()
-    port = button(page, 'Port cannon')
     until(page, lambda: port.get_by_text('Ready · Aft', exact=True).is_visible())
     close(page)
 

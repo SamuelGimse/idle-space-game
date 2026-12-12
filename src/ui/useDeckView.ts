@@ -604,9 +604,10 @@ export function useDeckView(sprites: SpriteSet) {
       pcLevel: pcLevel.value,
       plantsReady: director.plantsReady,
       greenhouseLevel: session.foodReadout.level,
-      ...(panel.value === 'cannon' || panel.value === 'collector'
-        ? { miningRange: panel.value, selectedBow: selectedBow.value }
+      ...(panel.value === 'collector' || (panel.value === 'cannon' && !world.starterDeck)
+        ? { miningRange: panel.value }
         : {}),
+      selectedBow: panel.value === 'cannon' ? selectedBow.value : null,
       carriedMaterial: session.callumCargo,
       ...(session.food.active ? { carriedFood: session.food.carryingHarvest } : {}),
       ...(session.botAvailable ? { botFeet: botFeet.value } : {}),

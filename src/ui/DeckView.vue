@@ -335,10 +335,7 @@ const workspace = computed(() => {
   return panel.value || 'ship';
 });
 const flightRadar = computed(() => docked.value && workspace.value === 'flight');
-const gun = computed(() => {
-  const mounts = miningReadout.value?.bowCannons;
-  return mounts?.find((mount) => mount.id === selectedBow.value) ?? mounts?.[0];
-});
+const gunMode = computed(() => docked.value && workspace.value === 'guns' && !!miningReadout.value);
 const hudPageKey = computed(() =>
   [
     panel.value,
@@ -544,10 +541,18 @@ function changeTransportPolicy(event: Event): void {
         />
       </RadarHud>
       <GunRack
-        v-if="docked && workspace === 'guns' && miningReadout"
+        v-if="gunMode && miningReadout"
         :mining="miningReadout"
-        :selected="gun?.id ?? null"
+        :selected="selectedBow"
+        :manual-flight="manualFlight"
         @select="selectedBow = $event"
+        @close="close"
+        @repair="requestEvaCannonRepair"
+        @upgrade="upgradeCannon"
+        @cancel-upgrade="cancelMiningUpgrade('cannon')"
+        @move="moveCannon"
+        @stop="manualFlight ? toggleManualFlight() : brakeFlight()"
+        @toggle-auto="toggleCannon"
       />
       <div
         class="dock"
@@ -738,7 +743,7 @@ function changeTransportPolicy(event: Event): void {
           @assign="assignTransport"
         />
         <div
-          v-else-if="panel && (!docked || panel !== 'radar')"
+          v-else-if="panel && !gunMode && (!docked || panel !== 'radar')"
           class="panel popover"
           :class="{ 'edge-panel': docked }"
         >
@@ -1675,47 +1680,7 @@ function changeTransportPolicy(event: Event): void {
             <template
               v-else-if="panel === 'cannon' && miningReadout"
             >
-              <div
-                v-if="docked && gun"
-                class="gun-actions"
-              >
-                <strong>{{ gun.id === 'cannon-port' ? 'Port cannon' : 'Starboard cannon' }}</strong>
-                <button
-                  v-if="gun.damaged"
-                  type="button"
-                  :disabled="!!miningReadout.repairRequirement"
-                  :aria-label="
-                    gun.id === 'cannon-port'
-                      ? 'Repair port cannon by EVA'
-                      : 'Repair starboard cannon by EVA'
-                  "
-                  @click="requestEvaCannonRepair(gun.id)"
-                >
-                  Repair by EVA
-                </button>
-                <button
-                  type="button"
-                  :disabled="!miningReadout.canUpgradeCannon"
-                  title="Both cannons share upgrades"
-                  @click="upgradeCannon"
-                >
-                  Upgrade pair
-                </button>
-                <button
-                  type="button"
-                  :disabled="!miningReadout.canMoveCannon"
-                  @click="moveCannon(gun.id)"
-                >
-                  {{ gun.forward ? 'Move aft' : 'Move forward' }}
-                </button>
-                <small
-                  v-if="gun.damaged && miningReadout.repairRequirement"
-                >{{
-                  miningReadout.repairRequirement
-                }}</small>
-              </div>
               <MachineStatus
-                v-else
                 machine="cannon"
                 :state="miningReadout.cannonOperational ? 'Operational' : 'Offline'"
                 :powered="miningReadout.cannonOperational"
@@ -1725,13 +1690,6 @@ function changeTransportPolicy(event: Event): void {
                   :maximum="miningReadout.cannonMaxLevel"
                 />
               </MachineStatus>
-              <button
-                v-if="miningReadout.repairNeedsPark && gun?.damaged"
-                type="button"
-                @click="manualFlight ? toggleManualFlight() : brakeFlight()"
-              >
-                {{ manualFlight ? 'Stop manual flight' : 'Brake / stop' }}
-              </button>
               <button
                 v-if="!miningReadout.ready"
                 type="button"
@@ -1747,7 +1705,7 @@ function changeTransportPolicy(event: Event): void {
                 {{ miningReadout.automatic ? 'Automatic: On' : 'Automatic: Off' }}
               </button>
               <button
-                v-if="!docked && miningReadout.next"
+                v-if="miningReadout.next"
                 type="button"
                 @click="select(stationFor('constructionPc'))"
               >
