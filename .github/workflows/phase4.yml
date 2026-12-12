@@ -118,6 +118,8 @@ jobs:
       - name: Recovery module browser tests
         if: always()
         run: python qa/phase4/browser-storage-module.py qa-recovery/recovery
+      - name: Vue physical food, power and capacity
+        run: python qa/phase4/browser-food.py
       - name: Native Vue audio playback and exterior silence
         run: python qa/phase4/browser-audio.py
       - uses: actions/upload-artifact@v4
