@@ -92,7 +92,6 @@ const {
   collectorAvailable,
   openRoom,
   targetView,
-  openTarget,
   workTab,
   settingsTab,
   panelTitle,
