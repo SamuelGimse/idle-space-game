@@ -1021,9 +1021,7 @@ function changeTransportPolicy(event: Event): void {
             >
               <button
                 type="button"
-                :disabled="
-                  targetView.remaining === 0 || !!evaReadout?.active || !!probeReadout?.active
-                "
+                :disabled="targetView.remaining === 0 || !!evaReadout?.active || !!probeReadout?.active"
                 @click="setCourse(targetView.id)"
               >
                 Set course
@@ -1289,11 +1287,7 @@ function changeTransportPolicy(event: Event): void {
                 :disabled="!evaReadout?.canStart"
                 @click="requestEvaCannonRepair(mount.id)"
               >
-                {{
-                  mount.id === 'cannon-port'
-                    ? 'Repair port cannon by EVA'
-                    : 'Repair starboard cannon by EVA'
-                }}
+                {{ mount.id === 'cannon-port' ? 'Repair port cannon by EVA' : 'Repair starboard cannon by EVA' }}
               </button>
             </div>
             <div
@@ -1343,7 +1337,13 @@ function changeTransportPolicy(event: Event): void {
                 Cancel upgrade
               </button>
             </template>
-            <small>Set course to an asteroid. The cannon fires automatically when stopped, in range and
+            <small
+              v-if="starterDeck"
+            >Armed bow cannons fire automatically at asteroids in range while parked, flying
+              manually or cruising on a set course.</small>
+            <small
+              v-else
+            >Set course to an asteroid. The cannon fires automatically when stopped, in range and
               powered.</small>
           </template>
           <template
@@ -1409,9 +1409,8 @@ function changeTransportPolicy(event: Event): void {
             </template>
             <small
               v-if="miningReadout.bowCannons.length"
-            >Callum or Pip unloads at the blinking magnet. One item enters the Storage Coffin
-              every 2 seconds of work. Fly to a debris site to bring its fragments into collector
-              range.</small>
+            >Callum or Pip unloads at the blinking magnet. One item enters the Storage Coffin every
+              2 seconds of work. Fly to a debris site to bring its fragments into collector range.</small>
             <small
               v-else
             >Callum or commissioned Pip delivers captured ore. Full buffer or storage stops new

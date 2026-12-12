@@ -1,6 +1,9 @@
 import type {
   MaterialId,
 } from '../sim/inventory.ts';
+import type {
+  Fixture,
+} from '../sim/ship.ts';
 
 type RestorationRecipe = {
   readonly name: string;
@@ -114,12 +117,20 @@ export const restorationRecipes = {
 
 export type RestorationId = keyof typeof restorationRecipes;
 
-export const starterEquipmentRestoration: Readonly<Partial<Record<string, RestorationId>>> = {
-  labBench: 'researchLab',
-  probeCradle: 'probeBay',
-  sheetPress: 'sheetPress',
-  rodMachine: 'rodMachine',
-};
+const starterEquipment = [
+  ['researchLab', 'labBench'],
+  ['probeBay', 'probeCradle'],
+  ['sheetPress', 'sheetPress'],
+  ['rodMachine', 'rodMachine'],
+] as const satisfies readonly (readonly [RestorationId, Fixture['id']])[];
+
+export function starterEquipmentRestoration(id: Fixture['id']): RestorationId | undefined {
+  return starterEquipment.find(([, station]) => station === id)?.[0];
+}
+
+export function starterEquipmentStation(id: RestorationId): Fixture['id'] | undefined {
+  return starterEquipment.find(([restoration]) => restoration === id)?.[1];
+}
 
 const starterRecipes: Partial<Record<RestorationId, RestorationRecipe>> = {
   storage: {
@@ -150,6 +161,6 @@ export function isRestorationId(id: string): id is RestorationId {
 
 export function restorationRecipe(id: string, starterDeck = false): RestorationRecipe | undefined {
   return isRestorationId(id)
-    ? ((starterDeck ? starterRecipes[id] : undefined) ?? restorationRecipes[id])
+    ? (starterDeck ? starterRecipes[id] : undefined) ?? restorationRecipes[id]
     : undefined;
 }

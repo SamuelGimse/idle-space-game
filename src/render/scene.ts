@@ -155,7 +155,9 @@ import {
   paintPlanet,
 } from './space.ts';
 import {
+  type BatteryGauges,
   paintGreenhouseGlass,
+  paintStarterBattery,
   paintStarterFixture,
   paintStarterFixtureLights,
   paintStarterFloor,
@@ -172,6 +174,7 @@ import {
 
 export type SceneOptions = {
   power: Power;
+  battery?: BatteryGauges | null;
   ambient: number;
   reducedEffects?: boolean;
   route: FloorTile[] | null;
@@ -424,13 +427,12 @@ function paintFixture(
     const ready =
       mining.bufferedCount > 0 && (state.reducedEffects || Math.floor(time * 2) % 2 === 0);
     paintAt(c, item, () =>
-      paintMagneticReceiver(
-        c,
-        art.equipment,
-        mining.powerAllocation.collector > 0,
-        mining.collectorNorth,
+      paintMagneticReceiver(c, art.equipment, {
+        active: mining.powerAllocation.collector > 0,
+        northFacing: mining.collectorNorth,
+        enabled: mining.collectorOn,
         ready,
-      ));
+      }));
   } else {
     c.drawImage(image, bounds.x, bounds.y);
   }
@@ -445,6 +447,7 @@ function paintFixture(
         !!state.plantsReady,
         !!state.reducedEffects,
       );
+      if (item.id === 'batteryBank' && state.battery) paintStarterBattery(c, state.battery);
       if (state.probeFloorOpen && item.id === (state.probeCradle ?? 'probeCradle')) {
         paintStarterProbeHatch(c, item);
       }
@@ -1128,7 +1131,13 @@ export function startScene(
         zoom,
         mining.projectiles.at(-1)?.velocity,
         mining.collector.active,
-        mining.collectorNorth,
+        mining.collectorNorth
+          ? {
+            enabled: mining.collector.enabled,
+            ready: mining.collector.buffered &&
+              (state.reducedEffects || Math.floor(time * 2) % 2 === 0),
+          }
+          : undefined,
       );
       for (const mount of mining.bow) {
         paintBowMiningCannon(
@@ -1137,7 +1146,7 @@ export function startScene(
           relativePoint(mount.muzzle),
           zoom,
           mining.projectiles.at(-1)?.velocity,
-          mount.damaged,
+          { enabled: mining.automatic, damaged: mount.damaged },
         );
       }
     }

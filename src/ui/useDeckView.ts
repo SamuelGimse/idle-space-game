@@ -513,6 +513,7 @@ export function useDeckView(sprites: SpriteSet) {
     const probePosition = session.probePosition;
     return {
       power,
+      battery: session.systems.batteryGauges,
       ambient: ambient.value / 100,
       reducedEffects: reducedEffects.value,
       route: route.value,
@@ -628,7 +629,7 @@ export function useDeckView(sprites: SpriteSet) {
       return;
     }
     if (world.starterDeck) {
-      const equipment = starterEquipmentRestoration[station.id];
+      const equipment = starterEquipmentRestoration(station.id);
       if (equipment || station.id === 'advancedWorkbench') {
         openRoom(equipment ?? 'advancedWorkshop');
         return;
@@ -830,8 +831,7 @@ export function useDeckView(sprites: SpriteSet) {
     update();
   }
   function requestEvaCannonRepair(id: BowCannonId): void {
-    if (!session.requestEvaCannonRepair(id))
-      inform('Park the ship and make sure Callum can reach the Airlock');
+    if (!session.requestEvaCannonRepair(id)) inform('Park the ship and make sure Callum can reach the Airlock');
     update();
   }
   function testEvaSolarFault(): void {

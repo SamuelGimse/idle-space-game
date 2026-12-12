@@ -24,6 +24,50 @@ const blue = '#40646d';
 const copper = '#bf754d';
 const red = '#cb7661';
 
+export type BatteryGauges = {
+  readonly generation: number;
+  readonly usage: number;
+  readonly stored: number;
+};
+
+const batteryGlyphs = {
+  A: [2, 5, 7, 5, 5],
+  C: [3, 4, 4, 4, 3],
+  E: [7, 4, 6, 4, 7],
+  G: [3, 4, 5, 5, 3],
+  H: [5, 5, 7, 5, 5],
+  P: [6, 5, 6, 4, 4],
+  S: [3, 4, 2, 1, 6],
+  U: [5, 5, 5, 5, 7],
+} as const;
+
+function paintBatteryMeter(
+  c: Surface,
+  label: readonly (keyof typeof batteryGlyphs)[],
+  y: number,
+  value: number,
+  color: string,
+): void {
+  label.forEach((letter, index) => {
+    batteryGlyphs[letter].forEach((row, offset) => {
+      for (let col = 0; col < 3; col++) {
+        if (row & (4 >> col)) block(c, 4 + index * 4 + col, y + offset, 1, 1, '#d8e8da');
+      }
+    });
+  });
+  block(c, 17, y, 11, 5, '#526c70');
+  block(c, 18, y + 1, 9, 3, '#18252d');
+  const fill = Math.ceil(Math.max(0, Math.min(1, value)) * 9);
+  if (fill) block(c, 18, y + 1, fill, 3, color);
+}
+
+export function paintStarterBattery(c: Surface, battery: BatteryGauges): void {
+  paintBatteryMeter(c, ['C', 'A', 'P'], 5, battery.generation, '#b1ced5');
+  paintBatteryMeter(c, ['U', 'S', 'E'], 13, battery.usage, '#f1ab67');
+  const charge = battery.stored < 1 ? Math.min(8 / 9, battery.stored) : 1;
+  paintBatteryMeter(c, ['C', 'H', 'G'], 21, charge, '#9ae7a7');
+}
+
 function plate(
   c: Surface,
   x: number,
@@ -261,7 +305,6 @@ function utility(c: Surface, fixture: Fixture): void {
   const width = fixture.width * tile;
   const height = fixture.height * tile;
   const warp = fixture.id === 'warpFuelTank';
-  const battery = fixture.id === 'batteryBank';
   if (warp) {
     plate(c, 1, 1, width - 2, height - 1, '#44364e', '#a289a2');
     block(c, 4, height / 2 - 4, width - 8, 8, '#675a70');
@@ -270,17 +313,8 @@ function utility(c: Surface, fixture: Fixture): void {
     return;
   }
   plate(c, 1, 1, width - 2, height - 1, '#354d52', '#84aeaa');
-  if (battery) {
-    for (let x = 5; x + 5 < width; x += 8) {
-      block(c, x, 6, 5, height - 11, '#233b40');
-      block(c, x + 1, height - 10, 3, 4, '#a2b989');
-    }
-  } else {
-    block(c, 3, 4, width - 6, 2, '#709992');
-    block(c, 4, 7, 2, height - 10, '#5f8e89');
-    block(c, width - 6, 7, 2, height - 10, '#5f8e89');
-    block(c, 5, height - 5, width - 10, 2, '#baaa82');
-  }
+  block(c, 3, 4, width - 6, height - 8, '#233b40');
+  block(c, 5, height - 4, width - 10, 1, '#709992');
 }
 
 function probeFloor(c: Surface, fixture: Fixture): void {
@@ -482,7 +516,7 @@ export function paintStarterFixtureLights(
     block(c, 3, 3, 3, 1, '#f5deab');
   }
   if (fixture.id === 'coffin' && power.coffin) {
-    block(c, (fixture.width * tile) / 2 - 3, height / 2 - 2, 6, 3, '#bc90b2');
+    block(c, fixture.width * tile / 2 - 3, height / 2 - 2, 6, 3, '#bc90b2');
   }
   if (fixture.id === 'foodCultivator' && power.ceiling) {
     block(c, 4, 5, 2, 1, mint);

@@ -34,6 +34,7 @@ export const acceleration = 32;
 export const maximumSpeed = 96;
 export const brakingAcceleration = 48;
 const epsilon = 1e-7;
+const solarArrayWatts = 100;
 const starterBatteryCapacity = 2400;
 const starterBatteryRate = 40;
 const zero = (): FloorTile => ({ x: 0, y: 0 });
@@ -94,6 +95,7 @@ export class ShipSystems {
   private readonly ship: Ship;
   private batteryCharge: number | null;
   private batteryWatts = 0;
+  private batteryLoadWatts = 0;
 
   private readonly physicalMining: boolean;
 
@@ -155,7 +157,7 @@ export class ShipSystems {
     return length(this.force) > epsilon;
   }
   get generation(): number {
-    return this.solarEnabled && !this.evaSolarDamaged ? 100 : 0;
+    return this.solarEnabled && !this.evaSolarDamaged ? solarArrayWatts : 0;
   }
   get availablePower(): number {
     const reserve = Math.min(starterBatteryRate, (this.batteryCharge ?? 0) / simulationStep);
@@ -168,11 +170,21 @@ export class ShipSystems {
       watts: Math.round(this.batteryWatts),
     };
   }
+  get batteryGauges() {
+    if (this.batteryCharge === null) return null;
+    const scale = solarArrayWatts + starterBatteryRate;
+    return {
+      generation: this.generation / scale,
+      usage: this.batteryLoadWatts / scale,
+      stored: this.batteryCharge / starterBatteryCapacity,
+    };
+  }
   settleBattery(seconds: number, solar: number, supplied: number): void {
     if (this.batteryCharge === null || !Number.isFinite(seconds) || seconds <= 0) return;
     const net = Math.max(-starterBatteryRate, Math.min(starterBatteryRate, solar - supplied));
     const next = Math.max(0, Math.min(starterBatteryCapacity, this.batteryCharge + net * seconds));
     this.batteryWatts = (next - this.batteryCharge) / seconds;
+    this.batteryLoadWatts = supplied;
     this.batteryCharge = next;
   }
   get furnaceDamaged(): boolean {
@@ -557,6 +569,7 @@ export class ShipSystems {
     this.evaSolarDamaged = false;
     this.batteryCharge = this.ship.starterDeck ? (battery ?? starterBatteryCapacity) : null;
     this.batteryWatts = 0;
+    this.batteryLoadWatts = 0;
     this.universe.restore(saved?.universe);
     this.solarEnabled = saved?.solarEnabled ?? true;
     this.manualRequested = saved?.manualRequested ?? false;

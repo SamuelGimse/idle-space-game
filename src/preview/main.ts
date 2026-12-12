@@ -1241,9 +1241,7 @@ async function start(): Promise<void> {
     const collect = button(
       session.evaEnabled && target.kind === 'wreck'
         ? 'Order EVA salvage'
-        : probe
-          ? 'Launch mining probe'
-          : targetAction(target.kind),
+        : probe ? 'Launch mining probe' : targetAction(target.kind),
       () => {
         if (target.kind === 'wreck' && session.evaEnabled) {
           if (!session.requestEvaSalvage(target.id))
@@ -1267,12 +1265,7 @@ async function start(): Promise<void> {
       container.append(block('small', probe.status + ' · Probe cargo: ' + probe.cargo + ' ore'));
       if (probe.active) {
         container.append(
-          meter(
-            'Launch chamber pressure',
-            probe.pressure,
-            1,
-            Math.round(probe.pressure * 100) + '%',
-          ),
+          meter('Launch chamber pressure', probe.pressure, 1, Math.round(probe.pressure * 100) + '%'),
           button('Recall mining probe', () => {
             session.probe?.recall();
             renderPanel();
@@ -1808,6 +1801,7 @@ async function start(): Promise<void> {
         : world.fixtures.find((fixture) => fixture.id === selected?.id);
     return {
       power,
+      battery: session.systems.batteryGauges,
       ambient: ambient / 100,
       reducedEffects,
       route: routeForSelection(),

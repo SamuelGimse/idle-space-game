@@ -113,6 +113,11 @@ export class PhysicalMining {
     return this.world.starterDeck === true;
   }
 
+  get collectorOn(): boolean {
+    const room = this.world.starterDeck ? 'storage' : 'collection';
+    return this.collectorEnabled && !this.world.lockedRooms?.has(room);
+  }
+
   cannonNeedsRepair(id: BowCannonId): boolean {
     return this.damagedCannons.has(id);
   }
@@ -200,16 +205,25 @@ export class PhysicalMining {
     return [...selected, ...waiting.slice(0, free - selected.length).map(({ id }) => id)];
   }
 
-  tick(dt: number, position: FloorTile, operational: boolean, watts: number): void {
+  tick(
+    dt: number,
+    position: FloorTile,
+    operational: boolean | { readonly cannon: boolean; readonly collector: boolean },
+    watts: number,
+  ): void {
     const mounts = this.mounts(position);
     if (!mounts) return;
-    this.inbound = operational ? this.captureCandidates(mounts.collector) : [];
-    const bow = mounts.bow.filter(
-      ({ id, muzzle }) => !this.damagedCannons.has(id) && this.cannon.wantsPower(muzzle, 'east'),
-    );
+    const canFire = typeof operational === 'boolean' ? operational : operational.cannon;
+    const canCollect = typeof operational === 'boolean' ? operational : operational.collector;
+    this.inbound = canCollect ? this.captureCandidates(mounts.collector) : [];
+    const bow = canFire
+      ? mounts.bow.filter(
+        ({ id, muzzle }) => !this.damagedCannons.has(id) && this.cannon.wantsPower(muzzle, 'east'),
+      )
+      : [];
     const selected = bow.length ? bow[(this.cannon.shotSequence - 1) % bow.length] : undefined;
     const requestCannon =
-      operational &&
+      canFire &&
       (this.world.starterDeck ? !!selected : this.cannon.wantsPower(mounts.cannon, 'south'));
     const available = Math.max(0, watts);
     const collector =
@@ -221,7 +235,7 @@ export class PhysicalMining {
     this.power = { cannon, collector };
     const captured = this.cannon.tick(dt, {
       muzzle: selected?.muzzle ?? mounts.cannon,
-      operational,
+      operational: canFire,
       grantedWatts: cannon,
       southFacing: !this.world.starterDeck,
       eastFacing: this.world.starterDeck === true,
@@ -284,7 +298,10 @@ export class PhysicalMining {
           ...mounts.collector,
           range: this.collector.range,
           active: this.collectorActive,
+          enabled: this.collectorOn,
+          buffered: this.bufferedCount > 0,
         },
+        automatic: this.cannon.automaticEnabled,
         projectiles: this.cannon.projectiles,
         fragments: this.cannon.fragments,
       }
