@@ -88,7 +88,7 @@ def main():
             cruise.get_by_role('combobox', name='Obstacle handling', exact=True).select_option('stop')
             cruise.get_by_role('button', name='Engage cruise', exact=True).click()
             expect(cruise.get_by_role('button', name='Update cruise course', exact=True)).to_be_visible()
-            expect(page.get_by_text('Heading 270°', exact=True)).to_be_visible()
+            expect(page.get_by_text('Heading 270°', exact=True).first).to_be_visible()
             page.get_by_role('button', name='Brake / stop (Space)', exact=True).click()
             expect(cruise.get_by_role('button', name='Engage cruise', exact=True)).to_be_visible()
             assert not errors, errors

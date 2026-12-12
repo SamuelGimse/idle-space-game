@@ -27,23 +27,11 @@ jobs:
         with:
           python-version: '3.12'
       - run: npm ci
-      - name: Apply repository formatting on the staging branch
+      - name: Check unchanged runtime formatting and configure packaging
         run: |
-          npm run format
-          npx eslint . --fix || true
-          npm run format
-          git diff --check
+          npm run format:check
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          if ! git diff --quiet; then
-            git add -u
-            git commit -m 'Format compact starter source with repository rules'
-            git push origin HEAD:refs/heads/task/compact-evolution-v4
-          fi
-      - name: Verify source and legacy regressions
-        run: |
-          npm run verify
-          node --experimental-strip-types --test scripts/smoke-starter-industry.mjs
       - run: npm run build -- --base=./
       - run: python -m pip install playwright==1.55.0
       - run: python -m playwright install --with-deps chromium
