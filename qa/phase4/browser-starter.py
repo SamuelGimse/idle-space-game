@@ -22,6 +22,36 @@ def save(page):
     return page.evaluate('(key) => JSON.parse(localStorage.getItem(key))', JOURNAL)
 
 
+def range_circles(canvas):
+    """Read the range outlines stroked on the live scene during one frame."""
+    return canvas.evaluate("""async (canvas) => {
+        const context = canvas.getContext('2d');
+        const { arc, stroke } = context;
+        context.save();
+        context.strokeStyle = '#f0c991c0';
+        const rangeStroke = context.strokeStyle;
+        context.restore();
+
+        const circles = [];
+        let circle;
+        context.arc = function (x, y, radius, start, end, ...options) {
+            circle = start === 0 && end === 2 * Math.PI ? { x, y, radius } : undefined;
+            return arc.call(this, x, y, radius, start, end, ...options);
+        };
+        context.stroke = function (...args) {
+            if (circle && this.strokeStyle === rangeStroke) circles.push(circle);
+            return stroke.apply(this, args);
+        };
+        try {
+            await new Promise(resolve => requestAnimationFrame(resolve));
+            return circles;
+        } finally {
+            context.arc = arc;
+            context.stroke = stroke;
+        }
+    }""")
+
+
 def main():
     path = sys.argv[1] if len(sys.argv) > 1 else '/?starter=1'
     server = ThreadingHTTPServer(
@@ -52,6 +82,7 @@ def main():
             assert canvas.bounding_box() == deck
             assert radar.bounding_box()['x'] < deck['width'] / 2 < telemetry.bounding_box()['x']
             expect(fit).to_have_text('Fit')
+            assert range_circles(canvas) == []
             radar.get_by_role('button', name='Cannons', exact=True).click()
             guns = page.get_by_role('complementary', name='Bow cannons', exact=True)
             port = guns.get_by_role('button', name='Port cannon', exact=True)
@@ -62,17 +93,30 @@ def main():
             expect(page.locator('.popover')).to_have_count(0)
             expect(radar).to_have_count(0)
             assert canvas.bounding_box() == deck
+            circles = range_circles(canvas)
+            assert len(circles) == 2, circles
+            port_circle, starboard_circle = sorted(circles, key=lambda circle: circle['y'])
+            assert port_circle['y'] < starboard_circle['y']
+            assert port_circle['radius'] == starboard_circle['radius'] > 0
             port.click()
             expect(port_repair).to_be_enabled()
+            assert range_circles(canvas) == [port_circle]
             starboard.click()
             expect(port_repair).to_have_count(0)
             expect(guns.get_by_role('button', name='Repair starboard cannon by EVA')).to_be_enabled()
+            assert range_circles(canvas) == [starboard_circle]
             guns.get_by_role('button', name='Move forward', exact=True).click()
             expect(starboard.get_by_text('Damaged · Fore', exact=True)).to_be_visible()
+            moved, = range_circles(canvas)
+            assert moved['x'] > starboard_circle['x']
+            assert moved['radius'] == starboard_circle['radius']
             starboard.click()
             expect(starboard).to_have_attribute('aria-expanded', 'false')
             expect(page.locator('.popover')).to_have_count(0)
+            circles = range_circles(canvas)
+            assert len(circles) == 2 and port_circle in circles and moved in circles
             guns.get_by_role('button', name='Close panel', exact=True).click()
+            assert range_circles(canvas) == []
             page.get_by_role('button', name='Work PC', exact=True).click()
             belt = page.get_by_role('region', name='Work PC', exact=True)
             expect(belt).to_be_visible()

@@ -605,7 +605,7 @@ export function useDeckView(sprites: SpriteSet) {
       pcLevel: pcLevel.value,
       plantsReady: director.plantsReady,
       greenhouseLevel: session.foodReadout.level,
-      ...(panel.value === 'collector' || (panel.value === 'cannon' && !world.starterDeck)
+      ...(panel.value === 'cannon' || panel.value === 'collector'
         ? { miningRange: panel.value }
         : {}),
       selectedBow: panel.value === 'cannon' ? selectedBow.value : null,
