@@ -377,10 +377,19 @@ export function planFlight(
   destination: SpaceTargetId,
   parts: readonly Rectangle[],
   targets: readonly SpaceTarget[] = spaceTargets,
+  preferredDock?: FloorTile,
 ): FloorTile[] {
-  if (inInteractionRange(start, destination, parts, targets)) return [];
+  if (preferredDock) {
+    if (Math.hypot(start.x - preferredDock.x, start.y - preferredDock.y) < 1e-7) return [];
+    if (!canOccupy(preferredDock, parts, targets)) return [];
+    if (firstContact(start, preferredDock, parts, targets) > 1) return [preferredDock];
+  } else if (inInteractionRange(start, destination, parts, targets)) return [];
   const nodes: FloorTile[] = [{ ...start }];
   const goals = new Set<number>();
+  if (preferredDock) {
+    goals.add(nodes.length);
+    nodes.push(preferredDock);
+  }
   const extent = hullRadius(parts);
   for (const target of targets) {
     const outerRadius = (extent + target.radius + dockingGap + 4) / Math.cos(Math.PI / 16);
@@ -391,7 +400,7 @@ export function planFlight(
         y: target.position.y + Math.sin(angle) * outerRadius,
       };
       if (canOccupy(outer, parts, targets)) nodes.push(outer);
-      if (target.id !== destination) continue;
+      if (target.id !== destination || preferredDock) continue;
       const contact = firstContact(outer, target.position, parts, [target], dockingGap);
       if (!Number.isFinite(contact) || contact > 1) continue;
       const dock = {

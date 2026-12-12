@@ -35,6 +35,7 @@ const props = defineProps<{
   furnace: CrewSession['furnaceReadout'];
   machinePriority: MachinePriority;
   storageReady: boolean;
+  temporaryStorage?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -72,7 +73,7 @@ function assign(id: string, event: Event): void {
         :ore="ore"
         :bars="bars"
         :scrap="scrap"
-        :temporary="!storageReady"
+        :temporary="temporaryStorage ?? !storageReady"
       />
       <small
         v-else

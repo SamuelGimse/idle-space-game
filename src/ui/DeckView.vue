@@ -82,6 +82,13 @@ const {
   machinePriority,
   setMachinePriority,
   storageReady,
+  coffinFound,
+  miningReadout,
+  toggleCannon,
+  toggleMagnet,
+  toggleMiningPriority,
+  upgradeCannon,
+  cancelMiningUpgrade,
   flight,
   furnace,
   solar,
@@ -575,6 +582,20 @@ function changeTransportPolicy(event: Event): void {
                   Cancel restoration
                 </button>
               </div>
+              <template
+                v-if="miningReadout"
+              >
+                <small
+                  v-if="miningReadout.buffered || miningReadout.carrying"
+                >Mining delivery · {{ miningReadout.buffered }} buffered ·
+                  {{ miningReadout.carrying }} carried · {{ miningReadout.carrierLabel }}</small>
+                <small
+                  v-if="miningReadout.upgrade"
+                >Cannon upgrade · {{ miningReadout.upgrade.stage }} · Callum</small>
+                <small
+                  v-if="miningReadout.collectorUpgrade"
+                >Collector upgrade · {{ miningReadout.collectorUpgrade.stage }} · Callum</small>
+              </template>
               <WorkQueuePanel
                 :rows="taskQueue"
                 :summary="queueSummary"
@@ -668,6 +689,7 @@ function changeTransportPolicy(event: Event): void {
             :furnace="furnace"
             :machine-priority="machinePriority"
             :storage-ready="storageReady"
+            :temporary-storage="!coffinFound"
             :can-order="canOrder"
             @priority="setMachinePriority"
             @order="orderIron"
@@ -812,6 +834,13 @@ function changeTransportPolicy(event: Event): void {
             >
               Open collector
             </button>
+            <button
+              v-if="miningReadout"
+              type="button"
+              @click="show('cannon')"
+            >
+              Open Mining Cannon
+            </button>
           </template>
           <template
             v-else-if="panel === 'target' && targetView"
@@ -831,6 +860,11 @@ function changeTransportPolicy(event: Event): void {
             >
               <small>Distance from hull</small><strong>{{ targetView.distance }} px</strong>
               <small>Resources remaining</small><strong>{{ targetView.remaining }}</strong>
+              <template
+                v-if="targetView.health !== null"
+              >
+                <small>Asteroid health</small><strong>{{ targetView.health }}</strong>
+              </template>
             </div>
             <div
               class="choices"
@@ -843,6 +877,7 @@ function changeTransportPolicy(event: Event): void {
                 Set course
               </button>
               <button
+                v-if="!miningReadout || targetView.kind !== 'asteroid'"
                 type="button"
                 :disabled="
                   targetView.kind === 'wreck' ? !targetView.canSalvage : !targetView.canMine
@@ -851,11 +886,20 @@ function changeTransportPolicy(event: Event): void {
               >
                 {{ targetAction(targetView.kind) }}
               </button>
+              <button
+                v-else
+                type="button"
+                @click="show('cannon')"
+              >
+                Mining Cannon
+              </button>
             </div>
             <small
               v-if="targetView.miningRequirement"
             >{{ targetView.miningRequirement }}</small>
-            <small>Prototype resource operation. Physical mining, EVA and probes are planned
+            <small
+              v-if="!miningReadout || targetView.kind !== 'asteroid'"
+            >Prototype resource operation. Physical EVA and probes are planned
               replacements.</small>
             <button
               type="button"
@@ -913,8 +957,28 @@ function changeTransportPolicy(event: Event): void {
                 :ore="ironOre"
                 :bars="ironBars"
                 :scrap="scrap"
-                :temporary="!storageReady"
+                :temporary="!coffinFound"
               />
+              <small
+                v-if="miningReadout && miningReadout.storageCapacity !== null"
+              >{{ miningReadout.storageUsed }} / {{ miningReadout.storageCapacity }} material
+                units committed</small>
+            </template>
+            <template
+              v-else-if="restoreRoom.roomId === 'collection' && miningReadout"
+            >
+              <button
+                type="button"
+                @click="show('cannon')"
+              >
+                Mining Cannon
+              </button>
+              <button
+                type="button"
+                @click="show('collector')"
+              >
+                Magnetic Collector
+              </button>
             </template>
           </template>
           <template
@@ -949,6 +1013,148 @@ function changeTransportPolicy(event: Event): void {
             >
               {{ solarEnabled ? 'Solar: On' : 'Solar: Off' }}
             </button>
+          </template>
+          <template
+            v-else-if="panel === 'cannon' && miningReadout"
+          >
+            <small>Level {{ miningReadout.cannon.level }} / 10 ·
+              {{ miningReadout.ready ? 'Operational' : 'Offline' }}</small>
+            <div
+              class="readout"
+            >
+              <small>Interval</small><strong>{{ miningReadout.cannon.cooldownSeconds }} s</strong>
+              <small>Range</small><strong>{{ miningReadout.cannon.range }} px</strong>
+              <small>Spread</small><strong>±{{ miningReadout.cannon.spreadDegrees }}°</strong>
+              <small>Power</small><strong>{{ miningReadout.power.cannon }} / {{ miningReadout.cannon.watts }} W</strong>
+            </div>
+            <button
+              v-if="!miningReadout.ready"
+              type="button"
+              @click="openRoom('collection')"
+            >
+              Restore Collection Room
+            </button>
+            <button
+              type="button"
+              :aria-pressed="miningReadout.automatic"
+              @click="toggleCannon"
+            >
+              {{ miningReadout.automatic ? 'Automatic: On' : 'Automatic: Off' }}
+            </button>
+            <button
+              type="button"
+              @click="toggleMiningPriority"
+            >
+              Priority: {{ miningReadout.cannonFirst ? 'Cannon first' : 'Collector first' }}
+            </button>
+            <template
+              v-if="miningReadout.next"
+            >
+              <small>Next level: {{ miningReadout.next.upgradeBars }} iron bars ·
+                {{ miningReadout.next.upgradeSeconds }} s active work</small>
+              <button
+                type="button"
+                :disabled="!miningReadout.canUpgradeCannon"
+                @click="upgradeCannon"
+              >
+                Upgrade cannon
+              </button>
+            </template>
+            <template
+              v-if="miningReadout.upgrade"
+            >
+              <small>Upgrade: {{ miningReadout.upgrade.stage }} ·
+                {{ Math.floor(miningReadout.upgrade.progressSeconds) }} s worked</small>
+              <button
+                type="button"
+                :disabled="miningReadout.upgrade.stage !== 'reserved'"
+                @click="cancelMiningUpgrade('cannon')"
+              >
+                Cancel upgrade
+              </button>
+            </template>
+            <small>Set course to an asteroid. The cannon fires automatically when stopped, in range and
+              powered.</small>
+          </template>
+          <template
+            v-else-if="panel === 'collector' && miningReadout"
+          >
+            <small>Level {{ miningReadout.collector.level }} / 3 ·
+              {{ miningReadout.ready ? 'Operational' : 'Offline' }}</small>
+            <div
+              class="readout"
+            >
+              <small>Range</small><strong>{{ miningReadout.collector.range }} px</strong>
+              <small>Buffer</small><strong>{{ miningReadout.buffered }} / {{ miningReadout.collector.capacity }}</strong>
+              <small>Incoming</small><strong>{{ miningReadout.incoming }}</strong>
+              <small>Delivered</small><strong>{{ miningReadout.delivered }}</strong>
+              <small>Carrier</small><strong>{{ miningReadout.carrierLabel }}</strong>
+              <small>Power</small><strong>{{ miningReadout.power.collector }} / {{ miningReadout.collector.watts }} W</strong>
+            </div>
+            <button
+              v-if="!miningReadout.ready"
+              type="button"
+              @click="openRoom('collection')"
+            >
+              Restore Collection Room
+            </button>
+            <button
+              type="button"
+              :aria-pressed="miningReadout.collectorEnabled"
+              @click="toggleMagnet"
+            >
+              {{ miningReadout.collectorEnabled ? 'Magnet: On' : 'Magnet: Off' }}
+            </button>
+            <button
+              type="button"
+              @click="toggleMiningPriority"
+            >
+              Priority: {{ miningReadout.cannonFirst ? 'Cannon first' : 'Collector first' }}
+            </button>
+            <template
+              v-if="miningReadout.collectorNext"
+            >
+              <small>Next level: {{ miningReadout.collectorNext.bars }} iron bars ·
+                {{ miningReadout.collectorNext.seconds }} s active work</small>
+              <button
+                type="button"
+                :disabled="!miningReadout.canUpgradeCollector"
+                @click="upgradeCollector"
+              >
+                Upgrade collector
+              </button>
+            </template>
+            <template
+              v-if="miningReadout.collectorUpgrade"
+            >
+              <small>Upgrade: {{ miningReadout.collectorUpgrade.stage }} ·
+                {{ Math.floor(miningReadout.collectorUpgrade.progressSeconds) }} s worked</small>
+              <button
+                type="button"
+                :disabled="miningReadout.collectorUpgrade.stage !== 'reserved'"
+                @click="cancelMiningUpgrade('collector')"
+              >
+                Cancel upgrade
+              </button>
+            </template>
+            <small>Callum or commissioned Pip delivers captured ore. Full buffer or storage stops new
+              pickups.</small>
+            <template
+              v-if="miningReadout.debrisSites.length"
+            >
+              <strong>Outstanding debris sites</strong>
+              <button
+                v-for="site in miningReadout.debrisSites"
+                :key="site.id"
+                type="button"
+                @click="setCourse(site.id)"
+              >
+                Return to {{ site.name }} · {{ site.count }} fragments
+              </button>
+              <small
+                v-if="miningReadout.omittedDebrisSites"
+              >{{ miningReadout.omittedDebrisSites }} more sites</small>
+            </template>
           </template>
           <template
             v-else-if="panel === 'collector'"

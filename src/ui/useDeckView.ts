@@ -90,7 +90,8 @@ export function useDeckView(sprites: SpriteSet) {
   const stations = stationsFor(world);
   const stationFor = (id: Station['id']) => findStation(id, world);
   const mealsEnabled = new URLSearchParams(window.location.search).get('meals') === '1';
-  const session = new CrewSession(world, travel, 20, mealsEnabled);
+  const miningEnabled = new URLSearchParams(window.location.search).get('mining') === '1';
+  const session = new CrewSession(world, travel, 20, mealsEnabled, miningEnabled);
   session.setTransportPolicy('auto');
   const persistence = new SessionPersistence(session);
   const editor = new BlueprintEditor(session);
@@ -251,6 +252,8 @@ export function useDeckView(sprites: SpriteSet) {
     const target = hovered.value;
     if (!controls.value || !target) return '';
     if (target.action === 'solar') return 'Solar array';
+    if (target.action === 'cannon') return 'Mining Cannon';
+    if (target.action === 'collector') return 'Magnetic Collector';
     if (target.action === 'room') return roomNames[target.roomId] ?? target.roomId;
     if (target.action === 'expansion') return 'Sealed expansion hatch';
     if (target.action === 'hatch') return doorText(target.door);
@@ -330,11 +333,19 @@ export function useDeckView(sprites: SpriteSet) {
   });
   const storageReady = computed(() => {
     void queueRevision.value;
+    return session.storageReady;
+  });
+  const coffinFound = computed(() => {
+    void queueRevision.value;
     return session.exploration.coffinFound;
   });
   const workPcAvailable = computed(() => {
     void queueRevision.value;
     return session.workPcAvailable;
+  });
+  const miningReadout = computed(() => {
+    void queueRevision.value;
+    return session.miningReadout;
   });
   const constructionAvailable = computed(() => {
     void queueRevision.value;
@@ -426,7 +437,8 @@ export function useDeckView(sprites: SpriteSet) {
       cockpit: 'Cockpit',
       radar: 'Radar',
       target: 'Target',
-      collector: 'Collector',
+      cannon: 'Mining Cannon',
+      collector: 'Magnetic Collector',
       solar: 'Solar array',
       settings: 'Settings',
       tasks: 'Equipment directory',
@@ -474,6 +486,7 @@ export function useDeckView(sprites: SpriteSet) {
       flightPosition: flightPosition.value,
       flightThrust: session.systems.thrust,
       universe: session.systems.universe,
+      ...(session.miningVisuals ? { mining: session.miningVisuals } : {}),
       pilotSeated: session.pilotSeated,
       coffinFound: session.exploration.coffinFound,
       asteroidOre: session.exploration.asteroidOre,
@@ -565,7 +578,10 @@ export function useDeckView(sprites: SpriteSet) {
     selection.value = station;
     selectedSpaceTarget.value = null;
     hovered.value = undefined;
-    panel.value = stationPanelFor(station.id);
+    panel.value =
+      session.miningEnabled && station.id === 'collectorIntake'
+        ? 'collector'
+        : stationPanelFor(station.id);
     if (panel.value === 'computer') workTab.value = 'work';
     session.setComputerOpen(station.id === 'desk');
     void nextTick(() => actionButton.value?.focus({ preventScroll: true }));
@@ -677,6 +693,30 @@ export function useDeckView(sprites: SpriteSet) {
   }
   function upgradeRadar(): void {
     session.upgradeRadar();
+    update();
+  }
+  function toggleCannon(): void {
+    const mining = session.mining;
+    if (mining) mining.cannon.setAutomatic(!mining.cannon.automaticEnabled);
+    update();
+  }
+  function toggleMagnet(): void {
+    const mining = session.mining;
+    if (mining) mining.collectorEnabled = !mining.collectorEnabled;
+    update();
+  }
+  function toggleMiningPriority(): void {
+    const mining = session.mining;
+    if (mining) mining.cannonFirst = !mining.cannonFirst;
+    update();
+  }
+  function upgradeCannon(): void {
+    if (!session.requestCannonUpgrade()) inform('Upgrade unavailable or insufficient iron bars');
+    update();
+  }
+  function cancelMiningUpgrade(kind: 'cannon' | 'collector'): void {
+    if (kind === 'cannon') session.mining?.cannon.cancelUpgrade();
+    else session.mining?.cancelCollector();
     update();
   }
   function upgradeCollector(): void {
@@ -871,8 +911,8 @@ export function useDeckView(sprites: SpriteSet) {
       close();
       return;
     }
-    if (hit.action === 'solar') {
-      show('solar');
+    if (hit.action === 'solar' || hit.action === 'cannon' || hit.action === 'collector') {
+      show(hit.action);
       return;
     }
     if (hit.action === 'room') {
@@ -1072,6 +1112,13 @@ export function useDeckView(sprites: SpriteSet) {
     machinePriority,
     setMachinePriority,
     storageReady,
+    coffinFound,
+    miningReadout,
+    toggleCannon,
+    toggleMagnet,
+    toggleMiningPriority,
+    upgradeCannon,
+    cancelMiningUpgrade,
     flight,
     furnace,
     solar,

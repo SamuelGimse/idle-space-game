@@ -160,3 +160,14 @@ export function distanceToHull(point: FloorTile, parts: readonly Rectangle[]): n
   }
   return minimum;
 }
+
+/** Hardware mounted just outside the south wall of the restored Collection Room. */
+export function miningMounts(ship: Ship) {
+  const room = ship.rooms.find((entry) => entry.id === 'collection');
+  if (!room) return null;
+  const origin = tilePosition(room);
+  const anchor = shipAnchorFor(ship);
+  const x = origin.x + (room.width * sourceTileSize) / 2 - anchor.x;
+  const y = origin.y + (room.height + 1) * sourceTileSize + 8 - anchor.y;
+  return { cannon: { x: x - 14, y }, collector: { x: x + 14, y } };
+}

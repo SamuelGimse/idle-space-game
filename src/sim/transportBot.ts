@@ -29,6 +29,12 @@ const patrol: readonly Destination[] = [
 export type PipPose =
   'idle' | 'idle_look' | 'move' | 'carry' | 'wait' | 'inspect' | 'curious' | 'pickup' | 'dropoff';
 
+type ExternalTransport = {
+  destination: Destination | null;
+  holding: boolean;
+  arrive: () => boolean;
+};
+
 /** One transport worker with interruptible, nonproductive idle activities. */
 export class TransportBot {
   readonly travel: Journey;
@@ -39,8 +45,10 @@ export class TransportBot {
   private idleSeconds = 0;
   private patrolIndex = 0;
   private retrySeconds = 0;
+  private readonly externalCargo: () => boolean;
 
-  constructor(world: GameState, production: ProductionOrders) {
+  constructor(world: GameState, production: ProductionOrders, externalCargo = () => false) {
+    this.externalCargo = externalCargo;
     this.world = world;
     this.production = production;
     const position = world.layoutId === 'home-v4' ? { x: 10, y: 12 } : { x: 12, y: 6 };
@@ -76,7 +84,7 @@ export class TransportBot {
   }
 
   get pose(): PipPose {
-    if (this.assigned && this.production.carriedMaterial) return 'carry';
+    if (this.externalCargo() || (this.assigned && this.production.carriedMaterial)) return 'carry';
     if (this.travel.waitingForTraffic || this.travel.state === 'blocked') return 'wait';
     if (this.travel.state === 'walking') return 'move';
     if (this.travel.active?.id === 'pip-inspect') return 'inspect';
@@ -88,6 +96,9 @@ export class TransportBot {
   get status(): string {
     if (this.travel.waitingForTraffic || this.travel.state === 'blocked')
       return 'Waiting for a clear path';
+    if (this.externalCargo()) return 'Delivering collected ore';
+    if (this.travel.active?.id === 'mining:ore-pickup')
+      return 'Collecting ore from magnetic intake';
     if (this.task) return transportLabel(this.task);
     if (this.assigned && this.production.carriedMaterial)
       return 'Holding cargo · waiting for route';
@@ -99,7 +110,7 @@ export class TransportBot {
 
   setEnabled(enabled: boolean): void {
     if (enabled === this.assigned) return;
-    if (this.production.carriedMaterial)
+    if (this.production.carriedMaterial || this.externalCargo())
       throw new Error('Finish the carried load before changing worker');
     this.assigned = enabled;
     this.task = null;
@@ -148,9 +159,20 @@ export class TransportBot {
     }
   }
 
-  tick(delta: number): void {
+  tick(delta: number, external?: ExternalTransport): void {
     if (!Number.isFinite(delta) || delta <= 0) return;
     this.refresh();
+    if (external && (external.holding || external.destination)) {
+      if (this.task || (this.assigned && this.production.carriedMaterial))
+        throw new Error('Pip cannot carry two transport loads');
+      const destination = external.destination;
+      if (destination && this.travel.active?.id !== destination.id) this.travel.go(destination);
+      if (!destination && this.travel.active?.id.startsWith('mining:')) this.travel.cancel();
+      this.travel.tick(delta);
+      if (destination && this.travel.state === 'arrived' && external.arrive()) this.travel.cancel();
+      return;
+    }
+    if (this.travel.active?.id.startsWith('mining:')) this.travel.cancel();
     if (this.task && this.travel.state === 'blocked') {
       this.task = null;
       this.travel.cancel();

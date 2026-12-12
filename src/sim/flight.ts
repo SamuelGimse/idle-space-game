@@ -18,6 +18,7 @@ import type {
 } from './ship.ts';
 import {
   collisionParts,
+  miningMounts,
 } from './shipGeometry.ts';
 import {
   type SpaceTarget,
@@ -85,7 +86,10 @@ export class ShipSystems {
   private geometry: Ship['rooms'];
   private readonly ship: Ship;
 
-  constructor(ship: Ship = createHome()) {
+  private readonly physicalMining: boolean;
+
+  constructor(ship: Ship = createHome(), physicalMining = false) {
+    this.physicalMining = physicalMining;
     this.ship = ship;
     this.geometry = ship.rooms;
   }
@@ -139,9 +143,27 @@ export class ShipSystems {
     const target = this.target(id);
     return target ? targetGap(this.location, id, this.hull, [target]) : Infinity;
   }
-  withinRange(id: SpaceTargetId): boolean {
+  private miningDock(target: SpaceTarget): FloorTile | undefined {
+    if (!this.physicalMining || target.kind !== 'asteroid') return undefined;
+    const mounts = miningMounts(this.ship);
+    if (!mounts) return undefined;
+    return {
+      x: target.position.x - mounts.cannon.x,
+      y: target.position.y - mounts.cannon.y - target.radius - 80,
+    };
+  }
+
+  private navigationReady(position: FloorTile, id: SpaceTargetId): boolean {
     const target = this.target(id);
-    return !!target && inInteractionRange(this.location, id, this.hull, [target]);
+    if (!target) return false;
+    const dock = this.miningDock(target);
+    return dock
+      ? length(difference(position, dock)) < 1e-7
+      : inInteractionRange(position, id, this.hull, [target]);
+  }
+
+  withinRange(id: SpaceTargetId): boolean {
+    return this.navigationReady(this.location, id);
   }
   canInstall(ship: Ship): boolean {
     const parts = collisionParts(ship);
@@ -195,8 +217,9 @@ export class ShipSystems {
           segmentDistance(item.position, this.location, destination.position) <=
           extent + item.radius + 1000,
       );
-    if (!obstacles.some((item) => item.id === target)) return [];
-    return planFlight(this.location, target, this.hull, obstacles);
+    const dock = this.miningDock(destination);
+    if (!dock && !obstacles.some((item) => item.id === target)) return [];
+    return planFlight(this.location, target, this.hull, obstacles, dock);
   }
 
   setAuto(target: SpaceTargetId | null): void {
@@ -482,10 +505,7 @@ export class ShipSystems {
     if (
       target &&
       !this.braking &&
-      (!route.length ||
-        !valid ||
-        (!destination?.orbit &&
-          !inInteractionRange(previous, target, this.hull, destination ? [destination] : [])))
+      (!route.length || !valid || (!destination?.orbit && !this.navigationReady(previous, target)))
     )
       this.setAuto(target);
   }
