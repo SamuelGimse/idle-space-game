@@ -9,6 +9,9 @@ import type {
 import type {
   BuildRow,
 } from '../sim/session.ts';
+import {
+  capabilityReason,
+} from '../sim/workCapabilities.ts';
 
 defineProps<{
   rows: readonly BuildRow[];
@@ -146,7 +149,7 @@ function drop(index: number): void {
         v-for="(order, index) in rows"
         :key="order.id"
         class="build-order"
-        draggable="true"
+        :draggable="!order.locked"
         @dragstart="startDrag($event, order.id)"
         @dragover.prevent
         @drop.prevent="drop(index)"
@@ -158,7 +161,8 @@ function drop(index: number): void {
         <button
           type="button"
           :aria-label="'Move ' + order.id + ' up'"
-          :disabled="index === 0"
+          :disabled="!order.capabilities.actions.moveUp.allowed"
+          :title="capabilityReason(order.capabilities.actions.moveUp)"
           @click="emit('move', order.id, index - 1)"
         >
           ↑
@@ -166,7 +170,8 @@ function drop(index: number): void {
         <button
           type="button"
           :aria-label="'Move ' + order.id + ' down'"
-          :disabled="index === rows.length - 1"
+          :disabled="!order.capabilities.actions.moveDown.allowed"
+          :title="capabilityReason(order.capabilities.actions.moveDown)"
           @click="emit('move', order.id, index + 1)"
         >
           ↓
@@ -181,7 +186,8 @@ function drop(index: number): void {
         </button>
         <button
           type="button"
-          :disabled="order.locked"
+          :disabled="!order.capabilities.actions.cancel.allowed"
+          :title="capabilityReason(order.capabilities.actions.cancel)"
           @click="emit('cancel', order.id)"
         >
           Cancel

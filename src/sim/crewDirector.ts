@@ -37,6 +37,7 @@ export type CrewOrder = {
   readonly stationId: Station['id'];
   readonly priority: OrderPriority;
   readonly progressSeconds: number;
+  readonly paused?: boolean;
 };
 
 type Job = {
@@ -204,6 +205,7 @@ export class CrewDirector {
         !Object.hasOwn(priorities, job.priority) ||
         !Number.isSafeInteger(job.id) ||
         job.id < 0 ||
+        (job.paused !== undefined && typeof job.paused !== 'boolean') ||
         !Number.isFinite(job.progressSeconds) ||
         job.progressSeconds < 0 ||
         job.progressSeconds > workDefinition(job.stationId).duration
@@ -211,6 +213,7 @@ export class CrewDirector {
         throw new Error('Invalid saved work order');
       }
     }
+    if (saved.activeJob?.order.paused) throw new Error('Invalid paused active work order');
     if (saved.activeTransport && !this.production?.isCurrent(saved.activeTransport)) {
       throw new Error('Invalid saved transport');
     }
@@ -334,6 +337,7 @@ export class CrewDirector {
   }
 
   orderStatus(order: CrewOrder): string {
+    if (order.paused) return 'Paused by player';
     if (!terminalAvailable(this.travel.ship, order.stationId)) return 'Terminal offline';
     const definition = workDefinition(order.stationId);
     if (definition.requirement === 'garden-ready') {
@@ -432,6 +436,18 @@ export class CrewDirector {
     if (!Object.hasOwn(priorities, priority)) return;
     this.orders = this.orders.map((order) => (order.id === id ? { ...order, priority } : order));
     this.retryAfter = 0;
+  }
+
+  setPaused(id: number, paused: boolean): boolean {
+    if (this.activeOrder?.id === id) {
+      if (!paused || this.phase !== 'work' || this.activeTransport) return false;
+      this.suspendJob();
+    }
+    const order = this.orders.find((entry) => entry.id === id);
+    if (!order || !!order.paused === paused) return false;
+    this.orders = this.orders.map((entry) => (entry.id === id ? { ...entry, paused } : entry));
+    this.retryAfter = 0;
+    return true;
   }
 
   cancel(id: number): void {

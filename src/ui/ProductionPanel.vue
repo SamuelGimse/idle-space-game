@@ -18,6 +18,9 @@ import {
   transportModes,
 } from '../sim/transportPolicy.ts';
 import {
+  capabilityReason,
+} from '../sim/workCapabilities.ts';
+import {
   default as InventoryGrid,
 } from './InventoryGrid.vue';
 import {
@@ -44,6 +47,7 @@ const emit = defineEmits<{
   order: [];
   priority: [priority: MachinePriority];
   cancel: [id: string];
+  pause: [id: string, paused: boolean];
   inspect: [];
   assign: [id: string, mode: TransportMode | 'default'];
 }>();
@@ -185,7 +189,8 @@ function assign(id: string, event: Event): void {
             <select
               :value="order.assignment"
               :aria-label="`Assign ${order.id}`"
-              :disabled="order.locked"
+              :disabled="!order.capabilities.assignments.default.allowed"
+              :title="capabilityReason(order.capabilities.assignments.default)"
               @change="assign(order.id, $event)"
             >
               <option
@@ -197,14 +202,35 @@ function assign(id: string, event: Event): void {
                 v-for="worker in transportModes"
                 :key="worker"
                 :value="worker"
+                :disabled="!order.capabilities.assignments[worker].allowed"
+                :title="capabilityReason(order.capabilities.assignments[worker])"
               >
                 {{ transportModeLabels[worker] }}
               </option>
             </select>
             <button
+              v-if="order.capabilities.actions.resume.allowed"
+              type="button"
+              :aria-label="`Resume ${order.id}`"
+              @click="emit('pause', order.id, false)"
+            >
+              Resume
+            </button>
+            <button
+              v-else
+              type="button"
+              :aria-label="`Pause ${order.id}`"
+              :disabled="!order.capabilities.actions.pause.allowed"
+              :title="capabilityReason(order.capabilities.actions.pause)"
+              @click="emit('pause', order.id, true)"
+            >
+              Pause
+            </button>
+            <button
               type="button"
               :aria-label="`Cancel ${order.id}`"
-              :disabled="!order.canCancel"
+              :disabled="!order.capabilities.actions.cancel.allowed"
+              :title="capabilityReason(order.capabilities.actions.cancel)"
               @click="emit('cancel', order.id)"
             >
               Cancel
