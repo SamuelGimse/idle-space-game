@@ -174,7 +174,7 @@ export function paintEvaAirlock(
   for (const offset of [-1, 1]) {
     const next = { x: wall.x + offset, y: wall.y };
     if (ship.walls.some((point) => tileKey(point) === tileKey(next))) {
-      airlock(c, art, airlockCells.wall, at.x + offset * tile, at.y);
+      airlock(c, art, offset === 1 ? airlockCells.guide : airlockCells.wall, at.x + offset * tile, at.y);
     }
   }
   if (open) {

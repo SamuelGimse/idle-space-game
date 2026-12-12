@@ -73,6 +73,10 @@ test('physical EVA bootstrap, recall, checkpoint custody and solar repair', () =
   equal(session.systems.manualRequested, false);
   until(session, () => session.evaReadout?.phase === 'outbound');
   deepStrictEqual(session.systems.position, position);
+  ok(session.evaVisuals?.outside);
+  ok(session.evaVisuals.position);
+  ok(session.evaVisuals.outerOpen);
+  equal(session.evaVisuals.cargo, null);
   const outside = session.snapshot();
   const restored = fresh();
   restored.restore(outside);
@@ -86,7 +90,15 @@ test('physical EVA bootstrap, recall, checkpoint custody and solar repair', () =
   session.director.setClock(420);
   until(session, () => session.canStartEva);
   ok(session.requestEvaSalvage('wreck'));
+  until(session, () => session.evaVisuals?.working === true);
+  ok(session.evaVisuals?.workPoint);
+  equal(session.evaVisuals.cargo, null);
+  session.systems.solarEnabled = false;
+  equal(session.evaVisuals?.working, false);
+  session.systems.solarEnabled = true;
   until(session, () => !!session.evaReadout?.holdingCargo);
+  equal(session.evaVisuals?.cargo, 'coffin');
+  equal(session.evaVisuals?.working, false);
   equal(session.exploration.coffinFound, false);
   equal(session.systems.universe.remaining('wreck'), 1);
   const cargo = session.snapshot();
@@ -118,6 +130,9 @@ test('physical EVA bootstrap, recall, checkpoint custody and solar repair', () =
   ok(session.testEvaSolarFault());
   equal(session.systems.generation, 0);
   ok(session.requestEvaRepair());
+  until(session, () => session.evaVisuals?.working === true);
+  equal(session.evaVisuals?.cargo, null);
+  ok(session.evaVisuals?.workPoint);
   until(session, () => !session.eva?.active);
   equal(session.evaReadout?.solarDamaged, false);
   equal(session.systems.generation, 100);
