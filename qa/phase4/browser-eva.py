@@ -95,9 +95,24 @@ def run(context, url, output, offline):
     open_target(page, 'Svale wreck')
     button(page, 'Set course').click()
     salvage = button(page, 'Order EVA salvage')
-    until(page, salvage.is_enabled, seconds=240)
+    # Arrive at the actual target before choosing the work shift, as the
+    # simulation regression does. The travel time must not make this test
+    # accidentally request an EVA just as the crew starts another routine.
+    until(page, lambda: panel(page, offline).get_by_text('wreck · In range', exact=True).is_visible(),
+          seconds=240)
+    close(page, offline)
+    clock(page, offline)
+    open_target(page, 'Svale wreck')
+    until(page, salvage.is_enabled, seconds=240, increment=1)
     salvage.click()
-    expect(button(page, 'Set course')).to_be_disabled()
+    try:
+        expect(button(page, 'Set course')).to_be_disabled()
+    except AssertionError:
+        print('EVA order rejected:', panel(page, offline).inner_text(), page.locator('body').inner_text()[-3000:])
+        close(page, offline)
+        rejected = export(page, offline)
+        print('EVA rejection checkpoint:', rejected)
+        raise
     active = panel(page, offline)
     until(page, lambda: active.get_by_text('EVA · outbound', exact=True).is_visible(),
           seconds=240, increment=1)
