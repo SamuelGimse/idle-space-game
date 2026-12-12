@@ -54,6 +54,7 @@ import {
 } from './ship.ts';
 import {
   legacyBowCannonRepairPoint,
+  rotateShipPoint,
   shipAnchorFor,
   solarPositionFor,
   sourceTileSize,
@@ -177,6 +178,7 @@ export class EvaMission {
     return {
       ship: this.ship,
       shipPosition: this.systems.position,
+      heading: this.systems.heading,
       targets: this.systems.universe.around(this.systems.position, surveyRadius),
     };
   }
@@ -201,11 +203,10 @@ export class EvaMission {
   private worldPoint(tile: FloorTile): FloorTile {
     const point = tilePosition(tile);
     const anchor = shipAnchorFor(this.ship);
-    const position = this.systems.position;
-    return {
-      x: position.x + point.x - anchor.x + sourceTileSize / 2,
-      y: position.y + point.y - anchor.y + sourceTileSize / 2,
-    };
+    return this.systems.worldPoint({
+      x: point.x - anchor.x + sourceTileSize / 2,
+      y: point.y - anchor.y + sourceTileSize / 2,
+    });
   }
 
   private exitTile(hatch: EvaAirlockCandidate): FloorTile | null {
@@ -219,13 +220,12 @@ export class EvaMission {
 
   private repairPoint(targetId: string): FloorTile | undefined {
     if (targetId !== 'solar') return this.owner.repairPoint?.(targetId);
-    const position = this.systems.position;
     const anchor = shipAnchorFor(this.ship);
     const solar = solarPositionFor(this.ship);
-    return {
-      x: position.x + solar.x + 82 - anchor.x,
-      y: position.y + solar.y + 62 + clearance + 2 - anchor.y,
-    };
+    return this.systems.worldPoint({
+      x: solar.x + 82 - anchor.x,
+      y: solar.y + 62 + clearance + 2 - anchor.y,
+    });
   }
 
   private begin(work: EvaWork, prepare: () => void): boolean {
@@ -270,6 +270,7 @@ export class EvaMission {
         clearance,
         speed,
         workSeconds,
+        ...(this.ship.starterDeck ? { drifting: true } : {}),
       },
       hatch,
       exit,
@@ -345,13 +346,18 @@ export class EvaMission {
   private crossingClear(mission: Mission): boolean {
     const start = this.worldPoint(mission.hatch.chamber);
     const end = mission.hatch.guide;
+    const dx = end.x - start.x;
     const dy = end.y - start.y;
-    if (dy <= 0 || start.x !== end.x) return false;
+    const length = dx ** 2 + dy ** 2;
+    if (length === 0) return false;
     const space = this.space();
     // The one authorized opening is through the selected wall tile. The
     // normal hull remains solid for flight and for every external route.
     return space.targets.every((target) => {
-      const closest = { x: start.x, y: Math.max(start.y, Math.min(end.y, target.position.y)) };
+      const projection =
+        ((target.position.x - start.x) * dx + (target.position.y - start.y) * dy) / length;
+      const ratio = Math.max(0, Math.min(1, projection));
+      const closest = { x: start.x + dx * ratio, y: start.y + dy * ratio };
       return evaDistance(closest, target.position) > target.radius + clearance;
     });
   }
@@ -524,19 +530,21 @@ export class EvaMission {
     const excursion = mission.excursion ? evaExcursionReadout(mission.excursion) : null;
     const anchor = this.worldPoint(mission.hatch.chamber);
     const crossing = {
-      x: anchor.x,
+      x: anchor.x + (mission.hatch.guide.x - anchor.x) * mission.crossing,
       y: anchor.y + (mission.hatch.guide.y - anchor.y) * mission.crossing,
     };
     const outside =
       mission.phase === 'outside' || mission.phase === 'reentry' || mission.crossing > 0;
     const work = mission.plan.work;
     const repair = work.kind === 'repair' ? this.repairPoint(work.targetId) : undefined;
+    const toolOffset = rotateShipPoint(
+      work.targetId === 'solar' ? { x: 0, y: -clearance - 2 } : { x: -8, y: 0 },
+      this.systems.heading,
+    );
     const workPoint =
       work.kind === 'repair'
         ? repair
-          ? work.targetId === 'solar'
-            ? { ...repair, y: repair.y - clearance - 2 }
-            : { ...repair, x: repair.x - 8 }
+          ? { x: repair.x + toolOffset.x, y: repair.y + toolOffset.y }
           : null
         : (this.systems.target(work.targetId)?.position ?? null);
     const working =
@@ -618,6 +626,7 @@ export class EvaMission {
         plan.clearance !== clearance ||
         plan.speed !== speed ||
         plan.workSeconds !== workSeconds ||
+        (plan.drifting !== undefined && (plan.drifting !== true || !this.ship.starterDeck)) ||
         !same(plan.shipPosition, this.systems.position) ||
         !plan.route[0] ||
         !same(plan.route[0], canonical.guide) ||
@@ -690,9 +699,7 @@ export class EvaMission {
       if (!goal) throw new Error('Invalid EVA work anchor');
       if (work.kind === 'repair' && repair && !same(goal, repair)) {
         const legacy = legacyBowCannonRepairPoint(this.ship, work.targetId);
-        const position = this.systems.position;
-        recallLegacyRepair =
-          !!legacy && same(goal, { x: position.x + legacy.x, y: position.y + legacy.y });
+        recallLegacyRepair = !!legacy && same(goal, this.systems.worldPoint(legacy));
       }
       if (
         (work.kind === 'salvage' &&

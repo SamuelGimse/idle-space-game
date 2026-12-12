@@ -139,6 +139,7 @@ function sectorTargets(
   y: number,
   legacy = false,
   advancedOres = false,
+  sparse = advancedOres && !legacy,
 ): readonly SpaceTarget[] {
   if (!validSector(x) || !validSector(y)) return [];
   const targets: SpaceTarget[] = [];
@@ -170,16 +171,20 @@ function sectorTargets(
     const extent = target.radius + (target.orbit?.radius ?? 0) + planetFlightClearance;
     if (legacy || intersectingPlanets(target.position, extent).next().done) targets.push(target);
   }
+  const distantRock =
+    !home && (!sparse || (x % 2 === 0 && y % 2 === 0 && fraction(x, y, 26) > 0.12));
+  const mineralSite = sparse && distantRock && fraction(x, y, 27) < 0.52;
   if (!home) {
-    addSmallBody(
-      make(
-        'asteroid',
-        950 + offset(1),
-        1000 + offset(2),
-        42 + Math.floor(fraction(x, y, 3) * 35),
-        6 + Math.floor(fraction(x, y, 4) * 11),
-      ),
-    );
+    if (distantRock && !mineralSite)
+      addSmallBody(
+        make(
+          'asteroid',
+          950 + offset(1),
+          1000 + offset(2),
+          42 + Math.floor(fraction(x, y, 3) * 35),
+          6 + Math.floor(fraction(x, y, 4) * 11),
+        ),
+      );
     if (legacy ? fraction(x, y, 5) > 0.35 : !planet && rareSector(x, y, 5, 58)) {
       const massive = !legacy && fraction(x, y, 19) < 0.27;
       const radius = legacy
@@ -195,14 +200,19 @@ function sectorTargets(
   if (homePlanet) {
     targets.push(make('wreck', legacy ? 3120 : 3270, legacy ? 780 : 310, legacy ? 48 : 104, 2));
   }
-  if (advancedOres && (!home || (x === 0 && (y === 0 || y === -1)))) {
-    const copper = home ? y === 0 : fraction(x, y, 13) < 0.65;
+  const nearbyCopper = sparse && x === 1 && y === 0;
+  const nearbyTitanium = x === 0 && y === -1;
+  const hasOre = sparse
+    ? mineralSite || nearbyCopper || nearbyTitanium
+    : !home || homePlanet || nearbyTitanium;
+  if (advancedOres && hasOre) {
+    const copper = nearbyCopper || (home ? y === 0 : fraction(x, y, 13) < 0.65);
     const starterCopper = homePlanet && !legacy;
     addSmallBody({
       ...make(
         'asteroid',
-        (starterCopper ? 2480 : 3350) + offset(14),
-        (starterCopper ? 330 : 2150) + offset(15),
+        (nearbyCopper ? 2560 : starterCopper ? 2480 : 3350) + offset(14),
+        (nearbyCopper ? 460 : starterCopper ? 330 : 2150) + offset(15),
         54,
         22 + Math.floor(fraction(x, y, 16) * 16),
       ),
@@ -299,6 +309,7 @@ export type UniverseSave = {
   readonly extracted: readonly (readonly [SpaceTargetId, number])[];
   readonly discovered: readonly SpaceTargetId[];
   readonly retainedTargets?: readonly SpaceTargetId[];
+  readonly retainedDenseTargets?: readonly SpaceTargetId[];
   readonly extractionClaims?: readonly ExtractionClaim[];
 };
 
@@ -312,6 +323,7 @@ export class Universe {
   private readonly discoveries = new Set<SpaceTargetId>(['wreck', 'asteroid']);
   private readonly sectors = new Map<string, readonly SpaceTarget[]>();
   private retained = new Map<SpaceTargetId, SpaceTarget>();
+  private retainedDense = new Set<SpaceTargetId>();
   private readonly retainedSectors = new Map<string, SpaceTarget[]>();
   private blockedPlanets = new Set<SpaceTargetId>();
   private nextScan = 0;
@@ -580,7 +592,8 @@ export class Universe {
       collectorLevel: this.collector,
       extracted: [...this.extracted.entries()].sort(([a], [b]) => a.localeCompare(b)),
       discovered: this.knownIds,
-      retainedTargets: [...this.retained.keys()].sort(),
+      retainedTargets: [...this.retained.keys()].filter((id) => !this.retainedDense.has(id)).sort(),
+      ...(this.retainedDense.size ? { retainedDenseTargets: [...this.retainedDense].sort() } : {}),
       ...(this.claims.size
         ? {
           extractionClaims: [...this.claims.values()]
@@ -593,6 +606,7 @@ export class Universe {
 
   restore(saved?: UniverseSave): void {
     const retained = new Map<SpaceTargetId, SpaceTarget>();
+    const retainedDense = new Set<SpaceTargetId>();
     const blockedPlanets = new Set<SpaceTargetId>();
     const claims = new Map<string, ExtractionClaim>();
     if (saved) {
@@ -612,7 +626,11 @@ export class Universe {
         !Array.isArray(saved.discovered) ||
         saved.discovered.length > maxRecords ||
         (saved.retainedTargets !== undefined &&
-          (!Array.isArray(saved.retainedTargets) || saved.retainedTargets.length > maxRecords))
+          (!Array.isArray(saved.retainedTargets) || saved.retainedTargets.length > maxRecords)) ||
+        (saved.retainedDenseTargets !== undefined &&
+          (!this.advancedOres ||
+            !Array.isArray(saved.retainedDenseTargets) ||
+            saved.retainedDenseTargets.length > maxRecords))
       )
         throw new Error('Invalid universe save');
       const recorded = new Set([...saved.discovered, ...saved.extracted.map(([id]) => id)]);
@@ -626,6 +644,20 @@ export class Universe {
         if (target && recorded.has(id) && !retained.has(id)) retained.set(id, target);
         else if (saved.retainedTargets !== undefined)
           throw new Error('Invalid retained world target');
+      }
+      if (this.advancedOres) {
+        for (const id of saved.retainedDenseTargets ?? recorded) {
+          const address = sectorAddress(id);
+          const old =
+            address && !this.generatedTarget(id) && !retained.has(id)
+              ? sectorTargets(...address, false, true, false).find((target) => target.id === id)
+              : undefined;
+          if (old && recorded.has(id)) {
+            retained.set(id, old);
+            retainedDense.add(id);
+          } else if (saved.retainedDenseTargets !== undefined)
+            throw new Error('Invalid charted world target');
+        }
       }
       for (const target of retained.values()) {
         for (const planet of intersectingPlanets(
@@ -699,6 +731,7 @@ export class Universe {
     this.discoveries.clear();
     for (const id of saved?.discovered ?? ['wreck', 'asteroid']) this.discoveries.add(id);
     this.retained = retained;
+    this.retainedDense = retainedDense;
     this.blockedPlanets = blockedPlanets;
     this.retainedSectors.clear();
     for (const target of retained.values()) {

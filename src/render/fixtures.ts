@@ -205,12 +205,39 @@ export function interactiveAreas(world: GameState, parts: Part[]) {
 }
 
 export function barriers(world: GameState): Rectangle[] {
-  const blocks: Rectangle[] = [];
+  const rows = new Map<number, Set<number>>();
   for (const point of [
     ...world.walls,
-    ...world.doors.filter((d) => !d.open).flatMap((d) => d.tiles),
+    ...world.doors.filter((door) => !door.open).flatMap((door) => door.tiles),
   ]) {
-    blocks.push({ ...position(point), width: tile, height: tile });
+    const row = rows.get(point.y) ?? new Set<number>();
+    row.add(point.x);
+    rows.set(point.y, row);
+  }
+  const blocks: Rectangle[] = [];
+  const columns = new Map<string, { x: number; y: number; width: number; height: number }>();
+  for (const [y, row] of [...rows].sort(([a], [b]) => a - b)) {
+    const xs = [...row].sort((a, b) => a - b);
+    let start = xs[0];
+    let end = start;
+    if (start === undefined || end === undefined) continue;
+    for (const x of [...xs.slice(1), Infinity]) {
+      if (x === end + 1) {
+        end = x;
+        continue;
+      }
+      const key = `${start}:${end}`;
+      const previous = columns.get(key);
+      const point = position({ x: start, y });
+      if (previous && previous.y + previous.height === point.y) previous.height += tile;
+      else {
+        const wall = { ...point, width: (end - start + 1) * tile, height: tile };
+        columns.set(key, wall);
+        blocks.push(wall);
+      }
+      start = x;
+      end = x;
+    }
   }
   for (const obj of world.fixtures) {
     if (obj.walkable) continue;
@@ -245,7 +272,7 @@ export function illuminate(
       for (const off of railCenters(room)) {
         sources.push({
           x: x + off,
-          y: y - 3,
+          y: y + (world.starterDeck ? 4 : -3),
           radius: 59,
           rgb: [1.8, 1.05, 0.47],
           driftPhase: (x * 0.039 + y * 0.071 + off * 0.13) % (2 * Math.PI),

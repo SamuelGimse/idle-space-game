@@ -300,7 +300,7 @@ export class CrewSession {
         (this.mining?.storageReserved ?? 0),
     );
     this.mining = physicalMining
-      ? new PhysicalMining(world, this.systems.universe, this.inventory)
+      ? new PhysicalMining(world, this.systems.universe, this.inventory, () => this.systems.heading)
       : null;
     this.exploration = new Exploration(world, this.systems.universe);
     if (world.layoutId === 'home-v4' && world.lockedRooms?.size) this.exploration.begin();
@@ -397,8 +397,7 @@ export class CrewSession {
             repairPoint: (id) => {
               if (!isBowCannonId(id)) return undefined;
               const point = this.mining?.cannonRepairPoint(id);
-              const position = this.systems.position;
-              return point && { x: position.x + point.x, y: position.y + point.y };
+              return point && this.systems.worldPoint(point);
             },
           },
         )
@@ -424,10 +423,13 @@ export class CrewSession {
         this.systems.universe,
         starterDroneId,
         {
-          position: () => droneDockExterior(this.world, this.systems.position)?.position ?? null,
+          position: () =>
+            droneDockExterior(this.world, this.systems.position, this.systems.heading)
+              ?.position ?? null,
           space: () => ({
             ship: this.world,
             shipPosition: this.systems.position,
+            heading: this.systems.heading,
             targets: this.systems.universe.around(
               this.systems.position,
               starterDroneSettings.range + 720,
@@ -1218,6 +1220,7 @@ export class CrewSession {
     return {
       mode,
       direction,
+      heading: systems.heading * 90,
       speed: systems.speed,
       maxSpeed: propulsion.maximumSpeed,
       velocity,
@@ -1965,7 +1968,12 @@ export class CrewSession {
   }
 
   setCruise(course: CruiseCourse): boolean {
-    if (this.exclusiveExteriorWork || !this.systems.setCruise(course)) return false;
+    if (
+      this.exclusiveExteriorWork ||
+      this.systems.manualRequested ||
+      !this.systems.setCruise(course)
+    )
+      return false;
     if (this.travel.active?.id === 'manual-flight') this.travel.cancel();
     this.exploration.stopMining();
     return true;
@@ -1985,18 +1993,29 @@ export class CrewSession {
   }
 
   enterOrbit(id: SpaceTargetId): boolean {
-    if (this.exclusiveExteriorWork || !this.systems.enterOrbit(id)) return false;
+    if (
+      this.exclusiveExteriorWork ||
+      (this.starterDeck && this.systems.manualRequested) ||
+      !this.systems.enterOrbit(id)
+    )
+      return false;
     if (this.travel.active?.id === 'manual-flight') this.travel.cancel();
     this.exploration.stopMining();
     return true;
   }
 
-  setCourse(target: SpaceTargetId | null): void {
-    if (this.exclusiveExteriorWork) return;
+  setCourse(target: SpaceTargetId | null): boolean {
+    if (this.exclusiveExteriorWork || (this.starterDeck && this.systems.manualRequested))
+      return false;
+    if (!this.systems.setAuto(target)) return false;
     if (this.travel.active?.id === 'manual-flight') this.travel.cancel();
     this.systems.manualRequested = false;
-    this.systems.setAuto(target);
     this.exploration.stopMining();
+    return true;
+  }
+
+  turnShip(direction: -1 | 1): boolean {
+    return this.manualFlightReady && this.systems.turnShip(direction);
   }
 
   private releaseManualControl(): void {
@@ -2306,6 +2325,10 @@ export class CrewSession {
     if (this.food.carryingHarvest) return this.food.destination(this.travel);
     if (this.mining?.callumCargo)
       return this.mining.destination(this.travel, this.miningStorageSpace);
+    if (this.starterDeck && this.systems.manualRequested && !this.callumCargo) {
+      const seat = stationFor('pilotSeat', this.world);
+      return seat ? { ...seat, id: 'manual-flight' } : null;
+    }
     const restore = this.restoration.destination(this.travel);
     if (
       restore &&
@@ -2612,7 +2635,10 @@ export class CrewSession {
     if (this.probe?.active) return 'Probe · ' + this.probe.readout.status;
     if (this.eva?.active) return 'EVA · ' + this.eva.readout.phase;
     const active = stationsFor(this.world).find((station) => station.id === this.travel.active?.id);
-    if (this.manualFlightReady) return 'At pilot seat · WASD to fly';
+    if (this.manualFlightReady)
+      return this.starterDeck
+        ? 'At pilot seat · WASD thrust · Q/E turn'
+        : 'At pilot seat · WASD to fly';
     if (this.travel.active?.id === 'repair-furnace')
       return this.travel.state === 'arrived'
         ? `Repairing furnace · ${Math.floor(this.systems.repairProgress * 100)}%`
@@ -3061,6 +3087,7 @@ export class CrewSession {
       this.canMine,
       this.machinePriority,
       this.manualFlightReady,
+      this.systems.heading,
       director.queue,
       director.phase,
       this.productionRevision,

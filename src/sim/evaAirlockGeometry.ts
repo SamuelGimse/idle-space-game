@@ -15,6 +15,7 @@ import {
   tileKey,
 } from './ship.ts';
 import {
+  rotateShipPoint,
   shipAnchorFor,
   sourceTileSize,
   tilePosition,
@@ -77,11 +78,17 @@ export function evaAirlockCandidate(
   if (!interiorRoute) return null;
   const anchor = shipAnchorFor(ship);
   const wall = tilePosition(outerWall);
-  const guide = {
-    x: space.shipPosition.x + wall.x - anchor.x + sourceTileSize / 2,
-    y: space.shipPosition.y + wall.y - anchor.y + sourceTileSize + clearance + 1,
+  const turn = space.heading ?? 0;
+  const toWorld = (point: FloorTile) => {
+    const offset = rotateShipPoint(point, turn);
+    return { x: space.shipPosition.x + offset.x, y: space.shipPosition.y + offset.y };
   };
-  const outside = { x: guide.x, y: guide.y + sourceTileSize };
+  const exit = {
+    x: wall.x - anchor.x + sourceTileSize / 2,
+    y: wall.y - anchor.y + sourceTileSize + clearance + 1,
+  };
+  const guide = toWorld(exit);
+  const outside = toWorld({ x: exit.x, y: exit.y + sourceTileSize });
   // The reserved exit segment must be outside all existing solid hull/targets.
   if (!evaTravelClear(space, [guide, outside], 0, sourceTileSize, clearance)) return null;
   return {

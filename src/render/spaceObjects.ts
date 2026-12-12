@@ -211,7 +211,7 @@ export function paintSpaceObject(
   const scale = radius / spaceSpriteCenter;
   const pixel = Math.max(1, 1 / scale);
   c.save();
-  c.translate(Math.round(point.x), Math.round(point.y));
+  c.translate(point.x, point.y);
   c.rotate(art.angle);
   c.scale(scale, scale);
   if (target.kind === 'comet') paintCometTail(c, art, time, pixel, reducedEffects);

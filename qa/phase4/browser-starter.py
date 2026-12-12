@@ -39,19 +39,27 @@ def main():
             page.clock.install()
             page.on('pageerror', lambda error: errors.append(str(error)))
             page.goto(origin + path)
-            expect(page.locator('canvas.deck')).to_be_visible()
+            canvas = page.locator('canvas.deck')
+            expect(canvas).to_be_visible()
+            deck = canvas.bounding_box()
+            fit = page.get_by_role('button', name='Fit ship', exact=True)
+            expect(fit).to_have_text('Fit')
             page.get_by_role('button', name='Radar', exact=True).click()
             radar = page.get_by_role('region', name='Radar display')
             telemetry = page.get_by_role('complementary', name='Radar telemetry')
             expect(radar).to_be_visible()
             expect(telemetry).to_be_visible()
-            deck = page.locator('canvas.deck').bounding_box()
-            assert radar.bounding_box()['x'] < deck['x'] < telemetry.bounding_box()['x']
+            assert canvas.bounding_box() == deck
+            assert radar.bounding_box()['x'] < deck['width'] / 2 < telemetry.bounding_box()['x']
+            expect(fit).to_have_text('Fit')
             radar.get_by_role('button', name='Cannons', exact=True).click()
             expect(page.get_by_role('button', name='Repair port cannon by EVA', exact=True)).to_be_enabled()
             page.get_by_role('button', name='Close panel', exact=True).click()
             page.get_by_role('button', name='Work PC', exact=True).click()
-            expect(page.get_by_role('region', name='Work PC', exact=True)).to_be_visible()
+            belt = page.get_by_role('region', name='Work PC', exact=True)
+            expect(belt).to_be_visible()
+            assert canvas.bounding_box() == deck
+            assert abs(belt.bounding_box()['width'] - deck['width']) < 2
             expect(page.get_by_role('button', name='Restore Cargo Hold', exact=True)).to_be_visible()
             page.get_by_role('button', name='Close panel', exact=True).click()
             page.get_by_role('button', name='Construction PC', exact=True).click()
@@ -109,6 +117,31 @@ def main():
             expect(page.locator('.flight-hud').get_by_text('Heading 270°', exact=True)).to_be_visible()
             page.get_by_role('button', name='Brake / stop (Space)', exact=True).click()
             expect(cruise.get_by_role('button', name='Engage cruise', exact=True)).to_be_visible()
+            page.get_by_role('button', name='Close panel', exact=True).click()
+            page.mouse.move(700, 400)
+            page.mouse.wheel(0, 85)
+            page.clock.run_for(160)
+            expect(fit).not_to_have_text('Fit')
+            fit.click()
+            expect(fit).to_have_text('Fit')
+            for _ in range(4):
+                page.get_by_role('button', name='Zoom out', exact=True).click()
+            expect(fit).to_have_text('12.5% Fit')
+            page.mouse.move(710, 405)
+            page.mouse.down(button='right')
+            page.mouse.move(560, 455, steps=4)
+            page.mouse.up(button='right')
+            # The initial asteroid is rendered at the projected position even after panning.
+            scale = min(deck['width'] / 656, deck['height'] / 544, 4) / 8
+            x = deck['width'] / 2 + (332 + 1900 - 328) * scale - 150
+            y = deck['height'] / 2 + (336 + 700 - 272) * scale + 50
+            page.mouse.move(x, y)
+            expect(canvas).to_have_class('deck active')
+            page.mouse.click(x, y)
+            expect(page.get_by_text('Iron asteroid', exact=True)).to_be_visible()
+            page.get_by_role('button', name='Set course', exact=True).click()
+            expect(page.get_by_text('Autopilot', exact=True)).to_be_visible()
+            assert canvas.bounding_box() == deck
             assert not errors, errors
             browser.close()
     finally:

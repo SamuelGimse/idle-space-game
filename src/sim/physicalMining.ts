@@ -31,6 +31,8 @@ import {
   bowCannonIds,
   isBowCannonId,
   miningMounts,
+  rotateShipPoint,
+  type ShipTurn,
 } from './shipGeometry.ts';
 import type {
   TransportWorker,
@@ -124,10 +126,18 @@ export class PhysicalMining {
   private readonly universe: Universe;
   private readonly inventory: Inventory;
 
-  constructor(world: Ship, universe: Universe, inventory: Inventory) {
+  private readonly heading: () => ShipTurn;
+
+  constructor(
+    world: Ship,
+    universe: Universe,
+    inventory: Inventory,
+    heading: () => ShipTurn = () => 0,
+  ) {
     this.world = world;
     this.universe = universe;
     this.inventory = inventory;
+    this.heading = heading;
     this.cannon = new MiningCannon(universe, inventory, this.collectorNorth);
     if (world.starterDeck) this.damagedCannons = new Set(bowCannonIds);
   }
@@ -216,7 +226,11 @@ export class PhysicalMining {
   private mounts(position: FloorTile) {
     const mounts = miningMounts(this.world);
     if (!mounts) return null;
-    const offset = (point: FloorTile) => ({ x: position.x + point.x, y: position.y + point.y });
+    const turn = this.heading();
+    const offset = (point: FloorTile) => {
+      const rotated = rotateShipPoint(point, turn);
+      return { x: position.x + rotated.x, y: position.y + rotated.y };
+    };
     return {
       cannon: offset(mounts.cannon),
       collector: offset(mounts.collector),
@@ -253,10 +267,11 @@ export class PhysicalMining {
     const canFire = typeof operational === 'boolean' ? operational : operational.cannon;
     const canCollect = typeof operational === 'boolean' ? operational : operational.collector;
     this.inbound = canCollect ? this.captureCandidates(mounts.collector) : [];
+    const forward = rotateShipPoint({ x: 1, y: 0 }, this.heading());
     const bow = canFire
       ? mounts.bow.filter(
         ({ id, muzzle }) =>
-          !this.damagedCannons.has(id) && this.cannon.wantsPower(muzzle, 'east'),
+          !this.damagedCannons.has(id) && this.cannon.wantsPower(muzzle, forward),
       )
       : [];
     const selected = bow.length ? bow[(this.cannon.shotSequence - 1) % bow.length] : undefined;
@@ -276,7 +291,7 @@ export class PhysicalMining {
       operational: canFire,
       grantedWatts: cannon,
       southFacing: !this.world.starterDeck,
-      eastFacing: this.world.starterDeck === true,
+      ...(this.world.starterDeck ? { forward } : {}),
       ...(collector
         ? { capture: { ids: this.inbound, intake: mounts.collector, speed: this.collector.speed } }
         : {}),
@@ -328,7 +343,14 @@ export class PhysicalMining {
 
   aimVector(muzzle: FloorTile, position: FloorTile, id: BowCannonId): FloorTile | undefined {
     if (this.damagedCannons.has(id)) return undefined;
-    return this.cannon.aimVector({ x: position.x + muzzle.x, y: position.y + muzzle.y }, 'east');
+    const turn = this.heading();
+    const mount = rotateShipPoint(muzzle, turn);
+    const aim = this.cannon.aimVector(
+      { x: position.x + mount.x, y: position.y + mount.y },
+      rotateShipPoint({ x: 1, y: 0 }, turn),
+    );
+    const inverse = ([0, 3, 2, 1] as const)[turn];
+    return aim ? rotateShipPoint(aim, inverse) : undefined;
   }
 
   get visuals() {

@@ -76,3 +76,13 @@ test('a horizontal wall blocks vertical rays and the light does not wrap at deck
   expect(lit(0, 5)).toEqual(sample([])(0, 5));
   expect(lit(12, 1)).toEqual(sample([])(12, 1));
 });
+
+test('light falls off at the face of a thick wall and never lights the back', () => {
+  const wall = { x: 5, y: 0, width: 7, height: 9 };
+  const lit = sample([lamp], [wall], 0.15);
+  const ambient = sample([], [], 0.15);
+  expect(lit(5, 4)[0]).toBeGreaterThan(lit(7, 4)[0] ?? 0);
+  expect(lit(7, 4)[0]).toBeGreaterThan(ambient(7, 4)[0] ?? 0);
+  expect(lit(11, 4)).toEqual(ambient(11, 4));
+  expect(lit(12, 4)).toEqual(ambient(12, 4));
+});

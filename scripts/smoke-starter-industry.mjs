@@ -35,6 +35,9 @@ import {
 import {
   CrewSession,
 } from '../src/sim/session.ts';
+import {
+  miningMounts,
+} from '../src/sim/shipGeometry.ts';
 
 function finishBuild(queue, travel) {
   for (let stage = 0; stage < 4; stage++) {
@@ -383,4 +386,88 @@ test('a damaged starter cannon can be repaired at night with Cargo Hold still lo
     session.miningReadout?.bowCannons.map((mount) => mount.damaged),
     [false, true],
   );
+});
+
+test('manual flight keeps Callum at the controls while a heading turn and repairs survive reload', () => {
+  const make = () => new CrewSession(createStarterHome());
+  let session = make();
+  session.director.setClock(420);
+  session.toggleManualFlight();
+  const advance = (ready, seconds = 180) => {
+    for (let step = 0; step < 30 * seconds && !ready(); step++) session.tick(1 / 30);
+    assert.ok(ready(), session.status);
+  };
+  advance(() => session.manualFlightReady);
+  assert.ok(session.requestRestoration('storage'));
+  assert.ok(session.turnShip(1));
+  assert.equal(session.systems.heading, 1);
+  assert.equal(session.setCourse('asteroid'), false);
+  for (let step = 0; step < 480; step++) session.tick(1 / 30);
+  assert.equal(session.manualFlightReady, true);
+  assert.equal(session.roomReadout('storage').locked, true);
+  const saved = session.snapshot();
+  session = make();
+  session.restore(saved);
+  assert.equal(session.systems.heading, 1);
+  assert.equal(session.manualFlightReady, true);
+  session.toggleManualFlight();
+  assert.ok(session.requestEvaCannonRepair('cannon-port'));
+  advance(() => session.evaVisuals?.outside);
+  advance(() => (session.snapshot().eva?.mission?.excursion?.driftSpeed ?? 0) > 0);
+  const halfway = session.snapshot();
+  assert.equal(halfway.eva?.mission?.plan.drifting, true);
+  session = make();
+  session.restore(halfway);
+  advance(() => !session.evaReadout?.active);
+  assert.equal(session.miningReadout.bowCannons[0].damaged, false);
+  assert.equal(session.systems.heading, 1);
+});
+
+test('automatic course detours around an intermediate wreck and stops at the asteroid', () => {
+  const ship = createStarterHome(false);
+  const systems = new ShipSystems(ship, true);
+  const wreck = systems.target('wreck');
+  const asteroid = systems.target('asteroid');
+  const mounts = miningMounts(ship);
+  assert.ok(wreck && asteroid && mounts?.bow.length === 2);
+  const destination = {
+    x:
+      asteroid.position.x -
+      Math.max(...mounts.bow.map((mount) => mount.muzzle.x)) -
+      asteroid.radius -
+      80,
+    y: asteroid.position.y - (mounts.bow[0].muzzle.y + mounts.bow[1].muzzle.y) / 2,
+  };
+  const dx = destination.x - wreck.position.x;
+  const dy = destination.y - wreck.position.y;
+  const length = Math.hypot(dx, dy);
+  const position = {
+    x: wreck.position.x - (dx * 720) / length,
+    y: wreck.position.y - (dy * 720) / length,
+  };
+  systems.restore({ ...systems.snapshot(), position });
+  assert.ok(systems.setAuto(asteroid.id));
+  assert.ok(systems.waypoints.length > 1);
+  for (let step = 0; step < 8100 && !systems.stopped; step++) systems.tick(1 / 30, false);
+  assert.equal(systems.stopped, true);
+  assert.equal(systems.withinRange(asteroid.id), true);
+  assert.equal(systems.collisions, 0);
+  assert.equal(systems.furnaceDamaged, false);
+});
+
+test('the starter furnace survives a gentle contact, and an actual fast impact damages it', () => {
+  for (const speed of [5, 48]) {
+    const systems = new ShipSystems(createStarterHome(false), true);
+    const asteroid = systems.target('asteroid');
+    assert.ok(asteroid);
+    const right = Math.max(...systems.hull.map((part) => part.x + part.width));
+    const position = {
+      x: asteroid.position.x - asteroid.radius - right - 2,
+      y: asteroid.position.y,
+    };
+    systems.restore({ ...systems.snapshot(), position, velocity: { x: speed, y: 0 } });
+    systems.tick(1, false);
+    assert.equal(systems.collisions, 1);
+    assert.equal(systems.furnaceDamaged, speed === 48);
+  }
 });
