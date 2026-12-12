@@ -26,6 +26,9 @@ import {
 import {
   BlueprintEditor,
 } from '../sim/blueprintEditor.ts';
+import type {
+  OrderPriority,
+} from '../sim/crewDirector.ts';
 import {
   inventoryPage,
   slotDescription,
@@ -70,6 +73,7 @@ import {
 } from '../sim/transportPolicy.ts';
 import {
   capabilityReason,
+  type WorkCapabilities,
 } from '../sim/workCapabilities.ts';
 import {
   renderRadarPlot,
@@ -460,6 +464,39 @@ async function start(): Promise<void> {
     return tabs;
   }
 
+  function orderPriorityControls(
+    id: string,
+    priority: OrderPriority,
+    capabilities: WorkCapabilities,
+    cycle: (id: string) => boolean,
+    move: (id: string, displacement: number) => boolean,
+  ): HTMLElement {
+    const controls = block('div', '', 'row-controls');
+    const change = button(priority, () => {
+      cycle(id);
+      renderPanel();
+    });
+    change.setAttribute('aria-label', 'Priority of ' + id);
+    change.disabled = !capabilities.actions.priority.allowed;
+    change.title = capabilityReason(capabilities.actions.priority) || 'Change priority';
+    const up = button('↑', () => {
+      move(id, -1);
+      renderPanel();
+    });
+    up.setAttribute('aria-label', 'Move ' + id + ' up within priority');
+    up.disabled = !capabilities.actions.moveUp.allowed;
+    up.title = capabilityReason(capabilities.actions.moveUp);
+    const down = button('↓', () => {
+      move(id, 1);
+      renderPanel();
+    });
+    down.setAttribute('aria-label', 'Move ' + id + ' down within priority');
+    down.disabled = !capabilities.actions.moveDown.allowed;
+    down.title = capabilityReason(capabilities.actions.moveDown);
+    controls.append(change, up, down);
+    return controls;
+  }
+
   function productionControls(
     container: HTMLElement,
     mode: 'production' | 'inventory' | 'computer' | 'robot',
@@ -523,7 +560,10 @@ async function start(): Promise<void> {
       if (!session.storageReady) container.append(block('small', 'Waiting for storage recovery.'));
       if (!session.canOrder) container.append(block('small', 'Manual queue full.'));
     }
-    container.append(block('strong', `Production queue · ${session.productionRows.length}`));
+    container.append(
+      block('strong', `Production queue · ${session.productionRows.length}`),
+      block('small', 'Priority first · arrows reorder waiting orders within the same priority.'),
+    );
     const list = block('div', '', 'queue-list');
     list.dataset.scrollKey = 'production';
     if (!session.productionRows.length) list.append(block('small', 'No production orders'));
@@ -565,7 +605,18 @@ async function start(): Promise<void> {
       cancel.disabled = !order.capabilities.actions.cancel.allowed;
       cancel.title = capabilityReason(order.capabilities.actions.cancel);
       const controls = block('div', '', 'row-controls');
-      controls.append(assignment, pause, cancel);
+      controls.append(
+        orderPriorityControls(
+          order.id,
+          order.priority,
+          order.capabilities,
+          (id) => session.cycleProductionPriority(id),
+          (id, displacement) => session.moveProduction(id, displacement),
+        ),
+        assignment,
+        pause,
+        cancel,
+      );
       row.append(label, controls);
       list.append(row);
     }
@@ -828,7 +879,17 @@ async function start(): Promise<void> {
       const pauseAction = order.capabilities.actions[resume ? 'resume' : 'pause'];
       pause.disabled = !pauseAction.allowed;
       pause.title = capabilityReason(pauseAction);
-      row.append(pause, cancel);
+      row.append(
+        orderPriorityControls(
+          order.id,
+          order.priority,
+          order.capabilities,
+          (id) => session.cycleRestorationPriority(id),
+          (id, displacement) => session.moveRestoration(id, displacement),
+        ),
+        pause,
+        cancel,
+      );
       container.append(row);
     }
     const active = director.activeOrder;

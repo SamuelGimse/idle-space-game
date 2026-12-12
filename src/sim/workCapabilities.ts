@@ -188,7 +188,9 @@ function production(ref: WorkOrderRef, context: Context): WorkCapabilities {
   const peers = priorityPeers(context.snapshot.production.orders, order, canReorderProduction);
   const priority = canReorderProduction(order)
     ? allowed
-    : denied(carrying ? 'cargo-in-transit' : isAutomaticOrder(order.id) ? 'unsupported-action' : 'active-order');
+    : denied(
+      carrying ? 'cargo-in-transit' : isAutomaticOrder(order.id) ? 'unsupported-action' : 'active-order',
+    );
   const moves = priority.allowed
     ? moveCapabilities(peers.indexOf(order), peers.length)
     : { moveUp: priority, moveDown: priority };

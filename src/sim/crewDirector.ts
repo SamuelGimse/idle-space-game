@@ -682,15 +682,13 @@ export class CrewDirector {
         return !!station && this.travel.canReach(station);
       })
       : undefined;
+    const transportPriority = transport ? this.production?.transportPriority(transport) ?? 'normal' : 'normal';
     if (
       transport &&
       (!manual ||
         this.production?.carriedMaterial ||
-        priorityRank(this.production?.transportPriority(transport) ?? 'normal') <
-          priorityRank(manual.priority) ||
-        (manual.priority === 'normal' &&
-          this.production?.transportPriority(transport) === 'normal') ||
-        (manual.priority === 'low' && this.production?.transportPriority(transport) === 'low'))
+        priorityRank(transportPriority) < priorityRank(manual.priority) ||
+        (transportPriority === manual.priority && manual.priority !== 'high'))
     ) {
       this.suspendJob();
       const destination = stationFor(transport.stationId, this.travel.ship);
