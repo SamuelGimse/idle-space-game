@@ -11,10 +11,14 @@ import {
 
 import {
   createModularHome,
+  createStarterHome,
 } from '../src/content/home.ts';
 import {
   simulationStep,
 } from '../src/sim/clock.ts';
+import {
+  planFlight,
+} from '../src/sim/exploration.ts';
 import {
   CrewSession,
 } from '../src/sim/session.ts';
@@ -151,3 +155,67 @@ test('physical EVA bootstrap, recall, checkpoint custody and solar repair', () =
   equal(session.systems.generation, 100);
   equal(session.evaReadout?.completed, 2);
 }, 30_000);
+
+test('cannon and solar repairs follow the hull in orbit and resume from a saved EVA', () => {
+  const start = () => new CrewSession(createStarterHome(false), undefined, 0);
+  const session = start();
+  const systems = session.systems;
+  const planetId = 'sector:0:0:planet';
+  const planet = systems.target(planetId);
+  ok(planet);
+  systems.universe.observe(planetId);
+  const approach = planFlight(
+    { x: planet.position.x - planet.radius - 900, y: planet.position.y },
+    planetId,
+    systems.hull,
+    [planet],
+  ).at(-1);
+  ok(approach);
+  systems.restore({ ...systems.snapshot(), position: approach });
+  session.director.setClock(9 * 60);
+  ok(session.testEvaSolarFault());
+  ok(session.enterOrbit(planetId));
+  session.tick(5);
+  equal(session.canStartEva, false);
+  equal(session.cannonRepairRequirement, null);
+  equal(session.miningReadout?.repairNeedsPark, false);
+  ok(session.requestEvaCannonRepair('cannon-port'));
+
+  until(session, () => session.evaVisuals?.working === true);
+  ok(systems.evaLocked);
+  equal(systems.orbitTarget, planetId);
+  const before = systems.position;
+  const anchor = session.evaVisuals?.workPoint;
+  ok(anchor);
+  session.tick(0.7);
+  const after = systems.position;
+  const movedAnchor = session.evaVisuals?.workPoint;
+  ok(movedAnchor);
+  ok(Math.hypot(after.x - before.x, after.y - before.y) > 1);
+  ok(Math.abs(movedAnchor.x - after.x - (anchor.x - before.x)) < 1e-8);
+  ok(Math.abs(movedAnchor.y - after.y - (anchor.y - before.y)) < 1e-8);
+
+  const checkpoint = session.snapshot();
+  const restored = start();
+  restored.restore(checkpoint);
+  deepStrictEqual(restored.snapshot().eva, checkpoint.eva);
+  restored.brakeFlight();
+  restored.systems.manualRequested = true;
+  equal(restored.systems.manualRequested, false);
+  equal(restored.systems.orbitTarget, planetId);
+  ok(restored.targetReadout(planetId)?.orbit?.requirement);
+  until(restored, () => !restored.eva?.active);
+  equal(restored.mining?.cannonNeedsRepair('cannon-port'), false);
+  equal(restored.evaReadout?.completed, 1);
+  equal(restored.systems.orbitTarget, planetId);
+
+  ok(restored.evaReadout?.canRepair);
+  ok(restored.requestEvaRepair());
+  until(restored, () => !restored.eva?.active);
+  equal(restored.evaReadout?.solarDamaged, false);
+  equal(restored.evaReadout?.completed, 2);
+  equal(restored.systems.evaLocked, false);
+  equal(restored.systems.orbitTarget, planetId);
+  restored.brakeFlight();
+  equal(restored.systems.orbitTarget, null);
+});

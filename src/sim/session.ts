@@ -419,11 +419,8 @@ export class CrewSession {
                 ) !== null
               );
             },
-            repairPoint: (id) => {
-              if (!isBowCannonId(id)) return undefined;
-              const point = this.mining?.cannonRepairPoint(id);
-              return point && this.systems.worldPoint(point);
-            },
+            repairPoint: (id) =>
+              isBowCannonId(id) ? this.mining?.cannonRepairPoint(id) : undefined,
           },
         )
         : null;
@@ -901,22 +898,27 @@ export class CrewSession {
     return this.probe?.position ?? null;
   }
 
-  get canStartEva(): boolean {
+  private canStartEvaWork(allowOrbit = false): boolean {
     return (
       !!this.eva?.ready &&
       !this.exclusiveExteriorWork &&
       this.cargoRestored &&
       this.canOrder &&
-      this.systems.stopped &&
-      !this.systems.manualRequested &&
+      this.systems.canHoldForEva(allowOrbit) &&
       !this.callumCargo &&
       !this.food.carryingHarvest &&
       this.director.canStartExclusiveWork
     );
   }
 
+  get canStartEva(): boolean {
+    return this.canStartEvaWork();
+  }
+
   get evaReadout() {
-    return this.eva ? { ...this.eva.readout, canStart: this.canStartEva } : null;
+    return this.eva
+      ? { ...this.eva.readout, canStart: this.canStartEva, canRepair: this.canStartEvaWork(true) }
+      : null;
   }
 
   get evaVisuals() {
@@ -932,7 +934,7 @@ export class CrewSession {
   }
 
   requestEvaRepair(): boolean {
-    if (!this.eva || !this.canStartEva) return false;
+    if (!this.eva || !this.canStartEvaWork(true)) return false;
     return this.eva.requestRepair(() => {
       this.director.suspendForExclusiveWork();
       this.exploration.stopMining();
@@ -943,7 +945,8 @@ export class CrewSession {
     if (this.exclusiveExteriorWork) return 'Finish the current exterior mission first.';
     if (!this.eva?.ready) return 'Restore the Airlock first.';
     if (this.systems.manualRequested) return 'Leave manual flight to repair a cannon.';
-    if (!this.systems.stopped) return 'Stop the ship to repair a cannon.';
+    if (!this.systems.canHoldForEva(true))
+      return 'Stop the ship or enter orbit to repair a cannon.';
     if (this.callumCargo || this.food.carryingHarvest)
       return 'Callum must deliver the cargo he is carrying.';
     return null;
@@ -1025,7 +1028,8 @@ export class CrewSession {
       ready,
       cannonOperational: ready && mining.canOperateCannon,
       repairRequirement: this.cannonRepairRequirement,
-      repairNeedsPark: this.systems.manualRequested || !this.systems.stopped,
+      repairNeedsPark: !this.systems.evaLocked && !this.systems.canHoldForEva(true),
+      moveNeedsPark: !this.systems.evaLocked && !this.systems.canHoldForEva(),
       canMoveCannon: this.canMoveCannon,
       canUpgrade,
       canUpgradeCannon:
@@ -1266,10 +1270,10 @@ export class CrewSession {
         : 'Stationary';
     const destination = systems.orbitTarget ?? systems.autoTarget;
     const target = destination ? systems.target(destination) : undefined;
-    const mode = this.eva?.active
-      ? 'EVA lock'
-      : systems.orbitTarget
-        ? 'Orbit mode'
+    const mode = systems.orbitTarget
+      ? 'Orbit mode'
+      : this.eva?.active
+        ? 'EVA lock'
         : systems.autoTarget
           ? 'Autopilot'
           : systems.cruiseCourse
@@ -1293,6 +1297,7 @@ export class CrewSession {
       propulsion: this.starterDeck ? propulsion : null,
       driveEquipment: this.starterDeck ? systems.basicPropulsion : null,
       enginesOn: systems.enginesOn,
+      driveLocked: systems.evaLocked,
       target:
         target?.name ??
         (systems.cruiseCourse ? `Heading ${systems.cruiseCourse.heading}°` : 'No destination'),
@@ -1418,7 +1423,9 @@ export class CrewSession {
           ? {
             active: this.systems.orbitTarget === id,
             requirement:
-              this.systems.orbitTarget === id ? null : this.systems.orbitRequirement(id),
+              this.systems.orbitTarget === id && !this.systems.evaLocked
+                ? null
+                : this.systems.orbitRequirement(id),
             probe: this.exploration.miningTarget === id ? this.exploration.probe : null,
           }
           : null,

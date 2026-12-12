@@ -83,6 +83,7 @@ type Phase = (typeof phases)[number];
 type Mission = {
   phase: Phase;
   plan: EvaExcursionPlan;
+  shipRelative?: true;
   hatch: EvaAirlockCandidate;
   exit: FloorTile;
   airlock: EvaAirlockState;
@@ -120,6 +121,7 @@ export type EvaVisuals = {
 type WorkOwner = {
   available(work: EvaWork): boolean;
   deliver(work: EvaWork): boolean;
+  /** Repair anchor relative to the ship before applying its heading. */
   repairPoint?(targetId: string): FloorTile | undefined;
 };
 
@@ -174,20 +176,32 @@ export class EvaMission {
     return this.ship.layoutId === 'home-v4' && !this.ship.lockedRooms?.has('airlock');
   }
 
-  private space(): EvaSpace {
+  private space(shipRelative = false): EvaSpace {
+    const shipPosition = this.systems.position;
+    const targets = this.systems.universe.around(shipPosition, surveyRadius);
     return {
       ship: this.ship,
-      shipPosition: this.systems.position,
+      shipPosition: shipRelative ? { x: 0, y: 0 } : shipPosition,
       heading: this.systems.heading,
-      targets: this.systems.universe.around(this.systems.position, surveyRadius),
+      targets: shipRelative
+        ? targets.map((target) => ({
+          ...target,
+          position: {
+            x: target.position.x - shipPosition.x,
+            y: target.position.y - shipPosition.y,
+          },
+        }))
+        : targets,
     };
   }
 
-  private environment(work: EvaWork): EvaEnvironment {
+  private environment(mission: Mission): EvaEnvironment {
+    const work = mission.plan.work;
     return {
-      ...this.space(),
+      ...this.space(mission.shipRelative),
       driveLocked: this.systems.evaLocked,
-      driveStopped: this.systems.stopped,
+      // The repair route is stationary in the ship's reference frame.
+      driveStopped: this.systems.canHoldForEva(mission.shipRelative),
       suitedAndTethered: true,
       workAvailable: this.available(work),
       workPowered: work.kind === 'repair' || this.systems.generation > 0,
@@ -200,13 +214,21 @@ export class EvaMission {
     return this.owner.available(work);
   }
 
-  private worldPoint(tile: FloorTile): FloorTile {
+  private framePoint(point: FloorTile, origin: FloorTile): FloorTile {
+    const offset = rotateShipPoint(point, this.systems.heading);
+    return { x: origin.x + offset.x, y: origin.y + offset.y };
+  }
+
+  private chamberPoint(tile: FloorTile, origin: FloorTile): FloorTile {
     const point = tilePosition(tile);
     const anchor = shipAnchorFor(this.ship);
-    return this.systems.worldPoint({
-      x: point.x - anchor.x + sourceTileSize / 2,
-      y: point.y - anchor.y + sourceTileSize / 2,
-    });
+    return this.framePoint(
+      {
+        x: point.x - anchor.x + sourceTileSize / 2,
+        y: point.y - anchor.y + sourceTileSize / 2,
+      },
+      origin,
+    );
   }
 
   private exitTile(hatch: EvaAirlockCandidate): FloorTile | null {
@@ -218,33 +240,40 @@ export class EvaMission {
     return contains(corridor, point) && isWalkable(this.ship, point) ? point : null;
   }
 
-  private repairPoint(targetId: string): FloorTile | undefined {
-    if (targetId !== 'solar') return this.owner.repairPoint?.(targetId);
+  private repairPoint(targetId: string, origin: FloorTile): FloorTile | undefined {
+    if (targetId !== 'solar') {
+      const point = this.owner.repairPoint?.(targetId);
+      return point && this.framePoint(point, origin);
+    }
     const anchor = shipAnchorFor(this.ship);
     const solar = solarPositionFor(this.ship);
-    return this.systems.worldPoint({
-      x: solar.x + 82 - anchor.x,
-      y: solar.y + 62 + clearance + 2 - anchor.y,
-    });
+    return this.framePoint(
+      {
+        x: solar.x + 82 - anchor.x,
+        y: solar.y + 62 + clearance + 2 - anchor.y,
+      },
+      origin,
+    );
   }
 
   private begin(work: EvaWork, prepare: () => void): boolean {
+    const shipRelative = work.kind === 'repair' && this.systems.orbitTarget !== null;
     if (
       this.active ||
       !this.ready ||
-      !this.systems.stopped ||
-      this.systems.manualRequested ||
+      !this.systems.canHoldForEva(shipRelative) ||
       !this.available(work)
     )
       return false;
-    const space = this.space();
+    const space = this.space(shipRelative);
     const hatch = evaAirlockCandidate(space, clearance);
     if (!hatch) return false;
     const exit = this.exitTile(hatch);
     const door = this.ship.doors.find((entry) => entry.id === hatch.innerDoorId);
     if (!exit || !door?.open || !this.travel.canReach(destination('suit', hatch.locker)))
       return false;
-    const repair = work.kind === 'repair' ? this.repairPoint(work.targetId) : undefined;
+    const repair =
+      work.kind === 'repair' ? this.repairPoint(work.targetId, space.shipPosition) : undefined;
     const route =
       work.kind === 'salvage'
         ? planWreckEvaRoute(space, hatch.guide, work.targetId, clearance)
@@ -256,12 +285,13 @@ export class EvaMission {
           Math.abs(point.x - space.shipPosition.x) > surveyRadius - 350 ||
           Math.abs(point.y - space.shipPosition.y) > surveyRadius - 350,
       ) ||
-      !this.systems.lockEva()
+      !this.systems.lockEva(shipRelative)
     )
       return false;
     prepare();
     this.mission = {
       phase: 'suit',
+      ...(shipRelative ? { shipRelative: true } : {}),
       plan: {
         orderId: 'eva:' + this.nextId++,
         work,
@@ -344,13 +374,13 @@ export class EvaMission {
   }
 
   private crossingClear(mission: Mission): boolean {
-    const start = this.worldPoint(mission.hatch.chamber);
+    const start = this.chamberPoint(mission.hatch.chamber, mission.plan.shipPosition);
     const end = mission.hatch.guide;
     const dx = end.x - start.x;
     const dy = end.y - start.y;
     const length = dx ** 2 + dy ** 2;
     if (length === 0) return false;
-    const space = this.space();
+    const space = this.space(mission.shipRelative);
     // The one authorized opening is through the selected wall tile. The
     // normal hull remains solid for flight and for every external route.
     return space.targets.every((target) => {
@@ -364,7 +394,10 @@ export class EvaMission {
 
   private cross(mission: Mission, dt: number, outward: boolean): void {
     if (!this.crossingClear(mission)) return;
-    const length = evaDistance(this.worldPoint(mission.hatch.chamber), mission.hatch.guide);
+    const length = evaDistance(
+      this.chamberPoint(mission.hatch.chamber, mission.plan.shipPosition),
+      mission.hatch.guide,
+    );
     const change = (dt * speed) / length;
     mission.crossing = Math.max(0, Math.min(1, mission.crossing + (outward ? change : -change)));
   }
@@ -407,7 +440,7 @@ export class EvaMission {
           mission.airlock = enterEvaAirlock(mission.airlock, {
             airlockReady: this.ready,
             callumAvailable: true,
-            driveStopped: this.systems.stopped,
+            driveStopped: this.systems.canHoldForEva(mission.shipRelative),
             suitSealed: mission.suitProgress === suitSeconds,
             tetherAttached: true,
             enteredChamber: true,
@@ -439,7 +472,7 @@ export class EvaMission {
         if (mission.crossing !== 1) return;
         mission.excursion = startEvaExcursion(
           mission.plan,
-          this.environment(work),
+          this.environment(mission),
           mission.hatch.guide,
         );
         if (!mission.excursion) {
@@ -452,7 +485,7 @@ export class EvaMission {
       case 'outside':
         if (!mission.excursion) throw new Error('Missing EVA excursion');
         if (mission.recall) mission.excursion = recallEvaExcursion(mission.excursion);
-        mission.excursion = tickEvaExcursion(mission.excursion, dt, this.environment(work));
+        mission.excursion = tickEvaExcursion(mission.excursion, dt, this.environment(mission));
         if (mission.excursion.phase === 'returned') mission.phase = 'reentry';
         return;
       case 'reentry':
@@ -528,7 +561,11 @@ export class EvaMission {
     if (!mission) return null;
     const lock = evaAirlockReadout(mission.airlock);
     const excursion = mission.excursion ? evaExcursionReadout(mission.excursion) : null;
-    const anchor = this.worldPoint(mission.hatch.chamber);
+    const origin = mission.plan.shipPosition;
+    const anchor = this.chamberPoint(mission.hatch.chamber, origin);
+    const shipPosition = mission.shipRelative ? this.systems.position : null;
+    const toWorld = (point: FloorTile): FloorTile =>
+      shipPosition ? { x: point.x + shipPosition.x, y: point.y + shipPosition.y } : point;
     const crossing = {
       x: anchor.x + (mission.hatch.guide.x - anchor.x) * mission.crossing,
       y: anchor.y + (mission.hatch.guide.y - anchor.y) * mission.crossing,
@@ -536,7 +573,7 @@ export class EvaMission {
     const outside =
       mission.phase === 'outside' || mission.phase === 'reentry' || mission.crossing > 0;
     const work = mission.plan.work;
-    const repair = work.kind === 'repair' ? this.repairPoint(work.targetId) : undefined;
+    const repair = work.kind === 'repair' ? this.repairPoint(work.targetId, origin) : undefined;
     const toolOffset = rotateShipPoint(
       work.targetId === 'solar' ? { x: 0, y: -clearance - 2 } : { x: -8, y: 0 },
       this.systems.heading,
@@ -552,7 +589,7 @@ export class EvaMission {
       this.available(work) &&
       (work.kind === 'repair' || this.systems.generation > 0) &&
       evaTravelClear(
-        this.space(),
+        this.space(mission.shipRelative),
         mission.plan.route,
         0,
         evaRouteLength(mission.plan.route),
@@ -560,15 +597,13 @@ export class EvaMission {
       );
     return {
       position: outside
-        ? mission.phase === 'outside'
-          ? (excursion?.position ?? crossing)
-          : crossing
+        ? toWorld(mission.phase === 'outside' ? (excursion?.position ?? crossing) : crossing)
         : null,
       tether: outside
         ? [
           anchor,
           ...(mission.phase === 'outside' ? (excursion?.tether ?? [crossing]) : [crossing]),
-        ]
+        ].map(toWorld)
         : [],
       wall: mission.hatch.outerWall,
       outerOpen: lock.outerOpen,
@@ -578,7 +613,7 @@ export class EvaMission {
       outside,
       pressure: lock.pressure,
       working,
-      workPoint,
+      workPoint: workPoint && toWorld(workPoint),
     };
   }
 
@@ -612,7 +647,8 @@ export class EvaMission {
     let recallLegacyRepair = false;
     if (mission) {
       const { plan, hatch, phase, excursion, airlock } = mission;
-      const canonical = evaAirlockCandidate({ ...this.space(), targets: [] }, clearance);
+      const space = { ...this.space(mission.shipRelative), targets: [] };
+      const canonical = evaAirlockCandidate(space, clearance);
       const door = this.ship.doors.find((entry) => entry.id === hatch?.innerDoorId);
       const work = plan?.work;
       const expectedExit = canonical ? this.exitTile(canonical) : null;
@@ -627,18 +663,14 @@ export class EvaMission {
         plan.speed !== speed ||
         plan.workSeconds !== workSeconds ||
         (plan.drifting !== undefined && (plan.drifting !== true || !this.ship.starterDeck)) ||
-        !same(plan.shipPosition, this.systems.position) ||
+        (mission.shipRelative !== undefined &&
+          (mission.shipRelative !== true || work?.kind !== 'repair')) ||
+        !same(plan.shipPosition, space.shipPosition) ||
         !plan.route[0] ||
         !same(plan.route[0], canonical.guide) ||
         JSON.stringify(hatch) !== JSON.stringify(canonical) ||
         !same(mission.exit, expectedExit) ||
-        !evaTravelClear(
-          { ...this.space(), targets: [] },
-          plan.route,
-          0,
-          evaRouteLength(plan.route),
-          clearance,
-        ) ||
+        !evaTravelClear(space, plan.route, 0, evaRouteLength(plan.route), clearance) ||
         !validEvaAirlock(airlock) ||
         !Number.isFinite(mission.crossing) ||
         mission.crossing < 0 ||
@@ -647,8 +679,7 @@ export class EvaMission {
         mission.suitProgress < 0 ||
         mission.suitProgress > suitSeconds ||
         typeof mission.recall !== 'boolean' ||
-        !this.systems.stopped ||
-        this.systems.manualRequested ||
+        !this.systems.canHoldForEva(mission.shipRelative) ||
         !work ||
         (work.kind === 'salvage'
           ? !this.owner.available(work) ||
@@ -690,16 +721,17 @@ export class EvaMission {
         (sealed &&
           (!this.arrived('chamber', canonical.chamber) || door.open || !this.chamberEmpty())) ||
         (!sealed && !door.open) ||
-        !this.systems.lockEva()
+        !this.systems.lockEva(mission.shipRelative)
       )
         throw new Error('Invalid EVA phase or actor ownership');
       const goal = plan.route.at(-1);
       const target = this.systems.target(work.targetId);
-      const repair = work.kind === 'repair' ? this.repairPoint(work.targetId) : undefined;
+      const repair =
+        work.kind === 'repair' ? this.repairPoint(work.targetId, space.shipPosition) : undefined;
       if (!goal) throw new Error('Invalid EVA work anchor');
       if (work.kind === 'repair' && repair && !same(goal, repair)) {
         const legacy = legacyBowCannonRepairPoint(this.ship, work.targetId);
-        recallLegacyRepair = !!legacy && same(goal, this.systems.worldPoint(legacy));
+        recallLegacyRepair = !!legacy && same(goal, this.framePoint(legacy, space.shipPosition));
       }
       if (
         (work.kind === 'salvage' &&

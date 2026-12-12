@@ -146,7 +146,7 @@ function label(id: BowCannonId): string {
           {{ mount.forward ? 'Move aft' : 'Move fore' }}
         </button>
         <button
-          v-if="mining.repairNeedsPark && (mount.damaged || !mining.canMoveCannon)"
+          v-if="mount.damaged ? mining.repairNeedsPark : mining.moveNeedsPark"
           type="button"
           @click="emit('stop')"
         >

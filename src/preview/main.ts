@@ -1154,15 +1154,25 @@ async function start(): Promise<void> {
     );
     container.append(readout);
     const actions = block('div', '', 'actions');
-    actions.append(
-      button(session.systems.manualRequested ? 'Stop manual flight' : 'Start manual flight', () => {
+    const manual = button(
+      session.systems.manualRequested ? 'Stop manual flight' : 'Start manual flight',
+      () => {
         session.toggleManualFlight();
         renderPanel();
-      }),
-      button(flight.mode === 'Orbit mode' ? 'Exit orbit' : 'Brake / stop (Space)', () => {
+      },
+    );
+    const brake = button(
+      flight.mode === 'Orbit mode' ? 'Exit orbit' : 'Brake / stop (Space)',
+      () => {
         session.brakeFlight();
         renderPanel();
-      }),
+      },
+    );
+    manual.disabled = flight.driveLocked;
+    brake.disabled = flight.driveLocked;
+    actions.append(
+      manual,
+      brake,
       button('Open radar', () => show('radar')),
     );
     container.append(
@@ -1690,7 +1700,7 @@ async function start(): Promise<void> {
             renderPanel();
           },
         );
-        repair.disabled = !eva.canStart;
+        repair.disabled = !(eva.solarDamaged ? eva.canRepair : eva.canStart);
         content.append(repair);
       }
     }
