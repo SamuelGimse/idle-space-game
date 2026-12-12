@@ -120,6 +120,8 @@ jobs:
         run: python qa/phase4/browser-storage-module.py qa-recovery/recovery
       - name: Vue physical food, power and capacity
         run: python qa/phase4/browser-food.py
+      - name: Opt-in Vue meals and isolated persistence
+        run: python qa/phase4/browser-meals.py
       - name: Native Vue audio playback and exterior silence
         run: python qa/phase4/browser-audio.py
       - uses: actions/upload-artifact@v4
@@ -151,6 +153,8 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - name: Smoke freshly generated candidate, not published 42d
         run: python tests/browser-42c.py
+      - name: Opt-in standalone meals and isolated persistence
+        run: python qa/phase4/browser-meals.py --offline
       - uses: actions/upload-artifact@v4
         if: always()
         with:

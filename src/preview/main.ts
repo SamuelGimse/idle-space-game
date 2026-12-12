@@ -1249,6 +1249,10 @@ async function start(): Promise<void> {
             'small',
             `Meals: Ellie ${food.meal.consumed.ellie} · Callum ${food.meal.consumed.callum}`,
           ),
+          block(
+            'small',
+            `Meal bonus: Ellie +${food.meal.ellieBonusPercent}% · Callum +${food.meal.callumBonusPercent}%`,
+          ),
         );
       }
       if (food.active && station.id === 'foodFridge') {
