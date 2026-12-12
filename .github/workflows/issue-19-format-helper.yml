@@ -1,0 +1,22 @@
+name: Format issue 19 draft
+on:
+  push:
+    branches: [issue-19-format-helper]
+permissions:
+  contents: read
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm run format
+      - run: |
+          for f in docs/characters/assets/family-native-draft-02/*.json; do
+            echo "BEGIN_FORMAT $f"
+            cat "$f"
+            echo "END_FORMAT"
+          done
