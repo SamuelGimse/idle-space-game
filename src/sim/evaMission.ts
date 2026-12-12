@@ -53,6 +53,7 @@ import {
   type Ship,
 } from './ship.ts';
 import {
+  legacyBowCannonRepairPoint,
   shipAnchorFor,
   solarPositionFor,
   sourceTileSize,
@@ -600,6 +601,7 @@ export class EvaMission {
     )
       throw new Error('Invalid EVA save');
     const mission = saved.mission;
+    let recallLegacyRepair = false;
     if (mission) {
       const { plan, hatch, phase, excursion, airlock } = mission;
       const canonical = evaAirlockCandidate({ ...this.space(), targets: [] }, clearance);
@@ -685,13 +687,19 @@ export class EvaMission {
       const goal = plan.route.at(-1);
       const target = this.systems.target(work.targetId);
       const repair = work.kind === 'repair' ? this.repairPoint(work.targetId) : undefined;
+      if (!goal) throw new Error('Invalid EVA work anchor');
+      if (work.kind === 'repair' && repair && !same(goal, repair)) {
+        const legacy = legacyBowCannonRepairPoint(this.ship, work.targetId);
+        const position = this.systems.position;
+        recallLegacyRepair =
+          !!legacy && same(goal, { x: position.x + legacy.x, y: position.y + legacy.y });
+      }
       if (
-        !goal ||
         (work.kind === 'salvage' &&
           (!target ||
             target.kind !== 'wreck' ||
             Math.abs(evaDistance(goal, target.position) - target.radius - clearance - 1) > 1e-7)) ||
-        (work.kind === 'repair' && (!repair || !same(goal, repair)))
+        (work.kind === 'repair' && (!repair || (!same(goal, repair) && !recallLegacyRepair)))
       )
         throw new Error('Invalid EVA work anchor');
     } else this.systems.unlockEva();
@@ -700,6 +708,7 @@ export class EvaMission {
     this.solarDamaged = saved.solarDamaged;
     this.completed = saved.completed;
     this.mission = clone(mission);
+    if (recallLegacyRepair) this.recall();
     this.systems.setEvaSolarDamage(this.solarDamaged);
   }
 }

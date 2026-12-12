@@ -166,6 +166,7 @@ import {
   paintStarterRoomLights,
   paintStarterSeated,
   paintStarterSleeping,
+  paintStarterTelevision,
 } from './starterDeckArt.ts';
 import {
   paintWeld,
@@ -220,7 +221,7 @@ export type SceneOptions = {
 function paintDeck(c: Surface, world: GameState, art: SpriteSet, evaMode: boolean) {
   for (const room of world.rooms) {
     paintAt(c, room, () => {
-      if (evaMode && room.id === 'airlock') paintEvaFloor(c, room, art.equipment);
+      if (evaMode && !world.starterDeck && room.id === 'airlock') paintEvaFloor(c, room, art.equipment);
       else paintFloor(c, room, art.equipment);
       if (world.starterDeck) paintStarterFloor(c, room);
       if (room.id === 'smelter' || room.id === 'engine') {
@@ -466,13 +467,11 @@ function paintFixture(
       if (plant) c.drawImage(plant, 0, -11);
     }
     if (!starterArt && item.id === 'console' && state.power.bridge) paintBridgeDisplays(c, time);
-    if (item.id === 'television')
-      paintTelevision(
-        c,
-        time,
-        !!state.televisionActive && state.power.ceiling,
-        !!state.reducedEffects,
-      );
+    if (item.id === 'television') {
+      const active = !!state.televisionActive && state.power.ceiling;
+      if (starterArt) paintStarterTelevision(c, time, active, !!state.reducedEffects);
+      else paintTelevision(c, time, active, !!state.reducedEffects);
+    }
     if (item.id === 'bunk' && state.ellieSleeping) {
       if (starterArt) paintStarterSleeping(c, art.equipment, true);
       else {
@@ -815,7 +814,7 @@ export function startScene(
           if (plate) c.drawImage(plate, at.x, at.y);
         }
       } else if (evaMode && door.roomIds.includes('airlock')) {
-        paintEvaInnerDoor(c, art.equipment, door);
+        paintEvaInnerDoor(c, art.equipment, door, world.starterDeck === true);
       } else doorFrame(c, door, ratio, world.rooms, art.equipment);
     }
     if (evaMode)
@@ -1148,6 +1147,7 @@ export function startScene(
           zoom,
           mining.projectiles.at(-1)?.velocity,
           { enabled: mining.automatic, damaged: mount.damaged },
+          mount.id === 'cannon-port',
         );
       }
     }

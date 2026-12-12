@@ -71,7 +71,7 @@ export class FamilyRoutine {
     child?.setActivity(event.child);
     if (father.ship.starterDeck) {
       const stationId =
-        id === 'ellie-bedtime' ? 'nightstand' : id === 'help-ellie' ? 'toilet' : 'sink';
+        id === 'ellie-bedtime' ? 'nightstand' : id === 'help-ellie' ? 'foodFridge' : 'sink';
       const station = stationFor(stationId, father.ship);
       if (station) {
         father.go({ ...event.father, tiles: station.tiles, facing: station.facing });
