@@ -590,7 +590,9 @@ export function useDeckView(sprites: SpriteSet) {
       reducedEffects: reducedEffects.value,
       route: route.value,
       showRoute: controls.value && activeRoute.value,
-      grid: controls.value && grid.value,
+      grid:
+        controls.value &&
+        (grid.value || (world.starterDeck === true && panel.value === 'construction')),
       highlight: controls.value ? marked.value : undefined,
       selected: stationPanel.value,
       ellieFeet: ellieFeet.value,
@@ -901,6 +903,11 @@ export function useDeckView(sprites: SpriteSet) {
     if (mining) mining.collectorEnabled = !mining.collectorEnabled;
     update();
   }
+  function moveCannon(id: BowCannonId): void {
+    if (!session.moveCannon(id)) inform('Stop the ship before moving a cannon');
+    queueRevision.value++;
+  }
+
   function upgradeCannon(): void {
     if (!session.requestCannonUpgrade()) inform('Upgrade unavailable or insufficient iron bars');
     update();
@@ -1517,6 +1524,7 @@ export function useDeckView(sprites: SpriteSet) {
     toggleCannon,
     toggleMagnet,
     upgradeCannon,
+    moveCannon,
     cancelMiningUpgrade,
     flight,
     furnace,
@@ -1575,6 +1583,8 @@ export function useDeckView(sprites: SpriteSet) {
     status,
     blocked,
     timeText,
+    minute,
+    selectedBow,
     select,
     ellieStatus,
     active,

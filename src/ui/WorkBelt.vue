@@ -20,12 +20,20 @@ import {
   type WorkAction,
 } from '../sim/workCapabilities.ts';
 import {
+  default as PixelIcon,
+} from './PixelIcon.vue';
+import {
   beltAction,
   type BeltKind,
-  beltLabels,
   type BeltRow,
 } from './workBelt.ts';
 
+const jobIcons = {
+  manual: 'tasks',
+  restoration: 'build',
+  production: 'furnace',
+  construction: 'build',
+} as const;
 const props = defineProps<{
   rows: readonly BeltRow[];
   available: boolean;
@@ -188,8 +196,10 @@ onUnmounted(() => resize?.disconnect());
             :title="row.label + ' · ' + row.text"
             @click="selectedKey = row.capabilities.key"
           >
-            <strong>{{ row.label }}</strong>
-            <small>{{ beltLabels[row.kind] }} · {{ row.text }}</small>
+            <strong><PixelIcon
+              :name="jobIcons[row.kind]"
+            />{{ row.label }}</strong>
+            <small>{{ row.text }}</small>
             <progress
               v-if="row.progress !== null"
               :value="row.progress"
@@ -278,6 +288,12 @@ onUnmounted(() => resize?.disconnect());
 </template>
 
 <style scoped>
+.crate strong svg {
+  width: 12px;
+  height: 12px;
+  margin-inline-end: 3px;
+  vertical-align: middle;
+}
 .conveyor {
   position: relative;
   min-width: 0;
