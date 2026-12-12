@@ -19,6 +19,7 @@ import {
   BuildQueue,
 } from './buildQueue.ts';
 import {
+  simulationStep,
   startSimulation,
 } from './clock.ts';
 import {
@@ -61,6 +62,9 @@ import {
 import {
   Journey,
 } from './journey.ts';
+import {
+  PhysicalMining,
+} from './physicalMining.ts';
 import {
   canCancelProduction,
   isAutomaticOrder,
@@ -140,11 +144,18 @@ export class CrewSession {
   readonly restoration: RoomRestoration;
   readonly food: DomesticFood;
   readonly exploration: Exploration;
+  readonly mining: PhysicalMining | null;
   private nextProductionId = 1;
   private policy: TransportMode = 'callum';
   private readonly assignments = new Map<string, TransportMode>();
 
-  constructor(world: Home, travel = new Journey(world), starterOre = 1, mealsEnabled = false) {
+  constructor(
+    world: Home,
+    travel = new Journey(world),
+    starterOre = 1,
+    mealsEnabled = false,
+    miningEnabled = false,
+  ) {
     this.inventory = new Inventory({
       ironOre: world.layoutId === 'home-v4' && world.lockedRooms?.size ? 0 : starterOre,
       ironBar: 0,
@@ -154,7 +165,9 @@ export class CrewSession {
     this.production = new ProductionOrders(undefined, this.inventory);
     this.construction = new BuildQueue(this.inventory, world);
     this.world = world;
-    this.systems = new ShipSystems(world);
+    const physicalMining = miningEnabled && world.layoutId === 'home-v4';
+    this.systems = new ShipSystems(world, physicalMining);
+    this.mining = physicalMining ? new PhysicalMining(world, this.systems.universe, this.inventory) : null;
     this.exploration = new Exploration(world, this.systems.universe);
     if (world.layoutId === 'home-v4' && world.lockedRooms?.size) this.exploration.begin();
     this.actors = new ActorGroup(world);
@@ -167,12 +180,13 @@ export class CrewSession {
       () =>
         this.production.manualPendingCount +
         this.construction.rows.length +
-        this.restoration.rows.length,
+        this.restoration.rows.length + (this.mining?.pendingCount ?? 0),
       this.production,
       () =>
         !this.bot.enabled &&
         !this.construction.carried &&
         !this.restoration.cargo &&
+        !this.mining?.carriedMaterial &&
         !this.food.carryingHarvest,
       () => this.externalDestination(),
       (dt) => this.workExternal(dt),
@@ -182,6 +196,7 @@ export class CrewSession {
         this.construction.active ||
         this.systems.furnaceDamaged ||
         this.restoration.active ||
+        !!this.mining?.carriedMaterial ||
         this.food.carryingHarvest,
       () => this.food.canHarvest && (!this.food.active || !this.callumCargo),
       () => this.food.harvest(),
@@ -203,6 +218,7 @@ export class CrewSession {
       version: 1 as const,
       systems: this.systems.snapshot(),
       exploration: this.exploration.snapshot(),
+      ...(this.mining ? { mining: this.mining.snapshot() } : {}),
       machinePriority: this.machinePriority,
       layout: (this.world.layoutId ?? 'home-v3') as HomeLayout,
       ...(this.world.layoutId === 'home-v4'
@@ -230,11 +246,14 @@ export class CrewSession {
       throw new Error(
         'Different ship layout. Open the matching Modular or Legacy edition to load this file.',
       );
+    if (!!saved.mining !== this.miningEnabled)
+      throw new Error('Different mining edition. Use the matching game edition.');
     const checked = new CrewSession(
       this.world.layoutId === 'home-v4' ? createModularHome() : createHome(),
       undefined,
       1,
       this.mealsEnabled,
+      this.miningEnabled,
     );
     const detached = JSON.parse(JSON.stringify(saved)) as typeof saved;
     checked.applySnapshot(detached);
@@ -287,7 +306,7 @@ export class CrewSession {
       this.food.restore(saved.food ?? new DomesticFood(this.world).snapshot());
     }
     if (
-      !this.exploration.coffinFound &&
+      !this.storageReady &&
       (this.ironOre.total ||
         this.ironBars.total ||
         saved.production.orders.length ||
@@ -295,6 +314,13 @@ export class CrewSession {
     )
       throw new Error('Storage not recovered');
     this.construction.restore(saved.construction);
+    if (this.mining && saved.mining) {
+      if (this.exploration.mining && this.systems.target(this.exploration.miningTarget ?? '')?.kind === 'asteroid')
+        throw new Error('Prototype and physical asteroid extraction cannot coexist');
+      this.mining.restore(saved.mining);
+      if (!this.exploration.coffinFound && this.temporaryUsed > 8)
+        throw new Error('Temporary storage capacity exceeded');
+    }
     this.nextProductionId = saved.nextProductionId;
     // Older checkpoints used only Pip's enabled flag to identify the transport worker.
     const policy = saved.transportPolicy ?? (saved.pip.enabled ? 'pip' : 'callum');
@@ -317,12 +343,18 @@ export class CrewSession {
     this.travel.restore(saved.callum);
     this.ellie.restore(saved.ellie);
     this.director.restore(saved.director);
+    this.food.meals?.validateActors(this.travel, this.ellie, this.director.elapsedMinutes);
     if (
       (this.bot.enabled && this.director.transport) ||
       (this.construction.carried && this.carriedMaterial && !this.bot.enabled) ||
+      (this.mining?.carriedMaterial &&
+        (this.construction.carried || this.restoration.cargo || (!this.bot.enabled && this.carriedMaterial))) ||
       (this.food.carryingHarvest && this.callumCargo) ||
       (this.food.meals?.active &&
-        (this.callumCargo || this.food.carryingHarvest || this.director.transport !== null)) ||
+        (this.callumCargo ||
+          this.food.carryingHarvest ||
+          this.director.transport !== null ||
+          saved.director.activeJob !== null)) ||
       this.usedCapacity > this.director.capacity
     ) {
       throw new Error('Invalid saved task ownership or queue capacity');
@@ -342,6 +374,42 @@ export class CrewSession {
   get cargoRestored(): boolean {
     return !this.world.lockedRooms?.has('storage');
   }
+  get miningEnabled(): boolean {
+    return this.mining !== null;
+  }
+
+  get storageReady(): boolean {
+    return this.exploration.coffinFound || (this.miningEnabled && this.cargoRestored);
+  }
+
+  private get temporaryUsed(): number {
+    return (
+      this.ironOre.total + this.ironBars.total + this.scrap.total +
+      Number(!!this.carriedMaterial) + this.production.furnaceOre + this.production.furnaceBars +
+      (this.mining?.storageReserved ?? 0)
+    );
+  }
+
+  get miningStorageSpace(): boolean {
+    return this.cargoRestored && (this.exploration.coffinFound || this.temporaryUsed < 8);
+  }
+
+  get miningReadout() {
+    const mining = this.mining;
+    if (!mining) return null;
+    return {
+      ...mining.readout,
+      ready: this.collectorAvailable && this.cargoRestored,
+      canUpgrade: this.canOrder && this.collectorAvailable && this.storageReady,
+      storageUsed: this.temporaryUsed,
+      storageCapacity: this.exploration.coffinFound ? null : 8,
+    };
+  }
+
+  requestCannonUpgrade(): boolean {
+    return !!this.mining?.requestCannon(this.canOrder && this.collectorAvailable && this.storageReady);
+  }
+
   get furnaceRestored(): boolean {
     return !this.world.lockedRooms?.has('smelter');
   }
@@ -387,7 +455,8 @@ export class CrewSession {
   get foodPowered(): boolean {
     const industrial =
       (this.production.furnaceWorking ? 60 : 0) + (this.exploration.mining ? 40 : 0);
-    return this.systems.generation - industrial >= cultureWatts;
+    const mining = this.mining?.readout.power;
+    return this.systems.generation - industrial - (mining?.cannon ?? 0) - (mining?.collector ?? 0) >= cultureWatts;
   }
 
   get mealsEnabled(): boolean {
@@ -469,7 +538,8 @@ export class CrewSession {
   get solarReadout() {
     const demand =
       this.furnaceReadout.demand + (this.exploration.mining ? 40 : 0) + this.foodReadout.demand;
-    return { generation: this.systems.generation, capacity: 100, demand };
+    const mining = this.mining?.readout.power;
+    return { generation: this.systems.generation, capacity: 100, demand: demand + (mining?.cannon ?? 0) + (mining?.collector ?? 0) };
   }
 
   targetReadout(id: SpaceTargetId) {
@@ -490,6 +560,7 @@ export class CrewSession {
         this.exploration.canSalvage(this.systems.position, id),
       canMine: this.canMineTarget(id),
       miningRequirement: target.kind === 'wreck' ? null : this.miningRequirement(id),
+      health: this.mining?.cannon.health(id) ?? null,
     };
   }
 
@@ -528,7 +599,7 @@ export class CrewSession {
       this.machinePriority === 'off' ||
       !this.furnaceRestored ||
       !this.cargoRestored ||
-      !this.exploration.coffinFound ||
+      !this.storageReady ||
       !this.systems.furnacePowered ||
       this.ironOre.available < 1 ||
       this.production.pending.some((order) => isAutomaticOrder(order.id))
@@ -568,6 +639,10 @@ export class CrewSession {
 
   private miningRequirement(id: SpaceTargetId): string | null {
     if (!this.cargoRestored) return 'Restore the Cargo Hold first';
+    if (this.mining && this.systems.target(id)?.kind === 'asteroid') {
+      if (!this.collectorAvailable) return 'Restore the Collection Room first';
+      return 'Automatic cannon · approach the asteroid with Set course';
+    }
     if (!this.exploration.coffinFound) return 'Recover the Storage Coffin first';
     if (this.systems.target(id)?.kind === 'planet') {
       return this.world.lockedRooms?.has('probeBay') ? 'Restore the Mining Probe Bay first' : null;
@@ -631,6 +706,8 @@ export class CrewSession {
     return this.systems.universe.upgradeRadar(this.systems.position);
   }
   upgradeCollector(): boolean {
+    if (this.mining)
+      return this.mining.requestCollector(this.canOrder && this.collectorAvailable && this.storageReady);
     return this.collectorAvailable && this.systems.universe.upgradeCollector();
   }
 
@@ -696,6 +773,7 @@ export class CrewSession {
       undefined,
       0,
       this.mealsEnabled,
+      this.miningEnabled,
     );
     fresh.exploration.begin();
     fresh.setTransportPolicy('auto');
@@ -770,6 +848,7 @@ export class CrewSession {
   private externalDestination() {
     if (this.carriedMaterial && !this.bot.enabled) return null;
     if (this.food.carryingHarvest) return this.food.destination(this.travel);
+    if (this.mining?.carriedMaterial) return this.mining.destination(this.travel, this.miningStorageSpace);
     const restore = this.restoration.destination(this.travel);
     if (
       restore &&
@@ -794,11 +873,22 @@ export class CrewSession {
       const seat = stationFor('pilotSeat', this.world);
       if (seat && this.travel.canReach(seat)) return { ...seat, id: 'manual-flight' };
     }
-    return construction;
+    if (construction) return construction;
+    if (this.collectorAvailable && this.storageReady && !this.systems.manualRequested)
+      return this.mining?.destination(this.travel, this.miningStorageSpace) ?? null;
+    return null;
   }
 
   private workExternal(dt: number): void {
     if (this.carriedMaterial && !this.bot.enabled) return;
+    if (this.travel.active?.id.startsWith('mining:')) {
+      if (
+        this.mining?.work(this.travel, dt, this.miningStorageSpace, () =>
+          this.production.receiveOre(1))
+      )
+        this.travel.cancel();
+      return;
+    }
     if (this.travel.active?.id === 'food-delivery') {
       this.food.deliver(this.travel);
       return;
@@ -829,7 +919,7 @@ export class CrewSession {
   requestBuild(kind: BuildKind): boolean {
     if (
       !this.constructionAvailable ||
-      !this.exploration.coffinFound ||
+      !this.storageReady ||
       !this.canOrder ||
       !Object.hasOwn(buildCatalog, kind)
     )
@@ -953,9 +1043,9 @@ export class CrewSession {
   }
 
   get callumCargo() {
-    return this.construction.carried
+    return this.mining?.carriedMaterial ?? (this.construction.carried
       ? ('ironBar' as const)
-      : (this.restoration.cargo ?? (this.bot.enabled ? null : this.carriedMaterial));
+      : (this.restoration.cargo ?? (this.bot.enabled ? null : this.carriedMaterial)));
   }
 
   get botCargo() {
@@ -976,6 +1066,7 @@ export class CrewSession {
       return this.travel.state === 'arrived'
         ? `Repairing furnace · ${Math.floor(this.systems.repairProgress * 100)}%`
         : 'Walking · furnace repair';
+    if (this.travel.active?.id.startsWith('mining:')) return 'Mining logistics · ' + this.travel.state;
     if (this.travel.active?.id.startsWith('restore:')) return 'Restoration · ' + this.travel.state;
     if (this.food.meals?.active) return this.foodReadout.meal?.state ?? 'Meal';
     if (this.travel.active?.id === 'food-delivery') {
@@ -1050,7 +1141,7 @@ export class CrewSession {
       Number(this.director.activeOrderId !== null) +
       this.production.manualPendingCount +
       this.construction.rows.length +
-      this.restoration.rows.length
+      this.restoration.rows.length + (this.mining?.pendingCount ?? 0)
     );
   }
 
@@ -1113,7 +1204,7 @@ export class CrewSession {
     if (
       !this.furnaceRestored ||
       !this.cargoRestored ||
-      !this.exploration.coffinFound ||
+      !this.storageReady ||
       !this.canOrder ||
       (id !== undefined && isAutomaticOrder(id))
     )
@@ -1173,6 +1264,7 @@ export class CrewSession {
       this.systems.universe.knownIds,
       this.systems.universe.snapshot().extracted,
       this.navigationSummary,
+      this.miningReadout,
       this.canRecoverCoffin,
       this.canSalvageWreck,
       this.canMine,
@@ -1223,6 +1315,17 @@ export class CrewSession {
     this.director.tick(dt);
     if (this.botAvailable) this.bot.tick(dt);
     this.systems.tick(dt, this.manualFlightReady);
+    if (this.mining) {
+      const available = this.systems.generation -
+        (this.production.furnaceWorking ? 60 : 0) -
+        (this.exploration.mining ? 40 : 0) - cultureWatts;
+      let remaining = dt;
+      while (remaining > 1e-9) {
+        const step = Math.min(simulationStep, remaining);
+        this.mining.tick(step, this.systems.position, this.cargoRestored && this.collectorAvailable && this.systems.stopped && !this.systems.manualRequested, available);
+        remaining -= step;
+      }
+    }
     this.food.tick(dt, this.foodPowered);
     const miningTarget = this.exploration.miningTarget;
     const miningPowered =

@@ -162,7 +162,9 @@ export class DomesticMeals {
       this.state.day === mealDay(elapsed) &&
       order.slot === mealSlot(minute) &&
       travel.state !== 'blocked' &&
-      (!order.diners.includes('ellie') || child.travel.state !== 'blocked')
+      (!order.diners.includes('ellie') ||
+        (child.canReach('childStool') &&
+          (child.goal !== 'childStool' || child.travel.state !== 'blocked')))
     );
   }
 
@@ -171,7 +173,15 @@ export class DomesticMeals {
     if (!order) return;
     const target = this.destination(order.target, travel);
     if (target && travel.active?.id !== target.id) travel.go(target);
-    if (order.diners.includes('ellie')) child.setActivity('childStool');
+    if (order.diners.includes('ellie')) {
+      // The refrigerator has a one-tile approach down the same aisle as the
+      // child's stool. Finish collection and clear that aisle before seating Ellie.
+      if (order.target === 'diningChair' && arrived(travel, target)) {
+        child.setActivity('childStool');
+      } else if (child.goal === 'childStool' && order.target !== 'diningChair') {
+        child.setActivity('garden');
+      }
+    }
   }
 
   private release(travel: Journey, child: EllieRoutine): void {
@@ -250,7 +260,61 @@ export class DomesticMeals {
       consumed: { ...this.state.consumed },
       callumBonus: this.multiplier('callum', elapsed),
       ellieBonus: this.multiplier('ellie', elapsed),
+      callumBonusPercent: Math.round((this.multiplier('callum', elapsed) - 1) * 100),
+      ellieBonusPercent: Math.round((this.multiplier('ellie', elapsed) - 1) * 100),
+      progress: (order?.progress ?? 0) / eatingSeconds,
     };
+  }
+
+  /** Validate ownership and canonical destinations after the detached session restore. */
+  validateActors(travel: Journey, child: EllieRoutine, elapsed: number): void {
+    const order = this.state.order;
+    for (const recipient of recipients) {
+      const served = this.state.served.filter((mask) => mask & bitFor(recipient)).length;
+      const bonus = this.state.bonuses[recipient];
+      if (
+        this.state.consumed[recipient] < served ||
+        (bonus &&
+          (this.state.consumed[recipient] === 0 || bonus.until > elapsed + bonusMinutes + 1e-8))
+      ) {
+        throw new Error('Invalid saved meal history');
+      }
+    }
+    if (!order) {
+      if (travel.active?.id.startsWith('meal:') || child.goal === 'childStool')
+        throw new Error('Meal destination without active meal');
+      return;
+    }
+    const canonical = this.destination(order.target, travel);
+    const actual = travel.active;
+    if (
+      !canonical ||
+      actual?.id !== canonical.id ||
+      actual.tiles.length !== canonical.tiles.length ||
+      !actual.tiles.every(
+        (tile, index) =>
+          tile.x === canonical.tiles[index]?.x && tile.y === canonical.tiles[index]?.y,
+      ) ||
+      actual.facing !== canonical.facing ||
+      this.state.day !== mealDay(elapsed) ||
+      (order.progress > 0 && order.diners.includes('ellie') && child.goal !== 'childStool')
+    ) {
+      throw new Error('Invalid saved meal actor destination');
+    }
+    if (order.diners.includes('ellie') && child.goal === 'childStool') {
+      const seat = stationFor('childStool', child.travel.ship);
+      const childTarget = child.travel.active;
+      if (
+        !seat ||
+        childTarget?.id !== seat.id ||
+        childTarget.tiles.length !== seat.tiles.length ||
+        !childTarget.tiles.every(
+          (tile, index) => tile.x === seat.tiles[index]?.x && tile.y === seat.tiles[index]?.y,
+        )
+      ) {
+        throw new Error('Invalid saved meal child destination');
+      }
+    }
   }
 
   snapshot(): MealSnapshot {

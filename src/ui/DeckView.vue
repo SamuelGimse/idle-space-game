@@ -401,6 +401,15 @@ function changeTransportPolicy(event: Event): void {
               <small>Reserved tomatoes: {{ food.meal.heldTomatoes }}</small>
               <small>Meals: Ellie {{ food.meal.consumed.ellie }} · Callum
                 {{ food.meal.consumed.callum }}</small>
+              <ReadoutGauge
+                label="Meal progress"
+                :value="food.meal.progress"
+                :maximum="1"
+                :description="food.meal.state"
+              />
+              <small>Meal bonus: Ellie +{{ food.meal.ellieBonusPercent }}% · Callum +{{
+                food.meal.callumBonusPercent
+              }}%</small>
             </template>
           </template>
           <template
@@ -424,6 +433,17 @@ function changeTransportPolicy(event: Event): void {
             >
               <small>{{ food.meal.state }}</small>
               <small>Reserved cultured portions: {{ food.meal.heldCultured }}</small>
+              <small>Meals: Ellie {{ food.meal.consumed.ellie }} · Callum
+                {{ food.meal.consumed.callum }}</small>
+              <ReadoutGauge
+                label="Meal progress"
+                :value="food.meal.progress"
+                :maximum="1"
+                :description="food.meal.state"
+              />
+              <small>Meal bonus: Ellie +{{ food.meal.ellieBonusPercent }}% · Callum +{{
+                food.meal.callumBonusPercent
+              }}%</small>
             </template>
             <button
               type="button"

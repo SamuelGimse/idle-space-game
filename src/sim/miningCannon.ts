@@ -55,6 +55,7 @@ export type CannonSnapshot = {
   readonly emitted: readonly (readonly [SpaceTargetId, number])[];
   readonly projectiles: readonly Projectile[];
   readonly fragments: readonly Fragment[];
+  readonly collected: readonly string[];
   readonly upgrade: Upgrade | null;
 };
 
@@ -62,6 +63,8 @@ export type CannonContext = {
   readonly muzzle: FloorTile;
   readonly operational: boolean;
   readonly grantedWatts: number;
+  readonly southFacing?: boolean;
+  readonly capture?: { id: string; intake: FloorTile; speed: number };
 };
 
 function compareId(a: string, b: string): number {
@@ -133,6 +136,7 @@ export class MiningCannon {
   private readonly emitted = new Map<SpaceTargetId, number>();
   private shots: Projectile[] = [];
   private debris: Fragment[] = [];
+  private collected = new Set<string>();
   private pending: Upgrade | null = null;
 
   constructor(
@@ -179,25 +183,36 @@ export class MiningCannon {
     return this.damage.get(id) ?? maximumHealth(target);
   }
 
-  private nearest(muzzle: FloorTile): SpaceTarget | undefined {
+  get collectedIds(): readonly string[] {
+    return [...this.collected].sort(compareId);
+  }
+
+  wantsPower(muzzle: FloorTile, southFacing = false): boolean {
+    return this.automatic && !this.pending && !!this.nearest(muzzle, southFacing);
+  }
+
+  private nearest(muzzle: FloorTile, southFacing = false): SpaceTarget | undefined {
     const range = this.settings.range;
     return this.universe
       .around(muzzle, range)
       .filter(
         (target) =>
           target.kind === 'asteroid' &&
+          (!southFacing || target.position.y >= muzzle.y) &&
           gap(muzzle, target) <= range &&
-          this.debris.length + this.universe.remaining(target.id) <= maxFragments,
+          this.debris.length + this.collected.size + this.universe.remaining(target.id) <= maxFragments,
       )
       .sort((a, b) => gap(muzzle, a) - gap(muzzle, b) || compareId(a.id, b.id))[0];
   }
 
-  private fire(muzzle: FloorTile, target: SpaceTarget): void {
+  private fire(muzzle: FloorTile, target: SpaceTarget, southFacing = false): void {
     const settings = this.settings;
     const id = this.nextShotId++;
     const random = hashCoordinates(id, this.level, 43) / 4294967296;
     const spread = ((random * 2 - 1) * settings.spreadDegrees * Math.PI) / 180;
     const aim = Math.atan2(target.position.y - muzzle.y, target.position.x - muzzle.x) + spread;
+    this.cooldown = settings.cooldownSeconds;
+    if (southFacing && Math.sin(aim) <= 0) return;
     this.shots.push({
       id,
       targetId: target.id,
@@ -220,7 +235,7 @@ export class MiningCannon {
       return;
     }
     // If the persistent registry is full, defer destruction; never discard ore.
-    if (this.debris.length + quantity > maxFragments) return;
+    if (this.debris.length + this.collected.size + quantity > maxFragments) return;
     for (let ordinal = 0; ordinal < quantity; ordinal++) {
       const angle = (hashCoordinates(shot.id, ordinal, 430) / 4294967296) * Math.PI * 2;
       const speed = 20 + (hashCoordinates(shot.id, ordinal, 431) / 4294967296) * 30;
@@ -271,23 +286,48 @@ export class MiningCannon {
     return remainingRange <= epsilon ? null : { ...shot, position: end, remainingRange };
   }
 
-  private advanceFragments(dt: number): void {
+  private advanceFragments(dt: number, capture?: CannonContext['capture']): string | null {
     const decay = Math.exp(-fragmentDrag * dt);
     const travel = (1 - decay) / fragmentDrag;
-    this.debris = this.debris.map((fragment) => ({
-      ...fragment,
-      position: {
-        x: fragment.position.x + fragment.velocity.x * travel,
-        y: fragment.position.y + fragment.velocity.y * travel,
-      },
-      velocity: { x: fragment.velocity.x * decay, y: fragment.velocity.y * decay },
-    }));
+    let captured: string | null = null;
+    this.debris = this.debris.flatMap((fragment) => {
+      if (capture?.id === fragment.id) {
+        const dx = capture.intake.x - fragment.position.x;
+        const dy = capture.intake.y - fragment.position.y;
+        const distance = Math.hypot(dx, dy);
+        const current = Math.hypot(fragment.velocity.x, fragment.velocity.y);
+        const speed = Math.min(capture.speed, current + dt * 24);
+        if (distance <= speed * dt + epsilon) {
+          captured = fragment.id;
+          this.collected.add(fragment.id);
+          return [];
+        }
+        const velocity = { x: (dx / distance) * speed, y: (dy / distance) * speed };
+        return [{
+          ...fragment,
+          position: {
+            x: fragment.position.x + velocity.x * dt,
+            y: fragment.position.y + velocity.y * dt,
+          },
+          velocity,
+        }];
+      }
+      return [{
+        ...fragment,
+        position: {
+          x: fragment.position.x + fragment.velocity.x * travel,
+          y: fragment.position.y + fragment.velocity.y * travel,
+        },
+        velocity: { x: fragment.velocity.x * decay, y: fragment.velocity.y * decay },
+      }];
+    });
+    return captured;
   }
 
-  tick(dt: number, context: CannonContext): void {
+  tick(dt: number, context: CannonContext): string | null {
     if (!Number.isFinite(dt) || dt <= 0 || dt > fixedStep + epsilon)
       throw new Error('Cannon requires a fixed simulation step');
-    this.advanceFragments(dt);
+    const captured = this.advanceFragments(dt, context.capture);
     this.shots = this.shots.flatMap((shot) => {
       const next = this.advanceShot(shot, dt);
       return next ? [next] : [];
@@ -300,11 +340,13 @@ export class MiningCannon {
       !Number.isFinite(context.grantedWatts) ||
       context.grantedWatts < this.settings.watts
     )
-      return;
+      return captured;
     this.cooldown = Math.max(0, this.cooldown - dt);
-    if (this.cooldown > epsilon) return;
-    const target = this.nearest(context.muzzle);
-    if (target && this.nextShotId < Number.MAX_SAFE_INTEGER) this.fire(context.muzzle, target);
+    if (this.cooldown > epsilon) return captured;
+    const target = this.nearest(context.muzzle, context.southFacing);
+    if (target && this.nextShotId < Number.MAX_SAFE_INTEGER)
+      this.fire(context.muzzle, target, context.southFacing);
+    return captured;
   }
 
   /** Reserve at order creation. The worker must physically visit storage and the cannon. */
@@ -368,6 +410,7 @@ export class MiningCannon {
       emitted: [...this.emitted.entries()].sort(([a], [b]) => compareId(a, b)),
       projectiles: this.projectiles,
       fragments: this.fragments,
+      collected: this.collectedIds,
       upgrade: this.upgrade,
     };
   }
@@ -388,7 +431,8 @@ export class MiningCannon {
       !Array.isArray(saved.emitted) ||
       !Array.isArray(saved.projectiles) ||
       !Array.isArray(saved.fragments) ||
-      saved.fragments.length > maxFragments ||
+      !Array.isArray(saved.collected) ||
+      saved.fragments.length + saved.collected.length > maxFragments ||
       saved.emitted.length > maxFragments ||
       saved.damage.length > 100_000 ||
       saved.projectiles.length > 8
@@ -433,12 +477,27 @@ export class MiningCannon {
         fragmentIds.has(fragment.id) ||
         !validPoint(fragment.position) ||
         !validPoint(fragment.velocity) ||
-        Math.hypot(fragment.velocity.x, fragment.velocity.y) > 50 + epsilon
+        Math.hypot(fragment.velocity.x, fragment.velocity.y) > 90 + epsilon
       )
         throw new Error('Invalid fragment');
       fragmentIds.add(fragment.id);
     }
-    if (total !== saved.fragments.length) throw new Error('Missing fragments');
+    for (const id of saved.collected) {
+      const match = /^fragment:(.+):(\d+)$/.exec(id);
+      const parentId = match?.[1] ?? '';
+      const ordinal = Number(match?.[2]);
+      if (
+        !Number.isSafeInteger(ordinal) ||
+        ordinal < 0 ||
+        ordinal >= (cannon.emitted.get(parentId) ?? 0) ||
+        id !== fragmentId(parentId, ordinal) ||
+        fragmentIds.has(id)
+      )
+        throw new Error('Invalid collected fragment');
+      fragmentIds.add(id);
+      cannon.collected.add(id);
+    }
+    if (total !== fragmentIds.size) throw new Error('Missing fragments');
     let previousId = 0;
     for (const shot of saved.projectiles) {
       if (
