@@ -97,6 +97,24 @@
       "type": "emission"
     },
     {
+      "id": "starterFurnace",
+      "file": "v2/starterFurnace.png",
+      "size": [48, 48],
+      "anchor": [24, 48],
+      "type": "fixture",
+      "tiles": [3, 3],
+      "light": [22, 29],
+      "radius": 79,
+      "relativeRgb": [3.2, 1.28, 0.22]
+    },
+    {
+      "id": "starterFurnaceEmit",
+      "file": "v2/starterFurnaceEmit.png",
+      "size": [48, 48],
+      "anchor": [24, 48],
+      "type": "emission"
+    },
+    {
       "id": "pilotSeat",
       "file": "v21/pilotSeatEast.png",
       "size": [30, 34],

@@ -83,6 +83,7 @@ export type Part = FloorTile & {
   light: Light;
 };
 type Mount = readonly [string, Circuit, number, number];
+const starterFurnaceMount: Mount = ['starterFurnace', 'furnace', 0, 0];
 const mounts: Partial<Record<Fixture['id'], Mount>> = {
   bed: ['bed', 'bed', 2, 10],
   bath: ['toilet', 'ceiling', 11, 0],
@@ -96,7 +97,8 @@ const mounts: Partial<Record<Fixture['id'], Mount>> = {
 
 export function placeParts(world: GameState, art: EquipmentArt): Part[] {
   return world.fixtures.flatMap((fixture) => {
-    const mount = mounts[fixture.id];
+    const mount =
+      world.starterDeck && fixture.id === 'furnace' ? starterFurnaceMount : mounts[fixture.id];
     if (!mount) return [];
     const [id, circuit, dx, dy] = mount;
     const sprite = manifest.files.find((s) => s.id === id);
@@ -115,8 +117,8 @@ export function placeParts(world: GameState, art: EquipmentArt): Part[] {
       y: compactLamp ? origin.y + 4 : lightY,
       radius: sprite.radius,
       rgb: [r, g, b],
-      pulse: id === 'furnace',
-      ...(id === 'furnace' ? {} : { driftPhase: (x * 0.039 + y * 0.071) % (2 * Math.PI) }),
+      pulse: circuit === 'furnace',
+      ...(circuit === 'furnace' ? {} : { driftPhase: (x * 0.039 + y * 0.071) % (2 * Math.PI) }),
     };
     return [{ fixture, id, image, x, y, circuit, light }];
   });
@@ -321,13 +323,26 @@ export function illuminate(
   }
   return buildLighting(width, height, sources, blocks);
 }
-export function emit(c: Surface, part: Part, time: number, art: EquipmentArt, pcLevel = 1) {
+export function emit(
+  c: Surface,
+  part: Part,
+  time: number,
+  art: EquipmentArt,
+  pcLevel = 1,
+  reducedEffects = false,
+) {
   c.save();
   c.translate(part.x, part.y);
   switch (part.id) {
     case 'furnace':
       glow(c, part, time, art);
       break;
+    case 'starterFurnace': {
+      const heat = art.starterFurnaceEmit;
+      c.globalAlpha = reducedEffects ? 1 : 0.94 + Math.sin(time * 8) * 0.06;
+      if (heat) c.drawImage(heat, 0, 0);
+      break;
+    }
     case 'shipComputer':
       {
         const screen = art[computerSprite(pcLevel) + 'Emit'];
