@@ -1367,7 +1367,7 @@ export class CrewSession {
         target.kind === 'comet'
           ? {
             result: remaining === 0 ? this.cometResult(id) : null,
-            released: this.mining?.cannon.hasReleasedSeed(id) ?? false,
+            ...(this.mining?.cannon.hasReleasedSeed(id) ? { released: true } : {}),
             requirement: remaining > 0 ? this.cometSearchRequirement(id) : null,
           }
           : null,
