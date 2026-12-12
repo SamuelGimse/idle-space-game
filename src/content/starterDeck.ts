@@ -89,7 +89,7 @@ export const starterDeckFixtures: readonly Fixture[] = [
   fixture('cockpit', 'childPilotSeat', 4, 9),
   fixture('cockpit', 'chest', 0, 3),
   fixture('cockpit', 'locker', 0, 10),
-  fixture('storage', 'coffin', 0, 0, 3, 5),
+  fixture('storage', 'coffin', 1, 2, 2, 2),
   fixture('storage', 'collectorIntake', 3, 0, 2, 1),
   fixture('storage', 'robotDock', 4, 2),
   fixture('storage', 'robotDockTwo', 4, 3),

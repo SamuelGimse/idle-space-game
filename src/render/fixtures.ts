@@ -97,6 +97,7 @@ const mounts: Partial<Record<Fixture['id'], Mount>> = {
 
 export function placeParts(world: GameState, art: EquipmentArt): Part[] {
   return world.fixtures.flatMap((fixture) => {
+    if (world.starterDeck && fixture.id === 'coffin') return [];
     const mount =
       world.starterDeck && fixture.id === 'furnace' ? starterFurnaceMount : mounts[fixture.id];
     if (!mount) return [];
