@@ -830,7 +830,8 @@ export function useDeckView(sprites: SpriteSet) {
     update();
   }
   function requestEvaCannonRepair(id: BowCannonId): void {
-    if (!session.requestEvaCannonRepair(id)) inform('Park the ship and make sure Callum can reach the Airlock');
+    if (!session.requestEvaCannonRepair(id))
+      inform('Park the ship and make sure Callum can reach the Airlock');
     update();
   }
   function testEvaSolarFault(): void {
