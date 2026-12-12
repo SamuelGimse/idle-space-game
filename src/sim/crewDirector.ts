@@ -97,6 +97,7 @@ export class CrewDirector {
   private readonly meals: DomesticMeals | null;
   private readonly mayEat: () => boolean;
   private readonly authorizeComputerUpgrade: () => boolean;
+  private readonly exclusiveWork: () => boolean;
   private lastPhase: CrewPhase = 'work';
   private autoIndex = 0;
   private leisureIndex = 0;
@@ -128,6 +129,7 @@ export class CrewDirector {
     meals: DomesticMeals | null = null,
     mayEat: () => boolean = () => true,
     authorizeComputerUpgrade: () => boolean = () => travel.ship.layoutId !== 'home-v4',
+    exclusiveWork: () => boolean = () => false,
   ) {
     this.travel = travel;
     this.child = child;
@@ -143,6 +145,7 @@ export class CrewDirector {
     this.meals = meals;
     this.mayEat = mayEat;
     this.authorizeComputerUpgrade = authorizeComputerUpgrade;
+    this.exclusiveWork = exclusiveWork;
   }
 
   snapshot() {
@@ -363,6 +366,7 @@ export class CrewDirector {
   }
 
   skipCurrent(): void {
+    if (this.exclusiveWork()) return;
     if (this.meals?.active && this.child) {
       this.meals.cancel(this.travel, this.child, this.elapsed);
       return;
@@ -377,6 +381,7 @@ export class CrewDirector {
   }
 
   setClock(minute: number): void {
+    if (this.exclusiveWork()) return;
     if (!Number.isFinite(minute)) throw new Error('Invalid time');
     // Debug clock changes only the schedule. Growth and cooldowns use elapsed time.
     if (this.child) this.meals?.cancel(this.travel, this.child, this.elapsed);
@@ -507,11 +512,33 @@ export class CrewDirector {
     }
   }
 
+  get canStartExclusiveWork(): boolean {
+    return (
+      this.phase === 'work' &&
+      !this.family.active &&
+      !this.meals?.active &&
+      !this.activeTransport &&
+      this.activeJob?.order.stationId !== 'ellie' &&
+      !this.exclusiveWork()
+    );
+  }
+
+  suspendForExclusiveWork(): void {
+    this.suspendJob();
+    this.retryAfter = 0;
+  }
+
   private advance(delta: number): void {
     this.production?.tick(delta, this.productionPowered());
     this.elapsed += delta;
     this.minuteOfDay = normalizeMinute(this.minuteOfDay + delta);
     if (this.elapsed >= this.nextGardenReadyAt) this.gardenReady = true;
+    if (this.exclusiveWork()) {
+      this.updateChild();
+      this.travel.tick(delta);
+      this.child?.tick(delta);
+      return;
+    }
     this.applySchedule();
     this.updateChild();
     const arrivedBefore = this.travel.state === 'arrived';

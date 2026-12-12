@@ -10,6 +10,9 @@ import {
   terminalAvailable,
 } from '../sim/equipment.ts';
 import type {
+  EvaVisuals,
+} from '../sim/evaMission.ts';
+import type {
   MaterialId,
 } from '../sim/inventory.ts';
 import {
@@ -88,6 +91,18 @@ import {
   drawStern,
 } from './engines.ts';
 import {
+  drawEvaCargo,
+  drawEvaCrew,
+  evaFacing,
+  paintEvaAirlock,
+  paintEvaFloor,
+  paintEvaInnerDoor,
+  paintEvaLocker,
+  paintEvaOre,
+  paintEvaSolarDamage,
+  paintEvaTether,
+} from './eva.ts';
+import {
   barriers,
   emit,
   type Hotspot,
@@ -157,6 +172,9 @@ export type SceneOptions = {
   flightPosition?: FloorTile;
   flightThrust?: FloorTile;
   mining?: PhysicalMining;
+  eva?: EvaVisuals;
+  evaMode?: boolean;
+  evaSolarDamaged?: boolean;
   universe?: Universe;
   pilotSeated?: boolean;
   coffinFound?: boolean;
@@ -165,10 +183,11 @@ export type SceneOptions = {
   salvageReady?: boolean;
 };
 
-function paintDeck(c: Surface, world: GameState, art: SpriteSet) {
+function paintDeck(c: Surface, world: GameState, art: SpriteSet, evaMode: boolean) {
   for (const room of world.rooms) {
     paintAt(c, room, () => {
-      paintFloor(c, room, art.equipment);
+      if (evaMode && room.id === 'airlock') paintEvaFloor(c, room, art.equipment);
+      else paintFloor(c, room, art.equipment);
       if (room.id === 'smelter' || room.id === 'engine') {
         for (const dot of [3, 8, 12]) {
           block(c, 10, dot, 32, 2, '#17131c');
@@ -304,7 +323,7 @@ type FurnitureLayer = {
   readonly bounds: Rectangle;
 };
 
-function prepareFurniture(item: Fixture, art: SpriteSet): FurnitureLayer {
+function prepareFurniture(item: Fixture, art: SpriteSet, evaMode: boolean): FurnitureLayer {
   const padding = 32;
   const start = position(item);
   const bounds = {
@@ -316,7 +335,9 @@ function prepareFurniture(item: Fixture, art: SpriteSet): FurnitureLayer {
   const cached = layer(bounds.width, bounds.height);
   cached.translate(padding, padding);
   block(cached, 2, item.height * tile - 4, item.width * tile - 4, 5, '#08070e91');
-  if (item.id === 'garden') {
+  if (evaMode && item.id === 'evaLocker') {
+    paintEvaLocker(cached, art.equipment);
+  } else if (item.id === 'garden') {
     const garden = art.equipment.ellieGalley01;
     if (garden) cached.drawImage(garden, 0, -16);
   } else if (item.id === 'console' || item.id === 'chest' || item.id === 'locker') {
@@ -467,7 +488,9 @@ function depth(
         drawActor(c, art.equipment, 'ellie', child.x, child.y, elliePose);
       },
     });
-  if (travel.state !== 'arrived' || travel.active?.id !== 'bed') {
+  if (state.eva?.outside) {
+    // The same actor is drawn in world space below; reserve his return tile inside.
+  } else if (travel.state !== 'arrived' || travel.active?.id !== 'bed') {
     const seat = state.pilotSeated
       ? world.fixtures.find((item) => item.id === 'pilotSeat')
       : undefined;
@@ -484,7 +507,29 @@ function depth(
         depth: feet.y,
         bounds: { x: feet.x - 24, y: feet.y - 48, width: 48, height: 56 },
         paint: () => {
-          paintCallum(c, art, travel, callumPose, time, state.carriedMaterial ?? null);
+          if (state.eva?.suited) {
+            drawEvaCrew(
+              c,
+              art.equipment,
+              feet.x,
+              feet.y,
+              callumPose,
+              state.eva.cargo,
+              false,
+              time,
+              !!state.reducedEffects,
+            );
+          } else {
+            paintCallum(c, art, travel, callumPose, time, state.carriedMaterial ?? null);
+            drawEvaCargo(
+              c,
+              art.equipment,
+              feet.x,
+              feet.y,
+              callumPose.direction,
+              state.eva?.cargo ?? null,
+            );
+          }
           if (state.carriedFood) {
             const x = Math.round(feet.x);
             const y = Math.round(feet.y) - 17;
@@ -555,18 +600,20 @@ export function startScene(
   const c = raw.getContext('2d', { willReadFrequently: true });
   if (!c) throw new Error('Missing 2D surface');
   c.imageSmoothingEnabled = false;
+  const evaMode = read().evaMode === true;
   let parts = placeParts(world, art.equipment);
   let partByFixture = new Map(parts.map((part) => [part.fixture, part]));
-  let furniture = world.fixtures.map((item) => prepareFurniture(item, art));
+  let furniture = world.fixtures.map((item) => prepareFurniture(item, art, evaMode));
   let areas = interactiveAreas(world, parts);
   let progress = world.doors.map((door) => Number(!door.open));
   const engine = world.rooms.find((room) => room.id === 'engine');
-  paintDeck(base, world, art);
+  paintDeck(base, world, art, evaMode);
   let geometry = world.rooms;
   let locks = [...(world.lockedRooms ?? [])].join(',');
   let lightKey = '';
   let lighting: ReturnType<typeof illuminate> | undefined;
   const callumMotion = new CrewMotion(2);
+  let evaMotion = new CrewMotion(2);
   const ellieMotion = new CrewMotion(4);
   const botMotion = new CrewMotion(3);
   function refreshLayout(blueprints: readonly BlueprintVisual[]): void {
@@ -594,11 +641,11 @@ export function startScene(
     if (changed) {
       parts = placeParts(world, art.equipment);
       partByFixture = new Map(parts.map((part) => [part.fixture, part]));
-      furniture = world.fixtures.map((item) => prepareFurniture(item, art));
+      furniture = world.fixtures.map((item) => prepareFurniture(item, art, evaMode));
       areas = interactiveAreas(world, parts);
       progress = world.doors.map((door) => Number(!door.open));
     }
-    paintDeck(base, world, art);
+    paintDeck(base, world, art, evaMode);
     lighting = undefined;
     camera.resizeWorld(size);
     notifyCamera();
@@ -647,8 +694,18 @@ export function startScene(
           const plate = art.equipment.deckL1;
           if (plate) c.drawImage(plate, at.x, at.y);
         }
+      } else if (evaMode && door.roomIds.includes('airlock')) {
+        paintEvaInnerDoor(c, art.equipment, door);
       } else doorFrame(c, door, ratio, world.rooms, art.equipment);
     }
+    if (evaMode)
+      paintEvaAirlock(
+        c,
+        art.equipment,
+        world,
+        state.eva,
+        (state.solarEnabled ?? true) && !state.evaSolarDamaged,
+      );
     powered(c, world, state.power);
     const childFeet = state.ellieFeet ?? { x: 14, y: 14 };
     const callumPose = callumMotion.update(travel.feet, time, travel.direction);
@@ -674,6 +731,7 @@ export function startScene(
     audio.update(
       {
         interior: !camera.exteriorView,
+        helmet: camera.exteriorView && !!state.eva?.outside,
         listener: camera.toWorld(camera.center),
         callum: travel.feet,
         ...(state.botFeet ? { pip: state.botFeet } : {}),
@@ -686,7 +744,10 @@ export function startScene(
     const feet = actorFeet(travel.feet);
     const pixels = c.getImageData(left, top, viewWidth, viewHeight);
     const asleep = travel.state === 'arrived' && travel.active?.id === 'bed';
-    const torch = state.power.torch && !asleep ? { x: feet.x, y: feet.y - 14 } : undefined;
+    const torch =
+      state.power.torch && !asleep && !state.eva?.outside
+        ? { x: feet.x, y: feet.y - 14 }
+        : undefined;
     lighting(pixels.data, time, state.ambient, torch, visible, state.reducedEffects ?? false);
     c.putImageData(pixels, left, top);
     for (const room of world.rooms) {
@@ -735,13 +796,21 @@ export function startScene(
           world.layoutId === 'home-v4',
         ));
     }
-    if (world.layoutId === 'home-v4')
+    if (world.layoutId === 'home-v4') {
       drawSingleSolar(
         composite,
         modularSolarPosition.x,
         modularSolarPosition.y,
-        state.solarEnabled ?? true,
+        (state.solarEnabled ?? true) && !state.evaSolarDamaged,
       );
+      if (evaMode && state.evaSolarDamaged)
+        paintEvaSolarDamage(
+          composite,
+          art.equipment,
+          modularSolarPosition.x,
+          modularSolarPosition.y,
+        );
+    }
     composite.drawImage(raw, left, top, viewWidth, viewHeight, left, top, viewWidth, viewHeight);
     composite.restore();
     const flight = state.flightPosition ?? { x: 0, y: 0 };
@@ -833,6 +902,39 @@ export function startScene(
       viewWidth * camera.zoom,
       viewHeight * camera.zoom,
     );
+    const eva = state.eva;
+    if (eva?.position) {
+      const toScreen = (point: FloorTile) =>
+        camera.toViewport({
+          x: shipAnchor.x + point.x - flight.x,
+          y: shipAnchor.y + point.y - flight.y,
+        });
+      const zoom = camera.zoom;
+      paintEvaTether(screen, art.equipment, eva.tether, toScreen, zoom);
+      const point = toScreen(eva.position);
+      const direction =
+        eva.working && eva.workPoint ? evaFacing(eva.position, eva.workPoint, 'south') : undefined;
+      const pose = evaMotion.update(
+        { x: eva.position.x / tile, y: eva.position.y / tile },
+        time,
+        direction,
+      );
+      screen.save();
+      screen.translate(Math.round(point.x), Math.round(point.y));
+      screen.scale(zoom, zoom);
+      drawEvaCrew(
+        screen,
+        art.equipment,
+        0,
+        6,
+        pose,
+        eva.cargo,
+        eva.working,
+        time,
+        !!state.reducedEffects,
+      );
+      screen.restore();
+    } else if (evaMode) evaMotion = new CrewMotion(2);
     const mining = state.mining?.visuals;
     if (mining) {
       const relativePoint = (point: FloorTile) =>
@@ -843,7 +945,8 @@ export function startScene(
       for (const fragment of mining.fragments) {
         const point = worldPoint(fragment.position);
         const size = Math.max(2, 4 * zoom);
-        block(screen, point.x - size / 2, point.y - size / 2, size, size, '#b8906c');
+        if (evaMode) paintEvaOre(screen, art.equipment, point.x, point.y, Math.max(3, 7 * zoom));
+        else block(screen, point.x - size / 2, point.y - size / 2, size, size, '#b8906c');
       }
       for (const shot of mining.projectiles) {
         const point = worldPoint(shot.position);
@@ -927,7 +1030,11 @@ export function startScene(
       }
     }
     const actors: Hotspot[] = [];
-    if (!state.pilotSeated && (travel.state !== 'arrived' || travel.active?.id !== 'bed')) {
+    if (
+      !state.eva?.outside &&
+      !state.pilotSeated &&
+      (travel.state !== 'arrived' || travel.active?.id !== 'bed')
+    ) {
       actors.push({
         action: 'actor',
         actorId: 'callum',

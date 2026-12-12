@@ -95,7 +95,8 @@ export function useDeckView(sprites: SpriteSet) {
   const stationFor = (id: Station['id']) => findStation(id, world);
   const mealsEnabled = new URLSearchParams(window.location.search).get('meals') === '1';
   const miningEnabled = new URLSearchParams(window.location.search).get('mining') === '1';
-  const session = new CrewSession(world, travel, 20, mealsEnabled, miningEnabled);
+  const evaEnabled = new URLSearchParams(window.location.search).get('eva') === '1';
+  const session = new CrewSession(world, travel, 20, mealsEnabled, miningEnabled, evaEnabled);
   session.setTransportPolicy('auto');
   const persistence = new SessionPersistence(session);
   const editor = new BlueprintEditor(session);
@@ -368,6 +369,10 @@ export function useDeckView(sprites: SpriteSet) {
     void queueRevision.value;
     return session.workPcAvailable;
   });
+  const evaReadout = computed(() => {
+    void queueRevision.value;
+    return session.evaReadout;
+  });
   const miningReadout = computed(() => {
     void queueRevision.value;
     return session.miningReadout;
@@ -512,6 +517,9 @@ export function useDeckView(sprites: SpriteSet) {
       flightThrust: session.systems.thrust,
       universe: session.systems.universe,
       ...(session.miningVisuals ? { mining: session.miningVisuals } : {}),
+      evaMode: session.evaEnabled,
+      evaSolarDamaged: session.evaReadout?.solarDamaged ?? false,
+      ...(session.evaVisuals ? { eva: session.evaVisuals } : {}),
       pilotSeated: session.pilotSeated,
       coffinFound: session.exploration.coffinFound,
       asteroidOre: session.exploration.asteroidOre,
@@ -755,13 +763,33 @@ export function useDeckView(sprites: SpriteSet) {
     update();
   }
   function collectTarget(id: SpaceTargetId, kind: string): void {
-    if (kind === 'wreck') {
+    if (kind === 'wreck' && session.evaEnabled) {
+      if (!session.requestEvaSalvage(id))
+        inform('EVA unavailable: check route, Airlock and Callum');
+      else inform('EVA ordered');
+    } else if (kind === 'wreck') {
       const result = session.salvageTarget(id);
       if (result) inform(result === 'coffin' ? 'Storage Coffin recovered' : 'Recovered 1 iron ore');
     } else session.mineTarget(id);
     update();
   }
+  function recallEva(): void {
+    session.recallEva();
+    update();
+  }
+  function requestEvaRepair(): void {
+    if (!session.requestEvaRepair()) inform('EVA repair unavailable');
+    update();
+  }
+  function testEvaSolarFault(): void {
+    if (!session.testEvaSolarFault()) inform('Test fault unavailable');
+    update();
+  }
   function beginExpedition(): void {
+    if (session.eva?.active) {
+      inform('Recall EVA first');
+      return;
+    }
     if (!window.confirm('Start a new expedition? This resets the current unsaved session.')) return;
     session.beginExpedition();
     scene?.resetAudio();
@@ -1165,6 +1193,10 @@ export function useDeckView(sprites: SpriteSet) {
     storageReady,
     coffinFound,
     miningReadout,
+    evaReadout,
+    recallEva,
+    requestEvaRepair,
+    testEvaSolarFault,
     toggleCannon,
     toggleMagnet,
     toggleMiningPriority,

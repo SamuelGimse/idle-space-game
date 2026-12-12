@@ -137,6 +137,8 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 14
+      - name: Phase 5 EVA native art and physical salvage (Vue)
+        run: python qa/phase4/browser-eva.py
       - name: Native Vue audio playback and exterior silence
         run: python qa/phase4/browser-audio.py
       - name: Actual ship renderer visual review
@@ -176,6 +178,8 @@ jobs:
         run: python qa/phase4/browser-radar-live.py --offline
       - name: Phase 5 physical mining candidate (standalone)
         run: python qa/phase4/browser-mining.py --offline
+      - name: Phase 5 EVA native art and physical salvage (standalone)
+        run: python qa/phase4/browser-eva.py --offline
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'pull_request' && github.head_ref == 'task/23-mining-cannon-core'
         with:
