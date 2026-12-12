@@ -1403,7 +1403,7 @@ export class CrewSession {
       const recipe = recipeFor(order.recipeId);
       const crafting = order.stationId !== 'furnace';
       const state =
-        !crafting && order.status === 'smelting' && !this.systems.furnacePowered
+        !order.paused && !crafting && order.status === 'smelting' && !this.systems.furnacePowered
           ? this.systems.furnaceDamaged
             ? 'Waiting for repair'
             : 'Waiting for solar power'
@@ -1450,6 +1450,14 @@ export class CrewSession {
     this.production.submit(orderId);
     this.dispatchTransport();
     this.director.refreshProduction();
+    return true;
+  }
+
+  setProductionPaused(id: string, paused: boolean): boolean {
+    if (!this.production.setPaused(id, paused)) return false;
+    this.dispatchTransport();
+    this.director.refreshProduction();
+    this.bot.refresh();
     return true;
   }
 

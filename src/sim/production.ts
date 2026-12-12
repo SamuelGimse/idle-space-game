@@ -37,6 +37,7 @@ export type ProductionOrder = {
   readonly stationId: Recipe['stationId'];
   readonly status: ProductionStatus;
   readonly progressSeconds: number;
+  readonly paused?: boolean;
 };
 export type TransportTask = {
   readonly orderId: string;
@@ -86,7 +87,17 @@ export function canCancelProduction(order: ProductionOrder): boolean {
   return order.status === 'reserved' || order.status === 'waiting-materials';
 }
 
+export function canPauseProduction(order: ProductionOrder): boolean {
+  return (
+    !isAutomaticOrder(order.id) &&
+    !terminal(order.status) &&
+    order.status !== 'carrying-ore' &&
+    order.status !== 'carrying-bar'
+  );
+}
+
 export function productionStatusLabel(order: ProductionOrder): string {
+  if (order.paused) return 'Paused by player';
   if (order.recipeId === smeltIron.id) return productionStatusLabels[order.status];
   const recipe = recipeFor(order.recipeId);
   switch (order.status) {
@@ -106,6 +117,7 @@ export function productionStatusLabel(order: ProductionOrder): string {
 }
 
 function transportFor(order: ProductionOrder): TransportTask | null {
+  if (order.paused) return null;
   const identity =
     order.recipeId === smeltIron.id
       ? { orderId: order.id }
@@ -161,6 +173,8 @@ export class ProductionOrders {
         order.stationId !== recipeFor(order.recipeId).stationId ||
         (isAutomaticOrder(order.id) && order.recipeId !== smeltIron.id) ||
         !Object.hasOwn(productionStatusLabels, order.status) ||
+        (order.paused !== undefined && typeof order.paused !== 'boolean') ||
+        (order.paused === true && !canPauseProduction(order) && !terminal(order.status)) ||
         !Number.isFinite(order.progressSeconds) ||
         order.progressSeconds < 0 ||
         order.progressSeconds > recipeFor(order.recipeId).durationSeconds
@@ -226,7 +240,7 @@ export class ProductionOrders {
   }
 
   get furnaceWorking(): boolean {
-    return this.furnaceOre > 0;
+    return this.furnaceOre > 0 && !this.inFlight?.paused;
   }
 
   get inFlightUnits(): number {
@@ -235,7 +249,9 @@ export class ProductionOrders {
 
   get craftingOrder(): ProductionOrder | undefined {
     const order = this.inFlight;
-    return order?.status === 'smelting' && order.stationId !== 'furnace' ? order : undefined;
+    return order?.status === 'smelting' && order.stationId !== 'furnace' && !order.paused
+      ? order
+      : undefined;
   }
 
   private get inFlight(): ProductionOrder | undefined {
@@ -273,6 +289,14 @@ export class ProductionOrders {
     return this.orders.get(id) ?? order;
   }
 
+  setPaused(id: string, paused: boolean): boolean {
+    const order = this.orders.get(id);
+    if (!order || !canPauseProduction(order) || !!order.paused === paused) return false;
+    this.orders.set(id, { ...order, paused });
+    this.changeCount++;
+    return true;
+  }
+
   cancel(id: string): boolean {
     const order = this.orders.get(id);
     if (!order || !canCancelProduction(order)) return false;
@@ -284,7 +308,9 @@ export class ProductionOrders {
 
   nextTransport(reachable: (id: TransportTask['stationId']) => boolean): TransportTask | null {
     const active = this.inFlight;
-    const reserved = this.pending.filter((candidate) => candidate.status === 'reserved');
+    const reserved = this.pending.filter(
+      (candidate) => candidate.status === 'reserved' && !candidate.paused,
+    );
     const preferred =
       this.automaticPriority === 'high'
         ? reserved.find((candidate) => isAutomaticOrder(candidate.id))
@@ -343,7 +369,7 @@ export class ProductionOrders {
   tick(seconds: number, powered = true): void {
     if (!powered || !Number.isFinite(seconds) || seconds <= 0) return;
     const order = this.inFlight;
-    if (order?.status !== 'smelting' || order.stationId !== 'furnace') return;
+    if (order?.status !== 'smelting' || order.stationId !== 'furnace' || order.paused) return;
     this.advance(order, seconds);
   }
 

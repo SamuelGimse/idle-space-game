@@ -163,6 +163,7 @@ export class BuildQueue {
     const from = this.orders.findIndex((order) => order.id === id);
     if (
       from < 0 ||
+      this.orders[from]?.stage !== undefined ||
       !Number.isSafeInteger(index) ||
       index < 0 ||
       index >= this.orders.length ||

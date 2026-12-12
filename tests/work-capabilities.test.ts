@@ -32,7 +32,8 @@ describe('work-order capabilities', () => {
     expect(row.actions.cancel.allowed).toBe(true);
     expect(row.actions.priority.allowed).toBe(true);
     expect(row.actions.moveUp).toEqual({ allowed: false, reason: 'queue-boundary' });
-    expect(row.actions.pause).toEqual({ allowed: false, reason: 'unsupported-action' });
+    expect(row.actions.pause.allowed).toBe(true);
+    expect(row.actions.resume.allowed).toBe(false);
     expect(row.assignments.pip.allowed).toBe(false);
     expect(session.snapshot()).toEqual(before);
     expect(workCapabilities({ kind: 'manual', id: -1 }, context).stage).toBe('stale-order');
@@ -72,6 +73,7 @@ describe('work-order capabilities', () => {
       expect(row.assignments.callum.allowed).toBe(!carrying && !terminal);
       expect(row.assignments.pip.allowed).toBe(false);
       expect(row.actions.resume.allowed).toBe(false);
+      expect(row.actions.pause.allowed).toBe(!carrying && !terminal);
       if (carrying) expect(row.assignments.callum).toEqual(deniedCargo);
       if (status === 'smelting') expect(row.effectiveWorker).toBe('furnace');
     }
