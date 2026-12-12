@@ -274,7 +274,8 @@ export class DomesticMeals {
       const bonus = this.state.bonuses[recipient];
       if (
         this.state.consumed[recipient] < served ||
-        (bonus && (this.state.consumed[recipient] === 0 || bonus.until > elapsed + bonusMinutes + 1e-8))
+        (bonus &&
+          (this.state.consumed[recipient] === 0 || bonus.until > elapsed + bonusMinutes + 1e-8))
       ) {
         throw new Error('Invalid saved meal history');
       }
@@ -291,7 +292,8 @@ export class DomesticMeals {
       actual?.id !== canonical.id ||
       actual.tiles.length !== canonical.tiles.length ||
       !actual.tiles.every(
-        (tile, index) => tile.x === canonical.tiles[index]?.x && tile.y === canonical.tiles[index]?.y,
+        (tile, index) =>
+          tile.x === canonical.tiles[index]?.x && tile.y === canonical.tiles[index]?.y,
       ) ||
       actual.facing !== canonical.facing ||
       this.state.day !== mealDay(elapsed) ||

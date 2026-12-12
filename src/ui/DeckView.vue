@@ -402,8 +402,9 @@ function changeTransportPolicy(event: Event): void {
                 :maximum="1"
                 :description="food.meal.state"
               />
-              <small>Meal bonus: Ellie +{{ food.meal.ellieBonusPercent }}% · Callum
-                +{{ food.meal.callumBonusPercent }}%</small>
+              <small>Meal bonus: Ellie +{{ food.meal.ellieBonusPercent }}% · Callum +{{
+                food.meal.callumBonusPercent
+              }}%</small>
             </template>
           </template>
           <template
@@ -435,8 +436,9 @@ function changeTransportPolicy(event: Event): void {
                 :maximum="1"
                 :description="food.meal.state"
               />
-              <small>Meal bonus: Ellie +{{ food.meal.ellieBonusPercent }}% · Callum
-                +{{ food.meal.callumBonusPercent }}%</small>
+              <small>Meal bonus: Ellie +{{ food.meal.ellieBonusPercent }}% · Callum +{{
+                food.meal.callumBonusPercent
+              }}%</small>
             </template>
             <button
               type="button"
