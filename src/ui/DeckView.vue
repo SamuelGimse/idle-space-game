@@ -1115,27 +1115,35 @@ function changeTransportPolicy(event: Event): void {
                     ? 'Being carried to the Workshop'
                     : 'At the Workshop'
               }}</strong>
-              <small>{{ pipRestoration.requirements }} · {{ pipRestoration.seconds }} s
-                {{ starterDeck ? 'welding' : 'active work' }}</small>
+              <small
+                v-if="starterDeck && !pipRestoration.queued"
+              >
+                {{ pipRestoration.required }} Iron bars · {{ pipRestoration.available }} available ·
+                {{ pipRestoration.seconds }} s welding
+              </small>
+              <small
+                v-else-if="!starterDeck"
+              >{{ pipRestoration.requirements }} · {{ pipRestoration.seconds }} s active
+                work</small>
               <small
                 v-if="pipRestoration.prerequisites.length"
               >Restore first: {{ pipRestoration.prerequisites.join(', ') }}</small>
               <ReadoutGauge
+                v-if="!starterDeck || pipRestoration.queued"
                 :label="starterDeck ? 'Pip repair' : 'Pip commissioning'"
                 :value="pipRestoration.progress"
                 :maximum="1"
                 :description="`${Math.floor(pipRestoration.progress * 100)}%`"
               />
               <button
+                v-if="!starterDeck || !pipRestoration.queued"
                 type="button"
                 :disabled="!pipRestoration.canOrder || !canOrder"
                 @click="commissionPip"
               >
                 {{
                   starterDeck
-                    ? pipRestoration.queued
-                      ? 'Repair queued'
-                      : 'Repair Pip'
+                    ? 'Repair Pip'
                     : pipRestoration.queued
                       ? 'Commissioning queued'
                       : 'Commission Pip'
