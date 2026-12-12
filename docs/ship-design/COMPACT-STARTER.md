@@ -53,6 +53,18 @@ The compact layout starts with a solar panel and a small chargeable battery.
 The opposite engine bay
 mount reserves physical space for a future warp fuel installation.
 
+## Exploration
+
+Discover a planet on radar, set a course, and enter orbit once close enough.
+Launch the mining probe from the target panel when the probe cradle is ready.
+The ship stays in orbit during the 120-second sortie. To leave early, select
+Exit orbit. The ship recalls the probe and leaves orbit after recovery. Callum
+transports recovered ore from the cradle to the Storage Coffin.
+
+Rare giant planets span several sectors. Distant wrecks range from small
+derelicts to large installations. Search an ice comet while stopped in range.
+A successful search stores frozen seeds in the Storage Coffin.
+
 ## Verification
 
 Run the normal project checks and the compact browser check after a Vite build.
