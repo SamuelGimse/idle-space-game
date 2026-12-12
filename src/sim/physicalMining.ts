@@ -234,6 +234,7 @@ export class PhysicalMining {
         },
         projectiles: this.cannon.projectiles,
         fragments: this.cannon.fragments,
+        impacts: this.cannon.impacts,
       }
       : null;
   }

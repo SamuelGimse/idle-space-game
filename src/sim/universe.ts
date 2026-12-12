@@ -59,11 +59,22 @@ function validSector(value: number): boolean {
   return Number.isSafeInteger(value) && Math.abs(value) <= coordinateLimit;
 }
 
-/** Each sector is independent of traversal order. Keep the original tutorial region clear. */
-export function generateSector(x: number, y: number): readonly SpaceTarget[] {
+function rareSector(x: number, y: number, size: number, salt: number): boolean {
+  const regionX = Math.floor(x / size);
+  const regionY = Math.floor(y / size);
+  return (
+    x - regionX * size === hashCoordinates(regionX, regionY, universeSeed + salt) % size &&
+    y - regionY * size === hashCoordinates(regionX, regionY, universeSeed + salt + 1) % size
+  );
+}
+
+function sectorTargets(x: number, y: number, legacy = false): readonly SpaceTarget[] {
   if (!validSector(x) || !validSector(y)) return [];
   const targets: SpaceTarget[] = [];
   const home = Math.abs(x) <= 1 && Math.abs(y) <= 1;
+  const homePlanet = x === 0 && y === 0;
+  const planet =
+    homePlanet || (!home && (legacy ? fraction(x, y, 8) > 0.42 : rareSector(x, y, 8, 82)));
   const origin = { x: x * sectorSize, y: y * sectorSize };
   const offset = (salt: number) => Math.round((fraction(x, y, salt) - 0.5) * (home ? 360 : 1100));
   const name = `${x}:${y}`;
@@ -93,28 +104,56 @@ export function generateSector(x: number, y: number): readonly SpaceTarget[] {
         6 + Math.floor(fraction(x, y, 4) * 11),
       ),
     );
-    if (fraction(x, y, 5) > 0.35)
-      targets.push(make('wreck', 3000 + offset(6), 1000 + offset(7), 48, 2));
+    if (legacy ? fraction(x, y, 5) > 0.35 : !planet && rareSector(x, y, 5, 58))
+      targets.push(
+        make(
+          'wreck',
+          3000 + offset(6),
+          1000 + offset(7),
+          legacy ? 48 : 86 + Math.floor(fraction(x, y, 13) * 34),
+          2,
+        ),
+      );
   }
-  if (x === 0 && y === 0) {
-    targets.push(make('wreck', 3120, 780, 48, 2));
+  if (homePlanet) {
+    targets.push(make('wreck', 3120, 780, legacy ? 48 : 104, 2));
   }
   // The first planet is close enough to discover with a radar upgrade, but not in the tutorial routes.
-  if ((x === 0 && y === 0) || (!home && fraction(x, y, 8) > 0.42)) {
-    const planet = make(
+  if (planet) {
+    const body = make(
       'planet',
       2900 + offset(9),
       2900 + offset(10),
-      165 + Math.floor(fraction(x, y, 11) * 55),
+      legacy
+        ? 165 + Math.floor(fraction(x, y, 11) * 55)
+        : 720 + Math.floor(fraction(x, y, 11) * 240),
       20,
       40,
     );
     targets.push({
-      ...planet,
+      ...body,
       orbit: { radius: 90, period: 1800, phase: fraction(x, y, 12) * Math.PI * 2 },
     });
   }
   return targets;
+}
+
+/** Distant sectors each have an asteroid. Wrecks and planets are spread across larger regions. */
+export function generateSector(x: number, y: number): readonly SpaceTarget[] {
+  return sectorTargets(x, y);
+}
+
+function sectorAddress(id: SpaceTargetId): readonly [number, number] | null {
+  if (typeof id !== 'string') return null;
+  const match = /^sector:(-?\d+):(-?\d+):(asteroid|wreck|planet)$/.exec(id);
+  return match ? [Number(match[1]), Number(match[2])] : null;
+}
+
+function historicalTarget(id: SpaceTargetId): SpaceTarget | undefined {
+  if (typeof id !== 'string' || !(id.endsWith(':wreck') || id.endsWith(':planet')))
+    return undefined;
+  const address = sectorAddress(id);
+  return address ? sectorTargets(...address, true).find((target) => target.id === id) : undefined;
 }
 
 export type UniverseSave = {
@@ -125,6 +164,7 @@ export type UniverseSave = {
   readonly collectorLevel: number;
   readonly extracted: readonly (readonly [SpaceTargetId, number])[];
   readonly discovered: readonly SpaceTargetId[];
+  readonly retainedTargets?: readonly SpaceTargetId[];
 };
 
 export class Universe {
@@ -134,6 +174,8 @@ export class Universe {
   private readonly extracted = new Map<SpaceTargetId, number>();
   private readonly discoveries = new Set<SpaceTargetId>(['wreck', 'asteroid']);
   private readonly sectors = new Map<string, readonly SpaceTarget[]>();
+  private retained = new Map<SpaceTargetId, SpaceTarget>();
+  private readonly retainedSectors = new Map<string, SpaceTarget[]>();
   private nextScan = 0;
   private lastScan: FloorTile | null = null;
 
@@ -163,13 +205,15 @@ export class Universe {
     return result;
   }
 
-  private base(id: SpaceTargetId): SpaceTarget | undefined {
+  private generatedTarget(id: SpaceTargetId): SpaceTarget | undefined {
     const fixed = spaceTargets.find((target) => target.id === id);
     if (fixed) return fixed;
-    if (typeof id !== 'string') return undefined;
-    const match = /^sector:(-?\d+):(-?\d+):(asteroid|wreck|planet)$/.exec(id);
-    if (!match) return undefined;
-    return this.sector(Number(match[1]), Number(match[2])).find((target) => target.id === id);
+    const address = sectorAddress(id);
+    return address ? this.sector(...address).find((target) => target.id === id) : undefined;
+  }
+
+  private base(id: SpaceTargetId): SpaceTarget | undefined {
+    return this.retained.get(id) ?? this.generatedTarget(id);
   }
 
   target(id: SpaceTargetId, at = this.elapsed): SpaceTarget | undefined {
@@ -222,7 +266,7 @@ export class Universe {
 
   /** Only materialise sectors intersecting the requested rectangle. */
   inBounds(bounds: Rectangle, at = this.elapsed): readonly SpaceTarget[] {
-    const margin = 350;
+    const margin = 1050; // The largest planet can orbit across a sector boundary.
     const result: SpaceTarget[] = [];
     const append = (base: SpaceTarget) => {
       const target = this.target(base.id, at);
@@ -245,7 +289,11 @@ export class Universe {
       throw new Error('Requested sector range too large');
     for (let y = minY; y <= maxY; y++)
       for (let x = minX; x <= maxX; x++) {
-        for (const target of this.sector(x, y)) append(target);
+        const generated = this.sector(x, y);
+        for (const target of generated) append(target);
+        for (const target of this.retainedSectors.get(`${x}:${y}`) ?? []) {
+          if (!generated.some(({ id }) => id === target.id)) append(target);
+        }
       }
     return result;
   }
@@ -321,10 +369,12 @@ export class Universe {
       collectorLevel: this.collector,
       extracted: [...this.extracted.entries()].sort(([a], [b]) => a.localeCompare(b)),
       discovered: this.knownIds,
+      retainedTargets: [...this.retained.keys()].sort(),
     };
   }
 
   restore(saved?: UniverseSave): void {
+    const retained = new Map<SpaceTargetId, SpaceTarget>();
     if (saved) {
       if (
         saved.version !== 1 ||
@@ -340,12 +390,23 @@ export class Universe {
         !Array.isArray(saved.extracted) ||
         saved.extracted.length > maxRecords ||
         !Array.isArray(saved.discovered) ||
-        saved.discovered.length > maxRecords
+        saved.discovered.length > maxRecords ||
+        (saved.retainedTargets !== undefined &&
+          (!Array.isArray(saved.retainedTargets) || saved.retainedTargets.length > maxRecords))
       )
         throw new Error('Invalid universe save');
+      const recorded = new Set([...saved.discovered, ...saved.extracted.map(([id]) => id)]);
+      // Old saves keep surveyed bodies at their original coordinates and collision radii.
+      for (const id of saved.retainedTargets ?? recorded) {
+        const target = historicalTarget(id);
+        if (target && recorded.has(id) && !retained.has(id)) retained.set(id, target);
+        else if (saved.retainedTargets !== undefined)
+          throw new Error('Invalid retained world target');
+      }
+      const resolve = (id: SpaceTargetId) => retained.get(id) ?? this.generatedTarget(id);
       const unique = new Set<string>();
       for (const [id, count] of saved.extracted) {
-        const target = this.base(id);
+        const target = resolve(id);
         if (
           !target ||
           unique.has(id) ||
@@ -358,7 +419,7 @@ export class Universe {
       }
       if (
         new Set(saved.discovered).size !== saved.discovered.length ||
-        saved.discovered.some((id) => !this.base(id))
+        saved.discovered.some((id) => !resolve(id))
       )
         throw new Error('Invalid discoveries');
     }
@@ -369,6 +430,16 @@ export class Universe {
     for (const [id, count] of saved?.extracted ?? []) this.extracted.set(id, count);
     this.discoveries.clear();
     for (const id of saved?.discovered ?? ['wreck', 'asteroid']) this.discoveries.add(id);
+    this.retained = retained;
+    this.retainedSectors.clear();
+    for (const target of retained.values()) {
+      const address = sectorAddress(target.id);
+      if (!address) continue;
+      const key = address.join(':');
+      const sector = this.retainedSectors.get(key) ?? [];
+      sector.push(target);
+      this.retainedSectors.set(key, sector);
+    }
     this.nextScan = 0;
     this.lastScan = null;
   }

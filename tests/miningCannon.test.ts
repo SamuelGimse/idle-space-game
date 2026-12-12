@@ -59,7 +59,7 @@ test('starter is automatic, slow, short ranged and has large deterministic sprea
 });
 
 test('power, disabled and unrestored states do not fire; in-flight shots continue', () => {
-  const { cannon } = create();
+  const { cannon, universe, inventory } = create();
   advance(cannon, 2, { ...ready, grantedWatts: 29 });
   advance(cannon, 2, { ...ready, operational: false });
   cannon.setAutomatic(false);
@@ -68,7 +68,21 @@ test('power, disabled and unrestored states do not fire; in-flight shots continu
   cannon.setAutomatic(true);
   advance(cannon, 1 / 30);
   equal(cannon.projectiles.length, 1);
+  for (let tick = 0; tick < 30 && cannon.impacts.length === 0; tick++)
+    advance(cannon, 1 / 30, { ...ready, grantedWatts: 0 });
+  const impact = cannon.impacts[0];
+  const asteroid = universe.target('asteroid');
+  ok(impact && asteroid);
+  equal(impact.shattered, false);
+  ok(
+    Math.abs(
+      Math.hypot(impact.position.x - asteroid.position.x, impact.position.y - asteroid.position.y) -
+        asteroid.radius,
+    ) < 1e-6,
+  );
+  equal(MiningCannon.fromSnapshot(universe, inventory, cannon.snapshot()).impacts.length, 0);
   advance(cannon, 2, { ...ready, grantedWatts: 0 });
+  equal(cannon.impacts.length, 0);
   equal(cannon.health('asteroid'), 3);
   equal(cannon.snapshot().nextShotId, 2);
   equal(cannon.snapshot().cooldown, 15);

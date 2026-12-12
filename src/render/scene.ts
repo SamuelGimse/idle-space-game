@@ -148,6 +148,12 @@ import {
   paintPlanet,
 } from './space.ts';
 import {
+  paintMiningImpact,
+  paintSpaceObject,
+  spaceObjectPadding,
+  spaceObjectRadius,
+} from './spaceObjects.ts';
+import {
   paintWeld,
   paintWorkProgress,
 } from './workEffects.ts';
@@ -871,57 +877,42 @@ export function startScene(
     }
     {
       const edge = camera.toWorld({ x: canvas.width, y: canvas.height });
+      const margin = spaceObjectPadding(camera.zoom);
       const targets =
         state.universe?.inBounds({
-          x: flight.x + origin.x - shipAnchor.x,
-          y: flight.y + origin.y - shipAnchor.y,
-          width: edge.x - origin.x,
-          height: edge.y - origin.y,
+          x: flight.x + origin.x - shipAnchor.x - margin,
+          y: flight.y + origin.y - shipAnchor.y - margin,
+          width: edge.x - origin.x + 2 * margin,
+          height: edge.y - origin.y + 2 * margin,
         }) ?? spaceTargets;
       for (const target of targets) {
         const point = camera.toViewport({
           x: shipAnchor.x + target.position.x - flight.x,
           y: shipAnchor.y + target.position.y - flight.y,
         });
-        const radius = target.radius * camera.zoom;
+        const radius = spaceObjectRadius(target, camera.zoom);
+        const extent = target.kind === 'planet' ? radius : radius * 1.55;
         if (
-          point.x + radius < 0 ||
-          point.y + radius < 0 ||
-          point.x - radius > canvas.width ||
-          point.y - radius > canvas.height
+          point.x + extent < 0 ||
+          point.y + extent < 0 ||
+          point.x - extent > canvas.width ||
+          point.y - extent > canvas.height
         )
           continue;
+        const salvaged =
+          target.kind === 'wreck' &&
+          (state.universe?.remaining(target.id) === 0 ||
+            (target.id === 'wreck' && !!state.wreckSalvaged));
         if (target.kind === 'planet') {
           paintPlanet(screen, target, point, radius);
         } else {
-          screen.save();
-          screen.translate(Math.round(point.x), Math.round(point.y));
-          screen.scale(radius / 16, radius / 16);
-          screen.beginPath();
-          screen.arc(0, 0, 16, 0, Math.PI * 2);
-          screen.clip();
-          if (target.kind === 'asteroid') {
-            block(screen, -12, -13, 22, 26, '#403936');
-            block(screen, -16, -7, 30, 15, '#63574e');
-            block(screen, -9, -11, 16, 19, '#786a5d');
-            block(screen, -4, -5, 6, 4, '#a88568');
-            block(screen, 4, 3, 6, 5, '#9a6346');
-            block(screen, -10, 6, 8, 6, '#342c30');
-          } else {
-            block(screen, -16, -5, 30, 10, '#413b40');
-            block(screen, -11, -10, 18, 20, '#61574e');
-            block(screen, 7, -8, 8, 16, '#443b36');
-            block(screen, -9, -6, 9, 11, '#29262e');
-            block(screen, 8, -3, 5, 4, '#9e7752');
-            block(screen, -14, 8, 5, 5, '#6b5241');
-          }
-          screen.restore();
+          paintSpaceObject(screen, target, point, radius, time, !!state.reducedEffects, salvaged);
         }
         if (state.grid && camera.exteriorView) {
           screen.strokeStyle = '#dba36b';
           screen.lineWidth = 1;
           screen.beginPath();
-          screen.arc(point.x, point.y, radius, 0, Math.PI * 2);
+          screen.arc(point.x, point.y, target.radius * camera.zoom, 0, Math.PI * 2);
           screen.stroke();
         }
         if (!camera.exteriorView || (state.universe && !state.universe.isKnown(target.id)))
@@ -929,14 +920,11 @@ export function startScene(
         screen.fillStyle = '#b4a18d';
         screen.font = '11px monospace';
         screen.textAlign = 'center';
-        const remaining = state.universe?.remaining(target.id);
-        const label =
-          target.kind === 'wreck' &&
-          (remaining === 0 || (target.id === 'wreck' && state.wreckSalvaged))
-            ? 'Salvaged wreck'
-            : target.id === 'wreck' && state.salvageReady
-              ? 'Svale wreck · Salvage ready'
-              : target.name;
+        const label = salvaged
+          ? 'Salvaged wreck'
+          : target.id === 'wreck' && state.salvageReady
+            ? 'Svale wreck · Salvage ready'
+            : target.name;
         screen.fillText(label, point.x, point.y + radius + 14);
       }
     }
@@ -989,11 +977,13 @@ export function startScene(
       const worldPoint = (point: FloorTile) =>
         relativePoint({ x: point.x - flight.x, y: point.y - flight.y });
       const zoom = camera.zoom;
+      if (!state.reducedEffects) {
+        for (const impact of mining.impacts)
+          paintMiningImpact(screen, impact, worldPoint(impact.position), zoom);
+      }
       for (const fragment of mining.fragments) {
         const point = worldPoint(fragment.position);
-        const size = Math.max(2, 4 * zoom);
-        if (evaMode) paintEvaOre(screen, art.equipment, point.x, point.y, Math.max(3, 7 * zoom));
-        else block(screen, point.x - size / 2, point.y - size / 2, size, size, '#b8906c');
+        paintEvaOre(screen, art.equipment, point.x, point.y, Math.max(3, 7 * zoom));
       }
       for (const shot of mining.projectiles) {
         const point = worldPoint(shot.position);
@@ -1069,21 +1059,29 @@ export function startScene(
         x: local.x - shipAnchor.x + flight.x,
         y: local.y - shipAnchor.y + flight.y,
       };
-      for (const target of state.universe?.around(location, 220) ?? spaceTargets) {
+      const zoom = camera.zoom;
+      const targets = state.universe?.around(location, spaceObjectPadding(zoom)) ?? spaceTargets;
+      let closest: Hotspot | undefined;
+      let closestDistance = Infinity;
+      for (const target of targets) {
         if (state.universe && !state.universe.isKnown(target.id)) continue;
         const x = shipAnchor.x + target.position.x - flight.x;
         const y = shipAnchor.y + target.position.y - flight.y;
-        if (Math.hypot(local.x - x, local.y - y) <= target.radius) {
-          return {
+        const distance = Math.hypot(local.x - x, local.y - y);
+        const radius = spaceObjectRadius(target, zoom) / zoom;
+        if (distance <= radius && distance < closestDistance) {
+          closestDistance = distance;
+          closest = {
             action: 'space-target',
             targetId: target.id,
-            x: x - target.radius,
-            y: y - target.radius,
-            width: target.radius * 2,
-            height: target.radius * 2,
+            x: x - radius,
+            y: y - radius,
+            width: radius * 2,
+            height: radius * 2,
           };
         }
       }
+      if (closest) return closest;
     }
     const actors: Hotspot[] = [];
     if (

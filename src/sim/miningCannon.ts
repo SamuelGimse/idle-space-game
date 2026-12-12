@@ -20,6 +20,14 @@ const fragmentDrag = 0.8;
 const maxFragments = 4096;
 const fixedStep = 1 / 30;
 const epsilon = 1e-8;
+export const miningImpactLifetime = 0.55;
+
+export type MiningImpact = {
+  readonly id: number;
+  readonly position: FloorTile;
+  readonly age: number;
+  readonly shattered: boolean;
+};
 
 type Projectile = {
   readonly id: number;
@@ -139,6 +147,7 @@ export class MiningCannon {
   private retiredTotal = 0;
   private shots: Projectile[] = [];
   private debris: Fragment[] = [];
+  private visibleImpacts: MiningImpact[] = [];
   private collected = new Set<string>();
   private pending: Upgrade | null = null;
 
@@ -176,6 +185,10 @@ export class MiningCannon {
 
   get fragments(): readonly Fragment[] {
     return this.debris.map(copyMotion);
+  }
+
+  get impacts(): readonly MiningImpact[] {
+    return this.visibleImpacts;
   }
 
   setAutomatic(enabled: boolean): void {
@@ -324,6 +337,17 @@ export class MiningCannon {
     }
     if (closest) {
       this.hit(closest, shot);
+      if (closest.kind === 'asteroid') {
+        this.visibleImpacts.push({
+          id: shot.id,
+          position: {
+            x: start.x + (end.x - start.x) * contact,
+            y: start.y + (end.y - start.y) * contact,
+          },
+          age: 0,
+          shattered: this.health(closest.id) === 0,
+        });
+      }
       return null;
     }
     const remainingRange = shot.remainingRange - distance;
@@ -376,6 +400,10 @@ export class MiningCannon {
     if (!Number.isFinite(dt) || dt <= 0 || dt > fixedStep + epsilon)
       throw new Error('Cannon requires a fixed simulation step');
     const captured = this.advanceFragments(dt, context.capture);
+    this.visibleImpacts = this.visibleImpacts.flatMap((impact) => {
+      const age = impact.age + dt;
+      return age < miningImpactLifetime ? [{ ...impact, age }] : [];
+    });
     this.shots = this.shots.flatMap((shot) => {
       const next = this.advanceShot(shot, dt);
       return next ? [next] : [];
