@@ -36,10 +36,13 @@ export function droneDockExterior(ship: Ship, shipPosition: FloorTile, heading: 
   const anchor = shipAnchorFor(ship);
   const center = sourceTileSize / 2;
   const gap = center + starterDroneSettings.clearance + 1;
-  const at = rotateShipPoint({
-    x: tile.x - anchor.x + center + x * gap,
-    y: tile.y - anchor.y + center + y * gap,
-  }, heading);
+  const at = rotateShipPoint(
+    {
+      x: tile.x - anchor.x + center + x * gap,
+      y: tile.y - anchor.y + center + y * gap,
+    },
+    heading,
+  );
   const forward = rotateShipPoint({ x, y }, heading);
   const position = { x: shipPosition.x + at.x, y: shipPosition.y + at.y };
   const exit = {
