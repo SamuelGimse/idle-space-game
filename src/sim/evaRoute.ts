@@ -33,9 +33,16 @@ const circleSides = 16;
 const maximumTargets = 24;
 const maximumPoints = 512;
 const tolerance = 1e-8;
+// Engineering bound above the current universe's +/- 4096 * 1,000,000 px.
+const coordinateLimit = 10_000_000_000;
 
 export function validEvaPoint(point: FloorTile): boolean {
-  return Number.isFinite(point?.x) && Number.isFinite(point?.y);
+  return (
+    Number.isFinite(point?.x) &&
+    Number.isFinite(point?.y) &&
+    Math.abs(point.x) <= coordinateLimit &&
+    Math.abs(point.y) <= coordinateLimit
+  );
 }
 
 export function evaDistance(first: FloorTile, second: FloorTile): number {
@@ -53,11 +60,16 @@ function obstacles(space: EvaSpace, clearance: number): Obstacles | null {
   if (
     !Number.isFinite(clearance) ||
     clearance <= 0 ||
+    clearance > coordinateLimit ||
     !validEvaPoint(space.shipPosition) ||
     space.targets.length > maximumTargets ||
+    new Set(space.targets.map((target) => target.id)).size !== space.targets.length ||
     space.targets.some(
       (target) =>
-        !validEvaPoint(target.position) || !Number.isFinite(target.radius) || target.radius <= 0,
+        !validEvaPoint(target.position) ||
+        !Number.isFinite(target.radius) ||
+        target.radius <= 0 ||
+        target.radius > coordinateLimit,
     )
   ) return null;
   return {
@@ -67,10 +79,12 @@ function obstacles(space: EvaSpace, clearance: number): Obstacles | null {
       width: part.width + 2 * clearance,
       height: part.height + 2 * clearance,
     })),
-    circles: space.targets.map((target) => ({
-      position: target.position,
-      radius: target.radius + clearance,
-    })),
+    circles: [...space.targets]
+      .sort((first, second) => first.id.localeCompare(second.id))
+      .map((target) => ({
+        position: target.position,
+        radius: target.radius + clearance,
+      })),
   };
 }
 

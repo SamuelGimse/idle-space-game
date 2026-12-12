@@ -64,7 +64,6 @@ export function enterEvaAirlock(state: EvaAirlockState, facts: EvaEntryFacts): E
   if (
     !validEvaAirlock(state) ||
     (state.phase !== 'ready' && state.phase !== 'complete') ||
-    !Object.values(facts).every((fact) => fact === true) ||
     !facts.airlockReady ||
     !facts.callumAvailable ||
     !facts.driveStopped ||

@@ -123,8 +123,13 @@ function workReady(plan: EvaExcursionPlan, environment: EvaEnvironment): boolean
 export function startEvaExcursion(
   plan: EvaExcursionPlan,
   environment: EvaEnvironment,
+  exteriorPosition: FloorTile,
 ): EvaExcursion | null {
+  const guide = plan.route?.[0];
   if (
+    !guide ||
+    !validEvaPoint(exteriorPosition) ||
+    evaDistance(guide, exteriorPosition) !== 0 ||
     !validPlan(plan) ||
     !shipSafe(plan, environment) ||
     !workReady(plan, environment) ||
@@ -167,7 +172,7 @@ export function tickEvaExcursion(
   if (current.phase === 'work') {
     if (
       !environment.workPowered ||
-      !evaTravelClear(environment, plan.route, length, length, plan.clearance)
+      !evaTravelClear(environment, plan.route, 0, length, plan.clearance)
     ) return current;
     const progress = Math.min(plan.workSeconds, current.progress + seconds);
     return { ...current, progress, phase: progress === plan.workSeconds ? 'inbound' : 'work' };
@@ -176,7 +181,10 @@ export function tickEvaExcursion(
   const distance = outbound
     ? Math.min(length, current.distance + plan.speed * seconds)
     : Math.max(0, current.distance - plan.speed * seconds);
-  if (!evaTravelClear(environment, plan.route, current.distance, distance, plan.clearance))
+  if (
+    !evaTravelClear(environment, plan.route, current.distance, distance, plan.clearance) ||
+    !evaTravelClear(environment, plan.route, 0, distance, plan.clearance)
+  )
     return outbound ? recallEvaExcursion(current) : current;
   const phase = outbound
     ? (distance === length ? 'work' : 'outbound')
