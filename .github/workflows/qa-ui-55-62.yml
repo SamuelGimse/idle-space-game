@@ -10,12 +10,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - task: radar
-            branch: task/55-radar-map
-            sha: f369f11b9ea0a54578a0da465c520387c07fa7d4
           - task: mobile
             branch: task/62-mobile-hud
-            sha: 199abf7802fc5e7316afe424e822c7dd3c296fd4
+            sha: fa2d4e809e58ca93ce21744e67e3442414f67f6f
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
