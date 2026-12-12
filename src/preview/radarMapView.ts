@@ -45,7 +45,9 @@ export function renderRadarMap(
   const sector = map.sector ? map.sector.x + ':' + map.sector.y : 'Unknown';
   const range = map.range === null ? 'Unavailable' : map.range + ' px';
   const heading = map.heading === null ? 'Stationary' : (Math.round(map.heading) % 360) + '°';
-  region.append(textNode('div', `Sector ${sector} · Range ${range} · Movement ${heading}`, 'summary'));
+  region.append(
+    textNode('div', `Sector ${sector} · Range ${range} · Movement ${heading}`, 'summary'),
+  );
   const diagram = svg('svg', { viewBox: '0 0 240 240', class: 'map', 'aria-hidden': 'true' });
   for (const radius of [radarMapRadius, radarMapRadius / 2]) {
     diagram.append(
@@ -95,7 +97,10 @@ export function renderRadarMap(
       textNode('strong', target.number + '. ' + target.label),
       textNode('small', target.state + (target.course ? ' · Current course' : '')),
     );
-    row.append(view, action('Course', 'Course to ' + target.name, () => course(target.id)));
+    row.append(
+      view,
+      action('Course', 'Course to ' + target.name, () => course(target.id)),
+    );
     targets.append(row);
   }
   region.append(
