@@ -631,8 +631,7 @@ function paintGreenhouseCanopy(c: Surface, left: number, width: number): void {
         if (y < sill) block(c, x, y, 1, 1, '#c2e6d3a5');
         if (y + 3 < sill) block(c, x, y + 3, 1, 1, '#8dbfb275');
       }
-      if (inset === end - start - 4 && paneHeight >= 8)
-        block(c, x, sill - 4, 1, 2, '#9ec9b67a');
+      if (inset === end - start - 4 && paneHeight >= 8) block(c, x, sill - 4, 1, 2, '#9ec9b67a');
     }
   }
 }
