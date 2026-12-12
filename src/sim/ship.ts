@@ -12,6 +12,11 @@ export type Rectangle = FloorTile & {
 export type Room = Rectangle & {
   readonly id: string;
   readonly roundedBow?: true;
+  readonly corridor?: {
+    readonly floor: readonly FloorTile[];
+    readonly walls: readonly FloorTile[];
+    readonly attachment: Door;
+  };
 };
 
 export type Fixture = Rectangle & {
@@ -92,7 +97,10 @@ export function roundedBowFloorWidth(room: Room, row: number): number {
 }
 
 export function contains(bounds: Rectangle, tile: FloorTile): boolean {
+  const corridor = (bounds as Room).corridor;
   return (
+    (!corridor ||
+      corridor.floor.some((point) => point.x === Math.floor(tile.x) && point.y === Math.floor(tile.y))) &&
     tile.x >= bounds.x &&
     tile.x < bounds.x + bounds.width &&
     tile.y >= bounds.y &&
@@ -128,7 +136,8 @@ function checkRoom(room: Room, others: readonly Room[]) {
   }
 }
 
-function wallTiles(room: Room): FloorTile[] {
+function wallTiles(room: Room): readonly FloorTile[] {
+  if (room.corridor) return room.corridor.walls;
   const border = {
     x: room.x - 1,
     y: room.y - 1,
@@ -216,6 +225,7 @@ export function buildShip(
       walls.set(tileKey(tile), tile);
     }
     for (const neighbor of rooms) {
+      if (neighbor.corridor || room.corridor) continue;
       const modular = layout.some((entry) => entry.id === 'main-corridor');
       const pair = [neighbor.id, room.id];
       const cross = pair.some((id) => id.startsWith('cross-'));
@@ -238,6 +248,21 @@ export function buildShip(
       }
     }
     rooms.push({ ...room });
+  }
+
+  for (const room of rooms) {
+    const attachment = room.corridor?.attachment;
+    if (!attachment) continue;
+    if (
+      !attachment.roomIds.includes(room.id) ||
+      !attachment.roomIds.every((id) => rooms.some((entry) => entry.id === id)) ||
+      attachment.tiles.length !== 1 ||
+      attachment.tiles.some((point) => !walls.has(tileKey(point))) ||
+      doors.some((door) => door.id === attachment.id || door.tiles.some((point) =>
+        attachment.tiles.some((tile) => tileKey(tile) === tileKey(point))))
+    )
+      throw new Error('Invalid corridor attachment: ' + room.id);
+    doors.push({ ...attachment });
   }
 
   for (const door of doors) {

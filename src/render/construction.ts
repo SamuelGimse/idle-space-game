@@ -37,6 +37,22 @@ export function paintBlueprint(c: Surface, blueprint: BlueprintVisual): void {
   const width = room.width * tile;
   const height = room.height * tile;
   c.save();
+  if (room.corridor) {
+    c.globalAlpha = 0.22;
+    for (const point of [...room.corridor.floor, ...room.corridor.walls]) {
+      const at = position(point);
+      block(c, at.x, at.y, tile, tile, color);
+      c.strokeStyle = color;
+      c.strokeRect(at.x + 0.5, at.y + 0.5, tile - 1, tile - 1);
+    }
+    c.globalAlpha = 1;
+    for (const point of door?.tiles ?? []) {
+      const at = position(point);
+      block(c, at.x + 4, at.y + 4, 8, 8, '#f9d77d');
+    }
+    c.restore();
+    return;
+  }
   c.globalAlpha = 0.18;
   block(c, start.x, start.y, width, height, color);
   c.globalAlpha = 1;

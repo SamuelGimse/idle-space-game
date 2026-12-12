@@ -109,7 +109,12 @@ export function paintFloor(c: Surface, room: Room, art: EquipmentArt) {
   const w = room.width * tile;
   const h = room.height * tile;
   c.save();
-  if (room.roundedBow) {
+  if (room.corridor) {
+    c.beginPath();
+    for (const point of room.corridor.floor)
+      c.rect((point.x - room.x) * tile, (point.y - room.y) * tile, tile, tile);
+    c.clip();
+  } else if (room.roundedBow) {
     c.beginPath();
     for (let row = 0; row < room.height; row++)
       c.rect(0, row * tile, roundedBowFloorWidth(room, row) * tile, tile);

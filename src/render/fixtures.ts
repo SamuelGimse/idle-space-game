@@ -228,6 +228,10 @@ export function illuminate(
   for (const room of world.rooms) {
     const { x, y } = position(room);
     if (power.ceiling && !world.lockedRooms?.has(room.id)) {
+      if (room.corridor) {
+        sources.push({ x: x + 48, y: y + 48, radius: 55, rgb: [1.1, 0.7, 0.4] });
+        continue;
+      }
       for (const off of railCenters(room)) {
         sources.push({
           x: x + off,

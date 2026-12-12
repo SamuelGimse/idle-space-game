@@ -75,6 +75,10 @@ export function collisionParts(ship: Ship): readonly Rectangle[] {
     }
   }
   for (const room of ship.rooms) {
+    if (room.corridor) {
+      for (const point of room.corridor.floor) addTile(point);
+      continue;
+    }
     add({
       ...tilePosition(room),
       width: room.width * sourceTileSize,
