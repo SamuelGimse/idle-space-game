@@ -1134,8 +1134,9 @@ export function startScene(
         mining.collectorNorth
           ? {
             enabled: mining.collector.enabled,
-            ready: mining.collector.buffered &&
-              (state.reducedEffects || Math.floor(time * 2) % 2 === 0),
+            ready:
+              mining.collector.buffered &&
+                (state.reducedEffects || Math.floor(time * 2) % 2 === 0),
           }
           : undefined,
       );

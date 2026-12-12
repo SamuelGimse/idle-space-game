@@ -218,7 +218,8 @@ export class PhysicalMining {
     this.inbound = canCollect ? this.captureCandidates(mounts.collector) : [];
     const bow = canFire
       ? mounts.bow.filter(
-        ({ id, muzzle }) => !this.damagedCannons.has(id) && this.cannon.wantsPower(muzzle, 'east'),
+        ({ id, muzzle }) =>
+          !this.damagedCannons.has(id) && this.cannon.wantsPower(muzzle, 'east'),
       )
       : [];
     const selected = bow.length ? bow[(this.cannon.shotSequence - 1) % bow.length] : undefined;

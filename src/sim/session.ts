@@ -287,20 +287,20 @@ export class CrewSession {
               if (work.kind === 'repair')
                 return (
                   work.damageVersion === 0 &&
-                  isBowCannonId(work.targetId) &&
-                  (this.mining?.cannonNeedsRepair(work.targetId) ?? false)
+                    isBowCannonId(work.targetId) &&
+                    (this.mining?.cannonNeedsRepair(work.targetId) ?? false)
                 );
               return (
                 this.cargoRestored &&
-                this.exploration.canSalvage(this.systems.position, work.targetId) &&
-                (work.targetId !== 'wreck' || !this.exploration.coffinFound)
+                  this.exploration.canSalvage(this.systems.position, work.targetId) &&
+                  (work.targetId !== 'wreck' || !this.exploration.coffinFound)
               );
             },
             deliver: (work) => {
               if (work.kind === 'repair')
                 return (
                   isBowCannonId(work.targetId) &&
-                  (this.mining?.repairCannon(work.targetId) ?? false)
+                    (this.mining?.repairCannon(work.targetId) ?? false)
                 );
               return (
                 this.exploration.salvage(
@@ -328,7 +328,8 @@ export class CrewSession {
         [this.ellie.travel, this.bot.travel],
         {
           canReceive: (quantity) =>
-            this.cargoRestored && (this.exploration.coffinFound || this.temporaryUsed + quantity <= 8),
+            this.cargoRestored &&
+              (this.exploration.coffinFound || this.temporaryUsed + quantity <= 8),
           deposit: (quantity) => this.production.receiveOre(quantity),
         },
       )
@@ -961,7 +962,8 @@ export class CrewSession {
       kind: target.kind,
       distance: Math.round(distance),
       remaining: this.systems.universe.remaining(id),
-      inRange: this.systems.withinRange(id) || (!!this.probe && target.kind === 'planet' && canMine),
+      inRange:
+        this.systems.withinRange(id) || (!!this.probe && target.kind === 'planet' && canMine),
       stopped: this.systems.stopped,
       canSalvage: this.evaEnabled
         ? this.canStartEva &&
@@ -2215,7 +2217,9 @@ export class CrewSession {
       }
       used += this.mining.powerAllocation.cannon + this.mining.powerAllocation.collector;
     }
-    const foodPowered = batteryStep ? batteryStep.available - used >= cultureWatts : this.foodPowered;
+    const foodPowered = batteryStep
+      ? batteryStep.available - used >= cultureWatts
+      : this.foodPowered;
     this.food.tick(dt, foodPowered);
     const miningPowered = batteryStep
       ? extractionWatts > 0

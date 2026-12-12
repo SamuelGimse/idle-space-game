@@ -516,7 +516,7 @@ export function paintStarterFixtureLights(
     block(c, 3, 3, 3, 1, '#f5deab');
   }
   if (fixture.id === 'coffin' && power.coffin) {
-    block(c, fixture.width * tile / 2 - 3, height / 2 - 2, 6, 3, '#bc90b2');
+    block(c, (fixture.width * tile) / 2 - 3, height / 2 - 2, 6, 3, '#bc90b2');
   }
   if (fixture.id === 'foodCultivator' && power.ceiling) {
     block(c, 4, 5, 2, 1, mint);

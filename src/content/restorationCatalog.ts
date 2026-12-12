@@ -161,6 +161,6 @@ export function isRestorationId(id: string): id is RestorationId {
 
 export function restorationRecipe(id: string, starterDeck = false): RestorationRecipe | undefined {
   return isRestorationId(id)
-    ? (starterDeck ? starterRecipes[id] : undefined) ?? restorationRecipes[id]
+    ? ((starterDeck ? starterRecipes[id] : undefined) ?? restorationRecipes[id])
     : undefined;
 }
