@@ -374,9 +374,10 @@ export class ProductionOrders {
   }
 
   /** Called by Callum's existing external-work dispatcher only at the station. */
-  workCraft(orderId: string, seconds: number): boolean {
+  workCraft(orderId: string, seconds: number, powered = true): boolean {
     const order = this.craftingOrder;
-    if (!order || order.id !== orderId || !Number.isFinite(seconds) || seconds <= 0) return false;
+    if (!powered || !order || order.id !== orderId || !Number.isFinite(seconds) || seconds <= 0)
+      return false;
     this.advance(order, seconds);
     return this.get(orderId)?.status === 'ready-output';
   }

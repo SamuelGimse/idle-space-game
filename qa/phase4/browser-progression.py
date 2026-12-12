@@ -189,6 +189,8 @@ def run(page, origin, output):
     button(page, 'Construction PC').click()
     expect(button(page, 'Queue workshop module')).to_be_enabled()
     expect(button(page, 'Queue storage module')).to_be_enabled()
+    expect(button(page, 'Upgrade radar')).to_be_disabled()
+    expect(button(page, 'Upgrade Work PC')).to_be_disabled()
     close(page)
     restore_room(page, 9.5, 18.5, 'Robot bay')
     after_bay = export_save(page)
@@ -251,10 +253,30 @@ def run(page, origin, output):
         assert stock(crafted, material) == 1
         assert stock(crafted, 'ironBar') == 0
 
+    button(page, 'Construction PC').click()
+    expect(button(page, 'Upgrade radar')).to_be_enabled()
+    expect(button(page, 'Upgrade Work PC')).to_be_enabled()
+    button(page, 'Upgrade radar').click()
+    expect(button(page, 'Upgrade radar')).to_be_disabled()
+    button(page, 'Upgrade Work PC').click()
+    expect(button(page, 'Upgrade Work PC')).to_be_disabled()
+    close(page)
+    button(page, 'Radar').click()
+    expect(page.get_by_role('region', name='Navigation map')).to_contain_text('Range 3600 px')
+    expect(button(page, 'Upgrade radar')).to_have_count(0)
+    close(page)
+    button(page, 'Work PC').click()
+    expect(page.locator('.popover')).to_contain_text('Work PC · Level 2')
+    expect(page.locator('.popover')).to_contain_text('/5 slots')
+    close(page)
+    upgraded = export_save(page)
+    assert upgraded['systems']['universe']['radarLevel'] == 2
+    assert upgraded['director']['computerLevel'] == 2
+    assert stock(upgraded, 'metalPlate') == stock(upgraded, 'mechanicalPart') == 0
     assert not errors, errors
-    (output / 'vue-progression-ledger.json').write_text(json.dumps(crafted, indent=2), encoding='utf-8')
+    (output / 'vue-progression-ledger.json').write_text(json.dumps(upgraded, indent=2), encoding='utf-8')
     page.screenshot(path=str(output / 'vue-progression.png'))
-    print('PASS Vue 42d: Svale, six ore, physical smelting with interruption/reload, Workshop, Pip, construction and both crafting recipes')
+    print('PASS Vue 42d: Svale, six ore, physical smelting with interruption/reload, Workshop, Pip, construction, both crafting recipes and paid Build PC upgrades')
 
 
 def main():

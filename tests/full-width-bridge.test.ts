@@ -97,7 +97,10 @@ test('PCs are offline on new game, Cargo hold enables Work PC and Workshop gates
   expect(session.workPcAvailable).toBe(true);
   expect(session.constructionAvailable).toBe(false);
   expect(session.director.enqueue('desk')).toBe(true);
-  expect(session.director.upgradeComputer()).toBe(5);
+  expect(session.director.upgradeComputer()).toBe(3);
+  expect(session.requestUpgrade('computer')).toBe(false);
+  expect(session.upgradeRadar()).toBe(false);
+  expect(session.upgradeCollector()).toBe(false);
   const saved = session.snapshot();
   expect(saved.bridgeRevision).toBe(2);
   const restored = new CrewSession(createModularHome());

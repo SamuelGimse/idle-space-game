@@ -58,6 +58,21 @@ export function drawCarriedMaterial(
 ): void {
   const left = x + (facing === 'west' ? -12 : facing === 'east' ? 3 : -4);
   const top = y - 15;
+  if (material === 'metalPlate') {
+    block(c, left, top + 2, 10, 5, '#21191a');
+    block(c, left + 1, top + 3, 8, 2, '#9daaa8');
+    block(c, left + 2, top + 3, 6, 1, '#d8d7c8');
+    block(c, left + 1, top + 5, 8, 1, '#526468');
+    return;
+  }
+  if (material === 'mechanicalPart') {
+    block(c, left + 2, top, 5, 8, '#21191a');
+    block(c, left, top + 2, 9, 4, '#21191a');
+    block(c, left + 2, top + 1, 5, 6, '#8b6740');
+    block(c, left + 1, top + 3, 7, 2, '#b59254');
+    block(c, left + 3, top + 3, 3, 2, '#3f3434');
+    return;
+  }
   const ore = material === 'ironOre';
   block(c, left + 1, top, 7, 1, '#21191a');
   block(c, left, top + 1, 9, 5, '#21191a');

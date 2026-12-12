@@ -8,6 +8,7 @@ export type Recipe = {
   readonly label: string;
   readonly input: { readonly material: MaterialId; readonly quantity: number };
   readonly durationSeconds: number;
+  readonly powerWatts: number;
   readonly output: { readonly material: MaterialId; readonly quantity: number };
 };
 
@@ -16,6 +17,7 @@ export const smeltIron = {
   stationId: 'furnace',
   label: 'Smelt iron',
   durationSeconds: 12,
+  powerWatts: 60,
   input: { material: 'ironOre', quantity: 1 },
   output: { material: 'ironBar', quantity: 1 },
 } as const satisfies Recipe;
@@ -27,6 +29,7 @@ export const craftRecipes = [
     stationId: 'craftBench',
     label: 'Craft metal plate',
     durationSeconds: 8,
+    powerWatts: 0,
     input: { material: 'ironBar', quantity: 1 },
     output: { material: 'metalPlate', quantity: 1 },
   },
@@ -35,6 +38,7 @@ export const craftRecipes = [
     stationId: 'makerBench',
     label: 'Craft mechanical part',
     durationSeconds: 16,
+    powerWatts: 20,
     input: { material: 'ironBar', quantity: 1 },
     output: { material: 'mechanicalPart', quantity: 1 },
   },
