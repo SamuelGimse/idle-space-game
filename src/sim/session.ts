@@ -317,12 +317,16 @@ export class CrewSession {
     this.travel.restore(saved.callum);
     this.ellie.restore(saved.ellie);
     this.director.restore(saved.director);
+    this.food.meals?.validateActors(this.travel, this.ellie, this.director.elapsedMinutes);
     if (
       (this.bot.enabled && this.director.transport) ||
       (this.construction.carried && this.carriedMaterial && !this.bot.enabled) ||
       (this.food.carryingHarvest && this.callumCargo) ||
       (this.food.meals?.active &&
-        (this.callumCargo || this.food.carryingHarvest || this.director.transport !== null)) ||
+        (this.callumCargo ||
+          this.food.carryingHarvest ||
+          this.director.transport !== null ||
+          saved.director.activeJob !== null)) ||
       this.usedCapacity > this.director.capacity
     ) {
       throw new Error('Invalid saved task ownership or queue capacity');
