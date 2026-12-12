@@ -47,6 +47,8 @@ it('powers the food maker during a solar outage and preserves charge across save
   expect(session.systems.snapshot().batteryCharge).toBeCloseTo(2385);
   expect(session.foodReadout.progress).toBeCloseTo(0.15);
   expect(session.solarReadout.battery?.status).toBe('Supplying 5 W');
+  expect(session.solarReadout.draw.cultivator).toBe(5);
+  expect(session.solarReadout.totalDraw).toBe(5);
 
   const restored = new CrewSession(createStarterHome());
   restored.restore(session.snapshot());
@@ -97,11 +99,18 @@ it('gives the selected system first claim during a power shortage and charges on
   session.tick(simulationStep);
   expect(session.furnaceReadout.progress).toBeGreaterThan(originalProgress);
   expect(session.mining?.powerAllocation.cannon).toBe(0);
+  expect(session.solarReadout.draw.smelter).toBe(60);
+  expect(session.solarReadout.draw.cannons).toBe(0);
 
   session.restore(scenario);
   expect(session.togglePowerPriority()).toBe(true);
   session.tick(simulationStep);
   expect(session.mining?.powerAllocation.cannon).toBe(45);
+  expect(session.solarReadout.draw.smelter).toBe(0);
+  expect(session.solarReadout.draw.cannons).toBe(45);
+  expect(session.systems.batteryGauges?.usage).toBeCloseTo(
+    session.solarReadout.totalDraw / session.solarReadout.electricalCapacity,
+  );
   expect(session.furnaceReadout.progress).toBe(originalProgress);
   expect(session.systems.snapshot().batteryCharge).toBeGreaterThan(0);
   const loaded = new CrewSession(createStarterHome(false));

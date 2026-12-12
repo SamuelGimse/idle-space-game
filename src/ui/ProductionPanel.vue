@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type {
+  AutomaticSmeltingMaterial,
   SmeltingRecipeId,
 } from '../content/recipes.ts';
 import type {
@@ -7,9 +8,8 @@ import type {
   ComponentId,
   StockView,
 } from '../sim/inventory.ts';
-import {
-  machinePriorities,
-  type MachinePriority,
+import type {
+  MachinePriority,
 } from '../sim/production.ts';
 import type {
   CrewSession,
@@ -26,9 +26,6 @@ import {
   capabilityReason,
 } from '../sim/workCapabilities.ts';
 import {
-  default as EquipmentProgress,
-} from './EquipmentProgress.vue';
-import {
   default as FurnaceConsole,
 } from './FurnaceConsole.vue';
 import {
@@ -38,7 +35,7 @@ import {
   default as OrderPriorityControls,
 } from './OrderPriorityControls.vue';
 
-const props = defineProps<{
+defineProps<{
   docked?: boolean;
   reducedEffects?: boolean;
   mode: 'production' | 'inventory' | 'computer' | 'robot';
@@ -59,10 +56,13 @@ const props = defineProps<{
   temporaryStorage?: boolean;
 }>();
 
+const feed = defineModel<SmeltingRecipeId>('feed', { default: 'smeltIron' });
+
 const emit = defineEmits<{
   order: [id: SmeltingRecipeId];
   upgrade: [id: UpgradeKind];
   priority: [priority: MachinePriority];
+  automaticMaterial: [material: AutomaticSmeltingMaterial];
   cancel: [id: string];
   pause: [id: string, paused: boolean];
   orderPriority: [id: string];
@@ -72,13 +72,6 @@ const emit = defineEmits<{
   useScrap: [];
   assign: [id: string, mode: TransportMode | 'default'];
 }>();
-
-function changePriority(event: Event): void {
-  if (!(event.target instanceof HTMLSelectElement)) return;
-  const value = event.target.value;
-  const priority = machinePriorities.find((entry) => entry === value);
-  if (priority) emit('priority', priority);
-}
 
 function assign(id: string, event: Event): void {
   if (!(event.target instanceof HTMLSelectElement)) return;
@@ -90,6 +83,7 @@ function assign(id: string, event: Event): void {
 <template>
   <section
     class="production-panel"
+    :class="{ 'machine-panel': docked && mode === 'production' }"
     aria-label="Materials and production"
   >
     <template
@@ -121,149 +115,25 @@ function assign(id: string, event: Event): void {
         }}
       </button>
     </template>
+    <FurnaceConsole
+      v-if="mode === 'production'"
+      v-model:feed="feed"
+      :furnace="furnace"
+      :compact="docked"
+      :reduced-effects="reducedEffects"
+      :machine-priority="machinePriority"
+      :can-inspect="docked || canOrder"
+      :equipment="equipment"
+      @order="emit('order', $event)"
+      @priority="emit('priority', $event)"
+      @automatic-material="emit('automaticMaterial', $event)"
+      @inspect="emit('inspect')"
+      @work="emit('work')"
+      @upgrade="emit('upgrade', $event)"
+    />
     <template
-      v-else-if="docked && mode === 'production'"
+      v-if="mode !== 'inventory' && (mode !== 'production' || !docked)"
     >
-      <div
-        class="smelter-operation"
-      >
-        <FurnaceConsole
-          :furnace="furnace"
-          compact
-          :reduced-effects="reducedEffects"
-        />
-        <div
-          class="smelter-controls"
-        >
-          <div
-            class="smelter-tools"
-          >
-            <button
-              type="button"
-              @click="emit('inspect')"
-            >
-              Send Callum to Smelter
-            </button>
-            <button
-              type="button"
-              @click="emit('work')"
-            >
-              Open Work PC
-            </button>
-            <label>
-              Auto
-              <select
-                :value="machinePriority"
-                aria-label="Automatic machine priority"
-                @change="changePriority"
-              >
-                <option
-                  v-for="priority in machinePriorities"
-                  :key="priority"
-                  :value="priority"
-                >
-                  {{ priority }}
-                </option>
-              </select>
-            </label>
-          </div>
-          <div
-            v-for="recipe in furnace.recipes"
-            :key="recipe.id"
-            class="smelter-tools"
-          >
-            <button
-              type="button"
-              :disabled="!recipe.canOrder"
-              @click="emit('order', recipe.id)"
-            >
-              {{ recipe.label }}
-            </button>
-            <small
-              v-if="recipe.required > 1 && !recipe.canOrder"
-            >Lv {{ recipe.required }}</small>
-            <small
-              v-else
-            >{{ recipe.inputQuantity }} {{ recipe.input }} → {{ recipe.batch }}
-              {{ recipe.output }} · {{ recipe.available }} available</small>
-          </div>
-          <small
-            v-if="furnace.orderRequirement"
-          >{{ furnace.orderRequirement }}</small>
-        </div>
-      </div>
-      <EquipmentProgress
-        v-if="equipment"
-        :option="equipment"
-        @upgrade="emit('upgrade', $event)"
-      />
-    </template>
-    <template
-      v-else
-    >
-      <div
-        v-if="mode === 'production'"
-        class="recipe"
-      >
-        <FurnaceConsole
-          :furnace="furnace"
-          :reduced-effects="reducedEffects"
-        />
-        <EquipmentProgress
-          v-if="equipment"
-          :option="equipment"
-          @upgrade="emit('upgrade', $event)"
-        />
-        <div
-          v-for="recipe in furnace.recipes"
-          :key="recipe.id"
-          class="row-controls"
-        >
-          <small>{{ recipe.batch }} × {{ recipe.input }} → {{ recipe.batch }} × {{ recipe.output }} ·
-            {{ recipe.seconds }} s · {{ recipe.available }} ore available</small>
-          <button
-            type="button"
-            :disabled="!recipe.canOrder"
-            @click="emit('order', recipe.id)"
-          >
-            {{ recipe.label }}
-          </button>
-          <small
-            v-if="recipe.required > 1 && !recipe.canOrder"
-          >Requires smelter level {{ recipe.required }}</small>
-        </div>
-        <div
-          class="row-controls"
-        >
-          <button
-            type="button"
-            :disabled="!canOrder"
-            @click="emit('inspect')"
-          >
-            Inspect furnace
-          </button>
-        </div>
-        <label>
-          Automatic priority
-          <select
-            :value="machinePriority"
-            aria-label="Automatic machine priority"
-            @change="changePriority"
-          >
-            <option
-              v-for="priority in machinePriorities"
-              :key="priority"
-              :value="priority"
-            >
-              {{ priority }}
-            </option>
-          </select>
-        </label>
-        <small>Automatic orders reserve available ore without using manual queue slots.</small>
-        <small
-          v-if="furnace.orderRequirement"
-        >{{ furnace.orderRequirement }}</small>
-      </div>
       <strong>Production queue · {{ rows.length }}</strong>
       <small>Priority first · arrows reorder waiting orders within the same priority.</small>
       <div
@@ -342,23 +212,14 @@ function assign(id: string, event: Event): void {
         </div>
       </div>
       <small
-        v-if="props.mode === 'production'"
+        v-if="mode === 'production'"
       >{{ summary }}</small>
     </template>
   </section>
 </template>
 
 <style scoped>
-.smelter-tools {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  break-inside: avoid;
-  margin-bottom: 3px;
-}
-.production-panel,
-.recipe {
+.production-panel {
   display: grid;
   gap: 8px;
   min-width: 0;
@@ -366,24 +227,8 @@ function assign(id: string, event: Event): void {
 .production-panel {
   padding: 6px 3px;
 }
-.smelter-operation {
-  display: grid;
-  align-items: start;
-  grid-template-columns: minmax(160px, 0.7fr) minmax(0, 1fr);
-  gap: 7px;
-}
-.smelter-controls {
-  min-width: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-content: start;
-  gap: 0 7px;
-}
-@media (max-width: 640px), (max-height: 500px) {
-  .smelter-operation,
-  .smelter-controls {
-    display: contents;
-  }
+.machine-panel {
+  padding: 0;
 }
 .queue-list {
   display: grid;

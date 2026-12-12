@@ -30,6 +30,7 @@ import {
   Journey,
 } from '../src/sim/journey.ts';
 import {
+  isAutomaticOrder,
   ProductionOrders,
 } from '../src/sim/production.ts';
 import {
@@ -231,6 +232,68 @@ test('level ten smelter unlocks copper and preserves the original queued iron ba
   assert.equal(session.ironOre.total, 1);
   assert.equal(session.ironOre.reserved, 0);
   assert.equal(session.ironBars.total, 1);
+});
+
+test('automatic smelting honors fixed materials, follows available ores, and saves the choice', () => {
+  const setup = () => new CrewSession(createStarterHome(false), undefined, 0);
+  let session = setup();
+  const seed = session.snapshot();
+  seed.equipmentLevels.smelter = 20;
+  Object.assign(seed.production.stock, { ironOre: 1, copperOre: 3, titaniumOre: 2, scrap: 2 });
+  session.restore(seed);
+  session.director.setClock(540);
+  const until = (done) => {
+    for (let step = 0; step < 4500 && !done(); step++) session.tick(1 / 30);
+    assert.ok(done(), session.status);
+  };
+  const automaticOrder = () =>
+    session.production.pending.find((order) => isAutomaticOrder(order.id));
+
+  assert.equal(session.furnaceReadout.automaticMaterial, 'smeltIron');
+  session.setMachinePriority('normal');
+  session.tick(1 / 30);
+  const iron = automaticOrder();
+  assert.equal(iron?.recipeId, 'smeltIron');
+  assert.equal(iron?.status, 'reserved');
+  assert.equal(session.ironOre.reserved, 1);
+
+  session.setAutomaticSmeltingMaterial('smeltCopper');
+  assert.equal(session.production.get(iron.id)?.status, 'cancelled');
+  assert.equal(session.ironOre.available, 1);
+  until(() => session.furnaceReadout.charge?.input === 'copperOre');
+  assert.equal(automaticOrder()?.recipeId, 'smeltCopper');
+  const checkpoint = session.snapshot();
+  session = setup();
+  session.restore(checkpoint);
+  assert.equal(session.furnaceReadout.automaticMaterial, 'smeltCopper');
+
+  session.setAutomaticSmeltingMaterial('smeltIron');
+  assert.equal(automaticOrder()?.recipeId, 'smeltCopper');
+  until(() => session.ironBars.total === 1);
+  assert.equal(session.metals.copperBar.total, 3);
+  assert.equal(session.metals.titaniumOre.total, 2);
+  for (let step = 0; step < 30; step++) session.tick(1 / 30);
+  assert.equal(automaticOrder(), undefined);
+
+  session.setAutomaticSmeltingMaterial('auto');
+  until(() => session.metals.titaniumBar.total === 2);
+  assert.equal(session.scrap.total, 2);
+  for (let step = 0; step < 30; step++) session.tick(1 / 30);
+  assert.equal(automaticOrder(), undefined);
+  assert.equal(session.snapshot().automaticSmeltingMaterial, 'auto');
+
+  const early = setup();
+  early.setAutomaticSmeltingMaterial('smeltCopper');
+  assert.equal(early.furnaceReadout.automaticMaterial, 'smeltIron');
+  assert.throws(
+    () =>
+      early.restore({
+        ...early.snapshot(),
+        automaticSmeltingMaterial: 'smeltCopper',
+      }),
+    /Invalid automatic smelting material/,
+  );
+  assert.equal(early.furnaceReadout.automaticMaterial, 'smeltIron');
 });
 
 test('manual flight wakes Callum at night and he returns to bed after leaving the controls', () => {

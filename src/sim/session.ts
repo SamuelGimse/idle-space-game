@@ -15,6 +15,8 @@ import {
   stationsFor,
 } from '../content/home.ts';
 import {
+  type AutomaticSmeltingMaterial,
+  automaticSmeltingRecipes,
   type CraftRecipeId,
   craftRecipes,
   craftStationNames,
@@ -125,6 +127,7 @@ import {
   PhysicalMining,
 } from './physicalMining.ts';
 import {
+  automaticOrderId,
   canCancelProduction,
   isAutomaticOrder,
   machinePriorities,
@@ -248,6 +251,16 @@ export const demoTimes = [
   { minute: 420, label: '07:00 Work' },
 ] as const;
 
+const idleElectricalDraw = {
+  smelter: 0,
+  workshop: 0,
+  cultivator: 0,
+  cannons: 0,
+  collector: 0,
+  pipCharger: 0,
+  extraction: 0,
+};
+
 export class CrewSession {
   readonly travel: Journey;
   readonly director: CrewDirector;
@@ -270,8 +283,10 @@ export class CrewSession {
   private queuedDrone: SpaceTargetId | null = null;
   private nextProductionId = 1;
   private equipmentLevels = { ...initialEquipmentLevels };
+  private automaticSmeltingMaterial: AutomaticSmeltingMaterial = smeltIron.id;
   private completingComputerInstallation = false;
   private powerPriority: PowerPriority = 'production';
+  private electricalDraw = idleElectricalDraw;
   private builderTool: 'installed' | 'assigned' | null = null;
   private policy: TransportMode = 'callum';
   private readonly assignments = new Map<string, TransportMode>();
@@ -476,6 +491,9 @@ export class CrewSession {
         ? { robotProcessor: processor }
         : {}),
       machinePriority: this.machinePriority,
+      ...(this.automaticSmeltingMaterial !== smeltIron.id
+        ? { automaticSmeltingMaterial: this.automaticSmeltingMaterial as AutomaticSmeltingMaterial }
+        : {}),
       layout: (this.world.layoutId ?? 'home-v3') as HomeLayout,
       ...(this.world.layoutId === 'home-v4'
         ? {
@@ -536,6 +554,7 @@ export class CrewSession {
     }
     this.construction.restoreGeometry(saved.construction);
     this.systems.restore(saved.systems);
+    this.electricalDraw = idleElectricalDraw;
     const queuedDrone = saved.queuedDrone ?? null;
     if (
       queuedDrone !== null &&
@@ -603,7 +622,22 @@ export class CrewSession {
     if (saved.layout !== 'home-v4') saved.layout = 'home-v3';
     this.actors.resetYields();
     this.restoreEquipmentLevels(saved.equipmentLevels);
+    const material =
+      saved.automaticSmeltingMaterial === undefined
+        ? smeltIron.id
+        : saved.automaticSmeltingMaterial;
+    if (material !== 'auto' && !this.automaticRecipes.some((recipe) => recipe.id === material))
+      throw new Error('Invalid automatic smelting material');
+    this.automaticSmeltingMaterial = material;
     this.production.restore(saved.production);
+    if (
+      this.production.pending.some(
+        (order) =>
+          isAutomaticOrder(order.id) &&
+          !this.automaticRecipes.some((recipe) => recipe.id === order.recipeId),
+      )
+    )
+      throw new Error('Automatic smelting order requires an unlocked recipe');
     if (saved.restoration) this.restoration.restore(saved.restoration);
     if (
       !this.workshopRestored &&
@@ -1305,7 +1339,9 @@ export class CrewSession {
     return {
       condition,
       state,
+      automaticMaterial: this.automaticSmeltingMaterial,
       orderRequirement: this.smeltIronRequirement,
+      level: this.equipmentLevels.smelter,
       batch: equipmentBatch(this.equipmentLevels.smelter),
       recipes: this.smeltingChoices,
       charge: recipe ? { input: recipe.input.material, output: recipe.output?.material } : null,
@@ -1332,7 +1368,10 @@ export class CrewSession {
     const battery = this.systems.battery;
     return {
       generation: this.systems.generation,
-      capacity: 100,
+      capacity: this.systems.solarCapacity,
+      electricalCapacity: this.systems.electricalCapacity,
+      draw: this.electricalDraw,
+      totalDraw: Object.values(this.electricalDraw).reduce((sum, watts) => sum + watts, 0),
       demand: demand + (mining?.cannon ?? 0) + (mining?.collector ?? 0),
       powerPriority: this.starterDeck ? this.powerPriorityLabel : null,
       battery: battery && {
@@ -1434,13 +1473,38 @@ export class CrewSession {
   setMachinePriority(priority: MachinePriority): void {
     if (!machinePriorities.includes(priority) || !this.furnaceRestored) return;
     this.production.automaticPriority = priority;
-    if (priority === 'off') {
-      for (const order of this.production.pending) {
-        if (isAutomaticOrder(order.id) && canCancelProduction(order))
-          this.cancelProduction(order.id);
-      }
-    }
+    if (priority === 'off') this.cancelWaitingAutomaticProduction();
     this.refreshProductionDispatch();
+  }
+
+  private get automaticRecipes() {
+    const level = this.equipmentLevels.smelter;
+    return automaticSmeltingRecipes.filter(
+      (recipe) => recipe.level <= level && (this.starterDeck || recipe.id === smeltIron.id),
+    );
+  }
+
+  setAutomaticSmeltingMaterial(material: AutomaticSmeltingMaterial): void {
+    if (
+      !this.furnaceRestored ||
+      this.automaticSmeltingMaterial === material ||
+      (material !== 'auto' && !this.automaticRecipes.some((recipe) => recipe.id === material))
+    )
+      return;
+    this.automaticSmeltingMaterial = material;
+    if (material !== 'auto') this.cancelWaitingAutomaticProduction(material);
+    this.refreshProductionDispatch();
+  }
+
+  private cancelWaitingAutomaticProduction(except?: SmeltingRecipeId): void {
+    for (const order of this.production.pending) {
+      if (
+        order.recipeId !== except &&
+        isAutomaticOrder(order.id) &&
+        this.production.cancel(order.id)
+      )
+        this.assignments.delete(order.id);
+    }
   }
 
   private automaticProduction(): void {
@@ -1450,7 +1514,6 @@ export class CrewSession {
       !this.cargoRestored ||
       !this.storageReady ||
       !this.furnaceHasPower ||
-      this.ironOre.available < 1 ||
       this.production.pending.some((order) => isAutomaticOrder(order.id))
     )
       return;
@@ -1462,12 +1525,19 @@ export class CrewSession {
         this.construction.active)
     )
       return;
+    const material = this.automaticSmeltingMaterial;
+    const recipe = this.automaticRecipes.find(
+      (candidate) =>
+        (material === 'auto' || candidate.id === material) &&
+        this.inventory.view(candidate.input.material).available >= candidate.input.quantity,
+    );
+    if (!recipe) return;
     let id: string;
     do {
-      id = `auto-iron-${this.nextProductionId++}`;
+      id = automaticOrderId(recipe.id, this.nextProductionId++);
     } while (this.production.get(id));
-    const batch = this.batchFor(smeltIron.input.material, 'smelter');
-    this.production.submit(id, smeltIron.id, batch > 1 ? { batch } : {});
+    const batch = this.batchFor(recipe.input.material, 'smelter', recipe.input.quantity);
+    this.production.submit(id, recipe.id, batch > 1 ? { batch } : {});
     this.director.refreshProduction();
   }
 
@@ -2039,12 +2109,7 @@ export class CrewSession {
   }
 
   enterOrbit(id: SpaceTargetId): boolean {
-    if (
-      this.exclusiveExteriorWork ||
-      (this.starterDeck && this.systems.manualRequested) ||
-      !this.systems.enterOrbit(id)
-    )
-      return false;
+    if (this.exclusiveExteriorWork || !this.systems.enterOrbit(id)) return false;
     if (this.travel.active?.id === 'manual-flight') this.travel.cancel();
     this.exploration.stopMining();
     return true;
@@ -3030,6 +3095,8 @@ export class CrewSession {
           inputQuantity: recipe.input.quantity * batch,
           input: materialNames[recipe.input.material],
           output: materialNames[recipe.output.material],
+          inputMaterial: recipe.input.material,
+          outputMaterial: recipe.output.material,
           seconds: (recipe.durationSeconds / equipmentSpeed(level)).toFixed(1),
           canOrder:
             this.smeltIronRequirement === null &&
@@ -3111,7 +3178,7 @@ export class CrewSession {
       this.systems.solarEnabled,
       this.systems.battery,
       this.powerPriority,
-      this.systems.batteryGauges?.usage,
+      this.electricalDraw,
       this.systems.manualRequested,
       this.systems.autoTarget,
       this.systems.orbitTarget,
@@ -3137,6 +3204,7 @@ export class CrewSession {
       this.canSalvageWreck,
       this.canMine,
       this.machinePriority,
+      this.automaticSmeltingMaterial,
       this.manualFlightReady,
       this.systems.heading,
       director.queue,
@@ -3203,7 +3271,8 @@ export class CrewSession {
       ? {
         solar: this.systems.generation,
         available: this.systems.availablePower,
-        industrial: (this.furnaceWorking ? 60 : 0) + this.craftPowerSupplied,
+        smelter: this.furnaceWorking ? 60 : 0,
+        workshop: this.craftPowerSupplied,
       }
       : null;
     this.director.tick(dt);
@@ -3218,15 +3287,16 @@ export class CrewSession {
       (this.exploration.probe ? this.systems.orbitTarget === miningTarget : this.systems.stopped) &&
       !this.systems.manualRequested &&
       (!miningTarget || !this.miningRequirement(miningTarget));
+    const industrialWatts = batteryStep ? batteryStep.smelter + batteryStep.workshop : 0;
     const extractionWatts =
       batteryStep &&
       miningTarget &&
       canPowerExtraction &&
-      batteryStep.available - batteryStep.industrial - priorityWatts >= 40
+      batteryStep.available - industrialWatts - priorityWatts >= 40
         ? 40
         : 0;
     const foodDemand = this.food.powerDemand;
-    let used = (batteryStep?.industrial ?? 0) + extractionWatts;
+    let used = industrialWatts + extractionWatts;
     if (this.mining && !miningFirst) {
       const available = batteryStep
         ? batteryStep.available - used - foodDemand
@@ -3253,11 +3323,22 @@ export class CrewSession {
       this.systems.orbitTarget,
     );
     if (batteryStep) {
-      const supplied = used + (foodPowered ? foodDemand : 0);
-      const chargerWatts = this.botAvailable
+      const cultivator = foodPowered ? foodDemand : 0;
+      const supplied = used + cultivator;
+      const pipCharger = this.botAvailable
         ? this.bot.receiveCharge(dt, batteryStep.available - supplied)
         : 0;
-      this.systems.settleBattery(dt, batteryStep.solar, supplied + chargerWatts);
+      const mining = this.mining?.powerAllocation;
+      this.electricalDraw = {
+        smelter: batteryStep.smelter,
+        workshop: batteryStep.workshop,
+        cultivator,
+        cannons: mining?.cannon ?? 0,
+        collector: mining?.collector ?? 0,
+        pipCharger,
+        extraction: extractionWatts,
+      };
+      this.systems.settleBattery(dt, batteryStep.solar, supplied + pipCharger);
     }
     this.construction.allocate();
     for (const id of this.assignments.keys()) {

@@ -56,6 +56,34 @@ function until(session: CrewSession, done: () => boolean): void {
   ok(done(), session.status);
 }
 
+test('manual flight hands off a moving compact ship to orbit and releases the pilot', () => {
+  const { session } = setup();
+  session.director.setClock(540);
+  session.toggleManualFlight();
+  until(session, () => session.manualFlightReady);
+  ok(session.pilotSeated);
+  equal(session.enterOrbit('asteroid'), false);
+  ok(session.pilotSeated);
+
+  ok(session.setFlightKey('KeyA', true));
+  session.tick(0.3);
+  ok(session.systems.speed > 0);
+  equal(session.targetReadout(planetId)?.orbit?.requirement, null);
+  const position = session.systems.position;
+  ok(session.enterOrbit(planetId));
+  deepStrictEqual(session.systems.position, position);
+  equal(session.systems.orbitTarget, planetId);
+  equal(session.systems.manualRequested, false);
+  equal(session.pilotSeated, false);
+
+  const restored = setup().session;
+  restored.restore(session.snapshot());
+  equal(restored.systems.orbitTarget, planetId);
+  equal(restored.pilotSeated, false);
+  restored.tick(2);
+  ok(restored.systems.position.x !== position.x || restored.systems.position.y !== position.y);
+});
+
 test('compact probe seals the shared chamber, conserves cargo, and resumes a returning checkpoint', () => {
   const { door, session } = setup();
   const sourceStock = session.systems.universe.remaining(planetId);

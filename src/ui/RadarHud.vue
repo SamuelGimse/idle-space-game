@@ -27,6 +27,7 @@ const props = defineProps<{
   map: RadarProjection;
   closable: boolean;
   flight: CrewSession['flightReadout'];
+  manualFlight: boolean;
   level: number;
   discoveries: number;
   targets: readonly NonNullable<ReturnType<CrewSession['targetReadout']>>[];
@@ -40,6 +41,7 @@ const emit = defineEmits<{
   select: [id: SpaceTargetId];
   inspect: [id: SpaceTargetId];
   course: [id: SpaceTargetId];
+  exitManual: [];
 }>();
 
 const selected = ref<SpaceTargetId | null>(null);
@@ -132,7 +134,9 @@ function step(direction: number): void {
       </header>
       <FlightInstrument
         :flight="flight"
+        :manual-flight="manualFlight"
         show-bow
+        @exit-manual="emit('exitManual')"
       />
       <ReadoutGauge
         v-if="flight.probe"

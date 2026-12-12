@@ -12,9 +12,12 @@ const props = withDefaults(
     flight: CrewSession['flightReadout'];
     showTarget?: boolean;
     showBow?: boolean;
+    manualFlight?: boolean;
   }>(),
   { showTarget: true },
 );
+
+const emit = defineEmits<{ exitManual: [] }>();
 
 const segments = 8;
 const speed = computed(() =>
@@ -126,6 +129,14 @@ const heading = computed(() =>
       class="target"
       :title="destination"
     >{{ destination }}</small>
+    <button
+      v-if="manualFlight"
+      class="manual-exit"
+      type="button"
+      @click="emit('exitManual')"
+    >
+      Exit manual mode
+    </button>
   </div>
 </template>
 
@@ -276,6 +287,17 @@ header strong {
 }
 .thrust i.lit {
   background: #f4a263;
+}
+.manual-exit {
+  min-height: 26px;
+  padding: 2px 4px;
+  color: #ffe0ab;
+  background: #3d2921;
+  border: 1px solid #9b7050;
+  font: inherit;
+}
+.manual-exit:hover {
+  background: #53382b;
 }
 .target {
   overflow: hidden;

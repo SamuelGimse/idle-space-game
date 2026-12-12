@@ -761,7 +761,8 @@ select {
   height: auto;
   font-size: 12px;
 }
-.edge-hud.radar-open .current {
+.edge-hud.radar-open .current,
+.edge-hud.mode-power .current {
   display: none;
 }
 .edge-hud .person {
@@ -960,7 +961,8 @@ select {
     justify-self: end;
   }
   .edge-hud.radar-open,
-  .edge-hud.mode-guns {
+  .edge-hud.mode-guns,
+  .edge-hud.mode-power {
     --radar-top: calc(var(--edge-top) + 75px);
   }
 }
@@ -991,7 +993,8 @@ select {
     --radar-size: min(145px, 43vw);
   }
   .edge-hud.radar-open,
-  .edge-hud.mode-guns {
+  .edge-hud.mode-guns,
+  .edge-hud.mode-power {
     --radar-top: calc(var(--edge-top) + 43px);
   }
 }
@@ -1003,6 +1006,24 @@ select {
   background: #243b39;
   border-color: #81bca7;
   color: #dcffe9;
+}
+.edge-hud .smelter-panel {
+  --smelter-margin: max(var(--edge-left), var(--edge-right));
+  width: min(464px, calc(100% - 2 * var(--smelter-margin)));
+  justify-self: end;
+  margin-inline-end: var(--smelter-margin);
+  padding: 4px 6px 6px;
+  border-inline: 1px solid #795c48;
+  max-height: calc(100dvh - var(--toolbar-overlay-height) - 54px);
+  overflow-y: auto;
+  scrollbar-gutter: auto;
+}
+.edge-hud .smelter-panel .heading {
+  justify-content: flex-start;
+  padding-inline-end: 35px;
+}
+.edge-hud .smelter-panel .close {
+  inset-inline-end: 6px;
 }
 .mode-build .edge-panel {
   border-color: #588b8c;

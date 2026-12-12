@@ -18,6 +18,7 @@ import {
   stationsFor,
 } from '../content/home.ts';
 import type {
+  AutomaticSmeltingMaterial,
   CraftRecipeId,
   SmeltingRecipeId,
 } from '../content/recipes.ts';
@@ -880,8 +881,15 @@ export function useDeckView(sprites: SpriteSet) {
     session.toggleManualFlight();
     queueRevision.value++;
   }
+  function exitManualFlight(): void {
+    if (session.systems.manualRequested) toggleManualFlight();
+  }
   function setMachinePriority(priority: MachinePriority): void {
     session.setMachinePriority(priority);
+    update();
+  }
+  function setAutomaticSmeltingMaterial(material: AutomaticSmeltingMaterial): void {
+    session.setAutomaticSmeltingMaterial(material);
     update();
   }
   function setCourse(target: SpaceTargetId | null): void {
@@ -1543,8 +1551,10 @@ export function useDeckView(sprites: SpriteSet) {
     toggleDrivePipe,
     toggleDriveBoost,
     manualFlight,
+    exitManualFlight,
     machinePriority,
     setMachinePriority,
+    setAutomaticSmeltingMaterial,
     storageReady,
     coffinFound,
     miningReadout,

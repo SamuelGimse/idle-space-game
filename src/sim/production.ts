@@ -6,6 +6,7 @@ import {
 import {
   equipmentForRecipe,
   equipmentRecipe,
+  isAutomaticSmeltingRecipe,
   isInstallationRecipe,
   isRecipeId,
   isSmeltingRecipe,
@@ -37,8 +38,20 @@ import {
 export const machinePriorities = ['off', 'low', 'normal', 'high'] as const;
 export type MachinePriority = (typeof machinePriorities)[number];
 
+const ironOrderPrefix = 'auto-iron-';
+const smeltingOrderPrefix = 'auto-smelt-';
+
 export function isAutomaticOrder(id: string): boolean {
-  return id.startsWith('auto-iron-');
+  return id.startsWith(ironOrderPrefix) || id.startsWith(smeltingOrderPrefix);
+}
+
+export function automaticOrderId(recipe: RecipeId, sequence: number): string {
+  return (recipe === smeltIron.id ? ironOrderPrefix : smeltingOrderPrefix) + sequence;
+}
+
+function acceptsRecipe(id: string, recipeId: RecipeId): boolean {
+  if (id.startsWith(ironOrderPrefix)) return recipeId === smeltIron.id;
+  return !isAutomaticOrder(id) || isAutomaticSmeltingRecipe(recipeId);
 }
 
 export type ProductionStatus =
@@ -266,7 +279,7 @@ export class ProductionOrders {
         !isRecipeId(order.recipeId) ||
         !validSelection(order) ||
         order.stationId !== productionRecipe(order).stationId ||
-        (isAutomaticOrder(order.id) && order.recipeId !== smeltIron.id) ||
+        !acceptsRecipe(order.id, order.recipeId) ||
         !Object.hasOwn(productionStatusLabels, order.status) ||
         (order.paused !== undefined && typeof order.paused !== 'boolean') ||
         (order.priority !== undefined &&
@@ -399,8 +412,8 @@ export class ProductionOrders {
       return existing;
     }
     const recipe = recipeFor(recipeId);
-    if (isAutomaticOrder(id) && recipeId !== smeltIron.id)
-      throw new Error('Automatic order requires furnace recipe');
+    if (!acceptsRecipe(id, recipeId))
+      throw new Error('Automatic order requires a matching ore smelting recipe');
     const order: ProductionOrder = {
       id,
       ...selection,
