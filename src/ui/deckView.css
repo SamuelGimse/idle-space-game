@@ -385,7 +385,7 @@ label output {
   .dock {
     bottom: 7px;
   }
-  .hint {
+  .hint:not(.notice) {
     display: none;
   }
   .choices button {

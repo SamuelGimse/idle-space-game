@@ -342,6 +342,7 @@ function changeTransportPolicy(event: Event): void {
         <div
           v-if="hasHint"
           class="hint"
+          :class="{ notice: note }"
         >
           {{ hint }}
         </div>
