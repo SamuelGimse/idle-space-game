@@ -84,26 +84,6 @@ function plate(
   if (height > 7) block(c, x + 3, y + height - 5, width - 6, 1, '#222029');
 }
 
-function wash(c: Surface, toilet: boolean): void {
-  const height = toilet ? 16 : 32;
-  plate(c, 1, 0, 14, height, '#355054', '#89aaa3');
-  for (let y = 5; y < height - 3; y += 6) block(c, 3, y, 10, 1, '#486d70');
-  if (toilet) {
-    plate(c, 4, 2, 8, 5, '#95a9a1', '#cbc9ad');
-    block(c, 4, 7, 8, 5, '#a6b6ad');
-    block(c, 5, 8, 6, 3, '#52767c');
-    block(c, 6, 12, 4, 2, '#889a99');
-    return;
-  }
-  block(c, 3, 3, 10, 1, '#adc6bb');
-  block(c, 9, 7, 3, 3, '#9fcbbd');
-  for (const x of [5, 7, 9]) block(c, x, 11 + (x % 5), 1, 3, '#b3cfc68a');
-  block(c, 6, 24, 4, 3, '#242d32');
-  block(c, 7, 24, 2, 1, '#b1c7b7');
-  block(c, 2, 13, 2, 8, '#9aaead');
-  block(c, 2, 17, 3, 1, '#e5d4b4');
-}
-
 function bear(c: Surface, x: number, y: number): void {
   block(c, x + 1, y + 4, 6, 5, '#704032');
   block(c, x, y, 3, 3, '#75412f');
@@ -118,8 +98,8 @@ function bear(c: Surface, x: number, y: number): void {
 }
 
 function bed(c: Surface, child: boolean): void {
-  const width = child ? 32 : 16;
-  const height = child ? 16 : 48;
+  const width = 32;
+  const height = child ? 16 : 32;
   plate(c, 1, 1, width - 2, height - 1, '#724a3e', '#b98768');
   block(c, 3, 3, width - 6, height - 7, '#d2b89b');
   if (child) {
@@ -133,22 +113,45 @@ function bed(c: Surface, child: boolean): void {
     bear(c, 17, 3);
     return;
   }
-  block(c, 4, 4, 8, 8, '#f1dcc0');
-  block(c, 3, 14, 10, 29, '#9b6554');
-  block(c, 3, 14, 10, 2, '#d19d72');
-  for (const y of [21, 31, 40]) block(c, 4, y, 8, 1, '#b88265');
-  block(c, 4, 43, 8, 2, '#69483f');
+  block(c, 6, 4, 20, 8, '#ece0bd');
+  block(c, 7, 10, 18, 2, '#c5af99');
+  block(c, 3, 13, 26, 16, '#785f73');
+  block(c, 3, 13, 26, 3, '#aa8491');
+  block(c, 4, 26, 24, 2, '#584352');
+  for (const x of [7, 15, 23]) block(c, x, 17, 1, 8, '#9f7888');
 }
 
 function sofa(c: Surface): void {
-  plate(c, 1, 1, 30, 15, '#6e4d4b', '#b28b79');
-  block(c, 4, 3, 24, 4, '#8c665a');
-  for (const x of [4, 17]) {
-    block(c, x, 9, 11, 4, '#ba8d70');
-    block(c, x, 9, 11, 1, '#deab84');
+  plate(c, 1, 1, 14, 30, '#704b4c', '#c59a80');
+  block(c, 11, 3, 3, 25, '#9a675b');
+  block(c, 11, 4, 1, 23, '#d29776');
+  for (const y of [6, 17]) {
+    block(c, 3, y, 7, 9, '#c69273');
+    block(c, 3, y, 2, 9, '#e4b48a');
+    block(c, 4, y + 8, 6, 1, '#94675d');
   }
-  block(c, 2, 7, 3, 7, '#a07865');
-  block(c, 27, 7, 3, 7, '#a07865');
+  block(c, 2, 3, 8, 3, '#9e7469');
+  block(c, 2, 26, 8, 3, '#9e7469');
+  block(c, 7, 22, 4, 4, '#557476');
+  block(c, 7, 22, 3, 1, '#94b3a2');
+}
+
+export function paintStarterTelevision(
+  c: Surface,
+  time: number,
+  active: boolean,
+  reducedEffects: boolean,
+): void {
+  block(c, 5, 12, 8, 2, '#55444a');
+  block(c, 3, 13, 12, 2, '#2f2933');
+  plate(c, 0, 1, 16, 10, '#4c4c5a', '#a39c9e');
+  block(c, 2, 3, 12, 6, active ? '#316c78' : '#212f43');
+  block(c, 3, 4, 4, 1, active ? mint : '#36465c');
+  if (active) {
+    const row = reducedEffects ? 6 : 5 + (Math.floor(time * 4) % 3);
+    block(c, 5, row, 8, 1, '#85b8a9');
+  }
+  block(c, 12, 10, 2, 1, active ? mint : '#b5735e');
 }
 
 function nightstand(c: Surface): void {
@@ -317,28 +320,44 @@ function utility(c: Surface, fixture: Fixture): void {
   block(c, 5, height - 4, width - 10, 1, '#709992');
 }
 
+function suitLocker(c: Surface): void {
+  plate(c, 0, 0, 15, 16, '#596b77', '#a5b8bd');
+  block(c, 2, 2, 9, 11, '#293b48');
+  block(c, 4, 3, 5, 4, '#bec9bb');
+  block(c, 5, 4, 3, 2, '#77a9ab');
+  block(c, 3, 8, 7, 2, '#b8a17d');
+  block(c, 4, 10, 5, 2, '#768a84');
+  block(c, 12, 4, 2, 2, mint);
+  block(c, 12, 8, 1, 4, '#b9c3bd');
+}
+
 function probeFloor(c: Surface, fixture: Fixture): void {
   const width = fixture.width * tile;
   const height = fixture.height * tile;
-  plate(c, 1, 1, width - 2, height - 1, '#474656', '#a499a9');
-  plate(c, 5, 6, width - 10, height - 12, '#303747', '#6d7888');
-  block(c, width / 2 - 1, 7, 2, height - 14, '#1c202c');
+  const center = width / 2;
+  plate(c, 1, 1, width - 2, height - 2, '#596074', '#a9adbc');
+  block(c, 5, 7, width - 10, height - 14, '#1b2635');
+  block(c, 7, 9, width - 14, height - 18, '#303d4f');
   for (const x of [5, width - 8]) {
-    block(c, x, 8, 3, height - 16, '#74818e');
-    block(c, x + 1, 8, 1, height - 16, '#a5a7ad');
-    for (const y of [10, height - 15]) block(c, x, y, 3, 3, '#c19564');
+    block(c, x, 8, 3, height - 16, '#738a97');
+    block(c, x + 1, 8, 1, height - 16, '#a3b6ba');
+    for (const y of [11, height - 14]) {
+      block(c, x - 2, y, 7, 3, '#9f734f');
+      block(c, x - 1, y, 4, 1, '#e6b473');
+    }
   }
-  block(c, width / 2 - 4, height / 2 - 2, 8, 4, '#544c64');
-  block(c, width / 2 - 2, height / 2 - 1, 4, 1, '#a08ca8');
+  c.save();
+  c.translate(center, height / 2);
+  paintProbeBody(c);
+  c.restore();
+  block(c, center - 5, 4, 10, 2, '#22343d');
+  block(c, center - 4, 4, 8, 1, mint);
+  block(c, center - 3, height - 5, 6, 2, '#ac8fa9');
 }
 
 /** Compact furnishings are painted within their own tile footprints. */
 export function paintStarterFixture(c: Surface, fixture: Fixture): boolean {
   switch (fixture.id) {
-    case 'bath':
-    case 'toilet':
-      wash(c, fixture.id === 'toilet');
-      break;
     case 'bed':
     case 'bunk':
       bed(c, fixture.id === 'bunk');
@@ -346,12 +365,17 @@ export function paintStarterFixture(c: Surface, fixture: Fixture): boolean {
     case 'armchair':
       sofa(c);
       break;
+    case 'television':
+      paintStarterTelevision(c, 0, false, true);
+      break;
     case 'nightstand':
       nightstand(c);
       break;
     case 'diningTable':
-      plate(c, 2, 5, 12, 10, '#785c51', '#bd9a79');
-      block(c, 5, 8, 3, 3, '#9b7c66');
+      plate(c, 1, 3, 14, 12, '#825f53', '#c8a180');
+      block(c, 5, 6, 6, 5, '#5a6874');
+      block(c, 6, 6, 4, 1, '#c1b99e');
+      block(c, 11, 8, 2, 3, '#d9bf9a');
       break;
     case 'stereo':
       radio(c, 1, 0);
@@ -390,6 +414,9 @@ export function paintStarterFixture(c: Surface, fixture: Fixture): boolean {
     case 'craftBench':
     case 'advancedWorkbench':
       machine(c, fixture);
+      break;
+    case 'evaLocker':
+      suitLocker(c);
       break;
     case 'probeCradle':
     case 'advancedProbeCradle':
@@ -438,14 +465,31 @@ export function paintStarterFloor(c: Surface, room: Room): void {
       block(c, 0, 0, width, height, '#245f533d');
       for (let y = 21; y < height - 6; y += 19) plant(c, 1, y);
       break;
+    case 'cabin':
+      block(c, 32, 17, 46, 31, '#443648');
+      block(c, 33, 18, 44, 29, '#5c4554');
+      block(c, 34, 20, 42, 25, '#684f5d');
+      for (let x = 35; x < 76; x += 5) block(c, x, 43, 2, 2, '#9b7880');
+      break;
     case 'airlock':
-      block(c, 0, 0, 2 * tile, height, '#27505b68');
-      for (let y = 8; y < height - 4; y += 14) {
-        block(c, tile + 5, y, 6, 1, '#719d9a');
-        block(c, tile + 6, y + 1, 4, 1, '#719d9a');
-        block(c, tile + 7, y + 2, 2, 1, '#719d9a');
+      block(c, 0, 0, width, height, '#333a49');
+      block(c, 2 * tile, 0, width - 2 * tile, height, '#454357');
+      block(c, tile, 0, tile, height, '#394b58');
+      block(c, tile + 2, 0, tile - 4, height, '#283b4a');
+      block(c, tile + 2, 0, 1, height, '#597b85');
+      block(c, 2 * tile - 3, 0, 1, height, '#597b85');
+      for (let y = 10; y < height - tile; y += 13) {
+        block(c, tile + 5, y, 6, 1, '#759b9d');
+        block(c, tile + 6, y + 1, 4, 1, '#759b9d');
+        block(c, tile + 7, y + 2, 2, 1, '#b5cdba');
       }
-      block(c, 2 * tile - 1, 0, 1, height, '#6f537c');
+      block(c, tile + 1, height - 15, tile - 2, 14, '#516c78');
+      block(c, tile + 3, height - 13, tile - 6, 10, '#334853');
+      block(c, tile + 3, height - 3, tile - 6, 1, '#bdd5ca');
+      for (const x of [1, 12, 34, 63, 74]) {
+        block(c, x, 3, 4, 1, x < tile ? mint : brass);
+        block(c, x, height - 4, 4, 1, x < tile ? mint : brass);
+      }
       break;
   }
 }
@@ -545,7 +589,7 @@ export function paintStarterFixtureLights(
 export function paintStarterSleeping(c: Surface, art: EquipmentArt, child: boolean): void {
   const image = child ? art.ellieIdle : art.callumIdle;
   if (!image) return;
-  c.drawImage(image, 24, child ? 12 : 0, 24, 12, 1, child ? 1 : 2, child ? 13 : 14, 8);
+  c.drawImage(image, 24, child ? 12 : 0, 24, 12, child ? 1 : 9, child ? 1 : 4, child ? 13 : 14, 8);
 }
 
 export function paintStarterSeated(c: Surface, art: EquipmentArt): void {
@@ -559,22 +603,25 @@ export function paintStarterSeated(c: Surface, art: EquipmentArt): void {
 export function paintStarterProbeHatch(c: Surface, fixture: Fixture): void {
   const width = fixture.width * tile;
   const height = fixture.height * tile;
-  block(c, 8, 9, width - 16, height - 18, '#121b29');
-  block(c, 9, 10, width - 18, 1, '#776687');
-  block(c, width - 10, 11, 1, height - 21, '#48445d');
-  for (const y of [12, height - 14]) {
-    block(c, 6, y, 3, 2, brass);
-    block(c, width - 9, y, 3, 2, brass);
-  }
+  block(c, 8, 9, width - 16, height - 18, '#111925');
+  block(c, 9, 9, width - 18, 1, '#546176');
+  block(c, width - 9, 10, 1, height - 20, '#48526c');
+  block(c, width / 2 - 5, 4, 10, 2, '#564235');
+  block(c, width / 2 - 4, 4, 8, 1, '#e6b473');
+}
+
+function paintProbeBody(c: Surface): void {
+  block(c, -4, -8, 8, 16, '#182231');
+  block(c, -3, -7, 6, 14, '#a9ada9');
+  block(c, -5, -5, 10, 10, '#87969c');
+  block(c, -7, -1, 3, 7, '#686781');
+  block(c, 4, -1, 3, 7, '#686781');
+  block(c, -4, -4, 8, 6, '#32636f');
+  block(c, -3, -3, 6, 1, '#b5d5c6');
+  block(c, -3, 5, 6, 1, '#ded0a9');
 }
 
 export function paintStarterProbe(c: Surface, time: number, reducedEffects: boolean): void {
-  block(c, -8, -4, 16, 9, '#272938');
-  block(c, -5, -6, 10, 13, '#857281');
-  block(c, -4, -5, 8, 11, '#ad9c92');
-  block(c, -7, -2, 3, 5, '#66566b');
-  block(c, 4, -2, 3, 5, '#66566b');
-  block(c, -3, -3, 6, 5, '#3e5363');
-  block(c, -2, -2, 4, 2, '#91c9c5');
+  paintProbeBody(c);
   block(c, -1, 4, 2, 1, reducedEffects || Math.floor(time * 4) % 2 === 0 ? mint : brass);
 }

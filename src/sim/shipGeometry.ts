@@ -241,13 +241,27 @@ function bowCannonMounts(ship: Ship) {
   const start = tilePosition(room);
   const anchor = shipAnchorFor(ship);
   return bowCannonIds.map((id, index) => {
-    const row = index === 0 ? 32 : room.height * sourceTileSize - 32;
+    const wall = sourceTileSize + 10;
+    const row = index === 0 ? -wall : room.height * sourceTileSize + wall;
     const muzzle = {
-      x: start.x + roundedBowRight(room, row) + 22 - anchor.x,
+      x: start.x + 4 * sourceTileSize - anchor.x,
       y: start.y + row - anchor.y,
     };
     return { id, muzzle, repair: { x: muzzle.x + 8, y: muzzle.y } };
   });
+}
+
+/** Previous compact save checkpoints can recall an EVA from the original mounts. */
+export function legacyBowCannonRepairPoint(ship: Ship, id: string): FloorTile | undefined {
+  const room = ship.rooms.find((entry) => entry.id === 'cockpit');
+  if (!ship.starterDeck || !room || !isBowCannonId(id)) return undefined;
+  const start = tilePosition(room);
+  const anchor = shipAnchorFor(ship);
+  const row = id === 'cannon-port' ? 32 : room.height * sourceTileSize - 32;
+  return {
+    x: start.x + roundedBowRight(room, row) + 30 - anchor.x,
+    y: start.y + row - anchor.y,
+  };
 }
 
 /** Mounts use ship-relative source pixels, shared by rendering and the simulation. */

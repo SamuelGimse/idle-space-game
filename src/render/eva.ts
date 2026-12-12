@@ -149,10 +149,45 @@ export function paintEvaLocker(c: Surface, art: EquipmentArt): void {
   airlock(c, art, airlockCells.anchor, tile, -tile);
 }
 
-export function paintEvaInnerDoor(c: Surface, art: EquipmentArt, door: Door): void {
+function paintCompactHatch(
+  c: Surface,
+  point: FloorTile,
+  open: boolean,
+  outer: boolean,
+  signal: string,
+): void {
+  const { x, y } = point;
+  block(c, x, y, tile, tile, '#1a2535');
+  block(c, x + 1, y, tile - 2, tile, '#5f7885');
+  block(c, x + 2, y + 2, tile - 4, tile - 4, '#202d3b');
+  if (open && outer) {
+    c.clearRect(x + 4, y + 3, tile - 8, tile - 5);
+    c.clearRect(x + 3, y + 5, tile - 6, tile - 9);
+  } else if (open) {
+    block(c, x + 4, y + 2, tile - 8, tile - 4, '#354c5b');
+    for (const offset of [4, 8, 12]) block(c, x + 4, y + offset, tile - 8, 1, '#496471');
+  } else {
+    block(c, x + 3, y + 3, tile - 6, tile - 6, '#91a4a6');
+    block(c, x + 4, y + 4, tile - 8, tile - 8, '#617d89');
+    block(c, x + 7, y + 4, 2, 8, '#3a5265');
+    block(c, x + 6, y + 6, 4, 2, '#c2c7b5');
+  }
+  block(c, x + 1, y + 6, 2, 4, '#243343');
+  block(c, x + 13, y + 6, 2, 4, '#243343');
+  block(c, x + 1, y + 7, 1, 2, signal);
+  block(c, x + 14, y + 7, 1, 2, signal);
+}
+
+export function paintEvaInnerDoor(
+  c: Surface,
+  art: EquipmentArt,
+  door: Door,
+  compact: boolean,
+): void {
   for (const point of door.tiles) {
     const at = position(point);
-    airlock(c, art, door.open ? airlockCells.innerOpen : airlockCells.innerClosed, at.x, at.y);
+    if (compact) paintCompactHatch(c, at, door.open, false, door.open ? '#a4e3c5' : '#e7b377');
+    else airlock(c, art, door.open ? airlockCells.innerOpen : airlockCells.innerClosed, at.x, at.y);
   }
 }
 
@@ -168,6 +203,12 @@ export function paintEvaAirlock(
   const at = position(wall);
   const locked = ship.lockedRooms?.has('airlock') ?? false;
   const open = !locked && eva?.outerOpen === true;
+  if (ship.starterDeck) {
+    const cycling = (eva?.pressure ?? 1) < 1;
+    const signal = !powered || locked ? '#543f4a' : cycling ? '#e7b377' : '#a4e3c5';
+    paintCompactHatch(c, at, open, true, signal);
+    return;
+  }
   for (const offset of [-1, 1]) {
     const next = { x: wall.x + offset, y: wall.y };
     if (ship.walls.some((point) => tileKey(point) === tileKey(next))) {

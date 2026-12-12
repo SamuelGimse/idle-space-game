@@ -98,7 +98,7 @@ export class EllieRoutine {
 
   private destination(id: ChildActivity): Destination {
     if (this.travel.ship.starterDeck) {
-      const station = stationFor(id === 'wash' ? 'bath' : id, this.travel.ship);
+      const station = stationFor(id === 'wash' ? 'sink' : id, this.travel.ship);
       if (station) {
         const tiles =
           id === 'desk'

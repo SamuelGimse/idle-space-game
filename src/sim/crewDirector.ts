@@ -202,10 +202,17 @@ export class CrewDirector {
     ) {
       throw new Error('Invalid saved crew schedule');
     }
+    const roomFixtureAvailable = ({ stationId }: CrewOrder) =>
+      !this.travel.ship.starterDeck || (stationId !== 'bath' && stationId !== 'toilet');
+    const activeJob =
+      saved.activeJob && roomFixtureAvailable(saved.activeJob.order) ? saved.activeJob : null;
+    const orders = saved.orders.filter(roomFixtureAvailable);
+    const pausedBackground = saved.pausedBackground.filter(([, job]) =>
+      roomFixtureAvailable(job.order));
     const jobs = [
-      ...saved.orders,
-      ...(saved.activeJob ? [saved.activeJob.order] : []),
-      ...saved.pausedBackground.map((entry) => entry[1].order),
+      ...orders,
+      ...(activeJob ? [activeJob.order] : []),
+      ...pausedBackground.map(([, job]) => job.order),
     ];
     for (const job of jobs) {
       if (
@@ -222,13 +229,13 @@ export class CrewDirector {
         throw new Error('Invalid saved work order');
       }
     }
-    if (saved.activeJob?.order.paused) throw new Error('Invalid paused active work order');
+    if (activeJob?.order.paused) throw new Error('Invalid paused active work order');
     if (saved.activeTransport && !this.production?.isCurrent(saved.activeTransport)) {
       throw new Error('Invalid saved transport');
     }
-    this.orders = saved.orders.map((order) => ({ ...order }));
+    this.orders = orders.map((order) => ({ ...order }));
     this.pausedBackground.clear();
-    for (const [key, job] of saved.pausedBackground) this.pausedBackground.set(key, job);
+    for (const [key, job] of pausedBackground) this.pausedBackground.set(key, job);
     this.lastMaintenance.clear();
     for (const [key, time] of saved.lastMaintenance) this.lastMaintenance.set(key, time);
     this.family.restore(saved.family);
@@ -236,7 +243,7 @@ export class CrewDirector {
     this.nextId = saved.nextId;
     this.computerLevel = saved.computerLevel;
     this.minuteOfDay = saved.minuteOfDay;
-    this.activeJob = saved.activeJob;
+    this.activeJob = activeJob;
     this.activeTransport = saved.activeTransport;
     this.lastPhase = saved.lastPhase;
     this.autoIndex = saved.autoIndex;

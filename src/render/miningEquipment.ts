@@ -156,7 +156,16 @@ export function paintBowMiningCannon(
   zoom: number,
   velocity: FloorTile | undefined,
   status: { readonly enabled: boolean; readonly damaged: boolean },
+  port: boolean,
 ): void {
+  c.save();
+  c.translate(Math.round(mount.x), Math.round(mount.y));
+  c.scale(zoom, port ? zoom : -zoom);
+  block(c, -22, 7, 15, 13, '#1e2331');
+  block(c, -20, 8, 11, 10, '#657c88');
+  block(c, -19, 15, 9, 2, '#a3b2ad');
+  block(c, -17, 16, 2, 1, '#caa47c');
+  c.restore();
   paintExteriorCannon(c, art, mount, zoom, velocity, status);
 }
 

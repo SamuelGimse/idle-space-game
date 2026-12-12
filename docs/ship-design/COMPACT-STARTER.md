@@ -13,13 +13,15 @@ EVA systems together. It has its own save namespace and geometry revision.
 
 All six rooms have a five-by-five interior. The two-tile spine reaches four sealed
 expansion hatches and the full-width engine bay and cockpit. The EVA side hatch
-and probe floor hatch are separate openings. Both PCs start offline in aft
+and the recessed probe cradle have separate lanes. Living Quarters pairs two
+beds with a sofa, television and lounge table. Both PCs start offline in aft
 cockpit corners. The storage room includes two starter robot chargers.
 
 ## Early production
 
 1. Restore Cargo and Collection, recover its scrap and activate the Work PC.
-2. Use the working Airlock to repair each damaged bow cannon from outside.
+2. Use the working Airlock to repair the damaged cannons on the port and
+   starboard sides of the cockpit.
 3. Bring ore into the collector. A green pulse indicates a buffered fragment.
    A worker must reach the intake and unload it. Each item transfers to storage
    after two seconds of unloading.
