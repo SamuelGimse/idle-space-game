@@ -1,0 +1,64 @@
+name: Format and verify bridge task
+
+on:
+  push:
+    branches: [task/85-full-width-bridge]
+    paths: [.github/workflows/bridge-task-format.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run format
+      - name: Commit exact project formatting
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git diff --check
+          git diff --stat
+          if ! git diff --quiet; then
+            git add -- src tests qa/phase4
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'Format bridge task using existing project rules'
+            git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" push origin HEAD:refs/heads/task/85-full-width-bridge
+          fi
+      - run: npm run verify
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.55.0
+      - run: python -m playwright install --with-deps chromium
+      - name: Verify new modular bridge in actual Vue browser
+        run: |
+          python qa/phase4/browser-vue.py
+          python qa/phase4/browser-restoration.py
+          python qa/phase4/browser-progression.py
+          python qa/phase4/browser-food.py
+          python qa/phase4/browser-meals.py
+      - run: npm run build:offline
+      - run: python tests/browser-42c.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bridge-task-evidence
+          path: |
+            qa-output/
+            test-output-42c/
+          if-no-files-found: ignore
+          retention-days: 7
