@@ -17,7 +17,7 @@ In the modular layout, Build PC authorizes all equipment upgrades. Work PC admin
 | Radar | 1 metal plate | Pilot console | 16 s | 0 W |
 | Prototype collector | 1 metal plate | Collection receiver | 18 s | 0 W |
 
-These are manual fitting operations; existing electrical systems are not expanded.  Physical cannon/collector upgrades retain their existing costs and transport/work model, but are ordered at Build PC after Workshop restoration. Legacy remains unchanged. These costs, work times and power levels are initial balance choices, not final economics.
+These are manual fitting operations; existing electrical systems are not expanded. Physical cannon/collector upgrades retain their existing costs and transport/work model, but are ordered at Build PC after Workshop restoration. Legacy remains unchanged. These costs, work times and power levels are initial balance choices, not final economics.
 
 No component is required for initial room restoration. Existing restoration costs and building recipes are unchanged. Components count toward temporary storage capacity. Optional component stock fields default to zero; existing save IDs and stage names remain compatible. New 16-pixel component assets use the existing palette and renderer; no approved master art is replaced.
 
