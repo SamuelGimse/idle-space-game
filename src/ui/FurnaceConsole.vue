@@ -15,8 +15,10 @@ import {
 import {
   default as furnaceEmission,
 } from '../assets/v2/furnaceL1Emit.png';
-import type {
-  SmeltingRecipeId,
+import {
+  type AutomaticSmeltingMaterial,
+  isAutomaticSmeltingRecipe,
+  type SmeltingRecipeId,
 } from '../content/recipes.ts';
 import {
   machinePriorities,
@@ -45,6 +47,7 @@ const feed = defineModel<SmeltingRecipeId>('feed', { required: true });
 const emit = defineEmits<{
   order: [id: SmeltingRecipeId];
   priority: [value: MachinePriority];
+  automaticMaterial: [value: AutomaticSmeltingMaterial];
   inspect: [];
   work: [];
   upgrade: [id: UpgradeKind];
@@ -52,16 +55,23 @@ const emit = defineEmits<{
 const recipe = computed(
   () => props.furnace.recipes.find((entry) => entry.id === feed.value) ?? props.furnace.recipes[0],
 );
+const automatic = computed(() => props.machinePriority !== 'off');
+const automaticChoices = computed(() =>
+  props.furnace.recipes.filter((entry) => isAutomaticSmeltingRecipe(entry.id)));
 const hot = computed(() => props.furnace.state === 'Smelting' && props.furnace.supplied > 0);
 const damaged = computed(() => props.furnace.condition === 'Damaged');
 const offline = computed(() => props.furnace.condition === 'Unrestored');
 const phase = computed(() => (offline.value ? 'Offline' : props.furnace.state));
 const progress = computed(() => (damaged.value ? props.furnace.repair : props.furnace.progress));
+const trayRecipe = computed(() =>
+  automatic.value
+    ? automaticChoices.value.find((entry) => entry.id === props.furnace.automaticMaterial)
+    : recipe.value);
 const chargeName = computed(
-  () => props.furnace.charge?.input ?? recipe.value?.inputMaterial ?? 'ironOre',
+  () => props.furnace.charge?.input ?? trayRecipe.value?.inputMaterial ?? 'ironOre',
 );
 const outputName = computed(
-  () => props.furnace.charge?.output ?? recipe.value?.outputMaterial ?? 'ironBar',
+  () => props.furnace.charge?.output ?? trayRecipe.value?.outputMaterial ?? 'ironBar',
 );
 const cells = 12;
 
@@ -70,6 +80,12 @@ function selectMaterial(event: Event): void {
   const value = event.target.value;
   const selected = props.furnace.recipes.find((entry) => entry.id === value);
   if (selected && selected.required <= props.furnace.level) feed.value = selected.id;
+}
+
+function chooseAutomaticMaterial(event: Event): void {
+  if (!(event.target instanceof HTMLSelectElement)) return;
+  const value = event.target.value;
+  if (value === 'auto' || isAutomaticSmeltingRecipe(value)) emit('automaticMaterial', value);
 }
 
 function changePriority(event: Event): void {
@@ -105,6 +121,39 @@ function startBatch(): void {
           :aria-label="'Smelter level ' + furnace.level"
         >L{{ furnace.level }}</small>
       </span>
+      <div
+        class="automatic-feed"
+      >
+        <button
+          type="button"
+          aria-label="Automatic smelting"
+          :aria-pressed="automatic"
+          :disabled="offline"
+          @click="emit('priority', automatic ? 'off' : 'normal')"
+        >
+          Auto
+        </button>
+        <select
+          v-if="automatic"
+          :value="furnace.automaticMaterial"
+          aria-label="Automatic smelting material"
+          @change="chooseAutomaticMaterial"
+        >
+          <option
+            value="auto"
+          >
+            Auto material
+          </option>
+          <option
+            v-for="entry in automaticChoices"
+            :key="entry.id"
+            :value="entry.id"
+            :disabled="entry.required > furnace.level"
+          >
+            {{ entry.input }}{{ entry.required > furnace.level ? ' · L' + entry.required : '' }}
+          </option>
+        </select>
+      </div>
     </header>
     <div
       class="furnace-bay"
@@ -195,7 +244,8 @@ function startBatch(): void {
             {{ entry.input }}{{ entry.required > furnace.level ? ' · L' + entry.required : '' }}
           </option>
         </select>
-        <small>{{ furnace.charge ? 'Next batch · ' : '' }}{{ recipe.available }} available</small>
+        <small>{{ automatic ? 'Manual batch · ' : furnace.charge ? 'Next batch · ' : ''
+        }}{{ recipe.available }} available</small>
       </div>
       <div
         class="batch-flow"
@@ -250,7 +300,7 @@ function startBatch(): void {
         class="option-tools"
       >
         <label>
-          Auto
+          Auto priority
           <select
             :value="machinePriority"
             aria-label="Automatic machine priority"
@@ -304,6 +354,7 @@ function startBatch(): void {
 }
 header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 5px;
   color: #ffcd98;
@@ -484,6 +535,7 @@ progress {
   image-rendering: pixelated;
 }
 .furnace-load select,
+.automatic-feed :is(select, button),
 .option-tools :is(select, button),
 .furnace-load .smelt-action {
   max-width: 100%;
@@ -493,6 +545,19 @@ progress {
   border: 1px solid #6b5947;
   font: inherit;
   padding: 2px 4px;
+}
+.automatic-feed {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.automatic-feed button[aria-pressed='true'] {
+  color: #c1ead1;
+  background: #203833;
+  border-color: #618475;
+}
+.automatic-feed select {
+  max-width: 124px;
 }
 .furnace-load .smelt-action {
   background: #533020;

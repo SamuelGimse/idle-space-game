@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type {
+  AutomaticSmeltingMaterial,
   SmeltingRecipeId,
 } from '../content/recipes.ts';
 import type {
@@ -61,6 +62,7 @@ const emit = defineEmits<{
   order: [id: SmeltingRecipeId];
   upgrade: [id: UpgradeKind];
   priority: [priority: MachinePriority];
+  automaticMaterial: [material: AutomaticSmeltingMaterial];
   cancel: [id: string];
   pause: [id: string, paused: boolean];
   orderPriority: [id: string];
@@ -124,6 +126,7 @@ function assign(id: string, event: Event): void {
       :equipment="equipment"
       @order="emit('order', $event)"
       @priority="emit('priority', $event)"
+      @automatic-material="emit('automaticMaterial', $event)"
       @inspect="emit('inspect')"
       @work="emit('work')"
       @upgrade="emit('upgrade', $event)"

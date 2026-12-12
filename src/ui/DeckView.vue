@@ -158,6 +158,7 @@ const {
   manualFlight,
   machinePriority,
   setMachinePriority,
+  setAutomaticSmeltingMaterial,
   storageReady,
   coffinFound,
   miningReadout,
@@ -1069,6 +1070,7 @@ function changeTransportPolicy(event: Event): void {
               :temporary-storage="!coffinFound"
               :can-order="canOrder"
               @priority="setMachinePriority"
+              @automatic-material="setAutomaticSmeltingMaterial"
               @order="orderSmelt"
               @upgrade="requestUpgrade"
               @cancel="cancelProduction"

@@ -72,6 +72,16 @@ export const smeltingRecipes = [
 
 export type SmeltingRecipeId = (typeof smeltingRecipes)[number]['id'];
 
+export const automaticSmeltingRecipes = smeltingRecipes.filter(
+  (recipe) => recipe.id !== 'reclaimScrap',
+);
+type AutomaticSmeltingRecipeId = (typeof automaticSmeltingRecipes)[number]['id'];
+export type AutomaticSmeltingMaterial = 'auto' | AutomaticSmeltingRecipeId;
+
+export function isAutomaticSmeltingRecipe(id: string): id is AutomaticSmeltingRecipeId {
+  return automaticSmeltingRecipes.some((recipe) => recipe.id === id);
+}
+
 export function isSmeltingRecipe(id: RecipeId): id is SmeltingRecipeId {
   return smeltingRecipes.some((recipe) => recipe.id === id);
 }
