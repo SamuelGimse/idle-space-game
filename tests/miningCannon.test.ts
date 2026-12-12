@@ -117,12 +117,12 @@ test('identical checkpoints resume in-flight projectiles, damage and drift', () 
   const third = create();
   third.universe.restore(first.universe.snapshot());
   const saved = first.cannon.snapshot();
-  throws(() =>
+  throws(() => {
     MiningCannon.fromSnapshot(third.universe, third.inventory, {
       ...saved,
       fragments: saved.fragments.slice(1),
-    }),
-  );
+    });
+  });
 });
 
 test('every level increases cost and work, improves range, cadence and precision', () => {
