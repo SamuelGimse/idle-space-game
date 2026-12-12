@@ -48,25 +48,29 @@ export function renderRadarMap(
   region.append(textNode('div', `Sector ${sector} · Range ${range} · Movement ${heading}`, 'summary'));
   const diagram = svg('svg', { viewBox: '0 0 240 240', class: 'map', 'aria-hidden': 'true' });
   for (const radius of [radarMapRadius, radarMapRadius / 2]) {
-    diagram.append(svg('circle', {
-      cx: radarMapCenter,
-      cy: radarMapCenter,
-      r: radius,
-      class: radius === radarMapRadius ? 'ring' : 'ring secondary',
-    }));
+    diagram.append(
+      svg('circle', {
+        cx: radarMapCenter,
+        cy: radarMapCenter,
+        r: radius,
+        class: radius === radarMapRadius ? 'ring' : 'ring secondary',
+      }),
+    );
   }
   diagram.append(svg('path', { d: 'M120 20V220M20 120H220', class: 'crosshair' }));
   const north = svg('text', { x: 120, y: 14 });
   north.textContent = 'N';
   diagram.append(north);
   if (map.velocityTip) {
-    diagram.append(svg('line', {
-      x1: radarMapCenter,
-      y1: radarMapCenter,
-      x2: map.velocityTip.x,
-      y2: map.velocityTip.y,
-      class: 'velocity',
-    }));
+    diagram.append(
+      svg('line', {
+        x1: radarMapCenter,
+        y1: radarMapCenter,
+        x2: map.velocityTip.x,
+        y2: map.velocityTip.y,
+        class: 'velocity',
+      }),
+    );
   }
   if (map.position) {
     diagram.append(svg('circle', { cx: radarMapCenter, cy: radarMapCenter, r: 4, class: 'ship' }));
@@ -96,7 +100,10 @@ export function renderRadarMap(
   }
   region.append(
     diagram,
-    textNode('small', 'North up · range ring uses world pixels · distant targets stay on the rim. Green line: movement, not bow heading.'),
+    textNode(
+      'small',
+      'North up · range ring uses world pixels · distant targets stay on the rim. Green line: movement, not bow heading.',
+    ),
     rows.length ? targets : textNode('p', 'No known targets to display.'),
   );
   if (map.omittedCount) {
