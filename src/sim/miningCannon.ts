@@ -203,7 +203,8 @@ export class MiningCannon {
           target.kind === 'asteroid' &&
           (!southFacing || target.position.y >= muzzle.y) &&
           gap(muzzle, target) <= range &&
-          this.debris.length + this.collected.size + this.universe.remaining(target.id) <= maxFragments,
+          this.debris.length + this.collected.size + this.universe.remaining(target.id) <=
+            maxFragments,
       )
       .sort((a, b) => gap(muzzle, a) - gap(muzzle, b) || compareId(a.id, b.id))[0];
   }
@@ -306,23 +307,27 @@ export class MiningCannon {
           return [];
         }
         const velocity = { x: (dx / distance) * speed, y: (dy / distance) * speed };
-        return [{
+        return [
+          {
+            ...fragment,
+            position: {
+              x: fragment.position.x + velocity.x * dt,
+              y: fragment.position.y + velocity.y * dt,
+            },
+            velocity,
+          },
+        ];
+      }
+      return [
+        {
           ...fragment,
           position: {
-            x: fragment.position.x + velocity.x * dt,
-            y: fragment.position.y + velocity.y * dt,
+            x: fragment.position.x + fragment.velocity.x * travel,
+            y: fragment.position.y + fragment.velocity.y * travel,
           },
-          velocity,
-        }];
-      }
-      return [{
-        ...fragment,
-        position: {
-          x: fragment.position.x + fragment.velocity.x * travel,
-          y: fragment.position.y + fragment.velocity.y * travel,
+          velocity: { x: fragment.velocity.x * decay, y: fragment.velocity.y * decay },
         },
-        velocity: { x: fragment.velocity.x * decay, y: fragment.velocity.y * decay },
-      }];
+      ];
     });
     return captured;
   }

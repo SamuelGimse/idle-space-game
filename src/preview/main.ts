@@ -266,9 +266,10 @@ async function start(): Promise<void> {
     editor.cancel();
     selected = station;
     selectedSpaceTarget = null;
-    panel = session.miningEnabled && station.id === 'collectorIntake'
-      ? 'collector'
-      : stationPanelFor(station.id);
+    panel =
+      session.miningEnabled && station.id === 'collectorIntake'
+        ? 'collector'
+        : stationPanelFor(station.id);
     if (panel === 'computer') workTab = 'work';
     session.setComputerOpen(panel === 'computer');
     renderPanel();
@@ -481,8 +482,7 @@ async function start(): Promise<void> {
         renderPanel();
         updateStatus();
       });
-      order.disabled =
-        !session.canOrder || !session.storageReady || !session.furnaceRestored;
+      order.disabled = !session.canOrder || !session.storageReady || !session.furnaceRestored;
       const inspection = button('Inspect furnace', () => {
         const station = stationFor('furnace');
         if (station) queueOrder(station);
@@ -506,8 +506,7 @@ async function start(): Promise<void> {
         priorities,
         block('small', 'Automatic orders reserve available ore without using manual queue slots.'),
       );
-      if (!session.storageReady)
-        container.append(block('small', 'Waiting for storage recovery.'));
+      if (!session.storageReady) container.append(block('small', 'Waiting for storage recovery.'));
       if (!session.canOrder) container.append(block('small', 'Manual queue full.'));
     }
     container.append(block('strong', `Production queue · ${session.productionRows.length}`));
@@ -565,8 +564,7 @@ async function start(): Promise<void> {
         else inform('Storage unavailable or computer queue full.');
         renderPanel();
       });
-      order.disabled =
-        !session.canOrder || !session.storageReady || !session.furnaceRestored;
+      order.disabled = !session.canOrder || !session.storageReady || !session.furnaceRestored;
       actions.append(order);
     }
     if (!manageOnly) container.append(actions);
@@ -1237,13 +1235,23 @@ async function start(): Promise<void> {
         const cannon = panel === 'cannon';
         const equipment = cannon ? info.cannon : info.collector;
         content.append(
-          block('small', `Level ${equipment.level} / ${cannon ? 10 : 3} · ${info.ready ? 'Operational' : 'Offline'}`),
-          block('small', `Range ${equipment.range} px · Power ${cannon ? info.power.cannon : info.power.collector} / ${equipment.watts} W`),
+          block(
+            'small',
+            `Level ${equipment.level} / ${cannon ? 10 : 3} · ${info.ready ? 'Operational' : 'Offline'}`,
+          ),
+          block(
+            'small',
+            `Range ${equipment.range} px · Power ${cannon ? info.power.cannon : info.power.collector} / ${equipment.watts} W`,
+          ),
         );
-        if (!info.ready) content.append(button('Restore Collection Room', () => openRoom('collection')));
+        if (!info.ready)
+          content.append(button('Restore Collection Room', () => openRoom('collection')));
         if (cannon) {
           content.append(
-            block('small', `Interval ${info.cannon.cooldownSeconds} s · Spread ±${info.cannon.spreadDegrees}°`),
+            block(
+              'small',
+              `Interval ${info.cannon.cooldownSeconds} s · Spread ±${info.cannon.spreadDegrees}°`,
+            ),
             button(info.automatic ? 'Automatic: On' : 'Automatic: Off', () => {
               mining.cannon.setAutomatic(!mining.cannon.automaticEnabled);
               renderPanel();
@@ -1251,17 +1259,22 @@ async function start(): Promise<void> {
           );
         } else {
           content.append(
-            block('small', `Buffer ${info.buffered} / ${info.collector.capacity} · Incoming ${info.incoming} · Delivered ${info.delivered}`),
+            block(
+              'small',
+              `Buffer ${info.buffered} / ${info.collector.capacity} · Incoming ${info.incoming} · Delivered ${info.delivered}`,
+            ),
             button(info.collectorEnabled ? 'Magnet: On' : 'Magnet: Off', () => {
               mining.collectorEnabled = !mining.collectorEnabled;
               renderPanel();
             }),
           );
         }
-        content.append(button(info.cannonFirst ? 'Priority: Cannon first' : 'Priority: Collector first', () => {
-          mining.cannonFirst = !mining.cannonFirst;
-          renderPanel();
-        }));
+        content.append(
+          button(info.cannonFirst ? 'Priority: Cannon first' : 'Priority: Collector first', () => {
+            mining.cannonFirst = !mining.cannonFirst;
+            renderPanel();
+          }),
+        );
         const next = cannon ? info.next : info.collectorNext;
         const upgrade = cannon ? info.upgrade : info.collectorUpgrade;
         if (next) {
@@ -1272,8 +1285,15 @@ async function start(): Promise<void> {
             else session.upgradeCollector();
             renderPanel();
           });
-          order.disabled = !info.canUpgrade || !!info.upgrade || !!info.collectorUpgrade || session.ironBars.available < bars;
-          content.append(block('small', `Next level: ${bars} iron bars · ${seconds} s work`), order);
+          order.disabled =
+            !info.canUpgrade ||
+            !!info.upgrade ||
+            !!info.collectorUpgrade ||
+            session.ironBars.available < bars;
+          content.append(
+            block('small', `Next level: ${bars} iron bars · ${seconds} s work`),
+            order,
+          );
         }
         if (upgrade) {
           const cancel = button('Cancel upgrade', () => {
@@ -1282,7 +1302,13 @@ async function start(): Promise<void> {
             renderPanel();
           });
           cancel.disabled = upgrade.stage !== 'reserved';
-          content.append(block('small', `Upgrade: ${upgrade.stage} · ${Math.floor(upgrade.progressSeconds)} s worked`), cancel);
+          content.append(
+            block(
+              'small',
+              `Upgrade: ${upgrade.stage} · ${Math.floor(upgrade.progressSeconds)} s worked`,
+            ),
+            cancel,
+          );
         }
       }
     } else if (panel === 'collector') {
@@ -1609,7 +1635,8 @@ async function start(): Promise<void> {
         close();
         return;
       }
-      if (hit.action === 'solar' || hit.action === 'cannon' || hit.action === 'collector') show(hit.action);
+      if (hit.action === 'solar' || hit.action === 'cannon' || hit.action === 'collector')
+        show(hit.action);
       else if (hit.action === 'hatch') toggleDoor(hit.door);
       else if (hit.action === 'room') openRoom(hit.roomId);
       else if (hit.action === 'expansion') {

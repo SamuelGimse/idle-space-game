@@ -504,9 +504,7 @@ export class ShipSystems {
     if (
       target &&
       !this.braking &&
-      (!route.length ||
-        !valid ||
-        (!destination?.orbit && !this.navigationReady(previous, target)))
+      (!route.length || !valid || (!destination?.orbit && !this.navigationReady(previous, target)))
     )
       this.setAuto(target);
   }

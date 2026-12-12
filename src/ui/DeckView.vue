@@ -582,7 +582,8 @@ function changeTransportPolicy(event: Event): void {
               >
                 <small
                   v-if="miningReadout.buffered || miningReadout.carrying"
-                >Mining delivery · {{ miningReadout.buffered }} buffered · {{ miningReadout.carrying }} carried</small>
+                >Mining delivery · {{ miningReadout.buffered }} buffered ·
+                  {{ miningReadout.carrying }} carried</small>
                 <small
                   v-if="miningReadout.upgrade"
                 >Cannon upgrade · {{ miningReadout.upgrade.stage }} · Callum</small>
@@ -890,7 +891,10 @@ function changeTransportPolicy(event: Event): void {
             <small
               v-if="targetView.miningRequirement"
             >{{ targetView.miningRequirement }}</small>
-            <small v-if="!miningReadout || targetView.kind !== 'asteroid'">Prototype resource operation. Physical EVA and probes are planned replacements.</small>
+            <small
+              v-if="!miningReadout || targetView.kind !== 'asteroid'"
+            >Prototype resource operation. Physical EVA and probes are planned
+              replacements.</small>
             <button
               type="button"
               @click="show('radar')"
@@ -947,7 +951,8 @@ function changeTransportPolicy(event: Event): void {
               />
               <small
                 v-if="miningReadout && miningReadout.storageCapacity !== null"
-              >{{ miningReadout.storageUsed }} / {{ miningReadout.storageCapacity }} material units committed</small>
+              >{{ miningReadout.storageUsed }} / {{ miningReadout.storageCapacity }} material
+                units committed</small>
             </template>
             <template
               v-else-if="restoreRoom.roomId === 'collection' && miningReadout"
@@ -1002,7 +1007,8 @@ function changeTransportPolicy(event: Event): void {
           <template
             v-else-if="panel === 'cannon' && miningReadout"
           >
-            <small>Level {{ miningReadout.cannon.level }} / 10 · {{ miningReadout.ready ? 'Operational' : 'Offline' }}</small>
+            <small>Level {{ miningReadout.cannon.level }} / 10 ·
+              {{ miningReadout.ready ? 'Operational' : 'Offline' }}</small>
             <div
               class="readout"
             >
@@ -1034,10 +1040,16 @@ function changeTransportPolicy(event: Event): void {
             <template
               v-if="miningReadout.next"
             >
-              <small>Next level: {{ miningReadout.next.upgradeBars }} iron bars · {{ miningReadout.next.upgradeSeconds }} s active work</small>
+              <small>Next level: {{ miningReadout.next.upgradeBars }} iron bars ·
+                {{ miningReadout.next.upgradeSeconds }} s active work</small>
               <button
                 type="button"
-                :disabled="!miningReadout.canUpgrade || !!miningReadout.upgrade || !!miningReadout.collectorUpgrade || ironBars.available < miningReadout.next.upgradeBars"
+                :disabled="
+                  !miningReadout.canUpgrade ||
+                    !!miningReadout.upgrade ||
+                    !!miningReadout.collectorUpgrade ||
+                    ironBars.available < miningReadout.next.upgradeBars
+                "
                 @click="upgradeCannon"
               >
                 Upgrade cannon
@@ -1046,7 +1058,8 @@ function changeTransportPolicy(event: Event): void {
             <template
               v-if="miningReadout.upgrade"
             >
-              <small>Upgrade: {{ miningReadout.upgrade.stage }} · {{ Math.floor(miningReadout.upgrade.progressSeconds) }} s worked</small>
+              <small>Upgrade: {{ miningReadout.upgrade.stage }} ·
+                {{ Math.floor(miningReadout.upgrade.progressSeconds) }} s worked</small>
               <button
                 type="button"
                 :disabled="miningReadout.upgrade.stage !== 'reserved'"
@@ -1055,12 +1068,14 @@ function changeTransportPolicy(event: Event): void {
                 Cancel upgrade
               </button>
             </template>
-            <small>Set course to an asteroid. The cannon fires automatically when stopped, in range and powered.</small>
+            <small>Set course to an asteroid. The cannon fires automatically when stopped, in range and
+              powered.</small>
           </template>
           <template
             v-else-if="panel === 'collector' && miningReadout"
           >
-            <small>Level {{ miningReadout.collector.level }} / 3 · {{ miningReadout.ready ? 'Operational' : 'Offline' }}</small>
+            <small>Level {{ miningReadout.collector.level }} / 3 ·
+              {{ miningReadout.ready ? 'Operational' : 'Offline' }}</small>
             <div
               class="readout"
             >
@@ -1093,10 +1108,16 @@ function changeTransportPolicy(event: Event): void {
             <template
               v-if="miningReadout.collectorNext"
             >
-              <small>Next level: {{ miningReadout.collectorNext.bars }} iron bars · {{ miningReadout.collectorNext.seconds }} s active work</small>
+              <small>Next level: {{ miningReadout.collectorNext.bars }} iron bars ·
+                {{ miningReadout.collectorNext.seconds }} s active work</small>
               <button
                 type="button"
-                :disabled="!miningReadout.canUpgrade || !!miningReadout.upgrade || !!miningReadout.collectorUpgrade || ironBars.available < miningReadout.collectorNext.bars"
+                :disabled="
+                  !miningReadout.canUpgrade ||
+                    !!miningReadout.upgrade ||
+                    !!miningReadout.collectorUpgrade ||
+                    ironBars.available < miningReadout.collectorNext.bars
+                "
                 @click="upgradeCollector"
               >
                 Upgrade collector
@@ -1105,7 +1126,8 @@ function changeTransportPolicy(event: Event): void {
             <template
               v-if="miningReadout.collectorUpgrade"
             >
-              <small>Upgrade: {{ miningReadout.collectorUpgrade.stage }} · {{ Math.floor(miningReadout.collectorUpgrade.progressSeconds) }} s worked</small>
+              <small>Upgrade: {{ miningReadout.collectorUpgrade.stage }} ·
+                {{ Math.floor(miningReadout.collectorUpgrade.progressSeconds) }} s worked</small>
               <button
                 type="button"
                 :disabled="miningReadout.collectorUpgrade.stage !== 'reserved'"
@@ -1114,7 +1136,8 @@ function changeTransportPolicy(event: Event): void {
                 Cancel upgrade
               </button>
             </template>
-            <small>Callum delivers captured ore to storage. Full buffer or storage stops new pickups.</small>
+            <small>Callum delivers captured ore to storage. Full buffer or storage stops new
+              pickups.</small>
           </template>
           <template
             v-else-if="panel === 'collector'"

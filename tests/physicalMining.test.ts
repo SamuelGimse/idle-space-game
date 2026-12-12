@@ -41,7 +41,10 @@ function until(session: CrewSession, condition: () => boolean, seconds = 300): v
     if (session.director.phase !== 'work') session.director.setClock(420);
     session.tick(simulationStep);
   }
-  ok(condition(), 'Simulation did not reach state: ' + session.status + ' · ' + session.navigationSummary);
+  ok(
+    condition(),
+    'Simulation did not reach state: ' + session.status + ' · ' + session.navigationSummary,
+  );
 }
 
 function restoreRoom(session: CrewSession, id: string): void {
@@ -133,5 +136,8 @@ test('collector reserves finite capacity, preserves power-off custody and restor
   const restored = new PhysicalMining(world, universe, inventory);
   restored.restore(saved);
   deepStrictEqual(restored.snapshot(), saved);
-  throws(() => restored.restore({ ...saved, buffer: saved.buffer.slice(1) }), /Invalid mining custody/);
+  throws(
+    () => restored.restore({ ...saved, buffer: saved.buffer.slice(1) }),
+    /Invalid mining custody/,
+  );
 });

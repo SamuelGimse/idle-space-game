@@ -331,7 +331,11 @@ export class PhysicalMining {
     )
       throw new Error('Invalid collector save');
     const cannon = MiningCannon.fromSnapshot(this.universe, this.inventory, saved.cannon);
-    const custody = [...saved.buffer, ...saved.delivered, ...(saved.carrying ? [saved.carrying] : [])];
+    const custody = [
+      ...saved.buffer,
+      ...saved.delivered,
+      ...(saved.carrying ? [saved.carrying] : []),
+    ];
     if (
       new Set(custody).size !== custody.length ||
       custody.length !== cannon.collectedIds.length ||
@@ -340,7 +344,8 @@ export class PhysicalMining {
       (saved.carrying !== null && typeof saved.carrying !== 'string') ||
       (saved.cannon.upgrade && saved.collectorUpgrade) ||
       (saved.carrying &&
-        (saved.cannon.upgrade?.stage === 'carrying' || saved.collectorUpgrade?.stage === 'carrying'))
+        (saved.cannon.upgrade?.stage === 'carrying' ||
+          saved.collectorUpgrade?.stage === 'carrying'))
     )
       throw new Error('Invalid mining custody');
     const upgrade = saved.collectorUpgrade;

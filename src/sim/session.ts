@@ -167,7 +167,9 @@ export class CrewSession {
     this.world = world;
     const physicalMining = miningEnabled && world.layoutId === 'home-v4';
     this.systems = new ShipSystems(world, physicalMining);
-    this.mining = physicalMining ? new PhysicalMining(world, this.systems.universe, this.inventory) : null;
+    this.mining = physicalMining
+      ? new PhysicalMining(world, this.systems.universe, this.inventory)
+      : null;
     this.exploration = new Exploration(world, this.systems.universe);
     if (world.layoutId === 'home-v4' && world.lockedRooms?.size) this.exploration.begin();
     this.actors = new ActorGroup(world);
@@ -180,7 +182,8 @@ export class CrewSession {
       () =>
         this.production.manualPendingCount +
         this.construction.rows.length +
-        this.restoration.rows.length + (this.mining?.pendingCount ?? 0),
+        this.restoration.rows.length +
+        (this.mining?.pendingCount ?? 0),
       this.production,
       () =>
         !this.bot.enabled &&
@@ -315,11 +318,18 @@ export class CrewSession {
       throw new Error('Storage not recovered');
     this.construction.restore(saved.construction);
     if (this.mining && saved.mining) {
-      if (this.exploration.mining && this.systems.target(this.exploration.miningTarget ?? '')?.kind === 'asteroid')
+      if (
+        this.exploration.mining &&
+        this.systems.target(this.exploration.miningTarget ?? '')?.kind === 'asteroid'
+      )
         throw new Error('Prototype and physical asteroid extraction cannot coexist');
       this.mining.restore(saved.mining);
-      if ((!this.cargoRestored || !this.collectorAvailable) &&
-          (saved.mining.cannon.nextShotId !== 1 || this.mining.pendingCount || this.mining.carriedMaterial))
+      if (
+        (!this.cargoRestored || !this.collectorAvailable) &&
+        (saved.mining.cannon.nextShotId !== 1 ||
+          this.mining.pendingCount ||
+          this.mining.carriedMaterial)
+      )
         throw new Error('Mining hardware is not restored');
       if (!this.exploration.coffinFound && this.temporaryUsed > 8)
         throw new Error('Temporary storage capacity exceeded');
@@ -351,7 +361,9 @@ export class CrewSession {
       (this.bot.enabled && this.director.transport) ||
       (this.construction.carried && this.carriedMaterial && !this.bot.enabled) ||
       (this.mining?.carriedMaterial &&
-        (this.construction.carried || this.restoration.cargo || (!this.bot.enabled && this.carriedMaterial))) ||
+        (this.construction.carried ||
+          this.restoration.cargo ||
+          (!this.bot.enabled && this.carriedMaterial))) ||
       (this.food.carryingHarvest && this.callumCargo) ||
       (this.food.meals?.active &&
         (this.callumCargo ||
@@ -387,8 +399,12 @@ export class CrewSession {
 
   private get temporaryUsed(): number {
     return (
-      this.ironOre.total + this.ironBars.total + this.scrap.total +
-      Number(!!this.carriedMaterial) + this.production.furnaceOre + this.production.furnaceBars +
+      this.ironOre.total +
+      this.ironBars.total +
+      this.scrap.total +
+      Number(!!this.carriedMaterial) +
+      this.production.furnaceOre +
+      this.production.furnaceBars +
       (this.mining?.storageReserved ?? 0)
     );
   }
@@ -414,7 +430,9 @@ export class CrewSession {
   }
 
   requestCannonUpgrade(): boolean {
-    return !!this.mining?.requestCannon(this.canOrder && this.collectorAvailable && this.storageReady);
+    return !!this.mining?.requestCannon(
+      this.canOrder && this.collectorAvailable && this.storageReady,
+    );
   }
 
   get furnaceRestored(): boolean {
@@ -463,7 +481,10 @@ export class CrewSession {
     const industrial =
       (this.production.furnaceWorking ? 60 : 0) + (this.exploration.mining ? 40 : 0);
     const mining = this.mining?.readout.power;
-    return this.systems.generation - industrial - (mining?.cannon ?? 0) - (mining?.collector ?? 0) >= cultureWatts;
+    return (
+      this.systems.generation - industrial - (mining?.cannon ?? 0) - (mining?.collector ?? 0) >=
+      cultureWatts
+    );
   }
 
   get mealsEnabled(): boolean {
@@ -546,7 +567,11 @@ export class CrewSession {
     const demand =
       this.furnaceReadout.demand + (this.exploration.mining ? 40 : 0) + this.foodReadout.demand;
     const mining = this.mining?.readout.power;
-    return { generation: this.systems.generation, capacity: 100, demand: demand + (mining?.cannon ?? 0) + (mining?.collector ?? 0) };
+    return {
+      generation: this.systems.generation,
+      capacity: 100,
+      demand: demand + (mining?.cannon ?? 0) + (mining?.collector ?? 0),
+    };
   }
 
   targetReadout(id: SpaceTargetId) {
@@ -681,8 +706,8 @@ export class CrewSession {
     const mining = this.mining
       ? `Automatic cannon L${this.mining.cannon.level} · ${this.mining.readout.buffered} ore buffered`
       : this.exploration.mining
-      ? `Mining · ${Math.floor(this.exploration.progress * 100)}%${this.systems.generation >= 40 ? '' : ' · no power'}`
-      : `${this.exploration.asteroidOre} ore remaining`;
+        ? `Mining · ${Math.floor(this.exploration.progress * 100)}%${this.systems.generation >= 40 ? '' : ' · no power'}`
+        : `${this.exploration.asteroidOre} ore remaining`;
     return `${storage} · ${wreck} · ${mining}`;
   }
 
@@ -716,7 +741,9 @@ export class CrewSession {
   }
   upgradeCollector(): boolean {
     if (this.mining)
-      return this.mining.requestCollector(this.canOrder && this.collectorAvailable && this.storageReady);
+      return this.mining.requestCollector(
+        this.canOrder && this.collectorAvailable && this.storageReady,
+      );
     return this.collectorAvailable && this.systems.universe.upgradeCollector();
   }
 
@@ -857,7 +884,8 @@ export class CrewSession {
   private externalDestination() {
     if (this.carriedMaterial && !this.bot.enabled) return null;
     if (this.food.carryingHarvest) return this.food.destination(this.travel);
-    if (this.mining?.carriedMaterial) return this.mining.destination(this.travel, this.miningStorageSpace);
+    if (this.mining?.carriedMaterial)
+      return this.mining.destination(this.travel, this.miningStorageSpace);
     const restore = this.restoration.destination(this.travel);
     if (
       restore &&
@@ -1052,9 +1080,12 @@ export class CrewSession {
   }
 
   get callumCargo() {
-    return this.mining?.carriedMaterial ?? (this.construction.carried
-      ? ('ironBar' as const)
-      : (this.restoration.cargo ?? (this.bot.enabled ? null : this.carriedMaterial)));
+    return (
+      this.mining?.carriedMaterial ??
+      (this.construction.carried
+        ? ('ironBar' as const)
+        : (this.restoration.cargo ?? (this.bot.enabled ? null : this.carriedMaterial)))
+    );
   }
 
   get botCargo() {
@@ -1075,7 +1106,8 @@ export class CrewSession {
       return this.travel.state === 'arrived'
         ? `Repairing furnace · ${Math.floor(this.systems.repairProgress * 100)}%`
         : 'Walking · furnace repair';
-    if (this.travel.active?.id.startsWith('mining:')) return 'Mining logistics · ' + this.travel.state;
+    if (this.travel.active?.id.startsWith('mining:'))
+      return 'Mining logistics · ' + this.travel.state;
     if (this.travel.active?.id.startsWith('restore:')) return 'Restoration · ' + this.travel.state;
     if (this.food.meals?.active) return this.foodReadout.meal?.state ?? 'Meal';
     if (this.travel.active?.id === 'food-delivery') {
@@ -1150,7 +1182,8 @@ export class CrewSession {
       Number(this.director.activeOrderId !== null) +
       this.production.manualPendingCount +
       this.construction.rows.length +
-      this.restoration.rows.length + (this.mining?.pendingCount ?? 0)
+      this.restoration.rows.length +
+      (this.mining?.pendingCount ?? 0)
     );
   }
 
@@ -1327,13 +1360,23 @@ export class CrewSession {
     if (this.botAvailable) this.bot.tick(dt);
     this.systems.tick(dt, this.manualFlightReady);
     if (this.mining) {
-      const available = this.systems.generation -
+      const available =
+        this.systems.generation -
         (this.production.furnaceWorking ? 60 : 0) -
-        (this.exploration.mining ? 40 : 0) - cultureWatts;
+        (this.exploration.mining ? 40 : 0) -
+        cultureWatts;
       let remaining = dt;
       while (remaining > 1e-9) {
         const step = Math.min(simulationStep, remaining);
-        this.mining.tick(step, this.systems.position, this.cargoRestored && this.collectorAvailable && this.systems.stopped && !this.systems.manualRequested, available);
+        this.mining.tick(
+          step,
+          this.systems.position,
+          this.cargoRestored &&
+            this.collectorAvailable &&
+            this.systems.stopped &&
+            !this.systems.manualRequested,
+          available,
+        );
         remaining -= step;
       }
     }

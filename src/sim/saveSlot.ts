@@ -134,7 +134,9 @@ export class SessionPersistence {
       (session.miningEnabled ? ':phase5-mining' : '') +
       (session.layoutId === 'home-v4' ? ':modular' : '');
     this.database =
-      databaseName + (session.mealsEnabled ? '-42e-meals' : '') + (session.miningEnabled ? '-phase5-mining' : '');
+      databaseName +
+      (session.mealsEnabled ? '-42e-meals' : '') +
+      (session.miningEnabled ? '-phase5-mining' : '');
     this.slot = slotName + suffix;
     this.journal = journalKey + suffix;
     this.lock = writerLock + suffix;

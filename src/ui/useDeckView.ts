@@ -570,9 +570,10 @@ export function useDeckView(sprites: SpriteSet) {
     selection.value = station;
     selectedSpaceTarget.value = null;
     hovered.value = undefined;
-    panel.value = session.miningEnabled && station.id === 'collectorIntake'
-      ? 'collector'
-      : stationPanelFor(station.id);
+    panel.value =
+      session.miningEnabled && station.id === 'collectorIntake'
+        ? 'collector'
+        : stationPanelFor(station.id);
     if (panel.value === 'computer') workTab.value = 'work';
     session.setComputerOpen(station.id === 'desk');
     void nextTick(() => actionButton.value?.focus({ preventScroll: true }));
