@@ -26,6 +26,7 @@ const emit = defineEmits<{
   add: [kind: BuildKind];
   move: [id: string, index: number];
   cancel: [id: string];
+  pause: [id: string, paused: boolean];
   place: [id: string];
   nudge: [dx: number, dy: number];
   rotate: [];
@@ -183,6 +184,22 @@ function drop(index: number): void {
           @click="emit('place', order.id)"
         >
           {{ order.placed ? 'Move blueprint' : 'Place' }}
+        </button>
+        <button
+          v-if="order.capabilities.actions.resume.allowed"
+          type="button"
+          @click="emit('pause', order.id, false)"
+        >
+          Resume
+        </button>
+        <button
+          v-else
+          type="button"
+          :disabled="!order.capabilities.actions.pause.allowed"
+          :title="capabilityReason(order.capabilities.actions.pause)"
+          @click="emit('pause', order.id, true)"
+        >
+          Pause
         </button>
         <button
           type="button"

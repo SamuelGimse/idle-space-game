@@ -516,6 +516,10 @@ export class CrewSession {
     }));
   }
 
+  setRestorationPaused(id: string, paused: boolean): boolean {
+    return this.restoration.setPaused(id, paused);
+  }
+
   cancelRestoration(id: string): boolean {
     return this.restoration.cancel(id);
   }
@@ -531,17 +535,19 @@ export class CrewSession {
       id: order.id,
       label: buildCatalog[order.kind],
       status:
-        order.stage === 'carrying'
-          ? 'Carrying iron bar'
-          : order.stage === 'building'
-            ? `Building · ${Math.floor((order.progress ?? 0) * 10)}%`
-            : order.reserved
-              ? order.placement
-                ? 'Reserved · awaiting collection'
-                : 'Reserved · awaiting blueprint placement'
-              : order.placement
-                ? 'Blueprint placed · waiting for iron bar'
-                : 'Waiting for iron bar',
+        order.paused
+          ? 'Paused by player'
+          : order.stage === 'carrying'
+            ? 'Carrying iron bar'
+            : order.stage === 'building'
+              ? `Building · ${Math.floor((order.progress ?? 0) * 10)}%`
+              : order.reserved
+                ? order.placement
+                  ? 'Reserved · awaiting collection'
+                  : 'Reserved · awaiting blueprint placement'
+                : order.placement
+                  ? 'Blueprint placed · waiting for iron bar'
+                  : 'Waiting for iron bar',
       reserved: order.reserved,
       placed: !!order.placement,
       locked: !!order.stage,
@@ -620,15 +626,17 @@ export class CrewSession {
         : 'Operational';
     return {
       condition,
-      state: this.systems.furnaceDamaged
-        ? 'Waiting for repair'
-        : order
-          ? this.systems.furnacePowered
-            ? 'Smelting'
-            : 'Waiting for power'
-          : this.production.furnaceBars
-            ? 'Output ready'
-            : 'Idle',
+      state: order?.paused
+        ? 'Paused by player'
+        : this.systems.furnaceDamaged
+          ? 'Waiting for repair'
+          : order
+            ? this.systems.furnacePowered
+              ? 'Smelting'
+              : 'Waiting for power'
+            : this.production.furnaceBars
+              ? 'Output ready'
+              : 'Idle',
       progress: order
         ? order.progressSeconds / smeltIron.durationSeconds
         : this.production.furnaceBars
@@ -636,8 +644,8 @@ export class CrewSession {
           : 0,
       ore: this.production.furnaceOre,
       bars: this.production.furnaceBars,
-      demand: order ? 60 : 0,
-      supplied: order && this.systems.furnacePowered ? 60 : 0,
+      demand: this.production.furnaceWorking ? 60 : 0,
+      supplied: this.furnaceWorking ? 60 : 0,
       repair: this.systems.repairProgress,
     };
   }
@@ -1129,6 +1137,10 @@ export class CrewSession {
     this.construction.move(id, index);
   }
 
+  setBuildPaused(id: string, paused: boolean): boolean {
+    return this.construction.setPaused(id, paused);
+  }
+
   cancelBuild(id: string): boolean {
     return this.construction.cancel(id);
   }
@@ -1454,13 +1466,15 @@ export class CrewSession {
         canCancel: canCancelProduction(order),
         assignment: this.assignments.get(order.id) ?? 'default',
         worker:
-          order.status === 'smelting'
-            ? crafting
-              ? 'Callum'
-              : 'Furnace'
-            : this.production.nextTransport(() => true)?.orderId === order.id
-              ? this.transportWorker
-              : transportModeLabels[this.assignments.get(order.id) ?? this.policy],
+          order.paused
+            ? 'None'
+            : order.status === 'smelting'
+              ? crafting
+                ? 'Callum'
+                : 'Furnace'
+              : this.production.nextTransport(() => true)?.orderId === order.id
+                ? this.transportWorker
+                : transportModeLabels[this.assignments.get(order.id) ?? this.policy],
         locked: order.status === 'carrying-ore' || order.status === 'carrying-bar',
       };
     });
