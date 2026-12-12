@@ -80,6 +80,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -92,6 +93,11 @@ jobs:
       - run: python -m pip install playwright==1.55.0
       - run: python -m playwright install --with-deps chromium
       - run: python qa/phase4/browser-vue.py
+      - name: Candidate provenance negative tests and HTTP isolation
+        run: |
+          python -m unittest discover -s qa/phase4 -p test_candidate_verification.py
+          source=$(python -c "import json; print(json.load(open('docs/candidate-build.json'))['sourceCommit'])")
+          python qa/phase4/verify_candidate.py --expected-source "$source" --browser
       - name: Vue restoration progression and portable save
         run: python qa/phase4/browser-restoration.py
       - name: Vue full material progression and Pip
