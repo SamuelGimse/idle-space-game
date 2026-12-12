@@ -76,8 +76,12 @@ export class MiningDrone {
     this.settings = { ...settings };
   }
 
+  get active(): boolean {
+    return this.mission !== null;
+  }
+
   get holdsShip(): boolean {
-    return !!this.mission && this.mission.phase !== 'docked';
+    return this.active;
   }
 
   get readout() {
@@ -88,7 +92,8 @@ export class MiningDrone {
       phase: mission?.phase ?? 'idle',
       carrying: mission?.carrying ?? false,
       completed: this.completed,
-      position: mission && this.holdsShip ? evaPosition(mission.route, mission.distance) : null,
+      position:
+        mission && mission.phase !== 'docked' ? evaPosition(mission.route, mission.distance) : null,
     };
   }
 
@@ -226,7 +231,8 @@ export class MiningDrone {
       !this.universe.isKnown(mission.targetId) ||
       !start ||
       !end ||
-      (mission.phase !== 'docked' && (!origin || evaDistance(start, origin) > tolerance)) ||
+      !origin ||
+      evaDistance(start, origin) > tolerance ||
       Math.abs(
         evaDistance(end, target.position) - target.radius - this.settings.clearance - workGap,
       ) > tolerance ||

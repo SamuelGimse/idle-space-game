@@ -137,6 +137,7 @@ onUnmounted(() => {
   position: absolute;
   inset-block-start: 4px;
   inset-inline-end: 40px;
+  z-index: 3;
   display: flex;
   align-items: center;
   gap: 3px;

@@ -48,10 +48,13 @@ export function buildSeconds(kind: BuildKind, compact: boolean): number {
 }
 
 export function buildQuantity(kind: BuildKind): number {
+  if (kind === 'droneDock') return 2;
   return kind === 'hullRoom' ? 3 : 1;
 }
 
 export function buildMaterial(kind: BuildKind): MaterialId {
+  // The basic package pays for the hatch mechanism and one drone using current craft outputs.
+  if (kind === 'droneDock') return 'mechanicalPart';
   if (kind === 'hullRoom') return 'metalPlate';
   return kind === 'robotBay' || kind === 'probeBay' ? 'metalRod' : 'ironBar';
 }

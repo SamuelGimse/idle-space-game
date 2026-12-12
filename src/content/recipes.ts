@@ -15,10 +15,13 @@ export type Recipe = {
     | 'sheetPress'
     | 'rodMachine'
     | 'advancedWorkbench'
+    | 'bayRobotDock'
     | 'desk'
     | 'pilotSeat'
     | 'collectorIntake'
     | 'garden'
+    | 'reactor'
+    | 'warpFuelTank'
     | 'probeCradle';
   readonly label: string;
   readonly input: { readonly material: MaterialId; readonly quantity: number };
@@ -155,6 +158,24 @@ export const installationRecipes = {
     input: { material: 'metalPlate', quantity: 1 },
     output: null,
   },
+  processor: {
+    id: 'installBasicProcessor',
+    stationId: 'bayRobotDock',
+    label: 'Install basic processor',
+    durationSeconds: 25,
+    powerWatts: 0,
+    input: { material: 'mechanicalPart', quantity: 1 },
+    output: null,
+  },
+  builderTool: {
+    id: 'installPipBuilderTool',
+    stationId: 'bayRobotDock',
+    label: 'Install Pip builder tool',
+    durationSeconds: 30,
+    powerWatts: 0,
+    input: { material: 'metalRod', quantity: 1 },
+    output: null,
+  },
   collector: {
     id: 'installCollector',
     stationId: 'collectorIntake',
@@ -162,6 +183,51 @@ export const installationRecipes = {
     durationSeconds: 18,
     powerWatts: 0,
     input: { material: 'metalPlate', quantity: 1 },
+    output: null,
+  },
+  electricDrive: {
+    id: 'installElectricDrive',
+    stationId: 'reactor',
+    label: 'Install auxiliary electric drive',
+    durationSeconds: 50,
+    powerWatts: 0,
+    input: { material: 'ironBar', quantity: 3 },
+    output: null,
+  },
+  boostDrive: {
+    id: 'installBoostDrive',
+    stationId: 'reactor',
+    label: 'Refit auxiliary drive for boost',
+    durationSeconds: 70,
+    powerWatts: 0,
+    input: { material: 'mechanicalPart', quantity: 2 },
+    output: null,
+  },
+  driveTank: {
+    id: 'installDriveTank',
+    stationId: 'warpFuelTank',
+    label: 'Install basic drive tank',
+    durationSeconds: 25,
+    powerWatts: 0,
+    input: { material: 'metalPlate', quantity: 2 },
+    output: null,
+  },
+  drivePipe: {
+    id: 'installDrivePipe',
+    stationId: 'reactor',
+    label: 'Install basic fuel pipe',
+    durationSeconds: 20,
+    powerWatts: 0,
+    input: { material: 'ironBar', quantity: 2 },
+    output: null,
+  },
+  basicFuel: {
+    id: 'refineBasicFuel',
+    stationId: 'warpFuelTank',
+    label: 'Refine basic drive fuel',
+    durationSeconds: 12,
+    powerWatts: 20,
+    input: { material: 'ironOre', quantity: 1 },
     output: null,
   },
 } as const satisfies Record<string, Recipe>;

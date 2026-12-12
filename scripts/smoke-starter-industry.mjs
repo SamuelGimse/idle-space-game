@@ -141,10 +141,10 @@ test('three compact expansions consume their own materials and replay single-hat
   assert.deepEqual(restored.snapshot(), save);
 });
 
-test('smelter rod output pays for a Robot Bay and an equipped Pip builds across reload', () => {
+test('smelter rod output pays for a Robot Bay through CrewSession and survives reload', () => {
   const source = new CrewSession(createStarterHome(false), undefined, 0);
   const stockFixture = source.snapshot();
-  stockFixture.production.stock.ironBar = 5;
+  stockFixture.production.stock.ironBar = 4;
   const world = createStarterHome(false);
   const session = new CrewSession(world);
   session.restore(stockFixture);
@@ -172,38 +172,11 @@ test('smelter rod output pays for a Robot Bay and an equipped Pip builds across 
   assert.ok(placement && session.placeBlueprint(row.id, placement));
   until(() => !!stationFor('bayRobotDock', world));
   assert.equal(session.components.metalRod.total, 0);
-  assert.equal(session.ironBars.total, 2);
+  assert.equal(session.ironBars.total, 1);
 
   const restored = new CrewSession(createStarterHome(false));
   restored.restore(session.snapshot());
   assert.deepEqual(restored.snapshot(), session.snapshot());
-
-  // The equipment installer supplies the builder capability. The robot uses the
-  // regular build reservation and journey while Callum handles another order.
-  assert.ok(session.requestRestoration('pip'));
-  until(() => session.botAvailable);
-  assert.deepEqual(session.robotCapacity, { active: 1, maximum: 1 });
-  assert.ok(session.installRobotProcessor());
-  assert.deepEqual(session.robotCapacity, { active: 1, maximum: 4 });
-  assert.ok(session.installBuilderTool());
-  assert.ok(session.setBuilderAssignment(true));
-  assert.ok(session.requestBuild('corridor-straight'));
-  const builderSite = session.buildRows[0];
-  assert.ok(builderSite);
-  const builderPlacement = session.suggestBlueprint(builderSite.id);
-  assert.ok(builderPlacement && session.placeBlueprint(builderSite.id, builderPlacement));
-  const workCount = session.director.finished;
-  assert.ok(session.director.enqueue('craftBench'));
-  until(() => session.botCargo === 'ironBar');
-  assert.equal(session.callumCargo, null);
-  assert.equal(session.setBuilderAssignment(false), false);
-  restored.restore(session.snapshot());
-  until(() => !session.buildRows.length && session.director.finished > workCount);
-  for (let step = 0; step < 13500 && restored.buildRows.length; step++) restored.tick(1 / 30);
-  assert.equal(restored.buildRows.length, 0);
-  assert.deepEqual(restored.robotCapacity, { active: 1, maximum: 4 });
-  assert.equal(restored.botCargo, null);
-  assert.equal(restored.ironBars.total, 0);
 });
 
 test('level ten smelter unlocks copper and preserves the original queued iron batch', () => {

@@ -446,6 +446,10 @@ export function useDeckView(sprites: SpriteSet) {
     void queueRevision.value;
     return session.evaReadout;
   });
+  const droneReadout = computed(() => {
+    void queueRevision.value;
+    return session.droneReadout;
+  });
   const probeReadout = computed(() => {
     void queueRevision.value;
     return session.probeReadout;
@@ -578,6 +582,7 @@ export function useDeckView(sprites: SpriteSet) {
     const { accessRoom } = session.restoration;
     const probe = session.probeReadout;
     const probePosition = session.probePosition;
+    const dronePosition = session.droneReadout?.position;
     return {
       power,
       battery: session.systems.batteryGauges,
@@ -623,6 +628,7 @@ export function useDeckView(sprites: SpriteSet) {
       ...(session.evaVisuals ? { eva: session.evaVisuals } : {}),
       ...(probe?.bayId ? { probeCradle: probe.bayId, probeFloorOpen: probe.floorOpen } : {}),
       ...(probePosition ? { probePosition } : {}),
+      ...(dronePosition ? { dronePosition } : {}),
       pilotSeated: session.pilotSeated,
       coffinFound: session.exploration.coffinFound,
       asteroidOre: session.exploration.asteroidOre,
@@ -778,7 +784,13 @@ export function useDeckView(sprites: SpriteSet) {
     queueRevision.value++;
   }
   function assignTransport(id: string, mode: TransportMode | 'default'): void {
-    if (!session.assignTransport(id, mode)) inform('Current cargo must be delivered first');
+    if (!session.assignTransport(id, mode)) {
+      inform(
+        mode === 'pip' && session.builderAssignment?.assigned
+          ? 'Pip is assigned to construction'
+          : 'Current cargo must be delivered first',
+      );
+    }
     queueRevision.value++;
   }
   function addBuild(kind: BuildKind): void {
@@ -845,6 +857,12 @@ export function useDeckView(sprites: SpriteSet) {
   }
   function togglePowerPriority(): void {
     if (session.togglePowerPriority()) update();
+  }
+  function toggleDrivePipe(): void {
+    if (session.toggleDrivePipe()) update();
+  }
+  function toggleDriveBoost(): void {
+    if (session.toggleDriveBoost()) update();
   }
   function toggleManualFlight(): void {
     session.toggleManualFlight();
@@ -917,6 +935,13 @@ export function useDeckView(sprites: SpriteSet) {
   function recallEva(): void {
     session.recallEva();
     update();
+  }
+  function launchMiningDrone(id: SpaceTargetId): void {
+    if (!session.requestMiningDrone(id)) inform('No clear route from the Drone Dock');
+    update();
+  }
+  function recallMiningDrone(): void {
+    if (session.recallMiningDrone()) update();
   }
   function recallProbe(): void {
     session.probe?.recall();
@@ -1471,6 +1496,8 @@ export function useDeckView(sprites: SpriteSet) {
     powerSummary,
     toggleSolar,
     togglePowerPriority,
+    toggleDrivePipe,
+    toggleDriveBoost,
     manualFlight,
     machinePriority,
     setMachinePriority,
@@ -1481,6 +1508,9 @@ export function useDeckView(sprites: SpriteSet) {
     recallEva,
     probeReadout,
     recallProbe,
+    droneReadout,
+    launchMiningDrone,
+    recallMiningDrone,
     requestEvaRepair,
     requestEvaCannonRepair,
     testEvaSolarFault,

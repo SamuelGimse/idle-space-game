@@ -16,6 +16,8 @@ import {
 } from './exploration.ts';
 import {
   FluidFeed,
+  type FluidFeedSave,
+  fluidTankCapacity,
 } from './fluidFeed.ts';
 import type {
   FloorTile,
@@ -54,6 +56,14 @@ type DriveStep = {
   readonly acceleration: number;
   readonly maximumSpeed: number;
   readonly fuel: number;
+};
+
+type PropulsionSave = {
+  readonly auxiliaryElectricDrive?: boolean;
+  readonly boostRequested?: boolean;
+  readonly driveFuel?: FluidFeedSave;
+  readonly fuelTankInstalled?: boolean;
+  readonly fuelPipeInstalled?: boolean;
 };
 
 export type CruiseCourse = {
@@ -139,6 +149,8 @@ export class ShipSystems {
   private auxiliaryElectricDrive = false;
   private boostRequested = false;
   private boostFuel: FluidFeed | null = null;
+  private fuelTankInstalled = false;
+  private fuelPipeInstalled = false;
   private readonly referenceHullMass: number;
   private readonly cargoMass: () => number;
 
@@ -248,13 +260,52 @@ export class ShipSystems {
   }
 
   installAuxiliaryBoostDrive(): boolean {
-    if (!this.canInstallAuxiliaryDrive) return false;
+    if (!this.ship.starterDeck || this.evaHold || !this.stopped || this.boostFuel) return false;
+    this.auxiliaryElectricDrive = false;
     this.boostFuel = new FluidFeed('driveFuel', 1, boostFuelPerSecond);
     return true;
   }
 
   get driveFuelFeed(): FluidFeed | null {
     return this.boostFuel;
+  }
+
+  get basicPropulsion() {
+    const feed = this.boostFuel?.snapshot();
+    return {
+      auxiliary: this.boostFuel ? 'boost' : this.auxiliaryElectricDrive ? 'electric' : 'empty',
+      tankInstalled: this.fuelTankInstalled,
+      pipeInstalled: this.fuelPipeInstalled,
+      pipeConnected: this.fuelPipeInstalled && !!feed?.connected,
+      fuel: (feed?.tank ?? 0) + (feed?.machine ?? 0),
+      canRefine: this.fuelTankInstalled && !!feed && feed.tank <= fluidTankCapacity - 1,
+      boostRequested: this.boostRequested,
+    };
+  }
+
+  installBasicFuelTank(): boolean {
+    if (!this.boostFuel || this.evaHold || !this.stopped || this.fuelTankInstalled) return false;
+    this.fuelTankInstalled = true;
+    return true;
+  }
+
+  installBasicFuelPipe(): boolean {
+    if (!this.fuelTankInstalled || this.evaHold || !this.stopped || this.fuelPipeInstalled)
+      return false;
+    this.fuelPipeInstalled = true;
+    this.boostFuel?.setConnected(true);
+    return true;
+  }
+
+  toggleDrivePipe(): boolean {
+    if (!this.boostFuel || !this.fuelPipeInstalled || this.evaHold) return false;
+    this.boostFuel.setConnected(!this.boostFuel.snapshot().connected);
+    return true;
+  }
+
+  refineBasicDriveFuel(): boolean {
+    if (!this.basicPropulsion.canRefine || this.evaHold) return false;
+    return this.boostFuel?.fill('driveFuel', 1) === 1;
   }
 
   requestBoost(requested: boolean): boolean {
@@ -838,8 +889,13 @@ export class ShipSystems {
   }
 
   snapshot() {
-    const propulsion = this.boostFuel
-      ? { boostRequested: this.boostRequested, driveFuel: this.boostFuel.snapshot() }
+    const propulsion: PropulsionSave | undefined = this.boostFuel
+      ? {
+        boostRequested: this.boostRequested,
+        driveFuel: this.boostFuel.snapshot(),
+        ...(this.fuelTankInstalled ? { fuelTankInstalled: true } : {}),
+        ...(this.fuelPipeInstalled ? { fuelPipeInstalled: true } : {}),
+      }
       : this.auxiliaryElectricDrive
         ? { auxiliaryElectricDrive: true }
         : undefined;
@@ -881,6 +937,8 @@ export class ShipSystems {
     let boost: FluidFeed | null = null;
     let boostRequested = false;
     let auxiliaryElectricDrive = false;
+    let fuelTankInstalled = false;
+    let fuelPipeInstalled = false;
     if (propulsion !== undefined) {
       if (!this.ship.starterDeck || !propulsion)
         throw new Error('Invalid propulsion configuration');
@@ -889,13 +947,23 @@ export class ShipSystems {
         typeof propulsion.boostRequested === 'boolean' &&
         propulsion.auxiliaryElectricDrive === undefined
       ) {
+        if (
+          (propulsion.fuelTankInstalled !== undefined && propulsion.fuelTankInstalled !== true) ||
+          (propulsion.fuelPipeInstalled !== undefined &&
+            (propulsion.fuelPipeInstalled !== true || !propulsion.fuelTankInstalled))
+        )
+          throw new Error('Invalid fuel hardware configuration');
         boost = new FluidFeed('driveFuel', 1, boostFuelPerSecond);
         boost.restore(propulsion.driveFuel);
         boostRequested = propulsion.boostRequested;
+        fuelTankInstalled = propulsion.fuelTankInstalled === true;
+        fuelPipeInstalled = propulsion.fuelPipeInstalled === true;
       } else if (
         propulsion.auxiliaryElectricDrive === true &&
         propulsion.driveFuel === undefined &&
-        propulsion.boostRequested === undefined
+        propulsion.boostRequested === undefined &&
+        propulsion.fuelTankInstalled === undefined &&
+        propulsion.fuelPipeInstalled === undefined
       ) {
         auxiliaryElectricDrive = true;
       } else throw new Error('Invalid propulsion configuration');
@@ -927,6 +995,8 @@ export class ShipSystems {
     this.auxiliaryElectricDrive = auxiliaryElectricDrive;
     this.boostFuel = boost;
     this.boostRequested = boostRequested;
+    this.fuelTankInstalled = fuelTankInstalled;
+    this.fuelPipeInstalled = fuelPipeInstalled;
     this.batteryCharge = this.ship.starterDeck ? (battery ?? starterBatteryCapacity) : null;
     this.batteryWatts = 0;
     this.batteryLoadWatts = 0;

@@ -15,15 +15,39 @@ ROOT = Path(__file__).resolve().parents[2]
 BASE = runpy.run_path(str(Path(__file__).with_name('browser-restoration.py')))
 button = BASE['button']
 close = BASE['close']
-export_save = BASE['export_save']
 import_save = BASE['import_save']
 until = BASE['until']
 
 
+def control(page, name, exact=True):
+    item = page.get_by_role('button', name=name, exact=exact).and_(
+        page.locator('button:not([inert])'),
+    )
+    # Wait for the HUD to recompute columns after actions appear or labels change.
+    page.clock.run_for(50)
+    for direction in ('Previous controls page', 'Next controls page'):
+        step = button(page, direction)
+        while not item.is_visible() and step.is_visible() and step.is_enabled():
+            step.click()
+            page.clock.run_for(50)
+    expect(item).to_be_visible()
+    return item
+
+
+def export_save(page):
+    button(page, 'Settings').click()
+    control(page, 'Game').click()
+    with page.expect_download() as download:
+        control(page, 'Save file').click()
+    snapshot = json.loads(Path(download.value.path()).read_text(encoding='utf-8'))
+    close(page)
+    return snapshot
+
+
 def work_shift(page):
     button(page, 'Settings').click()
-    button(page, 'Test controls').click()
-    button(page, '07:00 Work').click()
+    control(page, 'Test controls').click()
+    control(page, '07:00 Work').click()
     close(page)
 
 
@@ -44,16 +68,31 @@ def open_station(page, x, y, title):
 
 def open_target(page, title):
     button(page, 'Radar').click()
-    button(page, 'Inspect ' + title).click()
+    target = button(page, 'Inspect ' + title)
+    next_target = button(page, 'Next radar target')
+    # The compact radar exposes only one target at a time.
+    for _ in range(30):
+        if target.is_visible() or not next_target.is_enabled():
+            break
+        next_target.click()
+    target.click()
     expect(page.locator('.popover .heading strong')).to_have_text(title)
 
 
 def place_build(page, action):
-    button(page, action).click()
-    button(page, 'Place').click()
-    confirm = button(page, 'Confirm blueprint')
+    control(page, action).click()
+    control(page, 'Place').click()
+    confirm = control(page, 'Confirm blueprint')
     expect(confirm).to_be_enabled()
     confirm.click()
+
+
+def finish_production(page):
+    button(page, 'Work PC').click()
+    belt = page.get_by_role('region', name='Work PC')
+    belt.get_by_role('button', name='Production', exact=True).click()
+    until(page, lambda: belt.get_by_text('No jobs in this queue', exact=True).is_visible(), seconds=240)
+    close(page)
 
 
 def run(page, origin, output):
@@ -70,36 +109,36 @@ def run(page, origin, output):
     work_shift(page)
 
     button(page, 'Inventory').click()
-    button(page, 'Restore Room').click()
-    recover = button(page, 'Recover scrap from cargo')
-    until(page, recover.is_visible)
-    recover.click()
+    control(page, 'Restore Room').click()
+    recover = page.get_by_role('button', name='Recover scrap from cargo', include_hidden=True)
+    until(page, lambda: bool(recover.count()))
+    control(page, 'Recover scrap from cargo').click()
     close(page)
     work_shift(page)
 
     open_station(page, 13.5, 23.5, 'Smelter')
-    button(page, 'Restore Room').click()
+    control(page, 'Restore Room').click()
     until(page, lambda: BASE['operational'](page))
     close(page)
 
     button(page, 'Radar').click()
-    button(page, 'Open Mining Cannon').click()
-    repair = button(page, 'Repair port cannon by EVA')
+    button(page, 'Cannons').click()
+    repair = control(page, 'Repair port cannon by EVA')
     until(page, repair.is_enabled)
     repair.click()
     until(page, lambda: page.get_by_text('Port cannon · Ready', exact=True).is_visible())
     close(page)
 
     open_target(page, 'Svale wreck')
-    button(page, 'Set course').click()
+    control(page, 'Set course').click()
     until(page, lambda: page.get_by_text('wreck · In range', exact=True).is_visible(), seconds=300)
     close(page)
     work_shift(page)
     open_target(page, 'Svale wreck')
-    salvage = button(page, 'Order EVA salvage')
+    salvage = control(page, 'Order EVA salvage')
     until(page, salvage.is_enabled)
     salvage.click()
-    until(page, lambda: page.get_by_text('Cargo secured · deliver to storage', exact=True).is_visible())
+    until(page, lambda: page.get_by_text('EVA · inbound', exact=True).is_visible())
     close(page)
     carried = export_save(page)
     assert not carried['exploration']['coffinFound'] and carried['eva']['mission'] is not None
@@ -113,13 +152,13 @@ def run(page, origin, output):
 
     work_shift(page)
     open_target(page, 'Iron asteroid')
-    button(page, 'Set course').click()
+    control(page, 'Set course').click()
     close(page)
     button(page, 'Radar').click()
-    button(page, 'Open collector').click()
-    debris = page.get_by_role('button', name='Return to Iron asteroid ·', exact=False)
-    until(page, debris.is_visible, seconds=1080)
-    debris.click()
+    button(page, 'Collector').click()
+    debris = page.get_by_role('button', name='Return to Iron asteroid ·', include_hidden=True)
+    until(page, lambda: bool(debris.count()), seconds=1080)
+    control(page, 'Return to Iron asteroid ·', exact=False).click()
     delivered = page.locator('.popover .readout').get_by_text('Delivered', exact=True)
     delivered = delivered.locator('xpath=following-sibling::strong[1]')
     until(page, lambda: int(delivered.inner_text()) >= 7, seconds=1080, increment=4)
@@ -130,18 +169,15 @@ def run(page, origin, output):
     mined = export_save(page)
     assert mined['production']['stock']['ironOre'] >= 7
     work_shift(page)
-    open_station(page, 13.5, 23.5, 'Smelter')
-    production = page.get_by_role('region', name='Materials and production')
     for _ in range(7):
-        button(page, 'Smelt iron').click()
-        until(page, lambda: production.get_by_text('No production orders', exact=True).is_visible(),
-              seconds=240)
-    close(page)
+        open_station(page, 13.5, 23.5, 'Smelter')
+        control(page, 'Smelt iron').click()
+        finish_production(page)
     assert export_save(page)['production']['stock']['ironBar'] == 7
 
     work_shift(page)
     open_station(page, 18.5, 21.5, 'Workshop')
-    button(page, 'Restore Room').click()
+    control(page, 'Restore Room').click()
     until(page, lambda: BASE['operational'](page))
     close(page)
     workshop = export_save(page)
@@ -149,7 +185,7 @@ def run(page, origin, output):
     assert workshop['production']['stock']['ironBar'] == 5
 
     button(page, 'Pip').click()
-    button(page, 'Commission Pip').click()
+    control(page, 'Commission Pip').click()
     until(page, lambda: page.get_by_text('Default transport worker', exact=False).is_visible())
     close(page)
     commissioned = export_save(page)
@@ -158,13 +194,9 @@ def run(page, origin, output):
 
     work_shift(page)
     open_station(page, 18.5, 21.5, 'Workshop')
-    craft = button(page, 'Craft metal plate')
     for _ in range(3):
-        craft.click()
-    close(page)
-    open_station(page, 13.5, 23.5, 'Smelter')
-    until(page, lambda: production.get_by_text('No production orders', exact=True).is_visible())
-    close(page)
+        control(page, 'Craft metal plate').click()
+    finish_production(page)
     plated = export_save(page)
     assert plated['production']['stock']['metalPlate'] == 3
     assert plated['production']['stock']['ironBar'] == 1

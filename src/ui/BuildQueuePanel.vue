@@ -53,7 +53,7 @@ const orderHelp = computed(() =>
   props.advancedModulesAvailable
     ? 'Corridors open after material delivery. Rooms take 180 seconds of active work to seal.'
     : '1 Iron bar per prototype module · place an outline before construction.');
-const expansionKinds = ['advancedWorkshop', 'robotBay', 'probeBay'] as const;
+const expansionKinds = ['advancedWorkshop', 'robotBay', 'probeBay', 'droneDock'] as const;
 const corridors = [
   { kind: 'corridor-straight', label: 'Straight corridor' },
   { kind: 'corridor-corner', label: 'Corner corridor' },
@@ -200,7 +200,12 @@ function drop(index: number): void {
           :disabled="!canOrder"
           @click="emit('add', kind)"
         >
-          Queue {{ expansionModuleNames[kind] }}
+          Queue {{ expansionModuleNames[kind]
+          }}<template
+            v-if="kind === 'droneDock'"
+          >
+            · 2 mechanical parts
+          </template>
         </button>
       </template>
       <template

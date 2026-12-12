@@ -1,0 +1,85 @@
+import {
+  expect,
+  test,
+} from 'vitest';
+
+import {
+  createStarterHome,
+} from '../src/content/home.ts';
+import {
+  type InstallationKind,
+  installationRecipes,
+} from '../src/content/recipes.ts';
+import {
+  maximumSpeed,
+} from '../src/sim/flight.ts';
+import {
+  CrewSession,
+} from '../src/sim/session.ts';
+
+test('paid work installs compact drive hardware and deposits repeatable fuel into a saved tank', () => {
+  const fresh = () => new CrewSession(createStarterHome(false), undefined, 0);
+  let session = fresh();
+  expect(session.requestUpgrade('electricDrive')).toBe(false);
+  expect(session.requestUpgrade('boostDrive')).toBe(false);
+  expect(session.requestUpgrade('basicFuel')).toBe(false);
+  const seed = session.snapshot();
+  session.restore({
+    ...seed,
+    production: {
+      ...seed.production,
+      stock: { ironOre: 2, ironBar: 5, mechanicalPart: 2, metalPlate: 2 },
+    },
+  });
+  const until = (done: () => boolean) => {
+    for (let step = 0; step < 12_000 && !done(); step++) session.tick(1 / 30);
+    expect(done(), session.status).toBe(true);
+  };
+  const job = (kind: InstallationKind, checkpoint = false) => {
+    session.director.setClock(420);
+    expect(session.requestUpgrade(kind)).toBe(true);
+    const id = installationRecipes[kind].id;
+    const order = () => session.snapshot().production.orders.findLast((row) => row.recipeId === id);
+    if (checkpoint) {
+      until(() => order()?.status === 'smelting');
+      const saved = session.snapshot();
+      session = fresh();
+      session.restore(saved);
+    }
+    until(() => order()?.status === 'completed');
+  };
+
+  expect(session.requestUpgrade('boostDrive')).toBe(false);
+  job('electricDrive', true);
+  expect(session.systems.basicPropulsion.auxiliary).toBe('electric');
+  expect(session.ironBars.total).toBe(2);
+  expect(session.requestUpgrade('drivePipe')).toBe(false);
+  job('boostDrive');
+  expect(session.components.mechanicalPart.total).toBe(0);
+  job('driveTank');
+  expect(session.components.metalPlate.total).toBe(0);
+  expect(session.toggleDriveBoost()).toBe(false);
+  job('drivePipe');
+  expect(session.ironBars.total).toBe(0);
+  expect(session.systems.basicPropulsion.pipeConnected).toBe(true);
+  expect(session.toggleDriveBoost()).toBe(false);
+  job('basicFuel');
+  job('basicFuel', true);
+  expect(session.ironOre.total).toBe(0);
+  expect(session.systems.basicPropulsion.fuel).toBeCloseTo(2);
+  expect(session.toggleDrivePipe()).toBe(true);
+  expect(session.toggleDriveBoost()).toBe(false);
+
+  const installed = session.snapshot();
+  session = fresh();
+  session.restore(installed);
+  expect(session.systems.basicPropulsion.pipeConnected).toBe(false);
+  expect(session.systems.basicPropulsion.fuel).toBeCloseTo(2);
+  expect(session.toggleDrivePipe()).toBe(true);
+  expect(session.toggleDriveBoost()).toBe(true);
+  session.toggleManualFlight();
+  until(() => session.manualFlightReady);
+  expect(session.systems.setKey('KeyW', true)).toBe(true);
+  until(() => session.systems.speed > maximumSpeed * 1.4);
+  expect(session.systems.basicPropulsion.fuel).toBeLessThan(2);
+});

@@ -1,4 +1,7 @@
 import {
+  default as crewAtlasUrl,
+} from '../../docs/characters/assets/walk-approved.png?inline';
+import {
   default as manifest,
 } from '../assets/sprites.json';
 import {
@@ -17,8 +20,7 @@ const urls = import.meta.glob<string>('../assets/*/*.png', {
 export type EquipmentArt = Record<string, HTMLCanvasElement>;
 export type SpriteSet = { equipment: EquipmentArt; callum: string; ellie: string };
 
-async function loadImage(file: string) {
-  const url = urls['../assets/' + file];
+async function loadImage(file: string, url = urls['../assets/' + file]) {
   if (!url) throw new Error('Missing sprite ' + file);
   const img = new Image();
   img.src = url;
@@ -35,9 +37,12 @@ function portrait(art: EquipmentArt, actor: CrewActor): string {
 }
 
 export async function loadSprites(): Promise<SpriteSet> {
-  const entries = await Promise.all(
-    manifest.files.map(async (f) => [f.id, await loadImage(f.file)] as const),
-  );
+  const entries = await Promise.all([
+    ...manifest.files.map(async (f) => [f.id, await loadImage(f.file)] as const),
+    loadImage('approved crew atlas', crewAtlasUrl).then(
+      (image) => ['approvedCrew', image] as const,
+    ),
+  ]);
   const equipment = Object.fromEntries(entries);
   return {
     equipment,

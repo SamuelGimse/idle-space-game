@@ -20,6 +20,9 @@ import {
   previewCorridor,
 } from './corridorTopology.ts';
 import {
+  droneDockExterior,
+} from './droneDock.ts';
+import {
   shortestRoute,
 } from './path.ts';
 import {
@@ -438,7 +441,11 @@ export function planConstruction(world: Ship, blueprint: PlacedBlueprint): Const
   const key = JSON.stringify(blueprint);
   if (!cache.plans.has(key)) {
     if (cache.plans.size >= 32) cache.plans.clear();
-    cache.plans.set(key, computePlan(world, blueprint));
+    const plan = computePlan(world, blueprint);
+    const obstructedDock =
+      plan?.ship.rooms.some((room) => room.moduleKind === 'droneDock') &&
+      !droneDockExterior(plan.ship, { x: 0, y: 0 });
+    cache.plans.set(key, obstructedDock ? null : plan);
   }
   const plan = cache.plans.get(key);
   return plan ? previewPlan(world, plan) : null;

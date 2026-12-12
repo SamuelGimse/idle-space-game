@@ -6,6 +6,9 @@ import {
   ShipAudio,
 } from '../platform/shipAudio.ts';
 import {
+  droneDockExterior,
+} from '../sim/droneDock.ts';
+import {
   computerSprite,
   terminalAvailable,
 } from '../sim/equipment.ts';
@@ -34,6 +37,7 @@ import {
   shipAnchorFor,
   solarPositionFor,
   sternOffsetFor,
+  tilePosition,
 } from '../sim/shipGeometry.ts';
 import type {
   PipPose,
@@ -130,6 +134,8 @@ import {
   paintMiningExterior,
 } from './miningEquipment.ts';
 import {
+  approvedWalkCycles,
+  approvedWalkFrames,
   drawActor,
   drawCarriedMaterial,
   drawSeatedPilot,
@@ -221,6 +227,7 @@ export type SceneOptions = {
   evaSolarDamaged?: boolean;
   probeFloorOpen?: boolean;
   probePosition?: FloorTile;
+  dronePosition?: FloorTile;
   probeCradle?: 'probeCradle' | 'advancedProbeCradle';
   universe?: Universe;
   pilotSeated?: boolean;
@@ -275,6 +282,14 @@ function paintDeck(c: Surface, world: GameState, art: SpriteSet, evaMode: boolea
     });
   }
   paintHull(c, world, art.equipment);
+  const dock = droneDockExterior(world, { x: 0, y: 0 });
+  if (dock) {
+    const frame = tilePosition(dock.hatch);
+    block(c, frame.x + 2, frame.y + 2, 12, 12, '#2c2a34');
+    block(c, frame.x + 3, frame.y + 3, 10, 10, '#82776b');
+    block(c, frame.x + 5, frame.y + 5, 6, 6, '#1a2228');
+    block(c, frame.x + 6, frame.y + 7, 4, 2, '#c7a169');
+  }
   const galley = world.starterDeck ? world.rooms.find((room) => room.id === 'kitchen') : undefined;
   if (galley) paintAt(c, galley, () => paintGreenhouseGlass(c, galley));
   for (const port of expansionPorts(world)) {
@@ -774,9 +789,9 @@ export function startScene(
   let locks = [...(world.lockedRooms ?? [])].join(',');
   let lightKey = '';
   let lighting: ReturnType<typeof illuminate> | undefined;
-  const callumMotion = new CrewMotion(2);
+  const callumMotion = new CrewMotion(2, approvedWalkFrames, approvedWalkCycles.callum);
   let evaMotion = new CrewMotion(2);
-  const ellieMotion = new CrewMotion(4);
+  const ellieMotion = new CrewMotion(4, approvedWalkFrames, approvedWalkCycles.ellie);
   const botMotion = new CrewMotion(3);
   function refreshLayout(blueprints: readonly BlueprintVisual[]): void {
     const size = expandedSceneSize(world.rooms, blueprints, world.starterDeck);
@@ -1128,6 +1143,25 @@ export function startScene(
       screen.translate(Math.round(point.x), Math.round(point.y));
       screen.scale(camera.zoom, camera.zoom);
       paintStarterProbe(screen, time, !!state.reducedEffects);
+      screen.restore();
+    }
+    if (state.dronePosition) {
+      const point = relativePoint({
+        x: state.dronePosition.x - flight.x,
+        y: state.dronePosition.y - flight.y,
+      });
+      screen.save();
+      screen.translate(Math.round(point.x), Math.round(point.y));
+      screen.scale(camera.zoom, camera.zoom);
+      screen.fillStyle = '#28252e';
+      screen.fillRect(-7, -4, 14, 8);
+      screen.fillStyle = '#807762';
+      screen.fillRect(-5, -3, 10, 6);
+      screen.fillStyle = '#b7c8a3';
+      screen.fillRect(-2, -1, 4, 2);
+      screen.fillStyle = '#b69066';
+      screen.fillRect(-7, -1, 2, 2);
+      screen.fillRect(5, -1, 2, 2);
       screen.restore();
     }
     const eva = state.eva;

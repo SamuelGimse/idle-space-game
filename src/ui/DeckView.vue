@@ -130,6 +130,8 @@ const {
   powerSummary,
   toggleSolar,
   togglePowerPriority,
+  toggleDrivePipe,
+  toggleDriveBoost,
   manualFlight,
   machinePriority,
   setMachinePriority,
@@ -140,6 +142,9 @@ const {
   recallEva,
   probeReadout,
   recallProbe,
+  droneReadout,
+  launchMiningDrone,
+  recallMiningDrone,
   requestEvaRepair,
   requestEvaCannonRepair,
   testEvaSolarFault,
@@ -422,7 +427,13 @@ function changeTransportPolicy(event: Event): void {
           </button>
         </div>
         <aside
-          v-if="(!docked || panel !== 'radar') && (flight.mode !== 'Idle' || panel === 'cockpit')"
+          v-if="
+            (!docked || panel !== 'radar') &&
+              (flight.mode !== 'Idle' ||
+                panel === 'cockpit' ||
+                droneReadout?.active ||
+                droneReadout?.queued)
+          "
           class="panel flight-hud"
           aria-label="Flight telemetry"
         >
@@ -450,6 +461,26 @@ function changeTransportPolicy(event: Event): void {
             <small>Acceleration</small><strong>{{ flight.thrust.toFixed(1) }} px/s²</strong>
           </div>
           <small>{{ flight.target }}</small>
+          <template
+            v-if="droneReadout?.active || droneReadout?.queued"
+          >
+            <small>{{
+              droneReadout.queued
+                ? 'Mining drone waiting for a processor slot'
+                : 'Mining drone · ' + droneReadout.phase
+            }}</small>
+            <button
+              v-if="
+                droneReadout.queued ||
+                  droneReadout.phase === 'outbound' ||
+                  droneReadout.phase === 'mining'
+              "
+              type="button"
+              @click="recallMiningDrone"
+            >
+              {{ droneReadout.queued ? 'Cancel drone launch' : 'Recall mining drone' }}
+            </button>
+          </template>
           <ReadoutGauge
             v-if="flight.probe"
             label="Probe return"
@@ -1012,12 +1043,18 @@ function changeTransportPolicy(event: Event): void {
                     v-for="worker in transportModes"
                     :key="worker"
                     :value="worker"
+                    :disabled="worker === 'pip' && !!builderAssignment?.assigned"
                   >
                     {{ transportModeLabels[worker] }}
                   </option>
                 </select>
               </label>
-              <small>Auto prefers Pip. Cargo stays with its carrier.</small>
+              <small
+                v-if="builderAssignment?.assigned"
+              >Pip is assigned to construction.</small>
+              <small
+                v-else
+              >Auto prefers Pip. Cargo stays with its carrier.</small>
               <ProductionPanel
                 mode="robot"
                 :ore="ironOre"
@@ -1065,6 +1102,43 @@ function changeTransportPolicy(event: Event): void {
                   Open radar
                 </button>
               </div>
+              <template
+                v-if="flight.driveEquipment?.tankInstalled"
+              >
+                <small>Drive fuel: {{ flight.driveEquipment.fuel.toFixed(2) }}</small>
+                <template
+                  v-if="flight.driveEquipment.pipeInstalled"
+                >
+                  <button
+                    type="button"
+                    :disabled="!!evaReadout?.active || !!probeReadout?.active"
+                    @click="toggleDrivePipe"
+                  >
+                    {{
+                      flight.driveEquipment.pipeConnected
+                        ? 'Disconnect fuel pipe'
+                        : 'Connect fuel pipe'
+                    }}
+                  </button>
+                  <button
+                    type="button"
+                    :aria-pressed="flight.driveEquipment.boostRequested"
+                    :disabled="
+                      !!evaReadout?.active ||
+                        !!probeReadout?.active ||
+                        (!flight.driveEquipment.boostRequested &&
+                          (!flight.driveEquipment.pipeConnected || flight.driveEquipment.fuel <= 0))
+                    "
+                    @click="toggleDriveBoost"
+                  >
+                    {{
+                      flight.driveEquipment.boostRequested
+                        ? 'Disable drive boost'
+                        : 'Enable drive boost'
+                    }}
+                  </button>
+                </template>
+              </template>
               <CruiseControl
                 v-if="starterDeck"
                 :course="flight.course"
@@ -1260,6 +1334,25 @@ function changeTransportPolicy(event: Event): void {
                   </button>
                 </div>
               </section>
+              <template
+                v-if="
+                  droneReadout &&
+                    targetView.kind === 'asteroid' &&
+                    !droneReadout.active &&
+                    !droneReadout.queued
+                "
+              >
+                <button
+                  type="button"
+                  :disabled="!!targetView.droneRequirement"
+                  @click="launchMiningDrone(targetView.id)"
+                >
+                  Launch mining drone
+                </button>
+                <small
+                  v-if="targetView.droneRequirement"
+                >{{ targetView.droneRequirement }}</small>
+              </template>
               <small
                 v-if="targetView.orbit?.requirement"
               >{{ targetView.orbit.requirement }}</small>
