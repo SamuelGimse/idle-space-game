@@ -1,0 +1,103 @@
+import {
+  describe,
+  expect,
+  it,
+} from 'vitest';
+
+import {
+  createHome,
+  createModularHome,
+} from '../src/content/home.ts';
+import {
+  type ProductionStatus,
+} from '../src/sim/production.ts';
+import {
+  CrewSession,
+} from '../src/sim/session.ts';
+import {
+  workCapabilities,
+  workCapabilityContext,
+} from '../src/sim/workCapabilities.ts';
+
+describe('work-order capabilities', () => {
+  it('reads a waiting manual order without mutating the session', () => {
+    const session = new CrewSession(createHome());
+    expect(session.director.enqueue('coffee')).toBe(true);
+    const before = session.snapshot();
+    const context = workCapabilityContext(session);
+    const id = session.director.queue[0]?.id ?? -1;
+    const row = workCapabilities({ kind: 'manual', id }, context);
+    expect(row.key).toBe('manual:' + id);
+    expect(row.capacityCost).toBe(1);
+    expect(row.actions.cancel.allowed).toBe(true);
+    expect(row.actions.priority.allowed).toBe(true);
+    expect(row.actions.moveUp).toEqual({ allowed: false, reason: 'queue-boundary' });
+    expect(row.actions.pause).toEqual({ allowed: false, reason: 'unsupported-action' });
+    expect(row.assignments.pip.allowed).toBe(false);
+    expect(session.snapshot()).toEqual(before);
+    expect(workCapabilities({ kind: 'manual', id: -1 }, context).stage).toBe('stale-order');
+  });
+
+  it('matches cancellation and assignment guards through production stages', () => {
+    const session = new CrewSession(createHome());
+    expect(session.requestSmeltIron('A')).toBe(true);
+    const context = workCapabilityContext(session);
+    const base = context.snapshot.production.orders[0];
+    if (!base) throw new Error('Expected a production order');
+    const deniedCargo = { allowed: false, reason: 'cargo-in-transit' };
+    const statuses: ProductionStatus[] = [
+      'waiting-materials',
+      'reserved',
+      'carrying-ore',
+      'smelting',
+      'ready-output',
+      'carrying-bar',
+      'completed',
+      'cancelled',
+    ];
+    for (const status of statuses) {
+      const snapshot = {
+        ...context.snapshot,
+        production: { ...context.snapshot.production, orders: [{ ...base, status }] },
+      };
+      const row = workCapabilities(
+        { kind: 'production', id: 'A' },
+        { ...context, snapshot, botAvailable: false },
+      );
+      const carrying = status === 'carrying-ore' || status === 'carrying-bar';
+      const terminal = status === 'completed' || status === 'cancelled';
+      expect(row.actions.cancel.allowed).toBe(
+        status === 'waiting-materials' || status === 'reserved',
+      );
+      expect(row.assignments.callum.allowed).toBe(!carrying && !terminal);
+      expect(row.assignments.pip.allowed).toBe(false);
+      expect(row.actions.resume.allowed).toBe(false);
+      if (carrying) expect(row.assignments.callum).toEqual(deniedCargo);
+      if (status === 'smelting') expect(row.effectiveWorker).toBe('furnace');
+    }
+  });
+
+  it('keeps paid restoration cargo locked but permits zero-cost cancellation', () => {
+    const session = new CrewSession(createModularHome());
+    const context = workCapabilityContext(session);
+    const restoration = context.snapshot.restoration;
+    if (!restoration) throw new Error('Expected modular restoration');
+    const snapshot = {
+      ...context.snapshot,
+      restoration: {
+        ...restoration,
+        orders: [
+          { roomId: 'storage' as const, progress: 0, collected: true },
+          { roomId: 'smelter' as const, progress: 0, collected: true },
+          { roomId: 'pip' as const, progress: 1, collected: true },
+        ],
+      },
+    };
+    const read = (id: string) =>
+      workCapabilities({ kind: 'restoration', id }, { ...context, snapshot });
+    expect(read('storage').actions.cancel.allowed).toBe(true);
+    expect(read('smelter').actions.cancel).toEqual({ allowed: false, reason: 'cargo-in-transit' });
+    expect(read('pip').actions.cancel).toEqual({ allowed: false, reason: 'material-consumed' });
+    expect(read('pip').assignments.pip.allowed).toBe(false);
+  });
+});
