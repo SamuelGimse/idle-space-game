@@ -131,7 +131,7 @@ export class SessionPersistence {
     this.session = session;
     const suffix =
       (session.mealsEnabled ? ':42e-meals' : '') +
-      (session.layoutId === 'home-v4' ? ':modular' : '');
+      (session.layoutId === 'home-v4' ? ':modular:bridge-v2' : '');
     this.database = databaseName + (session.mealsEnabled ? '-42e-meals' : '');
     this.slot = slotName + suffix;
     this.journal = journalKey + suffix;

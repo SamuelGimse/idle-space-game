@@ -7,6 +7,7 @@ import {
 } from '../platform/shipAudio.ts';
 import {
   computerSprite,
+  terminalAvailable,
 } from '../sim/equipment.ts';
 import type {
   MaterialId,
@@ -260,6 +261,7 @@ function drawMachine(
   power: Power,
   time: number,
   pcLevel: number,
+  available: boolean,
 ) {
   if (part.id === 'furnace') {
     for (const [dx, width, tint] of [
@@ -289,7 +291,7 @@ function drawMachine(
     block(c, x + 12, y + 2, 5, 2, '#ffc84c');
     block(c, x + 17, y + 3, 1, 2, '#ffe489');
   }
-  if (power[part.circuit]) emit(c, part, time, art.equipment, pcLevel);
+  if (available && power[part.circuit]) emit(c, part, time, art.equipment, pcLevel);
 }
 
 type FurnitureLayer = {
@@ -334,6 +336,7 @@ function paintFixture(
   art: SpriteSet,
   state: SceneOptions,
   time: number,
+  available: boolean,
 ): void {
   const { item, image, bounds } = furniture;
   c.drawImage(image, bounds.x, bounds.y);
@@ -365,7 +368,11 @@ function paintFixture(
       if (head) c.drawImage(head, 24, 12, 24, 11, 0, 3, 24, 11);
     }
   });
-  if (part) drawMachine(c, part, art, state.power, time, state.pcLevel ?? 1);
+  if (part) drawMachine(c, part, art, state.power, time, state.pcLevel ?? 1, available);
+  if (!available) paintAt(c, item, () => {
+    block(c, 1, 0, item.width * tile - 2, item.height * tile - 1, '#0a0b10d9');
+    block(c, 3, 4, 3, 2, '#a25d3c');
+  });
 }
 
 function depth(
@@ -398,7 +405,7 @@ function depth(
             paintAt(c, entry.item, () => {
               for (const x of [0, 24, 48]) c.drawImage(crate, x, 16);
             });
-        } else paintFixture(c, entry, parts.get(entry.item), art, state, time);
+        } else paintFixture(c, entry, parts.get(entry.item), art, state, time, terminalAvailable(world, entry.item.id));
       },
     }));
   if (state.botFeet && botPose) {

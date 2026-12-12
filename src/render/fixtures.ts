@@ -6,6 +6,7 @@ import {
 } from '../content/home.ts';
 import {
   computerSprite,
+  terminalAvailable,
 } from '../sim/equipment.ts';
 import type {
   SpaceTargetId,
@@ -219,6 +220,7 @@ export function illuminate(
     .filter(
       (p) =>
         power[p.circuit] &&
+        terminalAvailable(world, p.fixture.id) &&
         !world.rooms.some((room) => world.lockedRooms?.has(room.id) && contains(room, p.fixture)),
     )
     .map((p) => p.light);
