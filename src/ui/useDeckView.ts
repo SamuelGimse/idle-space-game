@@ -86,7 +86,8 @@ export function useDeckView(sprites: SpriteSet) {
   const travel = shallowReactive(new Journey(world));
   const stations = stationsFor(world);
   const stationFor = (id: Station['id']) => findStation(id, world);
-  const session = new CrewSession(world, travel, 20);
+  const mealsEnabled = new URLSearchParams(window.location.search).get('meals') === '1';
+  const session = new CrewSession(world, travel, 20, mealsEnabled);
   session.setTransportPolicy('auto');
   const persistence = new SessionPersistence(session);
   const editor = new BlueprintEditor(session);

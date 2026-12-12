@@ -6,6 +6,9 @@ import {
   workDefinition,
 } from '../content/workCatalog.ts';
 import type {
+  DomesticMeals,
+} from './domesticMeals.ts';
+import type {
   ChildActivity,
   EllieRoutine,
 } from './ellieRoutine.ts';
@@ -89,6 +92,8 @@ export class CrewDirector {
   private readonly prioritizeExternal: () => boolean;
   private readonly canHarvest: () => boolean;
   private readonly harvest: () => boolean;
+  private readonly meals: DomesticMeals | null;
+  private readonly mayEat: () => boolean;
   private lastPhase: CrewPhase = 'work';
   private autoIndex = 0;
   private leisureIndex = 0;
@@ -117,6 +122,8 @@ export class CrewDirector {
     prioritizeExternal: () => boolean = () => false,
     canHarvest: () => boolean = () => true,
     harvest: () => boolean = () => true,
+    meals: DomesticMeals | null = null,
+    mayEat: () => boolean = () => true,
   ) {
     this.travel = travel;
     this.child = child;
@@ -129,6 +136,8 @@ export class CrewDirector {
     this.prioritizeExternal = prioritizeExternal;
     this.canHarvest = canHarvest;
     this.harvest = harvest;
+    this.meals = meals;
+    this.mayEat = mayEat;
   }
 
   snapshot() {
@@ -344,6 +353,10 @@ export class CrewDirector {
   }
 
   skipCurrent(): void {
+    if (this.meals?.active && this.child) {
+      this.meals.cancel(this.travel, this.child, this.elapsed);
+      return;
+    }
     if (this.phase !== 'work' || this.activeTransport) return;
     if (this.activeJob?.source === 'maintenance') {
       this.lastMaintenance.set(this.activeJob.order.stationId, this.elapsed);
@@ -356,6 +369,7 @@ export class CrewDirector {
   setClock(minute: number): void {
     if (!Number.isFinite(minute)) throw new Error('Invalid time');
     // Debug clock changes only the schedule. Growth and cooldowns use elapsed time.
+    if (this.child) this.meals?.cancel(this.travel, this.child, this.elapsed);
     this.minuteOfDay = normalizeMinute(minute);
     this.family.clear();
     this.suspendJob();
@@ -472,6 +486,10 @@ export class CrewDirector {
     const arrivedBefore = this.travel.state === 'arrived';
     this.travel.tick(delta);
     this.child?.tick(delta);
+    if (this.meals?.active && this.child) {
+      if (arrivedBefore) this.meals.advance(delta, this.elapsed, this.travel, this.child);
+      return;
+    }
     if (this.phase !== 'work') {
       if (arrivedBefore) this.family.tick(delta, this.travel, this.child);
       return;
@@ -492,9 +510,16 @@ export class CrewDirector {
     if (!arrivedBefore || this.travel.state !== 'arrived') return;
     const definition = workDefinition(this.activeJob.order.stationId);
     if (definition.effect === 'family' && this.child && !this.child.arrived) return;
+    const productive =
+      definition.effect !== 'family' &&
+      ['manual', 'maintenance', 'harvest'].includes(this.activeJob.source);
+    const multiplier = productive ? (this.meals?.multiplier('callum', this.elapsed) ?? 1) : 1;
     this.activeJob.order = {
       ...this.activeJob.order,
-      progressSeconds: Math.min(definition.duration, this.activeJob.order.progressSeconds + delta),
+      progressSeconds: Math.min(
+        definition.duration,
+        this.activeJob.order.progressSeconds + delta * multiplier,
+      ),
     };
     if (this.activeJob.order.progressSeconds >= definition.duration - 1e-8) this.finishJob();
   }
@@ -547,6 +572,19 @@ export class CrewDirector {
 
   private applySchedule(): void {
     const phase = this.phase;
+    if (this.meals?.active && this.child) {
+      if (
+        phase === 'work' &&
+        this.childPhase === 'play' &&
+        this.mayEat() &&
+        !this.prioritizeExternal() &&
+        this.meals.canContinue(this.minute, this.elapsed, this.travel, this.child)
+      ) {
+        this.meals.resume(this.travel, this.child);
+        return;
+      }
+      this.meals.cancel(this.travel, this.child, this.elapsed);
+    }
     if (phase !== this.lastPhase) {
       this.suspendJob();
       this.family.clear();
@@ -582,6 +620,22 @@ export class CrewDirector {
           this.suspendJob();
           this.travel.go(target);
         }
+        return;
+      }
+    }
+    if (
+      this.meals &&
+      this.child &&
+      this.childPhase === 'play' &&
+      !this.activeTransport &&
+      !this.prioritizeExternal() &&
+      this.mayEat() &&
+      (!this.activeJob || workDefinition(this.activeJob.order.stationId).effect !== 'family')
+    ) {
+      const offer = this.meals.offer(this.minute, this.elapsed, this.travel, this.child);
+      if (offer) {
+        this.suspendJob();
+        this.meals.begin(offer, this.travel, this.child);
         return;
       }
     }
@@ -667,7 +721,7 @@ export class CrewDirector {
   }
 
   private updateChild(): void {
-    if (!this.child) return;
+    if (!this.child || this.meals?.active) return;
     if (this.family.active) return;
     if (this.childPhase === 'sleep') {
       this.child.setActivity('bunk');
@@ -690,7 +744,7 @@ export class CrewDirector {
       const activities: readonly ChildActivity[] = ['garden', 'ellie', 'television', 'garden'];
       const next = activities[this.childChoice % activities.length] ?? 'garden';
       this.childChoice++;
-      this.nextChildChoice = this.elapsed + 18;
+      this.nextChildChoice = this.elapsed + 18 * (this.meals?.multiplier('ellie', this.elapsed) ?? 1);
       this.child.setActivity(next);
     }
   }

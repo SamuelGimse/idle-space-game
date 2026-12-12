@@ -1,6 +1,11 @@
 import {
   stationFor,
 } from '../content/home.ts';
+import {
+  DomesticMeals,
+  type MealSnapshot,
+  type MealSource,
+} from './domesticMeals.ts';
 import type {
   Destination,
   Journey,
@@ -9,7 +14,7 @@ import type {
   Ship,
 } from './ship.ts';
 
-// Bounded, local 42d food storage; meals and bonuses belong to 42e.
+// Local 42d food storage with optional experimental 42e meal reservations.
 export const fridgeCapacity = 12;
 export const cultureCapacity = 4;
 export const cultureSeconds = 20;
@@ -21,6 +26,7 @@ type DomesticFoodSnapshot = {
   carrying: boolean;
   enabled: boolean;
   progress: number;
+  meals?: MealSnapshot;
 };
 
 export class DomesticFood {
@@ -30,15 +36,30 @@ export class DomesticFood {
   private enabled = true;
   private progress = 0;
   readonly active: boolean;
+  readonly meals: DomesticMeals | null;
   private readonly ship: Ship;
 
-  constructor(ship: Ship) {
+  constructor(ship: Ship, mealsEnabled = false) {
     this.ship = ship;
     this.active = ship.layoutId === 'home-v4';
+    this.meals =
+      this.active && mealsEnabled
+        ? new DomesticMeals({
+          available: (source) => (source === 'tomato' ? this.tomatoes : this.cultured),
+          setStock: (source, amount) => {
+            if (source === 'tomato') this.tomatoes = amount;
+            else this.cultured = amount;
+          },
+        })
+        : null;
+  }
+
+  private held(source: MealSource): number {
+    return this.meals?.held(source) ?? 0;
   }
 
   get canHarvest(): boolean {
-    return !this.active || (!this.carrying && this.tomatoes < fridgeCapacity);
+    return !this.active || (!this.carrying && this.tomatoes + this.held('tomato') < fridgeCapacity);
   }
 
   get carryingHarvest(): boolean {
@@ -65,7 +86,7 @@ export class DomesticFood {
       travel.state !== 'arrived' ||
       travel.yielded ||
       !goal.tiles.some((point) => point.x === travel.position.x && point.y === travel.position.y) ||
-      this.tomatoes >= fridgeCapacity
+      this.tomatoes + this.held('tomato') >= fridgeCapacity
     ) {
       return false;
     }
@@ -84,24 +105,24 @@ export class DomesticFood {
       !this.active ||
       !this.enabled ||
       !powered ||
-      this.cultured >= cultureCapacity ||
+      this.cultured + this.held('cultured') >= cultureCapacity ||
       !Number.isFinite(dt) ||
       dt <= 0
     ) {
       return;
     }
     this.progress += dt;
-    while (this.progress >= cultureSeconds - 1e-8 && this.cultured < cultureCapacity) {
+    while (this.progress >= cultureSeconds - 1e-8 && this.cultured + this.held('cultured') < cultureCapacity) {
       this.progress = Math.max(0, this.progress - cultureSeconds);
       this.cultured++;
     }
-    if (this.cultured >= cultureCapacity) this.progress = 0;
+    if (this.cultured + this.held('cultured') >= cultureCapacity) this.progress = 0;
   }
 
-  readout(powered: boolean) {
+  readout(powered: boolean, elapsed = 0) {
     const state = !this.enabled
       ? 'Off'
-      : this.cultured >= cultureCapacity
+      : this.cultured + this.held('cultured') >= cultureCapacity
         ? 'Tray full'
         : powered
           ? 'Cultivating'
@@ -116,7 +137,11 @@ export class DomesticFood {
       enabled: this.enabled,
       progress: this.progress / cultureSeconds,
       state,
-      demand: this.active && this.enabled && this.cultured < cultureCapacity ? cultureWatts : 0,
+      demand:
+        this.active && this.enabled && this.cultured + this.held('cultured') < cultureCapacity
+          ? cultureWatts
+          : 0,
+      meal: this.meals?.readout(elapsed) ?? null,
       slots: Array.from({ length: fridgeCapacity }, (_, index) => ({
         index,
         filled: index < this.tomatoes,
@@ -131,13 +156,20 @@ export class DomesticFood {
       carrying: this.carrying,
       enabled: this.enabled,
       progress: this.progress,
+      ...(this.meals ? { meals: this.meals.snapshot() } : {}),
     };
   }
 
   restore(saved: DomesticFoodSnapshot): void {
-    if (Object.hasOwn(saved, 'meals')) {
+    if (!this.meals && Object.hasOwn(saved, 'meals')) {
       throw new Error('Experimental meal save. Open the separate 42e edition.');
     }
+    const checkedMeals = this.meals
+      ? new DomesticMeals({ available: () => 0, setStock: () => {} })
+      : null;
+    checkedMeals?.restore(saved.meals);
+    const heldTomatoes = checkedMeals?.held('tomato') ?? 0;
+    const heldCultured = checkedMeals?.held('cultured') ?? 0;
     if (
       !Number.isSafeInteger(saved.tomatoes) ||
       saved.tomatoes < 0 ||
@@ -150,11 +182,13 @@ export class DomesticFood {
       !Number.isFinite(saved.progress) ||
       saved.progress < 0 ||
       saved.progress >= cultureSeconds ||
-      saved.tomatoes + Number(saved.carrying) > fridgeCapacity ||
-      (saved.cultured === cultureCapacity && saved.progress !== 0)
+      saved.tomatoes + Number(saved.carrying) + heldTomatoes > fridgeCapacity ||
+      saved.cultured + heldCultured > cultureCapacity ||
+      (saved.cultured + heldCultured === cultureCapacity && saved.progress !== 0)
     ) {
       throw new Error('Invalid domestic food save');
     }
+    this.meals?.restore(checkedMeals?.snapshot());
     this.tomatoes = saved.tomatoes;
     this.cultured = saved.cultured;
     this.carrying = saved.carrying;

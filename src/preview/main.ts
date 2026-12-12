@@ -100,7 +100,8 @@ async function start(): Promise<void> {
   const world = createSelectedHome();
   const stations = stationsFor(world);
   const stationFor = (id: Station['id']) => findStation(id, world);
-  const session = new CrewSession(world, undefined, 20);
+  const mealsEnabled = new URLSearchParams(window.location.search).get('meals') === '1';
+  const session = new CrewSession(world, undefined, 20, mealsEnabled);
   session.setTransportPolicy('auto');
   const persistence = new SessionPersistence(session);
   const resumed = await persistence.open();
@@ -1237,6 +1238,13 @@ async function start(): Promise<void> {
         content.append(button('Open solar array', () => show('solar')));
       }
       const food = session.foodReadout;
+      if (food.meal && (station.id === 'foodFridge' || station.id === 'foodCultivator')) {
+        content.append(
+          block('small', food.meal.state),
+          block('small', `Reserved: ${food.meal.heldTomatoes} tomatoes · ${food.meal.heldCultured} cultured`),
+          block('small', `Meals: Ellie ${food.meal.consumed.ellie} · Callum ${food.meal.consumed.callum}`),
+        );
+      }
       if (food.active && station.id === 'foodFridge') {
         content.append(
           meter(
