@@ -220,7 +220,7 @@ export function useDeckView(sprites: SpriteSet) {
       if (room === 'sheetPress') return recipe.id === 'pressSheet';
       if (room === 'rodMachine') return recipe.id === 'formRod';
       if (room === 'advancedWorkshop') return recipe.id === 'craftAdvancedPart';
-      return recipe.id === 'craftPlate' || recipe.id === 'craftPart';
+      return room === 'makerLab' && (recipe.id === 'craftPlate' || recipe.id === 'craftPart');
     });
   });
   const canOrder = computed(() => {
@@ -830,8 +830,7 @@ export function useDeckView(sprites: SpriteSet) {
     update();
   }
   function requestEvaCannonRepair(id: BowCannonId): void {
-    if (!session.requestEvaCannonRepair(id))
-      inform('Park the ship and make sure Callum can reach the Airlock');
+    if (!session.requestEvaCannonRepair(id)) inform('Park the ship and make sure Callum can reach the Airlock');
     update();
   }
   function testEvaSolarFault(): void {

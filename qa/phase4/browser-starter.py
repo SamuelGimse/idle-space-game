@@ -36,6 +36,7 @@ def main():
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
             page = browser.new_page(viewport={'width': 1440, 'height': 900})
+            page.clock.install()
             page.on('pageerror', lambda error: errors.append(str(error)))
             page.goto(origin + path)
             expect(page.locator('canvas.deck')).to_be_visible()
@@ -63,6 +64,19 @@ def main():
             page.reload()
             expect(page.get_by_text('Saved game resumed', exact=True)).to_be_visible()
             assert save(page)['revision'] > record['revision']
+            page.get_by_role('button', name='Test controls', exact=True).click()
+            page.get_by_role('button', name='07:00 Work', exact=True).click()
+            page.get_by_role('button', name='Close panel', exact=True).click()
+            page.get_by_role('button', name='Inventory', exact=True).click()
+            page.get_by_role('button', name='Restore Room', exact=True).click()
+            recover = page.get_by_role('button', name='Recover scrap from cargo', exact=True)
+            for _ in range(60):
+                if recover.is_visible():
+                    break
+                page.clock.fast_forward(4000)
+            expect(recover).to_be_visible()
+            recover.click()
+            expect(page.get_by_role('region', name='Storage inventory')).to_be_visible()
             (ROOT / 'qa-output').mkdir(exist_ok=True)
             page.screenshot(path=ROOT / 'qa-output' / 'starter-deck.png')
             assert not errors, errors
@@ -71,7 +85,7 @@ def main():
         server.shutdown()
         server.server_close()
         worker.join()
-    print('PASS compact starter: published boot, locked Build PC and isolated save/export/reload')
+    print('PASS compact starter: published boot, isolated save, Cargo repair and scrap recovery')
 
 
 if __name__ == '__main__':

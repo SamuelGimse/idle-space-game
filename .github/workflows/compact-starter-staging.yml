@@ -88,8 +88,11 @@ jobs:
           anchor = 'const immutableArtifacts = {\n'
           if text.count(anchor) != 1:
               raise RuntimeError('Unexpected artifact registry')
-          if "'docs/starter-deck.html':" not in text:
-              formatter.write_text(text.replace(anchor, anchor + f"  'docs/starter-deck.html': '{blob}',\n"))
+          import re
+          text, replaced = re.subn(r"('docs/starter-deck\.html': ')[0-9a-f]{40}(')", lambda m: m[1] + blob + m[2], text)
+          if not replaced:
+              text = text.replace(anchor, anchor + f"  'docs/starter-deck.html': '{blob}',\n")
+          formatter.write_text(text)
           launcher = Path('index.html')
           text = launcher.read_text()
           anchor = '        <p><a href="./docs/index.html">Play stable 42d</a></p>'
