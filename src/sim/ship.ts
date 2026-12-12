@@ -46,6 +46,7 @@ export type Fixture = Rectangle & {
     | 'childPilotSeat'
     | 'collectorIntake'
     | 'makerBench'
+    | 'craftBench'
     | 'evaLocker'
     | 'robotDock'
     | 'greenhouseBed'

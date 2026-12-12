@@ -4,7 +4,7 @@ import {
   stationsFor,
 } from '../content/home.ts';
 import {
-  smeltIron,
+  recipeFor,
 } from '../content/recipes.ts';
 import {
   restorationRecipes,
@@ -147,26 +147,27 @@ function readLedger(session: CrewSession, saved: Snapshot): MigrationLedger {
   const entries: Custody[] = [];
   for (const order of saved.production.orders) {
     const owner = 'production:' + order.id;
+    const recipe = recipeFor(order.recipeId);
     if (order.status === 'reserved') {
       entries.push({
         owner,
-        ...smeltIron.input,
+        ...recipe.input,
         state: 'reserved',
         holder: 'inventory',
       });
     } else if (order.status === 'carrying-ore' || order.status === 'carrying-bar') {
       entries.push({
         owner,
-        ...(order.status === 'carrying-ore' ? smeltIron.input : smeltIron.output),
+        ...(order.status === 'carrying-ore' ? recipe.input : recipe.output),
         state: 'carried',
         holder: session.transportWorker,
       });
     } else if (order.status === 'smelting' || order.status === 'ready-output') {
       entries.push({
         owner,
-        ...(order.status === 'smelting' ? smeltIron.input : smeltIron.output),
+        ...(order.status === 'smelting' ? recipe.input : recipe.output),
         state: 'machine',
-        holder: 'furnace',
+        holder: order.stationId,
       });
     }
   }
@@ -203,7 +204,12 @@ function readLedger(session: CrewSession, saved: Snapshot): MigrationLedger {
     });
   }
   entries.sort((a, b) => a.owner.localeCompare(b.owner));
-  const stock = { ironOre: session.ironOre, ironBar: session.ironBars, scrap: session.scrap };
+  const stock = {
+    ironOre: session.ironOre,
+    ironBar: session.ironBars,
+    scrap: session.scrap,
+    ...session.components,
+  };
   for (const material of materialIds) {
     const value = stock[material];
     const reserved = entries
