@@ -17,6 +17,8 @@ Ellie can choose eleven free-time activities. The ship and equipment have visual
 
 The starter smelter has a new steel housing with copper trim. The chamber glows while processing ore, both aboard the ship and in the smelter panel.
 
+Callum can repair the cannons and solar array while the ship stays in orbit. Flight controls unlock when he returns through the Airlock.
+
 The smelter can process a selected ore automatically or pick from unlocked ores in stock. Manual flight has a dedicated exit control, and the ship can enter a nearby orbit while Callum leaves the pilot seat. Selecting the battery opens live meters for generation, charge, and power draw by system.
 
 ## Vue candidate
