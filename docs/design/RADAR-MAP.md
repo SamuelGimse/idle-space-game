@@ -1,0 +1,7 @@
+# Radar map read model and component (#55)
+
+The isolated first delivery uses ShipSystems.position/velocity/autoTarget and Universe.known, radarRange and sectorSize, not generated or undiscovered targets. Universe.known excludes depleted asteroids. No stock or hidden resource values are exported. The map is north-up, with a fixed radar range ring; distances are center-to-center world pixels (not hull clearance). A known object beyond the scan envelope remains visible on the rim, explicitly labelled outside range. Current-course and selected markers are retained in the bounded 30-target list. Velocity indicates movement only; no fictional ship orientation.
+
+`src/sim/radarMap.ts` exports readRadarMap and a pure projection function. `src/ui/RadarMap.vue` provides a responsive SVG and native keyboard/touch inspection buttons, emitting only a known target ID. No course command is issued by selection. When coordinating adapter integration, pass readRadarMap(session.systems, selectedId), connect inspect to existing openTarget after checking that the ID remains known, and preserve the distinct existing Course command. Offline adapter and live panel integration are deliberately deferred per issue scope; no save, sector or flight mutation.
+
+Tests cover known versus undiscovered objects, radar upgrades, source-state preservation, invalid and extreme coordinates, negative sectors, movement heading, range clipping, and selected/course retention. Marker overlaps are disambiguated by the numbered list; art/UI review and live browser integration remain open.
