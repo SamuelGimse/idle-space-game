@@ -147,6 +147,9 @@ it('production priority capabilities match the real queue and preserve state in 
 it('restoration priority and reorder select physical work without changing its reservations', () => {
   const world = createModularHome();
   world.lockedRooms?.delete('storage');
+  for (const door of world.doors) {
+    if (door.roomIds.includes('storage')) door.open = true;
+  }
   const inventory = new Inventory({ ironOre: 0, ironBar: 0, scrap: 5 });
   const restoration = new RoomRestoration(world, inventory);
   const travel = new Journey(world);
@@ -157,10 +160,7 @@ it('restoration priority and reorder select physical work without changing its r
   expect(restoration.setPriority('smelter', 'high')).toBe(true);
   expect(restoration.destination(travel)?.id).toBe('restore:smelter:collect');
   const saved = restoration.snapshot();
-  const next = new RoomRestoration(
-    world,
-    new Inventory({ ironOre: 0, ironBar: 0, scrap: 5 }),
-  );
+  const next = new RoomRestoration(world, new Inventory({ ironOre: 0, ironBar: 0, scrap: 5 }));
   next.restore(saved);
   expect(next.rows[0]?.priority).toBe('high');
   expect(inventory.view('scrap').reserved).toBe(5);

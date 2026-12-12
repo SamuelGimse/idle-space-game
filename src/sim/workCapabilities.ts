@@ -186,11 +186,12 @@ function production(ref: WorkOrderRef, context: Context): WorkCapabilities {
     ? allowed
     : denied(carrying ? 'cargo-in-transit' : 'unsupported-action');
   const peers = priorityPeers(context.snapshot.production.orders, order, canReorderProduction);
-  const priority = canReorderProduction(order)
-    ? allowed
-    : denied(
-      carrying ? 'cargo-in-transit' : isAutomaticOrder(order.id) ? 'unsupported-action' : 'active-order',
-    );
+  let priority: Capability = allowed;
+  if (!canReorderProduction(order)) {
+    if (carrying) priority = denied('cargo-in-transit');
+    else if (isAutomaticOrder(order.id)) priority = denied('unsupported-action');
+    else priority = denied('active-order');
+  }
   const moves = priority.allowed
     ? moveCapabilities(peers.indexOf(order), peers.length)
     : { moveUp: priority, moveDown: priority };

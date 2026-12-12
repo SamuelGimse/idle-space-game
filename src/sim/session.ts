@@ -1656,7 +1656,8 @@ export class CrewSession {
 
   cycleProductionPriority(id: string): boolean {
     const order = this.production.get(id);
-    if (!order || !this.production.setPriority(id, nextOrderPriority(priorityOf(order)))) return false;
+    if (!order || !this.production.setPriority(id, nextOrderPriority(priorityOf(order))))
+      return false;
     this.refreshProductionDispatch();
     return true;
   }

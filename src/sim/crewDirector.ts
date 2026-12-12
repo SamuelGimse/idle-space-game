@@ -682,7 +682,9 @@ export class CrewDirector {
         return !!station && this.travel.canReach(station);
       })
       : undefined;
-    const transportPriority = transport ? this.production?.transportPriority(transport) ?? 'normal' : 'normal';
+    const transportPriority = transport
+      ? (this.production?.transportPriority(transport) ?? 'normal')
+      : 'normal';
     if (
       transport &&
       (!manual ||
