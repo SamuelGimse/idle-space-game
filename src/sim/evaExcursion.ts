@@ -27,6 +27,7 @@ export type EvaExcursionPlan = {
   readonly clearance: number;
   readonly speed: number;
   readonly workSeconds: number;
+  readonly drifting?: true;
 };
 
 export type EvaExcursion = {
@@ -36,6 +37,7 @@ export type EvaExcursion = {
   readonly distance: number;
   readonly progress: number;
   readonly recalled: boolean;
+  readonly driftSpeed?: number;
 };
 
 export type EvaEnvironment = EvaSpace & {
@@ -71,7 +73,8 @@ function validPlan(plan: EvaExcursionPlan): boolean {
     validEvaPoint(plan.shipPosition) &&
     positive(plan.clearance) &&
     positive(plan.speed) &&
-    positive(plan.workSeconds)
+    positive(plan.workSeconds) &&
+    (plan.drifting === undefined || plan.drifting === true)
   );
 }
 
@@ -83,6 +86,11 @@ export function validEvaExcursion(state: EvaExcursion): boolean {
     typeof state.recalled !== 'boolean' ||
     !Number.isFinite(state.distance) ||
     !Number.isFinite(state.progress) ||
+    (state.plan.drifting
+      ? state.driftSpeed === undefined ||
+        !Number.isFinite(state.driftSpeed) ||
+        Math.abs(state.driftSpeed) > state.plan.speed + 1e-8
+      : state.driftSpeed !== undefined) ||
     state.distance < 0 ||
     state.distance > evaRouteLength(state.plan.route) ||
     state.progress < 0 ||
@@ -148,13 +156,19 @@ export function startEvaExcursion(
     distance: 0,
     progress: 0,
     recalled: false,
+    ...(plan.drifting ? { driftSpeed: 0 } : {}),
   };
 }
 
 export function recallEvaExcursion(state: EvaExcursion): EvaExcursion {
   if (!validEvaExcursion(state) || state.phase === 'returned' || state.phase === 'inbound')
     return state;
-  return { ...state, recalled: true, phase: state.distance === 0 ? 'returned' : 'inbound' };
+  return {
+    ...state,
+    recalled: true,
+    phase: state.distance === 0 ? 'returned' : 'inbound',
+    ...(state.distance === 0 && state.plan.drifting ? { driftSpeed: 0 } : {}),
+  };
 }
 
 /** Fixed-step model: returns safely even without work power; no stock/repair effect here. */
@@ -185,14 +199,25 @@ export function tickEvaExcursion(
     return { ...current, progress, phase: progress === plan.workSeconds ? 'inbound' : 'work' };
   }
   const outbound = current.phase === 'outbound';
-  const distance = outbound
-    ? Math.min(length, current.distance + plan.speed * seconds)
-    : Math.max(0, current.distance - plan.speed * seconds);
+  const sign = outbound ? 1 : -1;
+  const before = current.driftSpeed ?? sign * plan.speed;
+  const remaining = outbound ? length - current.distance : current.distance;
+  const acceleration = 40;
+  const target = sign * Math.min(plan.speed, Math.sqrt(2 * acceleration * remaining));
+  const after = plan.drifting
+    ? before + Math.max(-acceleration * seconds, Math.min(acceleration * seconds, target - before))
+    : before;
+  const distance = Math.min(
+    length,
+    Math.max(0, current.distance + ((before + after) / 2) * seconds),
+  );
   if (
     !evaTravelClear(environment, plan.route, current.distance, distance, plan.clearance) ||
     !evaTravelClear(environment, plan.route, 0, distance, plan.clearance)
-  )
-    return outbound ? recallEvaExcursion(current) : current;
+  ) {
+    const stopped = plan.drifting ? { ...current, driftSpeed: 0 } : current;
+    return outbound ? recallEvaExcursion(stopped) : stopped;
+  }
   const phase = outbound
     ? distance === length
       ? 'work'
@@ -200,7 +225,12 @@ export function tickEvaExcursion(
     : distance === 0
       ? 'returned'
       : 'inbound';
-  return { ...current, distance, phase };
+  return {
+    ...current,
+    distance,
+    phase,
+    ...(plan.drifting ? { driftSpeed: distance !== 0 && distance !== length ? after : 0 } : {}),
+  };
 }
 
 export function evaExcursionReadout(state: EvaExcursion) {

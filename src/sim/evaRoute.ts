@@ -4,7 +4,8 @@ import type {
   Ship,
 } from './ship.ts';
 import {
-  collisionParts,
+  orientedHull,
+  type ShipTurn,
 } from './shipGeometry.ts';
 import type {
   SpaceTarget,
@@ -13,6 +14,7 @@ import type {
 export type EvaSpace = {
   readonly ship: Ship;
   readonly shipPosition: FloorTile;
+  readonly heading?: ShipTurn;
   readonly targets: readonly SpaceTarget[];
 };
 
@@ -74,7 +76,7 @@ function obstacles(space: EvaSpace, clearance: number): Obstacles | null {
   )
     return null;
   return {
-    hull: collisionParts(space.ship).map((part) => ({
+    hull: orientedHull(space.ship, space.heading ?? 0).map((part) => ({
       x: part.x + space.shipPosition.x - clearance,
       y: part.y + space.shipPosition.y - clearance,
       width: part.width + 2 * clearance,
@@ -139,15 +141,15 @@ function circlePoints(circle: Circle, radius: number): FloorTile[] {
   });
 }
 
-function detourPoints(blocked: Obstacles, anchors: EvaRoute): FloorTile[] {
+function detourPoints(blocked: Obstacles, anchors: EvaRoute, gap: number): FloorTile[] {
   const points: FloorTile[] = [];
   if (blocked.hull.length) {
     // Conservative perimeter detour, but every actual segment is checked
     // against the existing non-convex hull and every nearby body.
-    const left = Math.min(...blocked.hull.map((part) => part.x)) - detourGap;
-    const right = Math.max(...blocked.hull.map((part) => part.x + part.width)) + detourGap;
-    const top = Math.min(...blocked.hull.map((part) => part.y)) - detourGap;
-    const bottom = Math.max(...blocked.hull.map((part) => part.y + part.height)) + detourGap;
+    const left = Math.min(...blocked.hull.map((part) => part.x)) - gap;
+    const right = Math.max(...blocked.hull.map((part) => part.x + part.width)) + gap;
+    const top = Math.min(...blocked.hull.map((part) => part.y)) - gap;
+    const bottom = Math.max(...blocked.hull.map((part) => part.y + part.height)) + gap;
     points.push(
       { x: left, y: top },
       { x: right, y: top },
@@ -164,7 +166,7 @@ function detourPoints(blocked: Obstacles, anchors: EvaRoute): FloorTile[] {
     }
   }
   for (const circle of blocked.circles) {
-    const radius = (circle.radius + detourGap) / Math.cos(Math.PI / circleSides);
+    const radius = (circle.radius + gap) / Math.cos(Math.PI / circleSides);
     points.push(...circlePoints(circle, radius));
   }
   return points;
@@ -174,6 +176,7 @@ function shortestClearRoute(
   start: FloorTile,
   goals: EvaRoute,
   blocked: Obstacles,
+  drifting: boolean,
 ): EvaRoute | null {
   if (!validEvaPoint(start) || !clear(start, start, blocked)) return null;
   const candidates = goals.filter(
@@ -184,7 +187,7 @@ function shortestClearRoute(
   const nodes = [
     start,
     ...candidates,
-    ...detourPoints(blocked, [start, ...candidates]).filter(
+    ...detourPoints(blocked, [start, ...candidates], drifting ? 21 : detourGap).filter(
       (point) => validEvaPoint(point) && clear(point, point, blocked),
     ),
   ];
@@ -212,7 +215,7 @@ function shortestClearRoute(
         if (!node) return null;
         route.unshift({ ...node });
       }
-      return route;
+      return drifting ? roundCorners(route, blocked) : route;
     }
     visited.add(current);
     for (const [index, next] of nodes.entries()) {
@@ -232,6 +235,45 @@ function shortestClearRoute(
   return null;
 }
 
+function roundCorners(route: FloorTile[], blocked: Obstacles): FloorTile[] {
+  const first = route[0];
+  if (!first || route.length < 3) return route;
+  const rounded = [first];
+  for (let index = 1; index < route.length - 1; index++) {
+    const before = route[index - 1];
+    const corner = route[index];
+    const next = route[index + 1];
+    if (!before || !corner || !next) return route;
+    const incoming = evaDistance(before, corner);
+    const outgoing = evaDistance(corner, next);
+    const trim = Math.min(23, incoming * 0.4, outgoing * 0.4);
+    const start = interpolate(corner, before, trim / incoming);
+    const end = interpolate(corner, next, trim / outgoing);
+    const arc = Array.from({ length: 7 }, (_, step) => {
+      const phase = step / 6;
+      return interpolate(interpolate(start, corner, phase), interpolate(corner, end, phase), phase);
+    });
+    if (
+      arc.slice(1).every((point, step) => {
+        const previous = arc[step];
+        return !!previous && clear(previous, point, blocked);
+      })
+    )
+      rounded.push(...arc);
+    else rounded.push(corner);
+  }
+  const last = route.at(-1);
+  if (!last) return route;
+  rounded.push(last);
+  return validEvaRoute(rounded) &&
+    rounded.slice(1).every((point, index) => {
+      const before = rounded[index];
+      return !!before && clear(before, point, blocked);
+    })
+    ? rounded
+    : route;
+}
+
 /** World-pixel route from a reviewed external guide to an external work point. */
 export function planEvaRoute(
   space: EvaSpace,
@@ -240,7 +282,9 @@ export function planEvaRoute(
   clearance: number,
 ): EvaRoute | null {
   const blocked = obstacles(space, clearance);
-  return blocked ? shortestClearRoute(start, [goal], blocked) : null;
+  return blocked
+    ? shortestClearRoute(start, [goal], blocked, space.ship.starterDeck === true)
+    : null;
 }
 
 /** Use actual wreck identity and geometry; do not introduce a second world object. */
@@ -254,7 +298,7 @@ export function planWreckEvaRoute(
   const blocked = obstacles(space, clearance);
   if (!target || !blocked) return null;
   const goals = circlePoints(target, target.radius + clearance + detourGap);
-  return shortestClearRoute(start, goals, blocked);
+  return shortestClearRoute(start, goals, blocked, space.ship.starterDeck === true);
 }
 
 export function evaRouteLength(route: EvaRoute): number {

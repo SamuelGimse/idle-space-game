@@ -731,38 +731,17 @@ select {
   }
 }
 
-/* Compact starter instrumentation leaves the center of the view to the ship. */
+/* The controls overlay a viewport that stays fixed as panels open and close. */
 .edge-hud {
   --edge-top: max(8px, env(safe-area-inset-top));
-  --edge-left: max(10px, env(safe-area-inset-left));
-  --edge-right: max(10px, env(safe-area-inset-right));
-  --edge-bottom: max(8px, env(safe-area-inset-bottom));
-  --toolbar-height: 40px;
-  --hud-page: clamp(94px, 16dvh, 132px);
-  --radar-size: clamp(132px, 17vw, 226px);
-  --radar-top: calc(var(--edge-top) + 55px);
-  --view-top: 0px;
-  --view-side: 0px;
-  --dock-spacing: calc(var(--toolbar-height) + var(--edge-bottom) + 11px);
-  --reserve: var(--dock-spacing);
-  background: #07080c;
-}
-.edge-hud.edge-dock-tools {
-  --reserve: calc(var(--dock-spacing) + var(--hud-page) + 39px);
-}
-.edge-hud.edge-dock-conveyor {
-  --reserve: calc(var(--dock-spacing) + 148px);
-}
-.edge-hud.edge-dock-offline {
-  --reserve: calc(var(--dock-spacing) + 68px);
-}
-.edge-hud.edge-dock-radar {
-  --view-side: calc(var(--radar-size) + 13px);
-}
-.edge-hud .deck {
-  inset: var(--view-top) var(--view-side) auto;
-  width: calc(100% - 2 * var(--view-side));
-  height: max(96px, calc(100% - var(--reserve) - var(--view-top)));
+  --edge-left: max(8px, env(safe-area-inset-left));
+  --edge-right: max(8px, env(safe-area-inset-right));
+  --edge-bottom: env(safe-area-inset-bottom, 0px);
+  --hud-page: clamp(80px, 12dvh, 112px);
+  --toolbar-overlay-height: 36px;
+  --radar-size: clamp(120px, 15vw, 202px);
+  --radar-top: calc(var(--edge-top) + 45px);
+  background: #05080e;
 }
 .edge-hud .crew,
 .edge-hud .camera-controls {
@@ -782,7 +761,7 @@ select {
   height: auto;
   font-size: 12px;
 }
-.edge-hud.edge-dock-radar .current {
+.edge-hud.radar-open .current {
   display: none;
 }
 .edge-hud .person {
@@ -818,11 +797,10 @@ select {
   font-size: 11px;
 }
 .edge-hud .dock {
-  inset: auto var(--edge-right) var(--edge-bottom) var(--edge-left);
-  width: min(940px, calc(100% - var(--edge-left) - var(--edge-right)));
+  inset: auto 0 var(--edge-bottom);
+  width: 100%;
   min-width: 0;
   max-width: none;
-  margin-inline: auto;
   grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   z-index: 2;
@@ -839,11 +817,12 @@ select {
   font-size: 12px;
 }
 .edge-hud .dock .ship-toolbar {
-  width: auto;
+  width: 100%;
   grid-template-columns: none;
   display: flex;
-  gap: 2px;
-  padding: 3px;
+  gap: 3px;
+  padding: 2px var(--edge-right) 2px var(--edge-left);
+  border-inline: 0;
   max-width: 100%;
 }
 .edge-hud .ship-toolbar button {
@@ -866,7 +845,8 @@ select {
   grid-template-columns: minmax(0, 1fr);
   justify-content: stretch;
   gap: 3px;
-  padding: 4px 8px;
+  padding: 3px var(--edge-right) 3px var(--edge-left);
+  border-inline: 0;
   overflow: visible;
   touch-action: manipulation;
   font-size: 12px;
@@ -968,12 +948,6 @@ select {
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 2px;
 }
-@media (max-width: 880px) {
-  .edge-hud.edge-dock-radar {
-    --view-side: 0px;
-    --view-top: calc(var(--radar-top) + var(--radar-size) + 32px);
-  }
-}
 @media (max-width: 720px), (max-height: 520px) {
   .edge-hud .top-hud {
     inset: var(--edge-top) var(--edge-right) auto var(--edge-left);
@@ -985,18 +959,16 @@ select {
   .edge-hud .top-hud .camera-controls {
     justify-self: end;
   }
-  .edge-hud.edge-dock-radar {
+  .edge-hud.radar-open,
+  .edge-hud.mode-guns {
     --radar-top: calc(var(--edge-top) + 75px);
   }
 }
 @media (max-width: 550px) {
   .edge-hud {
-    --toolbar-height: 66px;
     --radar-size: min(43vw, 165px);
-    --hud-page: clamp(92px, 17dvh, 123px);
-  }
-  .edge-hud.edge-dock-conveyor {
-    --reserve: calc(var(--dock-spacing) + 166px);
+    --hud-page: clamp(96px, 16dvh, 116px);
+    --toolbar-overlay-height: 68px;
   }
   .edge-hud .dock .ship-toolbar {
     width: 100%;
@@ -1018,9 +990,8 @@ select {
     --hud-page: clamp(60px, 18dvh, 86px);
     --radar-size: min(145px, 43vw);
   }
-  .edge-hud.edge-dock-radar {
-    --view-top: 0px;
-    --view-side: calc(var(--radar-size) + 13px);
+  .edge-hud.radar-open,
+  .edge-hud.mode-guns {
     --radar-top: calc(var(--edge-top) + 43px);
   }
 }
@@ -1043,12 +1014,8 @@ select {
 .mode-flight .edge-panel {
   border-color: #6d8f87;
 }
-.edge-hud.edge-dock-radar:has(.edge-panel),
-.edge-hud.edge-dock-guns {
-  --reserve: calc(var(--dock-spacing) + var(--hud-page) + 39px);
-}
-.edge-hud.edge-dock-guns {
-  --view-side: min(145px, 23vw);
+.edge-hud.radar-open:has(.edge-panel) {
+  --flight-controls-height: calc(var(--toolbar-overlay-height) + var(--hud-page) + 36px);
 }
 .gun-actions {
   display: flex;

@@ -130,7 +130,10 @@ export function cannonLevel(level: number, expanded = false) {
   const entry = cannonLevels[level - 1];
   const tier = equipmentTier(level);
   const salvo = expanded ? 1 + tier : 1;
-  if (entry) return { ...entry, salvo, upgradeMaterial: 'ironBar' as const };
+  if (entry) {
+    const range = expanded && level < 4 ? entry.range + (4 - level) * 30 : entry.range;
+    return { ...entry, range, salvo, upgradeMaterial: 'ironBar' as const };
+  }
   const cost = equipmentUpgradeCost(level);
   const beyondOriginal = level - cannonLevels.length;
   return {

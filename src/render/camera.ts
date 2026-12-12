@@ -5,6 +5,9 @@ import type {
 
 type Size = { width: number; height: number };
 type DisplayBox = Size & { left: number; top: number };
+type WheelZoom = { anchor: FloorTile; focus: FloorTile; target: number };
+const surveyLimit = 32_768;
+const wheelSensitivity = 0.0032;
 const zoomLevels = [1, 2, 3, 4, 5, 6, 8] as const;
 const overviewLevels = [1 / 32, 1 / 16, 1 / 8, 1 / 4, 1 / 2, 3 / 4] as const;
 
@@ -20,6 +23,8 @@ export class ShipCamera {
   private left = 0;
   private top = 0;
   private fitted = true;
+  private surveying = false;
+  private wheelZoom: WheelZoom | null = null;
 
   constructor(world: Size, viewport: Size) {
     this.world = { ...world };
@@ -69,7 +74,7 @@ export class ShipCamera {
     if (this.scale < this.fitScale) {
       return `${Math.round((this.scale / this.fitScale) * 1000) / 10}% Fit`;
     }
-    return `${this.scale}×`;
+    return `${Number(this.scale.toFixed(2))}×`;
   }
 
   toWorld(point: FloorTile): FloorTile {
@@ -83,13 +88,13 @@ export class ShipCamera {
   get visibleRegion(): Rectangle {
     const start = this.toWorld({ x: 0, y: 0 });
     const end = this.toWorld({ x: this.viewport.width, y: this.viewport.height });
-    const x = Math.max(0, Math.floor(start.x));
-    const y = Math.max(0, Math.floor(start.y));
+    const x = clamp(Math.floor(start.x), 0, this.world.width);
+    const y = clamp(Math.floor(start.y), 0, this.world.height);
     return {
       x,
       y,
-      width: Math.min(this.world.width, Math.ceil(end.x)) - x,
-      height: Math.min(this.world.height, Math.ceil(end.y)) - y,
+      width: clamp(Math.ceil(end.x), x, this.world.width) - x,
+      height: clamp(Math.ceil(end.y), y, this.world.height) - y,
     };
   }
 
@@ -99,6 +104,8 @@ export class ShipCamera {
 
   reset(): void {
     this.fitted = true;
+    this.surveying = false;
+    this.wheelZoom = null;
     this.scale = this.fitScale;
     this.centerOn({ x: this.world.width / 2, y: this.world.height / 2 });
   }
@@ -107,6 +114,7 @@ export class ShipCamera {
     if (world.width === this.world.width && world.height === this.world.height) return;
     const focus = this.toWorld(this.center);
     const ratio = this.scale / this.fitScale;
+    this.wheelZoom = null;
     this.world = { ...world };
     if (this.fitted) this.reset();
     else {
@@ -121,6 +129,7 @@ export class ShipCamera {
     const focus = this.toWorld(this.center);
     const previousFit = this.fitScale;
     const overviewRatio = this.scale / previousFit;
+    this.wheelZoom = null;
     this.viewport = { ...viewport };
     if (this.fitted) {
       this.reset();
@@ -128,7 +137,7 @@ export class ShipCamera {
     }
     if (overviewRatio < 1) {
       this.scale = this.fitScale * overviewRatio;
-    } else if (this.scale <= this.fitScale) {
+    } else if (!this.surveying && this.scale <= this.fitScale) {
       this.reset();
       return;
     }
@@ -148,15 +157,47 @@ export class ShipCamera {
         ? levels.find((level) => level > this.scale + 1e-8)
         : [...levels].reverse().find((level) => level < this.scale - 1e-8);
     if (target === undefined) return;
-    const focus = this.toWorld(anchor);
-    this.scale = target;
-    this.fitted = target === this.fitScale;
-    this.left = anchor.x - focus.x * target;
-    this.top = anchor.y - focus.y * target;
+    this.wheelZoom = null;
+    this.zoomAt(target, anchor, this.toWorld(anchor));
+    this.fitted = target === this.fitScale && !this.surveying;
+  }
+
+  scrollBy(delta: number, anchor: FloorTile): void {
+    if (!Number.isFinite(delta) || !delta) return;
+    const start = this.wheelZoom?.target ?? this.scale;
+    const target = clamp(
+      start * Math.exp(-clamp(delta, -240, 240) * wheelSensitivity),
+      this.fitScale * overviewLevels[0],
+      8,
+    );
+    if (target === this.scale) {
+      this.wheelZoom = null;
+      return;
+    }
+    this.fitted = false;
+    this.wheelZoom = { anchor, focus: this.toWorld(anchor), target };
+  }
+
+  advanceZoom(seconds: number): boolean {
+    const zoom = this.wheelZoom;
+    if (!zoom || seconds <= 0) return false;
+    const next = zoom.target + (this.scale - zoom.target) * Math.exp(-19 * seconds);
+    const done = Math.abs(next - zoom.target) <= zoom.target * 0.001;
+    this.zoomAt(done ? zoom.target : next, zoom.anchor, zoom.focus);
+    if (done) this.wheelZoom = null;
+    return true;
+  }
+
+  private zoomAt(scale: number, anchor: FloorTile, focus: FloorTile): void {
+    this.scale = scale;
+    if (this.exteriorView) this.surveying = true;
+    this.left = anchor.x - focus.x * scale;
+    this.top = anchor.y - focus.y * scale;
     this.constrain();
   }
 
   pan(dx: number, dy: number): void {
+    this.wheelZoom = null;
     this.left += dx;
     this.top += dy;
     this.constrain();
@@ -170,6 +211,14 @@ export class ShipCamera {
 
   private constrain(): void {
     const { width, height } = this.display;
+    if (this.surveying) {
+      const limit = surveyLimit * this.scale;
+      const centerLeft = (this.viewport.width - width) / 2;
+      const centerTop = (this.viewport.height - height) / 2;
+      this.left = clamp(this.left, centerLeft - limit, centerLeft + limit);
+      this.top = clamp(this.top, centerTop - limit, centerTop + limit);
+      return;
+    }
     this.left = this.offset(this.left, width, this.viewport.width);
     this.top = this.offset(this.top, height, this.viewport.height);
   }

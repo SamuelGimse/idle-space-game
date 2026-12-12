@@ -174,6 +174,7 @@ export class MiningProbe {
     return {
       ship: this.ship,
       shipPosition,
+      heading: this.systems.heading,
       targets: this.systems.universe.around(shipPosition, radius),
     };
   }
@@ -204,16 +205,15 @@ export class MiningProbe {
     };
     const guide = tilePosition(guideTile);
     const anchor = shipAnchorFor(this.ship);
-    const origin = this.systems.position;
     return {
       room,
       door,
       setup: goal('cradle', point, station.facing),
       clear: goal('clear', clear, station.facing),
-      guide: {
-        x: origin.x + guide.x - anchor.x + sourceTileSize / 2,
-        y: origin.y + guide.y - anchor.y + sourceTileSize / 2,
-      },
+      guide: this.systems.worldPoint({
+        x: guide.x - anchor.x + sourceTileSize / 2,
+        y: guide.y - anchor.y + sourceTileSize / 2,
+      }),
       range: (advanced ? 960 : 600) + (this.level() - 1) * 12 + equipmentTier(this.level()) * 30,
       capacity: (advanced ? 3 : 1) + equipmentTier(this.level()),
     };

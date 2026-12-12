@@ -339,13 +339,6 @@ const gun = computed(() => {
   const mounts = miningReadout.value?.bowCannons;
   return mounts?.find((mount) => mount.id === selectedBow.value) ?? mounts?.[0];
 });
-const dockLayout = computed(() => {
-  if (flightRadar.value) return 'radar';
-  if (workspace.value === 'guns') return 'guns';
-  if (panel.value === 'computer') return workPcAvailable.value ? 'conveyor' : 'offline';
-  if (panel.value || stationPanel.value) return 'tools';
-  return 'idle';
-});
 const hudPageKey = computed(() =>
   [
     panel.value,
@@ -367,7 +360,7 @@ function changeTransportPolicy(event: Event): void {
     class="view"
     :class="{
       'edge-hud': docked,
-      [`edge-dock-${dockLayout}`]: docked,
+      'radar-open': flightRadar,
       [`mode-${workspace}`]: true,
     }"
     aria-label="Ship interior"
@@ -1219,9 +1212,14 @@ function changeTransportPolicy(event: Event): void {
                 v-if="starterDeck"
                 :course="flight.course"
                 :maximum-speed="flight.maxSpeed"
-                :disabled="!!evaReadout?.active || !!probeReadout?.active"
+                :disabled="manualFlight || !!evaReadout?.active || !!probeReadout?.active"
                 @engage="setCruise"
               />
+              <small
+                v-if="manualFlight"
+              >{{
+                starterDeck ? 'WASD thrust · Q/E turn · Space brakes' : 'WASD thrust · Space brakes'
+              }}</small>
               <details
                 v-if="!docked"
                 class="flight-details"
@@ -1299,31 +1297,6 @@ function changeTransportPolicy(event: Event): void {
                           : 'In range'
                 }}</small>
               <div
-                class="readout"
-              >
-                <small>Distance from hull</small><strong>{{ targetView.distance }} px</strong>
-                <template
-                  v-if="targetView.cometSearch"
-                >
-                  <small>Search status</small>
-                  <strong>{{
-                    targetView.cometSearch.result
-                      ? cometSearchLabels[targetView.cometSearch.result]
-                      : 'Unsearched'
-                  }}</strong>
-                </template>
-                <template
-                  v-else
-                >
-                  <small>Resources remaining</small><strong>{{ targetView.remaining }}</strong>
-                </template>
-                <template
-                  v-if="targetView.health !== null"
-                >
-                  <small>Asteroid health</small><strong>{{ targetView.health }}</strong>
-                </template>
-              </div>
-              <div
                 class="choices"
               >
                 <button
@@ -1366,6 +1339,31 @@ function changeTransportPolicy(event: Event): void {
                 >
                   Mining Cannon
                 </button>
+              </div>
+              <div
+                class="readout"
+              >
+                <small>Distance from hull</small><strong>{{ targetView.distance }} px</strong>
+                <template
+                  v-if="targetView.cometSearch"
+                >
+                  <small>Search status</small>
+                  <strong>{{
+                    targetView.cometSearch.result
+                      ? cometSearchLabels[targetView.cometSearch.result]
+                      : 'Unsearched'
+                  }}</strong>
+                </template>
+                <template
+                  v-else
+                >
+                  <small>Resources remaining</small><strong>{{ targetView.remaining }}</strong>
+                </template>
+                <template
+                  v-if="targetView.health !== null"
+                >
+                  <small>Asteroid health</small><strong>{{ targetView.health }}</strong>
+                </template>
               </div>
               <section
                 v-if="targetView.svaleLog"

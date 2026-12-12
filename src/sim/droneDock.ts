@@ -6,7 +6,9 @@ import {
   type Ship,
 } from './ship.ts';
 import {
+  rotateShipPoint,
   shipAnchorFor,
+  type ShipTurn,
   sourceTileSize,
   tilePosition,
 } from './shipGeometry.ts';
@@ -18,7 +20,7 @@ export const starterDroneSettings = {
   miningSeconds: 8,
 } as const;
 
-export function droneDockExterior(ship: Ship, shipPosition: FloorTile) {
+export function droneDockExterior(ship: Ship, shipPosition: FloorTile, heading: ShipTurn = 0) {
   const room = ship.rooms.find((entry) => entry.moduleKind === 'droneDock');
   if (!room) return null;
   const entrance = ship.doors.find((door) => door.roomIds.includes(room.id))?.tiles[0];
@@ -34,12 +36,20 @@ export function droneDockExterior(ship: Ship, shipPosition: FloorTile) {
   const anchor = shipAnchorFor(ship);
   const center = sourceTileSize / 2;
   const gap = center + starterDroneSettings.clearance + 1;
-  const position = {
-    x: shipPosition.x + tile.x - anchor.x + center + x * gap,
-    y: shipPosition.y + tile.y - anchor.y + center + y * gap,
+  const at = rotateShipPoint(
+    {
+      x: tile.x - anchor.x + center + x * gap,
+      y: tile.y - anchor.y + center + y * gap,
+    },
+    heading,
+  );
+  const forward = rotateShipPoint({ x, y }, heading);
+  const position = { x: shipPosition.x + at.x, y: shipPosition.y + at.y };
+  const exit = {
+    x: position.x + forward.x * sourceTileSize,
+    y: position.y + forward.y * sourceTileSize,
   };
-  const exit = { x: position.x + x * sourceTileSize, y: position.y + y * sourceTileSize };
-  const space = { ship, shipPosition, targets: [] };
+  const space = { ship, shipPosition, heading, targets: [] };
   return evaTravelClear(space, [position, exit], 0, sourceTileSize, starterDroneSettings.clearance)
     ? { hatch, position }
     : null;

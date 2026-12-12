@@ -48,25 +48,31 @@ function nearbyBlockers(source: Light, blockers: readonly Rectangle[]) {
   return boxes;
 }
 
-function inShadow(dx: number, dy: number, boxes: readonly Occluder[]) {
+function lightTransmission(dx: number, dy: number, boxes: readonly Occluder[]) {
   const left = Math.min(dx, 0);
   const right = Math.max(dx, 0);
   const top = Math.min(dy, 0);
   const bottom = Math.max(dy, 0);
+  let transmission = 1;
   for (const box of boxes) {
     if (right < box.left || left >= box.right || bottom < box.top || top >= box.bottom) {
       continue;
     }
     if (inside(box, dx, dy)) {
+      const enterX = dx ? (dx > 0 ? box.left : box.right) / dx : 0;
+      const enterY = dy ? (dy > 0 ? box.top : box.bottom) / dy : 0;
+      const depth = (1 - Math.max(enterX, enterY, 0)) * Math.hypot(dx, dy);
+      const face = Math.max(0, 1 - Math.max(0, depth - 1) / 5);
+      transmission = Math.min(transmission, face ** 2);
       continue;
     }
     // X and Y overlap. The last separating axis is perpendicular to the ray.
     const cross = dx * (box.top + box.bottom) - dy * (box.left + box.right);
     if (Math.abs(cross) <= Math.abs(dx) * box.height + Math.abs(dy) * box.width) {
-      return true;
+      return 0;
     }
   }
-  return false;
+  return transmission;
 }
 
 function accumulate(
@@ -90,10 +96,9 @@ function accumulate(
     const lastColumn = Math.min(width - 1, Math.floor(x + span));
     for (let column = firstColumn; column <= lastColumn; column++) {
       const dx = column - x;
-      if (inShadow(dx, dy, boxes)) {
-        continue;
-      }
-      const falloff = (1 - Math.sqrt(dx * dx + dy * dy) / radius) ** 2;
+      const transmission = lightTransmission(dx, dy, boxes);
+      if (transmission === 0) continue;
+      const falloff = transmission * (1 - Math.hypot(dx, dy) / radius) ** 2;
       const index = (row * width + column) * 3;
       buffer[index] = (buffer[index] ?? 0) + rgb[0] * falloff;
       buffer[index + 1] = (buffer[index + 1] ?? 0) + rgb[1] * falloff;

@@ -171,6 +171,48 @@ export function collisionParts(ship: Ship): readonly Rectangle[] {
   return parts;
 }
 
+export type ShipTurn = 0 | 1 | 2 | 3;
+
+export function isShipTurn(value: number): value is ShipTurn {
+  return Number.isInteger(value) && value >= 0 && value <= 3;
+}
+
+export function rotateShipPoint(point: FloorTile, turn: ShipTurn): FloorTile {
+  switch (turn) {
+    case 1:
+      return { x: -point.y, y: point.x };
+    case 2:
+      return { x: -point.x, y: -point.y };
+    case 3:
+      return { x: point.y, y: -point.x };
+    default:
+      return point;
+  }
+}
+
+const turnedShapes = new WeakMap<readonly Rectangle[], Map<ShipTurn, readonly Rectangle[]>>();
+
+export function orientedHull(ship: Ship, turn: ShipTurn): readonly Rectangle[] {
+  const base = collisionParts(ship);
+  if (turn === 0) return base;
+  const headings = turnedShapes.get(base) ?? new Map<ShipTurn, readonly Rectangle[]>();
+  const cached = headings.get(turn);
+  if (cached) return cached;
+  const shape = base.map((part) => {
+    const first = rotateShipPoint(part, turn);
+    const last = rotateShipPoint({ x: part.x + part.width, y: part.y + part.height }, turn);
+    return {
+      x: Math.min(first.x, last.x),
+      y: Math.min(first.y, last.y),
+      width: Math.abs(last.x - first.x),
+      height: Math.abs(last.y - first.y),
+    };
+  });
+  headings.set(turn, shape);
+  turnedShapes.set(base, headings);
+  return shape;
+}
+
 export function distanceToHull(point: FloorTile, parts: readonly Rectangle[]): number {
   let minimum = Infinity;
   for (const part of parts) {

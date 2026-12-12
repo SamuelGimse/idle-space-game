@@ -11,6 +11,7 @@ const props = withDefaults(
   defineProps<{
     flight: CrewSession['flightReadout'];
     showTarget?: boolean;
+    showBow?: boolean;
   }>(),
   { showTarget: true },
 );
@@ -92,6 +93,19 @@ const heading = computed(() =>
           aria-hidden="true"
         />
         <span>{{ heading === null ? '—' : flight.direction }}</span>
+      </span>
+      <span
+        v-if="showBow"
+        class="bow"
+        role="img"
+        :aria-label="'Bow ' + flight.heading + '°'"
+        :title="'Bow ' + flight.heading + '°'"
+      >
+        <i
+          class="pointer"
+          :class="'bearing-' + ((flight.heading / 45 + 2) % 8)"
+          aria-hidden="true"
+        />
       </span>
       <span
         class="thrust"
@@ -228,6 +242,10 @@ header strong {
   block-size: 9px;
   background: #8dd7c2;
   clip-path: polygon(50% 0, 100% 100%, 50% 72%, 0 100%);
+}
+.bow .pointer {
+  display: block;
+  background: #efb681;
 }
 .pointer.bearing-1 {
   transform: rotate(45deg);

@@ -220,6 +220,7 @@ export function drawStern(
   solarEnabled = true,
   thrust: { x: number; y: number } = { x: 0, y: 0 },
   modular = false,
+  compact = false,
 ): void {
   if (modular) {
     modularStern ??= createSternHardware(false);
@@ -239,7 +240,7 @@ export function drawStern(
     // Dark nozzle when coasting, stationary or using maneuvering thrusters.
     for (const y of [20, 60]) block(c, -45, y - 5, 2, 11, '#372221');
   }
-  if (thrust.x < -0.01) {
+  if (!compact && thrust.x < -0.01) {
     c.save();
     c.translate(0, 40);
     c.rotate(Math.PI);
@@ -252,6 +253,33 @@ export function drawStern(
     c.rotate(thrust.y > 0 ? Math.PI / 2 : -Math.PI / 2);
     plume(c, 0, time + 1.5);
     c.restore();
+  }
+}
+
+export function drawReverseThruster(
+  c: Surface,
+  x: number,
+  y: number,
+  thrust: number,
+  time: number,
+  reducedEffects: boolean,
+): void {
+  const firing = thrust > 0.01;
+  const strength = Math.min(1, thrust / 32);
+  sleeve(c, x, y - 3, 13, 8, soot);
+  sleeve(c, x + 4, y - 1, 10, 6, iron);
+  block(c, x + 12, y, 3, 4, firing ? '#8cd8d9' : '#363749');
+  if (!firing) return;
+  const width = 9 + strength * 9;
+  for (let row = -2; row <= 2; row++) {
+    const length = width - Math.abs(row) * 3;
+    block(c, x + 15, y + 2 + row, length, 1, '#5facc37b');
+    block(c, x + 15, y + 2 + row, length * 0.55, 1, '#a5e2dd');
+  }
+  if (reducedEffects) return;
+  for (let index = 0; index < 4; index++) {
+    const age = (time * 2.5 + index / 4) % 1;
+    block(c, x + 16 + width * age * 1.8, y + 2 + Math.sin(index * 19) * age * 5, 2, 1, '#8ecbe8a1');
   }
 }
 

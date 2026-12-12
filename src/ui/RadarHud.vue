@@ -132,6 +132,7 @@ function step(direction: number): void {
       </header>
       <FlightInstrument
         :flight="flight"
+        show-bow
       />
       <ReadoutGauge
         v-if="flight.probe"
@@ -265,7 +266,10 @@ small {
 }
 @media (max-height: 500px) {
   .radar-instrument {
-    max-height: max(80px, calc(100dvh - var(--radar-top) - var(--reserve)));
+    max-height: max(
+      80px,
+      calc(100dvh - var(--radar-top) - var(--flight-controls-height, var(--toolbar-overlay-height)))
+    );
     overflow-y: auto;
     overscroll-behavior: contain;
   }
