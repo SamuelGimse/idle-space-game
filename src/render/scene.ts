@@ -204,7 +204,9 @@ import {
 import {
   type BatteryGauges,
   paintCockpitPlants,
+  paintEllieSleepMarks,
   paintGreenhouseGlass,
+  paintSleepingEllie,
   paintStarterBattery,
   paintStarterCoffinDisplay,
   paintStarterFixture,
@@ -638,7 +640,7 @@ function paintFixture(
       else paintTelevision(c, time, active, !!state.reducedEffects);
     }
     if (item.id === 'bunk' && state.ellieSleeping) {
-      if (starterArt) paintStarterSleeping(c, art.equipment, true);
+      if (starterArt) paintSleepingEllie(c, art.equipment);
       else {
         const head = art.equipment.ellieIdle;
         if (head) c.drawImage(head, 24, 12, 24, 11, 0, 3, 24, 11);
@@ -862,7 +864,7 @@ function depth(
         bounds: { x: part.x - 8, y: part.y - 12, width: 48, height: 60 },
         paint: () => {
           if (world.starterDeck) {
-            paintAt(c, bed, () => paintStarterSleeping(c, art.equipment, false));
+            paintAt(c, bed, () => paintStarterSleeping(c, art.equipment));
           } else {
             sleeping(c, part, art, time);
           }
@@ -938,6 +940,7 @@ export function startScene(
   let lighting: ReturnType<typeof illuminate> | undefined;
   const callumMotion = new CrewMotion(2, approvedWalkFrames, approvedWalkCycles.callum);
   let evaMotion = new EvaMotionView();
+  let showedSample = false;
   const ellieMotion = new CrewMotion(4, approvedWalkFrames, approvedWalkCycles.ellie);
   const botMotion = new CrewMotion(3);
   function refreshLayout(blueprints: readonly BlueprintVisual[]): void {
@@ -1045,6 +1048,18 @@ export function startScene(
       ? heading
       : easeHeading(displayedHeading, heading, frameSeconds);
     const thrust = rotateAround(state.flightThrust ?? { x: 0, y: 0 }, { x: 0, y: 0 }, -heading);
+    const eva = state.eva;
+    if (!eva?.sampling) showedSample = false;
+    if (eva?.sampling && eva.working && eva.position && state.flightPosition && !showedSample) {
+      showedSample = true;
+      if (
+        camera.revealExterior({
+          x: shipAnchor.x + eva.position.x - state.flightPosition.x,
+          y: shipAnchor.y + eva.position.y - state.flightPosition.y - 14,
+        })
+      )
+        notifyCamera();
+    }
     const visible = shipRegion();
     const { x: left, y: top, width: viewWidth, height: viewHeight } = visible;
     const shipVisible = viewWidth > 0 && viewHeight > 0;
@@ -1132,6 +1147,10 @@ export function startScene(
           : undefined;
       lighting(pixels.data, time, state.ambient, torch, visible, state.reducedEffects ?? false);
       c.putImageData(pixels, left, top);
+      if (world.starterDeck && state.ellieSleeping) {
+        const bunk = world.fixtures.find(({ id }) => id === 'bunk');
+        if (bunk) paintAt(c, bunk, () => paintEllieSleepMarks(c, time, !!state.reducedEffects));
+      }
       if (greenhouse && state.power.ceiling && !world.lockedRooms?.has(greenhouse.room.id)) {
         const { room, glow } = greenhouse;
         paintAt(c, room, () => c.drawImage(glow, 0, -tile));
@@ -1411,32 +1430,6 @@ export function startScene(
       screen.restore();
     }
     if (deepView) paintDeepSpace(screen, deepView);
-    if (deepView && camera.exteriorView && state.deepSpace?.lights) {
-      const cockpit = world.rooms.find((room) => room.id === 'cockpit');
-      if (cockpit) {
-        const bow = {
-          x: (cockpit.x + cockpit.width) * tile,
-          y: (cockpit.y + cockpit.height / 2) * tile,
-        };
-        const project = (x: number, y: number) =>
-          camera.toViewport(rotateAround({ x, y }, shipAnchor, displayedHeading));
-        const start = project(bow.x, bow.y);
-        const end = project(bow.x + 290, bow.y);
-        const upper = project(bow.x + 290, bow.y - 94);
-        const lower = project(bow.x + 290, bow.y + 94);
-        const beam = screen.createLinearGradient(start.x, start.y, end.x, end.y);
-        beam.addColorStop(0, '#a7dfc24a');
-        beam.addColorStop(0.38, '#a7dfc21c');
-        beam.addColorStop(1, '#a7dfc200');
-        screen.fillStyle = beam;
-        screen.beginPath();
-        screen.moveTo(start.x, start.y);
-        screen.lineTo(upper.x, upper.y);
-        screen.lineTo(lower.x, lower.y);
-        screen.closePath();
-        screen.fill();
-      }
-    }
     paintOriented(() => {
       if (shipVisible) {
         const destination = camera.toViewport({ x: left, y: top });
@@ -1484,7 +1477,6 @@ export function startScene(
       screen.fillRect(5, -1, 2, 2);
       screen.restore();
     }
-    const eva = state.eva;
     if (eva?.position) {
       // EVA positions and tether are sampled at the same physics instant as
       // the ship. Subtract that sample, not the independently interpolated flight view.
@@ -1523,6 +1515,10 @@ export function startScene(
         world.starterDeck && !state.reducedEffects ? time : undefined,
       );
       const point = relativePoint(smooth);
+      const specimen =
+        eva.sampling && eva.working && eva.workPoint
+          ? relativePoint(relative(eva.workPoint))
+          : null;
       screen.save();
       screen.translate(point.x, point.y);
       screen.scale(zoom, zoom);
@@ -1543,6 +1539,7 @@ export function startScene(
         eva.working,
         time,
         !!state.reducedEffects,
+        specimen ? Math.atan2(specimen.y - (point.y - 11 * zoom), specimen.x - point.x) : undefined,
       );
       screen.restore();
     } else if (evaMode) evaMotion = new EvaMotionView();

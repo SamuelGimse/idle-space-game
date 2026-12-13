@@ -460,7 +460,7 @@ const environments: Record<PlanetBiomeId, PlanetEnvironment> = {
 };
 
 export function planetEnvironment(id: string): PlanetEnvironment {
-  const match = /^sector:(-?\d+):(-?\d+):planet$/.exec(id);
+  const match = /^sector:(-?\d+):(-?\d+):(?:planet|outerPlanet)$/.exec(id);
   if (!match) return environments.ocean;
   const x = Number(match[1]);
   const y = Number(match[2]);

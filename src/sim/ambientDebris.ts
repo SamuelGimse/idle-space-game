@@ -2,6 +2,7 @@ import type {
   FloorTile,
 } from './ship.ts';
 import {
+  outerSpacePopulation,
   sectorCoordinateLimit,
   sectorSize,
   spaceFraction,
@@ -81,16 +82,18 @@ function sourceFor(id: string, universe: Universe): DebrisSource | null {
   const cell = { x, y };
   if (orbit) {
     const slot = Number(orbit[3]);
-    const planetId = `sector:${x}:${y}:planet`;
     if (
       id !== `ambient:orbit:${x}:${y}:${slot}` ||
       !Number.isSafeInteger(slot) ||
       slot < 0 ||
-      slot >= planetSlots(x, y) ||
-      universe.target(planetId)?.kind !== 'planet'
+      slot >= planetSlots(x, y)
     )
       return null;
-    return { id, cell, slot, planetId, material: 'scrap' };
+    const sector = `sector:${x}:${y}`;
+    const planet = universe.target(sector + ':planet') ?? universe.target(sector + ':outerPlanet');
+    return planet?.kind === 'planet'
+      ? { id, cell, slot, planetId: planet.id, material: 'scrap' }
+      : null;
   }
   // Keep the scripted tutorial's scrap recovery and mining economy intact.
   if (
@@ -203,6 +206,12 @@ export class AmbientDebris {
       height: bounds.height + 1100,
     });
     for (const { x, y } of visibleSpaceCells(bounds, cellSize)) {
+      if (Math.abs(x) > 8 || Math.abs(y) > 8) {
+        const sectorX = Math.floor((x * cellSize) / sectorSize);
+        const sectorY = Math.floor((y * cellSize) / sectorSize);
+        if (!outerSpacePopulation(sectorX, sectorY, 790, 0.72) || spaceFraction(x, y, 791) > 0.32)
+          continue;
+      }
       const middle = { x: (x + 0.5) * cellSize, y: (y + 0.5) * cellSize };
       if (
         nearby.some(
@@ -216,7 +225,7 @@ export class AmbientDebris {
     }
     for (const planet of nearby) {
       if (planet.kind !== 'planet') continue;
-      const match = /^sector:(-?\d+):(-?\d+):planet$/.exec(planet.id);
+      const match = /^sector:(-?\d+):(-?\d+):(?:planet|outerPlanet)$/.exec(planet.id);
       if (!match) continue;
       const x = Number(match[1]);
       const y = Number(match[2]);

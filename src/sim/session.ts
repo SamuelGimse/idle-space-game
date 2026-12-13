@@ -344,7 +344,9 @@ export class CrewSession {
       ? new PhysicalMining(world, this.systems.universe, this.inventory, () => this.systems.heading)
       : null;
     this.exploration = new Exploration(world, this.systems.universe);
-    this.deepSpace = world.starterDeck ? new DeepSpaceExpedition(this.systems) : null;
+    this.deepSpace = world.starterDeck
+      ? new DeepSpaceExpedition(this.systems, () => this.eva?.sampling)
+      : null;
     if (world.layoutId === 'home-v4' && world.lockedRooms?.size) this.exploration.begin();
     this.actors = new ActorGroup(world);
     this.travel = travel;
@@ -411,6 +413,7 @@ export class CrewSession {
           {
             available: (work) => {
               if (work.kind === 'survey') return !!this.deepSpace?.evaSite(work.targetId);
+              if (work.kind === 'sample') return !!this.deepSpace?.sampleSite(work);
               if (work.kind === 'repair')
                 return (
                   work.damageVersion === 0 &&
@@ -422,6 +425,8 @@ export class CrewSession {
             deliver: (work) => {
               if (work.kind === 'survey')
                 return this.deepSpace?.recordEva(work.targetId) ?? false;
+              if (work.kind === 'sample')
+                return this.deepSpace?.archive.recordSample(work.targetId) ?? false;
               if (work.kind === 'repair')
                 return (
                   isBowCannonId(work.targetId) &&
@@ -438,6 +443,7 @@ export class CrewSession {
               );
             },
             surveySite: (id) => this.deepSpace?.evaSite(id),
+            sampleSite: (work) => this.deepSpace?.sampleSite(work),
             repairPoint: (id) =>
               isBowCannonId(id) ? this.mining?.cannonRepairPoint(id) : undefined,
           },
@@ -575,7 +581,6 @@ export class CrewSession {
       this.restoration.restoreLocks(saved.restoration);
     }
     this.construction.restoreGeometry(saved.construction);
-    this.systems.restore(saved.systems);
     if (saved.deepSpace !== undefined && !this.deepSpace)
       throw new Error('Different exploration edition');
     if (saved.surveyLights !== undefined && (saved.surveyLights !== false || !this.deepSpace))
@@ -584,6 +589,15 @@ export class CrewSession {
       this.deepSpace.archive.restore(saved.deepSpace);
       this.deepSpace.lights = saved.surveyLights !== false;
     }
+    const cannon = saved.mining?.cannon;
+    const surveyedTargets = this.deepSpace
+      ? [
+        ...this.deepSpace.archive.chartedHabitatRocks,
+        ...(cannon?.damage.map(([id]) => id) ?? []),
+        ...(cannon?.projectiles.map(({ targetId }) => targetId) ?? []),
+      ]
+      : [];
+    this.systems.restore(saved.systems, surveyedTargets);
     this.electricalDraw = idleElectricalDraw;
     const queuedDrone = saved.queuedDrone ?? null;
     if (
@@ -984,6 +998,25 @@ export class CrewSession {
   requestSurveyEva(id: string): boolean {
     if (!this.eva || !this.canStartEva || !this.deepSpace?.canStartEva(id)) return false;
     return this.eva.requestSurvey(id, () => {
+      this.director.suspendForExclusiveWork();
+      this.exploration.stopMining();
+    });
+  }
+
+  faunaSampleRequirement(id: string): string | null {
+    if (!this.deepSpace || !this.eva) return 'Biological survey equipment unavailable';
+    if (!this.cargoRestored || !this.eva.ready) return 'Restore Cargo Bay and Airlock first';
+    if (this.exclusiveExteriorWork) return 'Finish the current exterior mission first';
+    const reason = this.deepSpace.sampleRequirement(id);
+    if (reason) return reason;
+    return this.canStartEva ? null : 'Wait until Callum is available';
+  }
+
+  requestFaunaSample(id: string): boolean {
+    if (!this.eva || this.faunaSampleRequirement(id)) return false;
+    const work = this.deepSpace?.planSample(id);
+    if (!work) return false;
+    return this.eva.requestSample(work, () => {
       this.director.suspendForExclusiveWork();
       this.exploration.stopMining();
     });
@@ -1555,7 +1588,9 @@ export class CrewSession {
             requirement:
               this.systems.orbitTarget === id && !this.systems.evaLocked
                 ? null
-                : this.systems.orbitRequirement(id),
+                : this.exclusiveExteriorWork
+                  ? 'Finish the current exterior mission first.'
+                  : this.systems.orbitRequirement(id),
             probe: this.exploration.miningTarget === id ? this.exploration.probe : null,
           }
           : null,
@@ -2277,12 +2312,7 @@ export class CrewSession {
   }
 
   setCruise(course: CruiseCourse): boolean {
-    if (
-      this.exclusiveExteriorWork ||
-      this.systems.manualRequested ||
-      !this.systems.setCruise(course)
-    )
-      return false;
+    if (this.exclusiveExteriorWork || !this.systems.setCruise(course)) return false;
     if (this.travel.active?.id === 'manual-flight') this.travel.cancel();
     this.exploration.stopMining();
     return true;
@@ -2304,15 +2334,18 @@ export class CrewSession {
   setSurveyCourse(
     address: { sector: FloorTile } | { contact: string } | { structure: string; dock: string },
   ): boolean {
-    if (!this.deepSpace || this.exclusiveExteriorWork || this.systems.manualRequested) return false;
+    if (!this.deepSpace || this.exclusiveExteriorWork) return false;
     const accepted =
       'sector' in address
         ? this.deepSpace.sectorWaypoint(address.sector)
         : 'contact' in address
           ? this.deepSpace.approachContact(address.contact)
           : this.deepSpace.approachDock(address.structure, address.dock);
-    if (accepted) this.exploration.stopMining();
-    return accepted;
+    if (!accepted) return false;
+    this.systems.manualRequested = false;
+    if (this.travel.active?.id === 'manual-flight') this.travel.cancel();
+    this.exploration.stopMining();
+    return true;
   }
 
   enterOrbit(id: SpaceTargetId): boolean {
@@ -2323,9 +2356,7 @@ export class CrewSession {
   }
 
   setCourse(target: SpaceTargetId | null): boolean {
-    if (this.exclusiveExteriorWork || (this.starterDeck && this.systems.manualRequested))
-      return false;
-    if (!this.systems.setAuto(target)) return false;
+    if (this.exclusiveExteriorWork || !this.systems.setAuto(target)) return false;
     if (this.travel.active?.id === 'manual-flight') this.travel.cancel();
     this.systems.manualRequested = false;
     this.exploration.stopMining();

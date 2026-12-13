@@ -70,6 +70,14 @@ function label(id: BowCannonId): string {
         />
       </button>
     </header>
+    <p
+      class="pair-cooldown"
+    >
+      <span>{{ Number(mining.cannon.cooldownSeconds.toFixed(2)) }} s cooldown</span>
+      <span
+        v-if="mining.cooldownRemaining > 0.01"
+      >{{ mining.cooldownRemaining.toFixed(1) }} s remaining</span>
+    </p>
     <div
       v-for="mount in mining.bowCannons"
       :key="mount.id"
@@ -201,6 +209,15 @@ function label(id: BowCannonId): string {
 .gun-card[aria-expanded='true'] {
   border-color: #b7d9c0;
   background: #233433;
+}
+.pair-cooldown {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0;
+  color: #d1dcdf;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
 }
 .rack-header {
   display: flex;

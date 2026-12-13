@@ -12,12 +12,17 @@ import {
 import type {
   FloorTile,
 } from './ship.ts';
+import {
+  type FaunaSampleWork,
+  validFaunaSample,
+} from './spaceFauna.ts';
 
 const phases = ['outbound', 'work', 'inbound', 'returned'] as const;
 
 export type EvaWork =
   | { readonly kind: 'salvage'; readonly targetId: string; readonly unitId: string }
   | { readonly kind: 'survey'; readonly targetId: string }
+  | FaunaSampleWork
   | { readonly kind: 'repair'; readonly targetId: string; readonly damageVersion: number };
 
 export type EvaExcursionPlan = {
@@ -59,6 +64,7 @@ function validWork(work: EvaWork): boolean {
     typeof work?.targetId === 'string' &&
     !!work.targetId &&
     (work.kind === 'survey' ||
+      (work.kind === 'sample' && validFaunaSample(work)) ||
       (work.kind === 'salvage' && typeof work.unitId === 'string' && !!work.unitId) ||
       (work.kind === 'repair' &&
         Number.isSafeInteger(work.damageVersion) &&

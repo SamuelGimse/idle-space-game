@@ -10,6 +10,7 @@ import {
 } from 'vitest';
 
 import {
+  cannonLevel,
   cannonLevels,
 } from '../src/content/miningCannonCatalog.ts';
 import {
@@ -56,6 +57,32 @@ test('starter is automatic, slow, short ranged and has large deterministic sprea
   equal(cannon.snapshot().nextShotId, 3);
   advance(cannon, 1);
   equal(cannon.health('asteroid'), 3);
+});
+
+test('compact bow cannons fire three seconds apart and normalize an older recharge', () => {
+  const universe = new Universe(true);
+  const inventory = new Inventory({ ironOre: 0, ironBar: 0 });
+  const cannon = new MiningCannon(universe, inventory, true);
+  equal(cannon.settings.cooldownSeconds, 3);
+  advance(cannon, 1 / 30);
+  equal(cannon.snapshot().nextShotId, 2);
+  equal(cannon.cooldownRemaining, 3);
+  advance(cannon, 89 / 30);
+  equal(cannon.snapshot().nextShotId, 2);
+  advance(cannon, 1 / 30);
+  equal(cannon.snapshot().nextShotId, 3);
+  const old = { ...cannon.snapshot(), version: 2 as const, cooldown: 7.5 };
+  const loaded = MiningCannon.fromSnapshot(universe, inventory, old, true);
+  equal(loaded.cooldownRemaining, 1.5);
+  equal(loaded.recharge, 0.5);
+  deepStrictEqual(
+    MiningCannon.fromSnapshot(universe, inventory, loaded.snapshot(), true).snapshot(),
+    loaded.snapshot(),
+  );
+  throws(() => MiningCannon.fromSnapshot(universe, inventory, { ...old, cooldown: 15.01 }, true));
+  throws(() => MiningCannon.fromSnapshot(universe, inventory, { ...old, version: 3 }, true));
+  for (let level = 2; level <= 100; level++)
+    ok(cannonLevel(level, true).cooldownSeconds < cannonLevel(level - 1, true).cooldownSeconds);
 });
 
 test('power, disabled and unrestored states do not fire; in-flight shots continue', () => {

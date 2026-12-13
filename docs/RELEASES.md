@@ -20,9 +20,18 @@ existing airlock for tethered excursions to docking points and chambers, or
 send the probe to investigate contacts and eight planetary environments.
 Ellie can watch wildlife at the cockpit window.
 
+The outer routes have longer stretches of empty space, wider planet spacing and
+larger newly charted planets. Callum can enter orbit from manual flight or hand
+the controls directly to the autopilot by setting a course. A tethered wildlife
+EVA adds the returned syringe sample to the Discovery archive. Ellie rests with
+her head on the pillow and animated sleep marks over the bunk. The starter
+cannons recharge in three seconds and show the countdown in the cannon panel.
+The exterior view removes the old cockpit light cone.
+
 Chromium checked the exact published HTML, resuming a previous compact v4
-save, steering to a new sector, scanning a signal, and saving and resuming
-a ruin EVA before artifacts enter the archive. The earlier 42d, 42e and
+save, changing flight modes, steering to a new sector, scanning a signal, and
+saving and resuming tethered ruin and wildlife EVAs before discoveries enter
+the archive. The earlier 42d, 42e and
 compact v3 builds retain their separate entry points. See the
 [exploration controls](ship-design/COMPACT-STARTER.md#deep-space-exploration)
 and [verified artifact metadata](starter-deck-build.json).

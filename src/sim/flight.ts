@@ -744,7 +744,7 @@ export class ShipSystems {
   }
 
   setWaypoint(point: FloorTile): boolean {
-    if (!pointValid(point) || this.evaHold || this.manualRequested) return false;
+    if (!pointValid(point) || this.evaHold) return false;
     const hull = this.hull;
     const nearby = this.universe.around(point, hullRadius(hull) + 350);
     if (!canOccupy(point, hull, nearby)) return false;
@@ -1158,7 +1158,10 @@ export class ShipSystems {
     };
   }
 
-  restore(saved: ReturnType<ShipSystems['snapshot']> | undefined): void {
+  restore(
+    saved: ReturnType<ShipSystems['snapshot']> | undefined,
+    referenced: readonly SpaceTargetId[] = [],
+  ): void {
     if (
       saved &&
       (typeof saved.solarEnabled !== 'boolean' ||
@@ -1243,7 +1246,11 @@ export class ShipSystems {
     this.batteryLoadWatts = 0;
     this.orbitDestination = null;
     this.course = null;
-    this.universe.restore(saved?.universe);
+    this.universe.restore(
+      saved?.universe,
+      saved?.autoTarget ? [...referenced, saved.autoTarget] : referenced,
+      saved?.position,
+    );
     this.solarEnabled = saved?.solarEnabled ?? true;
     this.manualRequested = saved?.manualRequested ?? false;
     this.geometry = this.ship.rooms;

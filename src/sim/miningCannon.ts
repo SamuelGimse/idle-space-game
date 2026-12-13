@@ -1,5 +1,6 @@
 import {
   cannonLevel,
+  cannonLevels,
   cannonMaxLevel,
 } from '../content/miningCannonCatalog.ts';
 import type {
@@ -68,7 +69,7 @@ function forwardProjection(direction: FiringDirection, x: number, y: number): nu
 }
 
 export type CannonSnapshot = {
-  readonly version: 1 | 2;
+  readonly version: 1 | 2 | 3;
   readonly level: number;
   readonly automatic: boolean;
   readonly cooldown: number;
@@ -200,6 +201,10 @@ export class MiningCannon {
 
   get recharge(): number {
     return 1 - this.cooldown / this.settings.cooldownSeconds;
+  }
+
+  get cooldownRemaining(): number {
+    return this.cooldown;
   }
 
   get automaticEnabled(): boolean {
@@ -649,7 +654,7 @@ export class MiningCannon {
 
   snapshot(): CannonSnapshot {
     return {
-      version: 2,
+      version: this.expanded ? 3 : 2,
       level: this.level,
       automatic: this.automatic,
       cooldown: this.cooldown,
@@ -675,15 +680,20 @@ export class MiningCannon {
   ) {
     const cannon = new MiningCannon(universe, inventory, expanded);
     const settings = cannonLevel(saved.level, expanded);
+    const cooldownLimit =
+      expanded && saved.version !== 3
+        ? (cannonLevels[saved.level - 1]?.cooldownSeconds ??
+          2 + 1 / (1 + (saved.level - cannonLevels.length) * 0.12))
+        : settings.cooldownSeconds;
     if (
-      (saved.version !== 1 && saved.version !== 2) ||
+      (saved.version !== 1 && saved.version !== 2 && (saved.version !== 3 || !expanded)) ||
       (saved.version === 1 && saved.retired !== undefined) ||
-      (saved.version === 2 && !Array.isArray(saved.retired)) ||
+      (saved.version !== 1 && !Array.isArray(saved.retired)) ||
       (saved.retired?.length ?? 0) > 100_000 ||
       typeof saved.automatic !== 'boolean' ||
       !Number.isFinite(saved.cooldown) ||
       saved.cooldown < 0 ||
-      saved.cooldown > settings.cooldownSeconds ||
+      saved.cooldown > cooldownLimit ||
       !Number.isSafeInteger(saved.nextShotId) ||
       saved.nextShotId < 1 ||
       !Array.isArray(saved.damage) ||
@@ -816,7 +826,10 @@ export class MiningCannon {
     }
     cannon.currentLevel = saved.level;
     cannon.automatic = saved.automatic;
-    cannon.cooldown = saved.cooldown;
+    cannon.cooldown =
+      cooldownLimit === settings.cooldownSeconds
+        ? saved.cooldown
+        : settings.cooldownSeconds * (saved.cooldown / cooldownLimit);
     cannon.nextShotId = saved.nextShotId;
     cannon.shots = saved.projectiles.map(copyMotion);
     cannon.debris = saved.fragments.map(copyMotion);

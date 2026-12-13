@@ -132,12 +132,20 @@ export function cannonLevel(level: number, expanded = false) {
   const entry = cannonLevels[level - 1];
   const tier = equipmentTier(level);
   const salvo = expanded ? 1 + tier : 1;
+  const compactCooldown = 2 + 1 / (1 + (level - 1) * 0.12);
   if (entry) {
     const range = expanded && level < 4 ? entry.range + (4 - level) * 30 : entry.range;
     const spreadDegrees = expanded
       ? (compactSpread[level - 1] ?? entry.spreadDegrees)
       : entry.spreadDegrees;
-    return { ...entry, range, spreadDegrees, salvo, upgradeMaterial: 'ironBar' as const };
+    return {
+      ...entry,
+      range,
+      cooldownSeconds: expanded ? compactCooldown : entry.cooldownSeconds,
+      spreadDegrees,
+      salvo,
+      upgradeMaterial: 'ironBar' as const,
+    };
   }
   const cost = equipmentUpgradeCost(level);
   const beyondOriginal = level - cannonLevels.length;
@@ -145,7 +153,7 @@ export function cannonLevel(level: number, expanded = false) {
     level,
     salvo,
     range: 970 + 12 * beyondOriginal + 20 * (tier - 1),
-    cooldownSeconds: 2 + 1 / (1 + beyondOriginal * 0.12),
+    cooldownSeconds: compactCooldown,
     spreadDegrees: 1 + 4 / (1 + beyondOriginal * 0.06),
     damage: 3 + tier,
     watts: 50 + 2 * (tier - 1),

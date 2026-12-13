@@ -41,11 +41,11 @@ import {
 
 const planetId = 'sector:0:0:planet';
 
-function orbitalFragments(universe: Universe, debris: AmbientDebris) {
-  const planet = universe.target(planetId);
+function orbitalFragments(universe: Universe, debris: AmbientDebris, id = planetId) {
+  const planet = universe.target(id);
   ok(planet);
   debris.refresh(planet.position, planet.radius + 600);
-  return debris.fragments().filter((fragment) => fragment.planetId === planetId);
+  return debris.fragments().filter((fragment) => fragment.planetId === id);
 }
 
 test('deterministic scrap rings counter-orbit while deep space material drifts', () => {
@@ -78,6 +78,29 @@ test('deterministic scrap rings counter-orbit while deep space material drifts',
   expect(restored.fragments()).toEqual(debris.fragments());
   expect(debris.fragments(5)).not.toEqual(debris.fragments());
   expect(drifting.every((fragment) => ['scrap', 'ironOre'].includes(fragment.material))).toBe(true);
+});
+
+test('enlarged outer planets keep a scrap ring and a reloadable fragment identity', () => {
+  const universe = new Universe(true);
+  const target = 'sector:-12:-4:outerPlanet';
+  const body = universe.target(target);
+  const debris = new AmbientDebris(universe);
+  const first = orbitalFragments(universe, debris, target)[0];
+  ok(body && first);
+  expect(
+    Math.hypot(first.position.x - body.position.x, first.position.y - body.position.y),
+  ).toBeGreaterThan(body.radius);
+
+  const loaded = new AmbientDebris(universe);
+  loaded.restore({
+    version: 1,
+    held: [first.id],
+    cooldowns: [],
+    deflections: [],
+    delivered: 0,
+  });
+  expect(loaded.heldIds).toEqual([first.id]);
+  expect(orbitalFragments(universe, loaded, target).some(({ id }) => id === first.id)).toBe(false);
 });
 
 test('powered collector captures moving orbital scrap, resumes mid-pull and unloads only once', () => {

@@ -196,6 +196,19 @@ export class ShipCamera {
     this.constrain();
   }
 
+  revealExterior(point: FloorTile): boolean {
+    const projected = this.toViewport(point);
+    const marginX = Math.min(110, this.viewport.width / 4);
+    const marginY = Math.min(145, this.viewport.height / 4);
+    const dx = clamp(projected.x, marginX, this.viewport.width - marginX) - projected.x;
+    const dy = clamp(projected.y, marginY, this.viewport.height - marginY) - projected.y;
+    if (!dx && !dy) return false;
+    this.fitted = false;
+    this.surveying = true;
+    this.pan(dx, dy);
+    return true;
+  }
+
   pan(dx: number, dy: number): void {
     this.wheelZoom = null;
     this.left += dx;
