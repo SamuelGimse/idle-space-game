@@ -73,6 +73,9 @@ import {
   default as IndustryPanel,
 } from './IndustryPanel.vue';
 import {
+  default as HumanoidPanel,
+} from './HumanoidPanel.vue';
+import {
   default as InventoryGrid,
 } from './InventoryGrid.vue';
 import {
@@ -263,6 +266,8 @@ const {
   pauseBuild,
   botStatus,
   robotCapacity,
+  humanoid,
+  repairHumanoid,
   transportPolicy,
   setTransportPolicy,
   assignTransport,
@@ -367,6 +372,7 @@ const panelIcons = {
   production: 'furnace',
   inventory: 'cargo',
   robot: 'robot',
+  humanoid: 'robot',
   cockpit: 'helm',
   radar: 'radar',
   target: 'radar',
@@ -880,7 +886,11 @@ function changeTransportPolicy(event: Event): void {
         <div
           v-else-if="panel && !gunMode && !powerMode && (!docked || panel !== 'radar')"
           class="panel popover"
-          :class="{ 'edge-panel': docked, 'smelter-panel': docked && panel === 'production' }"
+          :class="{
+            'edge-panel': docked,
+            'smelter-panel': docked && panel === 'production',
+            'service-panel': panel === 'humanoid',
+          }"
         >
           <div
             class="heading"
@@ -1222,6 +1232,13 @@ function changeTransportPolicy(event: Event): void {
               @work="select(stationFor('desk'))"
               @use-scrap="useScrap"
               @assign="assignTransport"
+            />
+            <HumanoidPanel
+              v-else-if="panel === 'humanoid'"
+              :robot="humanoid"
+              :portrait="humanoid.installed ? sprites.humanoid : sprites.humanoidDamaged"
+              :can-order="canOrder"
+              @repair="repairHumanoid"
             />
             <template
               v-else-if="panel === 'robot' && !botAvailable"
@@ -1750,6 +1767,16 @@ function changeTransportPolicy(event: Event): void {
                 :options="localInstallations"
                 @upgrade="requestUpgrade"
               />
+              <button
+                v-if="starterDeck && restoreRoom.roomId === 'engine'"
+                type="button"
+                @click="show('humanoid')"
+              >
+                <PixelIcon
+                  name="robot"
+                />
+                Humanoid bot
+              </button>
               <button
                 v-if="selectedBuiltSection && constructionAvailable"
                 type="button"

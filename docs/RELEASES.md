@@ -2,7 +2,7 @@
 
 | Build | Entry point | Status |
 | --- | --- | --- |
-| Compact starter v5 | [Play Deep Space Exploration](starter-deck.html) | Restored expansion passages and doors; existing v4 saves migrate |
+| Compact starter v5 | [Play Deep Space Exploration](starter-deck.html) | Restored expansion passages and repairable humanoid service robot in Engine Bay; existing v4 saves migrate |
 | Compact starter v3 | [Open compact v3 saves](starter-deck-v3.html) | Earlier ship layout with its original saves |
 | 42d | [Play](index.html) | Existing stable offline HTML, unchanged |
 | 42d legacy | [Play legacy](legacy.html) | Archived legacy layout |

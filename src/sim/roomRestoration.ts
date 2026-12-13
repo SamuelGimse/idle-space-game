@@ -47,7 +47,7 @@ import {
   tileKey,
 } from './ship.ts';
 
-type RoomRestorationId = Exclude<RestorationId, 'pip'>;
+type RoomRestorationId = Exclude<RestorationId, 'pip' | 'humanoid'>;
 
 type RestorationOrder = {
   roomId: RestorationId;
@@ -71,6 +71,7 @@ type RestorationSnapshot = {
   orders: RestorationOrder[];
   recoveredScrap: boolean;
   pipCommissioned?: boolean;
+  humanoidCommissioned?: boolean;
   accessRoom?: RoomRestorationId;
 };
 
@@ -82,6 +83,7 @@ export class RoomRestoration {
   private orders: RestorationOrder[] = [];
   private recoveredScrap = false;
   private pipCommissioned: boolean;
+  private humanoidCommissioned = false;
   private enteredRoom: RoomRestorationId | null = null;
   private readonly ship: Ship;
   private readonly inventory: Inventory;
@@ -103,6 +105,10 @@ export class RoomRestoration {
   get pipRepair() {
     if (!this.starterDeck || this.robotInstalled) return null;
     return this.orders.find((order) => order.roomId === 'pip')?.pipRepair ?? 'cargo';
+  }
+
+  get humanoidInstalled(): boolean {
+    return this.starterDeck && this.humanoidCommissioned;
   }
 
   get pipRepairPosition() {
@@ -141,6 +147,7 @@ export class RoomRestoration {
   }
 
   private pending(id: RestorationId): boolean {
+    if (id === 'humanoid') return this.starterDeck && !this.humanoidInstalled;
     return id === 'pip' ? !this.robotInstalled : (this.ship.lockedRooms?.has(id) ?? false);
   }
 
@@ -156,8 +163,7 @@ export class RoomRestoration {
   }
 
   readout(roomId: string) {
-    const locked =
-      roomId === 'pip' ? !this.robotInstalled : (this.ship.lockedRooms?.has(roomId) ?? false);
+    const locked = isRestorationId(roomId) ? this.pending(roomId) : false;
     const order = this.orders.find((entry) => entry.roomId === roomId);
     const recipe = order
       ? restorationOrderRecipe(order, this.starterDeck)
@@ -337,6 +343,18 @@ export class RoomRestoration {
   }
 
   welding(travel: Journey): { progress: number } | null {
+    if (
+      travel.active?.id === 'restore:humanoid:work' &&
+      travel.state === 'arrived' &&
+      !travel.yielded
+    ) {
+      const order = this.orders.find(
+        (entry) => entry.roomId === 'humanoid' && entry.collected && !entry.paused,
+      );
+      const station = this.equipmentStation('humanoid');
+      if (order && station?.tiles.some((point) => tileKey(point) === tileKey(travel.position)))
+        return { progress: order.progress / restorationRecipes.humanoid.seconds };
+    }
     if (travel.active?.id === 'restore:pip:work' && travel.state === 'arrived' && !travel.yielded) {
       const order = this.orders.find(
         (entry) => entry.roomId === 'pip' && entry.pipRepair === 'workshop',
@@ -394,7 +412,7 @@ export class RoomRestoration {
       }
       const pickupPip = order.pipRepair === 'cargo';
       const equipment = this.equipmentStation(order.roomId, !!order.pipRepair && !pickupPip);
-      if (equipment || order.roomId === 'pip') {
+      if (equipment || order.roomId === 'pip' || order.roomId === 'humanoid') {
         if (equipment && travel.canReach(equipment)) {
           return { ...equipment, id: orderKey(order.roomId) + (pickupPip ? ':pickup' : ':work') };
         }
@@ -442,7 +460,7 @@ export class RoomRestoration {
       travel.cancel();
       return true;
     }
-    if (order.roomId !== 'pip' && target.id.endsWith(':door')) {
+    if (order.roomId !== 'pip' && order.roomId !== 'humanoid' && target.id.endsWith(':door')) {
       const entry = this.roomEntry(order.roomId);
       if (!entry) return false;
       this.updateDoorAccess(travel);
@@ -472,6 +490,8 @@ export class RoomRestoration {
     if (!complete) return false;
     if (order.roomId === 'pip') {
       this.pipCommissioned = true;
+    } else if (order.roomId === 'humanoid') {
+      this.humanoidCommissioned = true;
     } else {
       this.ship.lockedRooms?.delete(order.roomId);
       if (this.starterDeck && order.roomId === 'storage') {
@@ -495,6 +515,7 @@ export class RoomRestoration {
       orders: this.orders.map((entry) => ({ ...entry })),
       recoveredScrap: this.recoveredScrap,
       pipCommissioned: this.pipCommissioned,
+      ...(this.humanoidCommissioned ? { humanoidCommissioned: true } : {}),
       ...(this.enteredRoom ? { accessRoom: this.enteredRoom } : {}),
     };
   }
@@ -525,12 +546,20 @@ export class RoomRestoration {
     if (
       !Array.isArray(saved.orders) ||
       typeof saved.recoveredScrap !== 'boolean' ||
+      (saved.humanoidCommissioned !== undefined &&
+        (saved.humanoidCommissioned !== true || !this.starterDeck)) ||
       (saved.pipCommissioned !== undefined && typeof saved.pipCommissioned !== 'boolean')
     ) {
       throw new Error('Invalid restoration save');
     }
     this.pipCommissioned =
       saved.pipCommissioned ?? (!this.starterDeck && !this.ship.lockedRooms?.has('robotBay'));
+    this.humanoidCommissioned = saved.humanoidCommissioned === true;
+    if (
+      this.humanoidCommissioned &&
+      restorationRecipes.humanoid.prerequisites.some((id) => this.ship.lockedRooms?.has(id))
+    )
+      throw new Error('Humanoid commissioned before workshop restoration');
     if (
       this.pipCommissioned &&
       this.ship.lockedRooms?.has(this.starterDeck ? 'storage' : 'robotBay')

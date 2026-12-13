@@ -5,6 +5,9 @@ import {
   default as manifest,
 } from '../assets/sprites.json';
 import {
+  humanoidFrames,
+} from '../content/humanoidAtlas.ts';
+import {
   type CrewActor,
   drawActor,
 } from './people.ts';
@@ -18,7 +21,13 @@ const urls = import.meta.glob<string>('../assets/*/*.png', {
   import: 'default',
 });
 export type EquipmentArt = Record<string, HTMLCanvasElement>;
-export type SpriteSet = { equipment: EquipmentArt; callum: string; ellie: string };
+export type SpriteSet = {
+  equipment: EquipmentArt;
+  callum: string;
+  ellie: string;
+  humanoid: string;
+  humanoidDamaged: string;
+};
 
 async function loadImage(file: string, url = urls['../assets/' + file]) {
   if (!url) throw new Error('Missing sprite ' + file);
@@ -54,9 +63,22 @@ export async function loadSprites(): Promise<SpriteSet> {
     loadImage('industry/rooms-home-v2.png').then((image) => ['industryRooms', image] as const),
   ]);
   const equipment = Object.fromEntries(entries);
+  const humanoid = await loadImage('robots/humanoid-v1.png');
+  for (const [direction, frames] of Object.entries(humanoidFrames)) {
+    for (const [state, [x, y, width, height]] of Object.entries(frames)) {
+      const c = layer(32, 36);
+      const scale = 34 / 491;
+      const w = Math.round(width * scale);
+      const h = Math.round(height * scale);
+      c.drawImage(humanoid, x, y, width, height, Math.round((32 - w) / 2), 36 - h, w, h);
+      equipment[`humanoid:${direction}:${state}`] = c.canvas;
+    }
+  }
   return {
     equipment,
     callum: portrait(equipment, 'callum'),
     ellie: portrait(equipment, 'ellie'),
+    humanoid: equipment['humanoid:south:idle']?.toDataURL() ?? '',
+    humanoidDamaged: equipment['humanoid:south:damaged']?.toDataURL() ?? '',
   };
 }

@@ -25,6 +25,9 @@ import type {
   EvaVisuals,
 } from '../sim/evaMission.ts';
 import type {
+  HumanoidBot,
+} from '../sim/humanoidBot.ts';
+import type {
   MaterialId,
 } from '../sim/inventory.ts';
 import {
@@ -166,6 +169,9 @@ import {
   lightingRegions,
 } from './light.ts';
 import {
+  paintHumanoid,
+} from './humanoid.ts';
+import {
   miningExteriorBounds,
   paintBowMiningCannon,
   paintCannonMount,
@@ -273,6 +279,9 @@ export type SceneOptions = {
   botDirection?: Facing;
   botCargo?: MaterialId | null;
   botActivity?: PipPose;
+  humanoid?: HumanoidBot;
+  humanoidDamaged?: boolean;
+  humanoidActive?: boolean;
   televisionActive?: boolean;
   blueprints?: readonly BlueprintVisual[];
   buildingProgress?: number;
@@ -869,6 +878,32 @@ function depth(
           }
         },
       });
+  }
+  if (state.humanoid) {
+    const robot = state.humanoid;
+    const feet = actorFeet(robot.travel.feet);
+    const damaged = state.humanoidDamaged ?? true;
+    items.push({
+      depth: feet.y,
+      bounds: { x: feet.x - 16, y: feet.y - 36, width: 32, height: 38 },
+      paint: () => {
+        personShadow(c, feet.x, feet.y);
+        paintHumanoid(
+          c,
+          art.equipment,
+          feet.x,
+          feet.y,
+          damaged ? 'south' : robot.travel.direction,
+          damaged,
+          !!state.humanoidActive &&
+            robot.travel.state === 'walking' &&
+            !robot.travel.waitingForTraffic,
+          time,
+        );
+        if (!damaged && state.humanoidActive && robot.welding)
+          paintWeld(c, feet, robot.travel.direction, time, state.reducedEffects ?? false);
+      },
+    });
   }
   const child = elliePlayAnchor(world, ellie, state.elliePlay);
   if (!state.ellieSleeping)
@@ -1978,6 +2013,18 @@ export function startScene(
         y: bot.y - 16,
         width: 16,
         height: 18,
+      });
+    }
+    if (state.humanoid) {
+      const feet = actorFeet(state.humanoid.travel.feet);
+      const height = state.humanoidDamaged ? 23 : 34;
+      actors.push({
+        action: 'actor',
+        actorId: 'humanoid',
+        x: feet.x - 12,
+        y: feet.y - height,
+        width: 24,
+        height,
       });
     }
     if (area?.action === 'hatch') return area;

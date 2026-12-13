@@ -113,11 +113,20 @@ export const restorationRecipes = {
     prerequisites: ['robotBay'],
     service: 'Commission the existing prototype transport robot.',
   },
+  humanoid: {
+    name: 'Humanoid bot',
+    material: 'titaniumBar',
+    quantity: 3,
+    seconds: 120,
+    prerequisites: ['storage', 'makerLab'],
+    service: 'Restore the damaged service robot in Engine Bay.',
+  },
 } as const satisfies Record<string, RestorationRecipe>;
 
 export type RestorationId = keyof typeof restorationRecipes;
 
 const starterEquipment = [
+  ['humanoid', 'humanoidDock'],
   ['researchLab', 'labBench'],
   ['probeBay', 'probeCradle'],
   ['sheetPress', 'sheetPress'],

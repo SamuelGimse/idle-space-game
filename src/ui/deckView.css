@@ -1142,3 +1142,8 @@ select {
   background: repeating-linear-gradient(135deg, #322920 0 5px, #2a241e 5px 10px);
   color: #f3bc7d;
 }
+.edge-hud .edge-panel.service-panel {
+  width: min(420px, calc(100vw - 16px));
+  justify-self: end;
+  margin-right: var(--edge-right);
+}
