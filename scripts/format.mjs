@@ -50,6 +50,7 @@ async function checkSource(path) {
   }
 
   error('Run npm run format for', path);
+  error('FORMAT_DIAGNOSTIC:' + path + ':' + Buffer.from(formatted).toString('base64'));
   process.exitCode = 1;
 }
 

@@ -35,6 +35,11 @@ import {
   slotsPerPage,
 } from '../sim/inventoryGrid.ts';
 import {
+  type MaterialCost,
+  materialCostDescription,
+  materialShortage,
+} from '../sim/materialCost.ts';
+import {
   cometSearchLabels,
   furnitureName,
   type Panel,
@@ -195,9 +200,45 @@ async function start(): Promise<void> {
     scrap: art.equipment.stockIronOre?.toDataURL() ?? '',
     metalPlate: art.equipment.stockMetalPlate?.toDataURL() ?? '',
     mechanicalPart: art.equipment.stockMechanicalPart?.toDataURL() ?? '',
-    metalRod: art.equipment.stockIronIngot?.toDataURL() ?? '',
+    metalRod: art.equipment.stockMetalRod?.toDataURL() ?? '',
     frozenSeeds: art.equipment.stockFrozenSeeds?.toDataURL() ?? '',
   };
+  function materialImage(material: MaterialCost['material']): HTMLImageElement {
+    const image = document.createElement('img');
+    image.src = itemIcons[material];
+    image.className = 'material-icon ' + material;
+    image.alt = '';
+    image.setAttribute('aria-hidden', 'true');
+    return image;
+  }
+
+  function resourceBadge(cost: MaterialCost): HTMLElement {
+    const missing = materialShortage(cost);
+    const badge = block('span', '', 'resource-cost');
+    badge.classList.toggle('missing', missing);
+    badge.classList.toggle('secured', cost.committed);
+    badge.dataset.material = cost.material;
+    badge.dataset.quantity = String(cost.quantity);
+    badge.setAttribute('role', 'img');
+    badge.setAttribute('aria-label', materialCostDescription(cost));
+    badge.title = materialCostDescription(cost);
+    if (cost.quantity) {
+      badge.append(materialImage(cost.material), block('b', String(cost.quantity)));
+      if (missing) badge.append(block('small', cost.available + '/' + cost.quantity, 'shortage'));
+      if (cost.committed) badge.append(block('span', '✓'));
+    } else badge.append(block('small', 'Free'));
+    return badge;
+  }
+
+  function attachCost(action: HTMLButtonElement, cost: MaterialCost | null): void {
+    if (!cost) return;
+    action.classList.add('resource-action');
+    action.setAttribute('aria-label', action.textContent ?? '');
+    action.setAttribute('aria-description', materialCostDescription(cost));
+    action.title = materialCostDescription(cost);
+    action.append(resourceBadge(cost));
+  }
+
   element<HTMLImageElement>('callum').src = art.callum;
   element<HTMLImageElement>('ellie').src = art.ellie;
 
@@ -400,10 +441,7 @@ async function start(): Promise<void> {
       cell.setAttribute('aria-pressed', String(selectedSlot === slot.index));
       if (selectedSlot === slot.index) description.textContent = label;
       if (slot.material) {
-        const image = document.createElement('img');
-        image.src = itemIcons[slot.material];
-        image.alt = '';
-        cell.append(image, block('span', String(slot.quantity), 'quantity'));
+        cell.append(materialImage(slot.material), block('span', String(slot.quantity), 'quantity'));
         if (slot.reserved) cell.append(block('span', `R${slot.reserved}`, 'reservation'));
       }
       grid.append(cell);
@@ -545,6 +583,7 @@ async function start(): Promise<void> {
         updateStatus();
       });
       order.disabled = furnace.orderRequirement !== null;
+      attachCost(order, furnace.recipes.find((recipe) => recipe.id === 'smeltIron')?.cost ?? null);
       const inspection = button('Inspect furnace', () => {
         const station = stationFor('furnace');
         if (station) queueOrder(station);
@@ -638,7 +677,7 @@ async function start(): Promise<void> {
     container.append(block('strong', `Build queue · ${session.buildRows.length}`));
     if (!manageOnly) {
       container.append(
-        block('small', '1 Iron bar per prototype module · place an outline before construction.'),
+        block('small', 'Place an outline before construction. Red costs wait for materials.'),
       );
     }
     const actions = block('div', '', 'actions');
@@ -646,7 +685,7 @@ async function start(): Promise<void> {
       ['workshop', 'Queue workshop module'],
       ['storage', 'Queue storage module'],
       ['robotBay', 'Queue Robot Bay'],
-      ['droneDock', 'Queue Drone Dock · 2 mechanical parts'],
+      ['droneDock', 'Queue Drone Dock'],
       ['corridor-straight', 'Queue Straight corridor'],
       ['corridor-corner', 'Queue Corner corridor'],
       ['corridor-tee', 'Queue T-junction corridor'],
@@ -660,6 +699,8 @@ async function start(): Promise<void> {
         renderPanel();
       });
       order.disabled = !session.canOrder || !session.storageReady || !session.furnaceRestored;
+      attachCost(order, session.buildCosts[kind]);
+      if (kind === 'droneDock') order.setAttribute('aria-label', 'Queue Drone Dock · 2 mechanical parts');
       actions.append(order);
     }
     if (!manageOnly) container.append(actions);
@@ -685,7 +726,7 @@ async function start(): Promise<void> {
         renderPanel();
       });
       const title = block('span', `${index + 1}. ${order.label} · ${order.id}`);
-      title.append(block('small', order.status));
+      title.append(block('small', order.status), resourceBadge(order.cost));
       const up = button('↑', () => {
         session.moveBuild(order.id, index - 1);
         renderPanel();
@@ -1197,6 +1238,7 @@ async function start(): Promise<void> {
         updateStatus();
       });
       upgrade.disabled = !option.canOrder;
+      attachCost(upgrade, option.cost);
       container.append(block('small', option.detail), upgrade);
     }
     container.append(
@@ -1607,7 +1649,7 @@ async function start(): Promise<void> {
         if (room.supported) {
           content.append(
             meter('Restoration', room.progress, 1, `${Math.floor(room.progress * 100)}%`),
-            block('small', `${room.requirements} · ${room.seconds} s active work`),
+            block('small', `${room.seconds} s active work`),
           );
           if (room.prerequisites.length) {
             content.append(block('small', 'Restore first: ' + room.prerequisites.join(', ')));
@@ -1619,6 +1661,7 @@ async function start(): Promise<void> {
             renderPanel();
           });
           restore.disabled = !room.canOrder || !session.canOrder;
+          attachCost(restore, room.cost);
           content.append(restore);
         } else
           content.append(
@@ -1640,6 +1683,7 @@ async function start(): Promise<void> {
             renderPanel();
           });
           order.disabled = !recipe.canOrder;
+          attachCost(order, recipe.cost);
           content.append(block('small', recipe.detail), order);
         }
         content.append(
@@ -1821,7 +1865,7 @@ async function start(): Promise<void> {
       } else {
         const pip = session.roomReadout('pip');
         content.append(
-          block('small', pip.requirements),
+          block('small', `${pip.seconds} s active work`),
           meter('Pip commissioning', pip.progress, 1, `${Math.floor(pip.progress * 100)}%`),
         );
         if (pip.prerequisites.length) {
@@ -1833,6 +1877,7 @@ async function start(): Promise<void> {
           renderPanel();
         });
         commission.disabled = !pip.canOrder || !session.canOrder;
+        attachCost(commission, pip.cost);
         content.append(commission);
       }
     }

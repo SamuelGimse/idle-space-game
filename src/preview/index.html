@@ -173,6 +173,79 @@
         object-fit: contain;
         image-rendering: pixelated;
       }
+      .material-icon {
+        object-fit: contain;
+        image-rendering: pixelated;
+      }
+      .material-icon.scrap {
+        filter: grayscale(0.8) sepia(0.65) contrast(1.15);
+      }
+      .material-icon.copperOre,
+      .material-icon.copperBar {
+        filter: sepia(0.85) saturate(1.8) hue-rotate(342deg);
+      }
+      .material-icon.titaniumOre,
+      .material-icon.titaniumBar {
+        filter: sepia(0.6) saturate(1.8) hue-rotate(162deg);
+      }
+      .resource-action {
+        display: inline-flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 6px;
+        min-height: 29px;
+        height: auto;
+        padding-block: 2px;
+        white-space: normal;
+      }
+      .resource-action:disabled {
+        opacity: 1;
+        color: #aaa19a;
+        border-color: #594c45;
+        background: #1d191d;
+      }
+      .resource-cost {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 auto;
+        gap: 3px;
+        min-height: 22px;
+        border: 1px solid #66867c;
+        padding: 1px 4px;
+        border-radius: 2px;
+        background: #142421;
+        color: #d6f2ce;
+        line-height: 1;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+      }
+      .resource-cost img {
+        width: 20px;
+        height: 20px;
+        flex-shrink: 0;
+      }
+      .resource-cost.missing {
+        border-color: #d87968;
+        color: #ffd3b9;
+        background: #49282b;
+      }
+      .resource-cost.secured {
+        border-color: #8dc9a8;
+        color: #b2e8c1;
+      }
+      .resource-cost b {
+        font-size: 15px;
+      }
+      .resource-cost small {
+        font-size: 10px;
+        color: inherit;
+      }
+      .resource-cost .shortage {
+        border-left: 1px solid #b86f60;
+        padding-left: 3px;
+      }
       .inventory-slot .quantity,
       .inventory-slot .reservation {
         position: absolute;

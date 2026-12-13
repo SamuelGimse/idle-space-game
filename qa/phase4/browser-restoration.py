@@ -1,5 +1,6 @@
 """Exercise actual Vue restoration progression and a portable mid-order save."""
 
+import re
 import json
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -129,11 +130,15 @@ def run(page, origin, output):
     page.screenshot(path=str(output / 'full-width-bridge-start.png'))
 
     open_room(page, 'smelter')
-    expect(page.locator('.popover')).to_contain_text('3 Scrap required')
+    cost = button(page, 'Restore Room').locator('.resource-cost[data-material="scrap"][data-quantity="3"]')
+    expect(cost).to_be_visible()
+    expect(cost).to_have_class(re.compile(r'\bmissing\b'))
+    expect(cost.locator('img')).to_be_visible()
+    expect(cost.locator('b')).to_have_text('3')
     expect(button(page, 'Restore Room')).to_be_disabled()
     close(page)
     open_room(page, 'storage')
-    expect(page.locator('.popover')).to_contain_text('No materials required')
+    expect(button(page, 'Restore Room').locator('.resource-cost[data-quantity="0"]')).to_have_text('Free')
     button(page, 'Restore Room').click()
     assert page.evaluate('window.workEffects.weld') == 0
     close(page)
@@ -178,7 +183,7 @@ def run(page, origin, output):
     expect(button(page, 'Restoration queued')).to_be_disabled()
     close(page)
     open_room(page, 'collection')
-    expect(page.locator('.popover')).to_contain_text('2 Scrap required')
+    expect(button(page, 'Restore Room').locator('.resource-cost[data-material="scrap"] b')).to_have_text('2')
     button(page, 'Restore Room').click()
     expect(button(page, 'Restoration queued')).to_be_disabled()
     close(page)

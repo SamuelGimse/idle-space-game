@@ -169,7 +169,7 @@ function changePage(displacement: number): void {
   outline: 2px solid #e7ac66;
   outline-offset: -2px;
 }
-.material-icon {
+.inventory-slot .material-icon {
   position: absolute;
   inset: 12%;
   width: 76%;
