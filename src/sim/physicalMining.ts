@@ -294,11 +294,13 @@ export class PhysicalMining {
     const { range } = this.collector;
     const free = (this.bufferCapacity ?? Infinity) - this.buffer.length;
     if (!this.collectorEnabled || this.magnetUpgrade || free <= 0) return [];
-    const eligible = [...this.cannon.fragments, ...this.ambientFragments()].flatMap(({ id, position }) => {
-      if (!this.world.starterDeck && position.y < intake.y) return [];
-      const distance = Math.hypot(position.x - intake.x, position.y - intake.y);
-      return distance <= range ? [{ id, distance }] : [];
-    });
+    const eligible = [...this.cannon.fragments, ...this.ambientFragments()].flatMap(
+      ({ id, position }) => {
+        if (!this.world.starterDeck && position.y < intake.y) return [];
+        const distance = Math.hypot(position.x - intake.x, position.y - intake.y);
+        return distance <= range ? [{ id, distance }] : [];
+      },
+    );
     const inRange = new Set(eligible.map(({ id }) => id));
     const selected = this.inbound.filter((id) => inRange.has(id));
     if (selected.length === free) return selected;
@@ -370,7 +372,8 @@ export class PhysicalMining {
   }
 
   get readout() {
-    const delivered = this.delivered.length + this.cannon.retiredDelivered + (this.ambient?.delivered ?? 0);
+    const delivered =
+      this.delivered.length + this.cannon.retiredDelivered + (this.ambient?.delivered ?? 0);
     const carrying = Number(!!this.carrying);
     return {
       cannon: this.cannon.settings,

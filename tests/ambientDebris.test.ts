@@ -164,6 +164,7 @@ test('orbit uses the increased hull clearance and older checkpoints migrate with
   expect(systems.orbitTarget).toBe(planetId);
   const center = systems.target(planetId);
   ok(center);
-  expect(Math.hypot(systems.position.x - center.position.x, systems.position.y - center.position.y))
-    .toBeCloseTo(radius + 70, 5);
+  expect(
+    Math.hypot(systems.position.x - center.position.x, systems.position.y - center.position.y),
+  ).toBeCloseTo(radius + 70, 5);
 });

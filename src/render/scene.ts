@@ -1557,7 +1557,12 @@ export function startScene(
       for (const fragment of state.mining?.ambientFragments(display.time) ?? []) {
         const point = worldPoint(fragment.position);
         const size = Math.max(4, 12 * zoom);
-        if (point.x < -size || point.y < -size || point.x > canvas.width + size || point.y > canvas.height + size)
+        if (
+          point.x < -size ||
+          point.y < -size ||
+          point.x > canvas.width + size ||
+          point.y > canvas.height + size
+        )
           continue;
         screen.save();
         screen.translate(point.x, point.y);

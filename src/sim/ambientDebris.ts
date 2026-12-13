@@ -55,8 +55,12 @@ function fraction(source: DebrisSource, salt: number): number {
 }
 
 function validPoint(point: FloorTile | null | undefined, limit: number): point is FloorTile {
-  return !!point && Number.isFinite(point.x) && Number.isFinite(point.y) &&
-    Math.hypot(point.x, point.y) <= limit;
+  return (
+    !!point &&
+    Number.isFinite(point.x) &&
+    Number.isFinite(point.y) &&
+    Math.hypot(point.x, point.y) <= limit
+  );
 }
 
 function planetSlots(x: number, y: number): number {
@@ -200,10 +204,13 @@ export class AmbientDebris {
     });
     for (const { x, y } of visibleSpaceCells(bounds, cellSize)) {
       const middle = { x: (x + 0.5) * cellSize, y: (y + 0.5) * cellSize };
-      if (nearby.some((target) => Math.hypot(
-        target.position.x - middle.x,
-        target.position.y - middle.y,
-      ) < target.radius + 530))
+      if (
+        nearby.some(
+          (target) =>
+            Math.hypot(target.position.x - middle.x, target.position.y - middle.y) <
+            target.radius + 530,
+        )
+      )
         continue;
       add(`ambient:drift:${x}:${y}`);
     }
@@ -299,7 +306,8 @@ export class AmbientDebris {
       version: 1,
       held: this.heldIds,
       cooldowns: [...this.cooldowns.entries()].sort(([a], [b]) => a.localeCompare(b)),
-      deflections: [...this.deflections.values()].sort((a, b) => a.id.localeCompare(b.id))
+      deflections: [...this.deflections.values()]
+        .sort((a, b) => a.id.localeCompare(b.id))
         .map((pull) => structuredClone(pull)),
       delivered: this.deliveredCount,
     };
