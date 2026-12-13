@@ -96,7 +96,9 @@ Repeated analysis of a completed specimen is rejected.
 
 The starter magnet reaches 320 source pixels from the ship center in every direction.
 Its range circle shares that center. Captured material travels to the physical
-magnet intake on the side of the ship.
+magnet intake on the side of the ship. While actively pulling, a faint field is
+visible even with its menu closed. It disappears when pulling stops. Opening
+the collector menu shows the stronger range preview.
 
 The magnet's buffer has no capacity limit. It blinks red when there is cargo
 waiting in the buffer and the hold has no space to unload it.

@@ -1320,17 +1320,15 @@ export function startScene(
       screen.restore();
     }
     paintOriented(() => {
-      if (
-        mining &&
-        (state.miningRange === 'collector' || (!world.starterDeck && mining.collector.active))
-      ) {
+      const inspectingCollector = state.miningRange === 'collector';
+      if (mining && (inspectingCollector || mining.collector.active)) {
         paintRange(
           screen,
           relativePoint(mining.collector.rangeOrigin),
           mining.collector.range * camera.zoom,
           mining.collectorNorth ? null : 0,
-          '#7de5c2c0',
-          '#6dc1ab28',
+          inspectingCollector ? '#7de5c2c0' : '#7de5c250',
+          inspectingCollector ? '#6dc1ab28' : '#6dc1ab0c',
         );
       }
       if (mining && state.miningRange === 'cannon') {
