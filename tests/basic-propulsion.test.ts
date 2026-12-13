@@ -13,6 +13,9 @@ import {
 import {
   maximumSpeed,
 } from '../src/sim/flight.ts';
+import type {
+  ProductionOrder,
+} from '../src/sim/production.ts';
 import {
   CrewSession,
 } from '../src/sim/session.ts';
@@ -43,7 +46,19 @@ test('paid work installs compact drive hardware and deposits repeatable fuel int
     session.director.setClock(420);
     expect(session.requestUpgrade(kind)).toBe(true);
     const id = installationRecipes[kind].id;
-    const order = () => session.snapshot().production.orders.findLast((row) => row.recipeId === id);
+    // Keep every physical step and checkpoint, but do not clone the whole ship while
+    // the production revision is unchanged. This test also runs on small CI runners.
+    let observedSession: CrewSession | undefined;
+    let revision = -1;
+    let cached: ProductionOrder | undefined;
+    const order = () => {
+      if (observedSession !== session || revision !== session.productionRevision) {
+        observedSession = session;
+        revision = session.productionRevision;
+        cached = session.snapshot().production.orders.findLast((row) => row.recipeId === id);
+      }
+      return cached;
+    };
     if (checkpoint) {
       until(() => order()?.status === 'smelting');
       const saved = session.snapshot();

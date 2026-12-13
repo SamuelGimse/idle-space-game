@@ -1,5 +1,6 @@
 /** Seeded scale fixture; independent of fresh-game balance evidence. */
 import {
+  mkdirSync,
   writeFileSync,
 } from 'node:fs';
 import {
@@ -183,6 +184,7 @@ export function industryScaleFixture() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  mkdirSync('qa-output', { recursive: true });
   const fixture = industryScaleFixture();
   let session = fixture.session;
   const stats = fixture.stats;
