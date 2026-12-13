@@ -64,6 +64,22 @@ def run(page, origin, output):
     page.goto(origin + '/?starter=1')
     expect(page.locator('canvas.deck')).to_be_visible()
     import_save(page, fixture())
+    button(page, 'Construction PC').click()
+    button(page, 'Rooms').click()
+    blueprints = page.get_by_role('group', name='Blueprints')
+    expect(blueprints.locator('.industry-art')).to_have_count(42)
+    expect(blueprints.locator('.industry-art image')).to_have_count(42)
+    assert blueprints.locator('.industry-art svg').evaluate_all('(sprites) => new Set(sprites.map(sprite => sprite.getAttribute("viewBox"))).size === 42')
+    assert blueprints.locator('.industry-art image').evaluate_all("""async (sprites) => {
+      const atlases = [...new Set(sprites.map(sprite => sprite.getAttribute('href')))];
+      const sizes = await Promise.all(atlases.map(async (source) => {
+        const image = new Image(); image.src = source; await image.decode();
+        return image.naturalWidth;
+      }));
+      return sizes.length === 1 && sizes[0] === 1254;
+    }""")
+    page.screenshot(path=output / 'industry-rooms.png')
+    close(page)
     panel = industry(page)
     bounds = panel.bounding_box()
     assert bounds and bounds['width'] <= 980 and bounds['height'] <= 380, bounds
