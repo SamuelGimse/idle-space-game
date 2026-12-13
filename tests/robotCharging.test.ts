@@ -77,7 +77,7 @@ it('starts with damaged Pip in Cargo and resumes a paid 60-second Workshop repai
   expect(session.damagedPip?.carried).toBe(true);
   until(session, () => (session.restorationWeld?.progress ?? 0) >= 0.25);
   const midWeld = session.snapshot();
-  expect(session.damagedPip?.position).toEqual({ x: 20, y: 22 });
+  expect(session.damagedPip?.position).toEqual({ x: 26, y: 22 });
   session = compactSession();
   session.restore(midWeld);
   expect(session.snapshot()).toEqual(midWeld);
@@ -109,7 +109,7 @@ it('keeps the cost and destination of a legacy Pip job already in a checkpoint',
 it('repairs Pip in the Workshop and keeps its ore under single custody across low-charge reload', () => {
   let session = compactSession(4);
   commissionPip(session);
-  expect(session.bot.travel.position).toEqual({ x: 20, y: 22 });
+  expect(session.bot.travel.position).toEqual({ x: 26, y: 22 });
   expect(session.bot.status).toContain('Battery 100%');
   expect(session.setTransportPolicy('auto')).toBe(true);
   expect(session.requestSmeltIron('pip-load')).toBe(true);

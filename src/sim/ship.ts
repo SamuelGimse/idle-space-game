@@ -118,6 +118,7 @@ export type Ship = {
   readonly doors: readonly Door[];
   readonly layoutId?: 'home-v4';
   readonly starterDeck?: true;
+  readonly starterRevision?: 4 | 5;
   readonly lockedRooms?: Set<string>;
   readonly exteriorEquipment?: readonly (Rectangle & {
     readonly id: string;

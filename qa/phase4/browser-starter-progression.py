@@ -48,9 +48,9 @@ def open_station(page, x, y, title):
     canvas = page.locator('canvas.deck')
     box = canvas.bounding_box()
     assert box is not None
-    # Compact v4 starts with a native 656 × 544 projection and origin 88,48.
-    scale = min(box['width'] / 656, box['height'] / 544, 4)
-    left = (box['width'] - 656 * scale) / 2
+    # Compact v5 includes the transverse passages, with origin 88,48.
+    scale = min(box['width'] / 712, box['height'] / 544, 4)
+    left = (box['width'] - 712 * scale) / 2
     top = (box['height'] - 544 * scale) / 2
     canvas.click(position={'x': left + (88 + x * 16) * scale,
                            'y': top + (48 + y * 16) * scale})
@@ -114,7 +114,7 @@ def run(page, origin, output):
     page.goto(origin + '/?starter=1')
     expect(page.locator('canvas.deck')).to_be_visible()
     initial = export_save(page)
-    assert initial['bridgeRevision'] == 4
+    assert initial['bridgeRevision'] == 5
     assert not initial['exploration']['coffinFound'] and not initial['restoration']['pipCommissioned']
     assert all(initial['production']['stock'].get(key, 0) == 0
                for key in ('scrap', 'ironOre', 'ironBar', 'metalPlate'))
@@ -128,7 +128,7 @@ def run(page, origin, output):
     close(page)
     work_shift(page)
 
-    open_station(page, 13.5, 23.5, 'Smelter')
+    open_station(page, 16.5, 23.5, 'Smelter')
     control(page, 'Restore Room').click()
     until(page, lambda: BASE['operational'](page))
     check_cost(control(page, 'Upgrade smelter'), 'ironBar', 1)
@@ -184,7 +184,7 @@ def run(page, origin, output):
     mined = export_save(page)
     assert mined['production']['stock']['ironOre'] >= 8
     work_shift(page)
-    open_station(page, 13.5, 23.5, 'Smelter')
+    open_station(page, 16.5, 23.5, 'Smelter')
     oven = page.get_by_role('region', name='Furnace chamber')
     load = oven.get_by_role('form', name='Load furnace')
     feed = load.get_by_role('combobox', name='Furnace material')
@@ -197,17 +197,17 @@ def run(page, origin, output):
     expect(oven.get_by_role('combobox', name='Automatic machine priority')).to_be_hidden()
     for index in range(8):
         if index:
-            open_station(page, 13.5, 23.5, 'Smelter')
+            open_station(page, 16.5, 23.5, 'Smelter')
         control(page, 'Smelt iron').click()
         finish_production(page)
-    open_station(page, 13.5, 23.5, 'Smelter')
+    open_station(page, 16.5, 23.5, 'Smelter')
     feed.select_option('reclaimScrap')
     control(page, 'Reclaim scrap').click()
     finish_production(page)
     assert export_save(page)['production']['stock']['ironBar'] == 9
 
     work_shift(page)
-    open_station(page, 18.5, 21.5, 'Workshop')
+    open_station(page, 24.5, 21.5, 'Workshop')
     control(page, 'Restore Room').click()
     until(page, lambda: BASE['operational'](page))
     check_cost(control(page, 'Upgrade workshop'), 'ironBar', 1)
@@ -227,7 +227,7 @@ def run(page, origin, output):
     assert commissioned['production']['stock']['ironBar'] == 4
 
     work_shift(page)
-    open_station(page, 18.5, 21.5, 'Workshop')
+    open_station(page, 24.5, 21.5, 'Workshop')
     for _ in range(3):
         craft = control(page, 'Craft metal plate')
         check_cost(craft, 'ironBar', 1)
@@ -265,7 +265,7 @@ def run(page, origin, output):
     assert not errors, errors
     (output / 'compact-progression-ledger.json').write_text(json.dumps(final, indent=2), encoding='utf-8')
     page.screenshot(path=output / 'compact-progression.png')
-    print('PASS compact v4: Svale EVA save/load, physical mining, smelting, Workshop, Pip and hull room')
+    print('PASS compact v5: Svale EVA save/load, physical mining, smelting, Workshop, Pip and hull room')
 
 
 def main():

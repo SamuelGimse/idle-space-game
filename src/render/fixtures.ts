@@ -132,7 +132,7 @@ export function placeParts(world: GameState, art: EquipmentArt): Part[] {
 export function interactiveAreas(world: GameState, parts: Part[]) {
   const areas: Hotspot[] = [];
   for (const port of expansionPorts(world)) {
-    if (port.undeveloped) continue;
+    if (port.undeveloped && !port.roomId.startsWith('cross-')) continue;
     areas.push({
       ...position(port.tile),
       width: 16,

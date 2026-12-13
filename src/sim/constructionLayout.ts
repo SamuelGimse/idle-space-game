@@ -67,6 +67,7 @@ export function compactRoomCount(ship: Ship): number {
       room.id !== 'main-corridor' &&
       room.id !== 'engine' &&
       room.id !== 'cockpit' &&
+      !room.id.startsWith('cross-') &&
       !room.corridor,
   ).length;
 }
@@ -177,6 +178,7 @@ function corridorPlan(
       doors: world.doors,
       layoutId: world.layoutId,
       starterDeck: world.starterDeck,
+      starterRevision: world.starterRevision,
     }),
   ) as Ship;
   if (world.lockedRooms) Object.assign(base, { lockedRooms: new Set(world.lockedRooms) });
@@ -239,6 +241,7 @@ function corridorPlan(
     const ship: Ship = {
       ...geometry,
       ...(world.starterDeck ? { starterDeck: true } : {}),
+      ...(world.starterRevision ? { starterRevision: world.starterRevision } : {}),
       ...(world.lockedRooms ? { lockedRooms: new Set(world.lockedRooms) } : {}),
     };
     const door = ship.doors.find((entry) => entry.id === module.door.id);
@@ -294,6 +297,7 @@ function starterModulePlan(world: Ship, room: Room): ConstructionPlan | null {
       const ship: Ship = {
         ...geometry,
         starterDeck: true,
+        ...(world.starterRevision ? { starterRevision: world.starterRevision } : {}),
         ...(world.lockedRooms ? { lockedRooms: new Set(world.lockedRooms) } : {}),
       };
       const door = ship.doors.find((entry) => entry.id === connection.id);
@@ -373,6 +377,7 @@ function computePlan(world: Ship, blueprint: PlacedBlueprint): ConstructionPlan 
       const ship: Ship = {
         ...geometry,
         ...(world.starterDeck ? { starterDeck: true } : {}),
+        ...(world.starterRevision ? { starterRevision: world.starterRevision } : {}),
         ...(world.lockedRooms ? { lockedRooms: new Set(world.lockedRooms) } : {}),
       };
       const door = ship.doors.find((entry) => entry.id === connection.id);

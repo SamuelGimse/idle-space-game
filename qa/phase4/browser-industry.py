@@ -113,7 +113,7 @@ def run(page, origin, output):
     panel = industry(page, 'research')
     expect(panel.get_by_role('button', name='Research Solar Engineering', exact=True)).to_be_disabled()
     close(page)
-    PROGRESSION['open_station'](page, 13.5, 23.5, 'Smelter')
+    PROGRESSION['open_station'](page, 16.5, 23.5, 'Smelter')
     button(page, 'Automatic smelting').click()
     page.get_by_label('Automatic furnace product', exact=True).select_option('R08')
     expect(button(page, 'Automatic smelting')).to_have_attribute('aria-pressed', 'true')

@@ -8,7 +8,7 @@ import type {
   Station,
 } from './roomTemplates.ts';
 
-export const starterDeckRevision = 4;
+export const starterDeckRevision = 5;
 export const starterRoomStations: Readonly<Record<string, readonly Station['id'][]>> = {
   engine: ['reactor', 'warpFuelTank'],
   kitchen: ['garden'],
@@ -21,6 +21,13 @@ export const starterRoomStations: Readonly<Record<string, readonly Station['id']
   alienResearchLab: ['alienResearchBench'],
 };
 export const starterBulkheads = [
+  { id: 'port-cross-n1', roomId: 'cross-n1', column: 0, facing: 'north' },
+  { id: 'port-cross-n2', roomId: 'cross-n2', column: 0, facing: 'north' },
+  { id: 'port-cross-s1', roomId: 'cross-s1', column: 0, facing: 'south' },
+  { id: 'port-cross-s2', roomId: 'cross-s2', column: 0, facing: 'south' },
+] as const;
+// Revision 4 is retained only to validate and migrate existing expeditions.
+export const previousStarterBulkheads = [
   { id: 'port-cross-n1', roomId: 'kitchen', column: 2, facing: 'north' },
   { id: 'port-cross-n2', roomId: 'cabin', column: 3, facing: 'north' },
   { id: 'port-cross-s1', roomId: 'smelter', column: 4, facing: 'south' },
@@ -30,15 +37,33 @@ const northRow = 11;
 const southRow = northRow + 9;
 export const starterDeckRooms = [
   { id: 'engine', x: 0, y: northRow, width: 5, height: 14 },
-  { id: 'cockpit', x: 24, y: northRow, width: 7, height: 14, roundedBow: true },
-  { id: 'main-corridor', x: 6, y: northRow + 6, width: 17, height: 2 },
+  { id: 'cockpit', x: 30, y: northRow, width: 7, height: 14, roundedBow: true },
+  { id: 'main-corridor', x: 6, y: northRow + 6, width: 23, height: 2 },
   { id: 'storage', x: 6, y: northRow, width: 5, height: 5 },
-  { id: 'kitchen', x: 12, y: northRow, width: 5, height: 5 },
-  { id: 'cabin', x: 18, y: northRow, width: 5, height: 5 },
+  { id: 'kitchen', x: 15, y: northRow, width: 5, height: 5 },
+  { id: 'cabin', x: 24, y: northRow, width: 5, height: 5 },
   { id: 'airlock', x: 6, y: southRow, width: 5, height: 5 },
-  { id: 'smelter', x: 12, y: southRow, width: 5, height: 5 },
-  { id: 'makerLab', x: 18, y: southRow, width: 5, height: 5 },
+  { id: 'smelter', x: 15, y: southRow, width: 5, height: 5 },
+  { id: 'makerLab', x: 24, y: southRow, width: 5, height: 5 },
+  { id: 'cross-n1', x: 12, y: northRow, width: 2, height: 5 },
+  { id: 'cross-n2', x: 21, y: northRow, width: 2, height: 5 },
+  { id: 'cross-s1', x: 12, y: southRow, width: 2, height: 5 },
+  { id: 'cross-s2', x: 21, y: southRow, width: 2, height: 5 },
 ] as const satisfies readonly Room[];
+
+export const previousStarterRooms: readonly Room[] = starterDeckRooms
+  .filter((room) => !room.id.startsWith('cross-'))
+  .map((room) => ({
+    ...room,
+    x:
+      room.x -
+      (['cabin', 'makerLab', 'cockpit'].includes(room.id)
+        ? 6
+        : ['kitchen', 'smelter'].includes(room.id)
+          ? 3
+          : 0),
+    width: room.id === 'main-corridor' ? 17 : room.width,
+  }));
 
 export const starterDeckLocks: readonly string[] = [
   'storage',

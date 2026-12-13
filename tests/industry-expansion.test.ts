@@ -392,3 +392,44 @@ test('the original ship-computer refit increases the real saved Work capacity', 
   restored.restore(session.snapshot());
   expect(restored.director.capacity).toBe(5);
 });
+
+test('an old expedition migrates installed machine footprints and Auto choices with its room', () => {
+  const previous = createStarterHome(false, 4);
+  const session = new CrewSession(previous);
+  const inventory = new Inventory({ ironOre: 0, ironBar: 20, copperBar: 20 });
+  const orders = new ProductionOrders(undefined, inventory);
+  const industry = new Industry(previous, inventory, orders);
+  industry.sync();
+  expect(industry.submit('R01', 'storage')).toBe(true);
+  const work = orders.pending[0];
+  if (!work) throw new Error('No workbench job');
+  for (let step = 0; step < 2; step++) {
+    const task = orders.nextTransport(() => true);
+    if (!task) throw new Error('Missing delivery');
+    expect(orders.arrive(task)).toBe(true);
+  }
+  expect(orders.workCraft(work.id, 1000, true, (id, order) => industry.complete(id, order))).toBe(
+    true,
+  );
+  const machine = industry.snapshot().machines.find((unit) => unit.id.startsWith('machine:'));
+  if (!machine) throw new Error('No workbench');
+  expect(industry.setAutomatic(machine.id, 'R09')).toBe(true);
+  const saved = session.snapshot();
+  saved.industry = industry.snapshot();
+  saved.production = orders.snapshot();
+  expect(saved.bridgeRevision).toBe(4);
+  const oldRoom = previous.rooms.find((room) => room.id === 'storage');
+  const current = createStarterHome(false);
+  const newRoom = current.rooms.find((room) => room.id === 'storage');
+  if (!oldRoom || !newRoom) throw new Error('No cargo room');
+  const restored = new CrewSession(current);
+  restored.restore(saved);
+  expect(restored.snapshot().bridgeRevision).toBe(5);
+  expect(restored.industry.machine(machine.id)?.autoRecipeId).toBe('R09');
+  expect(restored.industry.machine(machine.id)?.point).toEqual({
+    x: machine.point.x + newRoom.x - oldRoom.x,
+    y: machine.point.y + newRoom.y - oldRoom.y,
+  });
+  expect(restored.materialStock.ironBar.total).toBe(inventory.view('ironBar').total);
+  expect(restored.materialStock.copperBar.total).toBe(inventory.view('copperBar').total);
+});

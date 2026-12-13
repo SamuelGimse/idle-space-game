@@ -11,8 +11,11 @@ EVA systems together. It has its own save namespace and geometry revision.
 | North | Cargo and Collection | Greenhouse Galley | Living Quarters       |
 | South | EVA and Probe        | Smelter           | Workshop and Research |
 
-All six rooms have a five-by-five interior. The short two-tile spine links the full-width engine bay and cockpit. Four blank
-bulkheads accept corridor blueprints in the Construction PC. Build a corridor
+All six rooms have a five-by-five interior. The two-tile spine links the full-width engine bay and cockpit. Four two-tile transverse passages run between
+the rooms, with a sealed expansion bay door at each outer end. All four doors
+are reachable from the spine without entering a room, including on a new ship.
+Their threshold markings and framed doors use the existing pixel hull palette.
+The doors accept corridor blueprints in the Construction PC. Build a corridor
 before attaching an expansion room to its finished hatch. Corridor floors open
 on delivery. The initial six ordinary rooms can grow to twelve. New rooms are
 open frames during 180 seconds of assembly. An empty hull room costs three
@@ -29,7 +32,13 @@ The first smelter evolution unlocks copper and
 two-bar batches. Level 20 unlocks titanium. Look for separate mineral asteroids
 on the radar. The advanced modules still require physical transport and assembly.
 
-The new hull uses a separate checkpoint slot from the previous compact deck.
+Revision 5 retains the compact v4 checkpoint slot. Valid v4 expeditions migrate
+their actors, doors, completed expansion branches and queued construction sites
+to the restored passages. Inventory, XP, upgrades, discovery and assembly progress
+are preserved. Geometry is replayed and validated before adoption. An expedition
+with an active EVA, probe or drone mission keeps its previous hull until a later
+load after the mission finishes. An extension that cannot move safely also keeps
+the previous hull, rather than losing the extension or rejecting a valid save.
 The greenhouse starts with one plant. Callum wakes for reachable work or manual
 flight while Ellie keeps her own schedule. Cruise control accepts a heading
 and speed and can either go around an obstacle or stop with clearance.
