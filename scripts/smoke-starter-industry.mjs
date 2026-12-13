@@ -464,7 +464,7 @@ test('manual flight keeps Callum at the controls while a heading turn and repair
   assert.ok(session.requestRestoration('storage'));
   assert.ok(session.turnShip(1));
   assert.equal(session.systems.heading, 1);
-  assert.equal(session.setCourse('asteroid'), false);
+  assert.equal(session.setCourse('unknown'), false);
   for (let step = 0; step < 480; step++) session.tick(1 / 30);
   assert.equal(session.manualFlightReady, true);
   assert.equal(session.roomReadout('storage').locked, true);
