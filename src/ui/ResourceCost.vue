@@ -1,5 +1,9 @@
 <script setup lang="ts">
 import {
+  computed,
+} from 'vue';
+
+import {
   type MaterialCost,
   materialCostDescription,
   materialShortage,
@@ -8,7 +12,11 @@ import {
   default as MaterialIcon,
 } from './MaterialIcon.vue';
 
-defineProps<{ cost: MaterialCost }>();
+const props = defineProps<{ cost: MaterialCost }>();
+const dataAttributes = computed(() => ({
+  'data-material': props.cost.material,
+  'data-quantity': props.cost.quantity,
+}));
 </script>
 
 <template>
@@ -16,8 +24,7 @@ defineProps<{ cost: MaterialCost }>();
     class="resource-cost"
     :class="{ missing: materialShortage(cost), secured: cost.committed }"
     role="img"
-    :data-material="cost.material"
-    :data-quantity="cost.quantity"
+    v-bind="dataAttributes"
     :aria-label="materialCostDescription(cost)"
     :title="materialCostDescription(cost)"
   >

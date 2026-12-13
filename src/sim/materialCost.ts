@@ -30,5 +30,7 @@ export function materialShortage(cost: MaterialCost): boolean {
 export function materialCostDescription(cost: MaterialCost): string {
   if (cost.quantity === 0) return 'No materials required';
   const requirement = `${cost.quantity} ${materialNames[cost.material]} required`;
-  return cost.committed ? requirement + ' · secured' : requirement + ` · ${cost.available} available`;
+  return cost.committed
+    ? requirement + ' · secured'
+    : requirement + ` · ${cost.available} available`;
 }

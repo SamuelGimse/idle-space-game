@@ -32,7 +32,9 @@ test('cost projections count only unreserved stock and distinguish secured and f
   expect(materialShortage(cost)).toBe(true);
   expect(materialCostDescription(cost)).toBe('3 Iron bar required · 1 available');
   expect(materialShortage(materialCost(inventory, 'ironBar', 3, true))).toBe(false);
-  expect(materialCostDescription(materialCost(inventory, 'scrap', 0))).toBe('No materials required');
+  expect(materialCostDescription(materialCost(inventory, 'scrap', 0))).toBe(
+    'No materials required',
+  );
   expect(inventory.view('ironBar')).toEqual({ total: 3, reserved: 2, available: 1 });
 });
 

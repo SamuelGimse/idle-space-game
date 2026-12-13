@@ -45,7 +45,7 @@ defineProps<{ material: MaterialId }>();
     :src="icons[material]"
     alt=""
     aria-hidden="true"
-  />
+  >
 </template>
 
 <style scoped>

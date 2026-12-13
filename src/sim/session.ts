@@ -1105,10 +1105,20 @@ export class CrewSession {
       ready,
       collectorBlocked: this.collectorBlocked,
       cannonCost: readout.next
-        ? materialCost(this.inventory, readout.next.upgradeMaterial, readout.next.upgradeBars, !!readout.upgrade)
+        ? materialCost(
+          this.inventory,
+          readout.next.upgradeMaterial,
+          readout.next.upgradeBars,
+          !!readout.upgrade,
+        )
         : null,
       collectorCost: readout.collectorNext
-        ? materialCost(this.inventory, readout.collectorNext.material, readout.collectorNext.bars, !!readout.collectorUpgrade)
+        ? materialCost(
+          this.inventory,
+          readout.collectorNext.material,
+          readout.collectorNext.bars,
+          !!readout.collectorUpgrade,
+        )
         : null,
       cannonOperational: ready && mining.canOperateCannon,
       repairRequirement: this.cannonRepairRequirement,
@@ -1236,7 +1246,12 @@ export class CrewSession {
         capabilities: workCapabilities({ kind: 'construction', id: order.id }, context),
         id: order.id,
         label: buildCatalog[order.kind],
-        cost: materialCost(this.inventory, buildMaterial(order.kind), quantity, order.reserved || !!order.stage),
+        cost: materialCost(
+          this.inventory,
+          buildMaterial(order.kind),
+          quantity,
+          order.reserved || !!order.stage,
+        ),
         status,
         progress:
           order.stage === 'building'
@@ -1909,9 +1924,15 @@ export class CrewSession {
       maximum: equipmentMaxLevel,
       benefit,
       nextEvolution: evolution,
-      cost: level === equipmentMaxLevel
-        ? null
-        : materialCost(this.inventory, recipe.input.material, recipe.input.quantity, !!active && active.status !== 'waiting-materials'),
+      cost:
+        level === equipmentMaxLevel
+          ? null
+          : materialCost(
+            this.inventory,
+            recipe.input.material,
+            recipe.input.quantity,
+            !!active && active.status !== 'waiting-materials',
+          ),
       requirement: active ? productionStatusLabel(active) + progress : requirement,
       detail: `L${level}/${equipmentMaxLevel} · ${benefit} · ${active ? productionStatusLabel(active) + progress : requirement}`,
       canOrder: this.canUpgradeEquipment(kind),
@@ -2079,9 +2100,15 @@ export class CrewSession {
         : '';
     const status = pending ? ' · ' + productionStatusLabel(pending) + progress : '';
     const cost = `${recipe.durationSeconds} s active work`;
-    const resources = level === max
-      ? null
-      : materialCost(this.inventory, recipe.input.material, recipe.input.quantity, !!pending && pending.status !== 'waiting-materials');
+    const resources =
+      level === max
+        ? null
+        : materialCost(
+          this.inventory,
+          recipe.input.material,
+          recipe.input.quantity,
+          !!pending && pending.status !== 'waiting-materials',
+        );
     if (kind === 'processor' || kind === 'builderTool') {
       const benefit =
         kind === 'processor' ? 'Four active robot slots' : 'Pip can work on construction';

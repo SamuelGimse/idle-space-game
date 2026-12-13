@@ -219,7 +219,11 @@ function drop(index: number): void {
           v-for="kind in expansionKinds"
           :key="kind"
           :label="expansionModuleNames[kind]"
-          :accessible-label="'Queue ' + expansionModuleNames[kind] + (kind === 'droneDock' ? ' · 2 mechanical parts' : '')"
+          :accessible-label="
+            'Queue ' +
+              expansionModuleNames[kind] +
+              (kind === 'droneDock' ? ' · 2 mechanical parts' : '')
+          "
           :cost="costs[kind]"
           :disabled="!canOrder"
           @click="emit('add', kind)"

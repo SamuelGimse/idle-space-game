@@ -15,18 +15,19 @@ withDefaults(
     disabled?: boolean;
     type?: 'button' | 'submit';
   }>(),
-  { type: 'button' },
+  { type: 'button', accessibleLabel: '' },
 );
+const emit = defineEmits<{ click: [event: MouseEvent] }>();
 </script>
 
 <template>
   <button
     :type="type"
     class="resource-action"
-    :aria-label="accessibleLabel ?? label"
-    :aria-description="cost ? materialCostDescription(cost) : undefined"
+    :aria-label="accessibleLabel || label"
     :disabled="disabled"
     :title="cost ? materialCostDescription(cost) : undefined"
+    @click="emit('click', $event)"
   >
     <span
       class="resource-action-label"

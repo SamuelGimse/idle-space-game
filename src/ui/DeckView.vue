@@ -1175,7 +1175,13 @@ function changeTransportPolicy(event: Event): void {
               />
               <ResourceAction
                 v-if="!starterDeck || !pipRestoration.queued"
-                :label="starterDeck ? 'Repair Pip' : pipRestoration.queued ? 'Commissioning queued' : 'Commission Pip'"
+                :label="
+                  starterDeck
+                    ? 'Repair Pip'
+                    : pipRestoration.queued
+                      ? 'Commissioning queued'
+                      : 'Commission Pip'
+                "
                 :cost="pipRestoration.cost"
                 :disabled="!pipRestoration.canOrder || !canOrder"
                 @click="commissionPip"

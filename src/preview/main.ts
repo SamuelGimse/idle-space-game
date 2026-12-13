@@ -700,7 +700,8 @@ async function start(): Promise<void> {
       });
       order.disabled = !session.canOrder || !session.storageReady || !session.furnaceRestored;
       attachCost(order, session.buildCosts[kind]);
-      if (kind === 'droneDock') order.setAttribute('aria-label', 'Queue Drone Dock · 2 mechanical parts');
+      if (kind === 'droneDock')
+        order.setAttribute('aria-label', 'Queue Drone Dock · 2 mechanical parts');
       actions.append(order);
     }
     if (!manageOnly) container.append(actions);
