@@ -17,6 +17,9 @@ import {
   paintDeepSky,
   smoothNoise,
 } from './deepSpaceSky.ts';
+import type {
+  SkyPainter,
+} from './gpuSky.ts';
 import {
   type Surface,
   surface,
@@ -32,7 +35,7 @@ const coldStarColors = ['#60809c', '#8faecc', '#a0b8d6', '#d6e4fa'] as const;
 
 /** Sparse, deterministic deep-space layers. No repeated screen-sized image or fixed planet. */
 export function drawStarfield(
-  c: Surface,
+  c: SkyPainter,
   width: number,
   height: number,
   location: FloorTile,

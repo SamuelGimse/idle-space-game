@@ -157,6 +157,9 @@ import {
   rotateAround,
 } from './flightView.ts';
 import {
+  GpuSky,
+} from './gpuSky.ts';
+import {
   actorFeet,
   doorFrame,
   paintHull,
@@ -1024,6 +1027,7 @@ export function startScene(
     },
   );
   const screen = surface(canvas);
+  let gpuSky = GpuSky.create(window.location.search);
   const audio = new ShipAudio(world);
   const composite = layer(width, height);
   function resizeViewport(): void {
@@ -1530,17 +1534,27 @@ export function startScene(
       }
       : undefined;
     renderedContacts = deepView?.contacts ?? [];
-    drawStarfield(
-      screen,
-      canvas.width,
-      canvas.height,
-      {
-        x: flight.x + origin.x,
-        y: flight.y + origin.y,
-      },
-      world.starterDeck === true,
-      biome ? { biome, time: display.time, reduced: !!state.reducedEffects } : undefined,
-    );
+    const skyLocation = { x: flight.x + origin.x, y: flight.y + origin.y };
+    const sky = biome
+      ? { biome, time: display.time, reduced: !!state.reducedEffects }
+      : undefined;
+    if (
+      gpuSky &&
+      !gpuSky.paint(screen, (painter) =>
+        drawStarfield(
+          painter,
+          canvas.width,
+          canvas.height,
+          skyLocation,
+          world.starterDeck === true,
+          sky,
+        ))
+    ) {
+      gpuSky.dispose();
+      gpuSky = undefined;
+    }
+    if (!gpuSky)
+      drawStarfield(screen, canvas.width, canvas.height, skyLocation, world.starterDeck === true, sky);
     if (deepView) paintDeepSpaceBackground(screen, deepView);
     if (camera.exteriorView && state.flightRoute?.length) {
       screen.save();
@@ -2144,6 +2158,7 @@ export function startScene(
     stop: () => {
       cancelAnimationFrame(request);
       disconnectCamera();
+      gpuSky?.dispose();
       audio.dispose();
     },
   };
