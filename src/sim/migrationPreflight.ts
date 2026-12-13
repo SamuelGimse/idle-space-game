@@ -4,11 +4,13 @@ import {
   stationsFor,
 } from '../content/home.ts';
 import {
+  recipeInputs,
+} from '../content/recipes.ts';
+import {
   restorationOrderRecipe,
 } from '../content/restorationCatalog.ts';
 import {
-  buildMaterial,
-  buildQuantity,
+  buildInputs,
 } from './buildQueue.ts';
 import {
   planConstruction,
@@ -152,60 +154,59 @@ function readLedger(session: CrewSession, saved: Snapshot): MigrationLedger {
   for (const order of saved.production.orders) {
     const owner = 'production:' + order.id;
     const recipe = productionRecipe(order);
-    if (order.status === 'reserved') {
+    const amounts =
+      order.status === 'reserved' ||
+      order.status === 'carrying-ore' ||
+      order.status === 'smelting' ||
+      (order.status === 'completed' && !recipe.output)
+        ? recipeInputs(recipe)
+        : recipe.output
+          ? [recipe.output]
+          : [];
+    if (order.status === 'cancelled' || (order.status === 'completed' && recipe.output)) continue;
+    for (const amount of amounts)
       entries.push({
         owner,
-        ...recipe.input,
-        state: 'reserved',
-        holder: 'inventory',
+        ...amount,
+        state:
+          order.status === 'reserved'
+            ? 'reserved'
+            : order.status === 'carrying-ore' || order.status === 'carrying-bar'
+              ? 'carried'
+              : order.status === 'completed'
+                ? 'paid'
+                : 'machine',
+        holder:
+          order.status === 'reserved'
+            ? 'inventory'
+            : order.status === 'carrying-ore' || order.status === 'carrying-bar'
+              ? session.transportWorker
+              : order.stationId,
       });
-    } else if (order.status === 'carrying-ore' || order.status === 'carrying-bar') {
-      const material = order.status === 'carrying-ore' ? recipe.input : recipe.output;
-      if (!material) throw new Error('Installation has no output cargo');
-      entries.push({
-        owner,
-        ...material,
-        state: 'carried',
-        holder: session.transportWorker,
-      });
-    } else if (order.status === 'smelting' || order.status === 'ready-output') {
-      const material = order.status === 'smelting' ? recipe.input : recipe.output;
-      if (!material) throw new Error('Installation has no output stock');
-      entries.push({
-        owner,
-        ...material,
-        state: 'machine',
-        holder: order.stationId,
-      });
-    } else if (order.status === 'completed' && !recipe.output) {
-      entries.push({
-        owner,
-        ...recipe.input,
-        state: 'paid',
-        holder: order.stationId,
-      });
-    }
   }
   for (const order of saved.construction.orders) {
-    const reserved = session.buildRows.some((row) => row.id === order.id && row.reserved);
-    if (reserved || order.stage) {
+    if (!order.stage && !session.buildRows.find((row) => row.id === order.id)?.cost.committed)
+      continue;
+    for (const input of buildInputs(order.kind))
       entries.push({
         owner: 'construction:' + order.id,
-        material: buildMaterial(order.kind),
-        quantity: buildQuantity(order.kind),
-        state: reserved ? 'reserved' : order.stage === 'carrying' ? 'carried' : 'paid',
-        holder: reserved ? 'inventory' : order.stage === 'carrying' ? 'Callum' : 'site',
+        ...input,
+        state: !order.stage ? 'reserved' : order.stage === 'carrying' ? 'carried' : 'paid',
+        holder: !order.stage
+          ? 'inventory'
+          : order.stage === 'carrying'
+            ? 'Callum'
+            : 'module-' + order.id,
       });
-    }
   }
   for (const module of saved.construction.completed ?? []) {
-    entries.push({
-      owner: 'construction:' + module.id,
-      material: buildMaterial(module.kind),
-      quantity: buildQuantity(module.kind),
-      state: 'paid',
-      holder: 'module-' + module.id,
-    });
+    for (const input of buildInputs(module.kind))
+      entries.push({
+        owner: 'construction:' + module.id,
+        ...input,
+        state: 'paid',
+        holder: 'module-' + module.id,
+      });
   }
   for (const order of saved.restoration?.orders ?? []) {
     const recipe = restorationOrderRecipe(order, session.starterDeck);
@@ -219,14 +220,7 @@ function readLedger(session: CrewSession, saved: Snapshot): MigrationLedger {
     });
   }
   entries.sort((a, b) => a.owner.localeCompare(b.owner));
-  const stock = {
-    ironOre: session.ironOre,
-    ironBar: session.ironBars,
-    scrap: session.scrap,
-    frozenSeeds: session.frozenSeeds,
-    ...session.components,
-    ...session.metals,
-  };
+  const stock = session.materialStock;
   for (const material of materialIds) {
     const value = stock[material];
     const reserved = entries

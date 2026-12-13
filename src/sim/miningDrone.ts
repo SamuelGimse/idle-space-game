@@ -9,7 +9,7 @@ import {
   validEvaRoute,
 } from './evaRoute.ts';
 import type {
-  OreId,
+  MaterialId,
 } from './inventory.ts';
 import type {
   FloorTile,
@@ -46,9 +46,9 @@ type FlightSettings = {
 type Dock = {
   readonly position: () => FloorTile | null;
   readonly space: () => EvaSpace;
-  readonly canReceive: (ore: OreId) => boolean;
+  readonly canReceive: (ore: MaterialId) => boolean;
   /** Return true only when the cargo was accepted into the same checkpoint. */
-  readonly receive: (ore: OreId) => boolean;
+  readonly receive: (ore: MaterialId) => boolean;
 };
 
 const workGap = 2;
@@ -106,7 +106,7 @@ export class MiningDrone {
       !origin ||
       this.universe.available(targetId) < 1 ||
       !this.universe.isKnown(targetId) ||
-      !this.dock.canReceive(target.ore ?? 'ironOre')
+      !this.dock.canReceive(target.mineral ?? target.ore ?? 'ironOre')
     )
       return false;
     const distance = evaDistance(origin, target.position);

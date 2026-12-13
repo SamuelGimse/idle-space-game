@@ -70,6 +70,16 @@ function paintCultivator(c: Surface): void {
 }
 
 export function paintDomesticFixture(c: Surface, fixture: Fixture, art: EquipmentArt): boolean {
+  if (fixture.machine) {
+    const colors = ['#728982', '#aa8d59', '#748b9c', '#8f738c'];
+    const color = colors[fixture.machine.name.length % colors.length] ?? '#728982';
+    block(c, 1, -4, fixture.width * 16 - 2, fixture.height * 16 + 2, '#241e28');
+    block(c, 2, -3, fixture.width * 16 - 4, fixture.height * 16 - 1, color);
+    block(c, 4, -1, 8, 5, fixture.machine.installed ? '#152e35' : '#624c35');
+    block(c, 5, 0, 5, 1, fixture.machine.health > 0 ? '#9ac9a0' : '#d37e61');
+    block(c, 3, 8, 10, 2, '#3d363e');
+    return true;
+  }
   if (fixture.id === 'armchair') paintArmchair(c);
   else if (fixture.id === 'foodFridge') paintFridge(c);
   else if (fixture.id === 'foodCultivator') paintCultivator(c);

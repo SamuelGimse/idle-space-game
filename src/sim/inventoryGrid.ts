@@ -1,3 +1,8 @@
+import {
+  materialIds,
+  materialNames,
+} from '../content/materials.ts';
+export { materialIds, materialNames } from '../content/materials.ts';
 import type {
   MaterialId,
   StockView,
@@ -5,32 +10,6 @@ import type {
 
 export const stackLimit = 99;
 export const slotsPerPage = 24;
-export const materialIds = [
-  'ironOre',
-  'ironBar',
-  'scrap',
-  'metalPlate',
-  'mechanicalPart',
-  'metalRod',
-  'copperOre',
-  'copperBar',
-  'titaniumOre',
-  'titaniumBar',
-  'frozenSeeds',
-] as const satisfies readonly MaterialId[];
-export const materialNames: Record<MaterialId, string> = {
-  ironOre: 'Iron ore',
-  ironBar: 'Iron bar',
-  scrap: 'Scrap',
-  metalPlate: 'Metal plate',
-  mechanicalPart: 'Mechanical part',
-  frozenSeeds: 'Frozen seeds',
-  metalRod: 'Metal rod',
-  copperOre: 'Copper ore',
-  copperBar: 'Copper bar',
-  titaniumOre: 'Titanium ore',
-  titaniumBar: 'Titanium bar',
-};
 export type GridStock = Readonly<
   Record<'ironOre' | 'ironBar', StockView> & Partial<Record<MaterialId, StockView>>
 >;

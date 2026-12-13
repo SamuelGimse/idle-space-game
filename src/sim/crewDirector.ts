@@ -259,6 +259,8 @@ export class CrewDirector {
     if (saved.activeTransport && !this.production?.isCurrent(saved.activeTransport)) {
       throw new Error('Invalid saved transport');
     }
+    if (saved.activeTransport && !this.production?.claimTransport(saved.activeTransport))
+      throw new Error('Conflicting saved transport');
     this.orders = orders.map((order) => ({ ...order }));
     this.pausedBackground.clear();
     for (const [key, job] of pausedBackground) this.pausedBackground.set(key, job);
@@ -691,6 +693,7 @@ export class CrewDirector {
   }
 
   private suspendJob(): void {
+    if (this.activeTransport) this.production?.releaseTransport();
     this.activeTransport = null;
     if (this.activeJob) {
       const { source, order } = this.activeJob;
@@ -819,6 +822,7 @@ export class CrewDirector {
       this.suspendJob();
       const destination = stationFor(transport.stationId, this.travel.ship);
       if (!destination) throw new Error('Missing production station');
+      if (!this.production?.claimTransport(transport)) return;
       this.activeTransport = transport;
       this.travel.go(destination);
       return;

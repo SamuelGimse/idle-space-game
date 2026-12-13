@@ -4,15 +4,20 @@ import {
   validEquipmentLevel,
 } from '../content/equipmentProgression.ts';
 import {
+  fluidMaterials,
+} from '../content/materials.ts';
+import {
   equipmentForRecipe,
   equipmentRecipe,
   isAutomaticSmeltingRecipe,
+  isAutonomousRecipe,
   isInstallationRecipe,
   isRecipeId,
   isSmeltingRecipe,
   type Recipe,
   recipeFor,
   type RecipeId,
+  recipeInputs,
   smeltIron,
 } from '../content/recipes.ts';
 import type {
@@ -42,7 +47,11 @@ const ironOrderPrefix = 'auto-iron-';
 const smeltingOrderPrefix = 'auto-smelt-';
 
 export function isAutomaticOrder(id: string): boolean {
-  return id.startsWith(ironOrderPrefix) || id.startsWith(smeltingOrderPrefix);
+  return (
+    id.startsWith(ironOrderPrefix) ||
+    id.startsWith(smeltingOrderPrefix) ||
+    id.startsWith('auto-extract-')
+  );
 }
 
 export function automaticOrderId(recipe: RecipeId, sequence: number): string {
@@ -50,6 +59,7 @@ export function automaticOrderId(recipe: RecipeId, sequence: number): string {
 }
 
 function acceptsRecipe(id: string, recipeId: RecipeId): boolean {
+  if (id.startsWith('auto-extract-')) return recipeFor(recipeId).machine === 'Extraction';
   if (id.startsWith(ironOrderPrefix)) return recipeId === smeltIron.id;
   return !isAutomaticOrder(id) || isAutomaticSmeltingRecipe(recipeId);
 }
@@ -71,6 +81,9 @@ export type ProductionOrder = {
   readonly progressSeconds: number;
   readonly batch?: number;
   readonly equipmentLevel?: number;
+  readonly machineBound?: true;
+  readonly subjectId?: string;
+  readonly carrierId?: string;
   readonly paused?: boolean;
   readonly priority?: OrderPriority;
 };
@@ -85,6 +98,7 @@ export function productionRecipe(order: RecipeSelection): Recipe {
   return {
     ...recipe,
     input: { ...recipe.input, quantity: recipe.input.quantity * batch },
+    inputs: recipeInputs(recipe).map((input) => ({ ...input, quantity: input.quantity * batch })),
     output: { ...recipe.output, quantity: recipe.output.quantity * batch },
   };
 }
@@ -113,6 +127,7 @@ export type TransportTask = {
   readonly action: 'collect-ore' | 'deliver-ore' | 'collect-bar' | 'deliver-bar';
   readonly stationId: 'coffin' | Recipe['stationId'];
   readonly recipeId?: RecipeId;
+  readonly workerId?: string;
 };
 
 export const productionStatusLabels: Record<ProductionStatus, string> = {
@@ -179,7 +194,12 @@ export function productionStatusLabel(order: ProductionOrder): string {
   const recipe = productionRecipe(order);
   switch (order.status) {
     case 'waiting-materials':
-      return 'Waiting for ' + materialNames[recipe.input.material].toLowerCase();
+      return (
+        'Waiting for ' +
+        recipeInputs(recipe)
+          .map((input) => materialNames[input.material].toLowerCase())
+          .join(', ')
+      );
     case 'carrying-ore':
       if (!recipe.output) return 'Carrying component to equipment';
       if (isSmeltingRecipe(order.recipeId)) return 'Carrying ore to furnace';
@@ -219,12 +239,16 @@ function validInstallationStage(order: ProductionOrder): boolean {
   }
 }
 
-function transportFor(order: ProductionOrder): TransportTask | null {
+function transportFor(
+  order: ProductionOrder,
+  workerId = order.carrierId ?? 'primary',
+): TransportTask | null {
   if (order.paused) return null;
-  const identity =
-    order.recipeId === smeltIron.id
-      ? { orderId: order.id }
-      : { orderId: order.id, recipeId: order.recipeId };
+  const identity = {
+    orderId: order.id,
+    ...(order.recipeId === smeltIron.id ? {} : { recipeId: order.recipeId }),
+    ...(workerId === 'primary' ? {} : { workerId }),
+  };
   switch (order.status) {
     case 'reserved':
       return { ...identity, action: 'collect-ore', stationId: 'coffin' };
@@ -243,19 +267,26 @@ function transportFor(order: ProductionOrder): TransportTask | null {
   }
 }
 
-/** One shared production slot, one carried unit and a FIFO reservation queue. */
+/** Independent station queues and worker custody share one inventory ledger. */
 export class ProductionOrders {
   private readonly inventory: Inventory;
-  private readonly onWork: ((recipe: RecipeId, work: number) => void) | undefined;
+  private readonly onWork:
+    ((recipe: RecipeId, work: number, automated?: boolean) => void) | undefined;
   private readonly orders = new Map<string, ProductionOrder>();
+  private readonly transportClaims = new Map<string, TransportTask>();
+  private readonly workClaims = new Map<string, string>();
   private changeCount = 0;
   private completedCount = 0;
   automaticPriority: MachinePriority = 'off';
+  poweredFor: ((order: ProductionOrder) => boolean) | null = null;
+  canReceive: ((order: ProductionOrder) => boolean) | null = null;
+  canFeed: ((order: ProductionOrder) => boolean) | null = null;
+  onDelivery: ((units: number) => void) | null = null;
 
   constructor(
     stock: MaterialStock = { ironOre: 1, ironBar: 0 },
     inventory = new Inventory(stock),
-    onWork?: (recipe: RecipeId, work: number) => void,
+    onWork?: (recipe: RecipeId, work: number, automated?: boolean) => void,
   ) {
     this.inventory = inventory;
     this.onWork = onWork;
@@ -273,10 +304,20 @@ export class ProductionOrders {
     const active = saved.orders.filter(
       (order) => !terminal(order.status) && !canCancelProduction(order),
     );
-    if (active.length > 1) throw new Error('Multiple active production orders');
-    this.inventory.restore(saved.stock);
-    this.orders.clear();
-    this.completedCount = 0;
+    if (
+      new Set(active.map((order) => order.stationId)).size !== active.length ||
+      new Set(
+        active
+          .filter((order) => order.status === 'carrying-ore' || order.status === 'carrying-bar')
+          .map((order) => order.carrierId ?? 'primary'),
+      ).size !==
+        active.filter((order) => order.status === 'carrying-ore' || order.status === 'carrying-bar')
+          .length
+    )
+      throw new Error('Multiple active production orders at one machine');
+    const checkedInventory = new Inventory(saved.stock);
+    const checkedOrders = new Map<string, ProductionOrder>();
+    let completedCount = 0;
     for (const order of saved.orders) {
       if (
         typeof order.id !== 'string' ||
@@ -284,7 +325,7 @@ export class ProductionOrders {
         seen.has(order.id) ||
         !isRecipeId(order.recipeId) ||
         !validSelection(order) ||
-        order.stationId !== productionRecipe(order).stationId ||
+        (order.stationId !== productionRecipe(order).stationId && order.machineBound !== true) ||
         !acceptsRecipe(order.id, order.recipeId) ||
         !Object.hasOwn(productionStatusLabels, order.status) ||
         (order.paused !== undefined && typeof order.paused !== 'boolean') ||
@@ -298,15 +339,31 @@ export class ProductionOrders {
       )
         throw new Error('Invalid saved production order');
       seen.add(order.id);
-      const { input } = productionRecipe(order);
+      const inputs = recipeInputs(productionRecipe(order)).filter(
+        (input) => order.status === 'reserved' || fluidMaterials.includes(input.material),
+      );
       if (
-        order.status === 'reserved' &&
-        !this.inventory.reserve('production:' + order.id, input.material, input.quantity)
+        (order.status === 'reserved' || order.status === 'carrying-ore') &&
+        inputs.length > 0 &&
+        !checkedInventory.reserveMany('production:' + order.id, inputs)
       )
         throw new Error('Invalid saved production reservation');
-      this.orders.set(order.id, { ...order });
-      if (order.status === 'completed') this.completedCount++;
+      checkedOrders.set(order.id, { ...order });
+      if (order.status === 'completed') completedCount++;
     }
+    this.inventory.restore(saved.stock);
+    this.orders.clear();
+    this.transportClaims.clear();
+    this.workClaims.clear();
+    for (const [id, order] of checkedOrders) {
+      this.orders.set(id, order);
+      const inputs = recipeInputs(productionRecipe(order)).filter(
+        (input) => order.status === 'reserved' || fluidMaterials.includes(input.material),
+      );
+      if ((order.status === 'reserved' || order.status === 'carrying-ore') && inputs.length)
+        this.inventory.reserveMany('production:' + id, inputs);
+    }
+    this.completedCount = completedCount;
     this.allocateWaiting();
     this.changeCount++;
   }
@@ -342,57 +399,84 @@ export class ProductionOrders {
   }
 
   get carriedMaterial(): MaterialId | null {
-    const order = this.inFlight;
+    return this.carriedMaterialFor('primary');
+  }
+
+  carriedMaterialFor(workerId: string): MaterialId | null {
+    const order = this.carriedOrderFor(workerId);
     if (!order) return null;
     const recipe = productionRecipe(order);
-    if (order.status === 'carrying-ore') return recipe.input.material;
+    if (order.status === 'carrying-ore')
+      return (
+        recipeInputs(recipe).find((input) => !fluidMaterials.includes(input.material))?.material ??
+        null
+      );
     if (order.status === 'carrying-bar') return recipe.output?.material ?? null;
     return null;
   }
 
   get carriedQuantity(): number {
-    const order = this.inFlight;
+    const order = this.carriedOrder;
     if (!order) return 0;
     const recipe = productionRecipe(order);
-    if (order.status === 'carrying-ore') return recipe.input.quantity;
+    if (order.status === 'carrying-ore')
+      return recipeInputs(recipe)
+        .filter((input) => !fluidMaterials.includes(input.material))
+        .reduce((sum, input) => sum + input.quantity, 0);
     if (order.status === 'carrying-bar') return recipe.output?.quantity ?? 0;
     return 0;
   }
 
+  get activeOrders(): readonly ProductionOrder[] {
+    return this.pending.filter((order) => !canCancelProduction(order));
+  }
   get furnaceOre(): number {
-    const order = this.inFlight;
-    return order?.status === 'smelting' && isSmeltingRecipe(order.recipeId)
-      ? productionRecipe(order).input.quantity
-      : 0;
+    return this.activeOrders
+      .filter((order) => order.status === 'smelting' && isSmeltingRecipe(order.recipeId))
+      .reduce((sum, order) => sum + productionRecipe(order).input.quantity, 0);
   }
-
   get furnaceBars(): number {
-    const order = this.inFlight;
-    return order?.status === 'ready-output' && isSmeltingRecipe(order.recipeId)
-      ? (productionRecipe(order).output?.quantity ?? 0)
-      : 0;
+    return this.activeOrders
+      .filter((order) => order.status === 'ready-output' && isSmeltingRecipe(order.recipeId))
+      .reduce((sum, order) => sum + (productionRecipe(order).output?.quantity ?? 0), 0);
   }
-
   get furnaceWorking(): boolean {
-    return this.furnaceOre > 0 && !this.inFlight?.paused;
+    return this.activeOrders.some(
+      (order) => order.status === 'smelting' && isSmeltingRecipe(order.recipeId) && !order.paused,
+    );
   }
-
   get inFlightUnits(): number {
-    const order = this.inFlight;
-    if (!order) return 0;
-    const recipe = productionRecipe(order);
-    return Math.max(recipe.input.quantity, recipe.output?.quantity ?? 0);
+    return this.activeOrders.reduce((sum, order) => {
+      const recipe = productionRecipe(order);
+      return (
+        sum +
+        Math.max(
+          recipeInputs(recipe).reduce((total, input) => total + input.quantity, 0),
+          recipe.output?.quantity ?? 0,
+        )
+      );
+    }, 0);
   }
-
   get craftingOrder(): ProductionOrder | undefined {
-    const order = this.inFlight;
-    return order?.status === 'smelting' && !isSmeltingRecipe(order.recipeId) && !order.paused
-      ? order
-      : undefined;
+    const candidates = this.activeOrders.filter(
+      (order) =>
+        order.status === 'smelting' &&
+        !isAutonomousRecipe(order.recipeId) &&
+        !order.paused &&
+        (!this.workClaims.has(order.id) || this.workClaims.get(order.id) === 'primary'),
+    );
+    return candidates.find((order) => this.poweredFor?.(order) ?? true) ?? candidates[0];
+  }
+  private get carriedOrder(): ProductionOrder | undefined {
+    return this.carriedOrderFor('primary');
   }
 
-  private get inFlight(): ProductionOrder | undefined {
-    return this.pending.find((order) => !canCancelProduction(order));
+  private carriedOrderFor(workerId: string): ProductionOrder | undefined {
+    return this.pending.find(
+      (order) =>
+        (order.carrierId ?? 'primary') === workerId &&
+        (order.status === 'carrying-ore' || order.status === 'carrying-bar'),
+    );
   }
 
   get(id: string): ProductionOrder | undefined {
@@ -406,7 +490,10 @@ export class ProductionOrders {
   submit(
     id: string,
     recipeId: RecipeId = smeltIron.id,
-    options: Omit<RecipeSelection, 'recipeId'> = {},
+    options: Omit<RecipeSelection, 'recipeId'> & {
+      stationId?: Recipe['stationId'];
+      subjectId?: string;
+    } = {},
   ): ProductionOrder {
     const selection = { recipeId, ...options };
     if (!validSelection(selection)) throw new Error('Invalid production selection');
@@ -416,7 +503,8 @@ export class ProductionOrders {
       if (
         existing.recipeId !== recipeId ||
         existing.batch !== selection.batch ||
-        existing.equipmentLevel !== selection.equipmentLevel
+        existing.equipmentLevel !== selection.equipmentLevel ||
+        existing.stationId !== (selection.stationId ?? recipeFor(recipeId).stationId)
       )
         throw new Error('Order recipe mismatch');
       return existing;
@@ -427,7 +515,8 @@ export class ProductionOrders {
     const order: ProductionOrder = {
       id,
       ...selection,
-      stationId: recipe.stationId,
+      stationId: options.stationId ?? recipe.stationId,
+      ...(options.stationId ? { machineBound: true as const } : {}),
       status: 'waiting-materials',
       progressSeconds: 0,
     };
@@ -437,9 +526,31 @@ export class ProductionOrders {
     return this.orders.get(id) ?? order;
   }
 
+  receiveAtStation(id: string, recipeId: RecipeId, stationId: Recipe['stationId']): boolean {
+    const recipe = recipeFor(recipeId);
+    if (
+      this.orders.has(id) ||
+      recipe.machine !== 'Extraction' ||
+      !recipe.output ||
+      this.activeOrders.some((order) => order.stationId === stationId)
+    )
+      return false;
+    this.orders.set(id, {
+      id,
+      recipeId,
+      stationId,
+      machineBound: true,
+      status: 'ready-output',
+      progressSeconds: recipe.durationSeconds,
+    });
+    this.changeCount++;
+    return true;
+  }
+
   setPaused(id: string, paused: boolean): boolean {
     const order = this.orders.get(id);
     if (!order || !canPauseProduction(order) || !!order.paused === paused) return false;
+    if (paused) this.workClaims.delete(id);
     this.orders.set(id, { ...order, paused });
     if (!paused) this.allocateWaiting();
     this.changeCount++;
@@ -500,28 +611,73 @@ export class ProductionOrders {
     return true;
   }
 
-  nextTransport(reachable: (id: TransportTask['stationId']) => boolean): TransportTask | null {
-    const active = this.inFlight;
-    const reserved = this.pending.filter(
-      (candidate) => candidate.status === 'reserved' && !candidate.paused,
-    );
-    const preferred =
-      this.automaticPriority === 'high'
-        ? reserved.find((candidate) => isAutomaticOrder(candidate.id))
-        : reserved.find((candidate) => !isAutomaticOrder(candidate.id));
-    const order = active ?? preferred ?? reserved[0];
-    if (!order) return null;
-    const task = transportFor(order);
-    if (!task || !reachable(task.stationId)) return null;
-    // Do not pick up a new load if the destination cannot also be reached.
-    if (task.action === 'collect-ore' && !reachable(order.stationId)) return null;
-    return task;
+  nextTransport(
+    reachable: (id: TransportTask['stationId']) => boolean,
+    workerId = 'primary',
+  ): TransportTask | null {
+    const carried = this.carriedOrderFor(workerId);
+    if (carried) {
+      const task = transportFor(carried, workerId);
+      return task && reachable(task.stationId) ? task : null;
+    }
+    const claim = this.transportClaims.get(workerId);
+    if (claim) {
+      const order = this.orders.get(claim.orderId);
+      const task = order ? transportFor(order, workerId) : null;
+      if (
+        task?.action === claim.action &&
+        reachable(task.stationId) &&
+        (task.action !== 'collect-ore' || reachable(order?.stationId ?? task.stationId))
+      )
+        return task;
+      this.transportClaims.delete(workerId);
+    }
+    const claimed = new Set([...this.transportClaims.values()].map((task) => task.orderId));
+    const candidates = this.pending.filter((order) => {
+      if (claimed.has(order.id)) return false;
+      if (order.paused) return false;
+      if (order.status === 'ready-output') return this.canReceive?.(order) ?? true;
+      return (
+        order.status === 'reserved' &&
+        recipeInputs(productionRecipe(order)).some(
+          (input) => !fluidMaterials.includes(input.material),
+        ) &&
+        !this.activeOrders.some((active) => active.stationId === order.stationId)
+      );
+    });
+    const automatic = candidates.filter((order) => isAutomaticOrder(order.id));
+    const manual = candidates.filter((order) => !isAutomaticOrder(order.id));
+    for (const order of this.automaticPriority === 'high'
+      ? [...automatic, ...manual]
+      : [...manual, ...automatic]) {
+      const task = transportFor(order, workerId);
+      if (
+        !task ||
+        !reachable(task.stationId) ||
+        (task.action === 'collect-ore' && !reachable(order.stationId))
+      )
+        continue;
+      return task;
+    }
+    return null;
+  }
+
+  claimTransport(task: TransportTask): boolean {
+    const workerId = task.workerId ?? 'primary';
+    const next = this.nextTransport(() => true, workerId);
+    if (!next || next.orderId !== task.orderId || next.action !== task.action) return false;
+    this.transportClaims.set(workerId, task);
+    return true;
+  }
+  releaseTransport(workerId = 'primary'): void {
+    this.transportClaims.delete(workerId);
   }
 
   isCurrent(task: TransportTask): boolean {
     const order = this.orders.get(task.orderId);
     if (!order) return false;
-    const current = transportFor(order);
+    const workerId = task.workerId ?? 'primary';
+    const current = transportFor(order, workerId);
     if (
       current?.action !== task.action ||
       current.stationId !== task.stationId ||
@@ -529,8 +685,11 @@ export class ProductionOrders {
     )
       return false;
     return task.action === 'collect-ore'
-      ? this.nextTransport(() => true)?.orderId === task.orderId
-      : this.inFlight?.id === task.orderId;
+      ? this.nextTransport(() => true, workerId)?.orderId === task.orderId
+      : task.action === 'collect-bar'
+        ? !this.carriedOrderFor(workerId) &&
+          this.nextTransport(() => true, workerId)?.orderId === task.orderId
+        : this.carriedOrderFor(workerId)?.id === task.orderId;
   }
 
   /** Called only after the actor has reached this task's physical use point. */
@@ -538,24 +697,42 @@ export class ProductionOrders {
     if (!this.isCurrent(task)) return false;
     const order = this.orders.get(task.orderId);
     if (!order) return false;
-    const { input, output } = productionRecipe(order);
+    const recipe = productionRecipe(order);
+    const inputs = recipeInputs(recipe);
+    const solids = inputs.filter((input) => !fluidMaterials.includes(input.material));
+    const fluids = inputs.filter((input) => fluidMaterials.includes(input.material));
+    const { output } = recipe;
+    const workerId = task.workerId ?? 'primary';
     switch (task.action) {
       case 'collect-ore':
-        if (!this.inventory.withdraw('production:' + order.id, input.material, input.quantity)) {
+        if (solids.length > 0 && !this.inventory.withdrawPart('production:' + order.id, solids)) {
           throw new Error('Reserved material missing at collection');
         }
-        this.transition(order, 'carrying-ore');
+        this.transportClaims.delete(workerId);
+        this.transition(
+          { ...order, ...(workerId === 'primary' ? {} : { carrierId: workerId }) },
+          'carrying-ore',
+        );
         return true;
       case 'deliver-ore':
+        if (!(this.canFeed?.(order) ?? true)) return false;
+        if (fluids.length && !this.inventory.withdrawPart('production:' + order.id, fluids))
+          throw new Error('Reserved fluid missing at machine inlet');
         this.transition(order, 'smelting');
+        this.onDelivery?.(inputs.reduce((sum, input) => sum + input.quantity, 0));
         return true;
       case 'collect-bar':
         if (!output) return false;
-        this.transition(order, 'carrying-bar');
+        this.transportClaims.delete(workerId);
+        this.transition(
+          { ...order, ...(workerId === 'primary' ? {} : { carrierId: workerId }) },
+          'carrying-bar',
+        );
         return true;
       case 'deliver-bar':
         if (!output) return false;
         this.inventory.deposit(output.material, output.quantity);
+        this.onDelivery?.(output.quantity);
         this.transition(order, 'completed');
         this.completedCount++;
         this.allocateWaiting();
@@ -565,10 +742,52 @@ export class ProductionOrders {
 
   /** Test supply until step 27. Furnace processing is independent of crew work. */
   tick(seconds: number, powered = true, efficiency = 1): void {
-    if (!powered || !Number.isFinite(seconds) || seconds <= 0) return;
-    const order = this.inFlight;
-    if (order?.status !== 'smelting' || !isSmeltingRecipe(order.recipeId) || order.paused) return;
-    this.advance(order, seconds * efficiency);
+    if ((!powered && !this.poweredFor) || !Number.isFinite(seconds) || seconds <= 0) return;
+    for (const order of this.pending) {
+      const inputs = recipeInputs(productionRecipe(order));
+      if (
+        order.status === 'reserved' &&
+        !order.paused &&
+        inputs.every((input) => fluidMaterials.includes(input.material)) &&
+        !this.activeOrders.some((active) => active.stationId === order.stationId) &&
+        (this.canFeed?.(order) ?? true)
+      ) {
+        if (inputs.length && !this.inventory.withdrawMany('production:' + order.id, inputs))
+          throw new Error('Reserved fluid missing at inlet');
+        this.transition(order, 'smelting');
+      }
+    }
+    for (const order of this.activeOrders) {
+      if (
+        order.status !== 'smelting' ||
+        !isAutonomousRecipe(order.recipeId) ||
+        order.paused ||
+        !(this.poweredFor?.(order) ?? powered)
+      )
+        continue;
+      this.advance(order, seconds * (isSmeltingRecipe(order.recipeId) ? efficiency : 1));
+    }
+  }
+
+  workOwner(id: string): string | undefined {
+    return this.workClaims.get(id);
+  }
+  claimWork(id: string, workerId: string): boolean {
+    const order = this.orders.get(id);
+    if (
+      !order ||
+      order.status !== 'smelting' ||
+      order.paused ||
+      isAutonomousRecipe(order.recipeId) ||
+      (this.workClaims.has(id) && this.workClaims.get(id) !== workerId)
+    )
+      return false;
+    this.releaseWork(workerId);
+    this.workClaims.set(id, workerId);
+    return true;
+  }
+  releaseWork(workerId: string): void {
+    for (const [id, owner] of this.workClaims) if (owner === workerId) this.workClaims.delete(id);
   }
 
   /** Called by Callum's existing external-work dispatcher only at the station. */
@@ -577,11 +796,21 @@ export class ProductionOrders {
     seconds: number,
     powered = true,
     install: (id: RecipeId, order: ProductionOrder) => boolean = () => false,
+    workerId = 'primary',
   ): boolean {
-    const order = this.craftingOrder;
-    if (!powered || !order || order.id !== orderId || !Number.isFinite(seconds) || seconds <= 0)
+    const order = this.orders.get(orderId);
+    if (
+      !powered ||
+      !order ||
+      order.status !== 'smelting' ||
+      order.paused ||
+      isAutonomousRecipe(order.recipeId) ||
+      (this.workClaims.has(orderId) && this.workClaims.get(orderId) !== workerId) ||
+      !Number.isFinite(seconds) ||
+      seconds <= 0
+    )
       return false;
-    this.advance(order, seconds, install);
+    this.advance(order, seconds, install, workerId !== 'primary');
     const status = this.get(orderId)?.status;
     return status === 'ready-output' || status === 'completed';
   }
@@ -590,6 +819,7 @@ export class ProductionOrders {
     order: ProductionOrder,
     seconds: number,
     install: (id: RecipeId, order: ProductionOrder) => boolean = () => false,
+    automated = false,
   ): void {
     const { durationSeconds, output } = productionRecipe(order);
     const progressSeconds = Math.min(durationSeconds, order.progressSeconds + seconds);
@@ -604,11 +834,20 @@ export class ProductionOrders {
         this.transition(next, 'completed');
         this.completedCount++;
         this.allocateWaiting();
+      } else if (fluidMaterials.includes(output.material)) {
+        if (this.canReceive?.(order) === false) this.orders.set(order.id, next);
+        else {
+          this.inventory.deposit(output.material, output.quantity);
+          this.transition(next, 'completed');
+          this.completedCount++;
+          this.allocateWaiting();
+        }
       } else this.transition(next, 'ready-output');
     } else this.orders.set(order.id, next);
     this.onWork?.(
       order.recipeId,
       (next.progressSeconds - order.progressSeconds) * (order.batch ?? 1),
+      automated,
     );
     // Only repaint UI when its displayed percentage changes.
     if (
@@ -621,7 +860,16 @@ export class ProductionOrders {
   }
 
   private transition(order: ProductionOrder, status: ProductionStatus): void {
-    this.orders.set(order.id, { ...order, status });
+    if (status === 'completed' || status === 'cancelled' || status === 'ready-output')
+      this.workClaims.delete(order.id);
+    const { carrierId, ...withoutCarrier } = order;
+    this.orders.set(order.id, {
+      ...withoutCarrier,
+      status,
+      ...((status === 'carrying-ore' || status === 'carrying-bar') && carrierId
+        ? { carrierId }
+        : {}),
+    });
     this.changeCount++;
   }
 
@@ -633,8 +881,9 @@ export class ProductionOrders {
       this.automaticPriority === 'high' ? [...automatic, ...manual] : [...manual, ...automatic];
     for (const order of queue) {
       if (order.paused || order.status !== 'waiting-materials') continue;
-      const { material, quantity } = productionRecipe(order).input;
-      if (!this.inventory.reserve('production:' + order.id, material, quantity)) continue;
+      const inputs = recipeInputs(productionRecipe(order));
+      if (inputs.length > 0 && !this.inventory.reserveMany('production:' + order.id, inputs))
+        continue;
       this.orders.set(order.id, { ...order, status: 'reserved' });
     }
   }

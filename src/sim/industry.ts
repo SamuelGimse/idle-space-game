@@ -1,0 +1,1352 @@
+import {
+  stationFor,
+} from '../content/home.ts';
+import {
+  industryUpgrades,
+  isIndustryRecipe,
+  technologies,
+} from '../content/industryCatalog.ts';
+import {
+  fluidMaterials,
+  materialIds,
+} from '../content/materials.ts';
+import {
+  recipeFor,
+  type RecipeId,
+  recipeInputs,
+} from '../content/recipes.ts';
+import type {
+  ShipSystems,
+} from './flight.ts';
+import type {
+  Inventory,
+  MaterialId,
+} from './inventory.ts';
+import type {
+  CannonTuning,
+} from './miningCannon.ts';
+import {
+  shortestRoute,
+} from './path.ts';
+import type {
+  ProductionOrder,
+  ProductionOrders,
+} from './production.ts';
+import {
+  contains,
+  type Fixture,
+  type FloorTile,
+  isWalkable,
+  type Ship,
+  tileKey,
+} from './ship.ts';
+import {
+  shipAnchorFor,
+  solarPositionFor,
+  tilePosition,
+} from './shipGeometry.ts';
+import {
+  stellarObjectsInBounds,
+} from './spaceBiomes.ts';
+
+export const rarities = [
+  'Common',
+  'Uncommon',
+  'Rare',
+  'Epic',
+  'Legendary',
+  'Mythic',
+  'Cosmic',
+] as const;
+export type Rarity = (typeof rarities)[number];
+export type Machine = {
+  id: Fixture['id'];
+  kind: string;
+  roomId: string;
+  level: number;
+  health: number;
+  installed: boolean;
+  enabled: boolean;
+  charge: number;
+  fuelSeconds: number;
+  point: FloorTile;
+  width: number;
+  height: number;
+  orientation: 0 | 90 | 180 | 270;
+  approach: FloorTile;
+  links: string[];
+  fluid: MaterialId | null;
+  workTargetId?: string;
+  originalFindId?: string;
+  mount?: NonNullable<Ship['exteriorEquipment']>[number];
+};
+export type UniqueFind = {
+  id: string;
+  definitionId: string;
+  generatorVersion: 1;
+  source: string;
+  name: string;
+  kind: 'robot' | 'suit' | 'tool' | 'processor' | 'relic';
+  rarity: Rarity;
+  age: number;
+  origin: string;
+  history: string;
+  appearance: number;
+  traits: { efficiency: number; capacity: number };
+  quality: number;
+  drawback: number;
+  echoSourceId?: string;
+  restored: boolean;
+  level: number;
+  location: 'storage' | 'equipped' | 'museum';
+};
+type IndustrySnapshot = {
+  version: 1;
+  nextId: number;
+  machines: Machine[];
+  technologies: string[];
+  discoveries: string[];
+  finds: UniqueFind[];
+  sources: string[];
+  branches: Record<string, 'a' | 'b'>;
+};
+
+const baseMachines: readonly [Fixture['id'], string, string][] = [
+  ['craftBench', 'Workbench', 'makerLab'],
+  ['makerBench', 'Fabricator', 'makerLab'],
+  ['furnace', 'Furnace', 'smelter'],
+  ['labBench', 'Research Lab', 'researchLab'],
+  ['reactor', 'Drive Reactor', 'engine'],
+  ['batteryBank', 'Battery Bank', 'engine'],
+  ['desk', 'Ship Computer', 'cockpit'],
+  ['pilotSeat', 'Ship Scanner', 'cockpit'],
+  ['bayRobotDock', 'Robot Bay', 'robotBay'],
+];
+const furnaceRank: Readonly<Record<string, number>> = {
+  Furnace: 1,
+  'Furnace II': 2,
+  'Furnace III': 3,
+};
+const upgradedKinds: Readonly<Record<string, string>> = {
+  'Furnace II': 'Furnace',
+  'Furnace III': 'Furnace II',
+  'Survey Radar': 'Ship Scanner',
+  'Deep Radar': 'Survey Radar',
+  'Deep Rig': 'Mining Rig',
+};
+function hash(value: string): number {
+  let seed = 2166136261;
+  for (const character of value) seed = Math.imul(seed ^ character.charCodeAt(0), 16777619) >>> 0;
+  return seed;
+}
+function copy<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+/** Installed instances and research share the existing production and storage ledgers. */
+export class Industry {
+  private machines: Machine[] = [];
+  private unlocked = new Set(['T00']);
+  private discoveries = new Set<string>();
+  private sources = new Set<string>();
+  private finds: UniqueFind[] = [];
+  private branches: Record<string, 'a' | 'b'> = {};
+  private nextId = 1;
+
+  constructor(
+    private readonly world: Ship,
+    private readonly inventory: Inventory,
+    private readonly production: ProductionOrders,
+  ) {}
+
+  sync(): void {
+    for (const [id, kind, roomId] of baseMachines) {
+      const fixture = this.world.fixtures.find((entry) => entry.id === id);
+      const station = stationFor(id, this.world);
+      if (
+        !fixture ||
+        !station ||
+        this.world.lockedRooms?.has(roomId) ||
+        this.machines.some((entry) => entry.id === id)
+      )
+        continue;
+      this.machines.push({
+        id,
+        kind,
+        roomId,
+        level: 1,
+        health: 1,
+        installed: true,
+        enabled: true,
+        charge: 0,
+        fuelSeconds: 0,
+        point: { x: fixture.x, y: fixture.y },
+        width: fixture.width,
+        height: fixture.height,
+        orientation: 0,
+        approach: { ...(station.tiles[0] ?? fixture) },
+        links: [],
+        fluid: null,
+      });
+    }
+    if (!this.world.lockedRooms?.has('makerLab')) this.unlocked.add('T01');
+    this.discoveries.add('solar');
+    for (const id of materialIds) if (this.inventory.view(id).total > 0) this.discoveries.add(id);
+    if (this.production.completed) this.discoveries.add('delivery');
+    for (const machine of this.machines) {
+      if (machine.kind.endsWith('Bot') && machine.installed) this.discoveries.add('robot');
+    }
+    this.attachFixtures();
+  }
+
+  private attachFixtures(): void {
+    const fixtures = this.world.fixtures.filter((fixture) => !fixture.id.startsWith('machine:'));
+    for (const machine of this.machines.filter((entry) => entry.id.startsWith('machine:'))) {
+      fixtures.push({
+        id: machine.id,
+        ...machine.point,
+        width: machine.width,
+        height: machine.height,
+        machine: {
+          name: machine.kind,
+          approach: { ...machine.approach },
+          installed: machine.installed,
+          level: machine.level,
+          health: machine.health,
+        },
+      });
+    }
+    const previous = this.world.fixtures.filter((fixture) => fixture.id.startsWith('machine:'));
+    const current = fixtures.filter((fixture) => fixture.id.startsWith('machine:'));
+    const exteriorEquipment = this.machines.flatMap((machine) =>
+      machine.mount ? [machine.mount] : []);
+    if (JSON.stringify(this.world.exteriorEquipment ?? []) !== JSON.stringify(exteriorEquipment))
+      Object.assign(this.world, { exteriorEquipment });
+    if (JSON.stringify(previous) !== JSON.stringify(current))
+      Object.assign(this.world, { fixtures });
+  }
+
+  get roomCapacity(): number {
+    return this.hasTechnology('T23')
+      ? 96
+      : this.hasTechnology('T15')
+        ? 48
+        : this.hasTechnology('T01')
+          ? 24
+          : 12;
+  }
+  get installed(): readonly Machine[] {
+    return this.machines.filter((machine) => machine.installed);
+  }
+  get items(): readonly UniqueFind[] {
+    return this.finds;
+  }
+  get learned(): readonly string[] {
+    return [...this.unlocked];
+  }
+  get skillBranches(): Readonly<Record<string, 'a' | 'b'>> {
+    return this.branches;
+  }
+  discover(id: string): boolean {
+    const fresh = !this.discoveries.has(id);
+    this.discoveries.add(id);
+    return fresh;
+  }
+  hasTechnology(id: string): boolean {
+    return this.unlocked.has(id);
+  }
+  machine(id: string): Machine | undefined {
+    return this.machines.find((machine) => machine.id === id);
+  }
+
+  private trigger(id: string): boolean {
+    const triggers: Readonly<Record<string, string>> = {
+      T02: 'scrap',
+      T03: 'solar',
+      T04: 'delivery',
+      T05: 'robot-delivery',
+      T06: 'waterIce',
+      T07: 'orbit',
+      T08: 'titaniumOre',
+      T09: 'waterIce',
+      T10: 'cloudGas',
+      T11: 'wreck',
+      T12: 'robot',
+      T14: 'shortage',
+      T15: 'orbit',
+      T16: 'coreMineral',
+      T17: 'star',
+      T18: 'stellarPlasma',
+      T19: 'tools',
+      T20: 'robot-memory',
+      T21: 'thermal-script',
+      T22: 'prismDust',
+      T23: 'two-pulses',
+      T24: 'legendary',
+      T26: 'home-signal',
+      T27: 'automatic-stop',
+      T28: 'solar-collector',
+    };
+    if (id === 'T13') return this.unlocked.size >= 4;
+    return !triggers[id] || this.discoveries.has(triggers[id]);
+  }
+
+  technologyVisible(id: string): boolean {
+    return (
+      !['T20', 'T21', 'T24', 'T26', 'T28'].includes(id) ||
+      this.hasTechnology(id) ||
+      this.trigger(id)
+    );
+  }
+
+  researchRequirement(id: string): string | null {
+    const tech = technologies.find((entry) => entry.id === id);
+    if (!tech) return 'Unknown technology';
+    if (this.unlocked.has(id)) return 'Researched';
+    if (this.production.pending.some((order) => order.recipeId === id)) return 'Research queued';
+    const missing = tech.requires.filter((dependency) => !this.unlocked.has(dependency));
+    if (missing.length)
+      return (
+        'Research first: ' +
+        missing
+          .map((dependency) => technologies.find((entry) => entry.id === dependency)?.name)
+          .join(', ')
+      );
+    if (!this.trigger(id)) return 'Discovery required: ' + tech.trigger;
+    if (
+      !this.installed.some(
+        (machine) => machine.kind === 'Research Lab' && machine.enabled && machine.health > 0,
+      )
+    )
+      return 'Restore or install a Research Lab';
+    return null;
+  }
+
+  compatible(machine: Machine, recipeId: RecipeId): boolean {
+    const recipe = recipeFor(recipeId);
+    if (!machine.installed || !machine.enabled || machine.health <= 0) return false;
+    if (recipe.machine === 'Build Site') return true;
+    if (recipe.machine?.startsWith('Furnace'))
+      return (furnaceRank[machine.kind] ?? 0) >= (furnaceRank[recipe.machine] ?? 0);
+    return machine.kind === recipe.machine;
+  }
+
+  requirement(recipeId: RecipeId, machineId?: string): string | null {
+    if (!isIndustryRecipe(recipeId)) return 'Unknown industry recipe';
+    const recipe = recipeFor(recipeId);
+    if (recipeId.startsWith('T')) return this.researchRequirement(recipeId);
+    if (recipe.technology && !this.unlocked.has(recipe.technology))
+      return 'Research ' + technologies.find((tech) => tech.id === recipe.technology)?.name;
+    if (
+      recipeId === 'R47' &&
+      !this.finds.some(
+        (find) =>
+          find.kind === 'robot' &&
+          !find.restored &&
+          !this.machines.some((machine) => machine.originalFindId === find.id),
+      )
+    )
+      return 'Recover an original robot body with memory';
+    if (recipeId.startsWith('U')) {
+      const upgrade = industryUpgrades.find((entry) => entry.id === recipeId);
+      const machine = machineId ? this.machine(machineId) : undefined;
+      const tracks: Readonly<Record<string, readonly string[]>> = {
+        solarPanel: ['Solar Panel', 'Solar Array', 'Prism Array'],
+        battery: ['Battery Bank'],
+        engine: ['Electric Engine', 'Boost Engine'],
+        driveReactor: ['Drive Reactor'],
+        radar: ['Ship Scanner', 'Survey Radar', 'Deep Radar'],
+        shipComputer: ['Ship Computer'],
+      };
+      if (
+        !upgrade ||
+        !machine ||
+        !tracks[upgrade.track]?.includes(machine.kind) ||
+        machine.level >= upgrade.level ||
+        machine.level < upgrade.level - 1
+      )
+        return 'Select the previous equipment level';
+    }
+    if (
+      !recipe.installs &&
+      !this.installed.some(
+        (machine) => (!machineId || machine.id === machineId) && this.compatible(machine, recipeId),
+      )
+    )
+      return 'Install or restore ' + recipe.machine;
+    return null;
+  }
+
+  private location(
+    roomId: string,
+    kind: string,
+  ): Pick<Machine, 'point' | 'approach' | 'width' | 'height' | 'orientation'> | null {
+    const room = this.world.rooms.find((entry) => entry.id === roomId);
+    if (
+      !room ||
+      room.corridor ||
+      this.world.lockedRooms?.has(roomId) ||
+      room.id === 'main-corridor'
+    )
+      return null;
+    const large = [
+      'Furnace',
+      'Furnace II',
+      'Furnace III',
+      'Fission Plant',
+      'Fusion Plant',
+      'Warp Drive',
+    ].includes(kind);
+    const square = ['Fabricator', 'Research Lab', 'Recycler', 'Refinery', 'Robot Bay'].includes(
+      kind,
+    );
+    const width = large ? 3 : square || ['Workbench', 'Battery Bank'].includes(kind) ? 2 : 1;
+    const height = large ? 3 : square || kind === 'Fluid Tank' ? 2 : 1;
+    const stations = this.world.fixtures.flatMap((fixture) => {
+      const station = stationFor(fixture.id, this.world);
+      return station ? station.tiles : [];
+    });
+    for (let y = room.y; y <= room.y + room.height - height; y++)
+      for (let x = room.x; x <= room.x + room.width - width; x++) {
+        const point = { x, y };
+        const rectangle = { ...point, width, height };
+        const cells = Array.from({ length: width * height }, (_, index) => ({
+          x: x + (index % width),
+          y: y + Math.floor(index / width),
+        }));
+        if (
+          cells.some(
+            (tile) =>
+              !isWalkable(this.world, tile) ||
+              stations.some((station) => tileKey(station) === tileKey(tile)),
+          )
+        )
+          continue;
+        if (
+          this.world.doors.some((door) =>
+            door.tiles.some((tile) =>
+              cells.some((cell) => Math.abs(tile.x - cell.x) + Math.abs(tile.y - cell.y) <= 1)))
+        )
+          continue;
+        for (const approach of [
+          { x: x + Math.floor(width / 2), y: y + height },
+          { x: x + Math.floor(width / 2), y: y - 1 },
+        ]) {
+          if (!contains(room, approach) || !isWalkable(this.world, approach)) continue;
+          const preview = {
+            ...this.world,
+            fixtures: [...this.world.fixtures, { id: 'machine:preview' as const, ...rectangle }],
+          };
+          const spine = this.world.rooms.find((entry) => entry.id === 'main-corridor');
+          const origin = spine ? { x: spine.x, y: spine.y } : approach;
+          if (!shortestRoute(preview, origin, new Set([tileKey(approach)]))) continue;
+          if (
+            stations.some((station) => !shortestRoute(preview, origin, new Set([tileKey(station)])))
+          )
+            continue;
+          return { point, approach, width, height, orientation: 0 };
+        }
+      }
+    return null;
+  }
+
+  private exterior(kind: string, id: string, roomId: string, point: FloorTile): Machine['mount'] {
+    const kinds = [
+      'Solar Panel',
+      'Solar Array',
+      'Prism Array',
+      'Electric Engine',
+      'Boost Engine',
+      'Scrap Mining Cannon',
+      'Light Mining Turret',
+      'Heavy Mining Cannon',
+      'Precision Mining Laser',
+      'Pulse Mining Laser',
+      'Mining Rig',
+      'Deep Rig',
+      'Gas Scoop',
+      'Star Collector',
+      'Magnetic Collector',
+      'Precision Collector',
+    ];
+    if (!kinds.includes(kind)) return undefined;
+    const room = this.world.rooms.find((entry) => entry.id === roomId);
+    if (!room) return undefined;
+    const origin = tilePosition(room);
+    const at = tilePosition(point);
+    const panel = kind.includes('Solar') || kind === 'Prism Array';
+    const width = panel ? 48 : 24;
+    const height = panel ? 24 : 24;
+    const candidates = [
+      { x: at.x, y: origin.y - height - 16, side: 'north' as const },
+      { x: at.x, y: origin.y + room.height * 16 + 16, side: 'south' as const },
+      { x: origin.x - width - 16, y: at.y, side: 'west' as const },
+      { x: origin.x + room.width * 16 + 16, y: at.y, side: 'east' as const },
+    ];
+    const overlaps = (
+      a: { x: number; y: number; width: number; height: number },
+      b: { x: number; y: number; width: number; height: number },
+    ) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+    const solar = { ...solarPositionFor(this.world), width: 164, height: 62 };
+    for (const candidate of candidates) {
+      const bounds = { id, kind, ...candidate, width, height };
+      if (
+        overlaps(bounds, solar) ||
+        this.world.exteriorEquipment?.some((equipment) => overlaps(bounds, equipment))
+      )
+        continue;
+      if (
+        this.world.rooms.some((existing) =>
+          overlaps(bounds, {
+            x: tilePosition(existing).x - 16,
+            y: tilePosition(existing).y - 16,
+            width: existing.width * 16 + 32,
+            height: existing.height * 16 + 32,
+          }))
+      )
+        continue;
+      return bounds;
+    }
+    return undefined;
+  }
+
+  submit(recipeId: RecipeId, roomId: string, machineId?: string): boolean {
+    this.sync();
+    const recipe = recipeFor(recipeId);
+    if (this.requirement(recipeId, machineId)) return false;
+    if (
+      recipeInputs(recipe).some(
+        ({ material, quantity }) => this.inventory.view(material).available < quantity,
+      )
+    ) {
+      this.discover('shortage');
+      return false;
+    }
+    let target = machineId ? this.machine(machineId) : undefined;
+    let planned: Machine | null = null;
+    if (
+      recipe.installs &&
+      !recipeId.startsWith('T') &&
+      !recipeId.startsWith('U') &&
+      !upgradedKinds[recipe.installs]
+    ) {
+      const at = this.location(roomId, recipe.installs);
+      if (!at) return false;
+      planned = {
+        id: `machine:${this.nextId++}`,
+        kind: recipe.installs,
+        roomId,
+        level: 1,
+        health: 1,
+        installed: false,
+        enabled: true,
+        charge: 0,
+        fuelSeconds: 0,
+        ...at,
+        links: [],
+        fluid: null,
+      };
+      const exterior = this.exterior(recipe.installs, planned.id, roomId, planned.point);
+      if (exterior) planned.mount = exterior;
+      else if (
+        [
+          'Solar Panel',
+          'Solar Array',
+          'Prism Array',
+          'Electric Engine',
+          'Boost Engine',
+          'Scrap Mining Cannon',
+          'Light Mining Turret',
+          'Heavy Mining Cannon',
+          'Precision Mining Laser',
+          'Pulse Mining Laser',
+          'Mining Rig',
+          'Deep Rig',
+          'Gas Scoop',
+          'Star Collector',
+          'Magnetic Collector',
+          'Precision Collector',
+        ].includes(recipe.installs)
+      )
+        return false;
+      this.machines.push(planned);
+      target = planned;
+      this.attachFixtures();
+    } else if (recipe.installs && upgradedKinds[recipe.installs]) {
+      target =
+        target ??
+        this.installed.find((machine) => machine.kind === upgradedKinds[recipe.installs ?? '']);
+      if (target?.kind !== upgradedKinds[recipe.installs]) return false;
+    } else if (!recipeId.startsWith('U')) {
+      target = target ?? this.installed.find((machine) => this.compatible(machine, recipeId));
+      if (!target || !this.compatible(target, recipeId)) return false;
+    }
+    if (!target) return false;
+    if (
+      fluidMaterials.some(
+        (fluid) =>
+          (recipeInputs(recipe).some((amount) => amount.material === fluid) ||
+            recipe.output?.material === fluid) &&
+          !this.connectedTank(target, fluid),
+      )
+    ) {
+      if (planned) this.removePlanned(planned.id);
+      return false;
+    }
+    const workbench =
+      planned && recipe.machine !== 'Build Site'
+        ? this.installed.find(
+          (machine) =>
+            (!machineId || machine.id === machineId) && this.compatible(machine, recipeId),
+        )
+        : target;
+    if (!workbench) {
+      if (planned) this.removePlanned(planned.id);
+      return false;
+    }
+    if (planned && recipeId === 'R47') {
+      const body = this.finds.find(
+        (find) =>
+          find.kind === 'robot' &&
+          !find.restored &&
+          !this.machines.some((machine) => machine.originalFindId === find.id),
+      );
+      if (!body) {
+        this.removePlanned(planned.id);
+        return false;
+      }
+      planned.originalFindId = body.id;
+    }
+    const id = `industry-${this.nextId++}`;
+    this.production.submit(id, recipeId, {
+      stationId: workbench.id as `machine:${string}`,
+      ...(planned && workbench !== planned ? { subjectId: planned.id } : {}),
+    });
+    return true;
+  }
+
+  complete(recipeId: RecipeId, order: ProductionOrder): boolean {
+    if (!isIndustryRecipe(recipeId)) return false;
+    if (recipeId === 'Z1') {
+      const target = this.machine(order.stationId);
+      if (!target) return false;
+      target.health = 1;
+      this.attachFixtures();
+      return true;
+    }
+    if (recipeId === 'Z2' || recipeId === 'Z3') {
+      const find = this.finds.find((entry) => entry.id === order.subjectId);
+      if (!find) return false;
+      if (recipeId === 'Z2') find.restored = true;
+      else find.level++;
+      return true;
+    }
+    if (recipeId.startsWith('T')) {
+      this.unlocked.add(recipeId);
+      return true;
+    }
+    const target = this.machine(order.subjectId ?? order.stationId);
+    const recipe = recipeFor(recipeId);
+    if (!target || !recipe.installs) return false;
+    if (recipeId.startsWith('U')) {
+      const upgrade = industryUpgrades.find((entry) => entry.id === recipeId);
+      if (!upgrade) return false;
+      target.level = upgrade.level;
+    } else {
+      target.kind = recipe.installs;
+      const ranks: Readonly<Record<string, number>> = {
+        'Solar Array': 3,
+        'Prism Array': 5,
+        'Boost Engine': 3,
+        'Survey Radar': 2,
+        'Deep Radar': 4,
+        'Furnace II': 2,
+        'Furnace III': 3,
+      };
+      target.level = ranks[recipe.installs] ?? target.level;
+      target.installed = true;
+      if (target.originalFindId) {
+        const original = this.finds.find((find) => find.id === target.originalFindId);
+        if (!original || original.restored) return false;
+        original.restored = true;
+      }
+    }
+    this.attachFixtures();
+    return true;
+  }
+
+  private removePlanned(id: string): void {
+    this.machines = this.machines.filter((machine) => machine.id !== id);
+    this.attachFixtures();
+  }
+  cancel(orderId: string): void {
+    const order = this.production.get(orderId);
+    if (
+      order?.status === 'cancelled' &&
+      this.machine(order.subjectId ?? order.stationId)?.installed === false
+    )
+      this.removePlanned(order.subjectId ?? order.stationId);
+  }
+  toggle(id: string): boolean {
+    const machine = this.machine(id);
+    if (!machine?.installed) return false;
+    machine.enabled = !machine.enabled;
+    return true;
+  }
+  damage(id: string, amount: number): boolean {
+    const machine = this.machine(id);
+    if (!machine || !Number.isFinite(amount) || amount <= 0) return false;
+    machine.health = Math.max(0, machine.health - amount);
+    this.attachFixtures();
+    return true;
+  }
+  repair(id: string): boolean {
+    const machine = this.machine(id);
+    if (
+      !machine ||
+      machine.health >= 1 ||
+      this.production.pending.some((order) => order.recipeId === 'Z1' && order.stationId === id)
+    )
+      return false;
+    this.production.submit('industry-' + this.nextId++, 'Z1', {
+      stationId: machine.id as `machine:${string}`,
+    });
+    return true;
+  }
+  assignFluid(id: string, fluid: MaterialId): boolean {
+    const tank = this.machine(id);
+    if (
+      !tank?.installed ||
+      tank.kind !== 'Fluid Tank' ||
+      !fluidMaterials.includes(fluid) ||
+      (tank.fluid && tank.fluid !== fluid)
+    )
+      return false;
+    tank.fluid = fluid;
+    return true;
+  }
+  connect(id: string, tankId: string, fluid: MaterialId): boolean {
+    const machine = this.machine(id);
+    const tank = this.machine(tankId);
+    if (
+      !machine?.installed ||
+      !tank?.installed ||
+      tank.kind !== 'Fluid Tank' ||
+      !fluidMaterials.includes(fluid) ||
+      (tank.fluid && tank.fluid !== fluid) ||
+      !this.installed.some((entry) => entry.kind === 'Pipe')
+    )
+      return false;
+    if (machine.links.includes(tankId)) return true;
+    const pipe = this.installed.find((entry) => entry.kind === 'Pipe' && entry.links.length === 0);
+    if (!pipe) return false;
+    tank.fluid = fluid;
+    pipe.links = [id, tankId];
+    machine.links.push(tankId);
+    return true;
+  }
+  disconnect(id: string, tankId: string): boolean {
+    const machine = this.machine(id);
+    if (!machine?.links.includes(tankId)) return false;
+    machine.links = machine.links.filter((link) => link !== tankId);
+    const pipe = this.machines.find(
+      (entry) => entry.kind === 'Pipe' && entry.links[0] === id && entry.links[1] === tankId,
+    );
+    if (pipe) pipe.links = [];
+    return true;
+  }
+  feedAvailable(order: ProductionOrder): boolean {
+    const recipe = recipeFor(order.recipeId);
+    const machine = this.machine(order.stationId);
+    return recipeInputs(recipe)
+      .filter((input) => fluidMaterials.includes(input.material))
+      .every((input) => !!machine && this.connectedTank(machine, input.material));
+  }
+  private connectedTank(machine: Machine, fluid: MaterialId): boolean {
+    return machine.links.some((id) => {
+      const tank = this.machine(id);
+      return (
+        tank?.installed &&
+        tank.enabled &&
+        tank.health > 0 &&
+        tank.kind === 'Fluid Tank' &&
+        tank.fluid === fluid &&
+        this.installed.some(
+          (pipe) =>
+            pipe.kind === 'Pipe' &&
+            pipe.enabled &&
+            pipe.health > 0 &&
+            pipe.links[0] === machine.id &&
+            pipe.links[1] === tank.id,
+        )
+      );
+    });
+  }
+  canReceive(order: ProductionOrder): boolean {
+    const output = recipeFor(order.recipeId).output;
+    if (!output || !fluidMaterials.includes(output.material)) return true;
+    const machine = this.machine(order.stationId);
+    if (!machine || !this.connectedTank(machine, output.material)) return false;
+    const capacity =
+      this.installed.filter(
+        (machine) => machine.kind === 'Fluid Tank' && machine.fluid === output.material,
+      ).length * 40;
+    return this.inventory.view(output.material).total + output.quantity <= capacity;
+  }
+  operational(order: ProductionOrder): boolean {
+    if (!isIndustryRecipe(order.recipeId)) {
+      const machine = this.machine(order.stationId);
+      return !machine || (machine.enabled && machine.health > 0);
+    }
+    const machine = this.machine(order.stationId);
+    if (order.recipeId === 'Z1') return !!machine;
+    const output = recipeFor(order.recipeId).output;
+    return (
+      !!machine &&
+      machine.enabled &&
+      machine.health > 0 &&
+      this.feedAvailable(order) &&
+      (!output ||
+        !fluidMaterials.includes(output.material) ||
+        this.connectedTank(machine, output.material))
+    );
+  }
+
+  get cannonMounts(): readonly {
+    id: string;
+    muzzle: FloorTile;
+    tuning: Partial<CannonTuning>;
+    level: number;
+  }[] {
+    const profiles: Readonly<
+      Record<
+        string,
+        {
+          range: number;
+          damage: number;
+          cooldownSeconds: number;
+          watts: number;
+          spreadDegrees: number;
+        }
+      >
+    > = {
+      'Scrap Mining Cannon': {
+        range: 250,
+        damage: 1,
+        cooldownSeconds: 3,
+        watts: 30,
+        spreadDegrees: 16,
+      },
+      'Light Mining Turret': {
+        range: 220,
+        damage: 0.6,
+        cooldownSeconds: 1.5,
+        watts: 30,
+        spreadDegrees: 12,
+      },
+      'Heavy Mining Cannon': {
+        range: 360,
+        damage: 4,
+        cooldownSeconds: 6,
+        watts: 90,
+        spreadDegrees: 20,
+      },
+      'Precision Mining Laser': {
+        range: 400,
+        damage: 1,
+        cooldownSeconds: 2,
+        watts: 60,
+        spreadDegrees: 0,
+      },
+      'Pulse Mining Laser': {
+        range: 450,
+        damage: 3,
+        cooldownSeconds: 4,
+        watts: 120,
+        spreadDegrees: 1,
+      },
+    };
+    const anchor = shipAnchorFor(this.world);
+    return this.installed.flatMap((machine) => {
+      const profile = profiles[machine.kind];
+      const mount = machine.mount;
+      if (!profile || !mount || !machine.enabled || machine.health <= 0) return [];
+      const muzzle = {
+        x: mount.x + mount.width / 2 - anchor.x,
+        y: mount.y + mount.height / 2 - anchor.y,
+      };
+      if (mount.side === 'north') muzzle.y -= mount.height / 2 + 2;
+      else if (mount.side === 'south') muzzle.y += mount.height / 2 + 2;
+      else if (mount.side === 'east') muzzle.x += mount.width / 2 + 2;
+      else muzzle.x -= mount.width / 2 + 2;
+      return [
+        {
+          id: machine.id,
+          muzzle,
+          level: machine.level,
+          tuning: {
+            ...profile,
+            range: profile.range + (machine.level - 1) * 30,
+            damage: profile.damage * (1 + (machine.level - 1) * 0.2),
+          },
+        },
+      ];
+    });
+  }
+  get extraCollectors(): number {
+    return this.installed.filter(
+      (machine) =>
+        ['Magnetic Collector', 'Precision Collector'].includes(machine.kind) &&
+        machine.enabled &&
+        machine.health > 0,
+    ).length;
+  }
+
+  get generation(): number {
+    return this.installed.reduce((sum, machine) => {
+      if (!machine.enabled || machine.health <= 0) return sum;
+      const watts: Readonly<Record<string, number>> = {
+        'Solar Panel': 90,
+        'Solar Array': 180,
+        'Prism Array': 600,
+        'Fission Plant': 600,
+        'Fusion Plant': 1500,
+      };
+      if (
+        (machine.kind === 'Fission Plant' || machine.kind === 'Fusion Plant') &&
+        machine.fuelSeconds <= 0
+      )
+        return sum;
+      return sum + (watts[machine.kind] ?? 0) * (1 + (machine.level - 1) * 0.5);
+    }, 0);
+  }
+  get reservePower(): number {
+    return this.installed
+      .filter(
+        (machine) =>
+          machine.id.startsWith('machine:') && machine.kind === 'Battery Bank' && machine.enabled,
+      )
+      .reduce((sum, machine) => sum + Math.min(60 * machine.level, machine.charge * 30), 0);
+  }
+  settlePower(seconds: number, net: number): void {
+    for (const machine of this.installed.filter(
+      (entry) => entry.id.startsWith('machine:') && entry.kind === 'Battery Bank' && entry.enabled,
+    )) {
+      const delta = Math.max(
+        -machine.charge,
+        Math.min(
+          3600 * machine.level - machine.charge,
+          Math.max(-60 * machine.level, Math.min(60 * machine.level, net)) * seconds,
+        ),
+      );
+      machine.charge += delta;
+      net -= delta / seconds;
+    }
+    for (const machine of this.installed.filter(
+      (entry) => entry.kind === 'Warp Drive' && entry.enabled,
+    )) {
+      const delta = Math.min(7200 - machine.charge, Math.max(0, Math.min(120, net)) * seconds);
+      machine.charge += delta;
+      net -= delta / seconds;
+    }
+  }
+
+  warp(systems: ShipSystems, id: string): boolean {
+    const drive = this.installed.find(
+      (machine) =>
+        machine.kind === 'Warp Drive' &&
+        machine.enabled &&
+        machine.health > 0 &&
+        machine.charge >= 7200 &&
+        this.connectedTank(machine, 'coolant'),
+    );
+    if (
+      !drive ||
+      !this.hasTechnology('T23') ||
+      !this.inventory.reserve('warp:' + drive.id, 'coolant', 2)
+    )
+      return false;
+    if (!systems.warpTo(id)) {
+      this.inventory.release('warp:' + drive.id);
+      return false;
+    }
+    this.inventory.withdraw('warp:' + drive.id, 'coolant', 2);
+    drive.charge -= 7200;
+    return true;
+  }
+  tick(seconds: number): void {
+    this.sync();
+    for (const machine of this.installed) {
+      if (!machine.enabled || !['Fission Plant', 'Fusion Plant'].includes(machine.kind)) continue;
+      const fuel = machine.kind === 'Fission Plant' ? 'reactorCell' : 'fusionFuel';
+      if (machine.fuelSeconds <= 0 && this.inventory.reserve('fuel:' + machine.id, fuel, 1)) {
+        this.inventory.withdraw('fuel:' + machine.id, fuel, 1);
+        machine.fuelSeconds += 300;
+      }
+      machine.fuelSeconds = Math.max(0, machine.fuelSeconds - seconds);
+    }
+  }
+
+  processExtraction(seconds: number, systems: ShipSystems, availableWatts: number): number {
+    const position = systems.position;
+    const stars = stellarObjectsInBounds({
+      x: position.x - 6000,
+      y: position.y - 6000,
+      width: 12000,
+      height: 12000,
+    });
+    const star = stars.find(
+      (body) =>
+        body.kind === 'star' &&
+        Math.hypot(body.position.x - position.x, body.position.y - position.y) - body.radius < 1800,
+    );
+    if (star) this.discover('star');
+    let used = 0;
+    for (const machine of this.installed) {
+      if (
+        !machine.enabled ||
+        machine.health <= 0 ||
+        this.production.pending.some((order) => order.stationId === machine.id)
+      )
+        continue;
+      const orbit = systems.orbitTarget ? systems.target(systems.orbitTarget) : undefined;
+      let material: MaterialId;
+      let source: string;
+      let watts: number;
+      if (machine.kind === 'Gas Scoop' && orbit?.kind === 'planet') {
+        material = 'cloudGas';
+        source = orbit.id;
+        watts = 60;
+      } else if (machine.kind === 'Star Collector' && star && systems.stopped) {
+        material = 'stellarPlasma';
+        source = star.id;
+        watts = 120;
+      } else if (
+        ['Mining Rig', 'Deep Rig', 'Mining/Survey Probe'].includes(machine.kind) &&
+        orbit?.kind === 'planet' &&
+        systems.universe.remaining(orbit.id) > 0
+      ) {
+        material =
+          machine.kind === 'Deep Rig'
+            ? 'coreMineral'
+            : orbit.planetBiome === 'ice'
+              ? 'waterIce'
+              : 'titaniumOre';
+        source = orbit.id;
+        watts = machine.kind === 'Deep Rig' ? 105 : 75;
+      } else continue;
+      if (
+        availableWatts - used < watts ||
+        (fluidMaterials.includes(material) &&
+          (!this.connectedTank(machine, material) || this.fluidRoom(material) < 1))
+      )
+        continue;
+      if (machine.workTargetId !== source) {
+        machine.workTargetId = source;
+        machine.fuelSeconds = 0;
+      }
+      used += watts;
+      machine.fuelSeconds += seconds;
+      if (machine.fuelSeconds < 30 / machine.level) continue;
+      if (!fluidMaterials.includes(material)) {
+        const recipeId = material === 'waterIce' ? 'E1' : material === 'titaniumOre' ? 'E2' : 'E3';
+        if (
+          !this.production.receiveAtStation(
+            'auto-extract-' + this.nextId++,
+            recipeId,
+            machine.id as `machine:${string}`,
+          )
+        )
+          continue;
+        if (!systems.universe.consume(source))
+          throw new Error('Extraction source depleted during delivery reservation');
+      } else this.production.receiveMaterial(material, 1);
+      machine.fuelSeconds = 0;
+      this.discover(material);
+    }
+    return used;
+  }
+  private fluidRoom(material: MaterialId): number {
+    const capacity =
+      this.installed.filter(
+        (machine) => machine.kind === 'Fluid Tank' && machine.fluid === material,
+      ).length * 40;
+    return Math.max(0, capacity - this.inventory.view(material).total);
+  }
+
+  salvage(source: string): void {
+    if (this.sources.has(source)) return;
+    this.sources.add(source);
+    this.discover('wreck');
+    this.inventory.deposit('brokenBoard', 1);
+    this.inventory.deposit('robotParts', 1);
+    const seed = hash(source);
+    const roll = seed % 10000;
+    const rarity: Rarity =
+      roll === 0
+        ? 'Cosmic'
+        : roll < 10
+          ? 'Mythic'
+          : roll < 100
+            ? 'Legendary'
+            : roll < 500
+              ? 'Epic'
+              : roll < 1800
+                ? 'Rare'
+                : roll < 4500
+                  ? 'Uncommon'
+                  : 'Common';
+    const kinds = ['robot', 'suit', 'tool', 'processor', 'relic'] as const;
+    const kind = kinds[seed % kinds.length] ?? 'relic';
+    this.finds.push({
+      id: 'find:' + source,
+      definitionId: 'salvage-' + kind,
+      generatorVersion: 1,
+      source,
+      kind,
+      rarity,
+      name: rarity + ' ' + kind,
+      age: 50 + (seed % 6000),
+      origin: 'Drift archive ' + (seed % 97),
+      history: 'Recovered from ' + source + '. Its original serial and markings are preserved.',
+      appearance: seed,
+      traits: { efficiency: 1 + (seed % 20) / 100, capacity: 1 + (seed % 4) },
+      quality: 0.5 + (seed % 51) / 100,
+      drawback: 1 + (seed % 9) / 100,
+      restored: false,
+      level: 1,
+      location: 'storage',
+    });
+    if (kind === 'robot') this.discover('robot-memory');
+    if (rarities.indexOf(rarity) >= 4) this.discover('legendary');
+  }
+  restoreFind(id: string): boolean {
+    return this.findWork(id, 'Z2');
+  }
+  upgradeFind(id: string): boolean {
+    return this.findWork(id, 'Z3');
+  }
+  private findWork(id: string, recipeId: 'Z2' | 'Z3'): boolean {
+    const find = this.finds.find((entry) => entry.id === id);
+    const bench = this.installed.find((machine) => machine.kind === 'Workbench' && machine.enabled);
+    if (
+      !find ||
+      !bench ||
+      (recipeId === 'Z2' ? find.restored : !find.restored || find.level >= 5) ||
+      this.production.pending.some((order) => order.subjectId === id)
+    )
+      return false;
+    this.production.submit('industry-' + this.nextId++, recipeId, {
+      stationId: bench.id as `machine:${string}`,
+      subjectId: id,
+    });
+    return true;
+  }
+  moveFind(id: string, location: UniqueFind['location']): boolean {
+    const find = this.finds.find((entry) => entry.id === id);
+    if (
+      !find ||
+      !find.restored ||
+      (location === 'museum' &&
+        find.location !== 'museum' &&
+        this.finds.filter((entry) => entry.location === 'museum').length >=
+          this.installed.filter((machine) => machine.kind === 'Museum Case').length) ||
+      (location === 'equipped' &&
+        (find.kind === 'relic' || this.finds.some((other) => other.echoSourceId === find.id)))
+    )
+      return false;
+    if (location === 'equipped')
+      for (const other of this.finds)
+        if (other.kind === find.kind && other.location === 'equipped') other.location = 'storage';
+    find.location = location;
+    return true;
+  }
+  get equipmentBonus(): number {
+    const used = new Set<string>();
+    return this.finds
+      .filter((find) => find.location === 'equipped')
+      .reduce((bonus, find) => {
+        const original = find.echoSourceId
+          ? this.finds.find((entry) => entry.id === find.echoSourceId)
+          : find;
+        if (!original || used.has(original.id)) return bonus;
+        used.add(original.id);
+        return (
+          bonus +
+          Math.max(0, original.traits.efficiency / original.drawback - 1) *
+            (1 + (original.level - 1) * 0.1)
+        );
+      }, 1);
+  }
+  bindEcho(sourceId: string, targetId: string): boolean {
+    const source = this.finds.find((find) => find.id === sourceId);
+    const target = this.finds.find((find) => find.id === targetId);
+    if (
+      !source ||
+      !target ||
+      source === target ||
+      !source.restored ||
+      !target.restored ||
+      source.echoSourceId ||
+      rarities.indexOf(source.rarity) < 4 ||
+      !this.hasTechnology('T24') ||
+      !this.installed.some((machine) => machine.kind === 'Echo Cradle' && machine.enabled) ||
+      this.finds.some((find) => find.echoSourceId === sourceId)
+    )
+      return false;
+    target.echoSourceId = source.id;
+    source.location = 'storage';
+    return true;
+  }
+  unbindEcho(targetId: string): boolean {
+    const target = this.finds.find((find) => find.id === targetId);
+    if (!target?.echoSourceId) return false;
+    delete target.echoSourceId;
+    return true;
+  }
+  chooseBranch(skill: string, branch: 'a' | 'b'): void {
+    this.branches[skill] = branch;
+  }
+
+  snapshot(): IndustrySnapshot {
+    return copy({
+      version: 1,
+      nextId: this.nextId,
+      machines: this.machines,
+      technologies: [...this.unlocked],
+      discoveries: [...this.discoveries],
+      finds: this.finds,
+      sources: [...this.sources],
+      branches: this.branches,
+    });
+  }
+  restore(saved?: IndustrySnapshot): void {
+    this.machines = [];
+    this.unlocked = new Set(['T00']);
+    this.discoveries.clear();
+    this.sources.clear();
+    this.finds = [];
+    this.nextId = 1;
+    this.branches = {};
+    if (!saved) {
+      this.sync();
+      return;
+    }
+    const seen = new Set<string>();
+    if (
+      saved.version !== 1 ||
+      !Number.isSafeInteger(saved.nextId) ||
+      saved.nextId < 1 ||
+      !Array.isArray(saved.machines) ||
+      !Array.isArray(saved.technologies) ||
+      !Array.isArray(saved.finds) ||
+      !Array.isArray(saved.discoveries) ||
+      !Array.isArray(saved.sources) ||
+      !saved.branches
+    )
+      throw new Error('Invalid industry save');
+    for (const machine of saved.machines) {
+      const room = this.world.rooms.find(
+        (entry) =>
+          entry.id === machine.roomId ||
+          baseMachines.some(([id, , roomId]) => id === machine.id && roomId === machine.roomId),
+      );
+      if (
+        !room ||
+        typeof machine.id !== 'string' ||
+        seen.has(machine.id) ||
+        typeof machine.kind !== 'string' ||
+        !Number.isSafeInteger(machine.level) ||
+        machine.level < 1 ||
+        machine.level > 5 ||
+        ![machine.health, machine.charge, machine.fuelSeconds].every(
+          (value) => Number.isFinite(value) && value >= 0,
+        ) ||
+        machine.health > 1 ||
+        machine.charge > (machine.kind === 'Warp Drive' ? 7200 : 3600 * machine.level) ||
+        machine.fuelSeconds > 300 ||
+        typeof machine.installed !== 'boolean' ||
+        typeof machine.enabled !== 'boolean' ||
+        !Array.isArray(machine.links) ||
+        (machine.fluid !== null && !fluidMaterials.includes(machine.fluid)) ||
+        !Number.isSafeInteger(machine.width) ||
+        !Number.isSafeInteger(machine.height) ||
+        machine.width < 1 ||
+        machine.height < 1 ||
+        machine.width > 5 ||
+        machine.height > 5 ||
+        ![0, 90, 180, 270].includes(machine.orientation) ||
+        !Number.isSafeInteger(machine.point.x) ||
+        !Number.isSafeInteger(machine.point.y) ||
+        (machine.id.startsWith('machine:') &&
+          (!contains(room, machine.point) ||
+            !contains(room, {
+              x: machine.point.x + machine.width - 1,
+              y: machine.point.y + machine.height - 1,
+            }) ||
+            !contains(room, machine.approach)))
+      )
+        throw new Error('Invalid installed machine');
+      seen.add(machine.id);
+    }
+    for (const techId of saved.technologies) {
+      const tech = technologies.find((entry) => entry.id === techId);
+      if (!tech || !tech.requires.every((id) => saved.technologies.includes(id)))
+        throw new Error('Invalid technology graph');
+    }
+    if (
+      !saved.technologies.includes('T00') ||
+      new Set(saved.technologies).size !== saved.technologies.length ||
+      new Set(saved.sources).size !== saved.sources.length
+    )
+      throw new Error('Invalid industry identities');
+    for (const find of saved.finds) {
+      if (
+        typeof find.id !== 'string' ||
+        find.generatorVersion !== 1 ||
+        typeof find.definitionId !== 'string' ||
+        !Number.isFinite(find.quality) ||
+        find.quality < 0 ||
+        find.quality > 1 ||
+        !Number.isFinite(find.drawback) ||
+        find.drawback < 1 ||
+        find.drawback > 2 ||
+        seen.has(find.id) ||
+        !saved.sources.includes(find.source) ||
+        !rarities.includes(find.rarity) ||
+        !['storage', 'equipped', 'museum'].includes(find.location) ||
+        typeof find.restored !== 'boolean' ||
+        !Number.isSafeInteger(find.level) ||
+        find.level < 1 ||
+        !Number.isFinite(find.traits.efficiency) ||
+        find.traits.efficiency < 1 ||
+        find.traits.efficiency > 2 ||
+        !Number.isSafeInteger(find.age) ||
+        find.age < 0 ||
+        !Number.isSafeInteger(find.appearance)
+      )
+        throw new Error('Invalid unique find');
+      seen.add(find.id);
+      if (
+        find.echoSourceId &&
+        (!saved.finds.some(
+          (source) =>
+            source.id === find.echoSourceId &&
+            !source.echoSourceId &&
+            rarities.indexOf(source.rarity) >= 4,
+        ) ||
+          saved.finds.filter((entry) => entry.echoSourceId === find.echoSourceId).length > 1)
+      )
+        throw new Error('Invalid echo binding');
+    }
+    this.machines = copy(saved.machines);
+    this.unlocked = new Set(saved.technologies);
+    this.discoveries = new Set(saved.discoveries);
+    this.finds = copy(saved.finds);
+    this.sources = new Set(saved.sources);
+    this.branches = { ...saved.branches };
+    this.nextId = saved.nextId;
+    this.attachFixtures();
+    this.sync();
+  }
+}

@@ -13,6 +13,7 @@ import {
 } from './MaterialIcon.vue';
 
 const props = defineProps<{ cost: MaterialCost }>();
+const parts = computed(() => [props.cost, ...(props.cost.others ?? [])]);
 const dataAttributes = computed(() => ({
   'data-material': props.cost.material,
   'data-quantity': props.cost.quantity,
@@ -31,14 +32,18 @@ const dataAttributes = computed(() => ({
     <template
       v-if="cost.quantity"
     >
-      <MaterialIcon
-        :material="cost.material"
-      />
-      <b>{{ cost.quantity }}</b>
-      <small
-        v-if="materialShortage(cost)"
-        class="shortage"
-      >{{ cost.available }}/{{ cost.quantity }}</small>
+      <template
+        v-for="part in parts"
+        :key="part.material"
+      >
+        <MaterialIcon
+          :material="part.material"
+        /><b>{{ part.quantity }}</b>
+        <small
+          v-if="!part.committed && part.available < part.quantity"
+          class="shortage"
+        >{{ part.available }}/{{ part.quantity }}</small>
+      </template>
     </template>
     <small
       v-else

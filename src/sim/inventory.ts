@@ -1,24 +1,15 @@
+import {
+  isMaterialId,
+  type MaterialAmount,
+  type MaterialId,
+  materialIds,
+} from '../content/materials.ts';
+export type { MaterialAmount, MaterialId } from '../content/materials.ts';
 export type ComponentId = 'metalPlate' | 'mechanicalPart' | 'metalRod';
 export type OreId = 'ironOre' | 'copperOre' | 'titaniumOre';
 export type AdvancedMetalId = 'copperOre' | 'copperBar' | 'titaniumOre' | 'titaniumBar';
-export type MaterialId =
-  OreId | 'ironBar' | 'copperBar' | 'titaniumBar' | 'scrap' | 'frozenSeeds' | ComponentId;
-
-const optionalMaterials = [
-  'scrap',
-  'frozenSeeds',
-  'metalPlate',
-  'mechanicalPart',
-  'metalRod',
-  'copperOre',
-  'copperBar',
-  'titaniumOre',
-  'titaniumBar',
-] as const satisfies readonly MaterialId[];
-
 export type MaterialStock = Readonly<
-  Record<'ironOre' | 'ironBar', number> &
-    Partial<Record<(typeof optionalMaterials)[number], number>>
+  Record<'ironOre' | 'ironBar', number> & Partial<Record<MaterialId, number>>
 >;
 export type StockView = {
   readonly total: number;
@@ -26,109 +17,146 @@ export type StockView = {
   readonly available: number;
 };
 
-type Reservation = {
-  readonly material: MaterialId;
-  readonly quantity: number;
-};
-
-export class Inventory {
-  private readonly stock: Record<MaterialId, number>;
-  private readonly reservations = new Map<string, Reservation>();
-
-  constructor(stock: MaterialStock) {
-    for (const quantity of Object.values(stock)) {
-      if (!Number.isSafeInteger(quantity) || quantity < 0) {
-        throw new Error('Invalid stock quantity');
-      }
-    }
-    this.stock = {
-      scrap: 0,
-      frozenSeeds: 0,
-      metalPlate: 0,
-      mechanicalPart: 0,
-      metalRod: 0,
-      copperOre: 0,
-      copperBar: 0,
-      titaniumOre: 0,
-      titaniumBar: 0,
-      ...stock,
-    };
+function normalize(amounts: readonly MaterialAmount[]): MaterialAmount[] {
+  if (!amounts.length) throw new Error('Empty reservation');
+  const totals = new Map<MaterialId, number>();
+  for (const { material, quantity } of amounts) {
+    const total = (totals.get(material) ?? 0) + quantity;
+    if (
+      !isMaterialId(material) ||
+      !Number.isSafeInteger(quantity) ||
+      quantity <= 0 ||
+      !Number.isSafeInteger(total)
+    )
+      throw new Error('Invalid reservation');
+    totals.set(material, total);
   }
-
+  return [...totals]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([material, quantity]) => ({ material, quantity }));
+}
+function same(a: readonly MaterialAmount[], b: readonly MaterialAmount[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every(
+      (entry, index) =>
+        entry.material === b[index]?.material && entry.quantity === b[index]?.quantity,
+    )
+  );
+}
+export class Inventory {
+  private stock: Record<MaterialId, number>;
+  private readonly reservations = new Map<string, readonly MaterialAmount[]>();
+  constructor(stock: MaterialStock) {
+    this.stock = Inventory.validStock(stock);
+  }
+  private static validStock(stock: MaterialStock): Record<MaterialId, number> {
+    if (
+      !stock ||
+      typeof stock !== 'object' ||
+      !Object.hasOwn(stock, 'ironOre') ||
+      !Object.hasOwn(stock, 'ironBar') ||
+      Object.entries(stock).some(
+        ([key, value]) => !isMaterialId(key) || !Number.isSafeInteger(value) || value < 0,
+      )
+    )
+      throw new Error('Invalid stock quantity');
+    return Object.fromEntries(
+      materialIds.map((material) => [material, stock[material] ?? 0]),
+    ) as Record<MaterialId, number>;
+  }
   get totalUnits(): number {
     return Object.values(this.stock).reduce((total, quantity) => total + quantity, 0);
   }
-
   snapshot(): MaterialStock {
-    const stock = { ironOre: this.stock.ironOre, ironBar: this.stock.ironBar };
     return {
-      ...stock,
+      ironOre: this.stock.ironOre,
+      ironBar: this.stock.ironBar,
       ...Object.fromEntries(
-        optionalMaterials.filter((id) => this.stock[id] > 0).map((id) => [id, this.stock[id]]),
+        materialIds.filter((id) => this.stock[id] > 0).map((id) => [id, this.stock[id]]),
       ),
     };
   }
-
   restore(stock: MaterialStock): void {
-    for (const material of ['ironOre', 'ironBar'] as const) {
-      if (!Number.isSafeInteger(stock[material]) || stock[material] < 0) {
-        throw new Error('Invalid saved stock');
-      }
-    }
-    for (const material of optionalMaterials) {
-      const quantity = stock[material] ?? 0;
-      if (!Number.isSafeInteger(quantity) || quantity < 0) throw new Error('Invalid saved stock');
-      this.stock[material] = quantity;
-    }
-    this.stock.ironOre = stock.ironOre;
-    this.stock.ironBar = stock.ironBar;
+    const checked = Inventory.validStock(stock);
+    this.stock = checked;
     this.reservations.clear();
   }
-
   view(material: MaterialId): StockView {
     const total = this.stock[material];
     let reserved = 0;
-    for (const reservation of this.reservations.values()) {
-      if (reservation.material === material) reserved += reservation.quantity;
-    }
+    for (const reservation of this.reservations.values())
+      for (const amount of reservation)
+        if (amount.material === material) reserved += amount.quantity;
     return { total, reserved, available: total - reserved };
   }
-
-  reserve(id: string, material: MaterialId, quantity: number): boolean {
-    if (!id.trim() || !Number.isSafeInteger(quantity) || quantity <= 0) {
-      throw new Error('Invalid reservation');
-    }
+  reserveMany(id: string, amounts: readonly MaterialAmount[]): boolean {
+    if (!id.trim()) throw new Error('Invalid reservation');
+    const checked = normalize(amounts);
     const existing = this.reservations.get(id);
     if (existing) {
-      if (existing.material !== material || existing.quantity !== quantity) {
+      if (!same(existing, checked))
         throw new Error('Reservation ID already used for different materials');
-      }
       return true;
     }
-    if (this.view(material).available < quantity) return false;
-    this.reservations.set(id, { material, quantity });
+    if (checked.some(({ material, quantity }) => this.view(material).available < quantity))
+      return false;
+    this.reservations.set(id, checked);
     return true;
   }
-
-  withdraw(id: string, material: MaterialId, quantity: number): boolean {
+  reserve(id: string, material: MaterialId, quantity: number): boolean {
+    return this.reserveMany(id, [{ material, quantity }]);
+  }
+  withdrawMany(id: string, amounts: readonly MaterialAmount[]): boolean {
+    const checked = normalize(amounts);
     const reservation = this.reservations.get(id);
-    if (!reservation || reservation.material !== material || reservation.quantity !== quantity) {
-      return false;
-    }
-    if (this.stock[material] < quantity) throw new Error('Reservation exceeds stock');
-    this.stock[material] -= quantity;
+    if (!reservation || !same(reservation, checked)) return false;
+    if (checked.some(({ material, quantity }) => this.stock[material] < quantity))
+      throw new Error('Reservation exceeds stock');
+    for (const { material, quantity } of checked) this.stock[material] -= quantity;
     this.reservations.delete(id);
     return true;
   }
-
-  deposit(material: MaterialId, quantity: number): void {
-    const total = this.stock[material] + quantity;
-    if (!Number.isSafeInteger(quantity) || quantity <= 0 || !Number.isSafeInteger(total)) {
-      throw new Error('Invalid deposit');
-    }
-    this.stock[material] = total;
+  withdraw(id: string, material: MaterialId, quantity: number): boolean {
+    return this.withdrawMany(id, [{ material, quantity }]);
   }
 
+  /** Remove a delivered subset while retaining the rest of the same reservation. */
+  withdrawPart(id: string, amounts: readonly MaterialAmount[]): boolean {
+    const checked = normalize(amounts);
+    const reservation = this.reservations.get(id);
+    if (
+      !reservation ||
+      checked.some(
+        ({ material, quantity }) =>
+          (reservation.find((entry) => entry.material === material)?.quantity ?? 0) < quantity,
+      )
+    )
+      return false;
+    const remaining = reservation
+      .map((entry) => ({
+        ...entry,
+        quantity:
+          entry.quantity -
+          (checked.find((amount) => amount.material === entry.material)?.quantity ?? 0),
+      }))
+      .filter((entry) => entry.quantity > 0);
+    for (const { material, quantity } of checked) this.stock[material] -= quantity;
+    if (remaining.length) this.reservations.set(id, remaining);
+    else this.reservations.delete(id);
+    return true;
+  }
+  deposit(material: MaterialId, quantity: number): void {
+    const total = this.stock[material] + quantity;
+    if (
+      !isMaterialId(material) ||
+      !Number.isSafeInteger(quantity) ||
+      quantity <= 0 ||
+      !Number.isSafeInteger(total)
+    )
+      throw new Error('Invalid deposit');
+    this.stock[material] = total;
+  }
   release(id: string): boolean {
     return this.reservations.delete(id);
   }

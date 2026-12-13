@@ -4,6 +4,10 @@ import type {
   Room,
   Ship,
 } from '../sim/ship.ts';
+import {
+  industryRooms,
+  isIndustryRoomKind,
+} from './industryRooms.ts';
 import type {
   Station,
 } from './roomTemplates.ts';
@@ -11,6 +15,9 @@ import type {
 export type ExpansionRoomKind = NonNullable<Room['moduleKind']>;
 
 export const expansionModuleNames = {
+  ...(Object.fromEntries(
+    Object.entries(industryRooms).map(([id, room]) => [id, room.name]),
+  ) as Record<keyof typeof industryRooms, string>),
   advancedWorkshop: 'Advanced Workshop',
   robotBay: 'Robot Bay',
   probeBay: 'Probe Bay',
@@ -53,10 +60,13 @@ const equipment = {
     name: 'Drone Dock',
     facing: 'north',
   },
-} as const satisfies Record<ExpansionRoomKind, ModuleEquipment>;
+} as const satisfies Record<
+  'advancedWorkshop' | 'robotBay' | 'probeBay' | 'droneDock',
+  ModuleEquipment
+>;
 
 export function expansionEquipment(room: Room): { fixture: Fixture; station: Station } | null {
-  if (!room.moduleKind) return null;
+  if (!room.moduleKind || isIndustryRoomKind(room.moduleKind)) return null;
   const { fixture, point, name, facing } = equipment[room.moduleKind];
   return {
     fixture: { ...fixture, x: room.x + fixture.x, y: room.y + fixture.y },

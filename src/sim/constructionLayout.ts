@@ -8,6 +8,10 @@ import {
   hatchDirections,
 } from '../content/home.ts';
 import {
+  industryRooms,
+  isIndustryRoomKind,
+} from '../content/industryRooms.ts';
+import {
   type BlueprintPlacement,
   validPlacement,
 } from './blueprintPlacement.ts';
@@ -55,7 +59,7 @@ export type CorridorBuildKind = keyof typeof corridorKinds;
 export type ConstructionKind =
   'workshop' | 'storage' | 'hullRoom' | CorridorBuildKind | ExpansionRoomKind;
 
-export const compactRoomLimit = 12;
+export const compactRoomLimit = 256;
 
 export function compactRoomCount(ship: Ship): number {
   return ship.rooms.filter(
@@ -87,9 +91,10 @@ export function blueprintRoom(blueprint: PlacedBlueprint): Room {
     return { id: 'module-' + blueprint.id, x: blueprint.x, y: blueprint.y, width: 1, height: 1 };
   }
   const sideways = blueprint.rotation === 90 || blueprint.rotation === 270;
-  const width = blueprint.kind === 'workshop' ? 4 : 5;
+  const definition = isIndustryRoomKind(blueprint.kind) ? industryRooms[blueprint.kind] : null;
+  const width = definition?.width ?? (blueprint.kind === 'workshop' ? 4 : 5);
   const moduleKind = isExpansionRoomKind(blueprint.kind) ? blueprint.kind : null;
-  const height = moduleKind || blueprint.kind === 'hullRoom' ? 5 : 3;
+  const height = definition?.height ?? (moduleKind || blueprint.kind === 'hullRoom' ? 5 : 3);
   return {
     id: 'module-' + blueprint.id,
     x: blueprint.x,
@@ -115,6 +120,21 @@ function offsetsFor(ship: Ship): Record<string, number> {
 // Existing exterior solar wings and mounts occupy physical space even though
 // they are not walkable tiles. Test the proposed outer hull, not only its floor.
 function clearsExterior(world: Ship, room: Room): boolean {
+  const proposed = {
+    ...tilePosition({ x: room.x - 1, y: room.y - 1 }),
+    width: (room.width + 2) * 16,
+    height: (room.height + 2) * 16,
+  };
+  if (
+    world.exteriorEquipment?.some(
+      (equipment) =>
+        proposed.x < equipment.x + equipment.width &&
+        proposed.x + proposed.width > equipment.x &&
+        proposed.y < equipment.y + equipment.height &&
+        proposed.y + proposed.height > equipment.y,
+    )
+  )
+    return false;
   if (world.layoutId === 'home-v4') {
     const solar = solarPositionFor(world);
     const topLeft = tilePosition({ x: room.x - 1, y: room.y - 1 });
@@ -300,11 +320,7 @@ function computePlan(world: Ship, blueprint: PlacedBlueprint): ConstructionPlan 
   if (isCorridorKind(blueprint.kind)) return corridorPlan(world, blueprint, blueprint.kind);
   const room = blueprintRoom(blueprint);
   if (!clearsExterior(world, room)) return null;
-  if (
-    room.moduleKind &&
-    (!world.starterDeck || world.rooms.some((entry) => entry.moduleKind === room.moduleKind))
-  )
-    return null;
+  if (room.moduleKind && !world.starterDeck) return null;
   if (world.starterDeck) return starterModulePlan(world, room);
   try {
     const offsets = offsetsFor(world);
@@ -398,6 +414,7 @@ type PlanCache = {
   walls: Ship['walls'];
   index: ReturnType<typeof shipIndex>;
   locks: string;
+  exterior: Ship['exteriorEquipment'];
   plans: Map<string, ConstructionPlan | null>;
 };
 
@@ -417,6 +434,7 @@ function previewPlan(world: Ship, plan: ConstructionPlan): ConstructionPlan {
     ...plan,
     ship: {
       ...plan.ship,
+      ...(world.exteriorEquipment ? { exteriorEquipment: world.exteriorEquipment } : {}),
       doors,
       ...(world.lockedRooms ? { lockedRooms: new Set(world.lockedRooms) } : {}),
     },
@@ -433,9 +451,17 @@ export function planConstruction(world: Ship, blueprint: PlacedBlueprint): Const
     cache.rooms !== world.rooms ||
     cache.walls !== world.walls ||
     cache.index !== index ||
-    cache.locks !== locks
+    cache.locks !== locks ||
+    cache.exterior !== world.exteriorEquipment
   ) {
-    cache = { rooms: world.rooms, walls: world.walls, index, locks, plans: new Map() };
+    cache = {
+      rooms: world.rooms,
+      walls: world.walls,
+      index,
+      locks,
+      exterior: world.exteriorEquipment,
+      plans: new Map(),
+    };
     planCache.set(world, cache);
   }
   const key = JSON.stringify(blueprint);

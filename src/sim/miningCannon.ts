@@ -81,9 +81,13 @@ export type CannonSnapshot = {
   readonly fragments: readonly Fragment[];
   readonly collected: readonly string[];
   readonly upgrade: Upgrade | null;
+  readonly mountCooldowns?: readonly (readonly [string, number])[];
 };
 
+export type CannonTuning = ReturnType<typeof cannonLevel>;
+
 export type CannonContext = {
+  readonly tuning?: Partial<CannonTuning>;
   readonly muzzle: FloorTile;
   readonly operational: boolean;
   readonly grantedWatts: number;
@@ -92,6 +96,7 @@ export type CannonContext = {
   readonly forward?: FloorTile;
   readonly clearShot?: ShotClearance;
   readonly capture?: { ids: readonly string[]; intake: FloorTile; speed: number };
+  readonly mountId?: string;
 };
 
 function compareId(a: string, b: string): number {
@@ -162,6 +167,9 @@ export class MiningCannon {
   private currentLevel = 1;
   private automatic = true;
   private cooldown = 0;
+  private readonly mountCooldowns = new Map<string, number>();
+  extractionAllowed: (target: SpaceTarget) => boolean = () => true;
+  onMountShot: (id: string) => void = () => undefined;
   private nextShotId = 1;
   private readonly damage = new Map<SpaceTargetId, number>();
   private readonly emitted = new Map<SpaceTargetId, number>();
@@ -337,17 +345,21 @@ export class MiningCannon {
     muzzle: FloorTile,
     direction: FiringDirection = null,
     clearShot?: ShotClearance,
+    tuning?: Partial<CannonTuning>,
   ): boolean {
-    return this.automatic && !this.pending && !!this.nearest(muzzle, direction, clearShot);
+    return (
+      this.automatic && !this.pending && !!this.nearest(muzzle, direction, clearShot, tuning?.range)
+    );
   }
 
   aimVector(
     muzzle: FloorTile,
     direction: FiringDirection,
     clearShot?: ShotClearance,
+    tuning?: Partial<CannonTuning>,
   ): FloorTile | undefined {
     if (!this.automatic || this.pending) return undefined;
-    const target = this.nearest(muzzle, direction, clearShot);
+    const target = this.nearest(muzzle, direction, clearShot, tuning?.range);
     return target
       ? { x: target.position.x - muzzle.x, y: target.position.y - muzzle.y }
       : undefined;
@@ -357,13 +369,14 @@ export class MiningCannon {
     muzzle: FloorTile,
     direction: FiringDirection,
     clearShot?: ShotClearance,
+    range = this.settings.range,
   ): SpaceTarget | undefined {
-    const range = this.settings.range;
     return this.universe
       .around(muzzle, range)
       .filter(
         (target) =>
           this.canHit(target) &&
+          this.extractionAllowed(target) &&
           this.targetHealth(target) > 0 &&
           !this.universe.hasExtractionReservation(target.id) &&
           forwardProjection(
@@ -392,8 +405,8 @@ export class MiningCannon {
     target: SpaceTarget,
     direction: FiringDirection,
     clearShot?: ShotClearance,
+    settings = this.settings,
   ): void {
-    const settings = this.settings;
     this.cooldown = settings.cooldownSeconds;
     const count = Math.min(settings.salvo, maxProjectiles - this.shots.length);
     for (let index = 0; index < count && this.nextShotId < Number.MAX_SAFE_INTEGER; index++) {
@@ -574,6 +587,7 @@ export class MiningCannon {
   tick(dt: number, context: CannonContext): string[] {
     if (!Number.isFinite(dt) || dt <= 0 || dt > fixedStep + epsilon)
       throw new Error('Cannon requires a fixed simulation step');
+    const settings = { ...this.settings, ...context.tuning };
     const captured = this.advanceFragments(dt, context.capture);
     this.visibleImpacts = this.visibleImpacts.flatMap((impact) => {
       const age = impact.age + dt;
@@ -589,16 +603,30 @@ export class MiningCannon {
       this.pending ||
       !validPoint(context.muzzle) ||
       !Number.isFinite(context.grantedWatts) ||
-      context.grantedWatts < this.settings.watts
+      context.grantedWatts < settings.watts
     )
       return captured;
-    this.cooldown = Math.max(0, this.cooldown - dt);
-    if (this.cooldown > epsilon) return captured;
+    if (context.mountId) {
+      for (const [id, cooldown] of this.mountCooldowns)
+        this.mountCooldowns.set(id, Math.max(0, cooldown - dt));
+      if ((this.mountCooldowns.get(context.mountId) ?? 0) > epsilon) return captured;
+    } else {
+      this.cooldown = Math.max(0, this.cooldown - dt);
+      if (this.cooldown > epsilon) return captured;
+    }
     const facing =
       context.forward ?? (context.eastFacing ? 'east' : context.southFacing ? 'south' : null);
-    const target = this.nearest(context.muzzle, facing, context.clearShot);
-    if (target && this.nextShotId < Number.MAX_SAFE_INTEGER)
-      this.fire(context.muzzle, target, facing, context.clearShot);
+    const target = this.nearest(context.muzzle, facing, context.clearShot, settings.range);
+    if (target && this.nextShotId < Number.MAX_SAFE_INTEGER) {
+      this.fire(context.muzzle, target, facing, context.clearShot, settings);
+      if (context.mountId) this.mountCooldowns.set(context.mountId, settings.cooldownSeconds);
+      if (context.mountId) this.onMountShot(context.mountId);
+    }
+    if (context.mountId)
+      this.cooldown = Math.min(
+        this.settings.cooldownSeconds,
+        Math.max(0, ...this.mountCooldowns.values()),
+      );
     return captured;
   }
 
@@ -668,6 +696,7 @@ export class MiningCannon {
       fragments: this.fragments,
       collected: this.collectedIds,
       upgrade: this.upgrade,
+      ...(this.mountCooldowns.size ? { mountCooldowns: [...this.mountCooldowns] } : {}),
     };
   }
 
@@ -830,6 +859,22 @@ export class MiningCannon {
       cooldownLimit === settings.cooldownSeconds
         ? saved.cooldown
         : settings.cooldownSeconds * (saved.cooldown / cooldownLimit);
+    if (saved.mountCooldowns !== undefined) {
+      if (!expanded || !Array.isArray(saved.mountCooldowns) || saved.mountCooldowns.length > 128)
+        throw new Error('Invalid cannon mount cooldowns');
+      for (const [id, cooldown] of saved.mountCooldowns) {
+        if (
+          typeof id !== 'string' ||
+          !id.trim() ||
+          cannon.mountCooldowns.has(id) ||
+          !Number.isFinite(cooldown) ||
+          cooldown < 0 ||
+          cooldown > 60
+        )
+          throw new Error('Invalid cannon mount cooldown');
+        cannon.mountCooldowns.set(id, cooldown);
+      }
+    }
     cannon.nextShotId = saved.nextShotId;
     cannon.shots = saved.projectiles.map(copyMotion);
     cannon.debris = saved.fragments.map(copyMotion);

@@ -106,7 +106,24 @@ export const stations = stationOrder.map((id) => {
 });
 
 export function stationsFor(ship?: Ship): readonly Station[] {
-  if (ship?.starterDeck) return [...starterDeckStations, ...expansionStations(ship)];
+  if (ship?.starterDeck)
+    return [
+      ...starterDeckStations,
+      ...expansionStations(ship),
+      ...ship.fixtures.flatMap((fixture): Station[] =>
+        fixture.machine
+          ? [
+            {
+              id: fixture.id,
+              name: fixture.machine.name,
+              action: 'Inspect ' + fixture.machine.name,
+              result: 'Working on ' + fixture.machine.name,
+              tiles: [fixture.machine.approach],
+              facing: fixture.machine.approach.y > fixture.y ? 'north' : 'south',
+            },
+          ]
+          : []),
+    ];
   return ship?.layoutId === 'home-v4' ? modularStations : stations;
 }
 

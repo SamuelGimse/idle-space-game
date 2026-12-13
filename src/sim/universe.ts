@@ -1,3 +1,7 @@
+import {
+  type MaterialId,
+  materialNames,
+} from '../content/materials.ts';
 import type {
   OreId,
 } from './inventory.ts';
@@ -54,6 +58,7 @@ export type SpaceTarget = {
   readonly stock: number;
   readonly deepStock: number;
   readonly ore?: OreId;
+  readonly mineral?: MaterialId;
   readonly planetBiome?: PlanetBiomeId;
   readonly orbit?: { readonly radius: number; readonly period: number; readonly phase: number };
 };
@@ -76,6 +81,40 @@ export const spaceTargets: readonly SpaceTarget[] = [
     radius: 56,
     stock: 8,
     deepStock: 0,
+  },
+];
+
+// Deterministic early samples; the historical wreck and iron deposit keep their IDs and stock.
+const industryStarterTargets: readonly SpaceTarget[] = [
+  {
+    id: 'industry:starter:silicates',
+    name: 'Silicate outcrop',
+    kind: 'asteroid',
+    position: { x: 1600, y: -800 },
+    radius: 52,
+    stock: 8,
+    deepStock: 0,
+    mineral: 'silicates',
+  },
+  {
+    id: 'industry:starter:ice',
+    name: 'Water ice outcrop',
+    kind: 'asteroid',
+    position: { x: 2450, y: -1400 },
+    radius: 48,
+    stock: 8,
+    deepStock: 0,
+    mineral: 'waterIce',
+  },
+  {
+    id: 'industry:starter:copper',
+    name: 'Copper outcrop',
+    kind: 'asteroid',
+    position: { x: 2450, y: 550 },
+    radius: 52,
+    stock: 10,
+    deepStock: 0,
+    ore: 'copperOre',
   },
 ];
 
@@ -390,35 +429,54 @@ export function generateSector(x: number, y: number, advancedOres = false): read
 
   // Keep one in four stellar cells. Even columns and odd rows include the existing
   // companion planets of orbital rings, world engines and hollow planet structures.
-  return bodies.flatMap((body) => {
-    if (body.kind === 'planet') {
-      if (!keepOuterPlanet(x, y)) return [];
-      const radius = outerPlanetRadius(x, y);
-      return [
-        radius > body.radius ? { ...body, id: `sector:${x}:${y}:outerPlanet`, radius } : body,
-      ];
-    }
-    // Copper and titanium keep their original deposits and IDs in charted saves.
-    if (
-      body.kind === 'asteroid' &&
-      body.ore &&
-      body.ore !== 'ironOre' &&
-      fraction(x, y, 655) >= 0.5
-    )
-      return [];
-    const { salt, chance } = outerBodyPopulation[body.kind];
-    const extent = body.radius + (body.orbit?.radius ?? 0) + planetFlightClearance;
-    return outerSpacePopulation(x, y, salt, chance) &&
-      intersectingPlanets(body.position, extent, true).next().done
-      ? [body]
-      : [];
-  });
+  return bodies
+    .flatMap((body) => {
+      if (body.kind === 'planet') {
+        if (!keepOuterPlanet(x, y)) return [];
+        const radius = outerPlanetRadius(x, y);
+        return [
+          radius > body.radius ? { ...body, id: `sector:${x}:${y}:outerPlanet`, radius } : body,
+        ];
+      }
+      // Copper and titanium keep their original deposits and IDs in charted saves.
+      if (
+        body.kind === 'asteroid' &&
+        body.ore &&
+        body.ore !== 'ironOre' &&
+        fraction(x, y, 655) >= 0.5
+      )
+        return [];
+      const { salt, chance } = outerBodyPopulation[body.kind];
+      const extent = body.radius + (body.orbit?.radius ?? 0) + planetFlightClearance;
+      return outerSpacePopulation(x, y, salt, chance) &&
+        intersectingPlanets(body.position, extent, true).next().done
+        ? [body]
+        : [];
+    })
+    .map((body) => {
+      if (body.kind !== 'asteroid' || body.ore || fraction(x, y, 702) > 0.6) return body;
+      const distance = Math.max(Math.abs(x), Math.abs(y));
+      const mineral: MaterialId =
+        distance > 80 && fraction(x, y, 703) < 0.08
+          ? 'prismDust'
+          : distance > 24 && fraction(x, y, 704) < 0.15
+            ? 'coreMineral'
+            : fraction(x, y, 705) < 0.35
+              ? 'waterIce'
+              : 'silicates';
+      return {
+        ...body,
+        id: `sector:${x}:${y}:industryDeposit`,
+        name: materialNames[mineral] + ' deposit',
+        mineral,
+      };
+    });
 }
 
 function sectorAddress(id: SpaceTargetId): readonly [number, number] | null {
   if (typeof id !== 'string') return null;
   const match =
-    /^sector:(-?\d+):(-?\d+):(asteroid|mineral|wreck|planet|outerPlanet|comet|biomeRock|biomeWreck|biomeComet)$/.exec(
+    /^sector:(-?\d+):(-?\d+):(asteroid|mineral|wreck|planet|outerPlanet|comet|biomeRock|biomeWreck|biomeComet|industryDeposit)$/.exec(
       id,
     );
   return match ? [Number(match[1]), Number(match[2])] : null;
@@ -561,7 +619,9 @@ export class Universe {
   }
 
   private generatedTarget(id: SpaceTargetId): SpaceTarget | undefined {
-    const fixed = spaceTargets.find((target) => target.id === id);
+    const fixed = [...spaceTargets, ...(this.advancedOres ? industryStarterTargets : [])].find(
+      (target) => target.id === id,
+    );
     if (fixed) return fixed;
     const address = sectorAddress(id);
     return address ? this.sector(...address).find((target) => target.id === id) : undefined;
@@ -641,10 +701,11 @@ export class Universe {
     return true;
   }
 
-  deliverExtraction(owner: string, receive: (ore: OreId) => boolean): boolean {
+  deliverExtraction(owner: string, receive: (ore: MaterialId) => boolean): boolean {
     const claim = this.claims.get(owner);
     if (!claim?.cargo || this.delivering.has(owner)) return false;
-    const ore = this.base(claim.targetId)?.ore ?? 'ironOre';
+    const target = this.base(claim.targetId);
+    const ore = target?.mineral ?? target?.ore ?? 'ironOre';
     this.delivering.add(owner);
     try {
       if (!receive(ore)) return false;
@@ -702,6 +763,7 @@ export class Universe {
       result.push(target);
     };
     for (const target of spaceTargets) append(target.id);
+    if (this.advancedOres) for (const target of industryStarterTargets) append(target.id);
     const minX = Math.floor((bounds.x - margin) / sectorSize);
     const maxX = Math.floor((bounds.x + bounds.width + margin) / sectorSize);
     const minY = Math.floor((bounds.y - margin) / sectorSize);

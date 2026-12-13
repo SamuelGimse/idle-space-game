@@ -683,6 +683,7 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
         : damagedPip
           ? { botFeet: damagedPip.position, botDamaged: true, botCarried: damagedPip.carried }
           : {}),
+      robots: session.industryRobots.readout,
       botDirection: session.bot.travel.direction,
       botCargo: session.botCargo,
       botActivity: session.bot.pose,

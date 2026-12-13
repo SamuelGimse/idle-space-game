@@ -30,6 +30,7 @@ export type Panel =
 export const workTabs = [
   { id: 'work', label: 'Work' },
   { id: 'production', label: 'Production' },
+  { id: 'industry', label: 'Industry' },
   { id: 'construction', label: 'Construction' },
   { id: 'upgrade', label: 'Upgrade' },
 ] as const;

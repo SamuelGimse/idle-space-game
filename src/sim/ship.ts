@@ -19,7 +19,12 @@ export type CorridorExit = {
 
 export type Room = Rectangle & {
   readonly id: string;
-  readonly moduleKind?: 'advancedWorkshop' | 'robotBay' | 'probeBay' | 'droneDock';
+  readonly moduleKind?:
+    | 'advancedWorkshop'
+    | 'robotBay'
+    | 'probeBay'
+    | 'droneDock'
+    | import('../content/industryRooms.ts').IndustryRoomKind;
   readonly roundedBow?: true;
   readonly corridor?: {
     readonly floor: readonly FloorTile[];
@@ -33,6 +38,13 @@ export type Room = Rectangle & {
 export type Fixture = Rectangle & {
   /** Wall-mounted equipment can be interacted with without obstructing the floor. */
   readonly walkable?: true;
+  readonly machine?: {
+    readonly name: string;
+    readonly approach: FloorTile;
+    readonly installed: boolean;
+    readonly level: number;
+    readonly health: number;
+  };
   readonly id:
     | 'bed'
     | 'nightstand'
@@ -80,7 +92,8 @@ export type Fixture = Rectangle & {
     | 'advancedWorkbench'
     | 'bayRobotDock'
     | 'advancedProbeCradle'
-    | 'droneDock';
+    | 'droneDock'
+    | `machine:${string}`;
 };
 
 export type Door = {
@@ -100,6 +113,11 @@ export type Ship = {
   readonly layoutId?: 'home-v4';
   readonly starterDeck?: true;
   readonly lockedRooms?: Set<string>;
+  readonly exteriorEquipment?: readonly (Rectangle & {
+    readonly id: string;
+    readonly kind: string;
+    readonly side: HatchFacing;
+  })[];
 };
 
 export function tileKey(tile: FloorTile): string {

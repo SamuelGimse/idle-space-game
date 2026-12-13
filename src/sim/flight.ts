@@ -267,11 +267,19 @@ export class ShipSystems {
   private get mass(): number {
     if (!this.ship.starterDeck) return this.referenceHullMass;
     // One floor tile and one carried inventory unit each add one normalized mass unit.
-    return Math.max(1, this.ship.floorTiles.length) + this.cargoMass();
+    return (
+      Math.max(1, this.ship.floorTiles.length) +
+      this.cargoMass() +
+      (this.ship.exteriorEquipment ?? []).reduce(
+        (mass, equipment) => mass + (equipment.width * equipment.height) / 256,
+        0,
+      )
+    );
   }
 
+  extraElectricDrives: () => number = () => 0;
   private get electricDrives(): number {
-    return this.auxiliaryElectricDrive || this.boostFuel ? 2 : 1;
+    return (this.auxiliaryElectricDrive || this.boostFuel ? 2 : 1) + this.extraElectricDrives();
   }
 
   private get canInstallAuxiliaryDrive(): boolean {
@@ -380,18 +388,23 @@ export class ShipSystems {
     }
   }
 
+  extraGeneration: () => number = () => 0;
+  extraReserve: () => number = () => 0;
+  settleExtra: (seconds: number, net: number) => void = () => undefined;
   get generation(): number {
-    return this.solarEnabled && !this.evaSolarDamaged ? solarArrayWatts : 0;
+    return (
+      (this.solarEnabled && !this.evaSolarDamaged ? solarArrayWatts : 0) + this.extraGeneration()
+    );
   }
   get solarCapacity(): number {
-    return solarArrayWatts;
+    return solarArrayWatts + this.extraGeneration();
   }
   get electricalCapacity(): number {
     return this.solarCapacity + (this.batteryCharge === null ? 0 : starterBatteryRate);
   }
   get availablePower(): number {
     const reserve = Math.min(starterBatteryRate, (this.batteryCharge ?? 0) / simulationStep);
-    return this.generation + reserve;
+    return this.generation + reserve + this.extraReserve();
   }
   get battery() {
     if (this.batteryCharge === null) return null;
@@ -416,6 +429,7 @@ export class ShipSystems {
     this.batteryWatts = (next - this.batteryCharge) / seconds;
     this.batteryLoadWatts = supplied;
     this.batteryCharge = next;
+    this.settleExtra(seconds, solar - supplied - this.batteryWatts);
   }
   get furnaceDamaged(): boolean {
     return this.damaged;
@@ -740,6 +754,32 @@ export class ShipSystems {
     this.courseStopsAtEnd = false;
     this.braking = this.speed > epsilon;
     this.releaseKeys();
+    return true;
+  }
+
+  /** A mapped jump still uses the ship's actual hull and destination collision geometry. */
+  warpTo(id: SpaceTargetId): boolean {
+    const target = this.universe.target(id);
+    if (
+      !this.ship.starterDeck ||
+      this.evaHold ||
+      !this.stopped ||
+      !target ||
+      !this.universe.isKnown(id)
+    )
+      return false;
+    const destination = {
+      x: target.position.x - target.radius - hullRadius(this.hull) - 220,
+      y: target.position.y,
+    };
+    const nearby = this.universe.around(destination, hullRadius(this.hull) + 1200);
+    const safe = nearestSafePosition(destination, this.hull, nearby);
+    if (!canOccupy(safe, this.hull, nearby)) return false;
+    this.brake();
+    this.orbitDestination = null;
+    this.location = safe;
+    this.motion = zero();
+    this.force = zero();
     return true;
   }
 

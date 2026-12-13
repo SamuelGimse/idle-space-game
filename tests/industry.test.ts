@@ -1,0 +1,383 @@
+import {
+  expect,
+  test,
+} from 'vitest';
+
+import {
+  createStarterHome,
+  stationFor,
+} from '../src/content/home.ts';
+import {
+  catalogInputs,
+  industryRecipes,
+  industryUpgrades,
+  originalCatalog,
+  technologies,
+} from '../src/content/industryCatalog.ts';
+import {
+  industryRooms,
+} from '../src/content/industryRooms.ts';
+import {
+  materialIds,
+} from '../src/content/materials.ts';
+import {
+  recipeFor,
+  recipeInputs,
+} from '../src/content/recipes.ts';
+import {
+  BuildQueue,
+} from '../src/sim/buildQueue.ts';
+import {
+  Industry,
+} from '../src/sim/industry.ts';
+import {
+  Inventory,
+} from '../src/sim/inventory.ts';
+import {
+  ProductionOrders,
+} from '../src/sim/production.ts';
+import {
+  CrewSession,
+} from '../src/sim/session.ts';
+
+function transport(orders: ProductionOrders, station: string): void {
+  const task = orders.nextTransport(() => true);
+  expect(task?.stationId).toBe(station);
+  if (!task) throw new Error('Missing physical transport');
+  expect(orders.arrive(task)).toBe(true);
+  expect(orders.arrive(task)).toBe(false);
+}
+
+function until(session: CrewSession, done: () => boolean): void {
+  for (let step = 0; step < 6000 && !done(); step++) session.tick(0.1);
+  expect(done(), session.status + '\n' + JSON.stringify(session.snapshot().production.orders)).toBe(
+    true,
+  );
+}
+
+test('all original recipes and technologies retain exact costs, times and dependencies', () => {
+  expect(materialIds).toHaveLength(35);
+  expect(Object.keys(industryRooms)).toHaveLength(42);
+  expect(industryRecipes).toHaveLength(79);
+  expect(technologies).toHaveLength(29);
+  expect(industryUpgrades).toHaveLength(19);
+  for (const source of originalCatalog.recipes) {
+    const recipe = recipeFor(source.id as `R${number}`);
+    expect(recipeInputs(recipe)).toEqual(catalogInputs(source.inputs));
+    expect(recipe.durationSeconds).toBe(source.seconds);
+    expect(recipe.powerWatts).toBe(source.power * 15);
+  }
+  const visited = new Set<string>();
+  function visit(id: string, path: string[]): void {
+    expect(path).not.toContain(id);
+    const tech = technologies.find((entry) => entry.id === id);
+    expect(tech).toBeDefined();
+    if (visited.has(id)) return;
+    for (const dependency of tech?.requires ?? []) visit(dependency, [...path, id]);
+    visited.add(id);
+  }
+  for (const tech of technologies) visit(tech.id, []);
+});
+
+test('multi-material reservations and withdrawals are atomic, idempotent and shared with construction', () => {
+  const stock = new Inventory({ ironOre: 0, ironBar: 2, copperBar: 1 });
+  const costs = [
+    { material: 'ironBar' as const, quantity: 2 },
+    { material: 'copperBar' as const, quantity: 1 },
+  ];
+  expect(stock.reserve('construction', 'copperBar', 1)).toBe(true);
+  expect(stock.reserveMany('frame', costs)).toBe(false);
+  expect(stock.view('ironBar').reserved).toBe(0);
+  stock.release('construction');
+  expect(stock.reserveMany('frame', costs)).toBe(true);
+  expect(stock.reserveMany('frame', [...costs].reverse())).toBe(true);
+  expect(stock.withdraw('frame', 'ironBar', 2)).toBe(false);
+  expect(stock.view('copperBar').total).toBe(1);
+  expect(stock.withdrawMany('frame', costs)).toBe(true);
+  expect(stock.withdrawMany('frame', costs)).toBe(false);
+  expect(stock.totalUnits).toBe(0);
+});
+
+test('two transport workers own different loads and resume both after saving', () => {
+  const orders = new ProductionOrders({ ironOre: 0, ironBar: 2, copperBar: 1, silicates: 1 });
+  orders.submit('glass', 'R08', { stationId: 'machine:furnace' });
+  orders.submit('frame', 'R09', { stationId: 'machine:bench' });
+  const a = orders.nextTransport(() => true, 'robot-a');
+  if (!a) throw new Error('Missing first load');
+  expect(orders.claimTransport(a)).toBe(true);
+  const b = orders.nextTransport(() => true, 'robot-b');
+  if (!b) throw new Error('Missing second load');
+  expect(a.orderId).not.toBe(b.orderId);
+  expect(orders.claimTransport(b)).toBe(true);
+  expect(orders.arrive(a)).toBe(true);
+  expect(orders.arrive(b)).toBe(true);
+  expect(orders.carriedMaterialFor('robot-a')).toBe('silicates');
+  expect(orders.carriedMaterialFor('robot-b')).toBe('ironBar');
+  const saved = orders.snapshot();
+  const restored = new ProductionOrders();
+  restored.restore(saved);
+  expect(restored.snapshot()).toEqual(saved);
+  const deliverA = restored.nextTransport(() => true, 'robot-a');
+  const deliverB = restored.nextTransport(() => true, 'robot-b');
+  if (!deliverA || !deliverB) throw new Error('Missing delivery custody');
+  expect(restored.arrive({ ...deliverA, workerId: 'robot-b' })).toBe(false);
+  expect(restored.arrive(deliverA)).toBe(true);
+  expect(restored.arrive(deliverB)).toBe(true);
+  expect(restored.activeOrders).toHaveLength(2);
+  expect(restored.stock('ironBar').total).toBe(0);
+  expect(restored.stock('copperBar').total).toBe(0);
+});
+
+test('two manufactured haulers use physical paths, slots and independently saved batteries', () => {
+  let session = new CrewSession(createStarterHome(false));
+  const saved = session.snapshot();
+  saved.production.stock = {
+    ironOre: 20,
+    ironBar: 100,
+    copperBar: 100,
+    glass: 20,
+    silicates: 10,
+    frame: 30,
+    circuit: 30,
+    driveUnit: 10,
+  };
+  if (!saved.industry) throw new Error('Missing industrial state');
+  saved.industry.technologies = technologies.map((tech) => tech.id);
+  session.restore(saved);
+  session.director.setClock(420);
+  function manufacture(recipe: 'R22' | 'R24' | 'R25'): void {
+    expect(session.shipRooms.some((room) => session.requestIndustryRecipe(recipe, room.id))).toBe(
+      true,
+    );
+    until(
+      session,
+      () =>
+        !session
+          .snapshot()
+          .production.orders.some(
+            (order) => order.recipeId === recipe && order.status !== 'completed',
+          ),
+    );
+  }
+  manufacture('R22');
+  manufacture('R24');
+  manufacture('R25');
+  manufacture('R25');
+  expect(session.industryRobots.readout).toHaveLength(2);
+  expect(session.robotCapacity?.maximum).toBe(4);
+  session.director.setClock(0);
+  expect(session.requestIndustryRecipe('R08', 'smelter')).toBe(true);
+  expect(session.requestIndustryRecipe('R09', 'makerLab')).toBe(true);
+  until(session, () => session.industryRobots.readout.some((robot) => !!robot.cargo));
+  const transit = session.snapshot();
+  const carrierIds = transit.production.orders
+    .filter((order) => order.carrierId)
+    .map((order) => order.carrierId);
+  expect(carrierIds.length).toBeGreaterThan(0);
+  session = new CrewSession(createStarterHome(false));
+  session.restore(transit);
+  expect(session.snapshot().industryRobots).toEqual(transit.industryRobots);
+  until(session, () =>
+    session
+      .snapshot()
+      .production.orders.some((order) => order.recipeId === 'R09' && order.status === 'smelting'));
+  expect(session.industryRobots.readout.every((robot) => robot.slot === 'active')).toBe(true);
+});
+
+test('different installed machines process concurrently while each machine keeps its own queue', () => {
+  const stock = new Inventory({ ironOre: 0, ironBar: 4, copperBar: 2, silicates: 1 });
+  let orders = new ProductionOrders(undefined, stock);
+  orders.submit('glass', 'R08', { stationId: 'machine:furnace' });
+  orders.submit('frame', 'R09', { stationId: 'machine:bench' });
+  orders.submit('next-frame', 'R09', { stationId: 'machine:bench' });
+  transport(orders, 'coffin');
+  transport(orders, 'machine:furnace');
+  transport(orders, 'coffin');
+  transport(orders, 'machine:bench');
+  expect(orders.nextTransport(() => true)).toBeNull();
+  orders.tick(3);
+  orders.workCraft('frame', 3);
+  expect(orders.get('glass')?.progressSeconds).toBe(3);
+  expect(orders.get('frame')?.progressSeconds).toBe(3);
+  const saved = orders.snapshot();
+  orders = new ProductionOrders();
+  orders.restore(saved);
+  orders.tick(100);
+  orders.workCraft('frame', 100);
+  transport(orders, 'machine:furnace');
+  transport(orders, 'coffin');
+  transport(orders, 'machine:bench');
+  transport(orders, 'coffin');
+  expect(orders.stock('glass').total).toBe(1);
+  expect(orders.stock('frame').total).toBe(1);
+  expect(orders.get('next-frame')?.status).toBe('reserved');
+  expect(orders.stock('ironBar').reserved).toBe(2);
+  const before = orders.snapshot();
+  const corrupt = structuredClone(before);
+  const firstOrder = corrupt.orders[0];
+  if (!firstOrder) throw new Error('Missing fixture');
+  firstOrder.recipeId = 'R999';
+  expect(() => orders.restore(corrupt)).toThrow();
+  expect(orders.snapshot()).toEqual(before);
+});
+
+test('new room blueprints exceed twelve rooms and allow repeated special rooms', () => {
+  const stock = new Inventory({ ironOre: 0, ironBar: 30 });
+  const world = createStarterHome(false);
+  const queue = new BuildQueue(stock, world);
+  for (let index = 0; index < 20; index++) queue.add('industry-workshop');
+  queue.add('robotBay');
+  queue.add('robotBay');
+  const saved = queue.snapshot();
+  queue.restore(saved);
+  expect(queue.rows).toHaveLength(22);
+});
+
+test('Callum physically delivers multi-resource components and completes laboratory research after reload', () => {
+  let session = new CrewSession(createStarterHome(false));
+  const saved = session.snapshot();
+  saved.production.stock = {
+    ironOre: 0,
+    ironBar: 20,
+    copperBar: 20,
+    silicates: 8,
+    glass: 5,
+    scrap: 2,
+  };
+  session.restore(saved);
+  session.director.setClock(420);
+  expect(session.requestIndustryRecipe('R09', 'makerLab')).toBe(true);
+  until(session, () =>
+    session
+      .snapshot()
+      .production.orders.some((order) => order.recipeId === 'R09' && order.progressSeconds > 1));
+  const midway = session.snapshot();
+  session = new CrewSession(createStarterHome(false));
+  session.restore(midway);
+  until(session, () => session.materialStock.frame.total === 1);
+  expect(session.materialStock.ironBar.total).toBe(18);
+  expect(session.materialStock.copperBar.total).toBe(19);
+  expect(session.requestIndustryRecipe('T03', 'makerLab')).toBe(true);
+  until(session, () => session.industry.hasTechnology('T03'));
+  expect(session.materialStock.glass.total).toBe(4);
+  expect(session.snapshot().crewXp?.research).toBeCloseTo(60);
+});
+
+test('separately installed machines keep physical IDs, placement and partially completed construction', () => {
+  const world = createStarterHome(false);
+  let session = new CrewSession(world);
+  const saved = session.snapshot();
+  saved.production.stock = { ironOre: 0, ironBar: 30, copperBar: 20 };
+  session.restore(saved);
+  session.director.setClock(420);
+  expect(session.requestIndustryRecipe('R01', 'storage')).toBe(true);
+  const planned = session.industry
+    .snapshot()
+    .machines.find((machine) => machine.id.startsWith('machine:'));
+  expect(planned?.installed).toBe(false);
+  if (!planned) throw new Error('Missing installation');
+  expect(stationFor(planned.id, world)?.tiles).toEqual([planned.approach]);
+  until(session, () =>
+    session
+      .snapshot()
+      .production.orders.some((order) => order.recipeId === 'R01' && order.progressSeconds > 2));
+  const midway = session.snapshot();
+  session = new CrewSession(createStarterHome(false));
+  session.restore(midway);
+  until(session, () => session.industry.machine(planned.id)?.installed === true);
+  expect(session.materialStock.ironBar.total).toBe(28);
+  expect(session.materialStock.copperBar.total).toBe(19);
+  const after = session.snapshot();
+  const corrupt = structuredClone(after);
+  const firstMachine = corrupt.industry?.machines[0];
+  if (corrupt.industry && firstMachine)
+    corrupt.industry.machines.push(structuredClone(firstMachine));
+  expect(() => session.restore(corrupt)).toThrow();
+  expect(session.snapshot()).toEqual(after);
+});
+
+test('unique salvage retains its identity and properties and never enters consumable stock', () => {
+  const session = new CrewSession(createStarterHome(false));
+  session.industry.salvage('wreck:sample');
+  const first = session.industry.snapshot();
+  session.industry.salvage('wreck:sample');
+  expect(session.industry.snapshot()).toEqual(first);
+  expect(first.finds).toHaveLength(1);
+  const saved = session.snapshot();
+  const restored = new CrewSession(createStarterHome(false));
+  restored.restore(saved);
+  expect(restored.industry.items).toEqual(first.finds);
+  expect(restored.materialStock.brokenBoard.total).toBe(1);
+  expect(restored.materialStock.robotParts.total).toBe(1);
+});
+
+test('refinery reserves both solids and tank inputs, stops on disconnection and fills only its output tank', () => {
+  const world = createStarterHome(false);
+  const stock = new Inventory({
+    ironOre: 0,
+    ironBar: 100,
+    copperBar: 100,
+    glass: 100,
+    frame: 100,
+    circuit: 100,
+    cloudGas: 2,
+    waterIce: 1,
+  });
+  const orders = new ProductionOrders(undefined, stock);
+  const industry = new Industry(world, stock, orders);
+  industry.sync();
+  const state = industry.snapshot();
+  state.technologies = technologies.map((tech) => tech.id);
+  industry.restore(state);
+  orders.canFeed = (order) => industry.feedAvailable(order);
+  orders.canReceive = (order) => industry.canReceive(order);
+  orders.poweredFor = (order) => industry.operational(order);
+  function install(id: 'R30' | 'R31' | 'R32'): string {
+    const previous = new Set(industry.snapshot().machines.map((machine) => machine.id));
+    const queued = world.rooms.some((room) => industry.submit(id, room.id));
+    expect(queued).toBe(true);
+    const machine = industry.snapshot().machines.find((entry) => !previous.has(entry.id));
+    if (!machine) throw new Error('Missing installed instance');
+    transport(orders, 'coffin');
+    transport(orders, machine.id);
+    const work = orders.craftingOrder;
+    if (!work) throw new Error('Missing installation work');
+    expect(
+      orders.workCraft(work.id, 1000, true, (recipe, order) => industry.complete(recipe, order)),
+    ).toBe(true);
+    return machine.id;
+  }
+  const input = install('R30');
+  const output = install('R30');
+  install('R31');
+  install('R31');
+  const refinery = install('R32');
+  expect(industry.assignFluid(input, 'cloudGas')).toBe(true);
+  expect(industry.assignFluid(output, 'driveFuel')).toBe(true);
+  expect(industry.connect(refinery, input, 'cloudGas')).toBe(true);
+  expect(industry.connect(refinery, output, 'driveFuel')).toBe(true);
+  expect(industry.submit('R69', 'storage', refinery)).toBe(true);
+  expect(stock.view('cloudGas')).toEqual({ total: 2, reserved: 2, available: 0 });
+  transport(orders, 'coffin');
+  expect(stock.view('waterIce').total).toBe(0);
+  expect(stock.view('cloudGas').total).toBe(2);
+  expect(industry.disconnect(refinery, input)).toBe(true);
+  const delivery = orders.nextTransport(() => true);
+  if (!delivery) throw new Error('Missing solid delivery');
+  expect(orders.arrive(delivery)).toBe(false);
+  const saved = orders.snapshot();
+  orders.restore(saved);
+  expect(stock.view('cloudGas').reserved).toBe(2);
+  expect(industry.connect(refinery, input, 'cloudGas')).toBe(true);
+  expect(orders.arrive(delivery)).toBe(true);
+  expect(stock.view('cloudGas').total).toBe(0);
+  orders.tick(3);
+  expect(industry.disconnect(refinery, output)).toBe(true);
+  const before = orders.snapshot();
+  orders.tick(100);
+  expect(orders.snapshot()).toEqual(before);
+  expect(industry.connect(refinery, output, 'driveFuel')).toBe(true);
+  orders.tick(100);
+  expect(stock.view('driveFuel').total).toBe(2);
+  expect(orders.nextTransport(() => true)).toBeNull();
+});

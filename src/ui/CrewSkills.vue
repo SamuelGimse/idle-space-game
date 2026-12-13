@@ -12,6 +12,15 @@ import {
 defineProps<{ progress: CrewSession['crewProgress'] }>();
 
 const skills = {
+  piloting: { name: 'Piloting', icon: 'route', source: 'Visit new sectors' },
+  mining: { name: 'Mining', icon: 'furnace', source: 'Extract and deliver raw materials' },
+  exploration: { name: 'Exploration', icon: 'radar', source: 'Record new discoveries' },
+  logistics: {
+    name: 'Logistics',
+    icon: 'cargo',
+    source: 'Deliver materials and finished components',
+  },
+  research: { name: 'Research', icon: 'settings', source: 'Complete laboratory experiments' },
   mechanics: { name: 'Mechanics', icon: 'settings', source: 'Restore rooms and equipment' },
   engineering: { name: 'Engineering', icon: 'build', source: 'Build rooms and install upgrades' },
   crafting: { name: 'Crafting', icon: 'furnace', source: 'Craft parts and smelt materials' },

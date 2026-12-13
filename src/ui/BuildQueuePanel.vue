@@ -5,6 +5,9 @@ import {
 } from 'vue';
 
 import {
+  industryRooms,
+} from '../content/industryRooms.ts';
+import {
   buildCatalog,
   type BuildKind,
 } from '../sim/buildQueue.ts';
@@ -66,6 +69,13 @@ const shownCategories = computed(() =>
       (id === 'equipment' && props.equipmentOverview),
   ));
 const plans = [
+  ...Object.entries(industryRooms).map(([kind, room]) => ({
+    kind: kind as keyof typeof industryRooms,
+    category: 'rooms' as const,
+    title: room.name,
+    action: 'Build ' + room.name,
+    shape: 'room-shape',
+  })),
   { kind: 'hullRoom', category: 'rooms', action: 'Build hull room', shape: 'room-shape' },
   {
     kind: 'workshop',

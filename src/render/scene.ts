@@ -42,6 +42,7 @@ import {
 import {
   type BowCannonId,
   collisionParts,
+  isBowCannonId,
   miningRoomControls,
   shipAnchorFor,
   type ShipTurn,
@@ -249,6 +250,13 @@ export type SceneOptions = {
   carriedMaterial?: MaterialId | null;
   carriedFood?: boolean;
   furnaceWorking?: boolean;
+  robots?: readonly {
+    id: string;
+    feet: FloorTile;
+    direction: Facing;
+    pose: PipPose;
+    cargo: MaterialId | null;
+  }[];
   botFeet?: FloorTile;
   botDamaged?: boolean;
   botCarried?: boolean;
@@ -726,6 +734,40 @@ function depth(
       depth: cannon.y + cannon.height,
       bounds: cannon,
       paint: () => paintCannonMount(c, cannon, art.equipment),
+    });
+  }
+  for (const robot of state.robots ?? []) {
+    const feet = actorFeet(robot.feet);
+    const image = art.equipment.pip;
+    if (!image) continue;
+    items.push({
+      depth: feet.y,
+      bounds: { x: feet.x - 12, y: feet.y - 24, width: 24, height: 24 },
+      paint: () => {
+        const activity = robot.cargo ? 3 : robot.pose === 'move' ? 2 : 0;
+        const row = activity * 4 + directionRow(robot.direction);
+        const frame = Math.floor(time * 4) % 4;
+        personShadow(c, feet.x, feet.y);
+        c.drawImage(
+          image,
+          frame * 24,
+          row * 24,
+          24,
+          24,
+          Math.round(feet.x) - 12,
+          Math.round(feet.y) - 24,
+          24,
+          24,
+        );
+        block(
+          c,
+          Math.round(feet.x) - 3,
+          Math.round(feet.y) - 19,
+          5,
+          2,
+          robot.cargo ? '#e8bd75' : '#8ab3ca',
+        );
+      },
     });
   }
   if (state.botFeet && botPose) {
@@ -1233,6 +1275,21 @@ export function startScene(
         if (evaMode && state.evaSolarDamaged)
           paintEvaSolarDamage(composite, art.equipment, solar.x, solar.y);
       }
+      for (const equipment of world.exteriorEquipment ?? []) {
+        block(composite, equipment.x, equipment.y, equipment.width, equipment.height, '#211e29');
+        block(
+          composite,
+          equipment.x + 2,
+          equipment.y + 2,
+          equipment.width - 4,
+          equipment.height - 4,
+          equipment.kind.includes('Solar') || equipment.kind === 'Prism Array'
+            ? '#526c8a'
+            : '#88735b',
+        );
+        for (let x = 5; x < equipment.width - 3; x += 6)
+          block(composite, equipment.x + x, equipment.y + 3, 1, equipment.height - 6, '#bfac83');
+      }
       composite.drawImage(raw, left, top, viewWidth, viewHeight, left, top, viewWidth, viewHeight);
       if (engine && world.starterDeck)
         paintAt(composite, engine, () =>
@@ -1342,7 +1399,7 @@ export function startScene(
             paintRange(
               screen,
               relativePoint(mount.muzzle),
-              mining.cannonRange * camera.zoom,
+              mount.range * camera.zoom,
               null,
               '#f0c991c0',
               '#d79b6728',
@@ -1702,7 +1759,11 @@ export function startScene(
           true,
           scale,
         );
-        if (contains(bounds, local)) return { action: 'cannon', cannonId: id, ...bounds };
+        if (contains(bounds, local)) {
+          if (isBowCannonId(id)) return { action: 'cannon', cannonId: id, ...bounds };
+          const fixture = world.fixtures.find((entry) => entry.id === id);
+          if (fixture) return { action: 'select', fixture, ...bounds };
+        }
       }
     }
     const flight = renderedFlight ?? state.flightPosition;

@@ -67,6 +67,9 @@ import {
   default as HudBar,
 } from './HudBar.vue';
 import {
+  default as IndustryPanel,
+} from './IndustryPanel.vue';
+import {
   default as InventoryGrid,
 } from './InventoryGrid.vue';
 import {
@@ -1036,6 +1039,12 @@ function changeTransportPolicy(event: Event): void {
                   @priority="cyclePriority"
                 />
               </template>
+              <IndustryPanel
+                v-else-if="workTab === 'industry' && starterDeck"
+                :session="surveySession"
+                :revision="surveyRevision"
+                :rooms="surveySession.shipRooms"
+              />
               <ProductionPanel
                 v-else-if="workTab === 'production'"
                 mode="computer"
@@ -1661,6 +1670,17 @@ function changeTransportPolicy(event: Event): void {
             <template
               v-else-if="panel === 'room' && !placementActive"
             >
+              <details
+                v-if="starterDeck && !restoreRoom.locked && constructionAvailable"
+              >
+                <summary>Machines, crafting and research</summary>
+                <IndustryPanel
+                  :session="surveySession"
+                  :revision="surveyRevision"
+                  :rooms="surveySession.shipRooms"
+                  :room-id="restoreRoom.roomId"
+                />
+              </details>
               <button
                 v-if="
                   starterDeck &&

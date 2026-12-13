@@ -15,7 +15,7 @@ import {
 } from './ambientDebris.ts';
 import type {
   Inventory,
-  OreId,
+  MaterialId,
 } from './inventory.ts';
 import type {
   Destination,
@@ -23,6 +23,7 @@ import type {
 } from './journey.ts';
 import {
   type CannonSnapshot,
+  type CannonTuning,
   fragmentSource,
   MiningCannon,
 } from './miningCannon.ts';
@@ -116,7 +117,7 @@ function arrived(travel: Journey, destination: Destination): boolean {
   );
 }
 
-export type CollectedMaterial = OreId | 'frozenSeeds' | 'scrap';
+export type CollectedMaterial = MaterialId;
 
 export class PhysicalMining {
   cannon: MiningCannon;
@@ -139,6 +140,13 @@ export class PhysicalMining {
   private readonly inventory: Inventory;
 
   private readonly heading: () => ShipTurn;
+  additionalCannons: () => readonly {
+    id: string;
+    muzzle: FloorTile;
+    tuning: Partial<CannonTuning>;
+    level: number;
+  }[] = () => [];
+  additionalCollectors: () => number = () => 0;
 
   constructor(
     world: Ship,
@@ -204,7 +212,8 @@ export class PhysicalMining {
   get collector() {
     const level = collectorLevel(this.level, this.collectorNorth);
     if (!level) throw new Error('Invalid collector level');
-    return level;
+    const extra = this.additionalCollectors();
+    return { ...level, range: level.range + extra * 40, speed: level.speed + extra * 15 };
   }
 
   get collectorNext() {
@@ -228,7 +237,7 @@ export class PhysicalMining {
     if (ambient) return ambient;
     const source = fragmentSource(id);
     const target = source ? this.universe.target(source) : undefined;
-    return target?.kind === 'comet' ? 'frozenSeeds' : (target?.ore ?? 'ironOre');
+    return target?.kind === 'comet' ? 'frozenSeeds' : (target?.mineral ?? target?.ore ?? 'ironOre');
   }
 
   get carriedMaterial() {
@@ -323,14 +332,33 @@ export class PhysicalMining {
     const canCollect = typeof operational === 'boolean' ? operational : operational.collector;
     this.ambient?.refresh(position, this.collector.range);
     this.inbound = canCollect ? this.captureCandidates(mounts.collector) : [];
+    const available = Math.max(0, watts);
+    const collector =
+      this.inbound.length && available >= this.collector.watts ? this.collector.watts : 0;
+    const turn = this.heading();
+    const extra = this.additionalCannons().map((mount) => {
+      const offset = rotateShipPoint(mount.muzzle, turn);
+      return { ...mount, muzzle: { x: position.x + offset.x, y: position.y + offset.y } };
+    });
+    const allMounts = [
+      ...mounts.bow.map((mount) => ({ ...mount, tuning: {} as Partial<CannonTuning> })),
+      ...extra,
+    ];
     const bow = canFire
-      ? mounts.bow.flatMap(({ id, muzzle }) => {
-        if (this.damagedCannons.has(id)) return [];
+      ? allMounts.flatMap(({ id, muzzle, tuning }) => {
+        if (isBowCannonId(id) && this.damagedCannons.has(id)) return [];
         const clearShot = this.shotClearance(position, muzzle);
-        return this.cannon.wantsPower(muzzle, null, clearShot) ? [{ muzzle, clearShot }] : [];
+        return this.cannon.wantsPower(muzzle, null, clearShot, tuning)
+          ? [{ id, muzzle, clearShot, tuning }]
+          : [];
       })
       : [];
-    const selected = bow.length ? bow[(this.cannon.shotSequence - 1) % bow.length] : undefined;
+    const poweredBow = bow.filter(
+      (mount) => (mount.tuning.watts ?? this.cannon.settings.watts) <= available - collector,
+    );
+    const selected = poweredBow.length
+      ? poweredBow[(this.cannon.shotSequence - 1) % poweredBow.length]
+      : undefined;
     const charging =
       this.canOperateCannon &&
       this.cannon.automaticEnabled &&
@@ -341,12 +369,10 @@ export class PhysicalMining {
       (this.world.starterDeck
         ? !!selected || charging
         : this.cannon.wantsPower(mounts.cannon, 'south'));
-    const available = Math.max(0, watts);
-    const collector =
-      this.inbound.length && available >= this.collector.watts ? this.collector.watts : 0;
     const cannon =
-      requestCannon && available - collector >= this.cannon.settings.watts
-        ? this.cannon.settings.watts
+      requestCannon &&
+      available - collector >= (selected?.tuning.watts ?? this.cannon.settings.watts)
+        ? (selected?.tuning.watts ?? this.cannon.settings.watts)
         : 0;
     this.power = { cannon, collector };
     const capture = collector
@@ -355,6 +381,9 @@ export class PhysicalMining {
     const captured = this.cannon.tick(dt, {
       muzzle: selected?.muzzle ?? mounts.bow[0]?.muzzle ?? mounts.cannon,
       operational: canFire,
+      ...(selected && this.world.starterDeck
+        ? { mountId: selected.id, tuning: selected.tuning }
+        : {}),
       grantedWatts: cannon,
       southFacing: !this.world.starterDeck,
       ...(this.world.starterDeck ? { clearShot: selected?.clearShot ?? (() => false) } : {}),
@@ -414,12 +443,17 @@ export class PhysicalMining {
     };
   }
 
-  aimVector(muzzle: FloorTile, position: FloorTile, id: BowCannonId): FloorTile | undefined {
-    if (this.damagedCannons.has(id)) return undefined;
+  aimVector(muzzle: FloorTile, position: FloorTile, id: string): FloorTile | undefined {
+    if (isBowCannonId(id) && this.damagedCannons.has(id)) return undefined;
     const turn = this.heading();
     const mount = rotateShipPoint(muzzle, turn);
     const origin = { x: position.x + mount.x, y: position.y + mount.y };
-    const aim = this.cannon.aimVector(origin, null, this.shotClearance(position, origin));
+    const aim = this.cannon.aimVector(
+      origin,
+      null,
+      this.shotClearance(position, origin),
+      this.additionalCannons().find((mount) => mount.id === id)?.tuning,
+    );
     const inverse = ([0, 3, 2, 1] as const)[turn];
     return aim ? rotateShipPoint(aim, inverse) : undefined;
   }
@@ -429,11 +463,22 @@ export class PhysicalMining {
     return mounts
       ? {
         ...mounts,
-        bow: mounts.bow.map((mount) => ({
-          ...mount,
-          damaged: this.damagedCannons.has(mount.id),
-          scale: exteriorEquipmentScale(this.cannon.level),
-        })),
+        bow: [
+          ...mounts.bow.map((mount) => ({
+            ...mount,
+            range: this.cannon.settings.range,
+            damaged: this.damagedCannons.has(mount.id),
+            scale: exteriorEquipmentScale(this.cannon.level),
+          })),
+          ...this.additionalCannons().map((mount) => ({
+            id: mount.id,
+            muzzle: mount.muzzle,
+            repair: mount.muzzle,
+            range: mount.tuning.range ?? this.cannon.settings.range,
+            damaged: false,
+            scale: exteriorEquipmentScale(mount.level),
+          })),
+        ],
         collector: {
           ...mounts.collector,
           range: this.collector.range,

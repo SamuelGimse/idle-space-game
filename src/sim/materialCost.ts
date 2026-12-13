@@ -12,6 +12,7 @@ export type MaterialCost = {
   readonly quantity: number;
   readonly available: number;
   readonly committed: boolean;
+  readonly others?: readonly MaterialCost[];
 };
 
 export function materialCost(
@@ -24,11 +25,18 @@ export function materialCost(
 }
 
 export function materialShortage(cost: MaterialCost): boolean {
-  return !cost.committed && cost.available < cost.quantity;
+  return (
+    !cost.committed && (cost.available < cost.quantity || !!cost.others?.some(materialShortage))
+  );
 }
 
 export function materialCostDescription(cost: MaterialCost): string {
   if (cost.quantity === 0) return 'No materials required';
+  if (cost.others?.length)
+    return [
+      materialCostDescription({ ...cost, others: [] }),
+      ...cost.others.map(materialCostDescription),
+    ].join(' + ');
   const requirement = `${cost.quantity} ${materialNames[cost.material]} required`;
   return cost.committed
     ? requirement + ' · secured'
