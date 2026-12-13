@@ -32,17 +32,13 @@ const props = defineProps<{
   rows: readonly BuildRow[];
   canOrder: boolean;
   placementActive: boolean;
-  placementDescription: string;
-  placementValid: boolean;
   docked?: boolean;
-  equipmentAvailable?: boolean;
+  equipmentOverview?: boolean;
   costs: CrewSession['buildCosts'];
   manageOnly?: boolean;
   advancedModulesAvailable?: boolean;
   corridorsAvailable?: boolean;
-  placementCorridor?: boolean;
   roomExpansion?: CrewSession['roomExpansion'];
-  builtSections?: CrewSession['builtSections'];
 }>();
 
 const emit = defineEmits<{
@@ -51,12 +47,6 @@ const emit = defineEmits<{
   cancel: [id: string];
   pause: [id: string, paused: boolean];
   place: [id: string];
-  nudge: [dx: number, dy: number];
-  rotate: [];
-  mirror: [];
-  lane: [];
-  confirm: [];
-  dismiss: [];
 }>();
 const dragging = ref<string | null>(null);
 const categories = [
@@ -73,7 +63,7 @@ const shownCategories = computed(() =>
       id === 'rooms' ||
       (id === 'corridors' && props.corridorsAvailable) ||
       (id === 'modules' && props.advancedModulesAvailable) ||
-      (id === 'equipment' && props.equipmentAvailable),
+      (id === 'equipment' && props.equipmentOverview),
   ));
 const plans = [
   { kind: 'hullRoom', category: 'rooms', action: 'Build hull room', shape: 'room-shape' },
@@ -145,84 +135,6 @@ function drop(index: number): void {
       v-if="!manageOnly && !docked"
     >Place an outline before construction.</small>
     <div
-      v-if="placementActive && !manageOnly"
-      class="placement"
-    >
-      <strong>Place blueprint</strong>
-      <small>{{ placementDescription }}</small>
-      <small
-        v-if="placementCorridor"
-      >Pick a hull connection or cycle through the positions with the arrows. Gold marks the
-        entrance.</small>
-      <small
-        v-else
-      >Click a grid position or use the arrows. Gold marks the hatch.</small>
-      <div
-        class="build-actions"
-      >
-        <button
-          type="button"
-          aria-label="Move blueprint left"
-          @click="emit('nudge', -1, 0)"
-        >
-          ←
-        </button>
-        <button
-          type="button"
-          aria-label="Move blueprint up"
-          @click="emit('nudge', 0, -1)"
-        >
-          ↑
-        </button>
-        <button
-          type="button"
-          aria-label="Move blueprint down"
-          @click="emit('nudge', 0, 1)"
-        >
-          ↓
-        </button>
-        <button
-          type="button"
-          aria-label="Move blueprint right"
-          @click="emit('nudge', 1, 0)"
-        >
-          →
-        </button>
-        <button
-          type="button"
-          @click="emit('rotate')"
-        >
-          Rotate 90°
-        </button>
-        <button
-          type="button"
-          @click="emit('mirror')"
-        >
-          Mirror
-        </button>
-        <button
-          v-if="placementCorridor"
-          type="button"
-          @click="emit('lane')"
-        >
-          Swap lane
-        </button>
-        <button
-          type="button"
-          :disabled="!placementValid"
-          @click="emit('confirm')"
-        >
-          Confirm blueprint
-        </button>
-        <button
-          type="button"
-          @click="emit('dismiss')"
-        >
-          Cancel placement
-        </button>
-      </div>
-    </div>
-    <div
       v-if="docked && !manageOnly && !placementActive"
       class="build-categories"
       role="group"
@@ -271,12 +183,7 @@ function drop(index: number): void {
       </button>
     </div>
     <div
-      v-if="
-        !manageOnly &&
-          equipmentAvailable &&
-          (!docked || (category === 'equipment' && !placementActive))
-      "
-      class="equipment-catalog"
+      v-if="docked && equipmentOverview && category === 'equipment' && !placementActive"
     >
       <slot
         name="equipment"
@@ -369,20 +276,6 @@ function drop(index: number): void {
         />
       </div>
     </div>
-    <div
-      v-if="!manageOnly && builtSections?.length"
-      class="build-actions"
-    >
-      <strong>Built sections</strong>
-      <button
-        v-for="section in builtSections"
-        :key="section.id"
-        type="button"
-        @click="emit('place', section.id)"
-      >
-        Relocate {{ section.label }} · {{ section.id }}
-      </button>
-    </div>
   </section>
 </template>
 
@@ -402,8 +295,7 @@ function drop(index: number): void {
   box-shadow: inset 0 0 0 1px #21393d;
 }
 .blueprint-catalog,
-.build-categories,
-.equipment-catalog {
+.build-categories {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
@@ -520,13 +412,6 @@ function drop(index: number): void {
   gap: 8px;
   width: 100%;
 }
-.placement {
-  display: grid;
-  gap: 6px;
-  border: 1px solid #457583;
-  padding: 8px;
-}
-.build-actions,
 .build-order {
   display: flex;
   flex-wrap: wrap;

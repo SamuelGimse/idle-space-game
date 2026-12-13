@@ -22,7 +22,6 @@ import {
 } from '../sim/panels.ts';
 import {
   demoTimes,
-  type UpgradeKind,
 } from '../sim/session.ts';
 import {
   isTransportMode,
@@ -32,6 +31,9 @@ import {
 import {
   capabilityReason,
 } from '../sim/workCapabilities.ts';
+import {
+  default as BlueprintPlacement,
+} from './BlueprintPlacement.vue';
 import {
   default as BuildQueuePanel,
 } from './BuildQueuePanel.vue';
@@ -47,6 +49,9 @@ import {
 import {
   default as EquipmentLevel,
 } from './EquipmentLevel.vue';
+import {
+  default as EquipmentOverview,
+} from './EquipmentOverview.vue';
 import {
   default as EquipmentProgress,
 } from './EquipmentProgress.vue';
@@ -96,6 +101,9 @@ import {
   default as ShipClock,
 } from './ShipClock.vue';
 import {
+  default as UpgradeActions,
+} from './UpgradeActions.vue';
+import {
   useDeckView,
 } from './useDeckView.ts';
 import {
@@ -107,23 +115,6 @@ import {
 
 const props = defineProps<{ sprites: SpriteSet }>();
 const deepSpaceOpen = ref(false);
-const upgradeIcons = {
-  computer: 'tasks',
-  radar: 'radar',
-  smelter: 'furnace',
-  greenhouse: 'lamp',
-  workshop: 'build',
-  probe: 'route',
-  cannon: 'cannon',
-  collector: 'cargo',
-  processor: 'robot',
-  builderTool: 'robot',
-  electricDrive: 'power',
-  boostDrive: 'helm',
-  driveTank: 'cargo',
-  drivePipe: 'route',
-  basicFuel: 'furnace',
-} as const satisfies Record<UpgradeKind, InstanceType<typeof PixelIcon>['$props']['name']>;
 const {
   stationFor,
   workPcAvailable,
@@ -136,9 +127,15 @@ const {
   metals,
   smelterUpgrade,
   selectedEquipment,
+  localInstallations,
+  workPcUpgrade,
+  radarUpgrade,
+  collectorUpgrade,
+  equipmentOverview,
+  openEquipment,
   roomExpansion,
   buildCosts,
-  builtSections,
+  selectedBuiltSection,
   builderAssignment,
   roomRecipes,
   starterDeck,
@@ -148,7 +145,6 @@ const {
   scanPlanet,
   launchPlanetSurvey,
   legacyLayout,
-  upgradeOptions,
   craftPowerSummary,
   requestUpgrade,
   setCruise,
@@ -591,6 +587,13 @@ function changeTransportPolicy(event: Event): void {
             Deep Space
           </button>
         </template>
+        <ResourceAction
+          v-if="panel === 'radar' && radarUpgrade"
+          :label="radarUpgrade.label"
+          :cost="radarUpgrade.cost"
+          :disabled="!radarUpgrade.canOrder"
+          @click="requestUpgrade('radar')"
+        />
         <DroneControl
           v-if="droneReadout?.active || droneReadout?.queued"
           :drone="droneReadout"
@@ -793,6 +796,10 @@ function changeTransportPolicy(event: Event): void {
               :option="selectedEquipment"
               @upgrade="requestUpgrade"
             />
+            <UpgradeActions
+              :options="localInstallations"
+              @upgrade="requestUpgrade"
+            />
           </HudBar>
           <button
             type="button"
@@ -810,9 +817,11 @@ function changeTransportPolicy(event: Event): void {
           :rows="beltRows"
           :available="workPcAvailable"
           :capacity="`${usedCapacity}/${director.capacity}`"
+          :upgrade="workPcUpgrade"
           @close="close"
           @cargo="openRoom('storage')"
           @construction="select(stationFor('constructionPc'))"
+          @upgrade="requestUpgrade('computer')"
           @action="applyBeltAction"
           @assign="assignTransport"
         />
@@ -842,6 +851,18 @@ function changeTransportPolicy(event: Event): void {
             :key="panel === 'room' ? restoreRoom.roomId : panel"
             :docked="docked && panel !== 'production'"
           >
+            <BlueprintPlacement
+              v-if="placementActive"
+              :placement-corridor="placementCorridor"
+              :placement-description="placementDescription"
+              :placement-valid="placementValid"
+              @nudge="nudgeBlueprint"
+              @rotate="rotateBlueprint"
+              @mirror="mirrorBlueprint"
+              @lane="swapBlueprintLane"
+              @confirm="confirmBlueprint"
+              @dismiss="cancelBlueprint"
+            />
             <small
               v-if="evaReadout?.failure && !docked"
               role="status"
@@ -1004,8 +1025,6 @@ function changeTransportPolicy(event: Event): void {
                   :costs="buildCosts"
                   :can-order="canOrder && storageReady"
                   :placement-active="false"
-                  placement-description=""
-                  :placement-valid="false"
                   @move="moveBuild"
                   @cancel="cancelBuild"
                   @pause="pauseBuild"
@@ -1029,13 +1048,13 @@ function changeTransportPolicy(event: Event): void {
                 >
                   {{ upgradeLabel }}
                 </button>
-                <button
-                  v-else
-                  type="button"
-                  @click="select(stationFor('constructionPc'))"
-                >
-                  Open Construction PC
-                </button>
+                <ResourceAction
+                  v-else-if="workPcUpgrade"
+                  :label="workPcUpgrade.label"
+                  :cost="workPcUpgrade.cost"
+                  :disabled="!workPcUpgrade.canOrder"
+                  @click="requestUpgrade('computer')"
+                />
               </template>
             </template>
             <template
@@ -1061,66 +1080,27 @@ function changeTransportPolicy(event: Event): void {
               </button>
               <BuildQueuePanel
                 :docked="docked"
-                :equipment-available="!legacyLayout"
+                :equipment-overview="docked"
                 :rows="buildRows"
                 :costs="buildCosts"
                 :can-order="canOrder && storageReady"
                 :placement-active="placementActive"
-                :placement-corridor="placementCorridor"
                 :corridors-available="!legacyLayout"
                 :advanced-modules-available="starterDeck"
                 :room-expansion="roomExpansion"
-                :built-sections="builtSections"
-                :placement-description="placementDescription"
-                :placement-valid="placementValid"
                 @add="addBuild"
                 @move="moveBuild"
                 @cancel="cancelBuild"
                 @pause="pauseBuild"
                 @place="beginBlueprint"
-                @nudge="nudgeBlueprint"
-                @rotate="rotateBlueprint"
-                @mirror="mirrorBlueprint"
-                @lane="swapBlueprintLane"
-                @confirm="confirmBlueprint"
-                @dismiss="cancelBlueprint"
               >
                 <template
                   #equipment
                 >
-                  <template
-                    v-for="option in upgradeOptions"
-                    :key="option.id"
-                  >
-                    <EquipmentProgress
-                      v-if="'level' in option"
-                      :option="option"
-                      :icon="upgradeIcons[option.id]"
-                      :compact="docked"
-                      @upgrade="requestUpgrade"
-                    />
-                    <div
-                      v-else
-                      class="equipment-installation"
-                      :title="option.detail"
-                    >
-                      <ResourceAction
-                        :label="option.label"
-                        :cost="option.cost"
-                        :disabled="!option.canOrder"
-                        @click="requestUpgrade(option.id)"
-                      >
-                        <PixelIcon
-                          :name="upgradeIcons[option.id]"
-                        />
-                      </ResourceAction>
-                      <small
-                        v-if="!docked || !option.cost || option.cost.committed"
-                      >{{
-                        option.detail
-                      }}</small>
-                    </div>
-                  </template>
+                  <EquipmentOverview
+                    :entries="equipmentOverview"
+                    @open="openEquipment"
+                  />
                 </template>
               </BuildQueuePanel>
             </template>
@@ -1209,6 +1189,10 @@ function changeTransportPolicy(event: Event): void {
             <template
               v-else-if="panel === 'robot'"
             >
+              <UpgradeActions
+                :options="localInstallations"
+                @upgrade="requestUpgrade"
+              />
               <MachineStatus
                 machine="charger"
                 :state="botStatus"
@@ -1371,13 +1355,13 @@ function changeTransportPolicy(event: Event): void {
               >
                 Upgrade radar
               </button>
-              <button
-                v-else
-                type="button"
-                @click="select(stationFor('constructionPc'))"
-              >
-                Open Construction PC
-              </button>
+              <ResourceAction
+                v-else-if="radarUpgrade"
+                :label="radarUpgrade.label"
+                :cost="radarUpgrade.cost"
+                :disabled="!radarUpgrade.canOrder"
+                @click="requestUpgrade('radar')"
+              />
               <small
                 v-if="radar.svaleNotice"
               >{{ radar.svaleNotice }} · Svale</small>
@@ -1637,7 +1621,7 @@ function changeTransportPolicy(event: Event): void {
               </button>
             </template>
             <template
-              v-else-if="panel === 'room'"
+              v-else-if="panel === 'room' && !placementActive"
             >
               <button
                 v-if="
@@ -1665,6 +1649,18 @@ function changeTransportPolicy(event: Event): void {
                 :option="selectedEquipment"
                 @upgrade="requestUpgrade"
               />
+              <UpgradeActions
+                v-if="!restoreRoom.locked"
+                :options="localInstallations"
+                @upgrade="requestUpgrade"
+              />
+              <button
+                v-if="selectedBuiltSection && constructionAvailable"
+                type="button"
+                @click="beginBlueprint(selectedBuiltSection.id)"
+              >
+                Relocate section
+              </button>
               <template
                 v-if="restoreRoom.locked && restoreRoom.supported"
               >
@@ -1721,6 +1717,13 @@ function changeTransportPolicy(event: Event): void {
               <template
                 v-else-if="restoreRoom.roomId === 'storage'"
               >
+                <button
+                  v-if="miningReadout"
+                  type="button"
+                  @click="show('collector')"
+                >
+                  Open collector
+                </button>
                 <button
                   v-if="restoreRoom.canRecoverScrap"
                   type="button"
@@ -1891,13 +1894,13 @@ function changeTransportPolicy(event: Event): void {
               >
                 {{ miningReadout.automatic ? 'Automatic: On' : 'Automatic: Off' }}
               </button>
-              <button
-                v-if="miningReadout.next"
-                type="button"
-                @click="select(stationFor('constructionPc'))"
-              >
-                Open Construction PC
-              </button>
+              <ResourceAction
+                v-if="miningReadout.next && !miningReadout.upgrade"
+                label="Upgrade cannon"
+                :cost="miningReadout.cannonCost"
+                :disabled="!miningReadout.canUpgradeCannon"
+                @click="upgradeCannon"
+              />
               <template
                 v-if="miningReadout.upgrade"
               >
@@ -1980,13 +1983,14 @@ function changeTransportPolicy(event: Event): void {
                 {{ miningReadout.collectorEnabled ? 'Magnet: On' : 'Magnet: Off' }}
               </button>
               <template
-                v-if="miningReadout.collectorNext"
+                v-if="miningReadout.collectorNext && !miningReadout.collectorUpgrade"
               >
                 <small>Next level · {{ miningReadout.collectorNext.seconds }} s active work</small>
                 <ResourceAction
-                  label="Open Construction PC"
+                  label="Upgrade collector"
                   :cost="miningReadout.collectorCost"
-                  @click="select(stationFor('constructionPc'))"
+                  :disabled="!miningReadout.canUpgradeCollector"
+                  @click="requestUpgrade('collector')"
                 />
               </template>
               <template
@@ -2048,13 +2052,13 @@ function changeTransportPolicy(event: Event): void {
               >
                 Upgrade collector
               </button>
-              <button
-                v-else
-                type="button"
-                @click="select(stationFor('constructionPc'))"
-              >
-                Open Construction PC
-              </button>
+              <ResourceAction
+                v-else-if="collectorUpgrade"
+                :label="collectorUpgrade.label"
+                :cost="collectorUpgrade.cost"
+                :disabled="!collectorUpgrade.canOrder"
+                @click="requestUpgrade('collector')"
+              />
               <small>Prototype upgrade. Physical collector and magnet are planned.</small>
             </template>
             <template

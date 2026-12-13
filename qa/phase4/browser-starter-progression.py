@@ -131,6 +131,7 @@ def run(page, origin, output):
     open_station(page, 13.5, 23.5, 'Smelter')
     control(page, 'Restore Room').click()
     until(page, lambda: BASE['operational'](page))
+    check_cost(control(page, 'Upgrade smelter'), 'ironBar', 1)
     close(page)
 
     button(page, 'Radar').click()
@@ -209,6 +210,7 @@ def run(page, origin, output):
     open_station(page, 18.5, 21.5, 'Workshop')
     control(page, 'Restore Room').click()
     until(page, lambda: BASE['operational'](page))
+    check_cost(control(page, 'Upgrade workshop'), 'ironBar', 1)
     close(page)
     workshop = export_save(page)
     assert 'makerLab' not in workshop['restoration']['locked']
@@ -236,6 +238,16 @@ def run(page, origin, output):
     assert plated['production']['stock']['ironBar'] == 1
 
     work_shift(page)
+    button(page, 'Construction PC').click()
+    expect(button(page, 'Upgrade workshop')).to_have_count(0)
+    control(page, 'Equipment').click()
+    overview = page.get_by_role('region', name='Equipment levels')
+    workshop_card = button(overview, 'Open Workshop')
+    expect(workshop_card.locator('.equipment-level')).to_contain_text('L1')
+    expect(button(page, 'Upgrade workshop')).to_have_count(0)
+    workshop_card.click()
+    check_cost(control(page, 'Upgrade workshop'), 'ironBar', 1)
+    close(page)
     button(page, 'Construction PC').click()
     place_build(page, 'Corridors', 'Queue Straight corridor', 'ironBar', 1)
     until(page, lambda: page.get_by_text('No build orders', exact=True).is_visible())

@@ -5,6 +5,9 @@ import {
   expansionPorts,
 } from '../content/home.ts';
 import {
+  starterRoomStations,
+} from '../content/starterDeck.ts';
+import {
   computerSprite,
   terminalAvailable,
 } from '../sim/equipment.ts';
@@ -138,7 +141,10 @@ export function interactiveAreas(world: GameState, parts: Part[]) {
     });
   }
   for (const room of world.rooms) {
-    if (world.lockedRooms?.has(room.id) || (world.layoutId === 'home-v4' && room.id === 'storage'))
+    if (
+      world.lockedRooms?.has(room.id) ||
+      (world.layoutId === 'home-v4' && !world.starterDeck && room.id === 'storage')
+    )
       areas.push({
         ...position(room),
         width: room.width * tile,
@@ -203,6 +209,20 @@ export function interactiveAreas(world: GameState, parts: Part[]) {
         });
     } else if (room.id === 'cockpit')
       areas.push({ x: x + 112, y: y - 16, width: 24, height: 112, action: 'bridge' });
+  }
+  for (const room of world.rooms) {
+    const localControls =
+      room.id.startsWith('module-build-') ||
+      (world.starterDeck &&
+        (room.id === 'storage' || starterRoomStations[room.moduleKind ?? room.id]));
+    if (!localControls || world.lockedRooms?.has(room.id)) continue;
+    areas.push({
+      ...position(room),
+      width: room.width * tile,
+      height: room.height * tile,
+      action: 'room',
+      roomId: room.id,
+    });
   }
   return areas;
 }

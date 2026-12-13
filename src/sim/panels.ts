@@ -52,6 +52,8 @@ export function stationPanelFor(id: Station['id']): Panel {
       return 'production';
     case 'coffin':
       return 'inventory';
+    case 'collectorIntake':
+      return 'collector';
     case 'robotDock':
     case 'robotDockTwo':
     case 'bayRobotDock':

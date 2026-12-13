@@ -9,6 +9,16 @@ import type {
 } from './roomTemplates.ts';
 
 export const starterDeckRevision = 4;
+export const starterRoomStations: Readonly<Record<string, readonly Station['id'][]>> = {
+  engine: ['reactor', 'warpFuelTank'],
+  kitchen: ['garden'],
+  smelter: ['furnace'],
+  makerLab: ['craftBench'],
+  advancedWorkshop: ['craftBench'],
+  airlock: ['probeCradle'],
+  probeBay: ['probeCradle'],
+  robotBay: ['bayRobotDock'],
+};
 export const starterBulkheads = [
   { id: 'port-cross-n1', roomId: 'kitchen', column: 2, facing: 'north' },
   { id: 'port-cross-n2', roomId: 'cabin', column: 3, facing: 'north' },

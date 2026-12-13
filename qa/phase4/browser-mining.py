@@ -152,8 +152,8 @@ def run(context, url, output, offline):
     expect(button(page, 'Automatic: On')).to_be_visible()
     expect(button(page, 'Magnet: On')).to_have_count(0)
     expect(page.get_by_role('button', name=re.compile(r'^Priority: .* first$'))).to_have_count(0)
-    expect(button(page, 'Upgrade cannon')).to_have_count(0)
-    expect(button(page, 'Open Construction PC')).to_be_visible()
+    expect(button(page, 'Upgrade cannon')).to_be_disabled()
+    expect(button(page, 'Open Construction PC')).to_have_count(0)
     if offline:
         expect(page.get_by_text('Level 1 / 10', exact=False)).to_be_visible()
     else:
@@ -190,8 +190,8 @@ def run(context, url, output, offline):
     until(page, lambda: page.evaluate('window.magnetRangeDraws') > 0, seconds=1080, increment=2)
     collector(page)
     expect(button(page, 'Magnet: On')).to_be_visible()
-    expect(button(page, 'Upgrade collector')).to_have_count(0)
-    expect(button(page, 'Open Construction PC')).to_be_visible()
+    expect(button(page, 'Upgrade collector')).to_be_disabled()
+    expect(button(page, 'Open Construction PC')).to_have_count(0)
     expect(collector_readout(page, 'Field', offline)).to_have_text(re.compile(r'\bActive$'))
     button(page, 'Magnet: On').click()
     page.clock.run_for(100)

@@ -5,6 +5,9 @@ import {
 } from 'vue';
 
 import {
+  type CrewSession,
+} from '../sim/session.ts';
+import {
   isTransportMode,
   type TransportMode,
   transportModeLabels,
@@ -18,6 +21,9 @@ import {
 import {
   default as PixelIcon,
 } from './PixelIcon.vue';
+import {
+  default as ResourceAction,
+} from './ResourceAction.vue';
 import {
   beltAction,
   type BeltKind,
@@ -34,11 +40,13 @@ const props = defineProps<{
   rows: readonly BeltRow[];
   available: boolean;
   capacity: string;
+  upgrade?: ReturnType<CrewSession['installationsAt']>[number] | undefined;
 }>();
 const emit = defineEmits<{
   close: [];
   cargo: [];
   construction: [];
+  upgrade: [];
   action: [row: BeltRow, action: WorkAction];
   assign: [id: string, assignment: TransportMode | 'default'];
 }>();
@@ -115,7 +123,7 @@ function setFilter(kind: typeof filter.value): void {
           type="button"
           class="build-pc"
           aria-label="Open Construction PC"
-          title="Construction PC and equipment upgrades"
+          title="Construction PC and new blueprints"
           @click="emit('construction')"
         >
           PC ↗
@@ -133,6 +141,14 @@ function setFilter(kind: typeof filter.value): void {
     <template
       v-if="available"
     >
+      <ResourceAction
+        v-if="upgrade"
+        class="pc-upgrade"
+        :label="upgrade.label"
+        :cost="upgrade.cost"
+        :disabled="!upgrade.canOrder"
+        @click="emit('upgrade')"
+      />
       <div
         :key="filter"
         class="belt"
@@ -343,6 +359,9 @@ small {
 .empty {
   align-self: center;
   padding-inline: 7px;
+}
+.pc-upgrade {
+  justify-self: start;
 }
 .belt-detail {
   min-height: 25px;

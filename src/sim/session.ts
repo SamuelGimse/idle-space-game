@@ -11,6 +11,8 @@ import {
   createHome,
   createHomeLike,
   expansionPorts,
+  roomNameFor,
+  type Station,
   stationFor,
   stationsFor,
 } from '../content/home.ts';
@@ -35,6 +37,7 @@ import {
 } from '../content/recipes.ts';
 import {
   starterDeckRevision,
+  starterRoomStations,
 } from '../content/starterDeck.ts';
 import type {
   SvaleLogEntry,
@@ -195,14 +198,14 @@ export type CometSearchResult = 'seeds' | 'empty';
 type UpgradeOption = {
   readonly id: UpgradeKind;
   readonly label: string;
+  readonly level: number;
+  readonly maximum: number;
   readonly detail: string;
   readonly cost: MaterialCost | null;
   readonly canOrder: boolean;
 };
 
 type EquipmentOption = UpgradeOption & {
-  readonly level: number;
-  readonly maximum: number;
   readonly benefit: string;
   readonly nextEvolution: number;
   readonly requirement: string;
@@ -1090,11 +1093,7 @@ export class CrewSession {
     const readout = mining.readout;
     const ready = this.collectorAvailable && this.cargoRestored;
     const canUpgrade =
-      this.constructionAvailable &&
-      this.canOrder &&
-      ready &&
-      this.storageReady &&
-      !mining.pendingCount;
+      this.workshopRestored && this.canOrder && ready && this.storageReady && !mining.pendingCount;
     const position = this.systems.position;
     const sites = mining.debrisSites.map((site) => ({
       ...site,
@@ -1162,7 +1161,7 @@ export class CrewSession {
 
   requestCannonUpgrade(): boolean {
     return !!this.mining?.requestCannon(
-      this.constructionAvailable && this.canOrder && this.collectorAvailable && this.storageReady,
+      this.workshopRestored && this.canOrder && this.collectorAvailable && this.storageReady,
     );
   }
 
@@ -1179,8 +1178,12 @@ export class CrewSession {
 
   roomReadout(id: string) {
     const readout = this.restoration.readout(id);
+    const built = id.startsWith('module-build-')
+      ? this.builtSections.find((section) => 'module-' + section.id === id)
+      : undefined;
     return {
       ...readout,
+      name: built?.label ?? (readout.supported ? readout.name : roomNameFor(this.world, id)),
       pipRepair: id === 'pip' ? this.restoration.pipRepair : null,
       queueRequirement: readout.canOrder && !this.canOrder ? this.queueFullReason : null,
     };
@@ -1945,6 +1948,36 @@ export class CrewSession {
     return this.starterDeck ? stationEquipmentIds.map((kind) => this.equipmentOption(kind)) : [];
   }
 
+  equipmentAt(station: Station['id']): EquipmentOption | undefined {
+    if (!this.starterDeck) return undefined;
+    const equipmentStation =
+      station === 'foodCultivator'
+        ? 'garden'
+        : station === 'advancedProbeCradle'
+          ? 'probeCradle'
+          : station;
+    const kind = stationEquipmentIds.find(
+      (id) => equipmentRecipes[id].stationId === equipmentStation,
+    );
+    return kind ? this.equipmentOption(kind) : undefined;
+  }
+
+  installationsAt(station: Station['id']): readonly UpgradeOption[] {
+    if (this.layoutId !== 'home-v4' || !stationFor(station, this.world)) return [];
+    return (Object.keys(installationRecipes) as InstallationKind[])
+      .filter(
+        (kind) =>
+          installationRecipes[kind].stationId === station && (kind !== 'collector' || !this.mining),
+      )
+      .map((kind) => this.installationOption(kind));
+  }
+
+  roomUpgradeStations(id: string): readonly Station['id'][] {
+    if (!this.starterDeck) return [];
+    const kind = this.world.rooms.find((room) => room.id === id)?.moduleKind ?? id;
+    return starterRoomStations[kind] ?? [];
+  }
+
   private installationLevel(kind: InstallationKind): number {
     switch (kind) {
       case 'computer':
@@ -1977,7 +2010,7 @@ export class CrewSession {
   }
 
   private installationAvailable(kind: InstallationKind): boolean {
-    if (!this.workshopRestored || !this.constructionAvailable) return false;
+    if (!this.workshopRestored) return false;
     switch (kind) {
       case 'collector':
         return !this.mining && this.collectorAvailable;
@@ -2020,7 +2053,7 @@ export class CrewSession {
   private completeInstallation(id: RecipeId, order: ProductionOrder): boolean {
     const equipment = equipmentForRecipe(id);
     if (equipment) return this.completeEquipmentUpgrade(equipment, order.equipmentLevel);
-    if (!this.constructionAvailable) return false;
+    if (!this.workshopRestored) return false;
     switch (id) {
       case 'installComputer': {
         const before = this.director.level;
@@ -2082,10 +2115,9 @@ export class CrewSession {
   }
 
   upgradeCollector(): boolean {
-    if (!this.constructionAvailable) return false;
     if (this.mining)
       return this.mining.requestCollector(
-        this.canOrder && this.collectorAvailable && this.storageReady,
+        this.workshopRestored && this.canOrder && this.collectorAvailable && this.storageReady,
       );
     if (this.layoutId === 'home-v4') return this.requestInstallation('collector');
     return this.collectorAvailable && this.systems.universe.upgradeCollector();
@@ -2111,6 +2143,14 @@ export class CrewSession {
           recipe.input.quantity,
           !!pending && pending.status !== 'waiting-materials',
         );
+    const option = {
+      id: kind,
+      label: recipe.label,
+      level,
+      maximum: max,
+      cost: resources,
+      canOrder: this.canInstall(kind),
+    };
     if (kind === 'processor' || kind === 'builderTool') {
       const benefit =
         kind === 'processor' ? 'Four active robot slots' : 'Pip can work on construction';
@@ -2121,28 +2161,19 @@ export class CrewSession {
             ? 'Requires commissioned Pip and a Robot Bay'
             : cost;
       return {
-        id: kind,
-        label: recipe.label,
+        ...option,
         detail: `${benefit} · ${requirement}${status}`,
-        cost: resources,
-        canOrder: this.canInstall(kind),
       };
     }
     if (basicDriveWork.some((id) => id === kind)) {
       return {
-        id: kind,
-        label: recipe.label,
+        ...option,
         detail: (level === max ? 'Installed' : cost) + status,
-        cost: resources,
-        canOrder: this.canInstall(kind),
       };
     }
     return {
-      id: kind,
-      label: recipe.label,
+      ...option,
       detail: `Level ${level}/${max} · ${cost}${status}`,
-      cost: resources,
-      canOrder: this.canInstall(kind),
     };
   }
 
@@ -2154,22 +2185,28 @@ export class CrewSession {
       ...this.equipmentOptions,
     ];
     if (mining) {
-      if (mining.next)
-        options.push({
+      options.push(
+        {
           id: 'cannon',
           label: 'Upgrade cannon',
-          detail: `L${mining.cannon.level}/${mining.cannonMaxLevel} · ${mining.next.upgradeSeconds} s active work`,
+          level: mining.cannon.level,
+          maximum: mining.cannonMaxLevel,
+          detail: mining.next ? `${mining.next.upgradeSeconds} s active work` : 'Maximum level',
           cost: mining.cannonCost,
           canOrder: mining.canUpgradeCannon,
-        });
-      if (mining.collectorNext)
-        options.push({
+        },
+        {
           id: 'collector',
           label: 'Upgrade collector',
-          detail: `L${mining.collector.level}/${mining.collectorMaxLevel} · ${mining.collectorNext.seconds} s active work`,
+          level: mining.collector.level,
+          maximum: mining.collectorMaxLevel,
+          detail: mining.collectorNext
+            ? `${mining.collectorNext.seconds} s active work`
+            : 'Maximum level',
           cost: mining.collectorCost,
           canOrder: mining.canUpgradeCollector,
-        });
+        },
+      );
     } else options.push(this.installationOption('collector'));
     if (this.starterDeck) {
       options.push(this.installationOption('processor'), this.installationOption('builderTool'));
@@ -2186,7 +2223,6 @@ export class CrewSession {
       case 'probe':
         return this.upgradeEquipment(id);
     }
-    if (!this.constructionAvailable) return false;
     switch (id) {
       case 'computer': {
         if (this.layoutId === 'home-v4') return this.requestInstallation('computer');

@@ -65,8 +65,9 @@ def run(browser, origin, output, vue):
     button(page, 'Back to radar').click()
     expect(region.get_by_text('Current course', exact=False)).to_have_count(0)
 
-    expect(button(page, 'Upgrade radar')).to_have_count(0)
-    button(page, 'Open Construction PC').click()
+    expect(button(page, 'Upgrade radar')).to_be_disabled()
+    button(page, 'Close panel' if vue else 'Close').click()
+    button(page, 'Construction PC').click()
     expect(page.get_by_text('Construction PC is offline.', exact=False)).to_be_visible()
     expect(button(page, 'Upgrade radar')).to_have_count(0)
     button(page, 'Close panel' if vue else 'Close').click()

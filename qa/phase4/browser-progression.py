@@ -218,8 +218,8 @@ def run(page, origin, output):
     button(page, 'Construction PC').click()
     expect(button(page, 'Queue workshop module')).to_be_enabled()
     expect(button(page, 'Queue storage module')).to_be_enabled()
-    expect(button(page, 'Upgrade radar')).to_be_disabled()
-    expect(button(page, 'Upgrade Work PC')).to_be_disabled()
+    expect(button(page, 'Upgrade radar')).to_have_count(0)
+    expect(button(page, 'Upgrade Work PC')).to_have_count(0)
     close(page)
     restore_room(page, 9.5, 18.5, 'Robot bay')
     after_bay = export_save(page)
@@ -283,11 +283,14 @@ def run(page, origin, output):
         assert stock(crafted, 'ironBar') == 0
 
     clock(page, '07:00 Work')
-    button(page, 'Construction PC').click()
+    button(page, 'Radar').click()
     expect(button(page, 'Upgrade radar')).to_be_enabled()
-    expect(button(page, 'Upgrade Work PC')).to_be_enabled()
     button(page, 'Upgrade radar').click()
     expect(button(page, 'Upgrade radar')).to_be_disabled()
+    close(page)
+    button(page, 'Work PC').click()
+    button(page, 'Upgrade').click()
+    expect(button(page, 'Upgrade Work PC')).to_be_enabled()
     button(page, 'Upgrade Work PC').click()
     expect(button(page, 'Upgrade Work PC')).to_be_disabled()
     close(page)
@@ -303,7 +306,7 @@ def run(page, origin, output):
     close(page)
     button(page, 'Radar').click()
     expect(page.get_by_role('region', name='Navigation map')).to_contain_text('Range 3600 px')
-    expect(button(page, 'Upgrade radar')).to_have_count(0)
+    expect(button(page, 'Upgrade radar')).to_be_disabled()
     close(page)
     button(page, 'Work PC').click()
     expect(page.locator('.popover')).to_contain_text('Work PC · Level 2')
@@ -319,7 +322,7 @@ def run(page, origin, output):
     assert not errors, errors
     (output / 'vue-progression-ledger.json').write_text(json.dumps(upgraded, indent=2), encoding='utf-8')
     page.screenshot(path=str(output / 'vue-progression.png'))
-    print('PASS Vue 42d: Svale, six ore, physical smelting with interruption/reload, Workshop, Pip, construction, both crafting recipes and physical paid Build PC installations')
+    print('PASS Vue 42d: Svale, smelting with interruption/reload, Workshop, Pip, construction, crafting and paid installations from Radar and Work PC')
 
 
 def main():

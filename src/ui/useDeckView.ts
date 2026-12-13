@@ -17,10 +17,12 @@ import {
   stationFor as findStation,
   stationsFor,
 } from '../content/home.ts';
-import type {
-  AutomaticSmeltingMaterial,
-  CraftRecipeId,
-  SmeltingRecipeId,
+import {
+  type AutomaticSmeltingMaterial,
+  type CraftRecipeId,
+  equipmentRecipes,
+  installationRecipes,
+  type SmeltingRecipeId,
 } from '../content/recipes.ts';
 import {
   starterEquipmentRestoration,
@@ -228,27 +230,56 @@ export function useDeckView(sprites: SpriteSet) {
     void queueRevision.value;
     return session.metals;
   });
-  const equipmentOptions = computed(() => {
+  const smelterUpgrade = computed(() => {
     void queueRevision.value;
-    return session.equipmentOptions;
+    return session.equipmentAt('furnace');
   });
-  const smelterUpgrade = computed(() =>
-    equipmentOptions.value.find((option) => option.id === 'smelter'));
+  const localStations = computed(() => {
+    void queueRevision.value;
+    if (panel.value === 'room') return session.roomUpgradeStations(selectedRoomId.value);
+    if ((panel.value === 'station' || panel.value === 'robot') && selection.value)
+      return [selection.value.id];
+    return [];
+  });
   const selectedEquipment = computed(() => {
-    const fixture = selection.value?.id;
-    const room = selectedRoomId.value;
-    const id =
-      fixture === 'garden' ||
-      fixture === 'foodCultivator' ||
-      room === 'kitchen' ||
-      room === 'greenhouse'
-        ? 'greenhouse'
-        : fixture === 'probeCradle' || room === 'probeBay'
-          ? 'probe'
-          : ['makerLab', 'advancedWorkshop', 'sheetPress', 'rodMachine'].includes(room ?? '')
-            ? 'workshop'
-            : null;
-    return equipmentOptions.value.find((option) => option.id === id);
+    void queueRevision.value;
+    return localStations.value.map((id) => session.equipmentAt(id)).find((option) => option);
+  });
+  const localInstallations = computed(() => {
+    void queueRevision.value;
+    return localStations.value.flatMap((id) => session.installationsAt(id));
+  });
+  const workPcUpgrade = computed(() => {
+    void queueRevision.value;
+    return session.installationsAt('desk')[0];
+  });
+  const radarUpgrade = computed(() => {
+    void queueRevision.value;
+    return session.installationsAt('pilotSeat')[0];
+  });
+  const collectorUpgrade = computed(() => {
+    void queueRevision.value;
+    return session.installationsAt('collectorIntake')[0];
+  });
+  function upgradeStation(id: UpgradeKind): Station['id'] | undefined {
+    if (id === 'smelter' || id === 'greenhouse' || id === 'workshop' || id === 'probe')
+      return equipmentRecipes[id].stationId;
+    return id === 'cannon' ? undefined : installationRecipes[id].stationId;
+  }
+  const equipmentOverview = computed(() => {
+    void queueRevision.value;
+    return session.upgradeOptions.flatMap(({ id, ...option }) => {
+      if (id === 'basicFuel') return [];
+      const station = upgradeStation(id);
+      return [
+        {
+          ...option,
+          id,
+          canOpen:
+            id === 'radar' || id === 'cannon' || (station !== undefined && !!stationFor(station)),
+        },
+      ];
+    });
   });
   const roomExpansion = computed(() => {
     void queueRevision.value;
@@ -258,19 +289,16 @@ export function useDeckView(sprites: SpriteSet) {
     void queueRevision.value;
     return session.buildCosts;
   });
-  const builtSections = computed(() => {
+  const selectedBuiltSection = computed(() => {
     void queueRevision.value;
-    return session.builtSections;
+    const roomId = selectedRoomId.value;
+    return session.builtSections.find(({ id }) => 'module-' + id === roomId);
   });
   const builderAssignment = computed(() => {
     void queueRevision.value;
     return session.builderAssignment;
   });
   const legacyLayout = session.layoutId !== 'home-v4';
-  const upgradeOptions = computed(() => {
-    void queueRevision.value;
-    return session.upgradeOptions;
-  });
   const craftPowerSummary = computed(() => {
     void queueRevision.value;
     return session.craftPowerSummary;
@@ -280,7 +308,9 @@ export function useDeckView(sprites: SpriteSet) {
     return session.craftingRecipes;
   });
   const roomRecipes = computed(() => {
-    const room = selectedRoomId.value;
+    void queueRevision.value;
+    const id = selectedRoomId.value;
+    const room = world.rooms.find((entry) => entry.id === id)?.moduleKind ?? id;
     return craftingRecipes.value.filter((recipe) => {
       if (room === 'sheetPress') return recipe.id === 'pressSheet';
       if (room === 'rodMachine') return recipe.id === 'formRod';
@@ -744,8 +774,14 @@ export function useDeckView(sprites: SpriteSet) {
   }
   function select(station: Station | undefined) {
     if (!station) return;
-    if (station.id === 'makerBench' || station.id === 'craftBench') {
-      openRoom('makerLab');
+    if (
+      station.id === 'makerBench' ||
+      station.id === 'craftBench' ||
+      station.id === 'advancedWorkbench'
+    ) {
+      const room = world.rooms.find((entry) =>
+        station.tiles.some((point) => contains(entry, point)));
+      openRoom(room?.id ?? 'makerLab');
       return;
     }
     const room = world.rooms.find(
@@ -758,8 +794,8 @@ export function useDeckView(sprites: SpriteSet) {
     }
     if (world.starterDeck) {
       const equipment = starterEquipmentRestoration(station.id);
-      if (equipment || station.id === 'advancedWorkbench') {
-        openRoom(equipment ?? 'advancedWorkshop');
+      if (equipment) {
+        openRoom(equipment);
         return;
       }
     }
@@ -777,13 +813,18 @@ export function useDeckView(sprites: SpriteSet) {
     selection.value = station;
     selectedSpaceTarget.value = null;
     hovered.value = undefined;
-    panel.value =
-      session.miningEnabled && station.id === 'collectorIntake'
-        ? 'collector'
-        : stationPanelFor(station.id);
+    panel.value = stationPanelFor(station.id);
     if (panel.value === 'computer') workTab.value = 'work';
     session.setComputerOpen(station.id === 'desk');
     void nextTick(() => actionButton.value?.focus({ preventScroll: true }));
+  }
+  function openEquipment(id: UpgradeKind): void {
+    if (id === 'radar' || id === 'cannon') {
+      show(id);
+      return;
+    }
+    const station = upgradeStation(id);
+    if (station) select(stationFor(station));
   }
   function openTarget(id: SpaceTargetId): void {
     close();
@@ -900,8 +941,9 @@ export function useDeckView(sprites: SpriteSet) {
     queueRevision.value++;
   }
   function confirmBlueprint(): void {
-    if (editor.confirm()) inform('Construction site placed');
-    else inform('Invalid construction site');
+    const relocating = panel.value === 'room';
+    if (editor.confirm()) inform(relocating ? 'Section relocated' : 'Construction site placed');
+    else inform(relocating ? 'Invalid section position' : 'Invalid construction site');
     queueRevision.value++;
   }
   function toggleSolar(): void {
@@ -1514,9 +1556,15 @@ export function useDeckView(sprites: SpriteSet) {
     metals,
     smelterUpgrade,
     selectedEquipment,
+    localInstallations,
+    workPcUpgrade,
+    radarUpgrade,
+    collectorUpgrade,
+    equipmentOverview,
+    openEquipment,
     roomExpansion,
     buildCosts,
-    builtSections,
+    selectedBuiltSection,
     builderAssignment,
     craftingRecipes,
     roomRecipes,
@@ -1527,7 +1575,6 @@ export function useDeckView(sprites: SpriteSet) {
     scanPlanet,
     launchPlanetSurvey,
     legacyLayout,
-    upgradeOptions,
     craftPowerSummary,
     requestUpgrade: (id: UpgradeKind) => {
       if (!session.requestUpgrade(id)) inform('Upgrade unavailable or insufficient materials');

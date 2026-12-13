@@ -5,6 +5,9 @@ import {
   stationFor as findStation,
   stationsFor,
 } from '../content/home.ts';
+import {
+  starterEquipmentRestoration,
+} from '../content/restorationCatalog.ts';
 import type {
   ShipCamera,
 } from '../render/camera.ts';
@@ -67,6 +70,7 @@ import {
   stationPanelFor,
 } from '../sim/session.ts';
 import {
+  contains,
   type Door,
   tileKey,
 } from '../sim/ship.ts';
@@ -300,8 +304,14 @@ async function start(): Promise<void> {
 
   function choose(station: Station | undefined): void {
     if (!station) return;
-    if (station.id === 'makerBench' || station.id === 'craftBench') {
-      openRoom('makerLab');
+    if (
+      station.id === 'makerBench' ||
+      station.id === 'craftBench' ||
+      station.id === 'advancedWorkbench'
+    ) {
+      const room = world.rooms.find((entry) =>
+        station.tiles.some((point) => contains(entry, point)));
+      openRoom(room?.id ?? 'makerLab');
       return;
     }
     const room = world.rooms.find(
@@ -319,6 +329,11 @@ async function start(): Promise<void> {
       openRoom(room.id);
       return;
     }
+    const equipment = world.starterDeck && starterEquipmentRestoration(station.id);
+    if (equipment) {
+      openRoom(equipment);
+      return;
+    }
     if (
       station.id === 'coffin' &&
       world.layoutId === 'home-v4' &&
@@ -330,10 +345,7 @@ async function start(): Promise<void> {
     editor.cancel();
     selected = station;
     selectedSpaceTarget = null;
-    panel =
-      session.miningEnabled && station.id === 'collectorIntake'
-        ? 'collector'
-        : stationPanelFor(station.id);
+    panel = stationPanelFor(station.id);
     if (panel === 'computer') workTab = 'work';
     session.setComputerOpen(panel === 'computer');
     renderPanel();
@@ -779,19 +791,6 @@ async function start(): Promise<void> {
       list.append(row);
     }
     container.append(list);
-    if (!manageOnly && session.builtSections.length) {
-      const sections = block('div', '', 'actions');
-      sections.append(block('strong', 'Built sections'));
-      for (const section of session.builtSections) {
-        sections.append(
-          button(`Relocate ${section.label} · ${section.id}`, () => {
-            if (!editor.begin(section.id)) inform('Section unavailable');
-            renderPanel();
-          }),
-        );
-      }
-      container.append(sections);
-    }
     if (manageOnly)
       container.append(button('Open Construction PC', () => choose(stationFor('constructionPc'))));
   }
@@ -829,8 +828,9 @@ async function start(): Promise<void> {
     );
     if (editor.corridor) actions.append(button('Swap lane', () => edit(() => editor.swapLane())));
     const confirm = button('Confirm blueprint', () => {
-      if (editor.confirm()) inform('Construction site placed');
-      else inform('Invalid construction site');
+      const relocating = panel === 'room';
+      if (editor.confirm()) inform(relocating ? 'Section relocated' : 'Construction site placed');
+      else inform(relocating ? 'Invalid section position' : 'Invalid construction site');
       renderPanel();
     });
     confirm.disabled = !editor.preview?.valid;
@@ -937,9 +937,7 @@ async function start(): Promise<void> {
         ),
       );
       if (session.layoutId === 'home-v4') {
-        container.append(
-          button('Open Construction PC', () => choose(stationFor('constructionPc'))),
-        );
+        localUpgrades(container, ['desk']);
       } else {
         const upgrade = button(session.upgradeLabel, () => {
           session.requestUpgrade('computer');
@@ -1223,31 +1221,25 @@ async function start(): Promise<void> {
     );
   }
 
-  function upgradeControls(container: HTMLElement): void {
-    container.append(
-      block('strong', 'Equipment upgrades'),
-      block(
-        'small',
-        'Components are reserved, delivered and installed at the equipment. Manage orders at the Work PC.',
-      ),
-    );
-    for (const option of session.upgradeOptions) {
-      const upgrade = button(option.label, () => {
-        if (!session.requestUpgrade(option.id))
-          inform('Upgrade unavailable or insufficient materials');
-        renderPanel();
-        updateStatus();
-      });
-      upgrade.disabled = !option.canOrder;
-      attachCost(upgrade, option.cost);
-      container.append(block('small', option.detail), upgrade);
+  function upgradeControl(option: CrewSession['upgradeOptions'][number]): HTMLButtonElement {
+    const upgrade = button(option.label, () => {
+      if (!session.requestUpgrade(option.id))
+        inform('Upgrade unavailable or insufficient materials');
+      renderPanel();
+      updateStatus();
+    });
+    upgrade.disabled = !option.canOrder;
+    attachCost(upgrade, option.cost);
+    return upgrade;
+  }
+
+  function localUpgrades(container: HTMLElement, stations: readonly Station['id'][]): void {
+    for (const station of stations) {
+      const equipment = session.equipmentAt(station);
+      if (equipment) container.append(upgradeControl(equipment));
+      for (const option of session.installationsAt(station))
+        container.append(upgradeControl(option));
     }
-    container.append(
-      block(
-        'small',
-        `Metal plates: ${session.components.metalPlate.available} · Mechanical parts: ${session.components.mechanicalPart.available}`,
-      ),
-    );
   }
 
   function radarControls(container: HTMLElement): void {
@@ -1259,7 +1251,7 @@ async function start(): Promise<void> {
       ),
     );
     if (session.layoutId === 'home-v4') {
-      container.append(button('Open Construction PC', () => choose(stationFor('constructionPc'))));
+      localUpgrades(container, ['pilotSeat']);
     } else {
       const upgrade = button('Upgrade radar', () => {
         session.upgradeRadar();
@@ -1578,6 +1570,7 @@ async function start(): Promise<void> {
     heading.append(block('strong', title), button('Close', close));
     details.append(heading);
     const content = block('div', '', 'stack');
+    blueprintControls(content);
     const eva = session.evaReadout;
     if (eva?.failure) content.append(block('small', eva.failure));
     if (eva?.active) {
@@ -1622,9 +1615,7 @@ async function start(): Promise<void> {
           assign.disabled = !assignment.canChange;
           content.append(assign);
         }
-        blueprintControls(content);
         buildControls(content);
-        if (session.layoutId === 'home-v4') upgradeControls(content);
       } else
         content.append(
           block(
@@ -1646,6 +1637,18 @@ async function start(): Promise<void> {
       content.append(
         block('small', room.locked ? 'Offline · restoration required' : 'Operational'),
       );
+      if (!room.locked && !editor.active) {
+        localUpgrades(content, session.roomUpgradeStations(room.roomId));
+        const section = session.builtSections.find(({ id }) => 'module-' + id === room.roomId);
+        if (section && session.constructionAvailable) {
+          content.append(
+            button('Relocate section', () => {
+              if (!editor.begin(section.id)) inform('Section unavailable');
+              renderPanel();
+            }),
+          );
+        }
+      }
       if (room.locked) {
         if (room.supported) {
           content.append(
@@ -1695,6 +1698,8 @@ async function start(): Promise<void> {
           block('small', 'Components are delivered to storage. Manage orders at the Work PC.'),
         );
       } else if (room.roomId === 'storage') {
+        if (session.miningEnabled)
+          content.append(button('Open collector', () => show('collector')));
         if (room.canRecoverScrap)
           content.append(
             button('Recover scrap from cargo', () => {
@@ -1813,13 +1818,9 @@ async function start(): Promise<void> {
         }
         const next = cannon ? info.next : info.collectorNext;
         const upgrade = cannon ? info.upgrade : info.collectorUpgrade;
-        if (next) {
-          const bars = 'upgradeBars' in next ? next.upgradeBars : next.bars;
-          const seconds = 'upgradeSeconds' in next ? next.upgradeSeconds : next.seconds;
-          content.append(
-            block('small', `Next level: ${bars} iron bars · ${seconds} s work`),
-            button('Open Construction PC', () => choose(stationFor('constructionPc'))),
-          );
+        if (next && !upgrade) {
+          const option = session.upgradeOptions.find(({ id }) => id === panel);
+          if (option) content.append(upgradeControl(option));
         }
         if (upgrade) {
           const cancel = button('Cancel upgrade', () => {
@@ -1839,27 +1840,28 @@ async function start(): Promise<void> {
       }
     } else if (panel === 'collector') {
       const level = session.systems.universe.collectorLevel;
-      const upgrade =
-        session.layoutId === 'home-v4'
-          ? button('Open Construction PC', () => choose(stationFor('constructionPc')))
-          : button('Upgrade collector', () => {
-            session.upgradeCollector();
-            renderPanel();
-          });
-      upgrade.disabled =
-        session.layoutId !== 'home-v4' && (level >= 3 || !session.collectorAvailable);
       if (!session.collectorAvailable) {
         content.append(button('Restore Collection Room', () => openRoom('collection')));
       }
       content.append(
         block('small', `Collector level ${level} / 3`),
-        upgrade,
         block('small', 'Prototype upgrade. Physical collector and magnet are planned.'),
       );
+      if (session.layoutId === 'home-v4') {
+        localUpgrades(content, ['collectorIntake']);
+      } else {
+        const upgrade = button('Upgrade collector', () => {
+          session.upgradeCollector();
+          renderPanel();
+        });
+        upgrade.disabled = level >= 3 || !session.collectorAvailable;
+        content.append(upgrade);
+      }
     }
     if (panel === 'robot') {
       if (session.botAvailable) {
         robotControls(content);
+        if (selected) localUpgrades(content, [selected.id]);
         const capacity = session.robotCapacity;
         if (capacity)
           content.append(block('small', `Processor slots ${capacity.active}/${capacity.maximum}`));
@@ -1883,6 +1885,7 @@ async function start(): Promise<void> {
       }
     }
     if (panel === 'production' || panel === 'inventory') productionControls(content, panel);
+    if (panel === 'production') localUpgrades(content, ['furnace']);
     if (panel === 'tasks') {
       const actions = block('div', '', 'actions');
       for (const station of stations) actions.append(button(station.action, () => choose(station)));
@@ -1894,6 +1897,7 @@ async function start(): Promise<void> {
     }
     if (panel === 'station' && selected) {
       const station = selected;
+      localUpgrades(content, [station.id]);
       content.append(block('div', 'Callum will handle this order automatically.', 'muted'));
       if (station.id === 'reactor') {
         content.append(block('small', session.powerSummary));

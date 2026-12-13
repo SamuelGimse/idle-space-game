@@ -7,25 +7,16 @@ import {
   default as EquipmentLevel,
 } from './EquipmentLevel.vue';
 import {
-  default as PixelIcon,
-} from './PixelIcon.vue';
-import {
   default as ResourceAction,
 } from './ResourceAction.vue';
 
-defineProps<{
-  option: CrewSession['equipmentOptions'][number];
-  compact?: boolean;
-  icon?: InstanceType<typeof PixelIcon>['$props']['name'];
-}>();
+defineProps<{ option: CrewSession['equipmentOptions'][number] }>();
 const emit = defineEmits<{ upgrade: [id: UpgradeKind] }>();
 </script>
 
 <template>
   <div
     class="equipment-progress"
-    :class="{ compact }"
-    :title="compact ? option.detail : undefined"
   >
     <header>
       <EquipmentLevel
@@ -33,26 +24,17 @@ const emit = defineEmits<{ upgrade: [id: UpgradeKind] }>();
         :maximum="option.maximum"
       />
       <small
-        v-if="!compact && option.level < option.maximum"
+        v-if="option.level < option.maximum"
       >Next evolution L{{ option.nextEvolution }}</small>
     </header>
-    <small
-      v-if="!compact"
-    >{{ option.benefit }}</small>
-    <small
-      v-if="!compact || !option.cost || option.cost.committed"
-    >{{ option.requirement }}</small>
+    <small>{{ option.benefit }}</small>
+    <small>{{ option.requirement }}</small>
     <ResourceAction
       :label="option.label"
       :cost="option.cost"
       :disabled="!option.canOrder"
       @click="emit('upgrade', option.id)"
-    >
-      <PixelIcon
-        v-if="icon"
-        :name="icon"
-      />
-    </ResourceAction>
+    />
   </div>
 </template>
 
@@ -72,16 +54,5 @@ header {
 }
 .equipment-progress button {
   justify-self: start;
-}
-.equipment-progress.compact {
-  align-content: start;
-  justify-items: start;
-  flex: 0 1 168px;
-  min-width: 0;
-}
-.equipment-progress.compact button {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
 }
 </style>
