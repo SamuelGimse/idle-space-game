@@ -40,6 +40,12 @@ Resource costs now use the inventory item sprite and the exact required amount o
 
 ## Compact starter v4
 
+The HUD uses continuous bands for controls, Cargo materials, and the Work PC
+queue. Construction PC groups blueprints into Rooms, Corridors, and Modules.
+Its Equipment overview shows system levels and material costs, and opens the
+responsible room or machine for upgrades. Finished sections can be moved from
+their room menus. Callum's manual flight pose aligns with the pilot seat.
+
 Ellie can choose eleven free-time activities. The ship and equipment have visual consoles, and the cannon controls open in the selected cannon card. Chromium checks covered the new controls, all eleven activities, saving mid-play, resuming a checkpoint from the previous published v4 build, and progression from Svale to Pip and a hull room. [Build metadata](starter-deck-build.json) identifies the source revision and the exact tested HTML artifact.
 
 Pip starts damaged in Cargo. Callum carries him to the Workshop and repairs him with three iron bars and 60 seconds of welding. Pip blinks blue while charging. The magnetic collector keeps collecting with an unlimited buffer and blinks red while a full Cargo hold blocks unloading.
