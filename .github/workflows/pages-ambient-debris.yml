@@ -1,0 +1,119 @@
+name: Verify and stage compact ambient debris release
+
+on:
+  push:
+    branches: [task/publish-ambient-space-scrap]
+    paths: [.github/workflows/pages-ambient-debris.yml]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      SOURCE_SHA: 4b996e189c93afaf02b2398d195c57285cc03cd9
+      SOURCE_CI_RUN: '49075068720'
+      PUBLICATION_BRANCH: task/publish-ambient-space-scrap
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check exact source
+        run: test "$(git diff --name-only "$SOURCE_SHA" HEAD)" = '.github/workflows/pages-ambient-debris.yml'
+      - run: npm ci
+      - name: Build compact starter artifact
+        run: |
+          npm run build -- --base=./
+          python - <<'PY'
+          from pathlib import Path
+          source = Path('dist/index.html').read_bytes()
+          anchor = b'<html lang="en">'
+          assert source.count(anchor) == 1
+          artifact = source.replace(anchor, b'<html lang="en" data-layout="starter">', 1)
+          Path('dist/starter-deck.html').write_bytes(artifact)
+          Path('dist/index.html').write_bytes(artifact)
+          PY
+      - run: python -m pip install playwright==1.55.0
+      - run: python -m playwright install --with-deps chromium
+      - name: Verify compact progression with ambient debris
+        run: python qa/phase4/browser-starter-progression.py
+      - name: Verify existing compact save and controls
+        run: python qa/phase4/browser-starter.py /starter-deck.html
+      - name: Require green source verification
+        run: |
+          gh run watch "$SOURCE_CI_RUN" --repo "$GITHUB_REPOSITORY" --exit-status --interval 10
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_CI_RUN" > "$RUNNER_TEMP/source-run.json"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          run = json.loads((Path(os.environ['RUNNER_TEMP']) / 'source-run.json').read_text())
+          assert run['head_sha'] == os.environ['SOURCE_SHA']
+          assert run['event'] == 'pull_request' and run['conclusion'] == 'success'
+          assert run['path'] == '.github/workflows/phase4.yml'
+          PY
+      - name: Stage verified compact artifact only
+        run: |
+          python - <<'PY'
+          import hashlib, json, os, re, subprocess
+          from pathlib import Path
+          artifact = Path('dist/starter-deck.html').read_bytes()
+          blob = hashlib.sha1(b'blob ' + str(len(artifact)).encode() + b'\x00' + artifact).hexdigest()
+          source = os.environ['SOURCE_SHA']
+          Path('docs/starter-deck.html').write_bytes(artifact)
+          metadata = {
+              'sourceCommit': source,
+              'buildRun': os.environ['GITHUB_RUN_ID'],
+              'nodeVersion': subprocess.check_output(['node', '--version'], text=True).strip(),
+              'artifactGitBlob': blob,
+              'artifactSha256': hashlib.sha256(artifact).hexdigest(),
+              'browserSmoke': 'passed',
+          }
+          Path('docs/starter-deck-build.json').write_text(json.dumps(metadata, indent=2) + '\n')
+          formatter = Path('scripts/format.mjs')
+          contents, count = re.subn(r"('docs/starter-deck\.html': ')[0-9a-f]{40}(')", lambda match: match[1] + blob + match[2], formatter.read_text())
+          assert count == 1
+          formatter.write_text(contents)
+          release = Path('docs/RELEASES.md')
+          contents = release.read_text()
+          marker = '## Compact starter v4'
+          assert contents.count(marker) == 1
+          note = (
+              'Sparse low-grade material drifts through deep space. Two to five scrap pieces travel in the opposite direction around planets. '
+              'The existing powered magnet collects them, then Callum or Pip unloads them. Recovered sources return after 30 simulation minutes. '
+              'Orbit clearance beyond the hull radius is 70 px instead of 46 px. Existing compact saves are preserved. '
+              f'Published source: `{source}`; [source CI](https://github.com/{os.environ["GITHUB_REPOSITORY"]}/actions/runs/{os.environ["SOURCE_CI_RUN"]}).\n\n'
+          )
+          release.write_text(contents.replace(marker, note + marker, 1))
+          PY
+          if [ -d qa-output ]; then mv qa-output "$RUNNER_TEMP/debris-qa-output"; fi
+          npm run format:check
+          git diff --check
+          git add docs/starter-deck.html docs/starter-deck-build.json docs/RELEASES.md scripts/format.mjs
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Publish verified ambient debris and wider planetary orbits'
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" push origin "HEAD:refs/heads/$PUBLICATION_BRANCH"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compact-ambient-debris-evidence
+          path: |
+            dist/starter-deck.html
+            docs/starter-deck-build.json
+            ${{ runner.temp }}/debris-qa-output/
+            qa-output/
+          if-no-files-found: ignore
+          retention-days: 7
+          overwrite: true
