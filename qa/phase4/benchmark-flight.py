@@ -111,22 +111,28 @@ def main():
     parser.add_argument('--label', default='flight-performance')
     parser.add_argument('--seconds', type=float, default=6)
     parser.add_argument('--check-field', action='store_true')
+    parser.add_argument('--renderer', choices=['canvas2d', 'webgl2'], default='canvas2d')
+    parser.add_argument('--modes', nargs='+', choices=['idle', 'flight', 'magnet', 'offscreen'], default=['idle', 'flight', 'magnet', 'offscreen'])
+    parser.add_argument('--fragments', type=int, default=512)
     args = parser.parse_args()
     output = Path(__file__).resolve().parents[2] / 'qa-output'
     output.mkdir(exist_ok=True)
     results = {}
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(headless=True)
-        for mode, count in [('idle', 0), ('flight', 0), ('magnet', 512), ('offscreen', 4096)]:
+        browser = playwright.chromium.launch(headless=True, args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+        for mode, count in [('idle', 0), ('flight', 0), ('magnet', args.fragments), ('offscreen', 4096)]:
+            if mode not in args.modes:
+                continue
             context = browser.new_context(viewport={'width': 1920, 'height': 1080})
             page = context.new_page()
             errors = []
             page.on('pageerror', lambda error: errors.append(str(error)))
-            page.goto(args.origin + '/?starter=1')
+            page.goto(args.origin + '/?starter=1&renderer=' + args.renderer)
             page.wait_for_selector('canvas.deck')
             page.wait_for_timeout(2500)
             page.evaluate(SEED, {'mode': mode, 'count': count})
             page.wait_for_timeout(500)
+            assert page.locator('canvas.deck').get_attribute('data-renderer') == args.renderer
             page.evaluate(INSTRUMENT)
             page.wait_for_timeout(args.seconds * 1000)
             result = page.evaluate("""() => {
@@ -139,6 +145,7 @@ def main():
                     ...window.renderCounts, incoming: readout.incoming, buffered: readout.buffered};
             }""")
             assert not errors, errors
+            result['renderer'] = args.renderer
             results[mode] = result
             print(mode + ': ' + json.dumps(result), flush=True)
             (output / (args.label + '.json')).write_text(json.dumps(results, indent=2))

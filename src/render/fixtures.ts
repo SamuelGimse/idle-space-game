@@ -270,7 +270,7 @@ export function barriers(world: GameState): Rectangle[] {
   }
   return blocks;
 }
-export function illuminate(
+export function lightingDefinition(
   world: GameState,
   parts: Part[],
   power: Power,
@@ -344,23 +344,28 @@ export function illuminate(
       rgb: door.open ? [0.23, 0.6, 0.47] : [2.3, 0.39, 0.15],
     });
   }
-  return buildRegionLighting(
-    Math.ceil(width * resolution),
-    Math.ceil(height * resolution),
-    sources.map((source) => ({
+  return {
+    width: Math.ceil(width * resolution),
+    height: Math.ceil(height * resolution),
+    sources: sources.map((source) => ({
       ...source,
       x: source.x * resolution,
       y: source.y * resolution,
       radius: source.radius * resolution,
     })),
-    blocks.map((block) => ({
+    blockers: blocks.map((block) => ({
       x: block.x * resolution,
       y: block.y * resolution,
       width: block.width * resolution,
       height: block.height * resolution,
     })),
-  );
+  };
 }
+export function illuminate(...args: Parameters<typeof lightingDefinition>) {
+  const { width, height, sources, blockers } = lightingDefinition(...args);
+  return buildRegionLighting(width, height, sources, blockers);
+}
+
 export function emit(
   c: Surface,
   part: Part,
