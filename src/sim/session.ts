@@ -157,6 +157,9 @@ import {
   migrateHomeJourneys,
 } from './homeMigration.ts';
 import {
+  HumanoidBot,
+} from './humanoidBot.ts';
+import {
   Industry,
 } from './industry.ts';
 import {
@@ -168,9 +171,6 @@ import {
   IndustryRobots,
   manufacturedRobotRoles,
 } from './industryRobots.ts';
-import {
-  HumanoidBot,
-} from './humanoidBot.ts';
 import {
   Inventory,
   type MaterialId,
@@ -1445,7 +1445,8 @@ export class CrewSession {
         (processor.processors
           ? !this.hasBuilderStation &&
             !this.industry.installed.some((machine) => machine.kind === 'Processor')
-          : !droneNeedsSlot && !this.restoration.humanoidInstalled &&
+          : !droneNeedsSlot &&
+            !this.restoration.humanoidInstalled &&
             !this.industry.installed.some(
               (machine) =>
                 !!manufacturedRobotRoles[machine.kind] || !!industryDroneRoles[machine.kind],
@@ -1458,8 +1459,8 @@ export class CrewSession {
               : id === 'humanoid'
                 ? role !== 'repairBot' || !this.restoration.humanoidInstalled
                 : (this.industry.machine(id)?.robotRole ??
-                  manufacturedRobotRoles[this.industry.machine(id)?.kind ?? ''] ??
-                  industryDroneRoles[this.industry.machine(id)?.kind ?? '']) !== role))
+                    manufacturedRobotRoles[this.industry.machine(id)?.kind ?? ''] ??
+                    industryDroneRoles[this.industry.machine(id)?.kind ?? '']) !== role))
     ) {
       throw new Error('Invalid installed processor');
     }

@@ -206,3 +206,39 @@ jobs:
             qa-output/
           if-no-files-found: ignore
           retention-days: 7
+
+  industry:
+    name: Industry fleets, factory scale and fresh progression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: git rev-parse HEAD
+      - run: npm ci
+      - run: npm run build
+      - run: python -m pip install playwright==1.55.0
+      - run: python -m playwright install --with-deps chromium
+      - run: node --experimental-strip-types qa/phase4/benchmark-industry.mjs --fixture --day
+      - run: python qa/phase4/browser-industry-scale.py
+      - run: python qa/phase4/browser-industry.py
+      - run: python qa/phase4/browser-starter-progression.py
+      - run: node --experimental-strip-types qa/phase4/campaign-industry.mjs --mid
+      - run: node --experimental-strip-types qa/phase4/campaign-industry.mjs qa-output/industry-orbital-checkpoint.json --deep
+      - run: node --experimental-strip-types qa/phase4/campaign-industry.mjs qa-output/industry-deep-checkpoint.json --fluids
+      - run: python qa/phase4/browser-humanoid.py --output qa-output/humanoid --old-save qa-output/compact-progression-ledger.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: industry-browser-evidence
+          path: qa-output/
+          if-no-files-found: ignore
+          retention-days: 7

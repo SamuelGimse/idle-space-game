@@ -577,6 +577,7 @@ export type UniverseSave = {
   readonly retainedDenseTargets?: readonly SpaceTargetId[];
   readonly outerPlanetLayout?: true;
   readonly extractionClaims?: readonly ExtractionClaim[];
+  readonly deepLayers?: readonly SpaceTargetId[];
 };
 
 export class Universe {
@@ -584,6 +585,7 @@ export class Universe {
   private radar = 1;
   private collector = 1;
   private readonly extracted = new Map<SpaceTargetId, number>();
+  private readonly deepLayers = new Set<SpaceTargetId>();
   private readonly claims = new Map<string, ExtractionClaim>();
   private readonly delivering = new Set<string>();
   private readonly discoveries = new Set<SpaceTargetId>(['wreck', 'asteroid']);
@@ -657,10 +659,12 @@ export class Universe {
     };
   }
 
-  remaining(id: SpaceTargetId): number {
+  remaining(id: SpaceTargetId, deep = false): number {
     const target = this.base(id);
     if (!target) return 0;
-    const capacity = target.stock + (this.collector >= 2 ? target.deepStock : 0);
+    const capacity =
+      target.stock +
+      (this.collector >= 2 || (deep && target.kind === 'planet') ? target.deepStock : 0);
     return Math.max(0, capacity - (this.extracted.get(id) ?? 0));
   }
 
@@ -736,8 +740,10 @@ export class Universe {
     this.discoveries.add(id);
   }
 
-  consume(id: SpaceTargetId): boolean {
-    if (this.available(id) < 1) return false;
+  consume(id: SpaceTargetId, deep = false): boolean {
+    if (deep && this.base(id)?.kind !== 'planet') return false;
+    if (this.remaining(id, deep) - Number(this.hasExtractionReservation(id)) < 1) return false;
+    if (deep) this.deepLayers.add(id);
     this.recordExtraction(id);
     return true;
   }
@@ -878,6 +884,7 @@ export class Universe {
       collectorLevel: this.collector,
       extracted: [...this.extracted.entries()].sort(([a], [b]) => a.localeCompare(b)),
       discovered: this.knownIds,
+      ...(this.deepLayers.size ? { deepLayers: [...this.deepLayers].sort() } : {}),
       retainedTargets: [...this.retainedLegacy],
       ...(this.advancedOres ? { outerPlanetLayout: true as const } : {}),
       ...(this.retainedDense.length ? { retainedDenseTargets: [...this.retainedDense] } : {}),
@@ -918,6 +925,8 @@ export class Universe {
         saved.extracted.length > maxRecords ||
         !Array.isArray(saved.discovered) ||
         saved.discovered.length > maxRecords ||
+        (saved.deepLayers !== undefined &&
+          (!Array.isArray(saved.deepLayers) || saved.deepLayers.length > maxRecords)) ||
         (saved.retainedTargets !== undefined &&
           (!Array.isArray(saved.retainedTargets) || saved.retainedTargets.length > maxRecords)) ||
         (saved.outerPlanetLayout !== undefined &&
@@ -928,7 +937,11 @@ export class Universe {
             saved.retainedDenseTargets.length > maxRecords))
       )
         throw new Error('Invalid universe save');
-      const recorded = new Set([...saved.discovered, ...saved.extracted.map(([id]) => id)]);
+      const recorded = new Set([
+        ...saved.discovered,
+        ...saved.extracted.map(([id]) => id),
+        ...(saved.deepLayers ?? []),
+      ]);
       if (this.advancedOres && !saved.outerPlanetLayout && shipPosition) {
         // Keep the previous terrain under a parked ship and its possible active tether.
         for (const planet of intersectingPlanets(shipPosition, 1800, true)) {
@@ -1007,12 +1020,18 @@ export class Universe {
           depletion.has(id) ||
           !Number.isInteger(count) ||
           count < 1 ||
-          count > target.stock + (saved.collectorLevel >= 2 ? target.deepStock : 0)
+          count >
+            target.stock +
+              (saved.collectorLevel >= 2 || saved.deepLayers?.includes(id) ? target.deepStock : 0)
         )
           throw new Error('Invalid world depletion');
         depletion.set(id, count);
       }
       if (
+        new Set(saved.deepLayers ?? []).size !== (saved.deepLayers ?? []).length ||
+        (saved.deepLayers ?? []).some(
+          (id) => resolve(id)?.kind !== 'planet' || !saved.discovered.includes(id),
+        ) ||
         new Set(saved.discovered).size !== saved.discovered.length ||
         saved.discovered.some((id) => !resolve(id))
       )
@@ -1056,6 +1075,8 @@ export class Universe {
     this.radar = saved?.radarLevel ?? 1;
     this.collector = saved?.collectorLevel ?? 1;
     this.extracted.clear();
+    this.deepLayers.clear();
+    for (const id of saved?.deepLayers ?? []) this.deepLayers.add(id);
     for (const [id, count] of saved?.extracted ?? []) this.extracted.set(id, count);
     this.claims.clear();
     for (const [owner, claim] of claims) this.claims.set(owner, claim);

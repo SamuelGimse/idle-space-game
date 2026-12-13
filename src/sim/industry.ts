@@ -642,6 +642,7 @@ export class Industry {
           cells.some(
             (tile) =>
               !isWalkable(world, tile) ||
+              world.fixtures.some((fixture) => !fixture.machine && contains(fixture, tile)) ||
               stations.some((station) => tileKey(station) === tileKey(tile)),
           )
         )
@@ -1226,7 +1227,10 @@ export class Industry {
     }
     const machine = this.machine(order.stationId);
     if (order.recipeId === 'Z1' || order.recipeId === 'Z6') return !!machine;
-    const output = recipeFor(order.recipeId).output;
+    const recipe = recipeFor(order.recipeId);
+    if (recipe.machine === 'Build Site' || order.recipeId.startsWith('U'))
+      return !!machine && machine.health > 0 && this.feedAvailable(order);
+    const output = recipe.output;
     return (
       !!machine &&
       this.operatingEfficiency(machine) > 0 &&
@@ -1709,7 +1713,7 @@ export class Industry {
       } else if (
         ['Mining Rig', 'Deep Rig', 'Mining/Survey Probe'].includes(machine.kind) &&
         orbit?.kind === 'planet' &&
-        systems.universe.remaining(orbit.id) > 0 &&
+        systems.universe.remaining(orbit.id, machine.kind === 'Deep Rig') > 0 &&
         (machine.kind !== 'Deep Rig' || this.sources.has('survey:' + orbit.id))
       ) {
         const choices = [...this.orbitalMaterials(orbit, machine.kind === 'Deep Rig')].sort(
@@ -1768,7 +1772,7 @@ export class Industry {
           )
         )
           continue;
-        if (!systems.universe.consume(source))
+        if (!systems.universe.consume(source, machine.kind === 'Deep Rig'))
           throw new Error('Extraction source depleted during delivery reservation');
       } else {
         if (!this.tanks.deposit(machine, material, 1)) continue;

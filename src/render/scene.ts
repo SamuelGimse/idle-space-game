@@ -163,14 +163,14 @@ import {
   railCenters,
 } from './hull.ts';
 import {
+  paintHumanoid,
+} from './humanoid.ts';
+import {
   paintIndustrySprite,
 } from './industrySprites.ts';
 import {
   lightingRegions,
 } from './light.ts';
-import {
-  paintHumanoid,
-} from './humanoid.ts';
 import {
   miningExteriorBounds,
   paintBowMiningCannon,
@@ -1115,6 +1115,7 @@ export function startScene(
   let renderedContacts: readonly DeepSpaceContact[] = [];
   let previous = 0;
   let lastPaint = 0;
+  let renderedResolution = 1;
   let lastRegion = '';
   let lastEvaState = '';
   let lastPipMoving = false;
@@ -1204,13 +1205,34 @@ export function startScene(
       lastPaint = now;
       lastRegion = regionKey;
       lastEvaState = evaState;
+      // At overview scale, one native pixel is already smaller than a screen pixel.
+      // Shade that displayed resolution rather than millions of invisible source pixels.
+      const resolution =
+        viewWidth * viewHeight > 1_000_000 && camera.zoom < 0.5
+          ? camera.zoom < 0.25
+            ? 0.25
+            : 0.5
+          : 1;
       const key =
-        Object.values(state.power).join() + world.doors.map((door) => door.open).join() + locks;
+        Object.values(state.power).join() +
+        world.doors.map((door) => door.open).join() +
+        locks +
+        ':' +
+        resolution;
       if (!lighting || key !== lightKey) {
         lightKey = key;
-        lighting = illuminate(world, parts, state.power, width, height, barriers(world));
+        lighting = illuminate(
+          world,
+          parts,
+          state.power,
+          width,
+          height,
+          barriers(world),
+          resolution,
+        );
       }
       c.save();
+      c.scale(resolution, resolution);
       c.beginPath();
       c.rect(left, top, viewWidth, viewHeight);
       c.clip();
@@ -1286,10 +1308,27 @@ export function startScene(
         }),
         ...furniture.map((entry) => entry.bounds),
       ];
-      for (const region of lightingRegions(visible, occupied)) {
-        const pixels = c.getImageData(region.x, region.y, region.width, region.height);
-        lighting(pixels.data, time, state.ambient, torch, region, state.reducedEffects ?? false);
-        c.putImageData(pixels, region.x, region.y);
+      if (resolution < 1) {
+        const x = Math.floor(left * resolution);
+        const y = Math.floor(top * resolution);
+        const rasterWidth = Math.ceil((left + viewWidth) * resolution) - x;
+        const rasterHeight = Math.ceil((top + viewHeight) * resolution) - y;
+        const pixels = c.getImageData(x, y, rasterWidth, rasterHeight);
+        lighting(
+          pixels.data,
+          time,
+          state.ambient,
+          torch ? { x: torch.x * resolution, y: torch.y * resolution } : undefined,
+          { x, y, width: rasterWidth, height: rasterHeight },
+          state.reducedEffects ?? false,
+        );
+        c.putImageData(pixels, x, y);
+      } else {
+        for (const region of lightingRegions(visible, occupied)) {
+          const pixels = c.getImageData(region.x, region.y, region.width, region.height);
+          lighting(pixels.data, time, state.ambient, torch, region, state.reducedEffects ?? false);
+          c.putImageData(pixels, region.x, region.y);
+        }
       }
       if (world.starterDeck && state.ellieSleeping) {
         const bunk = world.fixtures.find(({ id }) => id === 'bunk');
@@ -1346,6 +1385,7 @@ export function startScene(
       for (const blueprint of state.blueprints ?? []) paintBlueprint(c, blueprint);
       c.restore();
       composite.save();
+      composite.scale(resolution, resolution);
       composite.beginPath();
       composite.rect(left, top, viewWidth, viewHeight);
       composite.clip();
@@ -1403,7 +1443,17 @@ export function startScene(
         for (let x = 5; x < equipment.width - 3; x += 6)
           block(composite, equipment.x + x, equipment.y + 3, 1, equipment.height - 6, '#bfac83');
       }
-      composite.drawImage(raw, left, top, viewWidth, viewHeight, left, top, viewWidth, viewHeight);
+      composite.drawImage(
+        raw,
+        left * resolution,
+        top * resolution,
+        viewWidth * resolution,
+        viewHeight * resolution,
+        left,
+        top,
+        viewWidth,
+        viewHeight,
+      );
       if (engine && world.starterDeck)
         paintAt(composite, engine, () =>
           drawReverseThruster(
@@ -1415,6 +1465,7 @@ export function startScene(
             !!state.reducedEffects,
           ));
       composite.restore();
+      renderedResolution = resolution;
     }
     const display = flightView.frame(now, {
       position: state.flightPosition ?? { x: 0, y: 0 },
@@ -1621,10 +1672,10 @@ export function startScene(
         const destination = camera.toViewport({ x: left, y: top });
         screen.drawImage(
           composite.canvas,
-          left,
-          top,
-          viewWidth,
-          viewHeight,
+          left * renderedResolution,
+          top * renderedResolution,
+          viewWidth * renderedResolution,
+          viewHeight * renderedResolution,
           destination.x,
           destination.y,
           viewWidth * camera.zoom,

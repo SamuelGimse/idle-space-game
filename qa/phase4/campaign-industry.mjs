@@ -1,5 +1,8 @@
 /** Continue the genuine compact browser checkpoint using public gameplay commands only. */
 import {
+  createHash,
+} from 'node:crypto';
+import {
   readFileSync,
   writeFileSync,
 } from 'node:fs';
@@ -16,11 +19,30 @@ import {
 } from '../../src/sim/session.ts';
 
 let session = new CrewSession(createStarterHome(true));
-const input = process.argv[2] ?? 'qa-output/compact-progression-ledger.json';
-session.restore(JSON.parse(readFileSync(input, 'utf8')));
+const input =
+  process.argv.slice(2).find((argument) => !argument.startsWith('--')) ??
+  'qa-output/compact-progression-ledger.json';
+const inputText = readFileSync(input, 'utf8');
+const inputSha256 = createHash('sha256').update(inputText).digest('hex');
+session.restore(JSON.parse(inputText));
+const phase = process.argv.includes('--fluids')
+  ? 'fluids'
+  : process.argv.includes('--deep')
+    ? 'deep'
+    : process.argv.includes('--mid')
+      ? 'orbital'
+      : 'early';
 let simulatedSeconds = 0;
 const journal = [];
 const stock = (material) => session.materialStock[material].available;
+function orbitPlanet(id) {
+  if (session.systems.orbitTarget === id) return;
+  if (!session.setCourse(id)) throw new Error('Cannot approach planet');
+  until(() => session.systems.stopped, 'planet approach');
+  if (!session.enterOrbit(id)) throw new Error('Cannot enter planet orbit');
+  session.tick(1);
+  simulatedSeconds++;
+}
 function log(action, detail = {}) {
   const entry = { action, simulatedSeconds, ...detail };
   journal.push(entry);
@@ -32,11 +54,13 @@ function checkpoint() {
   restored.restore(state);
   session = restored;
   writeFileSync('qa-output/industry-campaign-checkpoint.json', JSON.stringify(state));
+  writeFileSync('qa-output/industry-' + phase + '-checkpoint.json', JSON.stringify(state));
   writeFileSync(
     'qa-output/industry-campaign-report.json',
     JSON.stringify(
       {
         input,
+        inputSha256,
         simulatedSeconds,
         journal,
         stock: state.production.stock,
@@ -47,6 +71,10 @@ function checkpoint() {
       null,
       2,
     ),
+  );
+  writeFileSync(
+    'qa-output/industry-' + phase + '-report.json',
+    readFileSync('qa-output/industry-campaign-report.json'),
   );
 }
 function until(predicate, label, limit = 3600) {
@@ -128,8 +156,24 @@ const components = {
   serviceKit: 'R12',
   driveUnit: 'R11',
   solarCell: 'R13',
+  titaniumAlloy: 'R65',
+  heatCeramic: 'R66',
+  heatSink: 'R67',
 };
 function ensure(material, quantity) {
+  if (material === 'titaniumOre' && stock(material) < quantity) {
+    const rig = session.industry.installed.find(
+      (unit) => ['Mining Rig', 'Deep Rig'].includes(unit.kind) && unit.targetId,
+    );
+    if (rig) {
+      orbitPlanet(rig.targetId);
+      session.industry.setTarget(rig.id, rig.targetId, material);
+      if (!rig.enabled) session.industry.toggle(rig.id);
+      until(() => stock(material) >= quantity, 'physical orbital titanium');
+      session.industry.toggle(rig.id);
+      return;
+    }
+  }
   while (stock(material) < quantity) {
     const recipe = components[material];
     if (!recipe) {
@@ -143,6 +187,10 @@ function produce(id) {
   const recipe = recipeFor(id);
   if (id === 'T06' || id === 'T09') ensure('waterIce', 1);
   for (const input of recipeInputs(recipe)) ensure(input.material, input.quantity);
+  if (recipe.installs && !id.startsWith('T') && session.systems.orbitTarget) {
+    session.brakeFlight();
+    until(() => session.systems.stopped, 'leave orbit for installation');
+  }
   const accepted = session.shipRooms.some((room) => session.requestIndustryRecipe(id, room.id));
   if (!accepted) throw new Error('Unavailable ' + id + ': ' + session.industry.requirement(id));
   until(
@@ -162,8 +210,8 @@ try {
   log('Continue genuine browser checkpoint', { stock: session.snapshot().production.stock });
   session.tick(1);
   simulatedSeconds++;
-  ensure('ironBar', 3);
   if (session.snapshot().restoration.locked.includes('researchLab')) {
+    ensure('ironBar', 3);
     if (!session.requestRestoration('researchLab'))
       throw new Error('Research restoration unavailable');
     until(() => !session.snapshot().restoration.locked.includes('researchLab'), 'restore lab');
@@ -174,6 +222,110 @@ try {
   }
   log('Fresh early industry complete');
   checkpoint();
+  if (process.argv.includes('--mid')) {
+    produce('R03');
+    let planet;
+    for (let attempt = 0; attempt < 64 && !planet; attempt++) {
+      planet = session.systems.universe.knownIds
+        .map((id) => session.systems.target(id))
+        .find(
+          (target) =>
+            target?.kind === 'planet' &&
+            !['ice', 'crystal'].includes(target.planetBiome) &&
+            session.systems.universe.available(target.id) > 0,
+        );
+      if (!planet) {
+        const angle = (attempt * Math.PI) / 4;
+        const radius = 5000 * (1 + Math.floor(attempt / 8));
+        fly({ x: Math.cos(angle) * radius, y: Math.sin(angle) * radius });
+      }
+    }
+    if (!planet) throw new Error('No surveyed planet');
+    function orbit() {
+      if (session.systems.orbitTarget === planet.id) return;
+      if (!session.setCourse(planet.id)) throw new Error('Cannot approach planet');
+      until(() => session.systems.stopped, 'planet approach');
+      if (!session.enterOrbit(planet.id)) throw new Error('Cannot enter planet orbit');
+      session.tick(1);
+      simulatedSeconds++;
+    }
+    orbit();
+    for (const technology of ['T07', 'T09']) {
+      if (!session.industry.hasTechnology(technology)) produce(technology);
+      checkpoint();
+    }
+    produce('R28');
+    const rig = session.industry.installed.find((unit) => unit.kind === 'Mining Rig');
+    if (!rig || !session.industry.setTarget(rig.id, planet.id, 'titaniumOre'))
+      throw new Error('No commissioned rig');
+    orbit();
+    until(() => stock('titaniumOre') >= 6, 'physical orbital titanium');
+    session.industry.toggle(rig.id);
+    if (!session.industry.hasTechnology('T08')) produce('T08');
+    produce('R29');
+    produce('R65');
+    produce('R66');
+    log('Fresh orbital industry complete', { stock: session.snapshot().production.stock });
+    checkpoint();
+  }
+  if (process.argv.includes('--deep')) {
+    if (!session.industry.hasTechnology('T08'))
+      throw new Error('Continue the genuine --mid checkpoint for deep industry');
+    if (!session.industry.hasTechnology('T15')) produce('T15');
+    if (!session.industry.installed.some((unit) => unit.kind === 'Deep Rig')) produce('R42');
+    const deep = session.industry.installed.find((unit) => unit.kind === 'Deep Rig');
+    const source = deep?.targetId;
+    if (!deep || !source) throw new Error('No surveyed planetary source');
+    for (const input of recipeInputs(recipeFor('Z7'))) ensure(input.material, input.quantity);
+    orbitPlanet(source);
+    if (!session.surveyIndustryLayers()) throw new Error('Cannot survey planetary layers');
+    until(() => session.industry.surveyed(source), 'physical geological analysis');
+    session.industry.setTarget(deep.id, source, 'coreMineral');
+    if (!deep.enabled) session.industry.toggle(deep.id);
+    until(() => stock('coreMineral') >= 2, 'physical core minerals');
+    session.industry.toggle(deep.id);
+    produce('T16');
+    log('Fresh deep industry complete', { stock: session.snapshot().production.stock });
+    checkpoint();
+  }
+  if (process.argv.includes('--fluids')) {
+    produce('R32');
+    produce('R30');
+    produce('R30');
+    produce('R31');
+    const refinery = session.industry.installed.find((unit) => unit.kind === 'Refinery');
+    const tanks = session.industry.installed.filter((unit) => unit.kind === 'Fluid Tank');
+    const [first, second] = tanks;
+    if (!refinery || !first || !second) throw new Error('No physical refinery/tank installation');
+    for (const tank of tanks)
+      if (!session.industry.assignFluid(tank.id, 'coolant'))
+        throw new Error('Cannot assign coolant tank');
+    if (!session.industry.connect(refinery.id, first.id, 'coolant'))
+      throw new Error('Cannot route first pipe');
+    produce('R68');
+    if (
+      !session.industry.disconnect(refinery.id, first.id) ||
+      !session.industry.connect(refinery.id, second.id, 'coolant')
+    )
+      throw new Error('Cannot reroute paid pipe');
+    produce('R68');
+    produce('R68');
+    if (
+      session.industry.tanks.readout(first.id).quantity !== 2 ||
+      session.industry.tanks.readout(second.id).quantity !== 4 ||
+      stock('coolant') !== 6
+    )
+      throw new Error('Separate tank mass balance failed');
+    checkpoint();
+    log('Fresh fluid industry complete', {
+      tanks: tanks.map((tank) => ({
+        id: tank.id,
+        quantity: session.industry.tanks.readout(tank.id).quantity,
+      })),
+      stock: session.snapshot().production.stock,
+    });
+    checkpoint();
+  }
 } catch (error) {
   checkpoint();
   throw error;

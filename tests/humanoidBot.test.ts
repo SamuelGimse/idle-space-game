@@ -69,6 +69,28 @@ test('starts broken in an Engine Bay corner alongside the original Pip', () => {
   expect(session.humanoid?.travel.active).toBeNull();
 });
 
+test('pre-humanoid machinery keeps its footprint and the damaged newcomer gets a saved safe berth', () => {
+  const world = createStarterHome(false);
+  const session = new CrewSession(world);
+  const humanoid = session.humanoid;
+  if (!humanoid) throw new Error('No humanoid');
+  const original = { ...humanoid.travel.position };
+  Object.assign(world, {
+    fixtures: [...world.fixtures, { id: 'machine:legacy', ...original, width: 1, height: 1 }],
+  });
+  humanoid.restore(undefined, false);
+  expect(humanoid.travel.position).not.toEqual(original);
+  const saved = humanoid.snapshot();
+  expect(saved.berth).toEqual(humanoid.travel.position);
+  humanoid.restore(saved, false);
+  expect(humanoid.snapshot()).toEqual(saved);
+  Object.assign(world, {
+    fixtures: world.fixtures.filter((fixture) => fixture.id !== 'machine:legacy'),
+  });
+  humanoid.restore(saved, false);
+  expect(humanoid.snapshot()).toEqual(saved);
+});
+
 test('requires advanced metal, reserves it once and releases an uncollected repair', () => {
   const short = funded(2);
   expect(short.requestRestoration('humanoid')).toBe(false);

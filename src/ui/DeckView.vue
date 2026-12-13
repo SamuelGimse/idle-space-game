@@ -70,11 +70,11 @@ import {
   default as HudBar,
 } from './HudBar.vue';
 import {
-  default as IndustryPanel,
-} from './IndustryPanel.vue';
-import {
   default as HumanoidPanel,
 } from './HumanoidPanel.vue';
+import {
+  default as IndustryPanel,
+} from './IndustryPanel.vue';
 import {
   default as InventoryGrid,
 } from './InventoryGrid.vue';

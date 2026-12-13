@@ -5,7 +5,7 @@ import {
 
 import {
   default as atlas,
-} from '../assets/industry/items-robots-v1.png';
+} from '../assets/industry/items-robots-v1.png?inline';
 import {
   default as frozenSeeds,
 } from '../assets/items/stockFrozenSeeds.png';

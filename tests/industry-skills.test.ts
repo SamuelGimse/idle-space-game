@@ -147,6 +147,32 @@ test('a precision output is assigned once, physically delivered and preserved in
   expect(orders.completed).toBe(1);
 });
 
+test('precision follows the actual crafter rather than the worker who delivered ingredients', () => {
+  const orders = new ProductionOrders({ ironOre: 0, ironBar: 2, copperBar: 1, silicates: 1 });
+  const observed: [string, boolean][] = [];
+  orders.precisionChance = (order, automated) => {
+    observed.push([order.recipeId, automated]);
+    return 0;
+  };
+  orders.submit('human-craft', 'R09');
+  for (let step = 0; step < 2; step++) {
+    const task = orders.nextTransport(() => true, 'pip');
+    if (!task) throw new Error('No robotic ingredient delivery');
+    expect(orders.arrive(task)).toBe(true);
+  }
+  orders.workCraft('human-craft', 100, true, () => false, 'primary');
+  orders.submit('autonomous-glass', 'R08');
+  for (let step = 0; step < 6 && orders.get('autonomous-glass')?.status !== 'smelting'; step++) {
+    const task = orders.nextTransport(() => true);
+    if (task) orders.arrive(task);
+  }
+  orders.tick(100);
+  expect(observed).toEqual([
+    ['R09', false],
+    ['R08', true],
+  ]);
+});
+
 test('mining yield carries fractions through reload without changing raw source mass', () => {
   let bonus = new MaterialYield();
   let delivered = 0;

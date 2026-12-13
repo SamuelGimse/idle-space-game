@@ -291,13 +291,28 @@ export class ShipSystems {
   private chargingStop = false;
   private stationKeepTarget: SpaceTargetId | null = null;
   private routeEstimates: readonly NavigationEstimate[] = [];
+  private sunlightSample: { time: number; x: number; y: number; value: number } | null = null;
   get navigation() {
     return { choices: this.routeEstimates, charging: this.chargingStop, sunlight: this.sunlight };
   }
   private get sunlight(): number {
-    return this.ship.starterDeck
-      ? solarExposure(this.location, this.universe.around(this.location, 600))
-      : 1;
+    if (!this.ship.starterDeck) return 1;
+    const sample = this.sunlightSample;
+    if (
+      sample &&
+      sample.time === this.universe.time &&
+      sample.x === this.location.x &&
+      sample.y === this.location.y
+    )
+      return sample.value;
+    const value = solarExposure(this.location, this.universe.around(this.location, 600));
+    this.sunlightSample = {
+      time: this.universe.time,
+      x: this.location.x,
+      y: this.location.y,
+      value,
+    };
+    return value;
   }
   engineSpeed: () => { electric: number; boost: number } = () => ({ electric: 1, boost: 1 });
   burnExtraDrive: (seconds: number) => void = () => undefined;
@@ -1341,6 +1356,7 @@ export class ShipSystems {
     saved: ReturnType<ShipSystems['snapshot']> | undefined,
     referenced: readonly SpaceTargetId[] = [],
   ): void {
+    this.sunlightSample = null;
     if (
       saved &&
       (typeof saved.solarEnabled !== 'boolean' ||

@@ -203,6 +203,25 @@ test('outer sectors have more empty space and standard planet tracks are two ste
   expect(rocks.some(({ ore }) => ore === 'titaniumOre')).toBe(true);
 });
 
+test('deep planetary layers remain accessible to deep equipment independently of the magnet level', () => {
+  const universe = new Universe(true);
+  const id = 'sector:3:-4:outerPlanet';
+  const planet = universe.target(id);
+  ok(planet);
+  for (let unit = 0; unit < planet.stock; unit++) expect(universe.consume(id)).toBe(true);
+  expect(universe.consume(id)).toBe(false);
+  expect(universe.consume(id, true)).toBe(true);
+  const state = universe.snapshot();
+  expect(state.collectorLevel).toBe(1);
+  expect(state.deepLayers).toEqual([id]);
+  const restored = new Universe(true);
+  restored.restore(state);
+  expect(restored.remaining(id)).toBe(0);
+  expect(restored.remaining(id, true)).toBe(planet.deepStock - 1);
+  expect(() => restored.restore({ ...state, deepLayers: ['asteroid'] })).toThrow();
+  expect(() => restored.restore({ ...state, deepLayers: [id, id] })).toThrow();
+});
+
 test('fresh compact flight preserves Svale and iron and adds predictable industry samples', () => {
   const fresh = new Universe(true);
   const startingArea = {
@@ -214,6 +233,7 @@ test('fresh compact flight preserves Svale and iron and adds predictable industr
   expect(fresh.inBounds(startingArea).map(({ id }) => id)).toEqual([
     'wreck',
     'asteroid',
+    'industry:starter:iron-field',
     'industry:starter:silicates',
     'industry:starter:ice',
     'industry:starter:copper',

@@ -277,6 +277,7 @@ export function illuminate(
   width: number,
   height: number,
   blocks: Rectangle[],
+  resolution = 1,
 ) {
   const sources = parts
     .filter(
@@ -343,7 +344,22 @@ export function illuminate(
       rgb: door.open ? [0.23, 0.6, 0.47] : [2.3, 0.39, 0.15],
     });
   }
-  return buildRegionLighting(width, height, sources, blocks);
+  return buildRegionLighting(
+    Math.ceil(width * resolution),
+    Math.ceil(height * resolution),
+    sources.map((source) => ({
+      ...source,
+      x: source.x * resolution,
+      y: source.y * resolution,
+      radius: source.radius * resolution,
+    })),
+    blocks.map((block) => ({
+      x: block.x * resolution,
+      y: block.y * resolution,
+      width: block.width * resolution,
+      height: block.height * resolution,
+    })),
+  );
 }
 export function emit(
   c: Surface,

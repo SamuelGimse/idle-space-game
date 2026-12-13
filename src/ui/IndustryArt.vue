@@ -17,19 +17,19 @@ import {
 } from '../assets/domestic/televisionL1.png';
 import {
   default as specialAtlas,
-} from '../assets/industry/computers-relics-v2.png';
+} from '../assets/industry/computers-relics-v2.png?inline';
 import {
   default as machinesAtlas,
-} from '../assets/industry/machines-v2.png';
+} from '../assets/industry/machines-v2.png?inline';
 import {
   default as originalsAtlas,
-} from '../assets/industry/original-robots-v1.png';
+} from '../assets/industry/original-robots-v1.png?inline';
 import {
   default as robotsAtlas,
-} from '../assets/industry/robots-v2.png';
+} from '../assets/industry/robots-v2.png?inline';
 import {
   default as roomsAtlas,
-} from '../assets/industry/rooms-home-v2.png';
+} from '../assets/industry/rooms-home-v2.png?inline';
 import {
   default as cannon,
 } from '../assets/mining/cannonBase.png';

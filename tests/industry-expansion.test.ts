@@ -888,3 +888,15 @@ test('advanced analyst dispatch uses separate free labs while preserving each or
   finish();
   expect(industry.items.every((find) => find.analyzed)).toBe(true);
 });
+
+test('a switched-off rig can be physically refitted and retains the selected off state', () => {
+  const { industry, orders, install, room, finish } = factory();
+  const rig = install('R28');
+  expect(industry.toggle(rig)).toBe(true);
+  expect(industry.submit('R42', room.id, rig)).toBe(true);
+  const order = orders.pending[0];
+  if (!order) throw new Error('No deep rig refit');
+  expect(industry.operational(order)).toBe(true);
+  finish();
+  expect(industry.machine(rig)).toMatchObject({ kind: 'Deep Rig', enabled: false });
+});

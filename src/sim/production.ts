@@ -1230,7 +1230,7 @@ export class ProductionOrders {
       this.precisionChance &&
       order.precisionOutput === undefined
     ) {
-      const chance = this.precisionChance(order, automated || order.automatedInputs === true);
+      const chance = this.precisionChance(order, isAutonomousRecipe(order.recipeId) || automated);
       for (let index = 0; index < output.quantity; index++) {
         let seed = 2166136261;
         for (const letter of order.id + ':' + order.recipeId + ':' + index)
