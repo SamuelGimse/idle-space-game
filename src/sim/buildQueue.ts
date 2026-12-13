@@ -49,13 +49,13 @@ export function buildSeconds(kind: BuildKind, compact: boolean): number {
 
 export function buildQuantity(kind: BuildKind): number {
   if (kind === 'droneDock') return 2;
-  return kind === 'hullRoom' ? 3 : 1;
+  return kind === 'hullRoom' || kind === 'alienResearchLab' ? 3 : 1;
 }
 
 export function buildMaterial(kind: BuildKind): MaterialId {
   // The basic package pays for the hatch mechanism and one drone using current craft outputs.
   if (kind === 'droneDock') return 'mechanicalPart';
-  if (kind === 'hullRoom') return 'metalPlate';
+  if (kind === 'hullRoom' || kind === 'alienResearchLab') return 'metalPlate';
   return kind === 'robotBay' || kind === 'probeBay' ? 'metalRod' : 'ironBar';
 }
 
@@ -67,7 +67,9 @@ export type BuildOrder = {
   readonly stage?: 'carrying' | 'building';
   readonly progress?: number;
   readonly paused?: boolean;
+  readonly finish?: BuildFinish;
 };
+export type BuildFinish = 'inspect' | 'repeat' | 'modules' | 'onsite';
 type SavedOrder = Omit<BuildOrder, 'reserved'>;
 type BuildSnapshot = {
   orders: SavedOrder[];
@@ -111,6 +113,13 @@ function validateSnapshot(saved: BuildSnapshot, compact: boolean): void {
     throw new Error('Multiple saved construction loads');
   for (const order of saved.orders) {
     if (
+      order.finish !== undefined &&
+      (!compact ||
+        !['inspect', 'repeat', 'modules', 'onsite'].includes(order.finish) ||
+        !order.stage)
+    )
+      throw new Error('Invalid construction finish method');
+    if (
       (order.paused !== undefined && typeof order.paused !== 'boolean') ||
       (order.paused && order.stage === 'carrying')
     )
@@ -146,14 +155,21 @@ export class BuildQueue {
   private readonly base: Ship | undefined;
   private readonly world: Ship | undefined;
   private readonly prefers: ((kind: BuildKind) => boolean) | undefined;
+  private readonly finishMethod: ((kind: BuildKind) => BuildFinish) | undefined;
   private orders: BuildOrder[] = [];
   private completed: PlacedBlueprint[] = [];
   private inspection: string | null = null;
   private nextId = 1;
   private changeCount = 0;
 
-  constructor(inventory: Inventory, world?: Ship, prefers?: (kind: BuildKind) => boolean) {
+  constructor(
+    inventory: Inventory,
+    world?: Ship,
+    prefers?: (kind: BuildKind) => boolean,
+    finishMethod?: (kind: BuildKind) => BuildFinish,
+  ) {
     this.inventory = inventory;
+    this.finishMethod = finishMethod;
     this.prefers = prefers;
     this.world = world;
     this.base = world ? { ...world } : undefined;
@@ -479,7 +495,14 @@ export class BuildQueue {
         )
       )
         return;
-      this.replace(order, { ...order, reserved: false, stage: 'carrying', progress: 0 });
+      const finish = this.finishMethod?.(order.kind) ?? 'inspect';
+      this.replace(order, {
+        ...order,
+        reserved: false,
+        stage: 'carrying',
+        progress: 0,
+        ...(finish !== 'inspect' ? { finish } : {}),
+      });
       return;
     }
     if (order.stage === 'carrying') {
@@ -505,6 +528,17 @@ export class BuildQueue {
     this.orders = this.orders.filter((entry) => entry.id !== order.id);
     this.changeCount++;
     this.allocate();
+    const finish = order.finish ?? 'inspect';
+    const chain = this.orders.some(
+      (next) =>
+        next.reserved &&
+        !next.paused &&
+        (finish === 'repeat'
+          ? next.kind === order.kind
+          : finish === 'modules' && isExpansionRoomKind(next.kind)) &&
+        !!this.siteDestination(next, travel),
+    );
+    if (finish === 'onsite' || chain) this.inspection = null;
     onBuild?.(duration - before);
   }
 
@@ -515,13 +549,14 @@ export class BuildQueue {
 
   snapshot(): BuildSnapshot {
     return {
-      orders: this.orders.map(({ id, kind, placement, stage, progress, paused }) => ({
+      orders: this.orders.map(({ id, kind, placement, stage, progress, paused, finish }) => ({
         id,
         kind,
         ...(placement !== undefined ? { placement: { ...placement } } : {}),
         ...(stage !== undefined ? { stage } : {}),
         ...(progress !== undefined ? { progress } : {}),
         ...(paused !== undefined ? { paused } : {}),
+        ...(finish !== undefined ? { finish } : {}),
       })),
       nextId: this.nextId,
       ...(this.completed.length

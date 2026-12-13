@@ -18,11 +18,58 @@ import {
 } from './ReadoutGauge.vue';
 
 defineProps<{ progress: CrewSession['crewProgress'] }>();
-const emit = defineEmits<{ engineeringBranch: [branch: EngineeringBranch | null] }>();
+const emit = defineEmits<{ engineeringBranch: [branch: EngineeringBranch | null]; alienLab: [] }>();
 const treeOpen = ref(false);
 const branchCards = {
-  shipwright: { name: 'Shipwright', icon: 'route', effect: 'Build corridors first' },
-  installer: { name: 'Installer', icon: 'build', effect: 'Build equipment modules first' },
+  shipwright: {
+    name: 'Shipwright',
+    icon: 'route',
+    effects: [
+      {
+        level: 3,
+        icon: 'route',
+        label: 'Corridors first',
+        detail: 'Prioritize reachable corridors',
+      },
+      {
+        level: 8,
+        icon: 'build',
+        label: 'Batch assembly',
+        detail: 'Chain matching hull sections without a separate inspection walk',
+      },
+      {
+        level: 15,
+        icon: 'door',
+        label: 'On-site sign-off',
+        detail:
+          'Finish hull and corridor inspections on site and continue directly to the next job',
+      },
+    ],
+  },
+  installer: {
+    name: 'Installer',
+    icon: 'build',
+    effects: [
+      {
+        level: 3,
+        icon: 'build',
+        label: 'Modules first',
+        detail: 'Prioritize reachable equipment modules',
+      },
+      {
+        level: 8,
+        icon: 'robot',
+        label: 'Chain setup',
+        detail: 'Prepare the next ready equipment module without a separate inspection walk',
+      },
+      {
+        level: 15,
+        icon: 'power',
+        label: 'Direct commissioning',
+        detail: 'Finish equipment module checks on site and continue directly to the next job',
+      },
+    ],
+  },
 } as const;
 
 const skills = {
@@ -30,6 +77,22 @@ const skills = {
   engineering: { name: 'Engineering', icon: 'build', source: 'Build rooms and install upgrades' },
   crafting: { name: 'Crafting', icon: 'furnace', source: 'Craft parts and smelt materials' },
   robotics: { name: 'Robotics', icon: 'robot', source: 'Repair Pip and install robot hardware' },
+  farming: {
+    name: 'Farming',
+    icon: 'plant',
+    source: 'Harvest crops and cultivate food · level bonus improves crop growth',
+  },
+  alienResearch: {
+    name: 'Alien Research',
+    icon: 'radar',
+    source:
+      'Analyze biological samples in the Alien Research Lab to unlock active specimen bonuses',
+  },
+  piloting: {
+    name: 'Piloting',
+    icon: 'helm',
+    source: 'Fly through new navigation cells · manual flying earns full XP, autopilot earns 10%',
+  },
 } as const;
 
 function experienceText(earned: number, required: number): string {
@@ -73,6 +136,14 @@ function experienceText(earned: number, required: number): string {
             <span
               aria-hidden="true"
             >{{ treeOpen ? '▴' : '▾' }}</span>
+          </button>
+          <button
+            v-else-if="entry.skill === 'alienResearch'"
+            class="tree-toggle"
+            type="button"
+            @click="emit('alienLab')"
+          >
+            Alien Research
           </button>
           <strong
             v-else
@@ -133,7 +204,24 @@ function experienceText(earned: number, required: number): string {
           />
           <span>
             <strong>{{ branchCards[branch].name }}</strong>
-            <small>{{ branchCards[branch].effect }}</small>
+            <span
+              v-for="effect in branchCards[branch].effects"
+              :key="effect.level"
+              class="branch-effect"
+              :class="{
+                available: progress.engineering.level >= effect.level,
+                active:
+                  progress.engineering.branch === branch &&
+                  progress.engineering.level >= effect.level,
+              }"
+              :title="effect.detail"
+            >
+              <b>L{{ effect.level }}</b>
+              <PixelIcon
+                :name="effect.icon"
+              />
+              <small>{{ effect.label }}</small>
+            </span>
           </span>
         </button>
       </div>
@@ -294,9 +382,33 @@ progress::-moz-progress-bar {
   text-align: left;
   white-space: normal;
 }
-.branch span {
+.branch > span {
   display: grid;
-  gap: 2px;
+  gap: 5px;
+  width: 100%;
+}
+.branch-effect {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  opacity: 0.4;
+}
+.branch-effect.available {
+  opacity: 1;
+}
+.branch-effect.active b {
+  color: #97d4bd;
+}
+.branch-effect b {
+  font-size: 10px;
+  min-width: 18px;
+}
+.branch-effect svg {
+  width: 12px;
+  height: 12px;
+}
+.branch-effect small {
+  font-size: 11px;
 }
 .branch strong {
   font-size: 13px;

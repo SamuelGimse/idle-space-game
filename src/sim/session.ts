@@ -52,7 +52,13 @@ import {
   ActorGroup,
 } from './actorGroup.ts';
 import {
+  AlienResearch,
+  sampleStat,
+  specimenBonus,
+} from './alienResearch.ts';
+import {
   buildCatalog,
+  type BuildFinish,
   type BuildKind,
   buildMaterial,
   buildQuantity,
@@ -85,6 +91,7 @@ import {
   isEngineeringBranch,
   rankProgress,
   restoreCrewExperience,
+  type SavedCrewExperience,
   workSpeed,
 } from './crewProgression.ts';
 import {
@@ -151,6 +158,9 @@ import {
   type CollectedMaterial,
   PhysicalMining,
 } from './physicalMining.ts';
+import {
+  PilotingExperience,
+} from './pilotingExperience.ts';
 import {
   automaticOrderId,
   canCancelProduction,
@@ -314,6 +324,8 @@ export class CrewSession {
   private nextProductionId = 1;
   private crewXp = restoreCrewExperience();
   private engineeringBranch: EngineeringBranch | null = null;
+  private readonly pilotingRoutes = new PilotingExperience();
+  private readonly alienResearch = new AlienResearch();
   private equipmentLevels = { ...initialEquipmentLevels };
   private automaticSmeltingMaterial: AutomaticSmeltingMaterial = smeltIron.id;
   private completingComputerInstallation = false;
@@ -340,13 +352,19 @@ export class CrewSession {
       world,
       mealsEnabled || world.starterDeck === true,
       () => this.equipmentLevels.greenhouse,
+      (work) => this.creditCrewWork('farming', work, true),
     );
     this.production = new ProductionOrders(undefined, this.inventory, (recipe, work) =>
       this.creditCrewWork(this.productionSkill(recipe), work, isSmeltingRecipe(recipe)));
-    this.construction = new BuildQueue(this.inventory, world, (kind) =>
-      this.engineeringBranch === 'shipwright'
-        ? isCorridorKind(kind)
-        : this.engineeringBranch === 'installer' && isExpansionRoomKind(kind));
+    this.construction = new BuildQueue(
+      this.inventory,
+      world,
+      (kind) =>
+        this.engineeringBranch === 'shipwright'
+          ? isCorridorKind(kind)
+          : this.engineeringBranch === 'installer' && isExpansionRoomKind(kind),
+      (kind) => this.buildFinishMethod(kind),
+    );
     this.world = world;
     const physicalMining =
       (miningEnabled || evaEnabled || world.starterDeck === true) && world.layoutId === 'home-v4';
@@ -385,7 +403,8 @@ export class CrewSession {
         this.construction.rows.length +
         this.restoration.rows.length +
         (this.mining?.pendingCount ?? 0) +
-        Number(this.crewExteriorWork),
+        Number(this.crewExteriorWork) +
+        Number(this.alienResearch.current !== null),
       this.production,
       () =>
         !this.bot.enabled &&
@@ -401,17 +420,25 @@ export class CrewSession {
         (this.builderTool !== 'assigned' && this.construction.active) ||
         this.systems.furnaceDamaged ||
         this.restoration.active ||
+        !!this.alienResearch.current ||
         !!this.mining?.callumCargo ||
         (!!this.production.craftingOrder && this.craftPowered) ||
         this.food.carryingHarvest,
       () => this.food.canHarvest && (!this.food.active || !this.callumCargo),
-      () => this.food.harvest(),
+      () => {
+        if (!this.food.harvest()) return false;
+        this.creditCrewWork(
+          'farming',
+          workDefinition('garden').duration * this.food.readout(true).harvestQuantity,
+        );
+        return true;
+      },
       this.food.meals,
       () => !this.callumCargo && !this.food.carryingHarvest && !this.systems.manualRequested,
       () => this.layoutId !== 'home-v4' || this.completingComputerInstallation,
       () => this.crewExteriorWork,
       () => equipmentSpeed(this.equipmentLevels.smelter),
-      () => 120 / equipmentSpeed(this.equipmentLevels.greenhouse),
+      () => 120 / (equipmentSpeed(this.equipmentLevels.greenhouse) + this.farmingSpeed - 1),
       () => this.starterDeck && this.systems.manualRequested,
     );
     this.actors.add(travel, () =>
@@ -525,6 +552,7 @@ export class CrewSession {
         branch: this.engineeringBranch,
         unlocked: this.canChooseEngineeringBranch,
         requiredLevel: engineeringBranchLevel,
+        level: experienceLevel(this.crewXp.engineering),
       },
       skills: crewSkills.map((skill) => ({
         skill,
@@ -534,7 +562,9 @@ export class CrewSession {
             ? this.engineeringSpeed
             : skill === 'mechanics'
               ? this.mechanicsSpeed
-              : 1,
+              : skill === 'farming'
+                ? this.farmingSpeed
+                : 1,
       })),
     };
   }
@@ -555,12 +585,65 @@ export class CrewSession {
     return true;
   }
 
+  private get alienSamples() {
+    return this.deepSpace?.archive.entries.filter((entry) => entry.kind === 'sample') ?? [];
+  }
+
+  private get alienSlots(): number {
+    return 1 + Math.floor((experienceLevel(this.crewXp.alienResearch) - 1) / 7);
+  }
+
+  get alienReadout() {
+    const saved = this.alienResearch.snapshot();
+    return {
+      labBuilt: !!stationFor('alienResearchBench', this.world),
+      slots: this.alienSlots,
+      nextSlotLevel: this.alienSlots * 7 + 1,
+      used: saved.active.length,
+      current: saved.order,
+      samples: this.alienSamples.map((sample) => ({
+        id: sample.id,
+        name: sample.name,
+        stat: sampleStat(sample.id),
+        bonus: specimenBonus * 100,
+        analyzed: saved.analyzed.includes(sample.id),
+        active: saved.active.includes(sample.id),
+      })),
+    };
+  }
+
+  researchAlienSample(id: string): boolean {
+    const station = stationFor('alienResearchBench', this.world);
+    if (!station || !this.canOrder || !this.travel.canReach(station)) return false;
+    return this.alienResearch.request(id, this.alienSamples);
+  }
+
+  toggleAlienSample(id: string): boolean {
+    return this.alienResearch.toggle(id, this.alienSlots);
+  }
+
+  private buildFinishMethod(kind: BuildKind): BuildFinish {
+    const level = experienceLevel(this.crewXp.engineering);
+    const hull = isCorridorKind(kind) || kind === 'hullRoom';
+    const relevant =
+      this.engineeringBranch === 'shipwright'
+        ? hull
+        : this.engineeringBranch === 'installer' && isExpansionRoomKind(kind);
+    if (!relevant || level < 8) return 'inspect';
+    if (level >= 15) return 'onsite';
+    return this.engineeringBranch === 'shipwright' ? 'repeat' : 'modules';
+  }
+
+  private get farmingSpeed(): number {
+    return workSpeed(this.crewXp.farming, 0.3) + this.alienResearch.bonus('farming');
+  }
+
   private get engineeringSpeed(): number {
-    return workSpeed(this.crewXp.engineering, 0.3);
+    return workSpeed(this.crewXp.engineering, 0.3) + this.alienResearch.bonus('engineering');
   }
 
   private get mechanicsSpeed(): number {
-    return workSpeed(this.crewXp.mechanics, 0.35);
+    return workSpeed(this.crewXp.mechanics, 0.35) + this.alienResearch.bonus('mechanics');
   }
 
   private creditCrewWork(skill: CrewSkill, work: number, automated = false): void {
@@ -577,7 +660,13 @@ export class CrewSession {
     const processor = this.robotProcessor.snapshot();
     const data = {
       version: 1 as const,
-      ...(this.starterDeck ? { crewXp: { ...this.crewXp } } : {}),
+      ...(this.starterDeck
+        ? {
+          crewXp: { ...this.crewXp } as SavedCrewExperience,
+          pilotingRoutes: this.pilotingRoutes.snapshot(),
+          alienResearch: this.alienResearch.snapshot(),
+        }
+        : {}),
       ...(this.engineeringBranch ? { engineeringBranch: this.engineeringBranch } : {}),
       systems: this.systems.snapshot(),
       exploration: this.exploration.snapshot(),
@@ -683,7 +772,15 @@ export class CrewSession {
         ...(cannon?.projectiles.map(({ targetId }) => targetId) ?? []),
       ]
       : [];
+    if (saved.alienResearch !== undefined && !this.starterDeck)
+      throw new Error('Different alien research edition');
+    this.alienResearch.restore(saved.alienResearch, this.alienSamples, this.alienSlots);
+    if (this.alienResearch.current && !stationFor('alienResearchBench', this.world))
+      throw new Error('Alien research requires a laboratory');
     this.systems.restore(saved.systems, surveyedTargets);
+    if (saved.pilotingRoutes !== undefined && !this.starterDeck)
+      throw new Error('Different piloting edition');
+    this.pilotingRoutes.restore(saved.pilotingRoutes, this.systems.position);
     this.electricalDraw = idleElectricalDraw;
     const queuedDrone = saved.queuedDrone ?? null;
     if (
@@ -2810,6 +2907,10 @@ export class CrewSession {
       const station = stationFor(craft.stationId, this.world);
       if (station && this.travel.canReach(station)) return { ...station, id: 'craft:' + craft.id };
     }
+    if (this.alienResearch.current && !this.callumCargo) {
+      const station = stationFor('alienResearchBench', this.world);
+      if (station && this.travel.canReach(station)) return { ...station, id: 'alien-analysis' };
+    }
     if (construction) return construction;
     if (this.collectorAvailable && this.storageReady && !this.systems.manualRequested)
       return (
@@ -2830,6 +2931,19 @@ export class CrewSession {
 
   private workExternal(dt: number): void {
     if (this.carriedMaterial && !this.bot.enabled) return;
+    if (this.travel.active?.id === 'alien-analysis') {
+      const station = stationFor('alienResearchBench', this.world);
+      if (
+        this.travel.state === 'arrived' &&
+        !this.travel.yielded &&
+        station?.tiles.some(
+          (tile) => tile.x === this.travel.position.x && tile.y === this.travel.position.y,
+        ) &&
+        this.alienResearch.work(dt, (work) => this.creditCrewWork('alienResearch', work))
+      )
+        this.travel.cancel();
+      return;
+    }
     const craft = this.production.craftingOrder;
     if (this.travel.active?.id.startsWith('craft:')) {
       if (
@@ -3093,6 +3207,10 @@ export class CrewSession {
   }
 
   get status(): string {
+    if (this.travel.active?.id === 'alien-analysis')
+      return this.travel.state === 'arrived'
+        ? 'Analyzing alien sample'
+        : 'Walking to Alien Research Lab';
     if (this.probe?.active) return 'Probe · ' + this.probe.readout.status;
     if (this.eva?.active) return 'EVA · ' + this.eva.readout.phase;
     const active = stationsFor(this.world).find((station) => station.id === this.travel.active?.id);
@@ -3202,7 +3320,8 @@ export class CrewSession {
       this.construction.rows.length +
       this.restoration.rows.length +
       (this.mining?.pendingCount ?? 0) +
-      Number(this.crewExteriorWork)
+      Number(this.crewExteriorWork) +
+      Number(this.alienResearch.current !== null)
     );
   }
 
@@ -3515,6 +3634,7 @@ export class CrewSession {
       this.starterDeck ? this.equipmentLevels : null,
       this.starterDeck ? crewSkills.map((skill) => Math.floor(this.crewXp[skill] + 1e-8)) : null,
       this.engineeringBranch,
+      this.alienResearch.snapshot(),
       this.craftPowerSummary,
       this.botAvailable,
       food.tomatoes,
@@ -3628,7 +3748,14 @@ export class CrewSession {
     this.director.tick(dt);
     this.restoration.updateDoorAccess(this.travel);
     if (this.botAvailable && this.robotProcessor.status('pip') !== 'waiting') this.tickBot(dt);
-    this.systems.tick(dt, this.manualFlightReady);
+    const manuallyPiloted = this.manualFlightReady;
+    const wasOrbiting = this.systems.orbitTarget !== null;
+    this.systems.tick(dt, manuallyPiloted);
+    if (this.starterDeck) {
+      const work = this.pilotingRoutes.visit(this.systems.position);
+      if (!wasOrbiting && this.systems.orbitTarget === null)
+        this.creditCrewWork('piloting', work, !manuallyPiloted);
+    }
     const deepSpace = this.deepSpace;
     deepSpace?.tick(dt);
     if (

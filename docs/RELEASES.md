@@ -40,12 +40,21 @@ Resource costs now use the inventory item sprite and the exact required amount o
 
 ## Compact starter v4
 
-Select Callum to see his overall level and four skill meters. Restoration,
+Select Callum to see his overall level and seven skill meters. Restoration,
 construction, production and robot work grant XP as the work progresses.
 Checkpoints preserve XP, and earlier compact v4 checkpoints start at level 1.
 Chromium verified level-ups through the starter progression, the mobile
 skill panel and the checkpoint round trip. [Build metadata](starter-deck-build.json)
 pins the tested HTML and its source commit.
+
+Engineering branches now show level 3, 8 and 15 effects. Level 8 chains
+matching hull work or ready equipment modules. Level 15 completes the selected
+branch's inspections on site. Farming earns XP through harvests and cultivation,
+and Piloting remembers new flight areas. A dedicated Alien Research Lab
+analyzes EVA samples. Each selected specimen gives a displayed 2% stat bonus.
+Alien Research starts with one active slot and unlocks more every seven levels. Chromium verified the skill controls,
+milestones, and older v4 checkpoint imports. See the
+[crew skill rules](ship-design/COMPACT-STARTER.md#crew-skills).
 
 The HUD uses continuous bands for controls, Cargo materials, and the Work PC
 queue. Construction PC groups blueprints into Rooms, Corridors, and Modules.

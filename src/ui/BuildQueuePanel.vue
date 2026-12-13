@@ -85,6 +85,7 @@ const plans = [
   { kind: 'robotBay', category: 'modules', shape: 'room-shape robot-room' },
   { kind: 'probeBay', category: 'modules', shape: 'room-shape probe-room' },
   { kind: 'droneDock', category: 'modules', shape: 'room-shape drone-room' },
+  { kind: 'alienResearchLab', category: 'modules', shape: 'room-shape probe-room' },
   { kind: 'corridor-straight', category: 'corridors', shape: 'corridor-straight' },
   { kind: 'corridor-corner', category: 'corridors', shape: 'corridor-corner' },
   { kind: 'corridor-tee', category: 'corridors', shape: 'corridor-tee' },

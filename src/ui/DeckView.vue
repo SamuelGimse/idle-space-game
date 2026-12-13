@@ -31,6 +31,9 @@ import {
   capabilityReason,
 } from '../sim/workCapabilities.ts';
 import {
+  default as AlienLab,
+} from './AlienLab.vue';
+import {
   default as BlueprintPlacement,
 } from './BlueprintPlacement.vue';
 import {
@@ -143,6 +146,9 @@ const {
   roomRecipes,
   starterDeck,
   crewProgress,
+  alienLab,
+  analyzeAlienSample,
+  activateAlienSample,
   chooseEngineeringBranch,
   surveySession,
   surveyRevision,
@@ -364,6 +370,7 @@ const panelIcons = {
   tasks: 'tasks',
   station: 'tasks',
   skills: 'tasks',
+  alienLab: 'radar',
 } as const satisfies Record<Exclude<DeckPanel, ''>, string>;
 const panelIcon = computed(() => (panel.value ? panelIcons[panel.value] : 'tasks'));
 const docked = computed(() => starterDeck && controls.value);
@@ -927,10 +934,17 @@ function changeTransportPolicy(event: Event): void {
                 "
               />
             </section>
+            <AlienLab
+              v-if="panel === 'alienLab'"
+              :lab="alienLab"
+              @analyze="analyzeAlienSample"
+              @activate="activateAlienSample"
+            />
             <CrewSkills
-              v-if="panel === 'skills'"
+              v-else-if="panel === 'skills'"
               :progress="crewProgress"
               @engineering-branch="chooseEngineeringBranch"
+              @alien-lab="show('alienLab')"
             />
             <small
               v-else-if="panel === 'computer' && !workPcAvailable"

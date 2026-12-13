@@ -48,6 +48,7 @@ test('Engineering branches unlock from the skill itself and round-trip through a
     branch: null,
     unlocked: true,
     requiredLevel: 3,
+    level: 3,
   });
   expect(session.chooseEngineeringBranch('installer')).toBe(true);
   const saved = session.snapshot();
@@ -65,6 +66,7 @@ test('Engineering branches unlock from the skill itself and round-trip through a
     branch: null,
     unlocked: false,
     requiredLevel: 3,
+    level: 1,
   });
 });
 
@@ -122,3 +124,79 @@ test('branches select the next eligible site and leave an existing carried load 
     paused.snapshot().construction.orders.find((order) => order.stage === 'carrying')?.id,
   ).toBe(hull);
 });
+
+test('Engineering 8 chains matching work and Engineering 15 signs off a single site', () => {
+  const session = new CrewSession(createStarterHome(false));
+  const fresh = session.snapshot();
+  session.restore({
+    ...fresh,
+    production: {
+      ...fresh.production,
+      stock: { ironOre: 0, ironBar: 4, metalPlate: 6, metalRod: 2 },
+    },
+  });
+  session.director.setClock(420);
+  for (let i = 0; i < 2; i++) {
+    const id = place(session, 'corridor-straight');
+    until(session, () => session.builtSections.some((section) => section.id === id));
+    until(session, () => session.snapshot().construction.inspection === undefined);
+  }
+  const ready = session.snapshot();
+  const baseXp = ready.crewXp;
+  if (!baseXp) throw new Error('Missing crew XP');
+  for (const branch of ['shipwright', 'installer'] as const) {
+    for (const level of [7, 8, 14, 15]) {
+      const actor = new CrewSession(createStarterHome(false));
+      actor.restore({
+        ...ready,
+        crewXp: { ...baseXp, engineering: 30 * (level - 1) * (level + 2) },
+        engineeringBranch: branch,
+      });
+      const first = place(actor, branch === 'shipwright' ? 'hullRoom' : 'robotBay');
+      const second = place(actor, branch === 'shipwright' ? 'hullRoom' : 'probeBay');
+      until(actor, () => !!actor.callumCargo);
+      const picked = actor.snapshot().construction.orders.find((entry) => entry.id === first);
+      expect(picked?.finish).toBe(
+        level < 8
+          ? undefined
+          : level < 15
+            ? branch === 'shipwright'
+              ? 'repeat'
+              : 'modules'
+            : 'onsite',
+      );
+      const carried = actor.snapshot();
+      actor.restore(carried);
+      expect(actor.snapshot()).toEqual(carried);
+      for (let step = 0; step < 8000 && !actor.builtSections.some((s) => s.id === first); step++)
+        actor.tick(simulationStep);
+      expect(actor.builtSections.some((s) => s.id === first)).toBe(true);
+      expect(actor.snapshot().construction.inspection).toBe(
+        level < 8 ? 'module-' + first : undefined,
+      );
+      if (level >= 8) {
+        until(actor, () => !!actor.callumCargo);
+        expect(
+          actor.snapshot().construction.orders.find((entry) => entry.stage === 'carrying')?.id,
+        ).toBe(second);
+      }
+    }
+    for (const level of [8, 15]) {
+      const actor = new CrewSession(createStarterHome(false));
+      actor.restore({
+        ...ready,
+        crewXp: { ...baseXp, engineering: 30 * (level - 1) * (level + 2) },
+        engineeringBranch: branch,
+      });
+      const first = place(actor, branch === 'shipwright' ? 'hullRoom' : 'robotBay');
+      until(actor, () => !!actor.callumCargo);
+      expect(actor.chooseEngineeringBranch(null)).toBe(true);
+      for (let step = 0; step < 8000 && !actor.builtSections.some((s) => s.id === first); step++)
+        actor.tick(simulationStep);
+      expect(actor.builtSections.some((s) => s.id === first)).toBe(true);
+      expect(actor.snapshot().construction.inspection).toBe(
+        level === 15 ? undefined : 'module-' + first,
+      );
+    }
+  }
+}, 30_000);

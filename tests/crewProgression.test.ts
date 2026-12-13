@@ -43,7 +43,7 @@ test('welding credits only new work across pauses, reloads and old checkpoints',
   expect(session.requestRestoration('storage')).toBe(true);
   expect(session.cancelRestoration('storage')).toBe(true);
   expect(session.requestRestoration('storage')).toBe(true);
-  expect(session.crewProgress.overall.earned).toBe(0);
+  expect(session.snapshot().crewXp?.mechanics).toBe(0);
   until(session, () => (session.restorationWeld?.progress ?? 0) >= 0.2);
   const inProgress = session.snapshot();
   const earned = inProgress.crewXp?.mechanics ?? 0;
@@ -58,16 +58,16 @@ test('welding credits only new work across pauses, reloads and old checkpoints',
   resumed.restore(inProgress);
   expect(resumed.snapshot().crewXp).toEqual(inProgress.crewXp);
   until(resumed, () => resumed.cargoRestored);
-  expect(resumed.crewProgress.overall.earned).toBeCloseTo(10);
+  expect(resumed.snapshot().crewXp?.mechanics).toBeCloseTo(10);
   resumed.tick(2);
-  expect(resumed.crewProgress.overall.earned).toBeCloseTo(10);
+  expect(resumed.snapshot().crewXp?.mechanics).toBeCloseTo(10);
 
   const legacy = structuredClone(inProgress);
   delete legacy.crewXp;
   resumed.restore(legacy);
-  expect(resumed.crewProgress.overall.earned).toBe(0);
+  expect(resumed.snapshot().crewXp?.mechanics).toBe(0);
   until(resumed, () => resumed.cargoRestored);
-  expect(resumed.crewProgress.overall.earned).toBeCloseTo(10 - earned);
+  expect(resumed.snapshot().crewXp?.mechanics).toBeCloseTo(10 - earned);
 });
 
 test('experience survives a checkpoint and resets with a new expedition', () => {

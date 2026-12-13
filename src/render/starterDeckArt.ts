@@ -464,6 +464,15 @@ export function paintStarterFixture(c: Surface, fixture: Fixture): boolean {
     case 'advancedWorkbench':
       machine(c, fixture);
       break;
+    case 'alienResearchBench':
+      machine(c, fixture);
+      for (const x of [7, 20, 33]) {
+        block(c, x, 2, 7, 18, '#172b38');
+        block(c, x + 1, 3, 5, 14, '#6da8ad');
+        block(c, x + 2, 6, 3, 8, '#9cce94');
+        block(c, x, 1, 7, 2, brass);
+      }
+      break;
     case 'evaLocker':
       suitLocker(c);
       break;

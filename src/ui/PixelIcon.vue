@@ -3,6 +3,7 @@ const paths = {
   build: 'M1 3h18v14H1zM3 5v10h5v-4h4v4h5V5h-5v4H8V5z',
   cargo: 'M2 5l8-4 8 4v11l-8 3-8-3zM4 7v7l5 2V9zM11 9v7l5-2V7zM6 6l4 2 4-2-4-2z',
   helm: 'M10 1l7 16-7-3-7 3zM10 5l-3 8 3-1 3 1z',
+  plant: 'M9 19v-8H5L1 7V2h5l4 4 3-3h6v5l-4 4h-4v7zM3 4v2l3 3h2V7L5 4zM12 7v3h2l3-3V5h-3z',
   radar:
     'M7 1h6v2h4v3h2v8h-2v3h-4v2H7v-2H3v-3H1V6h2V3h4zM7 3v2H5v3H3v4h2v3h2v2h6v-2h2v-3h2V8h-2V5h-2V3zM9 5h2v4h4v2h-4v4H9v-4H5V9h4z',
   settings: 'M2 3h16v2H2zM2 9h16v2H2zM2 15h16v2H2zM5 1h3v6H5zM12 7h3v6h-3zM7 13h3v6H7z',

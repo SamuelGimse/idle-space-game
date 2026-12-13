@@ -19,7 +19,8 @@ export type CorridorExit = {
 
 export type Room = Rectangle & {
   readonly id: string;
-  readonly moduleKind?: 'advancedWorkshop' | 'robotBay' | 'probeBay' | 'droneDock';
+  readonly moduleKind?:
+    'advancedWorkshop' | 'robotBay' | 'probeBay' | 'droneDock' | 'alienResearchLab';
   readonly roundedBow?: true;
   readonly corridor?: {
     readonly floor: readonly FloorTile[];
@@ -80,7 +81,8 @@ export type Fixture = Rectangle & {
     | 'advancedWorkbench'
     | 'bayRobotDock'
     | 'advancedProbeCradle'
-    | 'droneDock';
+    | 'droneDock'
+    | 'alienResearchBench';
 };
 
 export type Door = {

@@ -34,6 +34,48 @@ The greenhouse starts with one plant. Callum wakes for reachable work or manual
 flight while Ellie keeps her own schedule. Cruise control accepts a heading
 and speed and can either go around an obstacle or stop with clearance.
 
+## Crew skills
+
+Select Callum to view Mechanics, Engineering, Crafting, Robotics, Farming,
+Piloting and Alien Research. XP follows completed work and survives checkpoints. Existing four-skill
+checkpoints acquire Farming and Piloting at level 1.
+
+Engineering branches unlock at skill level 3 with Build PC online. Shipwright
+prioritizes reachable corridors. Installer prioritizes equipment modules.
+At level 8, Shipwright chains matching hull sections and Installer chains ready
+equipment modules, saving the separate inspection trip between jobs. A batch
+requires the next site's reserved materials, reachable approach and an unpaused
+order. At level 15, the selected branch completes these inspections on site,
+including a single job. The chosen method is recorded when materials are picked
+up and survives changing branch or loading mid-delivery. Finished geometry still
+requires its full assembly work and collision checks.
+
+Farming gains full work XP from Callum's crop harvest and 10% from actual
+cultivator progress. A full or unpowered cultivator gives no XP. Farming's level
+bonus improves crop growth toward a 30% speed limit.
+
+Piloting records the ship's first entry into each 512-pixel navigation cell.
+Each new cell is worth its travel time at the standard 96-pixel-per-second
+speed. Manual flight earns full XP and automatic flight earns 10%. Orbit marks
+visited cells without rewarding XP. Revisiting a cell after a checkpoint gives
+no further XP.
+
+### Alien Research Lab
+
+Build the dedicated Alien Research Lab from Construction PC → Modules, at a
+finished corridor hatch. The prototype costs three metal plates and 180 seconds
+of assembly. Its bench has sealed sample jars.
+
+Callum analyzes each returned biological sample at the bench for 60 seconds,
+earning Alien Research XP for new progress. Analyzed specimens stay in the
+collection. Activate a specimen to apply its displayed 2% bonus to building,
+repair or crop growth, based on the species. Deactivation removes its bonus.
+
+Alien Research level 1 supports one active specimen. Level 8 supports two,
+level 15 supports three, and another slot unlocks every seven levels. Analysis
+progress, equipped specimens, and unlocked capacity survive checkpoints.
+Repeated analysis of a completed specimen is rejected.
+
 ## Early production
 
 1. Restore Cargo and Collection, recover its scrap and activate the Work PC.

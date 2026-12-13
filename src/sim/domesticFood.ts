@@ -45,9 +45,16 @@ export class DomesticFood {
   readonly meals: DomesticMeals | null;
   private readonly ship: Ship;
   private readonly level: () => number;
+  private readonly onCultivate: ((work: number) => void) | undefined;
 
-  constructor(ship: Ship, mealsEnabled = false, level: () => number = () => 1) {
+  constructor(
+    ship: Ship,
+    mealsEnabled = false,
+    level: () => number = () => 1,
+    onCultivate?: (work: number) => void,
+  ) {
     this.ship = ship;
+    this.onCultivate = onCultivate;
     this.level = level;
     this.active = ship.layoutId === 'home-v4';
     this.meals =
@@ -139,7 +146,12 @@ export class DomesticFood {
     ) {
       return;
     }
-    this.progress += dt * equipmentSpeed(this.level());
+    const work = Math.min(
+      dt * equipmentSpeed(this.level()),
+      (this.cultureSlots - this.cultured - this.held('cultured')) * cultureSeconds - this.progress,
+    );
+    this.progress += work;
+    this.onCultivate?.(work);
     while (
       this.progress >= cultureSeconds - 1e-8 &&
       this.cultured + this.held('cultured') < this.cultureSlots
