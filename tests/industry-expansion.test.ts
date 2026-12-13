@@ -358,11 +358,46 @@ test('a fission plant receives one physical reactor cell before generating and u
   expect(industry.machine(plant)?.fuelSeconds).toBe(300);
   expect(industry.generation).toBe(600);
   expect(orders.pendingCount).toBe(0);
+  const saved = orders.snapshot();
+  const refuel = saved.orders.find((order) => order.recipeId === 'Z8');
+  expect(refuel?.status).toBe('completed');
+  expect(refuel?.progressSeconds).toBeGreaterThan(0);
+  orders.restore(saved);
+  expect(orders.snapshot()).toEqual(saved);
+  orders.restore({
+    ...saved,
+    orders: saved.orders.map((order) =>
+      order.recipeId === 'Z8' ? { ...order, progressSeconds: 0 } : order),
+  });
+  expect(orders.snapshot()).toEqual(saved);
+  expect(stock.view('reactorCell').total).toBe(initial - 1);
+  expect(industry.machine(plant)?.fuelSeconds).toBe(300);
   orders.canServiceBackground = () => false;
   industry.tick(300);
   expect(industry.generation).toBe(0);
   industry.tick(1);
   expect(orders.pendingCount).toBe(0);
+});
+
+test('a pipe routed between rooms survives automatic door closure and reload', () => {
+  const { world, industry, install, finish, orders } = factory();
+  const tank = install('R30');
+  install('R31');
+  expect(industry.submit('R32', 'engine')).toBe(true);
+  const refinery = orders.pending[0]?.subjectId ?? orders.pending[0]?.stationId;
+  if (!refinery) throw new Error('Missing refinery');
+  finish();
+  expect(industry.assignFluid(tank, 'coolant')).toBe(true);
+  expect(industry.connect(refinery, tank, 'coolant')).toBe(true);
+  const route = industry.snapshot().machines.find((unit) => unit.kind === 'Pipe')?.pipeRoute;
+  const doors = world.doors.filter((door) =>
+    door.tiles.some((tile) => route?.some((point) => point.x === tile.x && point.y === tile.y)));
+  expect(doors.length).toBeGreaterThan(0);
+  for (const door of doors) door.open = false;
+  const saved = industry.snapshot();
+  industry.restore(saved);
+  expect(industry.snapshot()).toEqual(saved);
+  expect(industry.machine(refinery)?.links).toContain(tank);
 });
 
 test('reactor reserve and radar refits affect actual machinery and retain energy', () => {

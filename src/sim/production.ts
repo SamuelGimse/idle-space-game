@@ -470,7 +470,14 @@ export class ProductionOrders {
     checkedInventory.restorePrecision(saved.precision);
     const checkedOrders = new Map<string, ProductionOrder>();
     let completedCount = 0;
-    for (const order of saved.orders) {
+    for (const savedOrder of saved.orders) {
+      // Earlier delivery-only refuels completed before recording their installation duration.
+      const order =
+        savedOrder.recipeId === 'Z8' &&
+        savedOrder.status === 'completed' &&
+        savedOrder.progressSeconds === 0
+          ? { ...savedOrder, progressSeconds: productionRecipe(savedOrder).durationSeconds }
+          : savedOrder;
       if (
         !validCargo(order) ||
         (order.fluidInputs !== undefined &&
@@ -1054,7 +1061,10 @@ export class ProductionOrders {
         };
         this.transition(next, finalLoad ? 'smelting' : 'reserved');
         if (finalLoad && order.recipeId === 'Z8' && this.onServiceDelivery?.(order))
-          this.transition(next, 'completed');
+          this.transition(
+            { ...next, progressSeconds: productionRecipe(order).durationSeconds },
+            'completed',
+          );
         this.onDelivery?.(inputCount(load), workerId);
         return true;
       }

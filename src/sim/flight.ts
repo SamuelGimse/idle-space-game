@@ -291,6 +291,7 @@ export class ShipSystems {
   private chargingStop = false;
   private stationKeepTarget: SpaceTargetId | null = null;
   private routeEstimates: readonly NavigationEstimate[] = [];
+  debrisWaypoint: (id: SpaceTargetId) => FloorTile | undefined = () => undefined;
   private sunlightSample: { time: number; x: number; y: number; value: number } | null = null;
   get navigation() {
     return { choices: this.routeEstimates, charging: this.chargingStop, sunlight: this.sunlight };
@@ -703,7 +704,14 @@ export class ShipSystems {
 
   private plan(target: SpaceTargetId): FloorTile[] {
     const destination = this.target(target);
-    if (!destination || this.withinRange(target)) return [];
+    if (!destination) return [];
+    const debris =
+      destination.kind === 'asteroid' &&
+      this.universe.remaining(target) === 0 &&
+      this.withinRange(target)
+        ? this.debrisWaypoint(target)
+        : undefined;
+    if (!debris && this.withinRange(target)) return [];
     const hull = this.hull;
     const extent = hullRadius(hull);
     const direct = difference(destination.position, this.location);
@@ -718,7 +726,7 @@ export class ShipSystems {
             extent + item.radius + padding,
         );
     const corridor = candidates(1000);
-    let dock = this.miningDock(destination);
+    let dock = debris ?? this.miningDock(destination);
     if (!this.ship.starterDeck) {
       if (!dock && !corridor.some((item) => item.id === target)) return [];
       return planFlight(this.location, target, hull, corridor, dock);
@@ -776,7 +784,10 @@ export class ShipSystems {
           : intercept,
       );
     const precise =
-      this.precisionPilot() && destination.kind !== 'planet' && destination.kind !== 'comet'
+      !debris &&
+      this.precisionPilot() &&
+      destination.kind !== 'planet' &&
+      destination.kind !== 'comet'
         ? precisionApproach(this.location, destination, hull, obstacles)
         : [];
     const shortest = precise.length
@@ -814,7 +825,14 @@ export class ShipSystems {
       return true;
     }
     if (!this.target(target)) return false;
-    const inRange = this.withinRange(target);
+    const body = this.target(target);
+    const debris =
+      body?.kind === 'asteroid' && this.universe.remaining(target) === 0 && this.withinRange(target)
+        ? this.debrisWaypoint(target)
+        : undefined;
+    const inRange = debris
+      ? length(difference(this.location, debris)) < 8
+      : this.withinRange(target);
     const moving = this.speed > epsilon;
     const route = moving || inRange ? [] : this.plan(target);
     if (!moving && !inRange && !route.length) return false;
@@ -1106,6 +1124,10 @@ export class ShipSystems {
   private autoStep(dt: number, drive: DriveStep): void {
     const destination = this.autoTarget;
     if (!destination) return;
+    const debrisTarget =
+      this.physicalMining &&
+      this.target(destination)?.kind === 'asteroid' &&
+      this.universe.remaining(destination) === 0;
     if (!this.autoRoute.length) this.autoRoute = this.plan(destination);
     const point = this.autoRoute[0];
     if (!point) {
@@ -1121,7 +1143,7 @@ export class ShipSystems {
       this.motion = zero();
       this.autoRoute.shift();
       this.force = zero();
-      if (!this.autoRoute.length && this.withinRange(destination)) {
+      if (!this.autoRoute.length && (debrisTarget || this.withinRange(destination))) {
         this.autoTarget = null;
         const moving = this.target(destination);
         if (
@@ -1183,7 +1205,7 @@ export class ShipSystems {
         this.motion = zero();
         this.force = zero();
         // Moving destinations are replanned if they have drifted out of range.
-        if (!this.autoRoute.length && this.withinRange(destination)) {
+        if (!this.autoRoute.length && (debrisTarget || this.withinRange(destination))) {
           this.autoTarget = null;
           const moving = this.target(destination);
           if (
@@ -1549,10 +1571,16 @@ export class ShipSystems {
       this.courseStopsAtEnd = false;
     }
     const destination = target ? this.target(target) : undefined;
+    const debrisReturn =
+      this.physicalMining &&
+      destination?.kind === 'asteroid' &&
+      this.universe.remaining(destination.id) === 0;
     if (
       target &&
       !this.braking &&
-      (!route.length || !valid || (!destination?.orbit && !this.navigationReady(previous, target)))
+      (!route.length ||
+        !valid ||
+        (!debrisReturn && !destination?.orbit && !this.navigationReady(previous, target)))
     ) {
       if (!this.setAuto(target)) this.brake();
     }

@@ -586,6 +586,34 @@ export class PhysicalMining {
     return !this.magnetUpgrade && this.cannon.requestUpgrade(operational && this.canOperateCannon);
   }
 
+  debrisWaypoint(parentId: string, ship: FloorTile): FloorTile | undefined {
+    const mounts = miningMounts(this.world, this.forwardCannons);
+    if (!mounts || !this.collectorOn) return undefined;
+    const origin = rotateShipPoint(mounts.collectorRangeOrigin, this.heading());
+    const pieces = this.cannon.fragments.filter((fragment) => fragment.parentId === parentId);
+    if (
+      pieces.some(
+        (fragment) =>
+          this.inbound.includes(fragment.id) ||
+          Math.hypot(
+            fragment.position.x - ship.x - origin.x,
+            fragment.position.y - ship.y - origin.y,
+          ) <= this.collector.range,
+      )
+    )
+      return undefined;
+    const piece = pieces
+      .filter((fragment) => fragment.parentId === parentId && !this.inbound.includes(fragment.id))
+      .sort(
+        (a, b) =>
+          Math.hypot(a.position.x - ship.x, a.position.y - ship.y) -
+          Math.hypot(b.position.x - ship.x, b.position.y - ship.y),
+      )[0];
+    if (!piece) return undefined;
+    const offset = rotateShipPoint({ x: 0, y: this.collectorNorth ? 60 : -60 }, this.heading());
+    return { x: piece.position.x - origin.x + offset.x, y: piece.position.y - origin.y + offset.y };
+  }
+
   requestCollector(operational: boolean): boolean {
     const next = this.collectorNext;
     if (!operational || !next || this.pendingCount || this.carriedMaterial) return false;

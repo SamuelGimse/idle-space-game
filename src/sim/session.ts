@@ -604,6 +604,7 @@ export class CrewSession {
       this.mining.additionalCannons = () => this.industry.cannonMounts;
       this.mining.collectorMounts = () => this.industry.collectorMounts;
       this.mining.additionalCollectors = () => this.industry.extraCollectors;
+      this.systems.debrisWaypoint = (id) => this.mining?.debrisWaypoint(id, this.systems.position);
     }
     this.humanoid = world.starterDeck ? new HumanoidBot(world, this.systems) : null;
     this.exploration = new Exploration(world, this.systems.universe);

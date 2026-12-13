@@ -2118,7 +2118,9 @@ export class Industry {
               (point, index) =>
                 !Number.isSafeInteger(point.x) ||
                 !Number.isSafeInteger(point.y) ||
-                !isWalkable(this.world, point) ||
+                (!isWalkable(this.world, point) &&
+                  !this.world.doors.some((door) =>
+                    door.tiles.some((tile) => tile.x === point.x && tile.y === point.y))) ||
                 (index > 0 &&
                   Math.abs(point.x - (machine.pipeRoute?.[index - 1]?.x ?? Infinity)) +
                     Math.abs(point.y - (machine.pipeRoute?.[index - 1]?.y ?? Infinity)) !==
