@@ -225,7 +225,9 @@ function produceKnown(id) {
     session.brakeFlight();
     until(() => session.systems.stopped, 'leave orbit for installation');
   }
-  const accepted = session.shipRooms.some((room) => session.requestIndustryRecipe(id, room.id));
+  const accepted =
+    session.production.pending.some((order) => order.recipeId === id) ||
+    session.shipRooms.some((room) => session.requestIndustryRecipe(id, room.id));
   if (!accepted) throw new Error('Unavailable ' + id + ': ' + session.industry.requirement(id));
   until(
     () =>
@@ -335,15 +337,21 @@ function install(kind, recipe) {
   return unit;
 }
 function tank(material) {
-  const old = session.industry.installed.find(
-    (unit) => unit.kind === 'Fluid Tank' && unit.fluid === material,
-  );
+  const refinery = session.industry.installed.find((unit) => unit.kind === 'Refinery');
+  const old = session.industry.installed
+    .filter((unit) => unit.kind === 'Fluid Tank' && unit.fluid === material)
+    .sort(
+      (a, b) =>
+        Number(refinery?.links.includes(b.id)) - Number(refinery?.links.includes(a.id)) ||
+        (b.tankQuantity ?? 0) - (a.tankQuantity ?? 0),
+    )[0];
   if (old) return old;
   produce('R30');
   const unit = session.industry.installed.findLast(
     (unit) => unit.kind === 'Fluid Tank' && unit.fluid === null,
   );
-  if (!unit || !session.industry.assignFluid(unit.id, material)) throw Error('No assigned tank');
+  if (!unit || !session.industry.assignFluid(unit.id, material))
+    throw new Error('No assigned tank');
   return unit;
 }
 function pipe(unit, vessel, material) {

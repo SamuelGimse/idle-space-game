@@ -41,6 +41,10 @@ const assets = Object.fromEntries(
 function moduleUrl(code) {
   return 'data:text/javascript;base64,' + Buffer.from(code).toString('base64');
 }
+for (const path of paths.filter((entry) => entry.endsWith('.svg'))) {
+  const url = 'data:image/svg+xml;base64,' + readFileSync(new URL(path, root)).toString('base64');
+  imports['@game/' + path] = moduleUrl('export default ' + JSON.stringify(url) + ';');
+}
 const crewData =
   'data:image/png;base64,' + readFileSync(new URL(approvedCrewAtlas, root)).toString('base64');
 imports['@game/' + approvedCrewAsset] = moduleUrl(
