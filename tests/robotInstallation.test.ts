@@ -11,6 +11,7 @@ import {
 import {
   type InstallationKind,
   installationRecipes,
+  smeltIron,
 } from '../src/content/recipes.ts';
 import type {
   BuildKind,
@@ -57,9 +58,11 @@ it('pays and installs each basic robot upgrade at a built Robot Bay exactly once
     expect(session.requestSmeltIron()).toBe(true);
     advanceUntil(session, () => session.ironBars.total === index);
   }
+  expect(session.snapshot().crewXp?.crafting).toBeCloseTo(8 * smeltIron.durationSeconds * 0.1);
   expect(session.requestRestoration('pip')).toBe(true);
   advanceUntil(session, () => session.botAvailable);
   expect(session.robotCapacity).toEqual({ active: 1, maximum: 1 });
+  expect(session.snapshot().crewXp?.robotics).toBeCloseTo(60);
   build(session, 'corridor-straight');
   expect(session.requestCraft('formRod')).toBe(true);
   advanceUntil(session, () => session.components.metalRod.total === 1);
@@ -101,6 +104,13 @@ it('pays and installs each basic robot upgrade at a built Robot Bay exactly once
   expect(session.requestUpgrade('processor')).toBe(false);
   expect(session.requestUpgrade('builderTool')).toBe(false);
   expect(session.setBuilderAssignment(true)).toBe(true);
+  const engineeringBefore = session.snapshot().crewXp?.engineering ?? 0;
+  expect(engineeringBefore).toBeCloseTo(180 + simulationStep);
+  expect(session.snapshot().crewXp?.robotics).toBeCloseTo(
+    60 +
+      installationRecipes.processor.durationSeconds +
+      installationRecipes.builderTool.durationSeconds,
+  );
 
   session.director.setClock(420);
   const previouslyFinished = session.director.finished;
@@ -124,6 +134,7 @@ it('pays and installs each basic robot upgrade at a built Robot Bay exactly once
   expect(session.ironBars.total).toBe(0);
 
   const finished = session.snapshot();
+  expect(finished.crewXp?.engineering).toBeCloseTo(engineeringBefore + simulationStep * 0.1, 8);
   const invalid = structuredClone(finished);
   delete invalid.robotProcessor;
   expect(() => session.restore(invalid)).toThrow('Invalid saved equipment installation');

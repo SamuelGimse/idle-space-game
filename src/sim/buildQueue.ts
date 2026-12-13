@@ -434,7 +434,12 @@ export class BuildQueue {
     return travel.canReach(buildPoint) ? buildPoint : null;
   }
 
-  work(travel: Journey, seconds: number, canInstall: (ship: Ship) => boolean = () => true): void {
+  work(
+    travel: Journey,
+    seconds: number,
+    canInstall: (ship: Ship) => boolean = () => true,
+    onBuild?: (work: number) => void,
+  ): void {
     if (
       this.inspection &&
       travel.state === 'arrived' &&
@@ -479,11 +484,13 @@ export class BuildQueue {
       return;
     }
     const duration = buildSeconds(order.kind, this.world.starterDeck === true);
-    const progress = Math.min(duration, (order.progress ?? 0) + seconds);
+    const before = order.progress ?? 0;
+    const progress = Math.min(duration, before + seconds);
     if (progress < duration - 1e-8) {
       this.orders = this.orders.map((entry) =>
         entry.id === order.id ? { ...order, progress } : entry);
-      if (Math.floor(progress * 10) !== Math.floor((order.progress ?? 0) * 10)) this.changeCount++;
+      if (Math.floor(progress * 10) !== Math.floor(before * 10)) this.changeCount++;
+      onBuild?.(progress - before);
       return;
     }
     const blueprint = { ...order.placement, id: order.id, kind: order.kind };
@@ -495,6 +502,7 @@ export class BuildQueue {
     this.orders = this.orders.filter((entry) => entry.id !== order.id);
     this.changeCount++;
     this.allocate();
+    onBuild?.(duration - before);
   }
 
   private replace(order: BuildOrder, next: BuildOrder): void {

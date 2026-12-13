@@ -132,7 +132,7 @@ export class RoomRestoration {
               : order.pipRepair === 'workshop'
                 ? 'Welding Pip'
                 : 'Restoring',
-      canCancel: !order.collected || restorationRecipes[order.roomId].quantity === 0,
+      canCancel: this.canCancelOrder(order),
     }));
   }
 
@@ -248,11 +248,14 @@ export class RoomRestoration {
     return true;
   }
 
+  private canCancelOrder(order: RestorationOrder): boolean {
+    if (this.starterDeck && order.progress > 0) return false;
+    return !order.collected || restorationOrderRecipe(order, this.starterDeck).quantity === 0;
+  }
+
   cancel(roomId: string): boolean {
     const order = this.orders.find((entry) => entry.roomId === roomId);
-    if (!order || (order.collected && restorationRecipes[order.roomId].quantity > 0)) {
-      return false;
-    }
+    if (!order || !this.canCancelOrder(order)) return false;
     this.inventory.release(orderKey(order.roomId));
     this.orders = this.orders.filter((entry) => entry !== order);
     return true;
@@ -412,7 +415,11 @@ export class RoomRestoration {
     return null;
   }
 
-  work(travel: Journey, seconds: number): boolean {
+  work(
+    travel: Journey,
+    seconds: number,
+    onWeld?: (room: RestorationId, work: number) => void,
+  ): boolean {
     if (!Number.isFinite(seconds) || seconds <= 0) return false;
     const target = this.destination(travel);
     if (
@@ -457,8 +464,12 @@ export class RoomRestoration {
       return true;
     }
     if (order.pipRepair === 'carried') order.pipRepair = 'workshop';
-    order.progress = Math.min(recipe.seconds, order.progress + seconds);
-    if (order.progress < recipe.seconds - 1e-8) return false;
+    const before = order.progress;
+    const progress = Math.min(recipe.seconds, before + seconds);
+    const complete = progress >= recipe.seconds - 1e-8;
+    order.progress = complete ? recipe.seconds : progress;
+    onWeld?.(order.roomId, order.progress - before);
+    if (!complete) return false;
     if (order.roomId === 'pip') {
       this.pipCommissioned = true;
     } else {

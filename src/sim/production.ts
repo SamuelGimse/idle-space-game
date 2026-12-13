@@ -246,13 +246,19 @@ function transportFor(order: ProductionOrder): TransportTask | null {
 /** One shared production slot, one carried unit and a FIFO reservation queue. */
 export class ProductionOrders {
   private readonly inventory: Inventory;
+  private readonly onWork: ((recipe: RecipeId, work: number) => void) | undefined;
   private readonly orders = new Map<string, ProductionOrder>();
   private changeCount = 0;
   private completedCount = 0;
   automaticPriority: MachinePriority = 'off';
 
-  constructor(stock: MaterialStock = { ironOre: 1, ironBar: 0 }, inventory = new Inventory(stock)) {
+  constructor(
+    stock: MaterialStock = { ironOre: 1, ironBar: 0 },
+    inventory = new Inventory(stock),
+    onWork?: (recipe: RecipeId, work: number) => void,
+  ) {
     this.inventory = inventory;
+    this.onWork = onWork;
   }
 
   snapshot() {
@@ -599,13 +605,16 @@ export class ProductionOrders {
         this.completedCount++;
         this.allocateWaiting();
       } else this.transition(next, 'ready-output');
-      return;
-    }
-    this.orders.set(order.id, next);
+    } else this.orders.set(order.id, next);
+    this.onWork?.(
+      order.recipeId,
+      (next.progressSeconds - order.progressSeconds) * (order.batch ?? 1),
+    );
     // Only repaint UI when its displayed percentage changes.
     if (
+      !complete &&
       Math.floor((progressSeconds / durationSeconds) * 100) !==
-      Math.floor((order.progressSeconds / durationSeconds) * 100)
+        Math.floor((order.progressSeconds / durationSeconds) * 100)
     ) {
       this.changeCount++;
     }

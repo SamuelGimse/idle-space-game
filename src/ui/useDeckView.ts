@@ -106,6 +106,8 @@ import type {
   BeltRow,
 } from './workBelt.ts';
 
+export type DeckPanel = Panel | 'skills';
+
 export function useDeckView(sprites: SpriteSet) {
   const home = createSelectedHome();
   const world = {
@@ -151,7 +153,7 @@ export function useDeckView(sprites: SpriteSet) {
     coffin: true,
     reactor: true,
   });
-  const panel = ref<Panel>('');
+  const panel = ref<DeckPanel>('');
   const selectedBow = ref<BowCannonId | null>(null);
   const workTab = ref<WorkTab>('work');
   const settingsTab = ref<SettingsTab>('game');
@@ -606,10 +608,15 @@ export function useDeckView(sprites: SpriteSet) {
     void queueRevision.value;
     return session.collectorAvailable;
   });
+  const crewProgress = computed(() => {
+    void queueRevision.value;
+    return session.crewProgress;
+  });
   const panelTitle = computed(() => {
     if (panel.value === 'target') return targetView.value?.name ?? 'Target';
-    const titles: Record<Panel, string> = {
+    const titles: Record<DeckPanel, string> = {
       '': '',
+      skills: 'Crew skills',
       furniture: selectedFurniture.value,
       station: selection.value?.name ?? 'Equipment',
       computer: 'Work PC',
@@ -759,7 +766,7 @@ export function useDeckView(sprites: SpriteSet) {
     selectedSpaceTarget.value = null;
     hovered.value = undefined;
   }
-  function show(view: Panel) {
+  function show(view: DeckPanel) {
     const visible = panel.value === view;
     close();
     controls.value = true;
@@ -1421,6 +1428,7 @@ export function useDeckView(sprites: SpriteSet) {
     if (hit.action === 'actor') {
       if (hit.actorId === 'ellie') select(stationFor('ellie'));
       else if (hit.actorId === 'pip') show('robot');
+      else if (world.starterDeck) show('skills');
       else select(stationFor('desk'));
       return;
     }
@@ -1613,7 +1621,7 @@ export function useDeckView(sprites: SpriteSet) {
     cycleRestorationPriority,
     moveRestoration,
     cancelRestoration: (id: string) => {
-      if (!session.cancelRestoration(id)) inform('Materials already collected');
+      if (!session.cancelRestoration(id)) inform('Restoration has started');
       queueRevision.value++;
     },
     recoverScrap: () => {
@@ -1685,6 +1693,7 @@ export function useDeckView(sprites: SpriteSet) {
     workTab,
     settingsTab,
     panelTitle,
+    crewProgress,
     activeProgress,
     brakeFlight,
     toggleTargetOrbit,

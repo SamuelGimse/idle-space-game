@@ -74,6 +74,13 @@ import {
   type OrderPriority,
 } from './crewDirector.ts';
 import {
+  type CrewSkill,
+  crewSkills,
+  rankProgress,
+  restoreCrewExperience,
+  workSpeed,
+} from './crewProgression.ts';
+import {
   DeepSpaceExpedition,
 } from './deepSpaceExpedition.ts';
 import {
@@ -298,6 +305,7 @@ export class CrewSession {
   private readonly drone: MiningDrone | null;
   private queuedDrone: SpaceTargetId | null = null;
   private nextProductionId = 1;
+  private crewXp = restoreCrewExperience();
   private equipmentLevels = { ...initialEquipmentLevels };
   private automaticSmeltingMaterial: AutomaticSmeltingMaterial = smeltIron.id;
   private completingComputerInstallation = false;
@@ -325,7 +333,8 @@ export class CrewSession {
       mealsEnabled || world.starterDeck === true,
       () => this.equipmentLevels.greenhouse,
     );
-    this.production = new ProductionOrders(undefined, this.inventory);
+    this.production = new ProductionOrders(undefined, this.inventory, (recipe, work) =>
+      this.creditCrewWork(this.productionSkill(recipe), work, isSmeltingRecipe(recipe)));
     this.construction = new BuildQueue(this.inventory, world);
     this.world = world;
     const physicalMining =
@@ -497,10 +506,46 @@ export class CrewSession {
       : null;
   }
 
+  get crewProgress() {
+    const total = crewSkills.reduce((sum, skill) => sum + this.crewXp[skill], 0);
+    return {
+      overall: rankProgress(total),
+      skills: crewSkills.map((skill) => ({
+        skill,
+        ...rankProgress(this.crewXp[skill]),
+        speed:
+          skill === 'engineering'
+            ? this.engineeringSpeed
+            : skill === 'mechanics'
+              ? this.mechanicsSpeed
+              : 1,
+      })),
+    };
+  }
+
+  private get engineeringSpeed(): number {
+    return workSpeed(this.crewXp.engineering, 0.3);
+  }
+
+  private get mechanicsSpeed(): number {
+    return workSpeed(this.crewXp.mechanics, 0.35);
+  }
+
+  private creditCrewWork(skill: CrewSkill, work: number, automated = false): void {
+    if (this.starterDeck && work > 0) this.crewXp[skill] += work * (automated ? 0.1 : 1);
+  }
+
+  private productionSkill(recipe: RecipeId): CrewSkill {
+    if (recipe === 'installPipBuilderTool' || recipe === 'installBasicProcessor') return 'robotics';
+    if (isInstallationRecipe(recipe) && recipe !== 'refineBasicFuel') return 'engineering';
+    return 'crafting';
+  }
+
   snapshot() {
     const processor = this.robotProcessor.snapshot();
     const data = {
       version: 1 as const,
+      ...(this.starterDeck ? { crewXp: { ...this.crewXp } } : {}),
       systems: this.systems.snapshot(),
       exploration: this.exploration.snapshot(),
       ...(this.deepSpace ? { deepSpace: this.deepSpace.archive.snapshot() } : {}),
@@ -576,6 +621,8 @@ export class CrewSession {
   }
 
   private applySnapshot(saved: ReturnType<CrewSession['snapshot']>): void {
+    if (saved.crewXp !== undefined && !this.starterDeck) throw new Error('Different crew edition');
+    this.crewXp = restoreCrewExperience(saved.crewXp);
     if (this.world.layoutId === 'home-v4') {
       if (!saved.restoration) throw new Error('Missing modular restoration state');
       this.restoration.restoreLocks(saved.restoration);
@@ -1217,6 +1264,8 @@ export class CrewSession {
     return {
       ...readout,
       name: built?.label ?? (readout.supported ? readout.name : roomNameFor(this.world, id)),
+      seconds:
+        id === 'pip' ? readout.seconds : Number((readout.seconds / this.mechanicsSpeed).toFixed(1)),
       pipRepair: id === 'pip' ? this.restoration.pipRepair : null,
       queueRequirement: readout.canOrder && !this.canOrder ? this.queueFullReason : null,
     };
@@ -1952,7 +2001,7 @@ export class CrewSession {
       ? 'Restore the equipment first'
       : level === equipmentMaxLevel
         ? 'Maximum level'
-        : `${recipe.durationSeconds} s active work · next evolution L${evolution}`;
+        : `${Number((recipe.durationSeconds / this.engineeringSpeed).toFixed(1))} s active work · next evolution L${evolution}`;
     const progress =
       active?.status === 'smelting'
         ? ` · ${Math.floor((active.progressSeconds * 100) / recipe.durationSeconds)}%`
@@ -2168,7 +2217,8 @@ export class CrewSession {
         ? ` · ${Math.min(99, Math.floor((pending.progressSeconds / recipe.durationSeconds) * 100))}%`
         : '';
     const status = pending ? ' · ' + productionStatusLabel(pending) + progress : '';
-    const cost = `${recipe.durationSeconds} s active work`;
+    const seconds = Number((recipe.durationSeconds / this.craftWorkSpeed(recipe.id)).toFixed(1));
+    const cost = `${seconds} s active work`;
     const resources =
       level === max
         ? null
@@ -2734,6 +2784,11 @@ export class CrewSession {
     return null;
   }
 
+  private craftWorkSpeed(recipe: RecipeId): number {
+    if (!isInstallationRecipe(recipe)) return equipmentSpeed(this.equipmentLevels.workshop);
+    return this.productionSkill(recipe) === 'engineering' ? this.engineeringSpeed : 1;
+  }
+
   private workExternal(dt: number): void {
     if (this.carriedMaterial && !this.bot.enabled) return;
     const craft = this.production.craftingOrder;
@@ -2747,10 +2802,7 @@ export class CrewSession {
         ) &&
         this.production.workCraft(
           craft.id,
-          dt *
-            (isInstallationRecipe(craft.recipeId)
-              ? 1
-              : equipmentSpeed(this.equipmentLevels.workshop)),
+          dt * this.craftWorkSpeed(craft.recipeId),
           this.craftPowered,
           (id, order) => this.completeInstallation(id, order),
         )
@@ -2781,7 +2833,14 @@ export class CrewSession {
       const wasAvailable = this.botAvailable;
       const workshopPosition =
         this.restoration.pipRepair === 'workshop' ? this.restoration.pipRepairPosition : undefined;
-      if (this.restoration.work(this.travel, dt)) {
+      const pipRepair = this.travel.active.id.startsWith('restore:pip:');
+      if (
+        this.restoration.work(
+          this.travel,
+          dt * (pipRepair ? 1 : this.mechanicsSpeed),
+          (room, work) => this.creditCrewWork(room === 'pip' ? 'robotics' : 'mechanics', work),
+        )
+      ) {
         if (!wasAvailable && this.botAvailable) {
           this.bot.commission(workshopPosition);
           if (this.starterDeck) this.robotProcessor.reserve('pip', 'haulBot');
@@ -2815,7 +2874,13 @@ export class CrewSession {
   private workConstruction(travel: Journey, dt: number): void {
     if (this.drone?.holdsShip) return;
     const before = this.world.rooms;
-    this.construction.work(travel, dt, (ship) => this.systems.canInstall(ship));
+    const automated = travel === this.bot.travel;
+    this.construction.work(
+      travel,
+      dt * (automated ? 1 : this.engineeringSpeed),
+      (ship) => this.systems.canInstall(ship),
+      (work) => this.creditCrewWork('engineering', work, automated),
+    );
     if (this.world.rooms !== before) {
       this.travel.refresh();
       this.ellie.travel.refresh();
@@ -3409,6 +3474,7 @@ export class CrewSession {
       this.components,
       this.starterDeck ? this.metals : null,
       this.starterDeck ? this.equipmentLevels : null,
+      this.starterDeck ? crewSkills.map((skill) => Math.floor(this.crewXp[skill] + 1e-8)) : null,
       this.craftPowerSummary,
       this.botAvailable,
       food.tomatoes,

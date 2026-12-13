@@ -15,7 +15,6 @@ import {
 } from '../render/fixtures.ts';
 import {
   cometSearchLabels,
-  type Panel,
   settingsTabs,
   targetAction,
   workTabs,
@@ -37,6 +36,9 @@ import {
 import {
   default as BuildQueuePanel,
 } from './BuildQueuePanel.vue';
+import {
+  default as CrewSkills,
+} from './CrewSkills.vue';
 import {
   default as CruiseControl,
 } from './CruiseControl.vue';
@@ -104,6 +106,7 @@ import {
   default as UpgradeActions,
 } from './UpgradeActions.vue';
 import {
+  type DeckPanel,
   useDeckView,
 } from './useDeckView.ts';
 import {
@@ -139,6 +142,7 @@ const {
   builderAssignment,
   roomRecipes,
   starterDeck,
+  crewProgress,
   surveySession,
   surveyRevision,
   planetSurvey,
@@ -358,7 +362,8 @@ const panelIcons = {
   furniture: 'cargo',
   tasks: 'tasks',
   station: 'tasks',
-} as const satisfies Record<Exclude<Panel, ''>, string>;
+  skills: 'tasks',
+} as const satisfies Record<Exclude<DeckPanel, ''>, string>;
 const panelIcon = computed(() => (panel.value ? panelIcons[panel.value] : 'tasks'));
 const docked = computed(() => starterDeck && controls.value);
 const workspace = computed(() => {
@@ -455,17 +460,31 @@ function changeTransportPolicy(event: Event): void {
           <button
             class="person callum"
             type="button"
-            title="Callum · Automatic work schedule"
-            @click="select(stationFor('desk'))"
+            :title="starterDeck ? 'Callum skills' : 'Callum · Automatic work schedule'"
+            :aria-label="starterDeck ? 'Callum skills' : undefined"
+            :aria-pressed="starterDeck ? panel === 'skills' : undefined"
+            @click="starterDeck ? show('skills') : select(stationFor('desk'))"
           >
             <img
               :src="sprites.callum"
               alt=""
             >
-            <span><strong>Callum</strong><small
-              class="activity-status"
-              :class="{ blocked }"
-            >{{ status }}</small></span>
+            <span>
+              <strong>Callum <b
+                v-if="starterDeck"
+              >L{{ crewProgress.overall.level }}</b></strong>
+              <small
+                class="activity-status"
+                :class="{ blocked }"
+              >{{ status }}</small>
+            </span>
+            <progress
+              v-if="starterDeck"
+              class="crew-xp"
+              aria-hidden="true"
+              :value="crewProgress.overall.earned"
+              :max="crewProgress.overall.required"
+            />
           </button>
           <button
             class="person ellie"
@@ -907,8 +926,12 @@ function changeTransportPolicy(event: Event): void {
                 "
               />
             </section>
+            <CrewSkills
+              v-if="panel === 'skills'"
+              :progress="crewProgress"
+            />
             <small
-              v-if="panel === 'computer' && !workPcAvailable"
+              v-else-if="panel === 'computer' && !workPcAvailable"
             >Work PC is offline. Restore Cargo hold to bring it online. Room repairs do not
               require a computer.</small>
             <template

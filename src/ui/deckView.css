@@ -731,6 +731,35 @@ select {
   }
 }
 
+.person.callum {
+  position: relative;
+}
+.person.callum strong b {
+  color: #ffc278;
+  font-size: 0.82em;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.crew-xp {
+  position: absolute;
+  bottom: 0;
+  inset-inline: 3px;
+  width: calc(100% - 6px);
+  height: 2px;
+  border: 0;
+  background: #443a31;
+  appearance: none;
+}
+.crew-xp::-webkit-progress-bar {
+  background: #443a31;
+}
+.crew-xp::-webkit-progress-value {
+  background: #e7b372;
+}
+.crew-xp::-moz-progress-bar {
+  background: #e7b372;
+}
+
 /* The controls overlay a viewport that stays fixed as panels open and close. */
 .edge-hud {
   --edge-top: max(8px, env(safe-area-inset-top));
