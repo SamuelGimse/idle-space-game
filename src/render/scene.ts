@@ -204,7 +204,9 @@ import {
 import {
   type BatteryGauges,
   paintCockpitPlants,
+  paintEllieSleepMarks,
   paintGreenhouseGlass,
+  paintSleepingEllie,
   paintStarterBattery,
   paintStarterCoffinDisplay,
   paintStarterFixture,
@@ -638,7 +640,7 @@ function paintFixture(
       else paintTelevision(c, time, active, !!state.reducedEffects);
     }
     if (item.id === 'bunk' && state.ellieSleeping) {
-      if (starterArt) paintStarterSleeping(c, art.equipment, true);
+      if (starterArt) paintSleepingEllie(c, art.equipment);
       else {
         const head = art.equipment.ellieIdle;
         if (head) c.drawImage(head, 24, 12, 24, 11, 0, 3, 24, 11);
@@ -862,7 +864,7 @@ function depth(
         bounds: { x: part.x - 8, y: part.y - 12, width: 48, height: 60 },
         paint: () => {
           if (world.starterDeck) {
-            paintAt(c, bed, () => paintStarterSleeping(c, art.equipment, false));
+            paintAt(c, bed, () => paintStarterSleeping(c, art.equipment));
           } else {
             sleeping(c, part, art, time);
           }
@@ -1132,6 +1134,10 @@ export function startScene(
           : undefined;
       lighting(pixels.data, time, state.ambient, torch, visible, state.reducedEffects ?? false);
       c.putImageData(pixels, left, top);
+      if (world.starterDeck && state.ellieSleeping) {
+        const bunk = world.fixtures.find(({ id }) => id === 'bunk');
+        if (bunk) paintAt(c, bunk, () => paintEllieSleepMarks(c, time, !!state.reducedEffects));
+      }
       if (greenhouse && state.power.ceiling && !world.lockedRooms?.has(greenhouse.room.id)) {
         const { room, glow } = greenhouse;
         paintAt(c, room, () => c.drawImage(glow, 0, -tile));

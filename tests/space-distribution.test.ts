@@ -8,8 +8,10 @@ import {
 } from 'vitest';
 
 import {
+  chartedCompactSector,
   generateSector,
   sectorSize,
+  type SpaceKind,
   Universe,
 } from '../src/sim/universe.ts';
 
@@ -135,8 +137,8 @@ test('compact asteroid fields leave multi-sector gaps and previously charted cop
   const sectors = Array.from({ length: size * size }, (_, index) =>
     generateSector(8 + (index % size), 8 + Math.floor(index / size), true));
   const rocks = sectors.flat().filter(({ kind }) => kind === 'asteroid');
-  expect(rocks.length).toBeGreaterThan(30);
-  expect(rocks.length).toBeLessThanOrEqual((size * size) / 4);
+  expect(rocks.length).toBeGreaterThan(size * size * 0.08);
+  expect(rocks.length).toBeLessThan((size * size) / 6);
   for (const [index, rock] of rocks.entries()) {
     for (const other of rocks.slice(index + 1)) {
       expect(
@@ -161,4 +163,75 @@ test('compact asteroid fields leave multi-sector gaps and previously charted cop
   reloaded.restore(fresh.snapshot());
   expect(reloaded.target(original)).toEqual(charted);
   expect(reloaded.around(charted.position, 5)).toContainEqual(charted);
+});
+
+test('outer sectors have more empty space and standard planet tracks are two stellar cells apart', () => {
+  const span = 64;
+  const coordinates = Array.from({ length: span ** 2 }, (_, index) => ({
+    x: (index % span) - span / 2,
+    y: Math.floor(index / span) - span / 2,
+  }));
+  const original = coordinates.map(({ x, y }) => chartedCompactSector(x, y));
+  const wider = coordinates.map(({ x, y }) => generateSector(x, y, true));
+  const count = (sectors: typeof wider, kind: SpaceKind) =>
+    sectors.flat().filter((body) => body.kind === kind).length;
+
+  expect(count(wider, 'planet') - 1).toBe((count(original, 'planet') - 1) / 4);
+  expect(wider.filter((sector) => sector.length === 0).length).toBeGreaterThan(span ** 2 * 0.8);
+  for (const kind of ['asteroid', 'wreck', 'comet'] as const) {
+    expect(count(wider, kind)).toBeLessThan(count(original, kind) * 0.65);
+    expect(count(wider, kind)).toBeGreaterThan(count(original, kind) * 0.35);
+  }
+  const outerPlanets = wider
+    .flat()
+    .filter(({ kind, id }) => kind === 'planet' && id !== 'sector:0:0:planet');
+  for (const [index, first] of outerPlanets.entries()) {
+    for (const second of outerPlanets.slice(index + 1)) {
+      expect(
+        Math.hypot(first.position.x - second.position.x, first.position.y - second.position.y),
+      ).toBeGreaterThanOrEqual(15 * sectorSize);
+    }
+  }
+  for (const { x, y } of coordinates.filter(({ x, y }) => Math.abs(x) <= 1 && Math.abs(y) <= 1)) {
+    expect(generateSector(x, y, true)).toEqual(chartedCompactSector(x, y));
+  }
+});
+
+test('charted compact giants, comets and a mining target survive the spacing update', () => {
+  const giant = 'sector:4:20:planet';
+  const comet = 'sector:-1:-32:biomeComet';
+  const rock = 'sector:-4:-28:mineral';
+  const fresh = new Universe(true);
+  const previousLayout = new Universe();
+  const oldGiant = previousLayout.target(giant);
+  ok(oldGiant);
+  expect(fresh.target(giant)).toBeUndefined();
+  expect(fresh.target(comet)).toBeUndefined();
+  expect(fresh.target(rock)).toBeUndefined();
+  const save = fresh.snapshot();
+  fresh.restore(
+    {
+      ...save,
+      discovered: [...save.discovered, giant, comet],
+      extracted: [
+        [giant, 6],
+        [comet, 1],
+      ],
+    },
+    [rock],
+  );
+  expect(fresh.target(giant)).toEqual(oldGiant);
+  expect(fresh.target(comet)?.position).toBeDefined();
+  expect(fresh.target(rock)?.ore).toBe('titaniumOre');
+  expect(fresh.isKnown(rock)).toBe(false);
+  expect(fresh.remaining(giant)).toBe(14);
+  expect(fresh.remaining(comet)).toBe(0);
+  const limb = { x: oldGiant.position.x + oldGiant.radius - 5, y: oldGiant.position.y };
+  expect(fresh.around(limb, 2)).toContainEqual(oldGiant);
+  expect(fresh.around(oldGiant.position, 500).filter(({ id }) => id === giant)).toEqual([oldGiant]);
+  const reloaded = new Universe(true);
+  reloaded.restore(fresh.snapshot(), [rock]);
+  expect(reloaded.snapshot()).toEqual(fresh.snapshot());
+  expect(reloaded.target(rock)).toEqual(fresh.target(rock));
+  expect(reloaded.target(comet)).toEqual(fresh.target(comet));
 });

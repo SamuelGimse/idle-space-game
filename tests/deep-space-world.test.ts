@@ -150,6 +150,11 @@ describe('megastructure streaming', () => {
       if (!structure || kinds.has(structure.kind)) continue;
       kinds.add(structure.kind);
       expect(structure.docks.length).toBeGreaterThan(1);
+      if (['orbitalRing', 'hollowPlanet', 'worldEngine'].includes(structure.kind)) {
+        expect(
+          new Universe(true).around(structure.position, 2).find((site) => site.kind === 'planet'),
+        ).toBeDefined();
+      }
       for (const dock of structure.docks) {
         expect(clearGeneratedSpace(dock.position, 660)).toBe(true);
         expect(megaDock(structure.id, dock.id)).toEqual(dock);

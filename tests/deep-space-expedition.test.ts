@@ -18,6 +18,13 @@ import {
 import {
   CrewSession,
 } from '../src/sim/session.ts';
+import {
+  faunaCatalog,
+  faunaSite,
+} from '../src/sim/spaceFauna.ts';
+import {
+  Universe,
+} from '../src/sim/universe.ts';
 
 const homePlanet = 'sector:0:0:planet';
 
@@ -123,6 +130,52 @@ test('first ruin requires a scan, docking, a tethered excursion, and physical re
   expect(explorer(restored).archive.entries).toEqual(explorer(session).archive.entries);
   expect(explorer(restored).archive.progress.artifacts).toBe(1);
 }, 30_000);
+
+test('a chart from the previous compact edition keeps an active orbit and a studied habitat', () => {
+  const session = fresh(false);
+  const planetId = 'sector:4:20:planet';
+  const planet = new Universe().target(planetId);
+  const crawler = faunaSite('fauna:crystalCrawler:-4:-28');
+  if (!planet || !crawler?.rock) throw new Error('Missing previous compact world fixture');
+  const approach = planFlight(
+    { x: planet.position.x - planet.radius - 900, y: planet.position.y },
+    planetId,
+    session.systems.hull,
+    [planet],
+  ).at(-1);
+  if (!approach) throw new Error('Missing giant approach');
+  expect(session.systems.target(planetId)).toBeUndefined();
+  expect(session.systems.target(crawler.rock.id)).toBeUndefined();
+
+  const saved = session.snapshot();
+  const sighting = {
+    id: crawler.id,
+    name: faunaCatalog.crystalCrawler.name,
+    kind: 'fauna' as const,
+    position: crawler.anchor,
+    findings: [{ method: 'observe' as const, detail: 'A colony on this asteroid.' }],
+  };
+  session.restore({
+    ...saved,
+    systems: {
+      ...saved.systems,
+      position: approach,
+      orbitTarget: planetId,
+      universe: {
+        ...saved.systems.universe,
+        discovered: [...saved.systems.universe.discovered, planetId],
+      },
+    },
+    deepSpace: { version: 1, charted: [[-28, -4, -4]], entries: [sighting] },
+  });
+  const resumed = fresh(false);
+  resumed.restore(session.snapshot());
+  expect(resumed.systems.orbitTarget).toBe(planetId);
+  expect(resumed.systems.position).toEqual(approach);
+  expect(resumed.systems.target(planetId)).toEqual(planet);
+  expect(resumed.systems.target(crawler.rock.id)).toEqual(crawler.rock);
+  expect(explorer(resumed).archive.entry(crawler.id)).toEqual(sighting);
+});
 
 test('the orbital science probe charts a planet after physical return without consuming or transferring ore', () => {
   const session = fresh(false);

@@ -18,6 +18,14 @@ export function spaceFraction(x: number, y: number, salt: number): number {
   return hashCoordinates(x, y, universeSeed + salt) / 4294967296;
 }
 
+/** Four-sector-wide patches create quiet crossings between pockets of activity. */
+export function outerSpacePopulation(x: number, y: number, salt: number, chance: number): boolean {
+  return (
+    spaceFraction(Math.floor(x / 4), Math.floor(y / 4), 650) >= 0.22 &&
+    spaceFraction(x, y, salt) < chance
+  );
+}
+
 export function spaceCell(position: FloorTile, span: number): FloorTile {
   return { x: Math.floor(position.x / span), y: Math.floor(position.y / span) };
 }

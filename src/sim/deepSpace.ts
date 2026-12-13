@@ -278,16 +278,20 @@ export class DeepSpace {
     return this.archive.get(id)?.findings.map(({ method }) => method) ?? [];
   }
 
+  private siteVisible(site: { readonly id: string; readonly chartedOnly?: true }): boolean {
+    return !site.chartedOnly || this.archive.has(site.id) || this.attachment?.id === site.id;
+  }
+
   contact(id: string, context: SurveyContext): DeepSpaceContact | undefined {
     if (id.startsWith('encounter:')) {
       const site = encounterSite(id);
       const departure = this.departures.get(id);
-      if (site && (departure === undefined || context.time < departure))
+      if (site && this.siteVisible(site) && (departure === undefined || context.time < departure))
         return encounterContact(site, context.time, context, this.encounterFindings(id), departure);
     }
     if (id.startsWith('fauna:')) {
       const site = faunaSite(id);
-      if (site) {
+      if (site && this.siteVisible(site)) {
         const contact = faunaContact(site, context, this.attachment?.id === id);
         return contact.visible ? contact : undefined;
       }
@@ -308,6 +312,7 @@ export class DeepSpace {
     }
     const contacts: DeepSpaceContact[] = [];
     for (const site of encounterSites(bounds)) {
+      if (!this.siteVisible(site)) continue;
       const departure = this.departures.get(site.id);
       if (departure !== undefined && context.time >= departure) continue;
       const contact = encounterContact(
@@ -321,6 +326,7 @@ export class DeepSpace {
     }
     const nearby = faunaSites(bounds);
     for (const site of nearby) {
+      if (!this.siteVisible(site)) continue;
       const contact = faunaContact(site, context, this.attachment?.id === site.id);
       if (contact.visible && visibleSpaceCircle(bounds, contact.position, contact.radius))
         contacts.push(contact);
@@ -565,6 +571,13 @@ export class DeepSpace {
       ...(this.released ? { released: { ...this.released } } : {}),
       ...(this.pendingSighting ? { pendingSighting: this.pendingSighting } : {}),
     };
+  }
+
+  get chartedHabitatRocks(): readonly string[] {
+    return this.entries.flatMap(({ kind, id }) => {
+      const rock = kind === 'fauna' ? faunaSite(id)?.rock : undefined;
+      return rock ? [rock.id] : [];
+    });
   }
 
   restore(saved?: DeepSpaceSave): void {

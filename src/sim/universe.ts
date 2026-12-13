@@ -12,6 +12,7 @@ import {
 } from './spaceBiomes.ts';
 import {
   hashCoordinates,
+  outerSpacePopulation,
   sectorCoordinateLimit,
   sectorSize,
   spaceFraction as fraction,
@@ -308,9 +309,31 @@ function sectorTargets(
   return targets;
 }
 
-/** Asteroids are scattered by sector, with clear space around rarer planets. */
+/** The original compact layout is also the address book for saved contacts and habitats. */
+export function chartedCompactSector(x: number, y: number): readonly SpaceTarget[] {
+  return sectorTargets(x, y, false, true);
+}
+
+const outerBodyPopulation = {
+  asteroid: { salt: 651, chance: 0.72 },
+  wreck: { salt: 652, chance: 0.65 },
+  comet: { salt: 653, chance: 0.55 },
+};
+
 export function generateSector(x: number, y: number, advancedOres = false): readonly SpaceTarget[] {
-  return sectorTargets(x, y, false, advancedOres);
+  if (!advancedOres) return sectorTargets(x, y);
+  const bodies = chartedCompactSector(x, y);
+  if (Math.abs(x) <= 1 && Math.abs(y) <= 1) return bodies;
+
+  // Keep one in four stellar cells. Even columns and odd rows include the existing
+  // companion planets of orbital rings, world engines and hollow planet structures.
+  const planetCell =
+    Math.floor(x / planetRegionSize) % 2 === 0 && Math.floor(y / planetRegionSize) % 2 !== 0;
+  return bodies.filter(({ kind }) => {
+    if (kind === 'planet') return planetCell;
+    const { salt, chance } = outerBodyPopulation[kind];
+    return outerSpacePopulation(x, y, salt, chance);
+  });
 }
 
 function sectorAddress(id: SpaceTargetId): readonly [number, number] | null {
@@ -337,7 +360,7 @@ export function clearGeneratedSpace(position: FloorTile, extent: number): boolea
   for (let y = minY; y <= maxY; y++) {
     for (let x = minX; x <= maxX; x++) {
       if (
-        sectorTargets(x, y, false, true).some(nearby) ||
+        chartedCompactSector(x, y).some(nearby) ||
         sectorTargets(x, y, false, true, false).some(nearby) ||
         sectorTargets(x, y, true, true).some(nearby)
       )
@@ -418,7 +441,8 @@ export class Universe {
   private readonly discoveries = new Set<SpaceTargetId>(['wreck', 'asteroid']);
   private readonly sectors = new Map<string, readonly SpaceTarget[]>();
   private retained = new Map<SpaceTargetId, SpaceTarget>();
-  private retainedDense = new Set<SpaceTargetId>();
+  private retainedLegacy: readonly SpaceTargetId[] = [];
+  private retainedDense: readonly SpaceTargetId[] = [];
   private readonly retainedSectors = new Map<string, SpaceTarget[]>();
   private blockedPlanets = new Set<SpaceTargetId>();
   private nextScan = 0;
@@ -582,7 +606,9 @@ export class Universe {
   inBounds(bounds: Rectangle, at = this.elapsed): readonly SpaceTarget[] {
     const margin = 340;
     const result: SpaceTarget[] = [];
+    const included = new Set<SpaceTargetId>();
     const append = (id: SpaceTargetId) => {
+      if (included.has(id)) return;
       const target = this.target(id, at);
       if (!target || this.depleted(target.id)) return;
       if (
@@ -592,6 +618,7 @@ export class Universe {
         target.position.y - target.radius > bounds.y + bounds.height
       )
         return;
+      included.add(id);
       result.push(target);
     };
     for (const target of spaceTargets) append(target.id);
@@ -687,8 +714,8 @@ export class Universe {
       collectorLevel: this.collector,
       extracted: [...this.extracted.entries()].sort(([a], [b]) => a.localeCompare(b)),
       discovered: this.knownIds,
-      retainedTargets: [...this.retained.keys()].filter((id) => !this.retainedDense.has(id)).sort(),
-      ...(this.retainedDense.size ? { retainedDenseTargets: [...this.retainedDense].sort() } : {}),
+      retainedTargets: [...this.retainedLegacy],
+      ...(this.retainedDense.length ? { retainedDenseTargets: [...this.retainedDense] } : {}),
       ...(this.claims.size
         ? {
           extractionClaims: [...this.claims.values()]
@@ -699,9 +726,10 @@ export class Universe {
     };
   }
 
-  restore(saved?: UniverseSave): void {
+  restore(saved?: UniverseSave, referenced: readonly SpaceTargetId[] = []): void {
     const retained = new Map<SpaceTargetId, SpaceTarget>();
-    const retainedDense = new Set<SpaceTargetId>();
+    const retainedLegacy: SpaceTargetId[] = [];
+    const retainedDense: SpaceTargetId[] = [];
     const blockedPlanets = new Set<SpaceTargetId>();
     const claims = new Map<string, ExtractionClaim>();
     if (saved) {
@@ -729,29 +757,51 @@ export class Universe {
       )
         throw new Error('Invalid universe save');
       const recorded = new Set([...saved.discovered, ...saved.extracted.map(([id]) => id)]);
+      const previousTargets = new Map<SpaceTargetId, SpaceTarget | undefined>();
+      const previouslyGenerated = (id: SpaceTargetId): SpaceTarget | undefined => {
+        const current = this.generatedTarget(id);
+        if (current || !this.advancedOres) return current;
+        if (!previousTargets.has(id)) {
+          const address = sectorAddress(id);
+          const previous = address
+            ? chartedCompactSector(...address).find((body) => body.id === id)
+            : undefined;
+          previousTargets.set(id, previous);
+        }
+        return previousTargets.get(id);
+      };
       // Old saves keep surveyed bodies at their original coordinates and collision radii.
       for (const id of saved.retainedTargets ?? recorded) {
         const target = historicalTarget(
           id,
-          saved.retainedTargets !== undefined || !this.generatedTarget(id),
+          saved.retainedTargets !== undefined || !previouslyGenerated(id),
           this.advancedOres,
         );
-        if (target && recorded.has(id) && !retained.has(id)) retained.set(id, target);
-        else if (saved.retainedTargets !== undefined)
+        if (target && recorded.has(id) && !retained.has(id)) {
+          retained.set(id, target);
+          retainedLegacy.push(id);
+        } else if (saved.retainedTargets !== undefined)
           throw new Error('Invalid retained world target');
       }
       if (this.advancedOres) {
         for (const id of saved.retainedDenseTargets ?? recorded) {
           const address = sectorAddress(id);
           const old =
-            address && !this.generatedTarget(id) && !retained.has(id)
+            address && !previouslyGenerated(id) && !retained.has(id)
               ? sectorTargets(...address, false, true, false).find((target) => target.id === id)
               : undefined;
           if (old && recorded.has(id)) {
             retained.set(id, old);
-            retainedDense.add(id);
+            retainedDense.push(id);
           } else if (saved.retainedDenseTargets !== undefined)
             throw new Error('Invalid charted world target');
+        }
+        // Wider gaps apply to uncharted space. Dropped bodies still exist for saves that
+        // charted them or have an active course, shot, damage record or wildlife survey.
+        for (const id of new Set([...recorded, ...referenced])) {
+          if (retained.has(id) || this.generatedTarget(id)) continue;
+          const body = previouslyGenerated(id);
+          if (body) retained.set(id, body);
         }
       }
       for (const target of retained.values()) {
@@ -826,7 +876,8 @@ export class Universe {
     this.discoveries.clear();
     for (const id of saved?.discovered ?? ['wreck', 'asteroid']) this.discoveries.add(id);
     this.retained = retained;
-    this.retainedDense = retainedDense;
+    this.retainedLegacy = retainedLegacy.sort();
+    this.retainedDense = retainedDense.sort();
     this.blockedPlanets = blockedPlanets;
     this.retainedSectors.clear();
     for (const target of retained.values()) {

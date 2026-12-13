@@ -796,10 +796,37 @@ export function paintStarterFixtureLights(
   }
 }
 
-export function paintStarterSleeping(c: Surface, art: EquipmentArt, child: boolean): void {
-  const image = child ? art.ellieIdle : art.callumIdle;
+export function paintStarterSleeping(c: Surface, art: EquipmentArt): void {
+  const image = art.callumIdle;
+  if (image) c.drawImage(image, 24, 0, 24, 12, 9, 4, 14, 8);
+}
+
+export function paintSleepingEllie(c: Surface, art: EquipmentArt): void {
+  const image = art.ellieIdle;
   if (!image) return;
-  c.drawImage(image, 24, child ? 12 : 0, 24, 12, child ? 1 : 9, child ? 1 : 4, child ? 13 : 14, 8);
+  // Her bunk runs left to right, with the pillow at the left end.
+  c.save();
+  c.translate(8, 8);
+  c.rotate(-Math.PI / 2);
+  c.drawImage(image, 29, 12, 14, 17, -4, -5, 8, 10);
+  c.restore();
+}
+
+export function paintEllieSleepMarks(c: Surface, time: number, reduced: boolean): void {
+  c.save();
+  const opacity = c.globalAlpha;
+  for (const offset of [0.12, 0.46, 0.8]) {
+    const rise = reduced ? offset : (time * 0.48 + offset) % 1;
+    const size = rise < 0.53 ? 3 : 5;
+    const x = 9 + Math.floor(rise * 8);
+    const y = 1 - Math.floor(rise * 18);
+    c.globalAlpha = opacity * (reduced ? 0.75 : Math.min(0.78, (1 - rise) * 3));
+    block(c, x, y, size, 1, '#d8f0eb');
+    block(c, x, y + size - 1, size, 1, '#d8f0eb');
+    for (let step = 1; step < size - 1; step++)
+      block(c, x + size - step - 1, y + step, 1, 1, '#d8f0eb');
+  }
+  c.restore();
 }
 
 export function paintStarterSeated(c: Surface, art: EquipmentArt): void {

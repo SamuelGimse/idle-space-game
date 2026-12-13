@@ -1,4 +1,4 @@
-"""Exercise the compact release through the Deep Space interface over HTTP."""
+"""Exercise the compact release, Deep Space and Ellie's bunk over HTTP."""
 
 import json
 import runpy
@@ -58,6 +58,82 @@ def restore_cargo(page):
     close(page)
 
 
+def check_ellie_sleep(page, screenshots):
+    control(page, 'Settings').click()
+    control(page, 'Test controls').click()
+    control(page, '00:00 Sleep').click()
+    close(page)
+    status = page.locator('.person.ellie small')
+    wait_for(page, lambda: status.text_content() == 'Sleeping until 07:00', seconds=96)
+
+    # Observe the real canvas drawing calls at the bunk in either motion setting.
+    page.evaluate("""() => {
+        const ctx = CanvasRenderingContext2D.prototype;
+        const {drawImage, fillRect} = ctx;
+        window.bunkFrames = {heads: [], letters: []};
+        ctx.drawImage = function (...args) {
+            if (args.length === 9 && args[1] === 29 && args[2] === 12 && args[3] === 14 && args[4] === 17) {
+                const {a, b, c, d} = this.getTransform();
+                window.bunkFrames.heads.push([a, b, c, d]);
+            }
+            return drawImage.apply(this, args);
+        };
+        ctx.fillRect = function (x, y, w, h) {
+            if (this.fillStyle === '#d8f0eb' && w >= 3 && h === 1)
+                window.bunkFrames.letters.push([x, y, w]);
+            return fillRect.call(this, x, y, w, h);
+        };
+        window.restoreBunkCanvas = () => {
+            ctx.drawImage = drawImage;
+            ctx.fillRect = fillRect;
+        };
+    }""")
+    try:
+        page.clock.run_for(320)
+        still = page.evaluate('window.bunkFrames')
+        assert still['heads'] and still['letters'], still
+        assert all(abs(a) < 1e-6 and abs(b + 1) < 1e-6 and abs(c - 1) < 1e-6 and abs(d) < 1e-6
+                   for a, b, c, d in still['heads']), still['heads']
+        assert len({(x, y) for x, y, _ in still['letters']}) == 6, still['letters']
+
+        control(page, 'Settings').click()
+        control(page, 'Display').click()
+        control(page, 'Light effects: Off').click()
+        close(page)
+        page.evaluate('window.bunkFrames.letters.length = 0')
+        page.clock.run_for(780)
+        rising = page.evaluate('window.bunkFrames.letters')
+        assert len({(x, y) for x, y, _ in rising}) > 9, rising
+        assert max(y for _, y, _ in rising) - min(y for _, y, _ in rising) >= 12, rising
+        if screenshots:
+            screenshots.mkdir(parents=True, exist_ok=True)
+            box = page.locator('canvas.deck').bounding_box()
+            assert box
+            scale = min(box['width'] / 656, box['height'] / 544, 4)
+            left = box['x'] + (box['width'] - 656 * scale) / 2
+            top = box['y'] + (box['height'] - 544 * scale) / 2
+            page.screenshot(path=screenshots / 'ellie-asleep.png', clip={
+                'x': left + 358 * scale,
+                'y': top + 233 * scale,
+                'width': 94 * scale,
+                'height': 102 * scale,
+            })
+    finally:
+        page.evaluate('window.restoreBunkCanvas()')
+    work_shift(page)
+
+
+def scan_ghost(survey):
+    button(survey, 'Survey contacts').click()
+    listing = survey.get_by_role('complementary', name='Nearby contacts and structures')
+    listing.get_by_role('button', name='Ghost Signal', exact=False).click()
+    scan = button(survey, 'Scan contact')
+    if scan.is_enabled():
+        scan.click()
+    expect(survey.get_by_text('held open', exact=False)).to_be_visible()
+    return listing
+
+
 def desktop(browser, origin, path, previous, screenshots):
     page = browser.new_page(viewport={'width': 1440, 'height': 900}, reduced_motion='reduce')
     errors = []
@@ -70,7 +146,11 @@ def desktop(browser, origin, path, previous, screenshots):
     if previous:
         restore_cargo(page)
         original = export_save(page)
-        assert 'deepSpace' not in original
+        if 'deepSpace' in original:
+            old_survey = open_survey(page)
+            scan_ghost(old_survey)
+            close_survey(old_survey)
+            original = export_save(page)
         save_locally(page)
         page.unroute(origin + path)
         page.reload()
@@ -79,9 +159,12 @@ def desktop(browser, origin, path, previous, screenshots):
         assert migrated['bridgeRevision'] == original['bridgeRevision'] == 4
         assert migrated['production']['stock'] == original['production']['stock']
         assert migrated['exploration'] == original['exploration']
+        if 'deepSpace' in original:
+            assert migrated['deepSpace']['entries'] == original['deepSpace']['entries']
     else:
         restore_cargo(page)
 
+    check_ellie_sleep(page, screenshots)
     survey = open_survey(page)
     expect(survey.get_by_role('combobox', name='Map scale')).to_have_value('0')
     survey.get_by_role('combobox', name='Map scale').select_option('4')
@@ -90,12 +173,7 @@ def desktop(browser, origin, path, previous, screenshots):
     survey.get_by_role('combobox', name='Map scale').select_option('0')
     button(survey, 'Exterior lights on').click()
     expect(button(survey, 'Exterior lights off')).to_be_visible()
-    button(survey, 'Survey contacts').click()
-    listing = survey.get_by_role('complementary', name='Nearby contacts and structures')
-    listing.get_by_role('button', name='Ghost Signal', exact=False).click()
-    button(survey, 'Scan contact').click()
-    expect(survey.get_by_text('No new reading', exact=False)).to_have_count(0)
-    expect(survey.get_by_text('held open', exact=False)).to_be_visible()
+    listing = scan_ghost(survey)
 
     button(survey, 'Galactic map').click()
     survey.get_by_role('spinbutton', name='Sector X').fill('0')
@@ -187,7 +265,7 @@ def main():
         server.shutdown()
         server.server_close()
         thread.join()
-    print('PASS Deep Space: desktop and touch, mapped course, scan, tethered EVA, reload and archive')
+    print('PASS compact starter: Deep Space desktop and touch, tethered EVA, reload and Ellie’s bunk')
 
 
 if __name__ == '__main__':

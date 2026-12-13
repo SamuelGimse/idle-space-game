@@ -109,6 +109,9 @@ Open **Radar**, then **Deep Space** on compact starter v4. The galactic map can
 show sectors, regions, stellar systems, galactic regions and deep space. Select a
 cell or enter signed sector coordinates and plot a course. The ship brakes at
 the waypoint. Visited space and recorded sites stay on the map after reload.
+Farther from Svale, empty sectors separate ore fields, wrecks and signals. The
+regular planet pattern spans twice the previous distance. Charted bodies keep
+their positions and remaining resources when older saves resume.
 
 **Survey contacts** lists radar signals and reachable structures. The first
 distress signal can be scanned from home. Some signals require multiple scans

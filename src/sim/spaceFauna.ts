@@ -7,6 +7,7 @@ import {
 } from './spaceBiomes.ts';
 import {
   hashCoordinates,
+  outerSpacePopulation,
   sectorCoordinateLimit,
   sectorSize,
   universeSeed,
@@ -16,7 +17,7 @@ import type {
   SurveyMethod,
 } from './spaceEncounters.ts';
 import {
-  generateSector,
+  chartedCompactSector,
   type SpaceTarget,
   spaceTargets,
 } from './universe.ts';
@@ -190,6 +191,7 @@ export type FaunaSite = {
   readonly anchor: FloorTile;
   readonly seed: number;
   readonly rock?: SpaceTarget;
+  readonly chartedOnly?: true;
 };
 
 export type FaunaContact = FaunaSite & {
@@ -257,12 +259,14 @@ function generateFauna(regionX: number, regionY: number): FaunaSite | undefined 
   if (availability.length === 0) return;
   const type = availability[(choice >>> 12) % availability.length];
   if (!type || (type === 'leviathan' ? choice % 111 !== 0 : choice % 5 >= 3)) return;
-  if (type === 'crystalCrawler') {
-    // Crystal crawlers live on physical asteroids, so sectors with no suitable rock have no colony.
-    const rock = generateSector(x, y, true).find(({ kind }) => kind === 'asteroid');
-    return rock ? makeSite(type, rock.position, seed, rock) : undefined;
-  }
-  return makeSite(type, anchor, seed);
+  // Keep previously charted habitats on their original asteroid.
+  const rock =
+    type === 'crystalCrawler'
+      ? chartedCompactSector(x, y).find(({ kind }) => kind === 'asteroid')
+      : undefined;
+  if (type === 'crystalCrawler' && !rock) return;
+  const site = makeSite(type, rock?.position ?? anchor, seed, rock);
+  return outerSpacePopulation(x, y, 655, 0.77) ? site : { ...site, chartedOnly: true };
 }
 
 function regionFauna(x: number, y: number): FaunaSite | undefined {

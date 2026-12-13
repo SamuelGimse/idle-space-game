@@ -97,6 +97,39 @@ describe('deep-space encounter director', () => {
     );
   });
 
+  it('leaves quiet regions empty until a formerly charted contact is restored', () => {
+    const id = 'encounter:ghostSignal:-3:33';
+    const oldSite = encounterSite(id);
+    const radar = context(oldSite?.anchor);
+    const bounds = {
+      x: radar.position.x - 300,
+      y: radar.position.y - 300,
+      width: 600,
+      height: 600,
+    };
+    const space = new DeepSpace();
+    expect(oldSite?.chartedOnly).toBe(true);
+    expect(space.contacts(bounds, radar).some((site) => site.id === id)).toBe(false);
+    expect(space.scan(id, radar)).toBe(false);
+    space.restore({
+      version: 1,
+      charted: [[33, -3, -3]],
+      entries: [
+        {
+          id,
+          name: 'Ghost Signal',
+          kind: 'encounter',
+          position: radar.position,
+          findings: [{ method: 'scan', detail: 'An old distress signal.' }],
+        },
+      ],
+    });
+    expect(space.contacts(bounds, radar).find((site) => site.id === id)?.anchor).toEqual(
+      radar.position,
+    );
+    expect(space.entry(id)?.findings).toHaveLength(1);
+  });
+
   it('follows the ship as it moves, then leaves once with a permanent record', () => {
     const space = new DeepSpace();
     const first = entryContext(observer, 30);

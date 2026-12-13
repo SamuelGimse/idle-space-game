@@ -571,7 +571,6 @@ export class CrewSession {
       this.restoration.restoreLocks(saved.restoration);
     }
     this.construction.restoreGeometry(saved.construction);
-    this.systems.restore(saved.systems);
     if (saved.deepSpace !== undefined && !this.deepSpace)
       throw new Error('Different exploration edition');
     if (saved.surveyLights !== undefined && (saved.surveyLights !== false || !this.deepSpace))
@@ -580,6 +579,15 @@ export class CrewSession {
       this.deepSpace.archive.restore(saved.deepSpace);
       this.deepSpace.lights = saved.surveyLights !== false;
     }
+    const cannon = saved.mining?.cannon;
+    const surveyedTargets = this.deepSpace
+      ? [
+        ...this.deepSpace.archive.chartedHabitatRocks,
+        ...(cannon?.damage.map(([id]) => id) ?? []),
+        ...(cannon?.projectiles.map(({ targetId }) => targetId) ?? []),
+      ]
+      : [];
+    this.systems.restore(saved.systems, surveyedTargets);
     this.electricalDraw = idleElectricalDraw;
     const queuedDrone = saved.queuedDrone ?? null;
     if (

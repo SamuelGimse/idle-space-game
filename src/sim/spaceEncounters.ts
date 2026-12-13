@@ -8,6 +8,7 @@ import {
 } from './spaceBiomes.ts';
 import {
   hashCoordinates,
+  outerSpacePopulation,
   sectorCoordinateLimit,
   sectorSize,
   universeSeed,
@@ -209,6 +210,7 @@ export type EncounterSite = {
   readonly type: EncounterId;
   readonly anchor: FloorTile;
   readonly seed: number;
+  readonly chartedOnly?: true;
 };
 
 export type EncounterState =
@@ -269,7 +271,9 @@ function generateEncounter(regionX: number, regionY: number): EncounterSite | un
   if (roll % 10 >= threshold) return;
   const choices = encountersByBiome[biome];
   const type = choices[(roll >>> 8) % choices.length];
-  return type && makeSite(type, anchor, seed);
+  if (!type) return;
+  const site = makeSite(type, anchor, seed);
+  return outerSpacePopulation(x, y, 654, 0.75) ? site : { ...site, chartedOnly: true };
 }
 
 function regionSite(x: number, y: number): EncounterSite | undefined {
