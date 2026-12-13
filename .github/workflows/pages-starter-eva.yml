@@ -1,0 +1,129 @@
+name: Build and verify compact starter EVA publication
+
+on:
+  push:
+    branches: [task/promote-tested-eva-artifact]
+    paths: [.github/workflows/pages-starter-eva.yml]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      SOURCE_SHA: ec4605ae0eefbdb1f79b161a5552e61d5919917b
+      SOURCE_CI_RUN: '49042473084'
+      PUBLICATION_BRANCH: task/promote-tested-eva-artifact
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Verify exact tested artifact provenance
+        run: |
+          git merge-base --is-ancestor "$SOURCE_SHA" HEAD
+          test -z "$(git diff --name-only "$SOURCE_SHA" HEAD -- src package.json package-lock.json vite.config.ts index.html)"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_CI_RUN" > "$RUNNER_TEMP/source-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_CI_RUN/jobs?per_page=100" > "$RUNNER_TEMP/source-jobs.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/49042840979/attempts/2/jobs?per_page=100" > "$RUNNER_TEMP/artifact-jobs.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16645168817" > "$RUNNER_TEMP/artifact.json"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          tmp = Path(os.environ['RUNNER_TEMP'])
+          load = lambda name: json.loads((tmp / name).read_text())
+          run = load('source-run.json')
+          assert run['head_sha'] == os.environ['SOURCE_SHA'], run
+          jobs = {job['name']: job['conclusion'] for job in load('source-jobs.json')['jobs']}
+          required = ['lint', 'format:check', 'typecheck', 'test', 'build',
+                      'Full verification and smoke', 'Independent simulation smoke tests',
+                      'Candidate offline build and smoke']
+          assert all(jobs.get(name) == 'success' for name in required), jobs
+          job = next(job for job in load('artifact-jobs.json')['jobs'] if job['id'] == 150853435295)
+          checks = {step['name']: step['conclusion'] for step in job['steps']}
+          assert checks['Build exact compact starter artifact'] == 'success'
+          assert checks['Verify exact published HTML and preserved compact saves'] == 'success'
+          assert checks['Run actions/upload-artifact@v4'] == 'success'
+          artifact = load('artifact.json')
+          assert artifact['workflow_run']['id'] == 49042840979
+          assert artifact['workflow_run']['head_sha'] == 'de8c15e3134e537eee3e360d40cabf925a106a9c'
+          assert not artifact['expired']
+          PY
+          curl --fail --silent --show-error --location \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/16645168817/zip" \
+            -o "$RUNNER_TEMP/verified-artifact.zip"
+          python - <<'PY'
+          import os, zipfile
+          from pathlib import Path
+          with zipfile.ZipFile(Path(os.environ['RUNNER_TEMP']) / 'verified-artifact.zip') as archive:
+              paths = [name for name in archive.namelist() if name.endswith('/dist/starter-deck.html')]
+              assert len(paths) == 1, archive.namelist()
+              target = Path('dist/starter-deck.html')
+              target.parent.mkdir(exist_ok=True)
+              target.write_bytes(archive.read(paths[0]))
+          PY
+      - run: npm ci
+      - name: Stage only verified release files
+        run: |
+          python - <<'PY'
+          import hashlib, json, os, re, subprocess
+          from pathlib import Path
+          artifact = Path('dist/starter-deck.html').read_bytes()
+          blob = hashlib.sha1(b'blob ' + str(len(artifact)).encode() + b'\x00' + artifact).hexdigest()
+          source = os.environ['SOURCE_SHA']
+          Path('docs/starter-deck.html').write_bytes(artifact)
+          metadata = {
+              'sourceCommit': source,
+              'buildRun': '49042840979',
+              'nodeVersion': subprocess.check_output(['node', '--version'], text=True).strip(),
+              'artifactGitBlob': blob,
+              'artifactSha256': hashlib.sha256(artifact).hexdigest(),
+              'browserSmoke': 'passed',
+          }
+          Path('docs/starter-deck-build.json').write_text(json.dumps(metadata, indent=2) + '\n')
+          formatter = Path('scripts/format.mjs')
+          contents, count = re.subn(r"('docs/starter-deck\.html': ')[0-9a-f]{40}(')", lambda match: match[1] + blob + match[2], formatter.read_text())
+          assert count == 1
+          formatter.write_text(contents)
+          release = Path('docs/RELEASES.md')
+          contents = release.read_text()
+          marker = '## Vue candidate'
+          assert contents.count(marker) == 1
+          note = (
+              'EVA salvage can start from manual flight or autopilot within a provisional 240 px hull-to-wreck range. '
+              'The ship brakes before suit-up, rechecks the route and locks flight until Callum returns. '
+              'Callum and the tether use interpolated rendering between simulation steps. '
+              'Existing compact v4 saves are preserved. The exact compact artifact passed its Chromium smoke test on attempt 2; core and standalone verification passed. The original full Vue suite stopped at an unrelated outdated mining level selector, corrected separately. '
+              f'Source: `{source}`; [verification](https://github.com/{os.environ["GITHUB_REPOSITORY"]}/actions/runs/{os.environ["SOURCE_CI_RUN"]}).\n\n'
+          )
+          release.write_text(contents.replace(marker, note + marker, 1))
+          PY
+          if [ -d qa-output ]; then mv qa-output "$RUNNER_TEMP/starter-qa-output"; fi
+          npm run format:check
+          git diff --check
+          git add docs/starter-deck.html docs/starter-deck-build.json docs/RELEASES.md scripts/format.mjs
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Publish compact starter with verified EVA braking and smooth rendering'
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" push origin "HEAD:refs/heads/$PUBLICATION_BRANCH"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compact-starter-eva-publication
+          path: |
+            dist/starter-deck.html
+            docs/starter-deck-build.json
+            ${{ runner.temp }}/starter-qa-output/
+            qa-output/
+          if-no-files-found: ignore
+          retention-days: 7
+          overwrite: true
