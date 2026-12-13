@@ -15,8 +15,9 @@ import {
   type BlueprintPlacement,
   validPlacement,
 } from './blueprintPlacement.ts';
-import type {
-  CorridorKind,
+import {
+  type CorridorKind,
+  planHatchCorridor,
 } from './corridorGeometry.ts';
 import {
   commitCorridor,
@@ -167,6 +168,17 @@ function corridorPlan(
 ): ConstructionPlan | null {
   const port = expansionPorts(world).find((entry) => tileKey(entry.tile) === tileKey(blueprint));
   if (!port) return null;
+  const candidate = {
+    id: blueprint.id,
+    portId: port.id,
+    kind: corridorKinds[kind],
+    rotation: blueprint.rotation,
+    mirrored: blueprint.mirrored,
+    lane: blueprint.lane ?? 0,
+  };
+  // Reject occupied footprints before cloning and replaying the complete ship.
+  // The canonical proposal/commit checks below remain authoritative.
+  if (!planHatchCorridor(world, candidate)) return null;
   // The Vue world contains reactive objects. Copy only serializable ship geometry;
   // the topology planner must not clone actors or reactive door proxies.
   const base = JSON.parse(
@@ -272,6 +284,17 @@ function isExpansionConnection(world: Ship, room: Room, door: Door): boolean {
 
 function starterModulePlan(world: Ship, room: Room): ConstructionPlan | null {
   if (compactRoomCount(world) >= compactRoomLimit || !clearsExterior(world, room)) return null;
+  if (
+    world.rooms.some(
+      (existing) =>
+        !existing.corridor &&
+        room.x <= existing.x + existing.width &&
+        room.y <= existing.y + existing.height &&
+        existing.x <= room.x + room.width &&
+        existing.y <= room.y + room.height,
+    )
+  )
+    return null;
   const equipment = expansionEquipment(room, world);
   const fixtures = equipment ? [...world.fixtures, equipment.fixture] : world.fixtures;
   const existingDoors = new Set(world.doors.map((door) => door.id));

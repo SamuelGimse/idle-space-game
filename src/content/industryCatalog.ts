@@ -348,6 +348,7 @@ export const fixtureRecipes: readonly Recipe[] = [
   ['Dispatch Hub', 'T05', 1, 2],
   ['Xenobiology Lab', 'T13', 2, 2],
   ['Precision Optics', 'T22', 1, 2],
+  ['Airlock Chamber', 'T01', 3, 2],
 ].map(([kind, technology, iron, copper], index) => ({
   id: `F${index + 1}`,
   label: String(kind),

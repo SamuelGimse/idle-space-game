@@ -190,8 +190,21 @@ export class EvaMission {
     return work?.kind === 'sample' ? work : undefined;
   }
 
+  get airlockRoomId(): string | null {
+    return this.mission ? (this.mission.hatch.roomId ?? 'airlock') : null;
+  }
   get ready(): boolean {
-    return this.ship.layoutId === 'home-v4' && !this.ship.lockedRooms?.has('airlock');
+    return (
+      this.ship.layoutId === 'home-v4' &&
+      (!this.ship.lockedRooms?.has('airlock') ||
+        this.ship.fixtures.some(
+          (fixture) =>
+            fixture.machine?.name === 'Airlock Chamber' &&
+            fixture.machine.installed &&
+            fixture.machine.enabled !== false &&
+            fixture.machine.health > 0,
+        ))
+    );
   }
 
   private space(shipRelative = false): EvaSpace {
@@ -260,10 +273,19 @@ export class EvaMission {
   private exitTile(hatch: EvaAirlockCandidate): FloorTile | null {
     const door = this.ship.doors.find((entry) => entry.id === hatch.innerDoorId);
     const tile = door?.tiles[0];
-    const corridor = this.ship.rooms.find((room) => room.id === 'main-corridor');
+    const roomId = hatch.roomId ?? 'airlock';
+    const corridor = this.ship.rooms.find(
+      (room) => room.id !== roomId && door?.roomIds.includes(room.id),
+    );
     if (!tile || !corridor) return null;
-    const point = { x: tile.x, y: tile.y - 1 };
-    return contains(corridor, point) && isWalkable(this.ship, point) ? point : null;
+    return (
+      [
+        { x: tile.x, y: tile.y - 1 },
+        { x: tile.x - 1, y: tile.y },
+        { x: tile.x + 1, y: tile.y },
+        { x: tile.x, y: tile.y + 1 },
+      ].find((point) => contains(corridor, point) && isWalkable(this.ship, point)) ?? null
+    );
   }
 
   private repairPoint(targetId: string, origin: FloorTile): FloorTile | undefined {
@@ -288,11 +310,10 @@ export class EvaMission {
     if (this.systems.canHoldForEva(shipRelative)) return this.startMission(work, prepare);
     // Check interior access before reserving the drive. The exterior route
     // is planned only after braking, using the actual stopped position.
-    const locker = stationFor('evaLocker', this.ship)?.tiles[0];
-    const hatch = this.ship.doors.find(
-      (door) => door.roomIds.includes('airlock') && door.roomIds.includes('main-corridor'),
-    );
-    if (!locker || !hatch?.open || !this.travel.canReach(destination('suit', locker))) return false;
+    const candidate = evaAirlockCandidate(this.space(shipRelative), clearance);
+    const hatch = candidate && this.ship.doors.find((door) => door.id === candidate.innerDoorId);
+    if (!candidate || !hatch?.open || !this.travel.canReach(destination('suit', candidate.locker)))
+      return false;
     if (!this.systems.reserveEvaBraking()) return false;
     prepare();
     this.pending = work;
@@ -305,15 +326,20 @@ export class EvaMission {
     if (!this.ready || !this.systems.canHoldForEva(shipRelative) || !this.available(work))
       return false;
     const space = this.space(shipRelative);
-    const hatch = evaAirlockCandidate(space, clearance);
+    const site = this.contactSite(work);
+    const point =
+      work.kind === 'repair' ? this.repairPoint(work.targetId, space.shipPosition) : site?.position;
+    const hatch = evaAirlockCandidate(
+      space,
+      clearance,
+      point ?? this.systems.target(work.targetId)?.position,
+    );
     if (!hatch) return false;
     const exit = this.exitTile(hatch);
     const door = this.ship.doors.find((entry) => entry.id === hatch.innerDoorId);
     if (!exit || !door?.open || !this.travel.canReach(destination('suit', hatch.locker)))
       return false;
-    const site = this.contactSite(work);
-    const point =
-      work.kind === 'repair' ? this.repairPoint(work.targetId, space.shipPosition) : site?.position;
+    const rangeOrigin = hatch.roomId ? hatch.guide : space.shipPosition;
     const route =
       work.kind === 'salvage'
         ? planWreckEvaRoute(space, hatch.guide, work.targetId, clearance)
@@ -322,8 +348,8 @@ export class EvaMission {
       !route ||
       route.some(
         (point) =>
-          Math.abs(point.x - space.shipPosition.x) > surveyRadius - 350 ||
-          Math.abs(point.y - space.shipPosition.y) > surveyRadius - 350,
+          Math.abs(point.x - rangeOrigin.x) > surveyRadius - 350 ||
+          Math.abs(point.y - rangeOrigin.y) > surveyRadius - 350,
       ) ||
       !this.systems.lockEva(shipRelative)
     )
@@ -412,8 +438,18 @@ export class EvaMission {
         this.ship.doors.some(
           (door) =>
             door.id === id &&
-            door.roomIds.includes('airlock') &&
-            door.roomIds.includes('main-corridor'),
+            (door.roomIds.includes('airlock') ||
+              this.ship.fixtures.some(
+                (fixture) =>
+                  fixture.machine?.name === 'Airlock Chamber' &&
+                  fixture.machine.installed &&
+                  this.ship.rooms.some(
+                    (room) =>
+                      door.roomIds.includes(room.id) &&
+                      room.moduleKind === 'industry-airlock' &&
+                      contains(room, fixture),
+                  ),
+              )),
         ))
     );
   }
@@ -428,7 +464,9 @@ export class EvaMission {
   }
 
   private chamberEmpty(): boolean {
-    const room = this.ship.rooms.find((entry) => entry.id === 'airlock');
+    const room = this.ship.rooms.find(
+      (entry) => entry.id === (this.mission?.hatch.roomId ?? 'airlock'),
+    );
     return (
       !!room &&
       this.otherActors.every((actor) => !actor.reservedTiles.some((point) => contains(room, point)))
@@ -774,7 +812,11 @@ export class EvaMission {
     if (mission) {
       const { plan, hatch, phase, excursion, airlock } = mission;
       const space = { ...this.space(mission.shipRelative), targets: [] };
-      const canonical = evaAirlockCandidate(space, clearance);
+      const canonical = evaAirlockCandidate(
+        space,
+        clearance,
+        hatch?.roomId ? hatch.guide : undefined,
+      );
       const door = this.ship.doors.find((entry) => entry.id === hatch?.innerDoorId);
       const work = plan?.work;
       const contactSite = this.contactSite(work);

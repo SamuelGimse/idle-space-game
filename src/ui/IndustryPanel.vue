@@ -83,7 +83,9 @@ const stock = computed(() => {
   return props.session.materialStock;
 });
 const rooms = computed(() =>
-  props.rooms.filter((room) => !room.corridor && room.id !== 'main-corridor'));
+  props.rooms.filter(
+    (room) => !room.corridor && room.id !== 'main-corridor' && !room.id.startsWith('cross-'),
+  ));
 const machines = computed(() =>
   model.value.machines.filter((entry) => !props.roomId || entry.roomId === props.roomId));
 const machine = computed(
@@ -115,6 +117,16 @@ function changeAutomatic(event: Event): void {
 const finds = computed(() => model.value.finds);
 const find = computed(
   () => finds.value.find((entry) => entry.id === selectedFind.value) ?? finds.value[0],
+);
+const commissionedRobot = computed(
+  () =>
+    !!find.value &&
+    model.value.machines.some((machine) => machine.originalFindId === find.value?.id),
+);
+const findNeedsRestoration = computed(
+  () =>
+    !!find.value &&
+    (!find.value.restored || (find.value.kind === 'robot' && !commissionedRobot.value)),
 );
 const warpTargets = computed(() => {
   void props.revision;
@@ -809,8 +821,11 @@ function assignFluid(id: string, event: Event): void {
             Disconnect {{ unitName(link) }}
           </button>
         </div>
+        <small
+          v-if="machine.exteriorOrderId"
+        >Awaiting exterior assembly / service · reachable Airlock required</small>
         <label
-          v-if="machine.kind === 'Battery Bank' || machine.kind === 'Warp Drive'"
+          v-if="['Battery Bank', 'Warp Drive', 'Drive Reactor'].includes(machine.kind)"
           class="condition"
         ><PixelIcon
           name="power"
@@ -980,15 +995,19 @@ function assignFluid(id: string, event: Event): void {
         }}
           · demand ×{{ find.drawback.toFixed(2) }}</small>
         <button
-          v-if="!find.restored"
+          v-if="findNeedsRestoration"
           class="primary-action"
           type="button"
-          title="1 Service kit + 1 Circuit"
+          :title="
+            find.kind === 'robot'
+              ? 'Robot Bay · 1 Robot Parts + 1 Service kit + 1 Circuit'
+              : '1 Service kit + 1 Circuit'
+          "
           @click="action(() => session.restoreIndustryFind(find!.id))"
         >
           <PixelIcon
             name="build"
-          />Restore
+          />{{ find.kind === 'robot' ? 'Commission' : 'Restore' }}
         </button>
         <template
           v-else
@@ -1003,11 +1022,13 @@ function assignFluid(id: string, event: Event): void {
               Equip
             </button><button
               type="button"
+              :disabled="commissionedRobot"
               @click="action(() => session.industry.moveFind(find!.id, 'museum'))"
             >
               Display
             </button><button
               type="button"
+              :disabled="commissionedRobot"
               @click="action(() => session.industry.moveFind(find!.id, 'storage'))"
             >
               Store

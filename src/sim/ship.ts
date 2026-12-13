@@ -124,6 +124,10 @@ export type Ship = {
     readonly id: string;
     readonly kind: string;
     readonly side: HatchFacing;
+    readonly installed?: boolean;
+    readonly enabled?: boolean;
+    readonly level?: number;
+    readonly health?: number;
   })[];
 };
 

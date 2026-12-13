@@ -760,8 +760,27 @@ export class ShipSystems {
     return true;
   }
 
+  private configuredSpeedLimit(legacyBoost = this.boostFuel !== null): number {
+    return (this.ship.exteriorEquipment ?? []).reduce(
+      (limit, unit) => {
+        if (unit.installed === false) return limit;
+        const level = unit.level ?? 1;
+        if (unit.kind === 'Boost Engine')
+          return Math.max(
+            limit,
+            maximumSpeed * ([1, 1.2, 2.1, 2.5, 3][level - 1] ?? 1),
+            boostedSpeed,
+          );
+        if (unit.kind === 'Electric Engine')
+          return Math.max(limit, maximumSpeed * ([1, 1.2, 1.4, 1.65, 1.9][level - 1] ?? 1));
+        return limit;
+      },
+      legacyBoost ? boostedSpeed : maximumSpeed,
+    );
+  }
+
   setCruise(course: CruiseCourse): boolean {
-    const speedLimit = this.boostFuel || this.extraBoostDrives() > 0 ? boostedSpeed : maximumSpeed;
+    const speedLimit = this.configuredSpeedLimit();
     if (!this.ship.starterDeck || this.evaHold || !validCruise(course, speedLimit)) return false;
     this.orbitDestination = null;
     this.manualRequested = false;
@@ -1274,11 +1293,7 @@ export class ShipSystems {
       throw new Error('Invalid battery charge');
     if (
       !pointValid(velocity) ||
-      length(velocity) >
-        (boost || this.ship.exteriorEquipment?.some((unit) => unit.kind === 'Boost Engine')
-          ? boostedSpeed
-          : maximumSpeed) +
-          epsilon ||
+      length(velocity) > this.configuredSpeedLimit(boost !== null) + epsilon ||
       (saved?.braking !== undefined && typeof saved.braking !== 'boolean') ||
       (damage &&
         (typeof damage.furnace !== 'boolean' ||
@@ -1352,12 +1367,7 @@ export class ShipSystems {
         target ||
         orbit !== undefined ||
         this.manualRequested ||
-        !validCruise(
-          course,
-          boost || this.ship.exteriorEquipment?.some((unit) => unit.kind === 'Boost Engine')
-            ? boostedSpeed
-            : maximumSpeed,
-        ) ||
+        !validCruise(course, this.configuredSpeedLimit(boost !== null)) ||
         typeof saved?.cruiseStop !== 'boolean' ||
         (saved.cruiseStop && course.obstacles !== 'stop' && !course.waypoint))
     )

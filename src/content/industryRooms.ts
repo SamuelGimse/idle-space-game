@@ -344,7 +344,7 @@ export const roomFittings: Readonly<Record<IndustryRoomKind, readonly string[]>>
   'industry-relic-lab': ['Research Lab', 'Workbench', 'Museum Case'],
   'industry-archive-museum': ['Museum Case', 'Photo Display'],
   'industry-echo-chamber': ['Echo Cradle', 'Museum Case'],
-  'industry-airlock': ['Cargo Suit', 'Tool Pack', 'Charger'],
+  'industry-airlock': ['Airlock Chamber', 'Cargo Suit', 'Tool Pack', 'Charger'],
   'industry-suit-tool-room': ['Cargo Suit', 'Tool Pack', 'Workbench'],
   'industry-greenhouse': ['Growing Bed', 'Home Light'],
   'industry-galley': ['Dining Table', 'Coffee Maker', 'Growing Bed'],

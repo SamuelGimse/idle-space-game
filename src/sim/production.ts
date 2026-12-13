@@ -288,6 +288,7 @@ export class ProductionOrders {
   private readonly workClaims = new Map<string, string>();
   private changeCount = 0;
   private completedCount = 0;
+  crewWorkAllowed: (order: ProductionOrder) => boolean = () => true;
   orderPreference: (order: ProductionOrder) => number = () => 0;
   automaticPriority: MachinePriority = 'off';
   poweredFor: ((order: ProductionOrder) => boolean) | null = null;
@@ -499,6 +500,7 @@ export class ProductionOrders {
     const candidates = this.activeOrders.filter(
       (order) =>
         order.status === 'smelting' &&
+        this.crewWorkAllowed(order) &&
         !isAutonomousRecipe(order.recipeId) &&
         this.backgroundServiceAllowed(order) &&
         !order.paused &&

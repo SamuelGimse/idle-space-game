@@ -178,6 +178,7 @@ export class IndustryRobots {
       if (
         !bot.canTakeLoad ||
         !work ||
+        !this.production.crewWorkAllowed(work) ||
         work.status !== 'smelting' ||
         work.paused ||
         !this.accepts(role, work) ||
@@ -191,6 +192,7 @@ export class IndustryRobots {
         work = this.production.activeOrders.find(
           (order) =>
             order.status === 'smelting' &&
+            this.production.crewWorkAllowed(order) &&
             !order.paused &&
             this.production.backgroundServiceAllowed(order) &&
             this.accepts(role, order) &&

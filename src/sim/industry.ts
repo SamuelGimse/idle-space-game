@@ -95,6 +95,7 @@ export type Machine = {
   autoRecipeId?: RecipeId;
   robotRole?: RobotRole;
   calibration?: number;
+  exteriorOrderId?: string;
   relocation?: { roomId: string; orientation: 0 | 90 | 180 | 270 };
   pipeRoute?: FloorTile[];
   heat?: number;
@@ -308,7 +309,17 @@ export class Industry {
     const previous = this.world.fixtures.filter((fixture) => fixture.id.startsWith('machine:'));
     const current = fixtures.filter((fixture) => fixture.id.startsWith('machine:'));
     const exteriorEquipment = this.machines.flatMap((machine) =>
-      machine.mount ? [machine.mount] : []);
+      machine.mount
+        ? [
+          {
+            ...machine.mount,
+            installed: machine.installed,
+            enabled: machine.enabled,
+            level: machine.level,
+            health: machine.health,
+          },
+        ]
+        : []);
     if (JSON.stringify(this.world.exteriorEquipment ?? []) !== JSON.stringify(exteriorEquipment))
       Object.assign(this.world, { exteriorEquipment });
     if (JSON.stringify(previous) !== JSON.stringify(current))
@@ -518,7 +529,8 @@ export class Industry {
       !this.finds.some(
         (find) =>
           find.kind === 'robot' &&
-          !find.restored &&
+          !find.echoSourceId &&
+          !this.finds.some((other) => other.echoSourceId === find.id) &&
           !this.machines.some((machine) => machine.originalFindId === find.id),
       )
     )
@@ -573,6 +585,7 @@ export class Industry {
       'Fission Plant',
       'Fusion Plant',
       'Warp Drive',
+      'Airlock Chamber',
     ].includes(kind);
     const square = ['Fabricator', 'Research Lab', 'Recycler', 'Refinery', 'Robot Bay'].includes(
       kind,
@@ -703,9 +716,14 @@ export class Industry {
     return undefined;
   }
 
-  submit(recipeId: RecipeId, roomId: string, machineId?: string): boolean {
+  submit(recipeId: RecipeId, roomId: string, machineId?: string, originalFindId?: string): boolean {
     this.sync(true);
     const recipe = recipeFor(recipeId);
+    if (
+      recipe.installs === 'Airlock Chamber' &&
+      this.world.rooms.find((room) => room.id === roomId)?.moduleKind !== 'industry-airlock'
+    )
+      return false;
     if (this.requirement(recipeId, machineId)) return false;
     if (
       recipeInputs(recipe).some(
@@ -801,7 +819,9 @@ export class Industry {
       const body = this.finds.find(
         (find) =>
           find.kind === 'robot' &&
-          !find.restored &&
+          (!originalFindId || find.id === originalFindId) &&
+          !find.echoSourceId &&
+          !this.finds.some((other) => other.echoSourceId === find.id) &&
           !this.machines.some((machine) => machine.originalFindId === find.id),
       );
       if (!body) {
@@ -809,6 +829,7 @@ export class Industry {
         return false;
       }
       planned.originalFindId = body.id;
+      body.location = 'storage';
       planned.robotRole =
         robotIdentities.find((entry) => entry.serial === body.definitionId)?.role ?? 'haulBot';
     }
@@ -882,8 +903,44 @@ export class Industry {
     });
     return true;
   }
-  complete(recipeId: RecipeId, order: ProductionOrder): boolean {
+  requireExteriorConstruction = false;
+  get exteriorOrder(): ProductionOrder | undefined {
+    return this.production.pending.find(
+      (order) =>
+        !order.paused &&
+        order.status === 'smelting' &&
+        this.machines.some((machine) => machine.exteriorOrderId === order.id),
+    );
+  }
+  exteriorPoint(id: string): FloorTile | undefined {
+    const machine = this.machine(id);
+    const mount = machine?.mount;
+    if (!mount) return undefined;
+    const anchor = shipAnchorFor(this.world);
+    const point = {
+      x: mount.x + mount.width / 2 - anchor.x,
+      y: mount.y + mount.height / 2 - anchor.y,
+    };
+    if (mount.side === 'north') point.y -= mount.height / 2 + 6;
+    else if (mount.side === 'south') point.y += mount.height / 2 + 6;
+    else if (mount.side === 'east') point.x += mount.width / 2 + 6;
+    else point.x -= mount.width / 2 + 6;
+    return point;
+  }
+  isExteriorOrder(order: ProductionOrder): boolean {
+    return this.machines.some((machine) => machine.exteriorOrderId === order.id);
+  }
+  complete(recipeId: RecipeId, order: ProductionOrder, exteriorReceived = false): boolean {
     if (!isIndustryRecipe(recipeId)) return false;
+    const exteriorMachine = this.machine(order.subjectId ?? order.stationId);
+    if (this.requireExteriorConstruction && exteriorMachine?.mount) {
+      if (!exteriorReceived) {
+        exteriorMachine.exteriorOrderId = order.id;
+        return false;
+      }
+      if (exteriorMachine.exteriorOrderId !== order.id) return false;
+      delete exteriorMachine.exteriorOrderId;
+    }
     if (recipeId === 'Z8') {
       const target = this.machine(order.stationId);
       if (!target || target.kind !== 'Fission Plant' || target.fuelSeconds > 0) return false;
@@ -960,8 +1017,9 @@ export class Industry {
       target.installed = true;
       if (target.originalFindId) {
         const original = this.finds.find((find) => find.id === target.originalFindId);
-        if (!original || original.restored) return false;
+        if (!original) return false;
         original.restored = true;
+        original.location = 'equipped';
       }
     }
     if (target.mount) target.mount = { ...target.mount, kind: target.kind };
@@ -981,9 +1039,10 @@ export class Industry {
     )
       this.removePlanned(order.subjectId ?? order.stationId);
   }
+  canModify: (id: string) => boolean = () => true;
   toggle(id: string): boolean {
     const machine = this.machine(id);
-    if (!machine?.installed) return false;
+    if (!machine?.installed || !this.canModify(id)) return false;
     machine.enabled = !machine.enabled;
     this.attachFixtures();
     return true;
@@ -1744,6 +1803,16 @@ export class Industry {
     if (rarities.indexOf(rarity) >= 4) this.discover('legendary');
   }
   restoreFind(id: string): boolean {
+    const find = this.finds.find((entry) => entry.id === id);
+    if (find?.kind === 'robot') {
+      if (this.machines.some((machine) => machine.originalFindId === id)) return false;
+      const bay = this.installed.find(
+        (machine) => machine.kind === 'Robot Bay' && machine.enabled && machine.health > 0,
+      );
+      if (!bay) return false;
+      return [bay.roomId, ...this.world.rooms.map((room) => room.id)].some((room) =>
+        this.submit('R47', room, bay.id, id));
+    }
     return this.findWork(id, 'Z2');
   }
   upgradeFind(id: string): boolean {
@@ -1775,15 +1844,20 @@ export class Industry {
     if (
       !find ||
       !find.restored ||
+      (this.machines.some((machine) => machine.originalFindId === id) && location !== 'equipped') ||
+      (location !== 'storage' && this.finds.some((entry) => entry.echoSourceId === id)) ||
       (location === 'museum' &&
         find.location !== 'museum' &&
         this.finds.filter((entry) => entry.location === 'museum').length >=
           this.installed.filter((machine) => machine.kind === 'Museum Case').length) ||
       (location === 'equipped' &&
-        (find.kind === 'relic' || this.finds.some((other) => other.echoSourceId === find.id)))
+        ((find.kind === 'robot' &&
+          !this.machines.some((machine) => machine.originalFindId === id)) ||
+          find.kind === 'relic' ||
+          this.finds.some((other) => other.echoSourceId === find.id)))
     )
       return false;
-    if (location === 'equipped')
+    if (location === 'equipped' && find.kind !== 'robot')
       for (const other of this.finds)
         if (other.kind === find.kind && other.location === 'equipped') other.location = 'storage';
     find.location = location;
@@ -1817,6 +1891,8 @@ export class Industry {
       !source.restored ||
       !target.restored ||
       source.echoSourceId ||
+      this.machines.some((machine) => machine.originalFindId === sourceId) ||
+      this.finds.some((find) => find.echoSourceId === targetId) ||
       rarities.indexOf(source.rarity) < 4 ||
       !this.hasTechnology('T24') ||
       !this.installed.some((machine) => machine.kind === 'Echo Cradle' && machine.enabled) ||
@@ -1903,6 +1979,10 @@ export class Industry {
           (value) => Number.isFinite(value) && value >= 0,
         ) ||
         machine.health > 1 ||
+        (machine.exteriorOrderId !== undefined &&
+          (typeof machine.exteriorOrderId !== 'string' ||
+            !machine.exteriorOrderId.trim() ||
+            !machine.mount)) ||
         (machine.calibration !== undefined &&
           (!Number.isFinite(machine.calibration) ||
             machine.calibration < 0 ||
@@ -2060,10 +2140,30 @@ export class Industry {
       )
         throw new Error('Invalid echo binding');
     }
+    const robotBodies = new Set<string>();
+    for (const machine of saved.machines) {
+      if (!machine.originalFindId) continue;
+      const original = saved.finds.find((find) => find.id === machine.originalFindId);
+      if (
+        !original ||
+        original.kind !== 'robot' ||
+        robotBodies.has(original.id) ||
+        original.echoSourceId ||
+        saved.finds.some((find) => find.echoSourceId === original.id)
+      )
+        throw new Error('Invalid original robot assignment');
+      if (machine.installed && !original.restored) throw new Error('Unrestored robot assignment');
+      robotBodies.add(original.id);
+    }
     this.machines = copy(saved.machines);
     this.unlocked = new Set(saved.technologies);
     this.discoveries = new Set(saved.discoveries);
     this.finds = copy(saved.finds);
+    for (const machine of this.machines)
+      if (machine.originalFindId && machine.installed) {
+        const original = this.finds.find((find) => find.id === machine.originalFindId);
+        if (original) original.location = 'equipped';
+      }
     this.sources = new Set(saved.sources);
     if (
       Object.entries(saved.branches).some(

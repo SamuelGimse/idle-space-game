@@ -28,6 +28,7 @@ import {
   robotIdentities,
 } from '../src/content/robotIdentities.ts';
 import {
+  type PlacedBlueprint,
   planConstruction,
   suggestedPlacement,
 } from '../src/sim/constructionLayout.ts';
@@ -97,6 +98,7 @@ function factory() {
     for (let step = 0; step < 100 && orders.pendingCount; step++) {
       const task = orders.nextTransport(() => true);
       if (task) expect(orders.arrive(task)).toBe(true);
+      orders.tick(1000);
       for (const order of orders.activeOrders)
         if (order.status === 'smelting')
           orders.workCraft(order.id, 1000, true, (id, work) => industry.complete(id, work));
@@ -432,4 +434,271 @@ test('an old expedition migrates installed machine footprints and Auto choices w
   });
   expect(restored.materialStock.ironBar.total).toBe(inventory.view('ironBar').total);
   expect(restored.materialStock.copperBar.total).toBe(inventory.view('copperBar').total);
+});
+
+test('a mounted panel is commissioned by physical exterior work and resumes its EVA checkpoint', () => {
+  let session = new CrewSession(createStarterHome(false));
+  const initial = session.snapshot();
+  initial.production.stock = { ironOre: 0, ironBar: 10, copperBar: 10, glass: 3 };
+  session.restore(initial);
+  session.director.setClock(420);
+  const initialGeneration = session.systems.generation;
+  expect(session.requestIndustryRecipe('R03', 'storage')).toBe(true);
+  const mount = session.industry
+    .snapshot()
+    .machines.find((machine) => machine.mount && !machine.installed);
+  if (!mount) throw new Error('No panel site');
+  for (
+    let step = 0;
+    step < 12000 &&
+    !(
+      session.evaReadout?.targetId === mount.id &&
+      session.evaReadout.phase === 'work' &&
+      session.evaReadout.progress > 0
+    );
+    step++
+  )
+    session.tick(0.1);
+  expect(session.evaReadout?.targetId).toBe(mount.id);
+  expect(session.industry.machine(mount.id)?.installed).toBe(false);
+  expect(session.systems.evaLocked).toBe(true);
+  const checkpoint = session.snapshot();
+  session = new CrewSession(createStarterHome(false));
+  session.restore(checkpoint);
+  expect(session.evaReadout?.targetId).toBe(mount.id);
+  for (let step = 0; step < 12000 && !session.industry.machine(mount.id)?.installed; step++)
+    session.tick(0.1);
+  expect(session.industry.machine(mount.id)?.installed).toBe(true);
+  expect(session.systems.evaLocked).toBe(false);
+  expect(session.materialStock.ironBar.total).toBe(9);
+  expect(session.materialStock.copperBar.total).toBe(9);
+  expect(session.materialStock.glass.total).toBe(2);
+  expect(session.systems.generation).toBe(initialGeneration + 90);
+});
+
+test('a commissioned expansion airlock runs the real pressure cycle and survives an outside checkpoint', () => {
+  const world = createStarterHome(false);
+  const initial = new CrewSession(world).snapshot();
+  const completed: PlacedBlueprint[] = [];
+  for (const kind of [
+    'corridor-straight',
+    'corridor-straight',
+    'corridor-straight',
+    'industry-airlock',
+  ] as const) {
+    const id = 'build-' + (completed.length + 1);
+    const at = suggestedPlacement(world, kind, id);
+    const blueprint = at && { ...at, kind, id };
+    const plan = blueprint && planConstruction(world, blueprint);
+    if (!plan || !blueprint) throw new Error('No airlock site');
+    completed.push(blueprint);
+    Object.assign(world, plan.ship);
+  }
+  const room = world.rooms.find((entry) => entry.moduleKind === 'industry-airlock');
+  if (!room) throw new Error('No expansion airlock');
+  const inventory = new Inventory({ ironOre: 0, ironBar: 50, copperBar: 50, glass: 10 });
+  const orders = new ProductionOrders(undefined, inventory);
+  const industry = new Industry(world, inventory, orders);
+  industry.sync();
+  expect(industry.submit('F16', room.id)).toBe(true);
+  const work = orders.pending[0];
+  if (!work) throw new Error('No chamber job');
+  for (let step = 0; step < 2; step++) {
+    const task = orders.nextTransport(() => true);
+    if (!task) throw new Error('No chamber delivery');
+    expect(orders.arrive(task)).toBe(true);
+  }
+  expect(orders.workCraft(work.id, 1000, true, (id, order) => industry.complete(id, order))).toBe(
+    true,
+  );
+  const chamber = industry.installed.find((unit) => unit.kind === 'Airlock Chamber');
+  if (!chamber) throw new Error('No chamber');
+  initial.construction.completed = completed;
+  initial.construction.nextId = 5;
+  initial.doors = world.doors.map(({ id, open }) => ({ id, open }));
+  initial.industry = industry.snapshot();
+  initial.production = orders.snapshot();
+  let session = new CrewSession(createStarterHome(false));
+  session.restore(initial);
+  session.director.setClock(420);
+  expect(session.requestIndustryRecipe('R03', room.id)).toBe(true);
+  const panel = session.industry
+    .snapshot()
+    .machines.find((machine) => machine.mount && !machine.installed);
+  if (!panel) throw new Error('No panel');
+  for (let step = 0; step < 18000 && session.evaReadout?.phase !== 'work'; step++)
+    session.tick(0.1);
+  expect(session.evaReadout?.phase).toBe('work');
+  const checkpoint = session.snapshot();
+  expect(checkpoint.eva?.mission?.hatch.roomId).toBe(room.id);
+  expect(session.industry.toggle(chamber.id)).toBe(false);
+  session = new CrewSession(createStarterHome(false));
+  session.restore(checkpoint);
+  for (let step = 0; step < 18000 && !session.industry.machine(panel.id)?.installed; step++)
+    session.tick(0.1);
+  expect(session.industry.machine(panel.id)?.installed).toBe(true);
+  expect(session.systems.evaLocked).toBe(false);
+});
+
+test('Ellie visits paid home furniture with her own route and never accepts an industrial station', () => {
+  let session = new CrewSession(createStarterHome(false));
+  const save = session.snapshot();
+  save.production.stock = { ironOre: 0, ironBar: 10, copperBar: 10 };
+  session.restore(save);
+  session.director.setClock(420);
+  expect(session.requestIndustryRecipe('F8', 'cabin')).toBe(true);
+  const shelf = session.industry
+    .snapshot()
+    .machines.find((machine) => machine.kind === 'Toy Shelf');
+  if (!shelf) throw new Error('No toy shelf');
+  for (
+    let step = 0;
+    step < 6000 && (!session.industry.machine(shelf.id)?.installed || session.food.meals?.active);
+    step++
+  )
+    session.tick(0.1);
+  expect(session.ellie.visitHome('furnace')).toBe(false);
+  expect(session.ellie.visitHome(shelf.id)).toBe(true);
+  expect(session.ellie.goal).toBe('homeVisit');
+  const checkpoint = session.snapshot();
+  session = new CrewSession(createStarterHome(false));
+  session.restore(checkpoint);
+  expect(session.ellie.goal).toBe('homeVisit');
+  expect(session.snapshot().ellie.homeStation).toBe(shelf.id);
+  expect(session.snapshot().production.orders.some((order) => order.carrierId === 'ellie')).toBe(
+    false,
+  );
+});
+
+test('commissioning selects the original robot, preserves its role and prevents duplicate bodies', () => {
+  const { industry, install, finish, orders } = factory();
+  install('R24');
+  for (
+    let index = 0;
+    industry.items.filter((find) => find.kind === 'robot').length < 2 && index < 100;
+    index++
+  )
+    industry.salvage('robot-source-' + index);
+  const originals = industry.items.filter((find) => find.kind === 'robot');
+  const selected = originals[1];
+  if (!selected) throw new Error('No second robot');
+  expect(industry.restoreFind(selected.id)).toBe(true);
+  const underway = industry.snapshot();
+  const planned = underway.machines.find((unit) => unit.originalFindId === selected.id);
+  expect(planned?.installed).toBe(false);
+  expect(industry.restoreFind(selected.id)).toBe(false);
+  industry.restore(underway);
+  orders.restore(orders.snapshot());
+  finish();
+  const robot = industry.installed.find((unit) => unit.originalFindId === selected.id);
+  expect(robot?.robotRole).toBe(
+    robotIdentities.find((identity) => identity.serial === selected.definitionId)?.role,
+  );
+  expect(industry.items.find((find) => find.id === selected.id)).toMatchObject({
+    name: selected.name,
+    definitionId: selected.definitionId,
+    restored: true,
+    location: 'equipped',
+  });
+  expect(industry.items.find((find) => find.id === originals[0]?.id)?.restored).toBe(false);
+  expect(industry.moveFind(selected.id, 'museum')).toBe(false);
+  expect(industry.moveFind(selected.id, 'storage')).toBe(false);
+  const duplicate = industry.snapshot();
+  if (!robot) throw new Error('No commissioned robot');
+  const another = duplicate.machines.find((unit) => unit.id !== robot.id);
+  if (!another) throw new Error('No machine');
+  another.originalFindId = selected.id;
+  expect(() => industry.restore(duplicate)).toThrow('Invalid original robot assignment');
+});
+
+test('an Echo preserves one original effect across reload and rejects chains and duplicate use', () => {
+  const { industry, install } = factory();
+  install('R51');
+  install('R17');
+  for (let index = 0; index < 3; index++) industry.salvage('echo-source-' + index);
+  const ready = industry.snapshot();
+  for (const find of ready.finds) {
+    find.kind = 'tool';
+    find.restored = true;
+    find.rarity = 'Legendary';
+  }
+  industry.restore(ready);
+  const [source, target, third] = industry.items;
+  if (!source || !target || !third) throw new Error('Missing originals');
+  expect(industry.bindEcho(source.id, target.id)).toBe(true);
+  expect(industry.bindEcho(source.id, third.id)).toBe(false);
+  expect(industry.bindEcho(third.id, source.id)).toBe(false);
+  expect(industry.moveFind(source.id, 'museum')).toBe(false);
+  expect(industry.moveFind(target.id, 'equipped')).toBe(true);
+  const bonus = industry.equipmentBonus;
+  industry.restore(industry.snapshot());
+  expect(industry.equipmentBonus).toBe(bonus);
+  expect(industry.unbindEcho(target.id)).toBe(true);
+  expect(industry.items.find((find) => find.id === source.id)).toEqual(source);
+  expect(industry.moveFind(source.id, 'museum')).toBe(true);
+  industry.restore(industry.snapshot());
+  expect(industry.items.find((find) => find.id === source.id)?.location).toBe('museum');
+});
+
+test('a high-level engine can cruise and reload above the original speed limit', () => {
+  const world = createStarterHome(false);
+  const systems = new ShipSystems(world, true);
+  Object.assign(world, {
+    exteriorEquipment: [
+      {
+        id: 'machine:1',
+        kind: 'Boost Engine',
+        side: 'south',
+        x: 100,
+        y: 500,
+        width: 32,
+        height: 32,
+        installed: true,
+        level: 5,
+      },
+    ],
+  });
+  systems.extraBoostDrives = () => 1;
+  systems.engineSpeed = () => ({ electric: 1.9, boost: 3 });
+  expect(systems.setCruise({ heading: 0, speed: 288, obstacles: 'avoid' })).toBe(true);
+  const state = systems.snapshot();
+  state.velocity = { x: 250, y: 0 };
+  systems.restore(state);
+  expect(systems.speed).toBe(250);
+  expect(systems.snapshot().cruiseCourse?.speed).toBe(288);
+  const corrupt = systems.snapshot();
+  corrupt.velocity = { x: 289, y: 0 };
+  expect(() => systems.restore(corrupt)).toThrow('Invalid velocity');
+});
+
+test('Furnace III makes the Prism Glass consumed by Phase Lens and charged warp construction', () => {
+  const { industry, install, finish, orders, stock, room } = factory();
+  install('R29');
+  install('R49');
+  install('R14');
+  for (const material of ['prismGlass', 'phaseLens'] as const) {
+    expect(stock.reserve('clear-' + material, material, 100)).toBe(true);
+    expect(stock.withdraw('clear-' + material, material, 100)).toBe(true);
+  }
+  const dust = stock.view('prismDust').total;
+  for (let index = 0; index < 2; index++) {
+    expect(industry.submit('R73', room.id)).toBe(true);
+    finish();
+    expect(stock.view('prismGlass').total).toBe(1);
+    expect(industry.submit('R74', room.id)).toBe(true);
+    finish();
+    expect(stock.view('prismGlass').total).toBe(0);
+  }
+  expect(stock.view('prismDust').total).toBe(dust - 2);
+  expect(stock.view('phaseLens').total).toBe(2);
+  const drive = install('R50');
+  expect(stock.view('phaseLens').total).toBe(0);
+  const tank = install('R30');
+  install('R31');
+  expect(industry.connect(drive, tank, 'coolant')).toBe(true);
+  industry.settlePower(60, 120);
+  industry.restore(industry.snapshot());
+  orders.restore(orders.snapshot());
+  expect(industry.machine(drive)?.charge).toBe(7200);
+  expect(stock.view('prismDust').total).toBe(dust - 2);
 });

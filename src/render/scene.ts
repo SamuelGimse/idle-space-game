@@ -1313,6 +1313,9 @@ export function startScene(
             equipment.y,
             equipment.width,
             equipment.height,
+            equipment.level ?? 1,
+            equipment.health ?? 1,
+            equipment.installed !== false && equipment.enabled !== false,
           )
         )
           continue;

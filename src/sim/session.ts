@@ -409,6 +409,16 @@ export class CrewSession {
     this.industry = new Industry(world, this.inventory, this.production);
     this.industry.calibrationBonus = () => workSpeed(this.crewXp.robotics, 0.25) - 1;
     this.industry.onSurvey = () => this.creditCrewWork('exploration', 20);
+    this.industry.canModify = (id) => {
+      const machine = this.industry.machine(id);
+      return (
+        this.ellie?.homeFurniture !== id &&
+        !(machine?.kind === 'Airlock Chamber' && this.eva?.airlockRoomId === machine.roomId) &&
+        !(machine?.kind === 'Drone Dock' && (this.drone?.active || this.industryDrones?.active))
+      );
+    };
+    this.industry.requireExteriorConstruction = world.starterDeck === true;
+    this.production.crewWorkAllowed = (order) => !this.industry.isExteriorOrder(order);
     this.industry.sync();
     this.production.orderPreference = (order) => this.skillOrderPreference(order);
     this.industry.precisionBonus = () => workSpeed(this.crewXp.crafting, 0.2) - 1;
@@ -517,7 +527,13 @@ export class CrewSession {
         this.construction.rows.length +
         this.restoration.rows.length +
         (this.mining?.pendingCount ?? 0) +
-        Number(this.crewExteriorWork) +
+        Number(
+          this.crewExteriorWork &&
+            !(
+              this.eva?.readout.kind === 'repair' &&
+              !!this.industry.machine(this.eva.readout.targetId ?? '')?.exteriorOrderId
+            ),
+        ) +
         Number(this.alienResearch.current !== null),
       this.production,
       () =>
@@ -557,6 +573,17 @@ export class CrewSession {
       () => 120 / (equipmentSpeed(this.equipmentLevels.greenhouse) + this.farmingSpeed - 1),
       () => this.starterDeck && this.systems.manualRequested,
     );
+    this.director.additionalChildActivities = () =>
+      this.industry.installed
+        .filter(
+          (machine) =>
+            machine.enabled &&
+            machine.health > 0 &&
+            ['Toy Shelf', 'Family Picture', 'Sofa', 'Telescope', 'Wall Screen'].includes(
+              machine.kind,
+            ),
+        )
+        .map((machine) => machine.id);
     this.director.additionalGardens = () => this.industry.readyGardens;
     this.director.additionalLeisure = () =>
       this.industry.installed
@@ -599,8 +626,9 @@ export class CrewSession {
               if (work.kind === 'repair')
                 return (
                   work.damageVersion === 0 &&
-                    isBowCannonId(work.targetId) &&
-                    (this.mining?.cannonNeedsRepair(work.targetId) ?? false)
+                    ((isBowCannonId(work.targetId) &&
+                      (this.mining?.cannonNeedsRepair(work.targetId) ?? false)) ||
+                      !!this.industryExteriorWorkFor(work.targetId))
                 );
               return this.cargoRestored && this.evaWreckAvailable(work.targetId);
             },
@@ -609,6 +637,21 @@ export class CrewSession {
                 return this.deepSpace?.recordEva(work.targetId) ?? false;
               if (work.kind === 'sample')
                 return this.deepSpace?.archive.recordSample(work.targetId) ?? false;
+              if (
+                work.kind === 'repair' &&
+                  this.industry.machine(work.targetId)?.exteriorOrderId
+              ) {
+                const order = this.industryExteriorWorkFor(work.targetId);
+                return (
+                  !!order &&
+                    this.production.workCraft(
+                      order.id,
+                      recipeFor(order.recipeId).durationSeconds,
+                      true,
+                      (id, current) => this.industry.complete(id, current, true),
+                    )
+                );
+              }
               if (work.kind === 'repair')
                 return (
                   isBowCannonId(work.targetId) &&
@@ -630,7 +673,9 @@ export class CrewSession {
             surveySite: (id) => this.deepSpace?.evaSite(id),
             sampleSite: (work) => this.deepSpace?.sampleSite(work),
             repairPoint: (id) =>
-              isBowCannonId(id) ? this.mining?.cannonRepairPoint(id) : undefined,
+              isBowCannonId(id)
+                ? this.mining?.cannonRepairPoint(id)
+                : this.industry.exteriorPoint(id),
           },
         )
         : null;
@@ -1260,6 +1305,16 @@ export class CrewSession {
     this.director.restore(saved.director);
     this.validateInstallations(saved.production.orders);
     this.validateEquipmentOrders(saved.production.orders);
+    for (const machine of this.industry.snapshot().machines)
+      if (machine.exteriorOrderId) {
+        const order = this.production.get(machine.exteriorOrderId);
+        if (
+          !order ||
+          order.status !== 'smelting' ||
+          (order.subjectId ?? order.stationId) !== machine.id
+        )
+          throw new Error('Exterior assembly has no funded work order');
+      }
     if (this.eva && saved.eva) this.eva.restore(saved.eva);
     this.probe?.restore(saved.probe);
     if (this.drone) {
@@ -1431,6 +1486,17 @@ export class CrewSession {
     return this.probe?.position ?? null;
   }
 
+  private industryExteriorWorkFor(id: string): ProductionOrder | undefined {
+    const machine = this.industry.machine(id);
+    const order = machine?.exteriorOrderId
+      ? this.production.get(machine.exteriorOrderId)
+      : undefined;
+    return order?.status === 'smelting' &&
+      !order.paused &&
+      (order.subjectId ?? order.stationId) === id
+      ? order
+      : undefined;
+  }
   private canStartEvaWork(allowOrbit = false): boolean {
     return (
       !!this.eva?.ready &&
@@ -1549,6 +1615,8 @@ export class CrewSession {
   }
 
   recallEva(): void {
+    const order = this.industryExteriorWorkFor(this.eva?.readout.targetId ?? '');
+    if (order) this.production.setPaused(order.id, true);
     this.eva?.recall();
   }
 
@@ -3712,7 +3780,13 @@ export class CrewSession {
       this.construction.rows.length +
       this.restoration.rows.length +
       (this.mining?.pendingCount ?? 0) +
-      Number(this.crewExteriorWork) +
+      Number(
+        this.crewExteriorWork &&
+          !(
+            this.eva?.readout.kind === 'repair' &&
+            !!this.industry.machine(this.eva.readout.targetId ?? '')?.exteriorOrderId
+          ),
+      ) +
       Number(this.alienResearch.current !== null)
     );
   }
@@ -3968,7 +4042,7 @@ export class CrewSession {
             ((order.batch ?? 1) > 1 ? ` ×${order.batch}` : ''),
           status:
             order.status === 'smelting'
-              ? `${state} · ${Math.min(99, Math.floor((order.progressSeconds / recipe.durationSeconds) * 100))}%`
+              ? `${this.industry.isExteriorOrder(order) ? 'EVA assembly / service' : state} · ${Math.min(99, Math.floor((order.progressSeconds / recipe.durationSeconds) * 100))}%`
               : state,
           canCancel: canCancelProduction(order),
           progress:
@@ -4260,6 +4334,16 @@ export class CrewSession {
     ) {
       const sighting = deepSpace.archive.takeFaunaSighting();
       if (sighting) this.ellie.watchWildlife(sighting.name, sighting.reaction);
+    }
+    const exterior = this.industry.exteriorOrder;
+    if (exterior && !this.exclusiveExteriorWork && this.director.canStartExclusiveWork) {
+      const machine = this.industry.machine(exterior.subjectId ?? exterior.stationId);
+      if (machine)
+        this.eva?.requestRepair(() => {
+          this.director.suspendForExclusiveWork();
+          const worker = this.production.workOwner(exterior.id);
+          if (worker) this.production.releaseWork(worker);
+        }, machine.id);
     }
     this.eva?.tick(dt);
     this.probe?.tick(dt);

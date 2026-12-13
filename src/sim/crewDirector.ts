@@ -120,6 +120,7 @@ export class CrewDirector {
   private readonly harvest: (stationId: Station['id']) => boolean;
   additionalGardens: () => readonly Station['id'][] = () => [];
   additionalLeisure: () => readonly Station['id'][] = () => [];
+  additionalChildActivities: () => readonly Station['id'][] = () => [];
   private readonly meals: DomesticMeals | null;
   private readonly mayEat: () => boolean;
   private readonly authorizeComputerUpgrade: () => boolean;
@@ -939,6 +940,12 @@ export class CrewDirector {
     ) {
       this.nextChildChoice =
         this.elapsed + 18 * (this.meals?.multiplier('ellie', this.elapsed) ?? 1);
+      const homes = this.additionalChildActivities();
+      if (homes.length && this.childChoice % 3 === 2) {
+        const home = homes[Math.floor(this.childChoice / 3) % homes.length];
+        this.childChoice++;
+        if (home && this.child.visitHome(home)) return;
+      }
       if (next === 'garden' || next === 'television') {
         this.childChoice++;
         this.child.setActivity(next);
