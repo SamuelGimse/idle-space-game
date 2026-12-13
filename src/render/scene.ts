@@ -1326,7 +1326,7 @@ export function startScene(
       ) {
         paintRange(
           screen,
-          relativePoint(mining.collector),
+          relativePoint(mining.collector.rangeOrigin),
           mining.collector.range * camera.zoom,
           mining.collectorNorth ? null : 0,
           '#7de5c2c0',

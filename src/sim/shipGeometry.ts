@@ -341,6 +341,7 @@ export function miningMounts(ship: Ship, forward?: ReadonlySet<BowCannonId>) {
   return {
     cannon: mount(controls.cannon),
     collector: mount(controls.collector),
+    collectorRangeOrigin: ship.starterDeck ? { x: 0, y: 0 } : mount(controls.collector),
     collectorNorth: ship.starterDeck === true,
     bow: bowCannonMounts(ship, forward),
   };

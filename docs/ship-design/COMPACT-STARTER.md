@@ -94,6 +94,10 @@ Repeated analysis of a completed specimen is rejected.
 7. Build a dedicated Robot Bay, Advanced Workshop or Probe Bay at an expansion
    hatch as materials allow.
 
+The starter magnet reaches 320 source pixels from the ship center in every direction.
+Its range circle shares that center. Captured material travels to the physical
+magnet intake on the side of the ship.
+
 The magnet's buffer has no capacity limit. It blinks red when there is cargo
 waiting in the buffer and the hold has no space to unload it.
 

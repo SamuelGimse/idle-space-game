@@ -57,7 +57,13 @@ function collectorLevel(level: number, expanded: boolean) {
   if (!validEquipmentLevel(level) || (!expanded && level > collectorLevels.length)) return null;
   const entry = collectorLevels[level - 1];
   const unloadBatch = expanded ? equipmentBatch(level) : 1;
-  if (entry) return { ...entry, material: 'ironBar' as const, unloadBatch };
+  if (entry)
+    return {
+      ...entry,
+      range: expanded && level === 1 ? 320 : entry.range,
+      material: 'ironBar' as const,
+      unloadBatch,
+    };
   const cost = equipmentUpgradeCost(level);
   const higher = level - collectorLevels.length;
   const tier = equipmentTier(level);
@@ -277,6 +283,7 @@ export class PhysicalMining {
     return {
       cannon: offset(mounts.cannon),
       collector: offset(mounts.collector),
+      collectorRangeOrigin: offset(mounts.collectorRangeOrigin),
       bow: mounts.bow.map(({ id, muzzle }) => ({ id, muzzle: offset(muzzle) })),
     };
   }
@@ -290,14 +297,14 @@ export class PhysicalMining {
     };
   }
 
-  private captureCandidates(intake: FloorTile): string[] {
+  private captureCandidates(origin: FloorTile, intake: FloorTile): string[] {
     const { range } = this.collector;
     const free = (this.bufferCapacity ?? Infinity) - this.buffer.length;
     if (!this.collectorEnabled || this.magnetUpgrade || free <= 0) return [];
     const eligible = [...this.cannon.fragments, ...this.ambientFragments()].flatMap(
       ({ id, position }) => {
         if (!this.world.starterDeck && position.y < intake.y) return [];
-        const distance = Math.hypot(position.x - intake.x, position.y - intake.y);
+        const distance = Math.hypot(position.x - origin.x, position.y - origin.y);
         return distance <= range ? [{ id, distance }] : [];
       },
     );
@@ -322,7 +329,9 @@ export class PhysicalMining {
     const canFire = typeof operational === 'boolean' ? operational : operational.cannon;
     const canCollect = typeof operational === 'boolean' ? operational : operational.collector;
     this.ambient?.refresh(position, this.collector.range);
-    this.inbound = canCollect ? this.captureCandidates(mounts.collector) : [];
+    this.inbound = canCollect
+      ? this.captureCandidates(mounts.collectorRangeOrigin, mounts.collector)
+      : [];
     const bow = canFire
       ? mounts.bow.flatMap(({ id, muzzle }) => {
         if (this.damagedCannons.has(id)) return [];
@@ -436,6 +445,7 @@ export class PhysicalMining {
         })),
         collector: {
           ...mounts.collector,
+          rangeOrigin: mounts.collectorRangeOrigin,
           range: this.collector.range,
           active: this.collectorActive,
           enabled: this.collectorOn,

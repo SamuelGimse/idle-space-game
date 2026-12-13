@@ -706,3 +706,70 @@ test('depleted asteroid remains reachable for outstanding physical debris', () =
   equal(session.systems.collisions, 0);
   equal(session.systems.universe.remaining('asteroid'), 0);
 }, 30_000);
+
+test('compact magnet detects all directions from ship center and pulls into the side intake', () => {
+  for (const turn of [0, 1, 2, 3] as const) {
+    const world = createStarterHome(false);
+    const universe = new Universe(true);
+    const asteroid = universe.target('asteroid');
+    const mounts = miningMounts(world);
+    ok(asteroid && mounts);
+    universe.restore({ ...universe.snapshot(), extracted: [['asteroid', asteroid.stock]] });
+    const inventory = new Inventory({ ironOre: 0, ironBar: 0 });
+    const mining = new PhysicalMining(world, universe, inventory, () => turn);
+    const intake = rotateShipPoint(mounts.collector, turn);
+    const intakeDistance = Math.hypot(intake.x, intake.y);
+    const outside = { x: (intake.x / intakeDistance) * 321, y: (intake.y / intakeDistance) * 321 };
+    const points = [
+      { x: -300, y: 0 },
+      { x: 300, y: 0 },
+      { x: 0, y: -300 },
+      { x: 0, y: 300 },
+      outside,
+    ];
+    const fragments = points.map((position, ordinal) => ({
+      id: 'fragment:asteroid:' + ordinal,
+      parentId: 'asteroid',
+      ordinal,
+      quantity: 1 as const,
+      position,
+      velocity: { x: 0, y: 0 },
+    }));
+    const saved = mining.snapshot();
+    mining.restore({
+      ...saved,
+      cannon: {
+        ...saved.cannon,
+        automatic: false,
+        emitted: [['asteroid', fragments.length]],
+        fragments,
+      },
+    });
+    equal(mining.collector.range, 320);
+    deepStrictEqual(mining.visuals?.collector.rangeOrigin, { x: 0, y: 0 });
+    equal(mining.visuals?.collector.x, mounts.collector.x);
+    equal(mining.visuals?.collector.y, mounts.collector.y);
+    const operational = { cannon: false, collector: true };
+    mining.tick(simulationStep, { x: 0, y: 0 }, operational, 0);
+    equal(mining.readout.captured, 0);
+    mining.tick(simulationStep, { x: 0, y: 0 }, operational, 20);
+    equal(mining.readout.incoming, 4);
+    for (const fragment of mining.cannon.fragments.slice(0, 4)) {
+      const before = points[fragment.ordinal];
+      ok(before);
+      const dx = intake.x - before.x;
+      const dy = intake.y - before.y;
+      ok(dx * fragment.velocity.x + dy * fragment.velocity.y > 0);
+      ok(Math.abs(dx * fragment.velocity.y - dy * fragment.velocity.x) < 1e-7);
+    }
+    const pulling = mining.snapshot();
+    const restored = new PhysicalMining(world, universe, inventory, () => turn);
+    restored.restore(pulling);
+    deepStrictEqual(restored.snapshot(), pulling);
+    for (let step = 0; step < 900 && restored.bufferedCount < 4; step++)
+      restored.tick(simulationStep, { x: 0, y: 0 }, operational, 20);
+    equal(restored.bufferedCount, 4);
+    equal(restored.cannon.fragments.length, 1);
+    deepStrictEqual(restored.cannon.fragments[0]?.position, outside);
+  }
+});
