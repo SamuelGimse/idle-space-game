@@ -1322,14 +1322,25 @@ export function startScene(
     paintOriented(() => {
       const inspectingCollector = state.miningRange === 'collector';
       if (mining && (inspectingCollector || mining.collector.active)) {
-        paintRange(
-          screen,
-          relativePoint(mining.collector.rangeOrigin),
-          mining.collector.range * camera.zoom,
-          mining.collectorNorth ? null : 0,
-          inspectingCollector ? '#7de5c2c0' : '#7de5c250',
-          inspectingCollector ? '#6dc1ab28' : '#6dc1ab0c',
+        const center = relativePoint(mining.collector.rangeOrigin);
+        const radius = mining.collector.range * camera.zoom;
+        const field = screen.createRadialGradient(
+          center.x,
+          center.y,
+          0,
+          center.x,
+          center.y,
+          radius,
         );
+        field.addColorStop(0, inspectingCollector ? '#6dc1ab28' : '#6dc1ab0c');
+        field.addColorStop(0.5, inspectingCollector ? '#6dc1ab1c' : '#6dc1ab08');
+        field.addColorStop(1, '#6dc1ab00');
+        screen.save();
+        screen.beginPath();
+        screen.arc(center.x, center.y, radius, 0, mining.collectorNorth ? 2 * Math.PI : Math.PI);
+        screen.fillStyle = field;
+        screen.fill();
+        screen.restore();
       }
       if (mining && state.miningRange === 'cannon') {
         if (mining.bow.length) {
