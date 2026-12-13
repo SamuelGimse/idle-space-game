@@ -14,6 +14,9 @@ import {
   slotDescription,
   slotsPerPage,
 } from '../sim/inventoryGrid.ts';
+import {
+  default as MaterialIcon,
+} from './MaterialIcon.vue';
 
 const props = defineProps<{
   ore: StockView;
@@ -77,10 +80,9 @@ function changePage(displacement: number): void {
         :aria-pressed="selected === slot.index"
         @click="selected = slot.index"
       >
-        <span
+        <MaterialIcon
           v-if="slot.material"
-          class="material-icon"
-          :class="slot.material"
+          :material="slot.material"
         />
         <span
           v-if="slot.material"
@@ -167,44 +169,11 @@ function changePage(displacement: number): void {
   outline: 2px solid #e7ac66;
   outline-offset: -2px;
 }
-.material-icon {
+.inventory-slot .material-icon {
   position: absolute;
   inset: 12%;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: contain;
-  image-rendering: pixelated;
-}
-.scrap,
-.ironOre,
-.copperOre,
-.titaniumOre {
-  background-image: url('../assets/items/stockIronOre.png');
-}
-.ironBar,
-.copperBar,
-.titaniumBar {
-  background-image: url('../assets/items/stockIronIngot.png');
-}
-.copperOre,
-.copperBar {
-  filter: sepia(0.85) saturate(1.8) hue-rotate(342deg);
-}
-.titaniumOre,
-.titaniumBar {
-  filter: sepia(0.6) saturate(1.8) hue-rotate(162deg);
-}
-.metalPlate {
-  background-image: url('../assets/items/stockMetalPlate.png');
-}
-.mechanicalPart {
-  background-image: url('../assets/items/stockMechanicalPart.png');
-}
-.metalRod {
-  background-image: url('../assets/items/stockMetalRod.png');
-}
-.frozenSeeds {
-  background-image: url('../assets/items/stockFrozenSeeds.png');
+  width: 76%;
+  height: 76%;
 }
 .quantity,
 .reservation {

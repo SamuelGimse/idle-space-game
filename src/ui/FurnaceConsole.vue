@@ -40,6 +40,9 @@ import {
 import {
   default as PixelIcon,
 } from './PixelIcon.vue';
+import {
+  default as ResourceAction,
+} from './ResourceAction.vue';
 
 const props = defineProps<{
   furnace: CrewSession['furnaceReadout'];
@@ -279,13 +282,13 @@ function startBatch(): void {
           alt=""
         >{{ recipe.batch }}</span>
       </div>
-      <button
+      <ResourceAction
         type="submit"
         class="smelt-action"
+        :label="recipe.label"
+        :cost="recipe.cost"
         :disabled="!recipe.canOrder"
-      >
-        {{ recipe.label }}
-      </button>
+      />
     </form>
     <small
       v-if="furnace.orderRequirement"
@@ -575,7 +578,6 @@ progress {
   border-color: #fad197;
   background: #6b3924;
 }
-.furnace-load .smelt-action:disabled,
 .option-tools button:disabled {
   opacity: 0.5;
 }

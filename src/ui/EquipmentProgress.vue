@@ -6,6 +6,9 @@ import type {
 import {
   default as EquipmentLevel,
 } from './EquipmentLevel.vue';
+import {
+  default as ResourceAction,
+} from './ResourceAction.vue';
 
 defineProps<{ option: CrewSession['equipmentOptions'][number] }>();
 const emit = defineEmits<{ upgrade: [id: UpgradeKind] }>();
@@ -26,13 +29,12 @@ const emit = defineEmits<{ upgrade: [id: UpgradeKind] }>();
     </header>
     <small>{{ option.benefit }}</small>
     <small>{{ option.requirement }}</small>
-    <button
-      type="button"
+    <ResourceAction
+      :label="option.label"
+      :cost="option.cost"
       :disabled="!option.canOrder"
       @click="emit('upgrade', option.id)"
-    >
-      {{ option.label }}
-    </button>
+    />
   </div>
 </template>
 

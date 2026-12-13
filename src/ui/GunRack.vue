@@ -1,14 +1,7 @@
 <script setup lang="ts">
 import {
-  computed,
-} from 'vue';
-
-import {
   default as cannonImage,
 } from '../assets/mining/cannonBase.png';
-import {
-  materialNames,
-} from '../sim/inventoryGrid.ts';
 import type {
   CrewSession,
 } from '../sim/session.ts';
@@ -24,8 +17,11 @@ import {
 import {
   default as ReadoutGauge,
 } from './ReadoutGauge.vue';
+import {
+  default as ResourceAction,
+} from './ResourceAction.vue';
 
-const props = defineProps<{
+defineProps<{
   mining: NonNullable<CrewSession['miningReadout']>;
   selected: BowCannonId | null;
   manualFlight: boolean;
@@ -40,11 +36,6 @@ const emit = defineEmits<{
   stop: [];
   toggleAuto: [];
 }>();
-
-const upgradeCost = computed(() => {
-  const next = props.mining.next;
-  return next ? next.upgradeBars + ' × ' + materialNames[next.upgradeMaterial] : '';
-});
 
 function label(id: BowCannonId): string {
   return id === 'cannon-port' ? 'Port cannon' : 'Starboard cannon';
@@ -128,15 +119,13 @@ function label(id: BowCannonId): string {
         >
           Repair
         </button>
-        <button
+        <ResourceAction
           v-if="mining.next && !mining.upgrade"
-          type="button"
+          label="Upgrade pair"
+          :cost="mining.cannonCost"
           :disabled="!mining.canUpgradeCannon"
-          :title="mining.ready ? upgradeCost : upgradeCost + ' · Restore Cargo Hold'"
           @click="emit('upgrade')"
-        >
-          Upgrade pair
-        </button>
+        />
         <button
           type="button"
           :disabled="!mining.canMoveCannon"
@@ -260,7 +249,7 @@ function label(id: BowCannonId): string {
   color: #e3c9a8;
   font-size: 11px;
 }
-.gun-actions button:disabled {
+.gun-actions button:disabled:not(.resource-action) {
   opacity: 0.5;
 }
 .action-detail {

@@ -655,6 +655,11 @@
       "size": [16, 16]
     },
     {
+      "id": "stockMetalRod",
+      "file": "items/stockMetalRod.png",
+      "size": [16, 16]
+    },
+    {
       "id": "televisionL1",
       "file": "domestic/televisionL1.png",
       "size": [32, 20]

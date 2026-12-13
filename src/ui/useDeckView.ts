@@ -254,6 +254,10 @@ export function useDeckView(sprites: SpriteSet) {
     void queueRevision.value;
     return session.roomExpansion;
   });
+  const buildCosts = computed(() => {
+    void queueRevision.value;
+    return session.buildCosts;
+  });
   const builtSections = computed(() => {
     void queueRevision.value;
     return session.builtSections;
@@ -1511,6 +1515,7 @@ export function useDeckView(sprites: SpriteSet) {
     smelterUpgrade,
     selectedEquipment,
     roomExpansion,
+    buildCosts,
     builtSections,
     builderAssignment,
     craftingRecipes,

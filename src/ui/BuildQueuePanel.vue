@@ -20,9 +20,16 @@ import {
 import {
   default as ReadoutGauge,
 } from './ReadoutGauge.vue';
+import {
+  default as ResourceAction,
+} from './ResourceAction.vue';
+import {
+  default as ResourceCost,
+} from './ResourceCost.vue';
 
 const props = defineProps<{
   rows: readonly BuildRow[];
+  costs: CrewSession['buildCosts'];
   canOrder: boolean;
   placementActive: boolean;
   placementDescription: string;
@@ -52,7 +59,7 @@ const dragging = ref<string | null>(null);
 const orderHelp = computed(() =>
   props.advancedModulesAvailable
     ? 'Corridors open after material delivery. Rooms take 180 seconds of active work to seal.'
-    : '1 Iron bar per prototype module · place an outline before construction.');
+    : 'Place an outline before construction. Red costs wait for materials.');
 const expansionKinds = ['advancedWorkshop', 'robotBay', 'probeBay', 'droneDock'] as const;
 const corridors = [
   { kind: 'corridor-straight', label: 'Straight corridor' },
@@ -85,17 +92,18 @@ function drop(index: number): void {
       v-if="roomExpansion && !manageOnly"
       class="build-actions"
     >
-      <small>Rooms {{ roomExpansion.rooms }}/{{ roomExpansion.limit }} · 3 metal plates</small>
-      <button
-        type="button"
+      <small>Rooms {{ roomExpansion.rooms }}/{{ roomExpansion.limit }}</small>
+      <ResourceAction
+        label="Build hull room"
+        :cost="costs.hullRoom"
         :disabled="!canOrder || !roomExpansion.canAdd"
         @click="emit('add', 'hullRoom')"
       >
         <i
           class="blueprint room-shape"
           aria-hidden="true"
-        />Build hull room
-      </button>
+        />
+      </ResourceAction>
     </div>
     <div
       v-if="placementActive && !manageOnly"
@@ -180,68 +188,71 @@ function drop(index: number): void {
       class="blueprint-catalog"
       aria-label="Blueprints"
     >
-      <button
-        type="button"
+      <ResourceAction
+        label="Workshop"
+        accessible-label="Queue workshop module"
+        :cost="costs.workshop"
         :disabled="!canOrder"
-        aria-label="Queue workshop module"
         @click="emit('add', 'workshop')"
       >
         <i
           class="blueprint room-shape tool-room"
           aria-hidden="true"
-        />Workshop
-      </button>
-      <button
-        type="button"
+        />
+      </ResourceAction>
+      <ResourceAction
+        label="Storage"
+        accessible-label="Queue storage module"
+        :cost="costs.storage"
         :disabled="!canOrder"
-        aria-label="Queue storage module"
         @click="emit('add', 'storage')"
       >
         <i
           class="blueprint room-shape cargo-room"
           aria-hidden="true"
-        />Storage
-      </button>
+        />
+      </ResourceAction>
       <template
         v-if="advancedModulesAvailable"
       >
-        <button
+        <ResourceAction
           v-for="kind in expansionKinds"
           :key="kind"
-          type="button"
-          :disabled="!canOrder"
-          :aria-label="
+          :label="expansionModuleNames[kind]"
+          :accessible-label="
             'Queue ' +
               expansionModuleNames[kind] +
               (kind === 'droneDock' ? ' · 2 mechanical parts' : '')
           "
-          :title="kind === 'droneDock' ? '2 mechanical parts' : undefined"
+          :cost="costs[kind]"
+          :disabled="!canOrder"
           @click="emit('add', kind)"
         >
           <i
             class="blueprint room-shape"
             :class="kind === 'advancedWorkshop' ? 'tool-room' : 'bay-room'"
             aria-hidden="true"
-          />{{ expansionModuleNames[kind] }}
-        </button>
+          />
+        </ResourceAction>
       </template>
       <template
         v-if="corridorsAvailable"
       >
-        <button
+        <ResourceAction
           v-for="corridor in corridors"
           :key="corridor.kind"
-          type="button"
+          :label="corridor.label"
+          :accessible-label="'Queue ' + corridor.label"
+          :cost="costs[corridor.kind]"
           :disabled="!canOrder"
-          :aria-label="'Queue ' + corridor.label"
           @click="emit('add', corridor.kind)"
         >
           <i
             class="blueprint"
             :class="corridor.kind"
             aria-hidden="true"
-          />{{ corridor.label }}
-        </button>
+          />
+        </ResourceAction>
       </template>
     </div>
     <div
@@ -265,7 +276,9 @@ function drop(index: number): void {
         ><i
           class="blueprint room-shape"
           aria-hidden="true"
-        />{{ order.label }}<small>{{ order.status }}</small></span>
+        />{{ order.label }}<small>{{ order.status }}</small><ResourceCost
+          :cost="order.cost"
+        /></span>
         <button
           type="button"
           :aria-label="'Move ' + order.id + ' up'"
@@ -376,7 +389,10 @@ function drop(index: number): void {
   background: #25444b;
 }
 .blueprint-catalog button:disabled {
-  opacity: 0.42;
+  opacity: 1;
+  color: #aaa19a;
+  border-color: #594c45;
+  background: #1d191d;
 }
 .blueprint-catalog .blueprint {
   flex-basis: 22px;
