@@ -448,6 +448,7 @@ export class Industry {
     const recipe = recipeFor(recipeId);
     if (!machine.installed || !machine.enabled || machine.health <= 0) return false;
     if (recipe.machine === 'Build Site') return true;
+    if (recipeId === 'smeltIron') return (furnaceRank[machine.kind] ?? 0) >= 1;
     if (!recipe.machine)
       return (
         (
@@ -473,12 +474,14 @@ export class Industry {
     return recipes.filter(
       (recipe) =>
         recipe.output &&
+        recipe.id !== 'smeltIron' &&
         !recipe.id.startsWith('E') &&
         (!recipe.technology || this.hasTechnology(recipe.technology)) &&
         this.compatible(available, recipe.id as RecipeId),
     );
   }
-  setAutomatic(id: string, recipeId: RecipeId | null): boolean {
+  setAutomatic(id: string, selected: RecipeId | null): boolean {
+    const recipeId = selected === 'smeltIron' ? 'R06' : selected;
     const machine = this.machine(id);
     if (
       !machine?.installed ||
@@ -509,13 +512,14 @@ export class Industry {
       return;
     }
     for (const machine of this.installed) {
-      const id = machine.autoRecipeId;
+      const id = machine.autoRecipeId === 'smeltIron' ? 'R06' : machine.autoRecipeId;
       if (
         !id ||
         !this.compatible(machine, id) ||
         this.production.pending.some((order) => order.stationId === machine.id)
       )
         continue;
+      machine.autoRecipeId = id;
       const recipe = recipeFor(id);
       const stationId = machine.id as ProductionOrder['stationId'];
       const planned: ProductionOrder = {

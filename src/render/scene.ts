@@ -166,6 +166,7 @@ import {
   paintHumanoid,
 } from './humanoid.ts';
 import {
+  paintFurnaceHeat,
   paintIndustrySprite,
 } from './industrySprites.ts';
 import {
@@ -262,6 +263,7 @@ export type SceneOptions = {
   carriedMaterial?: MaterialId | null;
   carriedFood?: boolean;
   furnaceWorking?: boolean;
+  workingFurnaces?: readonly string[];
   robots?: readonly {
     identity?: string | undefined;
     id: string;
@@ -1329,6 +1331,21 @@ export function startScene(
           lighting(pixels.data, time, state.ambient, torch, region, state.reducedEffects ?? false);
           c.putImageData(pixels, region.x, region.y);
         }
+      }
+      for (const fixture of world.fixtures) {
+        if (
+          !fixture.machine?.name.startsWith('Furnace') ||
+          !state.workingFurnaces?.includes(fixture.id)
+        )
+          continue;
+        paintAt(c, fixture, () =>
+          paintFurnaceHeat(
+            c,
+            fixture.width * tile,
+            fixture.height * tile,
+            time,
+            !!state.reducedEffects,
+          ));
       }
       if (world.starterDeck && state.ellieSleeping) {
         const bunk = world.fixtures.find(({ id }) => id === 'bunk');

@@ -230,6 +230,7 @@ jobs:
       - run: node --experimental-strip-types qa/phase4/benchmark-industry.mjs --fixture --day
       - run: python qa/phase4/browser-industry-scale.py
       - run: python qa/phase4/browser-industry.py
+      - run: python qa/phase4/browser-furnace.py
       - run: python qa/phase4/browser-starter-progression.py
       - run: node --experimental-strip-types qa/phase4/campaign-industry.mjs --mid
       - run: node --experimental-strip-types qa/phase4/campaign-industry.mjs qa-output/industry-orbital-checkpoint.json --deep

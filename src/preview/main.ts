@@ -2096,6 +2096,7 @@ async function start(): Promise<void> {
       botCargo: session.botCargo,
       botActivity: session.bot.pose,
       furnaceWorking: session.furnaceWorking,
+      workingFurnaces: session.workingFurnaces,
       televisionActive: session.televisionActive,
       ...(buildingProgress !== null ? { buildingProgress } : {}),
       ...(restorationWeld ? { restorationWeld } : {}),

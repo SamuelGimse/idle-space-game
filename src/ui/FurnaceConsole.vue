@@ -23,10 +23,10 @@ import {
 } from '../assets/v2/starterFurnaceEmit.png';
 import {
   type AutomaticSmeltingMaterial,
+  type FurnaceRecipeId,
   isAutomaticSmeltingRecipe,
   isRecipeId,
   type RecipeId,
-  type SmeltingRecipeId,
 } from '../content/recipes.ts';
 import {
   machinePriorities,
@@ -57,9 +57,9 @@ const props = defineProps<{
   canInspect: boolean;
   equipment?: CrewSession['equipmentOptions'][number] | undefined;
 }>();
-const feed = defineModel<SmeltingRecipeId>('feed', { required: true });
+const feed = defineModel<FurnaceRecipeId>('feed', { required: true });
 const emit = defineEmits<{
-  order: [id: SmeltingRecipeId];
+  order: [id: FurnaceRecipeId];
   priority: [value: MachinePriority];
   automaticMaterial: [value: AutomaticSmeltingMaterial];
   machineAuto: [value: RecipeId | null];

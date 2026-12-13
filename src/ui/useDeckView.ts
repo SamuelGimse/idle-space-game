@@ -22,8 +22,8 @@ import {
   type AutomaticSmeltingMaterial,
   type CraftRecipeId,
   equipmentRecipes,
+  type FurnaceRecipeId,
   installationRecipes,
-  type SmeltingRecipeId,
 } from '../content/recipes.ts';
 import {
   starterEquipmentRestoration,
@@ -714,6 +714,7 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
         }
         : {}),
       furnaceWorking: session.furnaceWorking,
+      workingFurnaces: session.workingFurnaces,
       televisionActive: session.televisionActive,
       ...(buildingProgress !== null ? { buildingProgress } : {}),
       ...(restorationWeld ? { restorationWeld } : {}),
@@ -1213,7 +1214,7 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
       saving.value = false;
     }
   }
-  function orderSmelt(id: SmeltingRecipeId) {
+  function orderSmelt(id: FurnaceRecipeId) {
     if (session.requestSmelting(id)) {
       queueRevision.value++;
       inform('Production order added');
