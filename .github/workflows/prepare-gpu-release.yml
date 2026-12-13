@@ -1,0 +1,121 @@
+name: Prepare compact GPU release
+
+on:
+  push:
+    branches: [release/gpu-sky-925037d]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE: 925037d20d29cb01a89b0418416131879da7a579
+      SOURCE_CI: '49153949844'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build exact source
+        run: |
+          git checkout --detach "$SOURCE"
+          npm ci
+          npm run build
+          python -m pip install playwright==1.55.0
+          python -m playwright install --with-deps chromium
+      - name: Prepare exact compact artifact
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          source = Path('dist/index.html').read_bytes()
+          marker = b'<html lang="en">'
+          assert source.count(marker) == 1
+          Path('dist/starter-deck.html').write_bytes(source.replace(marker, b'<html lang="en" data-layout="starter">', 1))
+          PY
+      - name: Verify compact release
+        run: |
+          python qa/phase4/browser-gpu-sky.py
+          python qa/phase4/browser-deep-space.py --root dist --page '/starter-deck.html?renderer=webgl2' --previous docs/starter-deck.html
+          cp dist/starter-deck.html dist/index.html
+          python qa/phase4/browser-furnace.py
+          python qa/phase4/browser-industry.py
+          python qa/phase4/browser-starter-progression.py
+      - name: Require green merged source
+        run: gh run watch "$SOURCE_CI" --exit-status --interval 15
+      - name: Record release and prepare promotion commit
+        env:
+          RELEASE_BRANCH: release/gpu-sky-925037d
+        run: |
+          git switch "$RELEASE_BRANCH"
+          cp dist/starter-deck.html docs/starter-deck.html
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib
+          import json
+          import os
+          import subprocess
+
+          artifact = Path('docs/starter-deck.html').read_bytes()
+          blob = hashlib.sha1(f'blob {len(artifact)}\0'.encode() + artifact).hexdigest()
+          digest = hashlib.sha256(artifact).hexdigest()
+          source = os.environ['SOURCE']
+          ci = int(os.environ['SOURCE_CI'])
+          tree = subprocess.check_output(['git', 'rev-parse', source + '^{tree}'], text=True).strip()
+          node = subprocess.check_output(['node', '--version'], text=True).strip()
+          metadata = {
+              'sourceCommit': source,
+              'buildRun': int(os.environ['GITHUB_RUN_ID']),
+              'nodeVersion': node,
+              'artifactGitBlob': blob,
+              'artifactSha256': digest,
+              'browserSmoke': 'passed',
+              'sourceCiRun': ci,
+              'sourceCiCommit': source,
+              'sourceTree': tree,
+              'browserChecks': [
+                  'WebGL2 sky texture orientation, alpha, resize, parity and context loss',
+                  'Exact compact artifact Deep Space GPU-mode request and previous-save migration',
+                  'Exact compact artifact furnace, Industry and fresh Svale/Pip/hull-room progression',
+              ],
+          }
+          Path('docs/starter-deck-build.json').write_text(json.dumps(metadata, indent=2) + '\n')
+          formatter = Path('scripts/format.mjs')
+          old = formatter.read_text()
+          import re
+          updated, count = re.subn(r"('docs/starter-deck\.html': ')[0-9a-f]{40}(')", lambda m: m[1] + blob + m[2], old)
+          assert count == 1
+          formatter.write_text(updated)
+          notes = Path('docs/RELEASES.md')
+          old = notes.read_text()
+          marker = '## Flight and magnetic collection performance'
+          assert old.count(marker) == 1
+          section = (
+              '## Experimental GPU sky — 13 December 2026\n\n'
+              'PR #110 adds an opt-in WebGL 2 starfield, nebula, biome haze and space dust backend. '
+              'Append `?renderer=webgl2` to the compact starter URL to request GPU sky rendering. '
+              'Canvas 2D is the default and fallback. Ship, lighting and other scene passes remain Canvas 2D. '
+              'Performance improvements are not yet established.\n\n'
+              f'Source `{source}`; source verification [CI {ci}](https://github.com/SamuelGimse/idle-space-game/actions/runs/{ci}). '
+              'The exact compact HTML passed the release browser checks recorded in [build metadata](starter-deck-build.json). '
+              'The existing save format and other published editions are unchanged.\n\n'
+          )
+          notes.write_text(old.replace(marker, section + marker, 1))
+          PY
+          npm run format:check
+          git rm .github/workflows/prepare-gpu-release.yml
+          git add docs/starter-deck.html docs/starter-deck-build.json docs/RELEASES.md scripts/format.mjs
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Prepare verified compact WebGL2 sky release'
+          git push origin "HEAD:refs/heads/$RELEASE_BRANCH"
