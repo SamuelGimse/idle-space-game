@@ -100,6 +100,8 @@ def collector_readout(page, label, offline):
 
 def run(context, url, output, offline):
     errors = []
+    caught_unit = 'ore' if offline else 'items'
+    caught_prefix = 'Caught total: ' if offline else ''
     stable = open_game(context, url, errors, offline)
     seed = export(stable, offline)
     assert 'mining' not in seed
@@ -169,7 +171,7 @@ def run(context, url, output, offline):
     expect(button(page, 'Magnet: On')).to_be_visible()
     expect(button(page, 'Automatic: On')).to_have_count(0)
     expect(page.get_by_role('button', name=re.compile(r'^Priority: .* first$'))).to_have_count(0)
-    expect(collector_readout(page, 'Caught total', offline)).to_have_text(re.compile(r'0 ore$'))
+    expect(collector_readout(page, 'Caught total', offline)).to_have_text(f'{caught_prefix}0 {caught_unit}')
     expect(collector_readout(page, 'Field', offline)).to_have_text(re.compile(r'Inactive$'))
     close(page, offline)
     # The equipment panel can preview range even with no powered field.
@@ -201,7 +203,9 @@ def run(context, url, output, offline):
     collector(page)
     button(page, 'Magnet: Off').click()
     until(page, lambda: delivered(page, offline) >= 1, seconds=1080)
-    expect(collector_readout(page, 'Caught total', offline)).to_have_text(re.compile(r'[1-9]\d* ore$'))
+    expect(collector_readout(page, 'Caught total', offline)).to_have_text(
+        re.compile(rf'^{caught_prefix}[1-9]\d* {caught_unit}$'),
+    )
     page.screenshot(path=str(output / ('mining-offline.png' if offline else 'mining-vue.png')))
     close(page, offline)
     mined = export(page, offline)
