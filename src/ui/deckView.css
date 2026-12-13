@@ -1031,7 +1031,7 @@ select {
   display: grid;
   align-content: start;
   justify-items: start;
-  flex: 0 1 175px;
+  flex: 0 1 168px;
   min-width: 0;
   gap: 4px;
   padding: 5px;
@@ -1042,6 +1042,20 @@ select {
   display: inline-flex;
   align-items: center;
   text-align: start;
+}
+.mode-build .edge-panel :deep(.equipment-catalog .resource-action) {
+  border: 1px solid #426e76;
+  background: #193038;
+  color: #dffcfa;
+}
+.mode-build .edge-panel :deep(.equipment-catalog .resource-action:not(:disabled):hover) {
+  border-color: #a7d4ca;
+  background: #25444b;
+}
+.mode-build .edge-panel :deep(.equipment-catalog .resource-action:disabled) {
+  border-color: #46545a;
+  background: #181f26;
+  color: #b7bbc0;
 }
 .mode-flight .edge-panel {
   border-color: #6d8f87;

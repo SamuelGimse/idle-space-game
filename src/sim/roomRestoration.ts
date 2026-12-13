@@ -30,6 +30,9 @@ import type {
   Journey,
 } from './journey.ts';
 import {
+  materialCost,
+} from './materialCost.ts';
+import {
   isOrderPriority,
   movePriorityOrder,
   prioritizedOrders,
@@ -173,6 +176,7 @@ export class RoomRestoration {
       queued: !!order,
       collected: order?.collected ?? false,
       required,
+      cost: materialCost(this.inventory, material, required, !!order),
       material: materialNames[material],
       available,
       prerequisites,

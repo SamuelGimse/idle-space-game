@@ -76,15 +76,22 @@ def open_target(page, title):
     expect(page.locator('.popover .heading strong')).to_have_text(title)
 
 
-def place_build(page, category, action, cost):
+def check_cost(action, material, quantity):
+    badge = action.locator(f'.resource-cost[data-material="{material}"][data-quantity="{quantity}"]')
+    expect(badge).to_be_visible()
+    expect(badge.locator('b')).to_have_text(str(quantity))
+    expect(badge.locator('img')).to_be_visible()
+    assert badge.locator('img').evaluate('(image) => image.complete && image.naturalWidth > 0')
+
+
+def place_build(page, category, action, material, quantity):
     category_button = control(page, category)
     expect(category_button).to_have_attribute('aria-expanded', 'false')
     category_button.click()
     expect(category_button).to_have_attribute('aria-expanded', 'true')
     blueprint = control(page, action)
-    expect(blueprint).to_have_attribute('title', cost)
     expect(blueprint.locator('.blueprint')).to_be_visible()
-    expect(blueprint.locator('.material-cost .material-icon')).to_be_visible()
+    check_cost(blueprint, material, quantity)
     blueprint.click()
     control(page, 'Place').click()
     confirm = control(page, 'Confirm blueprint')
@@ -208,7 +215,9 @@ def run(page, origin, output):
     assert workshop['production']['stock']['ironBar'] == 7
 
     button(page, 'Pip').click()
-    control(page, 'Repair Pip').click()
+    repair = control(page, 'Repair Pip')
+    check_cost(repair, 'ironBar', 3)
+    repair.click()
     until(page, lambda: page.get_by_text('Default transport worker', exact=False).is_visible())
     close(page)
     commissioned = export_save(page)
@@ -218,7 +227,9 @@ def run(page, origin, output):
     work_shift(page)
     open_station(page, 18.5, 21.5, 'Workshop')
     for _ in range(3):
-        control(page, 'Craft metal plate').click()
+        craft = control(page, 'Craft metal plate')
+        check_cost(craft, 'ironBar', 1)
+        craft.click()
     finish_production(page)
     plated = export_save(page)
     assert plated['production']['stock']['metalPlate'] == 3
@@ -226,9 +237,9 @@ def run(page, origin, output):
 
     work_shift(page)
     button(page, 'Construction PC').click()
-    place_build(page, 'Corridors', 'Queue Straight corridor', '1 × Iron bar · 1 available')
+    place_build(page, 'Corridors', 'Queue Straight corridor', 'ironBar', 1)
     until(page, lambda: page.get_by_text('No build orders', exact=True).is_visible())
-    place_build(page, 'Rooms', 'Build hull room', '3 × Metal plate · 3 available')
+    place_build(page, 'Rooms', 'Build hull room', 'metalPlate', 3)
     until(page, lambda: page.get_by_text('No build orders', exact=True).is_visible(), seconds=420)
     close(page)
     final = export_save(page)

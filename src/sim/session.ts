@@ -117,6 +117,10 @@ import {
   Journey,
 } from './journey.ts';
 import {
+  type MaterialCost,
+  materialCost,
+} from './materialCost.ts';
+import {
   MiningDrone,
 } from './miningDrone.ts';
 import {
@@ -192,8 +196,8 @@ type UpgradeOption = {
   readonly id: UpgradeKind;
   readonly label: string;
   readonly detail: string;
+  readonly cost: MaterialCost | null;
   readonly canOrder: boolean;
-  readonly cost: { material: MaterialId; quantity: number; available: number } | null;
 };
 
 type EquipmentOption = UpgradeOption & {
@@ -223,6 +227,7 @@ export type QueueRow = {
 export type BuildRow = {
   readonly id: string;
   readonly kind: BuildKind;
+  readonly cost: MaterialCost;
   readonly label: string;
   readonly status: string;
   readonly progress: number | null;
@@ -1100,6 +1105,22 @@ export class CrewSession {
       ...readout,
       ready,
       collectorBlocked: this.collectorBlocked,
+      cannonCost: readout.next
+        ? materialCost(
+          this.inventory,
+          readout.next.upgradeMaterial,
+          readout.next.upgradeBars,
+          !!readout.upgrade,
+        )
+        : null,
+      collectorCost: readout.collectorNext
+        ? materialCost(
+          this.inventory,
+          readout.collectorNext.material,
+          readout.collectorNext.bars,
+          !!readout.collectorUpgrade,
+        )
+        : null,
       cannonOperational: ready && mining.canOperateCannon,
       repairRequirement: this.cannonRepairRequirement,
       repairNeedsPark: false,
@@ -1196,6 +1217,16 @@ export class CrewSession {
     return this.restoration.recoverScrap();
   }
 
+  get buildCosts(): Readonly<Record<BuildKind, MaterialCost>> {
+    const kinds = Object.keys(buildCatalog) as BuildKind[];
+    return Object.fromEntries(
+      kinds.map((kind) => [
+        kind,
+        materialCost(this.inventory, buildMaterial(kind), buildQuantity(kind)),
+      ]),
+    ) as Record<BuildKind, MaterialCost>;
+  }
+
   get buildRows(): readonly BuildRow[] {
     if (!this.construction.rows.length) return [];
     const context = workCapabilityContext(this);
@@ -1217,6 +1248,12 @@ export class CrewSession {
         id: order.id,
         kind: order.kind,
         label: buildCatalog[order.kind],
+        cost: materialCost(
+          this.inventory,
+          buildMaterial(order.kind),
+          quantity,
+          order.reserved || !!order.stage,
+        ),
         status,
         progress:
           order.stage === 'building'
@@ -1860,10 +1897,6 @@ export class CrewSession {
     }
   }
 
-  private upgradeCost(material: MaterialId, quantity: number): UpgradeOption['cost'] {
-    return { material, quantity, available: this.inventory.view(material).available };
-  }
-
   private equipmentOption(kind: StationEquipmentId): EquipmentOption {
     const level = this.equipmentLevels[kind];
     const tier = equipmentTier(level);
@@ -1881,7 +1914,7 @@ export class CrewSession {
       ? 'Restore the equipment first'
       : level === equipmentMaxLevel
         ? 'Maximum level'
-        : `${recipe.input.quantity} × ${materialNames[recipe.input.material]} · ${recipe.durationSeconds} s active work · next evolution L${evolution}`;
+        : `${recipe.durationSeconds} s active work · next evolution L${evolution}`;
     const progress =
       active?.status === 'smelting'
         ? ` · ${Math.floor((active.progressSeconds * 100) / recipe.durationSeconds)}%`
@@ -1894,9 +1927,14 @@ export class CrewSession {
       benefit,
       nextEvolution: evolution,
       cost:
-        active || level === equipmentMaxLevel || !this.equipmentRoomReady(kind)
+        level === equipmentMaxLevel
           ? null
-          : this.upgradeCost(recipe.input.material, recipe.input.quantity),
+          : materialCost(
+            this.inventory,
+            recipe.input.material,
+            recipe.input.quantity,
+            !!active && active.status !== 'waiting-materials',
+          ),
       requirement: active ? productionStatusLabel(active) + progress : requirement,
       detail: `L${level}/${equipmentMaxLevel} · ${benefit} · ${active ? productionStatusLabel(active) + progress : requirement}`,
       canOrder: this.canUpgradeEquipment(kind),
@@ -2063,11 +2101,16 @@ export class CrewSession {
         ? ` · ${Math.min(99, Math.floor((pending.progressSeconds / recipe.durationSeconds) * 100))}%`
         : '';
     const status = pending ? ' · ' + productionStatusLabel(pending) + progress : '';
-    const cost = `${recipe.input.quantity} ${materialNames[recipe.input.material]} · ${recipe.durationSeconds} s active work`;
-    const materials =
-      level === max || pending
+    const cost = `${recipe.durationSeconds} s active work`;
+    const resources =
+      level === max
         ? null
-        : this.upgradeCost(recipe.input.material, recipe.input.quantity);
+        : materialCost(
+          this.inventory,
+          recipe.input.material,
+          recipe.input.quantity,
+          !!pending && pending.status !== 'waiting-materials',
+        );
     if (kind === 'processor' || kind === 'builderTool') {
       const benefit =
         kind === 'processor' ? 'Four active robot slots' : 'Pip can work on construction';
@@ -2081,8 +2124,8 @@ export class CrewSession {
         id: kind,
         label: recipe.label,
         detail: `${benefit} · ${requirement}${status}`,
+        cost: resources,
         canOrder: this.canInstall(kind),
-        cost: this.hasBuilderStation ? materials : null,
       };
     }
     if (basicDriveWork.some((id) => id === kind)) {
@@ -2090,16 +2133,16 @@ export class CrewSession {
         id: kind,
         label: recipe.label,
         detail: (level === max ? 'Installed' : cost) + status,
+        cost: resources,
         canOrder: this.canInstall(kind),
-        cost: materials,
       };
     }
     return {
       id: kind,
       label: recipe.label,
       detail: `Level ${level}/${max} · ${cost}${status}`,
+      cost: resources,
       canOrder: this.canInstall(kind),
-      cost: materials,
     };
   }
 
@@ -2115,21 +2158,17 @@ export class CrewSession {
         options.push({
           id: 'cannon',
           label: 'Upgrade cannon',
-          detail: `L${mining.cannon.level}/${mining.cannonMaxLevel} · ${mining.next.upgradeBars} × ${materialNames[mining.next.upgradeMaterial]} · ${mining.next.upgradeSeconds} s active work`,
+          detail: `L${mining.cannon.level}/${mining.cannonMaxLevel} · ${mining.next.upgradeSeconds} s active work`,
+          cost: mining.cannonCost,
           canOrder: mining.canUpgradeCannon,
-          cost: mining.upgrade
-            ? null
-            : this.upgradeCost(mining.next.upgradeMaterial, mining.next.upgradeBars),
         });
       if (mining.collectorNext)
         options.push({
           id: 'collector',
           label: 'Upgrade collector',
-          detail: `L${mining.collector.level}/${mining.collectorMaxLevel} · ${mining.collectorNext.bars} × ${materialNames[mining.collectorNext.material]} · ${mining.collectorNext.seconds} s active work`,
+          detail: `L${mining.collector.level}/${mining.collectorMaxLevel} · ${mining.collectorNext.seconds} s active work`,
+          cost: mining.collectorCost,
           canOrder: mining.canUpgradeCollector,
-          cost: mining.collectorUpgrade
-            ? null
-            : this.upgradeCost(mining.collectorNext.material, mining.collectorNext.bars),
         });
     } else options.push(this.installationOption('collector'));
     if (this.starterDeck) {
@@ -3094,7 +3133,8 @@ export class CrewSession {
         label: recipe.label,
         stationId: recipe.stationId,
         batch,
-        detail: `${craftStationNames[recipe.stationId]} · ${batch} × ${materialNames[recipe.input.material]} · ${(recipe.durationSeconds / equipmentSpeed(this.equipmentLevels.workshop)).toFixed(1)} s active work · ${recipe.powerWatts} W`,
+        cost: materialCost(this.inventory, recipe.input.material, recipe.input.quantity * batch),
+        detail: `${craftStationNames[recipe.stationId]} · ${(recipe.durationSeconds / equipmentSpeed(this.equipmentLevels.workshop)).toFixed(1)} s active work · ${recipe.powerWatts} W`,
         canOrder:
           this.workshopRestored &&
           this.storageReady &&
@@ -3227,6 +3267,7 @@ export class CrewSession {
           required: recipe.level,
           available,
           inputQuantity: recipe.input.quantity * batch,
+          cost: materialCost(this.inventory, recipe.input.material, recipe.input.quantity * batch),
           input: materialNames[recipe.input.material],
           output: materialNames[recipe.output.material],
           inputMaterial: recipe.input.material,

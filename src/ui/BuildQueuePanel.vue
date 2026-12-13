@@ -7,16 +7,10 @@ import {
 import {
   buildCatalog,
   type BuildKind,
-  buildMaterial,
-  buildQuantity,
 } from '../sim/buildQueue.ts';
-import type {
-  MaterialId,
-  StockView,
-} from '../sim/inventory.ts';
 import {
-  materialNames,
-} from '../sim/inventoryGrid.ts';
+  materialCostDescription,
+} from '../sim/materialCost.ts';
 import type {
   BuildRow,
   CrewSession,
@@ -25,14 +19,14 @@ import {
   capabilityReason,
 } from '../sim/workCapabilities.ts';
 import {
-  default as MaterialCost,
-} from './MaterialCost.vue';
-import {
   default as PixelIcon,
 } from './PixelIcon.vue';
 import {
   default as ReadoutGauge,
 } from './ReadoutGauge.vue';
+import {
+  default as ResourceCost,
+} from './ResourceCost.vue';
 
 const props = defineProps<{
   rows: readonly BuildRow[];
@@ -42,7 +36,7 @@ const props = defineProps<{
   placementValid: boolean;
   docked?: boolean;
   equipmentAvailable?: boolean;
-  stock?: Partial<Record<MaterialId, StockView>>;
+  costs: CrewSession['buildCosts'];
   manageOnly?: boolean;
   advancedModulesAvailable?: boolean;
   corridorsAvailable?: boolean;
@@ -120,17 +114,12 @@ const visiblePlans = computed(() =>
         shownCategories.value.some(({ id }) => id === plan.category) &&
         (plan.kind !== 'hullRoom' || !!props.roomExpansion),
     )
-    .map((plan) => {
-      const material = buildMaterial(plan.kind);
-      return {
-        ...plan,
-        title: 'title' in plan ? plan.title : buildCatalog[plan.kind],
-        action: 'action' in plan ? plan.action : 'Queue ' + buildCatalog[plan.kind],
-        material,
-        quantity: buildQuantity(plan.kind),
-        available: props.stock?.[material]?.available ?? 0,
-      };
-    }));
+    .map((plan) => ({
+      ...plan,
+      title: 'title' in plan ? plan.title : buildCatalog[plan.kind],
+      action: 'action' in plan ? plan.action : 'Queue ' + buildCatalog[plan.kind],
+      cost: props.costs[plan.kind],
+    })));
 
 function chooseCategory(next: BuildCategory): void {
   category.value = category.value === next ? null : next;
@@ -264,7 +253,7 @@ function drop(index: number): void {
         type="button"
         :disabled="!canOrder || (plan.kind === 'hullRoom' && !roomExpansion?.canAdd)"
         :aria-label="plan.action"
-        :title="`${plan.quantity} × ${materialNames[plan.material]} · ${plan.available} available`"
+        :title="materialCostDescription(plan.cost)"
         @click="emit('add', plan.kind)"
       >
         <i
@@ -273,10 +262,8 @@ function drop(index: number): void {
           aria-hidden="true"
         />
         <strong>{{ plan.title }}</strong>
-        <MaterialCost
-          :material="plan.material"
-          :quantity="plan.quantity"
-          :available="plan.available"
+        <ResourceCost
+          :cost="plan.cost"
         />
         <small
           v-if="plan.kind === 'hullRoom' && roomExpansion"
@@ -319,7 +306,9 @@ function drop(index: number): void {
           class="blueprint"
           :class="plans.find((plan) => plan.kind === order.kind)?.shape"
           aria-hidden="true"
-        />{{ order.label }}<small>{{ order.status }}</small></span>
+        />{{ order.label }}<small>{{ order.status }}</small><ResourceCost
+          :cost="order.cost"
+        /></span>
         <button
           type="button"
           :aria-label="'Move ' + order.id + ' up'"
@@ -462,7 +451,7 @@ function drop(index: number): void {
   width: 26px;
   height: 25px;
 }
-.blueprint-catalog.cards .material-cost {
+.blueprint-catalog.cards .resource-cost {
   justify-self: start;
 }
 .blueprint-catalog.cards small {

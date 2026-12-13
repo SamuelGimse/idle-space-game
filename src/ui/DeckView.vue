@@ -14,9 +14,6 @@ import {
   lightControls,
 } from '../render/fixtures.ts';
 import {
-  materialNames,
-} from '../sim/inventoryGrid.ts';
-import {
   cometSearchLabels,
   type Panel,
   settingsTabs,
@@ -69,9 +66,6 @@ import {
   default as MachineStatus,
 } from './MachineStatus.vue';
 import {
-  default as MaterialCost,
-} from './MaterialCost.vue';
-import {
   default as OrderPriorityControls,
 } from './OrderPriorityControls.vue';
 import {
@@ -92,6 +86,12 @@ import {
 import {
   default as ReadoutGauge,
 } from './ReadoutGauge.vue';
+import {
+  default as ResourceAction,
+} from './ResourceAction.vue';
+import {
+  default as ResourceCost,
+} from './ResourceCost.vue';
 import {
   default as ShipClock,
 } from './ShipClock.vue';
@@ -137,6 +137,7 @@ const {
   smelterUpgrade,
   selectedEquipment,
   roomExpansion,
+  buildCosts,
   builtSections,
   builderAssignment,
   roomRecipes,
@@ -1000,6 +1001,7 @@ function changeTransportPolicy(event: Event): void {
                 <BuildQueuePanel
                   manage-only
                   :rows="buildRows"
+                  :costs="buildCosts"
                   :can-order="canOrder && storageReady"
                   :placement-active="false"
                   placement-description=""
@@ -1060,8 +1062,8 @@ function changeTransportPolicy(event: Event): void {
               <BuildQueuePanel
                 :docked="docked"
                 :equipment-available="!legacyLayout"
-                :stock="{ ironBar: ironBars, ...components }"
                 :rows="buildRows"
+                :costs="buildCosts"
                 :can-order="canOrder && storageReady"
                 :placement-active="placementActive"
                 :placement-corridor="placementCorridor"
@@ -1102,23 +1104,21 @@ function changeTransportPolicy(event: Event): void {
                       class="equipment-installation"
                       :title="option.detail"
                     >
-                      <button
-                        type="button"
+                      <ResourceAction
+                        :label="option.label"
+                        :cost="option.cost"
                         :disabled="!option.canOrder"
-                        :title="option.detail"
                         @click="requestUpgrade(option.id)"
                       >
                         <PixelIcon
                           :name="upgradeIcons[option.id]"
-                        />{{ option.label }}
-                      </button>
-                      <MaterialCost
-                        v-if="docked && option.cost"
-                        v-bind="option.cost"
-                      />
+                        />
+                      </ResourceAction>
                       <small
-                        v-else
-                      >{{ option.detail }}</small>
+                        v-if="!docked || !option.cost || option.cost.committed"
+                      >{{
+                        option.detail
+                      }}</small>
                     </div>
                   </template>
                 </template>
@@ -1173,13 +1173,11 @@ function changeTransportPolicy(event: Event): void {
               <small
                 v-if="starterDeck && !pipRestoration.queued"
               >
-                {{ pipRestoration.required }} Iron bars · {{ pipRestoration.available }} available ·
                 {{ pipRestoration.seconds }} s welding
               </small>
               <small
                 v-else-if="!starterDeck"
-              >{{ pipRestoration.requirements }} · {{ pipRestoration.seconds }} s active
-                work</small>
+              >{{ pipRestoration.seconds }} s active work</small>
               <small
                 v-if="pipRestoration.prerequisites.length"
               >Restore first: {{ pipRestoration.prerequisites.join(', ') }}</small>
@@ -1190,20 +1188,23 @@ function changeTransportPolicy(event: Event): void {
                 :maximum="1"
                 :description="`${Math.floor(pipRestoration.progress * 100)}%`"
               />
-              <button
+              <ResourceAction
                 v-if="!starterDeck || !pipRestoration.queued"
-                type="button"
-                :disabled="!pipRestoration.canOrder || !canOrder"
-                @click="commissionPip"
-              >
-                {{
+                :label="
                   starterDeck
                     ? 'Repair Pip'
                     : pipRestoration.queued
                       ? 'Commissioning queued'
                       : 'Commission Pip'
-                }}
-              </button>
+                "
+                :cost="pipRestoration.cost"
+                :disabled="!pipRestoration.canOrder || !canOrder"
+                @click="commissionPip"
+              />
+              <ResourceCost
+                v-else
+                :cost="pipRestoration.cost"
+              />
             </template>
             <template
               v-else-if="panel === 'robot'"
@@ -1673,7 +1674,7 @@ function changeTransportPolicy(event: Event): void {
                   :maximum="1"
                   :description="`${Math.floor(restoreRoom.progress * 100)}%`"
                 />
-                <small>{{ restoreRoom.requirements }} · {{ restoreRoom.seconds }} s active work</small>
+                <small>{{ restoreRoom.seconds }} s active work</small>
                 <small
                   v-if="restoreRoom.prerequisites.length"
                 >Restore first: {{ restoreRoom.prerequisites.join(', ') }}</small>
@@ -1683,13 +1684,12 @@ function changeTransportPolicy(event: Event): void {
                 >{{
                   restoreRoom.queueRequirement
                 }}</small>
-                <button
-                  type="button"
+                <ResourceAction
+                  :label="restoreRoom.queued ? 'Restoration queued' : 'Restore Room'"
+                  :cost="restoreRoom.cost"
                   :disabled="!restoreRoom.canOrder || !canOrder"
                   @click="orderRestoration"
-                >
-                  {{ restoreRoom.queued ? 'Restoration queued' : 'Restore Room' }}
-                </button>
+                />
               </template>
               <small
                 v-else-if="restoreRoom.locked"
@@ -1707,13 +1707,12 @@ function changeTransportPolicy(event: Event): void {
                   :key="recipe.id"
                 >
                   <small>{{ recipe.detail }}</small>
-                  <button
-                    type="button"
+                  <ResourceAction
+                    :label="recipe.label"
+                    :cost="recipe.cost"
                     :disabled="!recipe.canOrder"
                     @click="requestCraft(recipe.id)"
-                  >
-                    {{ recipe.label }}
-                  </button>
+                  />
                 </div>
                 <small>Metal plates: {{ components.metalPlate.total }} · Mechanical parts:
                   {{ components.mechanicalPart.total }}</small>
@@ -1983,15 +1982,12 @@ function changeTransportPolicy(event: Event): void {
               <template
                 v-if="miningReadout.collectorNext"
               >
-                <small>Next level: {{ miningReadout.collectorNext.bars }} ×
-                  {{ materialNames[miningReadout.collectorNext.material] }} ·
-                  {{ miningReadout.collectorNext.seconds }} s active work</small>
-                <button
-                  type="button"
+                <small>Next level · {{ miningReadout.collectorNext.seconds }} s active work</small>
+                <ResourceAction
+                  label="Open Construction PC"
+                  :cost="miningReadout.collectorCost"
                   @click="select(stationFor('constructionPc'))"
-                >
-                  Open Construction PC
-                </button>
+                />
               </template>
               <template
                 v-if="miningReadout.collectorUpgrade"

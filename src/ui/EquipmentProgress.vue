@@ -7,11 +7,11 @@ import {
   default as EquipmentLevel,
 } from './EquipmentLevel.vue';
 import {
-  default as MaterialCost,
-} from './MaterialCost.vue';
-import {
   default as PixelIcon,
 } from './PixelIcon.vue';
+import {
+  default as ResourceAction,
+} from './ResourceAction.vue';
 
 defineProps<{
   option: CrewSession['equipmentOptions'][number];
@@ -39,25 +39,20 @@ const emit = defineEmits<{ upgrade: [id: UpgradeKind] }>();
     <small
       v-if="!compact"
     >{{ option.benefit }}</small>
-    <MaterialCost
-      v-if="compact && option.cost"
-      v-bind="option.cost"
-    />
     <small
-      v-else
+      v-if="!compact || !option.cost || option.cost.committed"
     >{{ option.requirement }}</small>
-    <button
-      type="button"
+    <ResourceAction
+      :label="option.label"
+      :cost="option.cost"
       :disabled="!option.canOrder"
-      :title="option.detail"
       @click="emit('upgrade', option.id)"
     >
       <PixelIcon
         v-if="icon"
         :name="icon"
       />
-      {{ option.label }}
-    </button>
+    </ResourceAction>
   </div>
 </template>
 
@@ -81,7 +76,7 @@ header {
 .equipment-progress.compact {
   align-content: start;
   justify-items: start;
-  flex: 0 1 175px;
+  flex: 0 1 168px;
   min-width: 0;
 }
 .equipment-progress.compact button {
