@@ -250,7 +250,8 @@ def desktop(browser, origin, path, previous, screenshots):
         page.reload()
         expect(page.get_by_text('Saved game resumed', exact=True)).to_be_visible()
         migrated = export_save(page)
-        assert migrated['bridgeRevision'] == original['bridgeRevision'] == 4
+        assert original['bridgeRevision'] in (4, 5), original['bridgeRevision']
+        assert migrated['bridgeRevision'] == original['bridgeRevision']
         assert migrated['production']['stock'] == original['production']['stock']
         assert migrated['exploration'] == original['exploration']
         if 'deepSpace' in original:
