@@ -31,6 +31,9 @@ import {
   capabilityReason,
 } from '../sim/workCapabilities.ts';
 import {
+  default as AlienLab,
+} from './AlienLab.vue';
+import {
   default as BlueprintPlacement,
 } from './BlueprintPlacement.vue';
 import {
@@ -121,6 +124,7 @@ import {
 
 const props = defineProps<{ sprites: SpriteSet }>();
 const deepSpaceOpen = ref(false);
+const shownWorkTabs = computed(() => workTabs.filter((tab) => tab.id !== 'industry' || starterDeck));
 const deepSpaceContact = ref<string | null>(null);
 
 function openDeepSpace(contact: string | null = null): void {
@@ -152,6 +156,10 @@ const {
   roomRecipes,
   starterDeck,
   crewProgress,
+  alienLab,
+  analyzeAlienSample,
+  activateAlienSample,
+  chooseEngineeringBranch,
   surveySession,
   surveyRevision,
   planetSurvey,
@@ -372,6 +380,7 @@ const panelIcons = {
   tasks: 'tasks',
   station: 'tasks',
   skills: 'tasks',
+  alienLab: 'radar',
 } as const satisfies Record<Exclude<DeckPanel, ''>, string>;
 const panelIcon = computed(() => (panel.value ? panelIcons[panel.value] : 'tasks'));
 const docked = computed(() => starterDeck && controls.value);
@@ -936,9 +945,17 @@ function changeTransportPolicy(event: Event): void {
                 "
               />
             </section>
+            <AlienLab
+              v-if="panel === 'alienLab'"
+              :lab="alienLab"
+              @analyze="analyzeAlienSample"
+              @activate="activateAlienSample"
+            />
             <CrewSkills
-              v-if="panel === 'skills'"
+              v-else-if="panel === 'skills'"
               :progress="crewProgress"
+              @engineering-branch="chooseEngineeringBranch"
+              @alien-lab="show('alienLab')"
             />
             <small
               v-else-if="panel === 'computer' && !workPcAvailable"
@@ -957,7 +974,7 @@ function changeTransportPolicy(event: Event): void {
                 class="tabs"
               >
                 <button
-                  v-for="tab in workTabs"
+                  v-for="tab in shownWorkTabs"
                   :key="tab.id"
                   type="button"
                   :aria-pressed="workTab === tab.id"

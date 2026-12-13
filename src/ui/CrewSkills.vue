@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+  ref,
+} from 'vue';
+
+import {
+  type EngineeringBranch,
+  engineeringBranches,
+} from '../sim/crewProgression.ts';
 import type {
   CrewSession,
 } from '../sim/session.ts';
@@ -10,9 +18,62 @@ import {
 } from './ReadoutGauge.vue';
 
 defineProps<{ progress: CrewSession['crewProgress'] }>();
+const emit = defineEmits<{ engineeringBranch: [branch: EngineeringBranch | null]; alienLab: [] }>();
+const treeOpen = ref(false);
+const branchCards = {
+  shipwright: {
+    name: 'Shipwright',
+    icon: 'route',
+    effects: [
+      {
+        level: 3,
+        icon: 'route',
+        label: 'Corridors first',
+        detail: 'Prioritize reachable corridors',
+      },
+      {
+        level: 8,
+        icon: 'build',
+        label: 'Batch assembly',
+        detail: 'Chain matching hull sections without a separate inspection walk',
+      },
+      {
+        level: 15,
+        icon: 'door',
+        label: 'On-site sign-off',
+        detail:
+          'Finish hull and corridor inspections on site and continue directly to the next job',
+      },
+    ],
+  },
+  installer: {
+    name: 'Installer',
+    icon: 'build',
+    effects: [
+      {
+        level: 3,
+        icon: 'build',
+        label: 'Modules first',
+        detail: 'Prioritize reachable equipment modules',
+      },
+      {
+        level: 8,
+        icon: 'robot',
+        label: 'Chain setup',
+        detail: 'Prepare the next ready equipment module without a separate inspection walk',
+      },
+      {
+        level: 15,
+        icon: 'power',
+        label: 'Direct commissioning',
+        detail: 'Finish equipment module checks on site and continue directly to the next job',
+      },
+    ],
+  },
+} as const;
 
 const skills = {
-  piloting: { name: 'Piloting', icon: 'route', source: 'Visit new sectors' },
+
   mining: { name: 'Mining', icon: 'furnace', source: 'Extract and deliver raw materials' },
   exploration: { name: 'Exploration', icon: 'radar', source: 'Record new discoveries' },
   logistics: {
@@ -25,6 +86,22 @@ const skills = {
   engineering: { name: 'Engineering', icon: 'build', source: 'Build rooms and install upgrades' },
   crafting: { name: 'Crafting', icon: 'furnace', source: 'Craft parts and smelt materials' },
   robotics: { name: 'Robotics', icon: 'robot', source: 'Repair Pip and install robot hardware' },
+  farming: {
+    name: 'Farming',
+    icon: 'plant',
+    source: 'Harvest crops and cultivate food · level bonus improves crop growth',
+  },
+  alienResearch: {
+    name: 'Alien Research',
+    icon: 'radar',
+    source:
+      'Analyze biological samples in the Alien Research Lab to unlock active specimen bonuses',
+  },
+  piloting: {
+    name: 'Piloting',
+    icon: 'helm',
+    source: 'Fly through new navigation cells · manual flying earns full XP, autopilot earns 10%',
+  },
 } as const;
 
 function experienceText(earned: number, required: number): string {
@@ -56,7 +133,30 @@ function experienceText(earned: number, required: number): string {
           <PixelIcon
             :name="skills[entry.skill].icon"
           />
-          <strong>{{ skills[entry.skill].name }}</strong>
+          <button
+            v-if="entry.skill === 'engineering'"
+            class="tree-toggle"
+            type="button"
+            aria-controls="engineering-branches"
+            :aria-expanded="treeOpen"
+            @click="treeOpen = !treeOpen"
+          >
+            Engineering
+            <span
+              aria-hidden="true"
+            >{{ treeOpen ? '▴' : '▾' }}</span>
+          </button>
+          <button
+            v-else-if="entry.skill === 'alienResearch'"
+            class="tree-toggle"
+            type="button"
+            @click="emit('alienLab')"
+          >
+            Alien Research
+          </button>
+          <strong
+            v-else
+          >{{ skills[entry.skill].name }}</strong>
           <b>L{{ entry.level }}</b>
         </header>
         <progress
@@ -75,6 +175,66 @@ function experienceText(earned: number, required: number): string {
         </div>
       </li>
     </ul>
+    <section
+      v-if="treeOpen"
+      id="engineering-branches"
+      class="engineering-tree"
+      aria-label="Engineering branches"
+    >
+      <header>
+        <span
+          v-if="!progress.engineering.unlocked"
+        >Unlock at Engineering L{{ progress.engineering.requiredLevel }} with Build PC
+          online</span>
+        <button
+          v-else
+          class="default-branch"
+          type="button"
+          :aria-pressed="progress.engineering.branch === null"
+          @click="emit('engineeringBranch', null)"
+        >
+          Queue order
+        </button>
+      </header>
+      <div
+        class="branch-choices"
+      >
+        <button
+          v-for="branch in engineeringBranches"
+          :key="branch"
+          class="branch"
+          type="button"
+          :aria-pressed="progress.engineering.branch === branch"
+          :disabled="!progress.engineering.unlocked"
+          @click="emit('engineeringBranch', branch)"
+        >
+          <PixelIcon
+            :name="branchCards[branch].icon"
+          />
+          <span>
+            <strong>{{ branchCards[branch].name }}</strong>
+            <span
+              v-for="effect in branchCards[branch].effects"
+              :key="effect.level"
+              class="branch-effect"
+              :class="{
+                available: progress.engineering.level >= effect.level,
+                active:
+                  progress.engineering.branch === branch &&
+                  progress.engineering.level >= effect.level,
+              }"
+              :title="effect.detail"
+            >
+              <b>L{{ effect.level }}</b>
+              <PixelIcon
+                :name="effect.icon"
+              />
+              <small>{{ effect.label }}</small>
+            </span>
+          </span>
+        </button>
+      </div>
+    </section>
   </section>
 </template>
 
@@ -155,5 +315,115 @@ progress::-webkit-progress-value {
 }
 progress::-moz-progress-bar {
   background: var(--accent);
+}
+.tree-toggle,
+.default-branch,
+.branch {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #5f5145;
+  background: #25242a;
+  color: #efd8b9;
+  font-family: inherit;
+  cursor: pointer;
+}
+.tree-toggle:hover,
+.default-branch:hover,
+.branch:hover,
+.tree-toggle[aria-expanded='true'],
+.default-branch[aria-pressed='true'],
+.branch[aria-pressed='true'] {
+  border-color: #ba864e;
+  background: #493222;
+  color: #ffe1a6;
+}
+.branch:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.tree-toggle {
+  height: auto;
+  padding: 0 3px;
+  margin-right: auto;
+  gap: 4px;
+  font-size: 13px;
+}
+.engineering-tree {
+  display: grid;
+  gap: 10px;
+  padding: 6px;
+  border: 1px solid #554639;
+  background: #15191f;
+}
+.engineering-tree > header {
+  justify-content: center;
+  min-height: 24px;
+  color: #c5b39c;
+  font-size: 12px;
+  text-align: center;
+}
+.default-branch {
+  height: 24px;
+  padding: 2px 8px;
+  font-size: 12px;
+}
+.branch-choices {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.branch-choices::before {
+  position: absolute;
+  inset: -6px 25% auto;
+  height: 5px;
+  border: solid #876744;
+  border-width: 1px 1px 0;
+  content: '';
+  pointer-events: none;
+}
+.branch {
+  justify-content: flex-start;
+  min-height: 44px;
+  height: auto;
+  gap: 6px;
+  padding: 4px 6px;
+  text-align: left;
+  white-space: normal;
+}
+.branch > span {
+  display: grid;
+  gap: 5px;
+  width: 100%;
+}
+.branch-effect {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  opacity: 0.4;
+}
+.branch-effect.available {
+  opacity: 1;
+}
+.branch-effect.active b {
+  color: #97d4bd;
+}
+.branch-effect b {
+  font-size: 10px;
+  min-width: 18px;
+}
+.branch-effect svg {
+  width: 12px;
+  height: 12px;
+}
+.branch-effect small {
+  font-size: 11px;
+}
+.branch strong {
+  font-size: 13px;
+}
+.branch small {
+  color: #c5b39c;
+  font-size: 11px;
 }
 </style>

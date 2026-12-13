@@ -22,6 +22,7 @@ export const expansionModuleNames = {
   robotBay: 'Robot Bay',
   probeBay: 'Probe Bay',
   droneDock: 'Drone Dock',
+  alienResearchLab: 'Alien Research Lab',
 } as const satisfies Record<ExpansionRoomKind, string>;
 
 export function isExpansionRoomKind(kind: string): kind is ExpansionRoomKind {
@@ -36,6 +37,12 @@ type ModuleEquipment = {
 };
 
 const equipment = {
+  alienResearchLab: {
+    fixture: { id: 'alienResearchBench', x: 1, y: 1, width: 3, height: 2 },
+    point: { x: 2, y: 3 },
+    name: 'Alien Research Lab',
+    facing: 'north',
+  },
   advancedWorkshop: {
     fixture: { id: 'advancedWorkbench', x: 1, y: 3, width: 3, height: 1 },
     point: { x: 2, y: 2 },
@@ -61,7 +68,7 @@ const equipment = {
     facing: 'north',
   },
 } as const satisfies Record<
-  'advancedWorkshop' | 'robotBay' | 'probeBay' | 'droneDock',
+  'advancedWorkshop' | 'robotBay' | 'probeBay' | 'droneDock' | 'alienResearchLab',
   ModuleEquipment
 >;
 

@@ -6,6 +6,7 @@ import {
 
 import {
   industryRooms,
+  isIndustryRoomKind,
 } from '../content/industryRooms.ts';
 import {
   buildCatalog,
@@ -95,6 +96,7 @@ const plans = [
   { kind: 'robotBay', category: 'modules', shape: 'room-shape robot-room' },
   { kind: 'probeBay', category: 'modules', shape: 'room-shape probe-room' },
   { kind: 'droneDock', category: 'modules', shape: 'room-shape drone-room' },
+  { kind: 'alienResearchLab', category: 'modules', shape: 'room-shape probe-room' },
   { kind: 'corridor-straight', category: 'corridors', shape: 'corridor-straight' },
   { kind: 'corridor-corner', category: 'corridors', shape: 'corridor-corner' },
   { kind: 'corridor-tee', category: 'corridors', shape: 'corridor-tee' },
@@ -112,7 +114,8 @@ const visiblePlans = computed(() =>
       (plan) =>
         (!props.docked || plan.category === category.value) &&
         shownCategories.value.some(({ id }) => id === plan.category) &&
-        (plan.kind !== 'hullRoom' || !!props.roomExpansion),
+        (plan.kind !== 'hullRoom' || !!props.roomExpansion) &&
+        (!isIndustryRoomKind(plan.kind) || props.advancedModulesAvailable),
     )
     .map((plan) => ({
       ...plan,

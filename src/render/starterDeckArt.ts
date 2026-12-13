@@ -6,6 +6,9 @@ import {
   type Room,
   roundedBowFloorWidth,
 } from '../sim/ship.ts';
+import {
+  paintAlienBench,
+} from './alienLabArt.ts';
 import type {
   EquipmentArt,
 } from './crew.ts';
@@ -464,6 +467,9 @@ export function paintStarterFixture(c: Surface, fixture: Fixture): boolean {
     case 'advancedWorkbench':
       machine(c, fixture);
       break;
+    case 'alienResearchBench':
+      paintAlienBench(c);
+      break;
     case 'evaLocker':
       suitLocker(c);
       break;
@@ -530,6 +536,16 @@ function paintEngineConnections(c: Surface): void {
 export function paintStarterFloor(c: Surface, room: Room): void {
   const width = room.width * tile;
   const height = room.height * tile;
+  if (room.moduleKind === 'alienResearchLab') {
+    block(c, 0, 0, width, height, '#22475045');
+    for (const x of [4, width - 6]) {
+      block(c, x, 8, 2, height - 18, '#284349');
+      block(c, x, 10, 1, height - 22, '#8a7459');
+    }
+    block(c, 12, height - 17, width - 24, 1, '#7b9b9638');
+    block(c, 12, height - 16, width - 24, 3, '#1c3037');
+    block(c, 13, height - 16, width - 26, 1, '#7a9e91');
+  }
   switch (room.id) {
     case 'main-corridor':
       corridor(c, width, height);

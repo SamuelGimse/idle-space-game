@@ -106,7 +106,7 @@ import type {
   BeltRow,
 } from './workBelt.ts';
 
-export type DeckPanel = Panel | 'skills';
+export type DeckPanel = Panel | 'skills' | 'alienLab';
 
 export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => void) {
   const home = createSelectedHome();
@@ -608,6 +608,10 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
     void queueRevision.value;
     return session.collectorAvailable;
   });
+  const alienLab = computed(() => {
+    void queueRevision.value;
+    return session.alienReadout;
+  });
   const crewProgress = computed(() => {
     void queueRevision.value;
     return session.crewProgress;
@@ -617,6 +621,7 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
     const titles: Record<DeckPanel, string> = {
       '': '',
       skills: 'Crew skills',
+      alienLab: 'Alien Research Lab',
       furniture: selectedFurniture.value,
       station: selection.value?.name ?? 'Equipment',
       computer: 'Work PC',
@@ -777,7 +782,10 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
     close();
     controls.value = true;
     selectedRoomId.value = id;
-    panel.value = 'room';
+    panel.value =
+      world.rooms.find((room) => room.id === id)?.moduleKind === 'alienResearchLab'
+        ? 'alienLab'
+        : 'room';
     queueRevision.value++;
   }
   function select(station: Station | undefined) {
@@ -821,7 +829,7 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
     selection.value = station;
     selectedSpaceTarget.value = null;
     hovered.value = undefined;
-    panel.value = stationPanelFor(station.id);
+    panel.value = station.id === 'alienResearchBench' ? 'alienLab' : stationPanelFor(station.id);
     if (panel.value === 'computer') workTab.value = 'work';
     session.setComputerOpen(station.id === 'desk');
     void nextTick(() => actionButton.value?.focus({ preventScroll: true }));
@@ -1699,6 +1707,18 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
     settingsTab,
     panelTitle,
     crewProgress,
+    alienLab,
+    analyzeAlienSample: (id: string) => {
+      if (!session.researchAlienSample(id)) inform('Lab unavailable or research queue full');
+      update();
+    },
+    activateAlienSample: (id: string) => {
+      session.toggleAlienSample(id);
+      update();
+    },
+    chooseEngineeringBranch: (branch: CrewSession['crewProgress']['engineering']['branch']) => {
+      if (session.chooseEngineeringBranch(branch)) update();
+    },
     activeProgress,
     brakeFlight,
     toggleTargetOrbit,

@@ -18,6 +18,7 @@ export const starterRoomStations: Readonly<Record<string, readonly Station['id']
   airlock: ['probeCradle'],
   probeBay: ['probeCradle'],
   robotBay: ['bayRobotDock'],
+  alienResearchLab: ['alienResearchBench'],
 };
 export const starterBulkheads = [
   { id: 'port-cross-n1', roomId: 'kitchen', column: 2, facing: 'north' },

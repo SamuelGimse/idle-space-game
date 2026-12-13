@@ -24,6 +24,7 @@ export type Room = Rectangle & {
     | 'robotBay'
     | 'probeBay'
     | 'droneDock'
+    | 'alienResearchLab'
     | import('../content/industryRooms.ts').IndustryRoomKind;
   readonly roundedBow?: true;
   readonly corridor?: {
@@ -93,6 +94,7 @@ export type Fixture = Rectangle & {
     | 'bayRobotDock'
     | 'advancedProbeCradle'
     | 'droneDock'
+    | 'alienResearchBench'
     | `machine:${string}`;
 };
 

@@ -918,7 +918,7 @@ async function start(): Promise<void> {
       ),
     );
     container.append(
-      tabBar(workTabs, workTab, (tab) => {
+      tabBar(workTabs.filter((tab) => tab.id !== 'industry'), workTab, (tab) => {
         workTab = tab;
         renderPanel();
       }),

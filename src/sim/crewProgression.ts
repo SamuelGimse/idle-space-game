@@ -1,38 +1,17 @@
-export const crewSkills = [
-  'mechanics',
-  'engineering',
-  'crafting',
-  'robotics',
-  'piloting',
-  'mining',
-  'exploration',
-  'logistics',
-  'research',
-] as const;
+export const crewSkills = ['mechanics', 'engineering', 'crafting', 'robotics', 'farming', 'piloting', 'alienResearch', 'mining', 'exploration', 'logistics', 'research'] as const;
 export type CrewSkill = (typeof crewSkills)[number];
-type CrewExperience = Partial<Record<CrewSkill, number>> &
-  Record<'mechanics' | 'engineering' | 'crafting' | 'robotics', number>;
-type CompleteExperience = Record<CrewSkill, number>;
-
+export const engineeringBranches = ['shipwright', 'installer'] as const;
+export type EngineeringBranch = (typeof engineeringBranches)[number];
+export const engineeringBranchLevel = 3;
+export function isEngineeringBranch(value: unknown): value is EngineeringBranch { return engineeringBranches.some((branch) => branch === value); }
+type CrewExperience = Record<CrewSkill, number>;
+export type SavedCrewExperience = Partial<CrewExperience> & Record<'mechanics' | 'engineering' | 'crafting' | 'robotics', number>;
 const experienceTolerance = 1e-8;
-
-export function restoreCrewExperience(saved?: CrewExperience): CompleteExperience {
-  if (saved === undefined)
-    return Object.fromEntries(crewSkills.map((skill) => [skill, 0])) as CompleteExperience;
-  if (
-    !saved ||
-    typeof saved !== 'object' ||
-    ['mechanics', 'engineering', 'crafting', 'robotics'].some(
-      (skill) => !Object.hasOwn(saved, skill),
-    ) ||
-    Object.keys(saved).some((key) => !crewSkills.includes(key as CrewSkill)) ||
-    crewSkills.some((skill) => !Number.isFinite(saved[skill] ?? 0) || (saved[skill] ?? 0) < 0) ||
-    crewSkills.reduce((total, skill) => total + (saved[skill] ?? 0), 0) > Number.MAX_SAFE_INTEGER
-  )
-    throw new Error('Invalid crew experience');
-  return Object.fromEntries(
-    crewSkills.map((skill) => [skill, saved[skill] ?? 0]),
-  ) as CompleteExperience;
+export function restoreCrewExperience(saved?: SavedCrewExperience): CrewExperience {
+  const initial = Object.fromEntries(crewSkills.map((skill) => [skill, 0])) as CrewExperience;
+  if (saved === undefined) return initial;
+  if (!saved || typeof saved !== 'object' || ['mechanics', 'engineering', 'crafting', 'robotics'].some((skill) => !Object.hasOwn(saved, skill)) || Object.keys(saved).some((key) => !crewSkills.some((skill) => skill === key)) || crewSkills.some((skill) => !Number.isFinite(saved[skill] ?? 0) || (saved[skill] ?? 0) < 0) || crewSkills.reduce((sum, skill) => sum + (saved[skill] ?? 0), 0) > Number.MAX_SAFE_INTEGER) throw new Error('Invalid crew experience');
+  return Object.fromEntries(crewSkills.map((skill) => [skill, saved[skill] ?? 0])) as CrewExperience;
 }
 
 export function experienceLevel(xp: number): number {
