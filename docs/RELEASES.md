@@ -11,6 +11,12 @@
 
 42e applies the existing meal patch to the actual 42d HTML rather than the older 42c TypeScript source. The patch introduces physical portion collection, scheduled meals, food reservation and return, and temporary food bonuses as documented in [the experiment](../experiments/42e-meals/README.md). The experimental IndexedDB database, local storage journal and writer lock have separate names. Export a stable save before testing. Do not import an experimental save back into the stable build.
 
+## Active GPU sky publication — 13 December 2026
+
+The compact publication now requests `renderer=auto` before game startup. Supported browsers use WebGL2 for stars, nebula textures, biome haze and dust; unavailable or lost WebGL contexts use Canvas. An explicit `?renderer=canvas2d` choice is retained. Ship interiors, lighting, planets, objects and effects still use the existing Canvas renderer in this source version. This publication establishes backend activity and compatibility, not a hardware FPS improvement.
+
+Published source is merge `925037d20d29cb01a89b0418416131879da7a579` from PR #110. All eleven source jobs passed in [CI 49153949844](https://github.com/SamuelGimse/idle-space-game/actions/runs/49153949844), including WebGL texture/parity/context-loss checks. The exact locally built compact artifact passed automatic GPU selection/drawing, resize, explicit Canvas, unavailable WebGL and context-loss fallback, furnace, Industry, previous-v5 migration, Deep Space and fresh Svale/Pip/hull-room progression. [Build metadata](starter-deck-build.json) records the source, HTML configuration transform and exact artifact hashes. Existing saves and the prior flight/magnet improvements are preserved.
+
 ## Flight and magnetic collection performance — 13 December 2026
 
 [PR #109](https://github.com/SamuelGimse/idle-space-game/pull/109) reduces lighting readbacks, reuses the magnetic field texture, avoids rendering invisible fragments and accelerates capture selection. Local seeded probes measured 23% higher flight FPS, 16% with 512 visible fragments under magnetic attraction and 47% with offscreen fragments. The stationary scene showed no improvement; these figures are host-specific measurements.

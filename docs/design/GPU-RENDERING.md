@@ -33,3 +33,9 @@ Cloud generation and draw command generation still run on the CPU.
 No published artifact should be replaced before source CI, actual browser
 fallback, visual parity and performance evidence pass. GPU support alone is not
 a measured speed improvement.
+
+## Owner-activated compact publication
+
+The owner requested activation of merge `925037d20d29cb01a89b0418416131879da7a579` on 13 December 2026. The published compact HTML selects the existing `renderer=auto` option before boot when the URL has no renderer choice; explicit choices, other parameters, hash and save namespace remain intact. This is a release configuration transform, recorded in `starter-deck-build.json`, rather than a change to the shared source's renderer default. Other published editions are preserved.
+
+All eleven source jobs passed in CI `49153949844`. The exact compact artifact is verified by `qa/phase4/browser-gpu-release.py`: actual WebGL draws/composition, resize, explicit Canvas, missing WebGL and context loss. Automated GPU tests use SwiftShader and do not establish physical-GPU speed. Furnace/Industry, previous-v5 migration, Deep Space and fresh Svale/Pip/hull-room browsers cover the same file. Planning handoff: record this active publication in the sole worklist; full-scene WebGL and fivefold starting robot batteries are the owner's subsequent requests, not completed by this sky-only release.
