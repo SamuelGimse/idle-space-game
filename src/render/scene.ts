@@ -1377,18 +1377,28 @@ export function startScene(
       screen.restore();
     }
     paintOriented(() => {
-      if (
-        mining &&
-        (state.miningRange === 'collector' || (!world.starterDeck && mining.collector.active))
-      ) {
-        paintRange(
-          screen,
-          relativePoint(mining.collector.rangeOrigin),
-          mining.collector.range * camera.zoom,
-          mining.collectorNorth ? null : 0,
-          '#7de5c2c0',
-          '#6dc1ab28',
+      const inspectingCollector = state.miningRange === 'collector';
+      if (mining && (inspectingCollector || mining.collector.active)) {
+        const center = relativePoint(mining.collector.rangeOrigin);
+        const radius = mining.collector.range * camera.zoom;
+        const field = screen.createRadialGradient(
+          center.x,
+          center.y,
+          0,
+          center.x,
+          center.y,
+          radius,
         );
+        const fieldColor = inspectingCollector ? '#6dc1ab40' : '#6dc1ab24';
+        field.addColorStop(0, fieldColor);
+        field.addColorStop(0.75, fieldColor);
+        field.addColorStop(1, '#6dc1ab00');
+        screen.save();
+        screen.beginPath();
+        screen.arc(center.x, center.y, radius, 0, mining.collectorNorth ? 2 * Math.PI : Math.PI);
+        screen.fillStyle = field;
+        screen.fill();
+        screen.restore();
       }
       if (mining && state.miningRange === 'cannon') {
         if (mining.bow.length) {

@@ -71,8 +71,11 @@ their room menus. Callum's manual flight pose aligns with the pilot seat.
 Ellie can choose eleven free-time activities. The ship and equipment have visual consoles, and the cannon controls open in the selected cannon card. Chromium checks covered the new controls, all eleven activities, saving mid-play, resuming a checkpoint from the previous published v4 build, and progression from Svale to Pip and a hull room. [Build metadata](starter-deck-build.json) identifies the source revision and the exact tested HTML artifact.
 
 The starter magnet's range is centered on the ship and starts at 320 source
-pixels. The full-circle overlay follows that center, while fragments and ambient
-salvage are pulled to the physical intake on the side of the ship. Existing
+pixels. The soft field follows that center, while fragments and ambient
+salvage are pulled to the physical intake on the side of the ship. A faint field
+appears during active pulling with the menu closed. The menu shows the stronger
+range preview. Its visible glow extends through three quarters of the range and fades
+to transparency across the outer quarter. Existing
 checkpoints use the updated range.
 
 Pip starts damaged in Cargo. Callum carries him to the Workshop and repairs him with three iron bars and 60 seconds of welding. Pip blinks blue while charging. The magnetic collector keeps collecting with an unlimited buffer and blinks red while a full Cargo hold blocks unloading.
