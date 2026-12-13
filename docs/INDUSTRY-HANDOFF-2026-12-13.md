@@ -1,11 +1,12 @@
 # Industry audit implementation — coding handoff
 
-This is implementation evidence for the supplied [audit](design/INDUSTRY-AUDIT-2026-12-13.md), not a replacement for `Arbeidsplan.md`. The audit's proposed balance values and visual families are not release acceptance. The branch integrates main through `a577e17`, including Engineering milestones, Farming, Piloting and Alien Research Lab. Published HTML, release manifests, original catalogue JSON and approved asset files are unchanged by this task.
+This is implementation evidence for the supplied [audit](design/INDUSTRY-AUDIT-2026-12-13.md), not a replacement for `Arbeidsplan.md`. The audit's proposed balance values and visual families are not release acceptance. The branch integrates main through `25ce681451c43452a7f9df8d0a94278e5829c831`, including Engineering milestones, Farming, Piloting, Alien Research Lab and the centered 320-pixel starter magnet with its latest soft field. Published HTML, release manifests, original catalogue JSON and approved asset files are unchanged by this task relative to that main revision.
 
 ## Implemented behavior
 
 - The original catalogue is registered as typed runtime content: 30 original materials mapped into 35 stable stock IDs, 79 R recipes, 29 T technologies and 19 U refits. Existing prototype material IDs, recipes and save namespace remain supported. Catalogue power units are converted at 15 W/P to match the existing 4 P / 60 W furnace.
 - One shared inventory atomically reserves all recipe ingredients. Physical solid cargo belongs to a particular worker; fluid inputs remain reserved in tanks until delivery. Each machine has its own active order and queue. A shortage leaves an order waiting without partially reserving its other ingredients.
+- Per-machine Auto saves one selected product for each compatible production machine, including glass on a furnace. Automatic batches use no Work slot and are hidden from the Work belt. New batches and crew service wait for an empty Work queue; manual jobs reclaim uncollected automatic reservations. Already carried loads finish safely. A paid batch may finish to supply an ingredient needed by a waiting manual job. Operator crafting, concurrent furnace choices, off/reload, repair during a batch and Callum's night schedule have focused coverage. The original furnace console also offers the new product selector.
 - Room shells and machines have separate identities. New footprints and service approaches must preserve routes, doors and existing stations. Repeated legacy specialized modules receive unique fixtures. Room capacity grows with technology; the geometric safety ceiling is 256, rather than a permanent 12-room cap.
 - New solar panels, batteries, mounted electric engines, independent extraction profiles, per-instance condition/refits, refinery tanks/pipes, fuel plants and charged warp drives participate in the existing simulation. Solid rig output uses the existing physical delivery queue.
 - Manufactured haulers and operator robots reuse actor traffic, charging, processor slots and worker custody. Two haulers are exercised together across a portable save.
@@ -40,6 +41,16 @@ Additional limits: installed Boost Engine instances currently add electric thrus
 ## Validation and source pointers
 
 Final command results and delivery SHA are recorded with the final handoff commit. Core checks: Node 24 `npm run verify`; `qa/phase4/browser-starter-progression.py`; `qa/phase4/browser-industry.py`. The latter explicitly imports a material-seeded fixture and is not evidence of fresh-game balance. Browser screenshots, ledgers and traces go to ignored `qa-output/` and the CI artifact; generated evidence is excluded from source formatting.
+
+Final runtime/source candidate: `89b270334a7babba3b3227fcb148ccb996e2f92c`. Per-machine Auto implementation: `3ee00530546e38fe97c0f17c5269cfe0a76456f8`. The handoff-only delivery commit and remote receipt are linked by the draft PR.
+
+| Final check | Result |
+| --- | --- |
+| Node 24 `npm run verify` | PASS on the final candidate: formatting, lint with zero warnings, Vue/TypeScript, 377/377 tests in 62 files, Vite build, all 13 smoke suites (88/88 assertions). |
+| Industry Chromium integration | PASS: image loading, bounded desktop console, 390 px layout without horizontal overflow, multi-material physical craft/research, portable saves, native furnace Auto Glass, a saved per-instance product, physical automatic output, 0/3 Work slots and switching Auto off. |
+| Fresh compact starter Chromium | PASS after Auto on `3ee0053`: original zero-stock start through Svale, EVA, physical mining, smelting, Workshop, Pip and a completed hull room. The later main merge adds magnet rendering and publication metadata. |
+
+The standalone browser persistence/catch-up regression passed on `c4ace4f`: 30-minute foreground/background equality, reopening a day later, aborted IndexedDB backup, single-writer protection, portable import and atomic rejection. The subsequent requested per-machine Auto change has dedicated simulation and browser coverage and is included in the final verification below. These are local results; GitHub Actions and human visual acceptance are separate gates.
 
 The host exposes 12 CPUs. An unrestricted full run intermittently timed out the existing propulsion test and the new fleet integration test under CPU contention (367/369 passed); a bounded four-worker run passed 369/369. `vitest.config.ts` retains the existing Vite setup and limits workers to the smaller of four and the available CPU count. Test assertions and five-second default timeouts are preserved. Stock discovery, total cargo mass, catalogue membership and stellar-source lookup also avoid repeated allocation/search work in the simulation loop.
 
