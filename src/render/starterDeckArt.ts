@@ -536,6 +536,20 @@ function paintEngineConnections(c: Surface): void {
 export function paintStarterFloor(c: Surface, room: Room): void {
   const width = room.width * tile;
   const height = room.height * tile;
+  if (room.id.startsWith('cross-')) {
+    block(c, 0, 0, width, height, '#30323d');
+    for (const x of [2, width - 4]) {
+      block(c, x, 0, 2, height, '#1f242e');
+      block(c, x, 0, 1, height, '#837665');
+      for (let y = 8; y < height; y += 16) block(c, x, y, 2, 3, '#b7a083');
+    }
+    for (let y = 14; y < height; y += 16) block(c, 5, y, width - 10, 1, '#4c4850');
+    const threshold = room.id.startsWith('cross-n') ? 2 : height - 6;
+    for (let x = 6; x < width - 5; x += 6) {
+      block(c, x, threshold, 4, 4, '#bd965e');
+      block(c, x + 2, threshold, 2, 2, '#3c3540');
+    }
+  }
   if (room.moduleKind === 'alienResearchLab') {
     block(c, 0, 0, width, height, '#22475045');
     for (const x of [4, width - 6]) {

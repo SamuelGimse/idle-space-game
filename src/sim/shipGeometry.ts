@@ -33,7 +33,11 @@ export function sternOffsetFor(ship: Ship): number {
 }
 
 export function shipAnchorFor(ship: Ship): FloorTile {
-  if (ship.starterDeck) return starterShipAnchor;
+  if (ship.starterDeck)
+    return {
+      ...starterShipAnchor,
+      x: starterShipAnchor.x + (ship.starterRevision === 4 ? 0 : 48),
+    };
   return ship.layoutId === 'home-v4' ? { x: 648, y: 256 } : shipAnchor;
 }
 export function tilePosition(point: FloorTile): FloorTile {

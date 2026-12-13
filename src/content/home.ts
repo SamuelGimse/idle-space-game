@@ -1,5 +1,6 @@
 import {
   buildShip,
+  contains,
   type Fixture,
   type FloorTile,
   type HatchFacing,
@@ -28,6 +29,8 @@ import {
 } from './roomTemplates.ts';
 import {
   physicalRoomId,
+  previousStarterBulkheads,
+  previousStarterRooms,
   starterBulkheads,
   starterDeckDoorOffsets,
   starterDeckFixtures,
@@ -106,14 +109,21 @@ export const stations = stationOrder.map((id) => {
 });
 
 export function stationsFor(ship?: Ship): readonly Station[] {
-  if (ship?.starterDeck) return [...starterDeckStations, ...expansionStations(ship)];
+  if (ship?.starterDeck)
+    return [
+      ...starterDeckStations.map((station) => ({
+        ...station,
+        tiles: station.tiles.map((point) => starterPoint(ship.rooms, point)),
+      })),
+      ...expansionStations(ship),
+    ];
   return ship?.layoutId === 'home-v4' ? modularStations : stations;
 }
 
 export function stationFor(id: Fixture['id'], ship?: Ship): Station | undefined {
   if (id === 'miningCannon') {
     if (ship?.starterDeck) {
-      const console = starterDeckStations.find((station) => station.id === 'pilotSeat');
+      const console = stationsFor(ship).find((station) => station.id === 'pilotSeat');
       if (!console) return undefined;
       return {
         ...console,
@@ -282,7 +292,10 @@ export const hatchDirections = {
 
 function starterPorts(ship: Ship): ExpansionPort[] {
   const walls = new Set(ship.walls.map(tileKey));
-  const bulkheads = starterBulkheads.flatMap(({ id, roomId, column, facing }): ExpansionPort[] => {
+  const definitions = ship.rooms.some((room) => room.id.startsWith('cross-'))
+    ? starterBulkheads
+    : previousStarterBulkheads;
+  const bulkheads = definitions.flatMap(({ id, roomId, column, facing }): ExpansionPort[] => {
     const room = ship.rooms.find((entry) => entry.id === roomId);
     if (!room) return [];
     const x = room.x + column;
@@ -371,12 +384,33 @@ export function createSelectedHome(): ReturnType<typeof createHome> {
   return legacy ? createHome() : starter ? createStarterHome() : createModularHome();
 }
 
-export function createStarterHome(locked = true): ReturnType<typeof createHome> {
-  const ship = buildShip(starterDeckRooms, starterDeckFixtures, 1, starterDeckDoorOffsets);
-  const start = starterDeckStations.find((station) => station.id === 'pilotSeat')?.tiles[0];
-  const daughter = starterDeckStations.find((station) => station.id === 'ellie')?.tiles[0];
+function starterPoint(rooms: readonly Room[], point: FloorTile): FloorTile {
+  const source = starterDeckRooms.find((room) => contains(room, point));
+  const target = rooms.find((room) => room.id === source?.id);
+  return source && target
+    ? { x: point.x + target.x - source.x, y: point.y + target.y - source.y }
+    : point;
+}
+
+export function createStarterHome(
+  locked = true,
+  revision: 4 | 5 = 5,
+): ReturnType<typeof createHome> {
+  const rooms = revision === 4 ? previousStarterRooms : starterDeckRooms;
+  const fixtures = starterDeckFixtures.map((fixture) => ({
+    ...fixture,
+    ...starterPoint(rooms, fixture),
+  }));
+  const ship = {
+    ...buildShip(rooms, fixtures, 1, starterDeckDoorOffsets),
+    starterDeck: true as const,
+    starterRevision: revision,
+  };
+  const stations = stationsFor(ship);
+  const start = stations.find((station) => station.id === 'pilotSeat')?.tiles[0];
+  const daughter = stations.find((station) => station.id === 'ellie')?.tiles[0];
   if (!start || !daughter) throw new Error('Missing starter deck starting positions');
-  for (const station of starterDeckStations) {
+  for (const station of stations) {
     if (!station.tiles.some((point) => isWalkable(ship, point))) {
       throw new Error('Blocked starter deck interaction point: ' + station.id);
     }
@@ -392,7 +426,7 @@ export function createStarterHome(locked = true): ReturnType<typeof createHome> 
 }
 
 export function createHomeLike(ship: Ship): ReturnType<typeof createHome> {
-  if (ship.starterDeck) return createStarterHome();
+  if (ship.starterDeck) return createStarterHome(true, ship.starterRevision);
   return ship.layoutId === 'home-v4' ? createModularHome() : createHome();
 }
 

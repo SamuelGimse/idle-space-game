@@ -152,7 +152,7 @@ function validateSnapshot(saved: BuildSnapshot, compact: boolean): void {
 
 export class BuildQueue {
   private readonly inventory: Inventory;
-  private readonly base: Ship | undefined;
+  private base: Ship | undefined;
   private readonly world: Ship | undefined;
   private readonly prefers: ((kind: BuildKind) => boolean) | undefined;
   private readonly finishMethod: ((kind: BuildKind) => BuildFinish) | undefined;
@@ -177,6 +177,14 @@ export class BuildQueue {
 
   get rows(): readonly BuildOrder[] {
     return this.orders;
+  }
+  /** Select the validated base deck before restoring an older expedition. */
+  restoreBase(base: Ship): void {
+    this.base = {
+      ...base,
+      ...(this.world?.lockedRooms ? { lockedRooms: this.world.lockedRooms } : {}),
+    };
+    if (this.world) replaceGeometry(this.world, base);
   }
   get revision(): number {
     return this.changeCount;

@@ -13,6 +13,7 @@ import {
 import {
   createHome,
   createHomeLike,
+  createStarterHome,
   expansionPorts,
   roomNameFor,
   type Station,
@@ -191,6 +192,9 @@ import {
   type BowCannonId,
   isBowCannonId,
 } from './shipGeometry.ts';
+import {
+  migrateStarterPassages,
+} from './starterPassageMigration.ts';
 import {
   TransportBot,
 } from './transportBot.ts';
@@ -722,7 +726,12 @@ export class CrewSession {
       throw new Error(
         'Different ship layout. Open the matching Modular or Legacy edition to load this file.',
       );
-    if (this.world.layoutId === 'home-v4' && saved.bridgeRevision !== this.bridgeRevision)
+    if (
+      this.world.layoutId === 'home-v4' &&
+      (this.starterDeck
+        ? ![4, 5].includes(saved.bridgeRevision ?? 0)
+        : saved.bridgeRevision !== this.bridgeRevision)
+    )
       throw new Error(
         this.starterDeck
           ? 'Different modular deck. Open the matching expedition to load this file.'
@@ -732,16 +741,37 @@ export class CrewSession {
       throw new Error('Different EVA edition. Use the matching game edition.');
     if (!!saved.mining !== this.miningEnabled)
       throw new Error('Different mining edition. Use the matching game edition.');
-    const checked = new CrewSession(
-      createHomeLike(this.world),
-      undefined,
-      1,
-      this.mealsEnabled,
-      this.miningEnabled,
-      this.evaEnabled,
-    );
-    const detached = JSON.parse(JSON.stringify(saved)) as typeof saved;
+    const base = this.starterDeck
+      ? createStarterHome(true, saved.bridgeRevision as 4 | 5)
+      : createHomeLike(this.world);
+    const validate = (base: ReturnType<typeof createHome>) =>
+      new CrewSession(base, undefined, 1, this.mealsEnabled, this.miningEnabled, this.evaEnabled);
+    let detached = JSON.parse(JSON.stringify(saved)) as typeof saved;
+    const checked = validate(base);
     checked.applySnapshot(detached);
+    if (
+      this.starterDeck &&
+      saved.bridgeRevision === 4 &&
+      !saved.eva?.mission &&
+      !saved.probe?.mission &&
+      !saved.drone?.mission
+    ) {
+      try {
+        const migrated = migrateStarterPassages(detached, base);
+        const replacement = createStarterHome();
+        validate(replacement).applySnapshot(migrated);
+        detached = migrated;
+      } catch {
+        // A valid older ship stays playable if its extensions cannot move safely.
+        // Reattempt at the next load, after exterior work or conflicting builds finish.
+      }
+    }
+    // Only adopt a base after both the previous and destination snapshots validate.
+    // The validator has rebuilt its expansions, so select a fresh bare deck here.
+    if (this.starterDeck) {
+      this.construction.restoreBase(createStarterHome(true, detached.bridgeRevision as 4 | 5));
+      Object.assign(this.world, { starterRevision: detached.bridgeRevision });
+    }
     this.applySnapshot(detached);
   }
 
@@ -1028,8 +1058,8 @@ export class CrewSession {
   get starterDeck(): boolean {
     return this.world.starterDeck === true;
   }
-  private get bridgeRevision(): 2 | 4 {
-    return this.starterDeck ? starterDeckRevision : 2;
+  private get bridgeRevision(): 2 | 4 | 5 {
+    return this.starterDeck ? (this.world.starterRevision ?? starterDeckRevision) : 2;
   }
   get botAvailable(): boolean {
     return this.restoration.robotInstalled;
@@ -2588,7 +2618,7 @@ export class CrewSession {
   beginExpedition(): void {
     if (this.exclusiveExteriorWork) return;
     const fresh = new CrewSession(
-      createHomeLike(this.world),
+      this.starterDeck ? createStarterHome() : createHomeLike(this.world),
       undefined,
       0,
       this.mealsEnabled,

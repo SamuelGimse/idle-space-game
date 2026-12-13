@@ -363,7 +363,7 @@ function paintDeck(
     paintAt(c, room, () => paintGreenhouseGlass(c, room, hatchColumn));
   }
   for (const port of expansionPorts(world)) {
-    if (port.undeveloped) continue;
+    if (port.undeveloped && !port.roomId.startsWith('cross-')) continue;
     const at = position(port.tile);
     block(c, at.x + 1, at.y + 2, 14, 12, '#151218');
     block(c, at.x + 2, at.y + 3, 12, 10, '#6e5141');
