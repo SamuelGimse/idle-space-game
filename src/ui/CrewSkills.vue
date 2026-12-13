@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+  ref,
+} from 'vue';
+
+import {
+  type EngineeringBranch,
+  engineeringBranches,
+} from '../sim/crewProgression.ts';
 import type {
   CrewSession,
 } from '../sim/session.ts';
@@ -10,6 +18,12 @@ import {
 } from './ReadoutGauge.vue';
 
 defineProps<{ progress: CrewSession['crewProgress'] }>();
+const emit = defineEmits<{ engineeringBranch: [branch: EngineeringBranch | null] }>();
+const treeOpen = ref(false);
+const branchCards = {
+  shipwright: { name: 'Shipwright', icon: 'route', effect: 'Build corridors first' },
+  installer: { name: 'Installer', icon: 'build', effect: 'Build equipment modules first' },
+} as const;
 
 const skills = {
   mechanics: { name: 'Mechanics', icon: 'settings', source: 'Restore rooms and equipment' },
@@ -47,7 +61,22 @@ function experienceText(earned: number, required: number): string {
           <PixelIcon
             :name="skills[entry.skill].icon"
           />
-          <strong>{{ skills[entry.skill].name }}</strong>
+          <button
+            v-if="entry.skill === 'engineering'"
+            class="tree-toggle"
+            type="button"
+            aria-controls="engineering-branches"
+            :aria-expanded="treeOpen"
+            @click="treeOpen = !treeOpen"
+          >
+            Engineering
+            <span
+              aria-hidden="true"
+            >{{ treeOpen ? '▴' : '▾' }}</span>
+          </button>
+          <strong
+            v-else
+          >{{ skills[entry.skill].name }}</strong>
           <b>L{{ entry.level }}</b>
         </header>
         <progress
@@ -66,6 +95,49 @@ function experienceText(earned: number, required: number): string {
         </div>
       </li>
     </ul>
+    <section
+      v-if="treeOpen"
+      id="engineering-branches"
+      class="engineering-tree"
+      aria-label="Engineering branches"
+    >
+      <header>
+        <span
+          v-if="!progress.engineering.unlocked"
+        >Unlock at Engineering L{{ progress.engineering.requiredLevel }} with Build PC
+          online</span>
+        <button
+          v-else
+          class="default-branch"
+          type="button"
+          :aria-pressed="progress.engineering.branch === null"
+          @click="emit('engineeringBranch', null)"
+        >
+          Queue order
+        </button>
+      </header>
+      <div
+        class="branch-choices"
+      >
+        <button
+          v-for="branch in engineeringBranches"
+          :key="branch"
+          class="branch"
+          type="button"
+          :aria-pressed="progress.engineering.branch === branch"
+          :disabled="!progress.engineering.unlocked"
+          @click="emit('engineeringBranch', branch)"
+        >
+          <PixelIcon
+            :name="branchCards[branch].icon"
+          />
+          <span>
+            <strong>{{ branchCards[branch].name }}</strong>
+            <small>{{ branchCards[branch].effect }}</small>
+          </span>
+        </button>
+      </div>
+    </section>
   </section>
 </template>
 
@@ -146,5 +218,91 @@ progress::-webkit-progress-value {
 }
 progress::-moz-progress-bar {
   background: var(--accent);
+}
+.tree-toggle,
+.default-branch,
+.branch {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #5f5145;
+  background: #25242a;
+  color: #efd8b9;
+  font-family: inherit;
+  cursor: pointer;
+}
+.tree-toggle:hover,
+.default-branch:hover,
+.branch:hover,
+.tree-toggle[aria-expanded='true'],
+.default-branch[aria-pressed='true'],
+.branch[aria-pressed='true'] {
+  border-color: #ba864e;
+  background: #493222;
+  color: #ffe1a6;
+}
+.branch:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.tree-toggle {
+  height: auto;
+  padding: 0 3px;
+  margin-right: auto;
+  gap: 4px;
+  font-size: 13px;
+}
+.engineering-tree {
+  display: grid;
+  gap: 10px;
+  padding: 6px;
+  border: 1px solid #554639;
+  background: #15191f;
+}
+.engineering-tree > header {
+  justify-content: center;
+  min-height: 24px;
+  color: #c5b39c;
+  font-size: 12px;
+  text-align: center;
+}
+.default-branch {
+  height: 24px;
+  padding: 2px 8px;
+  font-size: 12px;
+}
+.branch-choices {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.branch-choices::before {
+  position: absolute;
+  inset: -6px 25% auto;
+  height: 5px;
+  border: solid #876744;
+  border-width: 1px 1px 0;
+  content: '';
+  pointer-events: none;
+}
+.branch {
+  justify-content: flex-start;
+  min-height: 44px;
+  height: auto;
+  gap: 6px;
+  padding: 4px 6px;
+  text-align: left;
+  white-space: normal;
+}
+.branch span {
+  display: grid;
+  gap: 2px;
+}
+.branch strong {
+  font-size: 13px;
+}
+.branch small {
+  color: #c5b39c;
+  font-size: 11px;
 }
 </style>

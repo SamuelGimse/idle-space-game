@@ -1,5 +1,13 @@
 export const crewSkills = ['mechanics', 'engineering', 'crafting', 'robotics'] as const;
 export type CrewSkill = (typeof crewSkills)[number];
+
+export const engineeringBranches = ['shipwright', 'installer'] as const;
+export type EngineeringBranch = (typeof engineeringBranches)[number];
+export const engineeringBranchLevel = 3;
+
+export function isEngineeringBranch(value: unknown): value is EngineeringBranch {
+  return engineeringBranches.some((branch) => branch === value);
+}
 type CrewExperience = Record<CrewSkill, number>;
 
 const experienceTolerance = 1e-8;

@@ -143,6 +143,7 @@ const {
   roomRecipes,
   starterDeck,
   crewProgress,
+  chooseEngineeringBranch,
   surveySession,
   surveyRevision,
   planetSurvey,
@@ -929,6 +930,7 @@ function changeTransportPolicy(event: Event): void {
             <CrewSkills
               v-if="panel === 'skills'"
               :progress="crewProgress"
+              @engineering-branch="chooseEngineeringBranch"
             />
             <small
               v-else-if="panel === 'computer' && !workPcAvailable"

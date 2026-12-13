@@ -145,14 +145,16 @@ export class BuildQueue {
   private readonly inventory: Inventory;
   private readonly base: Ship | undefined;
   private readonly world: Ship | undefined;
+  private readonly prefers: ((kind: BuildKind) => boolean) | undefined;
   private orders: BuildOrder[] = [];
   private completed: PlacedBlueprint[] = [];
   private inspection: string | null = null;
   private nextId = 1;
   private changeCount = 0;
 
-  constructor(inventory: Inventory, world?: Ship) {
+  constructor(inventory: Inventory, world?: Ship, prefers?: (kind: BuildKind) => boolean) {
     this.inventory = inventory;
+    this.prefers = prefers;
     this.world = world;
     this.base = world ? { ...world } : undefined;
   }
@@ -412,9 +414,10 @@ export class BuildQueue {
     if (!this.world) return null;
     const coffin = stationFor('coffin', this.world);
     if (!coffin || !travel.canReach(coffin)) return null;
-    const order = this.orders.find(
-      (entry) => entry.reserved && !entry.paused && this.siteDestination(entry, travel),
-    );
+    const available = (entry: BuildOrder) =>
+      entry.reserved && !entry.paused && this.siteDestination(entry, travel);
+    const preferred = this.orders.find((entry) => this.prefers?.(entry.kind) && available(entry));
+    const order = preferred ?? this.orders.find(available);
     return order ? { ...coffin, id: order.id + ':collect' } : null;
   }
 

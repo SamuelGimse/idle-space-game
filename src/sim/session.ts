@@ -8,6 +8,9 @@ import {
   validEquipmentLevel,
 } from '../content/equipmentProgression.ts';
 import {
+  isExpansionRoomKind,
+} from '../content/expansionEquipment.ts';
+import {
   createHome,
   createHomeLike,
   expansionPorts,
@@ -76,6 +79,10 @@ import {
 import {
   type CrewSkill,
   crewSkills,
+  type EngineeringBranch,
+  engineeringBranchLevel,
+  experienceLevel,
+  isEngineeringBranch,
   rankProgress,
   restoreCrewExperience,
   workSpeed,
@@ -306,6 +313,7 @@ export class CrewSession {
   private queuedDrone: SpaceTargetId | null = null;
   private nextProductionId = 1;
   private crewXp = restoreCrewExperience();
+  private engineeringBranch: EngineeringBranch | null = null;
   private equipmentLevels = { ...initialEquipmentLevels };
   private automaticSmeltingMaterial: AutomaticSmeltingMaterial = smeltIron.id;
   private completingComputerInstallation = false;
@@ -335,7 +343,10 @@ export class CrewSession {
     );
     this.production = new ProductionOrders(undefined, this.inventory, (recipe, work) =>
       this.creditCrewWork(this.productionSkill(recipe), work, isSmeltingRecipe(recipe)));
-    this.construction = new BuildQueue(this.inventory, world);
+    this.construction = new BuildQueue(this.inventory, world, (kind) =>
+      this.engineeringBranch === 'shipwright'
+        ? isCorridorKind(kind)
+        : this.engineeringBranch === 'installer' && isExpansionRoomKind(kind));
     this.world = world;
     const physicalMining =
       (miningEnabled || evaEnabled || world.starterDeck === true) && world.layoutId === 'home-v4';
@@ -510,6 +521,11 @@ export class CrewSession {
     const total = crewSkills.reduce((sum, skill) => sum + this.crewXp[skill], 0);
     return {
       overall: rankProgress(total),
+      engineering: {
+        branch: this.engineeringBranch,
+        unlocked: this.canChooseEngineeringBranch,
+        requiredLevel: engineeringBranchLevel,
+      },
       skills: crewSkills.map((skill) => ({
         skill,
         ...rankProgress(this.crewXp[skill]),
@@ -521,6 +537,22 @@ export class CrewSession {
               : 1,
       })),
     };
+  }
+
+  private get canChooseEngineeringBranch(): boolean {
+    return (
+      this.starterDeck &&
+      this.constructionAvailable &&
+      experienceLevel(this.crewXp.engineering) >= engineeringBranchLevel
+    );
+  }
+
+  chooseEngineeringBranch(branch: EngineeringBranch | null): boolean {
+    if (branch !== null && (!isEngineeringBranch(branch) || !this.canChooseEngineeringBranch))
+      return false;
+    if (branch === this.engineeringBranch) return false;
+    this.engineeringBranch = branch;
+    return true;
   }
 
   private get engineeringSpeed(): number {
@@ -546,6 +578,7 @@ export class CrewSession {
     const data = {
       version: 1 as const,
       ...(this.starterDeck ? { crewXp: { ...this.crewXp } } : {}),
+      ...(this.engineeringBranch ? { engineeringBranch: this.engineeringBranch } : {}),
       systems: this.systems.snapshot(),
       exploration: this.exploration.snapshot(),
       ...(this.deepSpace ? { deepSpace: this.deepSpace.archive.snapshot() } : {}),
@@ -627,6 +660,12 @@ export class CrewSession {
       if (!saved.restoration) throw new Error('Missing modular restoration state');
       this.restoration.restoreLocks(saved.restoration);
     }
+    if (
+      saved.engineeringBranch !== undefined &&
+      (!isEngineeringBranch(saved.engineeringBranch) || !this.canChooseEngineeringBranch)
+    )
+      throw new Error('Invalid engineering branch');
+    this.engineeringBranch = saved.engineeringBranch ?? null;
     this.construction.restoreGeometry(saved.construction);
     if (saved.deepSpace !== undefined && !this.deepSpace)
       throw new Error('Different exploration edition');
@@ -3475,6 +3514,7 @@ export class CrewSession {
       this.starterDeck ? this.metals : null,
       this.starterDeck ? this.equipmentLevels : null,
       this.starterDeck ? crewSkills.map((skill) => Math.floor(this.crewXp[skill] + 1e-8)) : null,
+      this.engineeringBranch,
       this.craftPowerSummary,
       this.botAvailable,
       food.tomatoes,

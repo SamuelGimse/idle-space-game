@@ -1694,6 +1694,9 @@ export function useDeckView(sprites: SpriteSet) {
     settingsTab,
     panelTitle,
     crewProgress,
+    chooseEngineeringBranch: (branch: CrewSession['crewProgress']['engineering']['branch']) => {
+      if (session.chooseEngineeringBranch(branch)) update();
+    },
     activeProgress,
     brakeFlight,
     toggleTargetOrbit,
