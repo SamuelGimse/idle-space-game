@@ -4,11 +4,26 @@ User-requested compact starter robot, separate from Pip. It starts seated and da
 in the upper forward corner of Engine Bay. Click the chassis or open Engine Bay
 and choose Humanoid bot.
 
-The initial repair balance is three titanium bars and 120 seconds of active welding.
+The repair requires four titanium bars, two servo motors, one control core and
+120 seconds of active welding. Servo motors and control cores are crafted at
+the physical Advanced Workshop workbench.
+
+| Component | Input | Active work | Power |
+| --- | --- | ---: | ---: |
+| Servo motor | 2 mechanical parts | 25 s | 35 W |
+| Control core | 3 copper bars | 40 s | 30 W |
+
 Cargo and Workshop must be restored. Existing restoration reservations, physical
 collection, carrying, welding effects, graphical cost, queue controls and Robotics
 XP are reused. An uncollected order can be cancelled. Materials cannot be reclaimed
-after delivery. Save/load preserves the carried material and partial work.
+after collection. All required materials are reserved together. Callum carries
+each material type from Cargo to the chassis before welding starts. Save/load
+preserves delivered parts, the current load, remaining reservations and work.
+An order that has delivered a part can be paused but cannot refund those parts.
+
+Orders already queued under the original three-titanium price keep that price
+and their existing work. Completed robots stay repaired. Earlier saves with an
+unrepaired robot use the new bill of materials for their next repair order.
 
 Once repaired, it occupies one existing Processor slot as a repairBot. Pip keeps
 its own haulBot request. Without a free slot, the humanoid stays on standby. With

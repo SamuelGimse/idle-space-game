@@ -103,6 +103,20 @@ export function drawCarriedMaterial(
 ): void {
   const left = x + (facing === 'west' ? -12 : facing === 'east' ? 3 : -4);
   const top = y - 15;
+  if (material === 'servoMotor') {
+    block(c, left, top + 2, 10, 7, '#211c27');
+    block(c, left + 1, top + 3, 6, 5, '#7b9198');
+    block(c, left + 2, top + 4, 4, 3, '#3b525f');
+    block(c, left + 6, top + 4, 5, 2, '#c58d55');
+    return;
+  }
+  if (material === 'controlCore') {
+    block(c, left, top, 10, 9, '#211c27');
+    block(c, left + 1, top + 1, 8, 7, '#345e59');
+    block(c, left + 3, top + 2, 4, 4, '#77b9ba');
+    for (const x of [2, 5, 8]) block(c, left + x, top + 7, 1, 2, '#b58c58');
+    return;
+  }
   if (material === 'metalPlate') {
     block(c, left, top + 2, 10, 5, '#21191a');
     block(c, left + 1, top + 3, 8, 2, '#9daaa8');

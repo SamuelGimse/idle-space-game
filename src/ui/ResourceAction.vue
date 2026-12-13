@@ -1,5 +1,9 @@
 <script setup lang="ts">
 import {
+  computed,
+} from 'vue';
+
+import {
   type MaterialCost,
   materialCostDescription,
 } from '../sim/materialCost.ts';
@@ -7,16 +11,23 @@ import {
   default as ResourceCost,
 } from './ResourceCost.vue';
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     label: string;
     cost: MaterialCost | null;
+    costs?: readonly MaterialCost[];
     accessibleLabel?: string;
     disabled?: boolean;
     type?: 'button' | 'submit';
   }>(),
-  { type: 'button', accessibleLabel: '' },
+  { type: 'button', accessibleLabel: '', costs: () => [] },
 );
+const description = computed(() =>
+  props.costs.length
+    ? props.costs.map(materialCostDescription).join(' · ')
+    : props.cost
+      ? materialCostDescription(props.cost)
+      : undefined);
 const emit = defineEmits<{ click: [event: MouseEvent] }>();
 </script>
 
@@ -26,14 +37,24 @@ const emit = defineEmits<{ click: [event: MouseEvent] }>();
     class="resource-action"
     :aria-label="accessibleLabel || label"
     :disabled="disabled"
-    :title="cost ? materialCostDescription(cost) : undefined"
+    :title="description"
     @click="emit('click', $event)"
   >
     <span
       class="resource-action-label"
     ><slot />{{ label }}</span>
+    <span
+      v-if="costs?.length"
+      class="resource-bundle"
+    >
+      <ResourceCost
+        v-for="item in costs"
+        :key="item.material"
+        :cost="item"
+      />
+    </span>
     <ResourceCost
-      v-if="cost"
+      v-else-if="cost"
       :cost="cost"
     />
   </button>
@@ -55,6 +76,11 @@ const emit = defineEmits<{ click: [event: MouseEvent] }>();
   display: inline-flex;
   align-items: center;
   gap: 3px;
+}
+.resource-bundle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 .resource-action:disabled {
   opacity: 1;

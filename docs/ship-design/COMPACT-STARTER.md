@@ -120,8 +120,10 @@ The compact layout starts with a solar panel and a small chargeable battery.
 
 The humanoid service robot starts seated and broken in an Engine Bay corner,
 separate from Pip. Select it directly or use Engine Bay → Humanoid bot. Restore
-Cargo and Workshop, then repair it with three titanium bars and 120 seconds of
-physical welding. Repair progress survives loading. Once repaired, it uses a
+Cargo and Workshop, then repair it with four titanium bars, two servo motors,
+one control core and 120 seconds of physical welding. The Advanced Workshop
+crafts a servo from two mechanical parts and a core from three copper bars.
+Delivered parts and repair progress survive loading. Once repaired, it uses a
 Processor slot to inspect systems and repair a reachable damaged smelter.
 Pip retains the starter hauling slot. See [humanoid robot](../design/HUMANOID-BOT.md).
 

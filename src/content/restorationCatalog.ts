@@ -116,7 +116,7 @@ export const restorationRecipes = {
   humanoid: {
     name: 'Humanoid bot',
     material: 'titaniumBar',
-    quantity: 3,
+    quantity: 4,
     seconds: 120,
     prerequisites: ['storage', 'makerLab'],
     service: 'Restore the damaged service robot in Engine Bay.',
@@ -124,6 +124,12 @@ export const restorationRecipes = {
 } as const satisfies Record<string, RestorationRecipe>;
 
 export type RestorationId = keyof typeof restorationRecipes;
+
+export const humanoidRepairMaterials = [
+  { material: 'titaniumBar', quantity: 4 },
+  { material: 'servoMotor', quantity: 2 },
+  { material: 'controlCore', quantity: 1 },
+] as const satisfies readonly { material: MaterialId; quantity: number }[];
 
 const starterEquipment = [
   ['humanoid', 'humanoidDock'],
@@ -183,11 +189,13 @@ export function restorationRecipe(id: string, starterDeck = false): RestorationR
 }
 
 export function restorationOrderRecipe(
-  order: { roomId: RestorationId; pipRepair?: string },
+  order: { roomId: RestorationId; pipRepair?: string; humanoidRepair?: string },
   starterDeck: boolean,
 ): RestorationRecipe {
   if (starterDeck && order.roomId === 'pip' && order.pipRepair === undefined)
     return previousStarterPipRecipe;
+  if (starterDeck && order.roomId === 'humanoid' && order.humanoidRepair === undefined)
+    return { ...restorationRecipes.humanoid, quantity: 3 };
   return (
     (starterDeck ? starterRecipes[order.roomId] : undefined) ?? restorationRecipes[order.roomId]
   );

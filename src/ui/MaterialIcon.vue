@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import {
+  default as controlCore,
+} from '../assets/items/stockControlCore.svg';
+import {
   default as frozenSeeds,
 } from '../assets/items/stockFrozenSeeds.png';
 import {
@@ -17,6 +20,9 @@ import {
 import {
   default as metalRod,
 } from '../assets/items/stockMetalRod.png';
+import {
+  default as servoMotor,
+} from '../assets/items/stockServoMotor.svg';
 import type {
   MaterialId,
 } from '../sim/inventory.ts';
@@ -33,6 +39,8 @@ const icons: Record<MaterialId, string> = {
   mechanicalPart,
   metalRod,
   frozenSeeds,
+  servoMotor,
+  controlCore,
 };
 
 defineProps<{ material: MaterialId }>();

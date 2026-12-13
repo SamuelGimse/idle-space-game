@@ -5,6 +5,7 @@ import {
   stationFor,
 } from '../content/home.ts';
 import {
+  humanoidRepairMaterials,
   isRestorationId,
   type RestorationId,
   restorationOrderRecipe,
@@ -56,6 +57,8 @@ type RestorationOrder = {
   paused?: boolean;
   priority?: OrderPriority;
   pipRepair?: 'cargo' | 'carried' | 'workshop';
+  humanoidRepair?: 'advanced';
+  part?: number;
 };
 
 export function restorationCarrying(order: RestorationOrder): boolean {
@@ -162,6 +165,40 @@ export class RoomRestoration {
     return stationId ? stationFor(stationId, this.ship) : undefined;
   }
 
+  private materials(roomId: RestorationId, order?: RestorationOrder) {
+    if (roomId === 'humanoid' && (!order || order.humanoidRepair === 'advanced'))
+      return humanoidRepairMaterials;
+    const recipe = order
+      ? restorationOrderRecipe(order, this.starterDeck)
+      : restorationRecipe(roomId, this.starterDeck);
+    return recipe ? [{ material: recipe.material, quantity: recipe.quantity }] : [];
+  }
+
+  private partIndex(order: RestorationOrder): number {
+    return order.humanoidRepair === 'advanced' ? (order.part ?? 0) : 0;
+  }
+
+  private reservation(order: RestorationOrder, index: number): string {
+    return orderKey(order.roomId) + (order.humanoidRepair === 'advanced' ? ':part:' + index : '');
+  }
+
+  private reserveMaterials(order: RestorationOrder): boolean {
+    const parts = this.materials(order.roomId, order);
+    const start = this.partIndex(order) + Number(order.collected);
+    const held: string[] = [];
+    for (let index = start; index < parts.length; index++) {
+      const part = parts[index];
+      if (!part?.quantity) continue;
+      const id = this.reservation(order, index);
+      if (!this.inventory.reserve(id, part.material, part.quantity)) {
+        for (const key of held) this.inventory.release(key);
+        return false;
+      }
+      held.push(id);
+    }
+    return true;
+  }
+
   readout(roomId: string) {
     const locked = isRestorationId(roomId) ? this.pending(roomId) : false;
     const order = this.orders.find((entry) => entry.roomId === roomId);
@@ -174,6 +211,7 @@ export class RoomRestoration {
       .filter((id) => this.ship.lockedRooms?.has(id))
       .map((id) => roomNames[id] ?? id);
     const required = recipe?.quantity ?? 0;
+    const parts = isRestorationId(roomId) ? this.materials(roomId, order) : [];
     return {
       roomId,
       name: recipe?.name ?? roomNames[roomId] ?? roomId,
@@ -183,6 +221,11 @@ export class RoomRestoration {
       collected: order?.collected ?? false,
       required,
       cost: materialCost(this.inventory, material, required, !!order),
+      costs: parts.map((part) =>
+        materialCost(this.inventory, part.material, part.quantity, !!order)),
+      deliveredParts: order ? this.partIndex(order) + Number(order.progress > 0) : 0,
+      partCount: parts.length,
+      paused: order?.paused ?? false,
       material: materialNames[material],
       available,
       prerequisites,
@@ -199,7 +242,7 @@ export class RoomRestoration {
         !!recipe &&
         !order &&
         prerequisites.length === 0 &&
-        available >= required,
+        parts.every((part) => this.inventory.view(part.material).available >= part.quantity),
       canRecoverScrap:
         this.ship.layoutId === 'home-v4' && roomId === 'storage' && !locked && !this.recoveredScrap,
     };
@@ -213,14 +256,10 @@ export class RoomRestoration {
       progress: 0,
       collected: false,
       ...(pipRepair ? { pipRepair } : {}),
+      ...(roomId === 'humanoid' ? { humanoidRepair: 'advanced', part: 0 } : {}),
     };
     const recipe = restorationOrderRecipe(entry, this.starterDeck);
-    if (
-      recipe.quantity &&
-      !this.inventory.reserve(orderKey(roomId), recipe.material, recipe.quantity)
-    ) {
-      return false;
-    }
+    if (recipe.quantity && !this.reserveMaterials(entry)) return false;
     this.orders.push({ ...entry, collected: recipe.quantity === 0 });
     return true;
   }
@@ -255,6 +294,7 @@ export class RoomRestoration {
   }
 
   private canCancelOrder(order: RestorationOrder): boolean {
+    if (order.humanoidRepair === 'advanced' && this.partIndex(order) > 0) return false;
     if (this.starterDeck && order.progress > 0) return false;
     return !order.collected || restorationOrderRecipe(order, this.starterDeck).quantity === 0;
   }
@@ -262,7 +302,8 @@ export class RoomRestoration {
   cancel(roomId: string): boolean {
     const order = this.orders.find((entry) => entry.roomId === roomId);
     if (!order || !this.canCancelOrder(order)) return false;
-    this.inventory.release(orderKey(order.roomId));
+    for (const [index] of this.materials(order.roomId, order).entries())
+      this.inventory.release(this.reservation(order, index));
     this.orders = this.orders.filter((entry) => entry !== order);
     return true;
   }
@@ -349,7 +390,11 @@ export class RoomRestoration {
       !travel.yielded
     ) {
       const order = this.orders.find(
-        (entry) => entry.roomId === 'humanoid' && entry.collected && !entry.paused,
+        (entry) =>
+          entry.roomId === 'humanoid' &&
+          entry.collected &&
+          !entry.paused &&
+          this.partIndex(entry) === this.materials(entry.roomId, entry).length - 1,
       );
       const station = this.equipmentStation('humanoid');
       if (order && station?.tiles.some((point) => tileKey(point) === tileKey(travel.position)))
@@ -453,10 +498,24 @@ export class RoomRestoration {
     if (!order) return false;
     const recipe = restorationOrderRecipe(order, this.starterDeck);
     if (!order.collected) {
-      if (!this.inventory.withdraw(orderKey(order.roomId), recipe.material, recipe.quantity)) {
+      const index = this.partIndex(order);
+      const part = this.materials(order.roomId, order)[index];
+      if (
+        !part ||
+        !this.inventory.withdraw(this.reservation(order, index), part.material, part.quantity)
+      ) {
         return false;
       }
       order.collected = true;
+      travel.cancel();
+      return true;
+    }
+    if (
+      order.humanoidRepair === 'advanced' &&
+      this.partIndex(order) < humanoidRepairMaterials.length - 1
+    ) {
+      order.part = this.partIndex(order) + 1;
+      order.collected = false;
       travel.cancel();
       return true;
     }
@@ -506,7 +565,9 @@ export class RoomRestoration {
 
   get cargo(): MaterialId | null {
     const order = this.carriedOrder;
-    return order ? restorationRecipes[order.roomId].material : null;
+    return order
+      ? (this.materials(order.roomId, order)[this.partIndex(order)]?.material ?? null)
+      : null;
   }
 
   snapshot(): RestorationSnapshot {
@@ -571,6 +632,15 @@ export class RoomRestoration {
       if (!isRestorationId(order.roomId)) throw new Error('Invalid restoration order');
       const recipe = restorationOrderRecipe(order, this.starterDeck);
       if (
+        (order.humanoidRepair !== undefined &&
+          (!this.starterDeck ||
+            order.roomId !== 'humanoid' ||
+            order.humanoidRepair !== 'advanced' ||
+            !Number.isSafeInteger(order.part) ||
+            (order.part ?? -1) < 0 ||
+            (order.part ?? 3) >= humanoidRepairMaterials.length ||
+            ((order.part ?? 0) < humanoidRepairMaterials.length - 1 && order.progress !== 0))) ||
+        (order.part !== undefined && order.humanoidRepair !== 'advanced') ||
         (order.pipRepair !== undefined &&
           (!this.starterDeck ||
             order.roomId !== 'pip' ||
@@ -599,8 +669,8 @@ export class RoomRestoration {
       }
       seen.add(order.roomId);
       if (
-        !order.collected &&
-        !this.inventory.reserve(orderKey(order.roomId), recipe.material, recipe.quantity)
+        (!order.collected || order.humanoidRepair === 'advanced') &&
+        !this.reserveMaterials(order)
       ) {
         throw new Error('Invalid restoration reservation');
       }

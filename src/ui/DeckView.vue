@@ -1778,7 +1778,9 @@ function changeTransportPolicy(event: Event): void {
                 <small
                   v-if="restoreRoom.roomId === 'makerLab'"
                 >Crafting workshop · Workbench and Fabricator</small>
-                <small>Iron bars available: {{ ironBars.available }}</small>
+                <small
+                  v-if="restoreRoom.roomId === 'makerLab'"
+                >Iron bars available: {{ ironBars.available }}</small>
                 <small>{{ craftPowerSummary }}</small>
                 <div
                   v-for="recipe in roomRecipes"
@@ -1792,7 +1794,9 @@ function changeTransportPolicy(event: Event): void {
                     @click="requestCraft(recipe.id)"
                   />
                 </div>
-                <small>Metal plates: {{ components.metalPlate.total }} · Mechanical parts:
+                <small
+                  v-if="restoreRoom.roomId === 'makerLab'"
+                >Metal plates: {{ components.metalPlate.total }} · Mechanical parts:
                   {{ components.mechanicalPart.total }}</small>
                 <small>Components are delivered to storage. Manage orders at the Work PC.</small>
               </template>

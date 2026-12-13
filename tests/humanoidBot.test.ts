@@ -36,12 +36,15 @@ function until(session: CrewSession, ready: () => boolean, seconds = 220): void 
   expect(ready(), session.status).toBe(true);
 }
 
-function funded(titaniumBar = 3): CrewSession {
+function funded(titaniumBar = 4): CrewSession {
   const session = new CrewSession(createStarterHome(false));
   const saved = session.snapshot();
   session.restore({
     ...saved,
-    production: { ...saved.production, stock: { ironOre: 0, ironBar: 10, titaniumBar } },
+    production: {
+      ...saved.production,
+      stock: { ironOre: 0, ironBar: 10, titaniumBar, servoMotor: 2, controlCore: 1 },
+    },
   });
   session.director.setClock(420);
   return session;
@@ -59,7 +62,7 @@ test('starts broken in an Engine Bay corner alongside the original Pip', () => {
     installed: false,
     status: 'Damaged',
     material: 'Titanium bar',
-    required: 3,
+    required: 4,
     seconds: 120,
     canOrder: false,
   });
@@ -70,17 +73,95 @@ test('starts broken in an Engine Bay corner alongside the original Pip', () => {
 });
 
 test('requires advanced metal, reserves it once and releases an uncollected repair', () => {
-  const short = funded(2);
+  const short = funded(3);
   expect(short.requestRestoration('humanoid')).toBe(false);
   expect(short.snapshot().production.stock.ironBar).toBe(10);
   const session = funded();
   expect(session.requestRestoration('humanoid')).toBe(true);
   expect(session.requestRestoration('humanoid')).toBe(false);
   expect(session.humanoidReadout.cost.committed).toBe(true);
-  expect(session.snapshot().production.stock.titaniumBar).toBe(3);
+  expect(session.components.servoMotor.available).toBe(0);
+  expect(session.components.controlCore.available).toBe(0);
+  expect(session.snapshot().production.stock.titaniumBar).toBe(4);
   expect(session.cancelRestoration('humanoid')).toBe(true);
   expect(session.humanoidReadout.canOrder).toBe(true);
-  expect(session.snapshot().production.stock.titaniumBar).toBe(3);
+  expect(session.components.servoMotor.available).toBe(2);
+  expect(session.components.controlCore.available).toBe(1);
+  expect(session.snapshot().production.stock.titaniumBar).toBe(4);
+});
+
+test('every advanced repair component is required before reserving any materials', () => {
+  for (const shortage of [{ servoMotor: 1 }, { controlCore: 0 }]) {
+    const session = funded();
+    const saved = session.snapshot();
+    session.restore({
+      ...saved,
+      production: { ...saved.production, stock: { ...saved.production.stock, ...shortage } },
+    });
+    expect(session.requestRestoration('humanoid')).toBe(false);
+    expect(session.humanoidReadout.cost.committed).toBe(false);
+    expect(session.humanoidReadout.cost.available).toBe(4);
+  }
+});
+
+test('all three deliveries survive checkpoints and a pause without refunds or early welding', () => {
+  const session = funded();
+  expect(session.requestRestoration('humanoid')).toBe(true);
+  until(
+    session,
+    () => session.humanoidReadout.deliveredParts === 1 && !session.humanoidReadout.collected,
+  );
+  expect(session.restorationWeld).toBeNull();
+  expect(session.cancelRestoration('humanoid')).toBe(false);
+  expect(session.restoration.setPaused('humanoid', true)).toBe(true);
+  session.tick(3);
+  const paused = session.snapshot();
+  session.restore(paused);
+  expect(session.snapshot()).toEqual(paused);
+  expect(session.components.servoMotor.available).toBe(0);
+  expect(session.components.controlCore.available).toBe(0);
+  expect(session.restoration.setPaused('humanoid', false)).toBe(true);
+  until(session, () => session.callumCargo === 'servoMotor');
+  const carryingServo = session.snapshot();
+  session.restore(carryingServo);
+  expect(session.snapshot()).toEqual(carryingServo);
+  expect(session.components.servoMotor.total).toBe(0);
+  expect(session.components.controlCore.available).toBe(0);
+  until(session, () => session.callumCargo === 'controlCore');
+  expect(session.restorationWeld).toBeNull();
+  expect(session.snapshot().crewXp?.robotics).toBe(0);
+  const carryingCore = session.snapshot();
+  session.restore(carryingCore);
+  expect(session.snapshot()).toEqual(carryingCore);
+  const invalid = structuredClone(carryingCore);
+  const order = invalid.restoration?.orders.find((order) => order.roomId === 'humanoid');
+  if (!order) throw new Error('Missing repair');
+  order.part = 7;
+  expect(() => session.restore(invalid)).toThrow('Invalid restoration order');
+  expect(session.snapshot()).toEqual(carryingCore);
+  until(session, () => session.humanoidReadout.installed);
+  expect(session.components.controlCore.total).toBe(0);
+  expect(session.snapshot().crewXp?.robotics).toBeCloseTo(120);
+});
+
+test('an already queued three-titanium repair keeps its original price through reload', () => {
+  const session = funded(3);
+  const saved = session.snapshot();
+  if (!saved.restoration) throw new Error('Missing restoration');
+  saved.restoration.orders = [{ roomId: 'humanoid', progress: 0, collected: false }];
+  session.restore(saved);
+  expect(session.humanoidReadout.costs).toHaveLength(1);
+  expect(session.humanoidReadout.required).toBe(3);
+  expect(session.components.servoMotor.available).toBe(2);
+  expect(session.components.controlCore.available).toBe(1);
+  until(session, () => session.callumCargo === 'titaniumBar');
+  const carrying = session.snapshot();
+  session.restore(carrying);
+  expect(session.snapshot()).toEqual(carrying);
+  until(session, () => session.humanoidReadout.installed);
+  expect(session.snapshot().production.stock.titaniumBar).toBeUndefined();
+  expect(session.components.servoMotor.total).toBe(2);
+  expect(session.components.controlCore.total).toBe(1);
 });
 
 test('carries titanium, welds at the chassis for 120 seconds and preserves both reload phases', () => {
@@ -206,6 +287,82 @@ test('sprite sheet retains transparency and all eight native crop rectangles fit
       expect(x + width).toBeLessThanOrEqual(humanoidSheetSize[0]);
       expect(y + height).toBeLessThanOrEqual(humanoidSheetSize[1]);
     }
+});
+
+test('advanced repair parts are physically craftable, power-gated and then consumed in the repair', () => {
+  const geometry = createStarterHome(false);
+  const completed = [];
+  for (const [id, kind] of [
+    ['build-1', 'corridor-straight'],
+    ['build-2', 'advancedWorkshop'],
+  ] as const) {
+    const placement = suggestedPlacement(geometry, kind, id);
+    if (!placement) throw new Error('Missing advanced workshop site');
+    const blueprint = { ...placement, id, kind };
+    const plan = planConstruction(geometry, blueprint);
+    if (!plan) throw new Error('Invalid advanced workshop plan');
+    completed.push(blueprint);
+    replaceGeometry(geometry, plan.ship);
+  }
+  const session = funded();
+  expect(session.requestCraft('craftServoMotor')).toBe(false);
+  const saved = session.snapshot();
+  saved.construction = { completed, nextId: 3, orders: [] };
+  saved.doors = geometry.doors.map(({ id, open }) => ({ id, open }));
+  saved.production.stock = {
+    ironOre: 0,
+    ironBar: 0,
+    titaniumBar: 4,
+    mechanicalPart: 4,
+    copperBar: 3,
+  };
+  session.restore(saved);
+  expect(session.requestRestoration('humanoid')).toBe(false);
+  const batchCheck = structuredClone(saved);
+  if (!batchCheck.equipmentLevels) throw new Error('Missing equipment');
+  batchCheck.equipmentLevels.workshop = 10;
+  batchCheck.production.stock = { ...batchCheck.production.stock, mechanicalPart: 3 };
+  session.restore(batchCheck);
+  expect(session.craftingRecipes.find(({ id }) => id === 'craftServoMotor')).toMatchObject({
+    batch: 1,
+    cost: { quantity: 2 },
+  });
+  expect(session.craftingRecipes.find(({ id }) => id === 'craftControlCore')).toMatchObject({
+    batch: 1,
+    cost: { quantity: 3 },
+  });
+  session.restore(saved);
+  expect(session.requestCraft('craftServoMotor')).toBe(true);
+  until(session, () =>
+    session
+      .snapshot()
+      .production.orders.some(
+        (order) => order.recipeId === 'craftServoMotor' && order.progressSeconds > 1,
+      ));
+  const running = session.snapshot();
+  session.systems.restore({ ...session.systems.snapshot(), solarEnabled: false, batteryCharge: 0 });
+  session.tick(5);
+  expect(session.snapshot().production.orders).toEqual(running.production.orders);
+  const unpowered = session.snapshot();
+  session.restore(unpowered);
+  expect(session.snapshot()).toEqual(unpowered);
+  session.systems.solarEnabled = true;
+  until(session, () => session.components.servoMotor.total === 1);
+  expect(session.requestCraft('craftServoMotor')).toBe(true);
+  expect(session.requestCraft('craftControlCore')).toBe(true);
+  until(
+    session,
+    () => session.components.servoMotor.total === 2 && session.components.controlCore.total === 1,
+    500,
+  );
+  expect(session.components.mechanicalPart.total).toBe(0);
+  expect(session.metals.copperBar.total).toBe(0);
+  expect(session.snapshot().crewXp?.crafting).toBeCloseTo(90);
+  expect(session.requestRestoration('humanoid')).toBe(true);
+  until(session, () => session.humanoidReadout.installed, 500);
+  expect(session.metals.titaniumBar.total).toBe(0);
+  expect(session.components.servoMotor.total).toBe(0);
+  expect(session.components.controlCore.total).toBe(0);
 });
 
 test('Pip hauling and humanoid maintenance share the smelter safely with a real Robot Bay', () => {

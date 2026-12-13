@@ -327,7 +327,7 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
     return craftingRecipes.value.filter((recipe) => {
       if (room === 'sheetPress') return recipe.id === 'pressSheet';
       if (room === 'rodMachine') return recipe.id === 'formRod';
-      if (room === 'advancedWorkshop') return recipe.id === 'craftAdvancedPart';
+      if (room === 'advancedWorkshop') return recipe.stationId === 'advancedWorkbench';
       return room === 'makerLab' && (recipe.id === 'craftPlate' || recipe.id === 'craftPart');
     });
   });

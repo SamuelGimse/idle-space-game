@@ -136,6 +136,24 @@ export const starterCraftRecipes = [
     input: { material: 'metalRod', quantity: 1 },
     output: { material: 'mechanicalPart', quantity: 1 },
   },
+  {
+    id: 'craftServoMotor',
+    stationId: 'advancedWorkbench',
+    label: 'Assemble servo motor',
+    durationSeconds: 25,
+    powerWatts: 35,
+    input: { material: 'mechanicalPart', quantity: 2 },
+    output: { material: 'servoMotor', quantity: 1 },
+  },
+  {
+    id: 'craftControlCore',
+    stationId: 'advancedWorkbench',
+    label: 'Assemble control core',
+    durationSeconds: 40,
+    powerWatts: 30,
+    input: { material: 'copperBar', quantity: 3 },
+    output: { material: 'controlCore', quantity: 1 },
+  },
 ] as const satisfies readonly Recipe[];
 
 type CraftRecipe = (typeof craftRecipes | typeof starterCraftRecipes)[number];

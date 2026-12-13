@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import {
+  computed,
+} from 'vue';
+
 import type {
   CrewSession,
 } from '../sim/session.ts';
@@ -9,12 +13,22 @@ import {
   default as ResourceAction,
 } from './ResourceAction.vue';
 
-defineProps<{
+const props = defineProps<{
   robot: CrewSession['humanoidReadout'];
   portrait: string;
   canOrder: boolean;
 }>();
 const emit = defineEmits<{ repair: [] }>();
+const status = computed(() => {
+  const robot = props.robot;
+  if (!robot.queued) return robot.status;
+  if (robot.paused) return 'Paused';
+  return robot.progress > 0 ? 'Welding' : 'Delivering parts';
+});
+const progressText = computed(() =>
+  props.robot.progress > 0
+    ? `${Math.floor(props.robot.progress * 100)}%`
+    : `${props.robot.deliveredParts}/${props.robot.partCount} parts`);
 </script>
 
 <template>
@@ -24,7 +38,10 @@ const emit = defineEmits<{ repair: [] }>();
   >
     <div
       class="robot-chamber"
-      :class="{ offline: !robot.installed, welding: robot.queued && robot.collected }"
+      :class="{
+        offline: !robot.installed,
+        welding: robot.queued && robot.progress > 0 && !robot.paused,
+      }"
     >
       <img
         :src="portrait"
@@ -37,9 +54,7 @@ const emit = defineEmits<{ repair: [] }>();
         :class="{ online: robot.installed }"
       />
     </div>
-    <strong>{{
-      robot.queued ? (robot.collected ? 'Welding' : 'Repair queued') : robot.status
-    }}</strong>
+    <strong>{{ status }}</strong>
     <small
       v-if="!robot.installed && !robot.queued"
     >Engine Bay · {{ robot.seconds }} s welding</small>
@@ -48,12 +63,13 @@ const emit = defineEmits<{ repair: [] }>();
       label="Robot repair"
       :value="robot.progress"
       :maximum="1"
-      :description="`${Math.floor(robot.progress * 100)}%`"
+      :description="progressText"
     />
     <ResourceAction
       v-else-if="!robot.installed"
       label="Repair humanoid bot"
-      :cost="robot.cost"
+      :cost="null"
+      :costs="robot.costs"
       :disabled="!robot.canOrder || !canOrder"
       @click="emit('repair')"
     />

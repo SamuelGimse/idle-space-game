@@ -17,6 +17,8 @@ export const materialIds = [
   'titaniumOre',
   'titaniumBar',
   'frozenSeeds',
+  'servoMotor',
+  'controlCore',
 ] as const satisfies readonly MaterialId[];
 export const materialNames: Record<MaterialId, string> = {
   ironOre: 'Iron ore',
@@ -30,6 +32,8 @@ export const materialNames: Record<MaterialId, string> = {
   copperBar: 'Copper bar',
   titaniumOre: 'Titanium ore',
   titaniumBar: 'Titanium bar',
+  servoMotor: 'Servo motor',
+  controlCore: 'Control core',
 };
 export type GridStock = Readonly<
   Record<'ironOre' | 'ironBar', StockView> & Partial<Record<MaterialId, StockView>>

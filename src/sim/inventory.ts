@@ -1,4 +1,5 @@
-export type ComponentId = 'metalPlate' | 'mechanicalPart' | 'metalRod';
+export type ComponentId =
+  'metalPlate' | 'mechanicalPart' | 'metalRod' | 'servoMotor' | 'controlCore';
 export type OreId = 'ironOre' | 'copperOre' | 'titaniumOre';
 export type AdvancedMetalId = 'copperOre' | 'copperBar' | 'titaniumOre' | 'titaniumBar';
 export type MaterialId =
@@ -14,6 +15,8 @@ const optionalMaterials = [
   'copperBar',
   'titaniumOre',
   'titaniumBar',
+  'servoMotor',
+  'controlCore',
 ] as const satisfies readonly MaterialId[];
 
 export type MaterialStock = Readonly<
@@ -51,6 +54,8 @@ export class Inventory {
       copperBar: 0,
       titaniumOre: 0,
       titaniumBar: 0,
+      servoMotor: 0,
+      controlCore: 0,
       ...stock,
     };
   }
