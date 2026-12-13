@@ -1,7 +1,7 @@
 # Flight and magnetic collection performance
 
 Base: `f4f29b5e64e4f9a38dac628be05a01f35034705f` from GitHub `main`.
-Task branch: `codex/flight-performance`. The delivery commit is the branch head accompanying this report.
+Task branch: `codex/flight-performance`. Implementation: `c68ed5f`; integrated and accepted head: `488a690cac4950a213387e4c8cb83207c3b14ef1`. Publication is recorded below.
 
 ## Changes
 
@@ -36,7 +36,7 @@ Reproduce with Node 24, `npm ci`, `npm run dev -- --host 127.0.0.1 --port 5178`,
 - Passed `python qa/phase4/browser-starter-progression.py` on the final production build: fresh compact v5 Svale EVA save/load, physical mining and collection, smelting, Workshop, Pip and a hull room.
 - The additional older `browser-starter.py` is not green against current compact v5: one attempt stopped at its range-outline assertion; a diagnostic retry passed the outlines and reached its obsolete `bridgeRevision == 4` assertion. The current save revision is 5 in unchanged simulation code. This older script is not the compact progression script used in current CI.
 
-No release HTML, assets, persistence namespaces or planning worklist are changed. Planning owner: review the source and measured limits, then coordinate integration and a separately accepted compact publication. Performance on the player's actual device and long-session saves remains to be checked.
+The source change preserved release HTML, assets, persistence namespaces and the planning worklist. The approved compact publication is recorded below. Planning owner: record the accepted delivery and publication in the sole worklist. Performance on the player's actual device and long-session saves remains to be checked.
 
 ## Integration and publication acceptance
 
@@ -45,3 +45,7 @@ The owner authorized merging PR #109 and publication once tests are green. The l
 The first PR CI run passed nine jobs and stopped at native touch zoom. A local probe reproduced the same assertion by delaying IndexedDB opening 400 ms: touch events arrived while the visible canvas still had its default 300 × 150 buffer and the camera handlers were not installed. The touch browser now waits for the initialized viewport buffer before starting the gesture; its zoom-in, zoom-out, accidental-selection and subsequent-tap assertions are unchanged. Both the ordinary and delayed-start probes pass locally. This establishes a concrete startup race without claiming that every prior touch failure had the same cause.
 
 The optional previous-release browser probe now accepts the supported v4/v5 input revisions and requires the loaded revision to match the original exactly, alongside unchanged inventory, exploration and discovery checks. Its previous hardcoded v4 assertion rejected the current published v5 fixture before the compatibility checks could run.
+
+The integrated code passed local `npm run verify` with 448 tests in 66 files and all thirteen smoke suites. One combined CI attempt hit the default 5-second timeout in unchanged `basic-propulsion.test.ts`; its separate 448-test job passed. The subsequent accepted CI run passed with unchanged assertions and timeout configuration.
+
+Publication: owner-authorized compact promotion from merged source `2331023b998b88a23145ad779290135a4633f759`, Git tree `70a98bf2311dd5e52634c579696fa52ef076d405`. All ten jobs passed on accepted head `488a690cac4950a213387e4c8cb83207c3b14ef1` in [CI 49148882882](https://github.com/SamuelGimse/idle-space-game/actions/runs/49148882882), with 448 tests. The exact compact HTML passed furnace, Industry, previous-v5 migration, Deep Space/manual flight and fresh Svale/Pip/hull-room browsers. Artifact SHA-256: `f788288eb712733a5ae0f7de12f77879017aa6e48165564fe974ee87d927ab00`. Publication changes only this handoff, release notes, compact HTML/provenance and its immutable-artifact hash. Existing saves, other editions and the planning worklist are preserved.

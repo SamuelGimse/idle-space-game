@@ -11,6 +11,12 @@
 
 42e applies the existing meal patch to the actual 42d HTML rather than the older 42c TypeScript source. The patch introduces physical portion collection, scheduled meals, food reservation and return, and temporary food bonuses as documented in [the experiment](../experiments/42e-meals/README.md). The experimental IndexedDB database, local storage journal and writer lock have separate names. Export a stable save before testing. Do not import an experimental save back into the stable build.
 
+## Flight and magnetic collection performance — 13 December 2026
+
+[PR #109](https://github.com/SamuelGimse/idle-space-game/pull/109) reduces lighting readbacks, reuses the magnetic field texture, avoids rendering invisible fragments and accelerates capture selection. Local seeded probes measured 23% higher flight FPS, 16% with 512 visible fragments under magnetic attraction and 47% with offscreen fragments. The stationary scene showed no improvement; these figures are host-specific measurements.
+
+All ten source jobs passed in [CI 49148882882](https://github.com/SamuelGimse/idle-space-game/actions/runs/49148882882), including 448 tests. Accepted head `488a690cac4950a213387e4c8cb83207c3b14ef1` and merged source `2331023b998b88a23145ad779290135a4633f759` share the same Git tree. The locally built exact compact HTML passed furnace, Industry, previous-v5 migration, Deep Space/manual flight and fresh Svale-to-Pip/hull-room browser checks. Existing compact saves and the furnace/iron correction are preserved. [Build metadata](starter-deck-build.json) pins the source and artifact bytes; the [handoff](FLIGHT-PERFORMANCE-HANDOFF-2026-12-13.md) records measurements, QA scope and startup-test fixes.
+
 ## Furnace correction — 13 December 2026
 
 Powered native and independent furnaces now emit heat during catalogue smelting, including Furnace II/III and machine consoles. Pause, missing power and disabled machines stop the emission. Compact manual iron and idle Auto share R06 (one ore to one bar, 10 seconds and 60 W at base speed). Existing paid `smeltIron` batches keep their original duration, while later Auto batches use R06. Native smelter upgrades and pre-Workshop progression remain supported.
