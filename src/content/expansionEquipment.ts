@@ -4,6 +4,10 @@ import type {
   Room,
   Ship,
 } from '../sim/ship.ts';
+import {
+  industryRooms,
+  isIndustryRoomKind,
+} from './industryRooms.ts';
 import type {
   Station,
 } from './roomTemplates.ts';
@@ -11,6 +15,9 @@ import type {
 export type ExpansionRoomKind = NonNullable<Room['moduleKind']>;
 
 export const expansionModuleNames = {
+  ...(Object.fromEntries(
+    Object.entries(industryRooms).map(([id, room]) => [id, room.name]),
+  ) as Record<keyof typeof industryRooms, string>),
   advancedWorkshop: 'Advanced Workshop',
   robotBay: 'Robot Bay',
   probeBay: 'Probe Bay',
@@ -60,15 +67,31 @@ const equipment = {
     name: 'Drone Dock',
     facing: 'north',
   },
-} as const satisfies Record<ExpansionRoomKind, ModuleEquipment>;
+} as const satisfies Record<
+  'advancedWorkshop' | 'robotBay' | 'probeBay' | 'droneDock' | 'alienResearchLab',
+  ModuleEquipment
+>;
 
-export function expansionEquipment(room: Room): { fixture: Fixture; station: Station } | null {
-  if (!room.moduleKind) return null;
+export function expansionEquipment(
+  room: Room,
+  ship?: Ship,
+): { fixture: Fixture; station: Station } | null {
+  if (!room.moduleKind || isIndustryRoomKind(room.moduleKind)) return null;
   const { fixture, point, name, facing } = equipment[room.moduleKind];
+  const first = ship?.rooms.find((entry) => entry.moduleKind === room.moduleKind);
+  const duplicate = !!first && first.id !== room.id;
+  const id: Fixture['id'] = duplicate ? `module-machine:${room.id}` : fixture.id;
+  const approach = { x: room.x + point.x, y: room.y + point.y };
   return {
-    fixture: { ...fixture, x: room.x + fixture.x, y: room.y + fixture.y },
+    fixture: {
+      ...fixture,
+      id,
+      x: room.x + fixture.x,
+      y: room.y + fixture.y,
+      ...(duplicate ? { machine: { name, approach, installed: true, level: 1, health: 1 } } : {}),
+    },
     station: {
-      id: fixture.id,
+      id,
       name,
       action: 'Inspect ' + name.toLowerCase(),
       result: 'Checking ' + name.toLowerCase(),
@@ -80,7 +103,7 @@ export function expansionEquipment(room: Room): { fixture: Fixture; station: Sta
 
 export function expansionStations(ship: Ship): readonly Station[] {
   return ship.rooms.flatMap((room) => {
-    const equipment = expansionEquipment(room);
+    const equipment = expansionEquipment(room, ship);
     return equipment ? [equipment.station] : [];
   });
 }

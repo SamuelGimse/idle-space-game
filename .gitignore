@@ -1,6 +1,9 @@
 node_modules/
 dist/
 coverage/
+qa-output/
+test-output-42c/
+Idle-Space-Game-Steg-42c*.html
 *.tsbuildinfo
 *.local
 npm-debug.log*

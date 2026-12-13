@@ -73,6 +73,9 @@ import {
   default as HumanoidPanel,
 } from './HumanoidPanel.vue';
 import {
+  default as IndustryPanel,
+} from './IndustryPanel.vue';
+import {
   default as InventoryGrid,
 } from './InventoryGrid.vue';
 import {
@@ -124,6 +127,8 @@ import {
 
 const props = defineProps<{ sprites: SpriteSet }>();
 const deepSpaceOpen = ref(false);
+const shownWorkTabs = computed(() =>
+  workTabs.filter((tab) => tab.id !== 'industry' || starterDeck));
 const deepSpaceContact = ref<string | null>(null);
 
 function openDeepSpace(contact: string | null = null): void {
@@ -159,6 +164,7 @@ const {
   analyzeAlienSample,
   activateAlienSample,
   chooseEngineeringBranch,
+  chooseSkillBranch,
   surveySession,
   surveyRevision,
   planetSurvey,
@@ -380,6 +386,7 @@ const panelIcons = {
   doors: 'door',
   lights: 'lamp',
   furniture: 'cargo',
+  industryMachine: 'settings',
   tasks: 'tasks',
   station: 'tasks',
   skills: 'tasks',
@@ -860,6 +867,7 @@ function changeTransportPolicy(event: Event): void {
           v-else-if="docked && panel === 'computer'"
           :rows="beltRows"
           :available="workPcAvailable"
+          :industry-available="starterDeck"
           :capacity="`${usedCapacity}/${director.capacity}`"
           :upgrade="workPcUpgrade"
           @close="close"
@@ -868,7 +876,14 @@ function changeTransportPolicy(event: Event): void {
           @upgrade="requestUpgrade('computer')"
           @action="applyBeltAction"
           @assign="assignTransport"
-        />
+        >
+          <IndustryPanel
+            v-if="starterDeck"
+            :session="surveySession"
+            :revision="surveyRevision"
+            :rooms="surveySession.shipRooms"
+          />
+        </WorkBelt>
         <div
           v-else-if="panel && !gunMode && !powerMode && (!docked || panel !== 'radar')"
           class="panel popover"
@@ -958,10 +973,19 @@ function changeTransportPolicy(event: Event): void {
               @analyze="analyzeAlienSample"
               @activate="activateAlienSample"
             />
+            <IndustryPanel
+              v-else-if="panel === 'industryMachine' && selection"
+              :key="selection.id"
+              :session="surveySession"
+              :revision="surveyRevision"
+              :rooms="surveySession.shipRooms"
+              :machine-id="selection.id"
+            />
             <CrewSkills
               v-else-if="panel === 'skills'"
               :progress="crewProgress"
               @engineering-branch="chooseEngineeringBranch"
+              @specialization="chooseSkillBranch"
               @alien-lab="show('alienLab')"
             />
             <small
@@ -981,7 +1005,7 @@ function changeTransportPolicy(event: Event): void {
                 class="tabs"
               >
                 <button
-                  v-for="tab in workTabs"
+                  v-for="tab in shownWorkTabs"
                   :key="tab.id"
                   type="button"
                   :aria-pressed="workTab === tab.id"
@@ -1063,6 +1087,12 @@ function changeTransportPolicy(event: Event): void {
                   @priority="cyclePriority"
                 />
               </template>
+              <IndustryPanel
+                v-else-if="workTab === 'industry' && starterDeck"
+                :session="surveySession"
+                :revision="surveyRevision"
+                :rooms="surveySession.shipRooms"
+              />
               <ProductionPanel
                 v-else-if="workTab === 'production'"
                 mode="computer"
@@ -1192,6 +1222,7 @@ function changeTransportPolicy(event: Event): void {
               :can-order="canOrder"
               @priority="setMachinePriority"
               @automatic-material="setAutomaticSmeltingMaterial"
+              @machine-auto="surveySession.setIndustryAutomatic('furnace', $event)"
               @order="orderSmelt"
               @upgrade="requestUpgrade"
               @cancel="cancelProduction"
@@ -1695,6 +1726,17 @@ function changeTransportPolicy(event: Event): void {
             <template
               v-else-if="panel === 'room' && !placementActive"
             >
+              <details
+                v-if="starterDeck && !restoreRoom.locked && constructionAvailable"
+              >
+                <summary>Machines, crafting and research</summary>
+                <IndustryPanel
+                  :session="surveySession"
+                  :revision="surveyRevision"
+                  :rooms="surveySession.shipRooms"
+                  :room-id="restoreRoom.roomId"
+                />
+              </details>
               <button
                 v-if="
                   starterDeck &&

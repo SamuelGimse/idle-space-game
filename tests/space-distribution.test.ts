@@ -203,7 +203,26 @@ test('outer sectors have more empty space and standard planet tracks are two ste
   expect(rocks.some(({ ore }) => ore === 'titaniumOre')).toBe(true);
 });
 
-test('fresh compact flight starts with only Svale and the iron asteroid in the surrounding sectors', () => {
+test('deep planetary layers remain accessible to deep equipment independently of the magnet level', () => {
+  const universe = new Universe(true);
+  const id = 'sector:3:-4:outerPlanet';
+  const planet = universe.target(id);
+  ok(planet);
+  for (let unit = 0; unit < planet.stock; unit++) expect(universe.consume(id)).toBe(true);
+  expect(universe.consume(id)).toBe(false);
+  expect(universe.consume(id, true)).toBe(true);
+  const state = universe.snapshot();
+  expect(state.collectorLevel).toBe(1);
+  expect(state.deepLayers).toEqual([id]);
+  const restored = new Universe(true);
+  restored.restore(state);
+  expect(restored.remaining(id)).toBe(0);
+  expect(restored.remaining(id, true)).toBe(planet.deepStock - 1);
+  expect(() => restored.restore({ ...state, deepLayers: ['asteroid'] })).toThrow();
+  expect(() => restored.restore({ ...state, deepLayers: [id, id] })).toThrow();
+});
+
+test('fresh compact flight preserves Svale and iron and adds predictable industry samples', () => {
   const fresh = new Universe(true);
   const startingArea = {
     x: -sectorSize,
@@ -211,7 +230,14 @@ test('fresh compact flight starts with only Svale and the iron asteroid in the s
     width: sectorSize * 3,
     height: sectorSize * 3,
   };
-  expect(fresh.inBounds(startingArea).map(({ id }) => id)).toEqual(['wreck', 'asteroid']);
+  expect(fresh.inBounds(startingArea).map(({ id }) => id)).toEqual([
+    'wreck',
+    'asteroid',
+    'industry:starter:iron-field',
+    'industry:starter:silicates',
+    'industry:starter:ice',
+    'industry:starter:copper',
+  ]);
   expect(fresh.target('asteroid')?.name).toBe('Iron asteroid');
   expect(fresh.target('sector:-2:2:mineral')?.ore).toBe('copperOre');
   expect(fresh.target('sector:0:2:mineral')?.ore).toBe('titaniumOre');

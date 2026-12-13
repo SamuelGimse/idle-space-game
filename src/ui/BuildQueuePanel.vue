@@ -5,6 +5,10 @@ import {
 } from 'vue';
 
 import {
+  industryRooms,
+  isIndustryRoomKind,
+} from '../content/industryRooms.ts';
+import {
   buildCatalog,
   type BuildKind,
 } from '../sim/buildQueue.ts';
@@ -18,6 +22,9 @@ import type {
 import {
   capabilityReason,
 } from '../sim/workCapabilities.ts';
+import {
+  default as IndustryArt,
+} from './IndustryArt.vue';
 import {
   default as PixelIcon,
 } from './PixelIcon.vue';
@@ -66,6 +73,13 @@ const shownCategories = computed(() =>
       (id === 'equipment' && props.equipmentOverview),
   ));
 const plans = [
+  ...Object.entries(industryRooms).map(([kind, room]) => ({
+    kind: kind as keyof typeof industryRooms,
+    category: 'rooms' as const,
+    title: room.name,
+    action: 'Build ' + room.name,
+    shape: 'room-shape',
+  })),
   { kind: 'hullRoom', category: 'rooms', action: 'Build hull room', shape: 'room-shape' },
   {
     kind: 'workshop',
@@ -103,7 +117,8 @@ const visiblePlans = computed(() =>
       (plan) =>
         (!props.docked || plan.category === category.value) &&
         shownCategories.value.some(({ id }) => id === plan.category) &&
-        (plan.kind !== 'hullRoom' || !!props.roomExpansion),
+        (plan.kind !== 'hullRoom' || !!props.roomExpansion) &&
+        (!isIndustryRoomKind(plan.kind) || props.advancedModulesAvailable),
     )
     .map((plan) => ({
       ...plan,
@@ -169,7 +184,12 @@ function drop(index: number): void {
         :title="materialCostDescription(plan.cost)"
         @click="emit('add', plan.kind)"
       >
+        <IndustryArt
+          v-if="isIndustryRoomKind(plan.kind)"
+          :kind="plan.kind"
+        />
         <i
+          v-else
           class="blueprint"
           :class="plan.shape"
           aria-hidden="true"
@@ -338,6 +358,15 @@ function drop(index: number): void {
   flex: 0 1 150px;
   align-content: center;
   text-align: start;
+}
+.blueprint-catalog :deep(.industry-art) {
+  width: 64px;
+  height: 64px;
+  grid-row: span 3;
+}
+.blueprint-catalog.cards button:has(.industry-art) {
+  grid-template-columns: 64px minmax(0, 1fr);
+  flex-basis: 190px;
 }
 .blueprint-catalog.cards .blueprint {
   grid-row: span 2;

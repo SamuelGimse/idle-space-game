@@ -17,6 +17,7 @@ import {
   type Rectangle,
   type Room,
   type Ship,
+  shipIndex,
   tileKey,
   tilesIn,
 } from './ship.ts';
@@ -147,20 +148,34 @@ function intersects(first: Rectangle, second: Rectangle): boolean {
   );
 }
 
+const footprintCache = new WeakMap<
+  Ship,
+  { index: ReturnType<typeof shipIndex>; walls: Ship['walls']; occupied: Set<string> }
+>();
 function clearFootprint(
   ship: Ship,
   cells: readonly FloorTile[],
   protectedTiles: readonly FloorTile[],
 ): boolean {
-  const occupied = new Set(
-    [
-      ...ship.floorTiles,
-      ...ship.walls,
-      ...ship.doors.flatMap((door) => door.tiles),
-      ...ship.fixtures.flatMap(tilesIn),
-      ...protectedTiles,
-    ].map(tileKey),
-  );
+  const index = shipIndex(ship);
+  let cached = footprintCache.get(ship);
+  if (!cached || cached.index !== index || cached.walls !== ship.walls) {
+    cached = {
+      index,
+      walls: ship.walls,
+      occupied: new Set(
+        [
+          ...ship.floorTiles,
+          ...ship.walls,
+          ...ship.doors.flatMap((door) => door.tiles),
+          ...ship.fixtures.flatMap(tilesIn),
+        ].map(tileKey),
+      ),
+    };
+    footprintCache.set(ship, cached);
+  }
+  const occupied = cached.occupied;
+  const protectedKeys = new Set(protectedTiles.map(tileKey));
   // Same existing solar-wing envelope as constructionLayout.
   const panel = solarPositionFor(ship);
   const solar = {
@@ -170,7 +185,10 @@ function clearFootprint(
     height: 61,
   };
   return cells.every(
-    (point) => !occupied.has(tileKey(point)) && !intersects(corridorTileBounds(point), solar),
+    (point) =>
+      !occupied.has(tileKey(point)) &&
+      !protectedKeys.has(tileKey(point)) &&
+      !intersects(corridorTileBounds(point), solar),
   );
 }
 

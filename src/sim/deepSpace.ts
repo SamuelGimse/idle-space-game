@@ -53,6 +53,8 @@ export type SurveyFinding = Omit<DiscoveryEntry, 'kind' | 'findings'> &
   DiscoveryEvidence & { readonly kind: ExternalFindingKind };
 
 export type SurveyContactReadout = {
+  readonly signalClass?: 'independent' | 'echo';
+  readonly equipmentTrace?: boolean;
   readonly contact: DeepSpaceContact;
   readonly description: string;
   readonly distance: number;
@@ -187,6 +189,8 @@ function around(position: FloorTile, radius: number): Rectangle {
 export class DeepSpace {
   private archive = new Map<string, DiscoveryEntry>();
   private chart = new Map<number, ChartSpan[]>();
+  signalHunter: () => number = () => 0;
+  wreckReader: () => number = () => 0;
   private transmissions = new Map<string, TransmissionSurvey>();
   private departures = new Map<string, number>();
   private attachment: Attachment | undefined;
@@ -340,6 +344,17 @@ export class DeepSpace {
       if (contact && visibleSpaceCircle(bounds, contact.position, contact.radius))
         contacts.push(contact);
     }
+    if (this.signalHunter())
+      contacts.sort((a, b) => {
+        const echo = (contact: DeepSpaceContact) =>
+          Number(contact.type === 'echo' || contact.type === 'ghostSignal');
+        return (
+          (this.signalHunter() >= 2 ? echo(a) - echo(b) : 0) ||
+          Number(knownMethod(this.archive.get(a.id), 'scan')) -
+            Number(knownMethod(this.archive.get(b.id), 'scan')) ||
+          surfaceDistance(b, context.position) - surfaceDistance(a, context.position)
+        );
+      });
     return contacts;
   }
 
@@ -356,12 +371,27 @@ export class DeepSpace {
     const transmission = isTransmission ? this.transmissions.get(id) : undefined;
     const fragments = transmission?.fragments ?? 0;
     const nextScanIn = transmission
-      ? Math.max(0, transmission.lastScan + scanInterval - context.time)
+      ? Math.max(
+        0,
+        transmission.lastScan +
+            scanInterval * (this.signalHunter() >= 3 && this.transmissions.size >= 2 ? 0.75 : 1) -
+            context.time,
+      )
       : 0;
     const scanned = knownMethod(findings, 'scan');
     const sample = contact.kind === 'fauna' ? this.sample(id) : undefined;
     return {
       contact,
+      ...(this.signalHunter() >= 2 && contact.kind === 'encounter'
+        ? {
+          signalClass: (contact.type === 'echo' || contact.type === 'ghostSignal'
+            ? 'echo'
+            : 'independent') as 'echo' | 'independent',
+        }
+        : {}),
+      ...(this.wreckReader() >= 2 && contact.kind === 'encounter' && scanned && evidence.probe
+        ? { equipmentTrace: !knownMethod(findings, 'probe') }
+        : {}),
       description,
       distance,
       canObserve:

@@ -411,6 +411,14 @@ function chartEntry(entry: DiscoveryEntry): void {
         <h3>{{ signal.finding?.name ?? signal.contact.name }}</h3>
         <p>{{ signal.description }}</p>
         <small>{{ Math.round(signal.distance) }} px · {{ signal.contact.state }}</small>
+        <small
+          v-if="signal.signalClass"
+        >{{
+          signal.signalClass === 'echo' ? 'Echo source' : 'Independent source'
+        }}</small>
+        <small
+          v-if="signal.equipmentTrace"
+        >Equipment trace · probe inspection available</small>
         <p
           v-if="signal.nextScanIn > 0"
         >

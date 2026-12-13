@@ -72,6 +72,28 @@ test('starts broken in an Engine Bay corner alongside the original Pip', () => {
   expect(session.humanoid?.travel.active).toBeNull();
 });
 
+test('pre-humanoid machinery keeps its footprint and the damaged newcomer gets a saved safe berth', () => {
+  const world = createStarterHome(false);
+  const session = new CrewSession(world);
+  const humanoid = session.humanoid;
+  if (!humanoid) throw new Error('No humanoid');
+  const original = { ...humanoid.travel.position };
+  Object.assign(world, {
+    fixtures: [...world.fixtures, { id: 'machine:legacy', ...original, width: 1, height: 1 }],
+  });
+  humanoid.restore(undefined, false);
+  expect(humanoid.travel.position).not.toEqual(original);
+  const saved = humanoid.snapshot();
+  expect(saved.berth).toEqual(humanoid.travel.position);
+  humanoid.restore(saved, false);
+  expect(humanoid.snapshot()).toEqual(saved);
+  Object.assign(world, {
+    fixtures: world.fixtures.filter((fixture) => fixture.id !== 'machine:legacy'),
+  });
+  humanoid.restore(saved, false);
+  expect(humanoid.snapshot()).toEqual(saved);
+});
+
 test('requires advanced metal, reserves it once and releases an uncollected repair', () => {
   const short = funded(3);
   expect(short.requestRestoration('humanoid')).toBe(false);
@@ -333,12 +355,18 @@ test('advanced repair parts are physically craftable, power-gated and then consu
   });
   session.restore(saved);
   expect(session.requestCraft('craftServoMotor')).toBe(true);
-  until(session, () =>
-    session
-      .snapshot()
-      .production.orders.some(
-        (order) => order.recipeId === 'craftServoMotor' && order.progressSeconds > 1,
-      ));
+  // Avoid cloning the entire save while its production state has not changed.
+  let observedRevision = -1;
+  let observedProgress = 0;
+  until(session, () => {
+    if (observedRevision !== session.productionRevision) {
+      observedRevision = session.productionRevision;
+      observedProgress =
+        session.snapshot().production.orders.find((order) => order.recipeId === 'craftServoMotor')
+          ?.progressSeconds ?? 0;
+    }
+    return observedProgress > 1;
+  });
   const running = session.snapshot();
   session.systems.restore({ ...session.systems.snapshot(), solarEnabled: false, batteryCharge: 0 });
   session.tick(5);

@@ -5,6 +5,19 @@ import {
   equipmentUpgradeCost,
   type StationEquipmentId,
 } from './equipmentProgression.ts';
+import {
+  extractionOutputRecipes,
+  extractionRecipes,
+  fixtureRecipes,
+  type IndustryRecipeId,
+  industryRecipes,
+  researchRecipes,
+  serviceRecipes,
+  upgradeRecipes,
+} from './industryCatalog.ts';
+import type {
+  MaterialAmount,
+} from './materials.ts';
 
 export type Recipe = {
   readonly id: string;
@@ -22,8 +35,16 @@ export type Recipe = {
     | 'garden'
     | 'reactor'
     | 'warpFuelTank'
-    | 'probeCradle';
+    | 'probeCradle'
+    | 'labBench'
+    | `module-machine:${string}`
+    | `machine:${string}`;
   readonly label: string;
+  readonly inputs?: readonly MaterialAmount[];
+  readonly machine?: string;
+  readonly technology?: string;
+  readonly autonomous?: boolean;
+  readonly installs?: string;
   readonly input: { readonly material: MaterialId; readonly quantity: number };
   readonly durationSeconds: number;
   readonly powerWatts: number;
@@ -305,17 +326,26 @@ export function equipmentRecipe(kind: StationEquipmentId, level: number): Recipe
 export type CraftRecipeId = CraftRecipe['id'];
 export type InstallationKind = keyof typeof installationRecipes;
 export type InstallationRecipeId = (typeof installationRecipes)[InstallationKind]['id'];
-export type RecipeId = SmeltingRecipeId | CraftRecipeId | InstallationRecipeId | EquipmentRecipeId;
+export type RecipeId =
+  SmeltingRecipeId | CraftRecipeId | InstallationRecipeId | EquipmentRecipeId | IndustryRecipeId;
 
-const recipes = [
+export const recipes: readonly Recipe[] = [
+  ...industryRecipes,
+  ...researchRecipes,
+  ...serviceRecipes,
+  ...fixtureRecipes,
+  ...upgradeRecipes,
+  ...extractionRecipes,
+  ...extractionOutputRecipes,
   ...smeltingRecipes,
   ...craftRecipes,
   ...starterCraftRecipes,
   ...Object.values(installationRecipes),
 ];
 
-export function isInstallationRecipe(id: RecipeId): id is InstallationRecipeId | EquipmentRecipeId {
+export function isInstallationRecipe(id: RecipeId): boolean {
   return (
+    recipes.some((recipe) => recipe.id === id && recipe.output === null) ||
     !!equipmentForRecipe(id) ||
     Object.values(installationRecipes).some((recipe) => recipe.id === id)
   );
@@ -334,4 +364,11 @@ export function recipeFor(id: RecipeId): Recipe {
   const recipe = recipes.find((entry) => entry.id === id);
   if (!recipe) throw new Error('Unknown production recipe');
   return recipe;
+}
+
+export function recipeInputs(recipe: Recipe): readonly MaterialAmount[] {
+  return recipe.inputs ?? (recipe.input.quantity > 0 ? [recipe.input] : []);
+}
+export function isAutonomousRecipe(id: RecipeId): boolean {
+  return isSmeltingRecipe(id) || recipeFor(id).autonomous === true;
 }

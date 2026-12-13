@@ -18,7 +18,10 @@ import {
   Journey,
 } from './journey.ts';
 import {
+  contains,
+  type Fixture,
   type FloorTile,
+  isWalkable,
   tileKey,
 } from './ship.ts';
 import type {
@@ -26,7 +29,15 @@ import type {
 } from './world.ts';
 
 export type ChildActivity =
-  'bunk' | 'childStool' | 'desk' | 'ellie' | 'garden' | 'wash' | 'television' | 'childPilotSeat';
+  | 'bunk'
+  | 'childStool'
+  | 'desk'
+  | 'ellie'
+  | 'garden'
+  | 'wash'
+  | 'television'
+  | 'childPilotSeat'
+  | 'homeVisit';
 
 type PlayState = {
   id: EllieGame;
@@ -40,6 +51,7 @@ type Sighting = { name: string; reaction: string; elapsed: number };
 const playRooms = ['cabin', 'kitchen'] as const;
 
 const goals: Record<ChildActivity, Destination> = {
+  homeVisit: { id: 'homeVisit', tiles: [], facing: 'north' },
   bunk: { id: 'bunk', tiles: [{ x: 14, y: 4 }], facing: 'west' },
   childPilotSeat: { id: 'childPilotSeat', tiles: [], facing: 'east' },
   childStool: { id: 'childStool', tiles: [], facing: 'north' },
@@ -53,6 +65,7 @@ const goals: Record<ChildActivity, Destination> = {
 export class EllieRoutine {
   readonly travel: Journey;
   private goalId: ChildActivity = 'garden';
+  private homeStation: Fixture['id'] | null = null;
   private currentPlay: PlayState | null = null;
   private sighting: Sighting | null = null;
 
@@ -75,6 +88,7 @@ export class EllieRoutine {
     const play = this.currentPlay;
     return {
       goalId: this.goalId,
+      ...(this.homeStation ? { homeStation: this.homeStation } : {}),
       travel: this.travel.snapshot(),
       ...(play ? { play: { ...play, origin: { ...play.origin } } } : {}),
       ...(this.sighting ? { sighting: { ...this.sighting } } : {}),
@@ -83,6 +97,19 @@ export class EllieRoutine {
 
   restore(saved: ReturnType<EllieRoutine['snapshot']>): void {
     if (!Object.hasOwn(goals, saved.goalId)) throw new Error('Invalid Ellie activity');
+    this.homeStation = saved.homeStation ?? null;
+    if (
+      (saved.goalId === 'homeVisit') !== !!this.homeStation ||
+      (this.homeStation && !this.homeDestination(this.homeStation))
+    )
+      throw new Error('Invalid home visit');
+    if (
+      saved.goalId === 'homeVisit' &&
+      saved.travel.order &&
+      JSON.stringify(saved.travel.order) !==
+        JSON.stringify(this.homeDestination(this.homeStation as Fixture['id']))
+    )
+      throw new Error('Invalid home route');
     this.validatePlay(saved);
     const sighting = saved.sighting;
     if (
@@ -121,6 +148,9 @@ export class EllieRoutine {
     return this.travel.state === 'arrived';
   }
 
+  get homeFurniture(): Fixture['id'] | null {
+    return this.homeStation;
+  }
   get goal(): ChildActivity {
     return this.goalId;
   }
@@ -159,10 +189,18 @@ export class EllieRoutine {
     if (!this.arrived)
       return (
         'Walking · ' +
-        (stationFor(this.goalId === 'wash' ? 'sink' : this.goalId, this.travel.ship)?.name ??
-          'Aboard')
+        (stationFor(
+          this.goalId === 'homeVisit'
+            ? (this.homeStation ?? 'ellie')
+            : this.goalId === 'wash'
+              ? 'sink'
+              : this.goalId,
+          this.travel.ship,
+        )?.name ?? 'Aboard')
       );
     switch (this.goalId) {
+      case 'homeVisit':
+        return 'Exploring her home';
       case 'bunk':
         return 'In bed';
       case 'childPilotSeat':
@@ -182,7 +220,55 @@ export class EllieRoutine {
     }
   }
 
+  private homeDestination(id: Fixture['id']): Destination | null {
+    const fixture = this.travel.ship.fixtures.find((entry) => entry.id === id);
+    const station = stationFor(id, this.travel.ship);
+    if (
+      !fixture?.machine ||
+      !fixture.machine.installed ||
+      fixture.machine.enabled === false ||
+      fixture.machine.health <= 0 ||
+      !['Toy Shelf', 'Family Picture', 'Sofa', 'Telescope', 'Wall Screen'].includes(
+        fixture.machine.name,
+      ) ||
+      !station
+    )
+      return null;
+    const room = this.travel.ship.rooms.find((entry) => contains(entry, fixture));
+    if (
+      !room ||
+      (!['cabin', 'kitchen'].includes(room.id) &&
+        !room.moduleKind?.startsWith('industry-family') &&
+        !['industry-cabin', 'industry-observation-room', 'industry-greenhouse'].includes(
+          room.moduleKind ?? '',
+        ))
+    )
+      return null;
+    const at = station.tiles[0];
+    if (!at) return null;
+    const tiles = [
+      { x: at.x - 1, y: at.y },
+      { x: at.x + 1, y: at.y },
+      { x: at.x, y: at.y + 1 },
+      { x: at.x, y: at.y - 1 },
+    ].filter((point) => contains(room, point) && isWalkable(this.travel.ship, point));
+    return tiles.length ? { id: 'homeVisit', tiles, facing: station.facing } : null;
+  }
+  visitHome(id: Fixture['id']): boolean {
+    const goal = this.homeDestination(id);
+    if (!goal || !this.travel.canReach(goal)) return false;
+    this.currentPlay = null;
+    this.sighting = null;
+    this.homeStation = id;
+    this.goalId = 'homeVisit';
+    this.travel.go(goal);
+    return true;
+  }
   private destination(id: ChildActivity): Destination {
+    if (id === 'homeVisit')
+      return this.homeStation
+        ? (this.homeDestination(this.homeStation) ?? goals.homeVisit)
+        : goals.homeVisit;
     if (this.travel.ship.starterDeck) {
       const station = stationFor(id === 'wash' ? 'sink' : id, this.travel.ship);
       if (station) {
@@ -213,6 +299,7 @@ export class EllieRoutine {
     this.currentPlay = null;
     this.sighting = null;
     this.goalId = id;
+    if (id !== 'homeVisit') this.homeStation = null;
     this.travel.go(this.destination(id));
   }
 

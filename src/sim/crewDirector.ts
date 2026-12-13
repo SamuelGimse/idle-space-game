@@ -30,9 +30,10 @@ import type {
 import {
   priorityRank,
 } from './orderPriority.ts';
-import type {
-  ProductionOrders,
-  TransportTask,
+import {
+  isMachineAutomaticOrder,
+  type ProductionOrders,
+  type TransportTask,
 } from './production.ts';
 
 export type CrewPhase = 'sleep' | 'work' | FamilyEventId;
@@ -116,7 +117,10 @@ export class CrewDirector {
   private readonly furnaceEfficiency: () => number;
   private readonly gardenGrowth: () => number;
   private readonly piloting: () => boolean;
-  private readonly harvest: () => boolean;
+  private readonly harvest: (stationId: Station['id']) => boolean;
+  additionalGardens: () => readonly Station['id'][] = () => [];
+  additionalLeisure: () => readonly Station['id'][] = () => [];
+  additionalChildActivities: () => readonly Station['id'][] = () => [];
   private readonly meals: DomesticMeals | null;
   private readonly mayEat: () => boolean;
   private readonly authorizeComputerUpgrade: () => boolean;
@@ -148,7 +152,7 @@ export class CrewDirector {
     productionPowered: () => boolean = () => true,
     prioritizeExternal: () => boolean = () => false,
     canHarvest: () => boolean = () => true,
-    harvest: () => boolean = () => true,
+    harvest: (stationId: Station['id']) => boolean = () => true,
     meals: DomesticMeals | null = null,
     mayEat: () => boolean = () => true,
     authorizeComputerUpgrade: () => boolean = () => travel.ship.layoutId !== 'home-v4',
@@ -256,9 +260,8 @@ export class CrewDirector {
       }
     }
     if (activeJob?.order.paused) throw new Error('Invalid paused active work order');
-    if (saved.activeTransport && !this.production?.isCurrent(saved.activeTransport)) {
-      throw new Error('Invalid saved transport');
-    }
+    if (saved.activeTransport && !this.production?.restoreTransport(saved.activeTransport))
+      throw new Error('Conflicting saved transport');
     this.orders = orders.map((order) => ({ ...order }));
     this.pausedBackground.clear();
     for (const [key, job] of pausedBackground) this.pausedBackground.set(key, job);
@@ -331,12 +334,15 @@ export class CrewDirector {
       const garden = stationFor('garden', this.travel.ship);
       if (garden && this.travel.canReach(garden)) return true;
     }
-    return !!(
-      this.handlesTransport() &&
-      this.production?.nextTransport((id) => {
+    const transport = this.handlesTransport()
+      ? this.production?.nextTransport((id) => {
         const station = stationFor(id, this.travel.ship);
         return !!station && this.travel.canReach(station);
       })
+      : null;
+    return (
+      !!transport &&
+      (!isMachineAutomaticOrder(transport.orderId) || !!this.production?.carriedMaterial)
     );
   }
 
@@ -675,13 +681,15 @@ export class CrewDirector {
     if (!job) return;
     if (
       workDefinition(job.order.stationId).effect === 'harvest' &&
-      this.gardenReady &&
+      (job.order.stationId !== 'garden' || this.gardenReady) &&
       (job.source === 'manual' || job.source === 'harvest') &&
-      this.harvest()
+      this.harvest(job.order.stationId)
     ) {
       this.gatheredHerbs++;
-      this.gardenReady = false;
-      this.nextGardenReadyAt = this.elapsed + this.gardenGrowth();
+      if (job.order.stationId === 'garden') {
+        this.gardenReady = false;
+        this.nextGardenReadyAt = this.elapsed + this.gardenGrowth();
+      }
     }
     if (job.source === 'maintenance') this.lastMaintenance.set(job.order.stationId, this.elapsed);
     if (job.source === 'manual') this.completedOrders++;
@@ -691,6 +699,7 @@ export class CrewDirector {
   }
 
   private suspendJob(): void {
+    if (this.activeTransport) this.production?.releaseTransport();
     this.activeTransport = null;
     if (this.activeJob) {
       const { source, order } = this.activeJob;
@@ -819,6 +828,7 @@ export class CrewDirector {
       this.suspendJob();
       const destination = stationFor(transport.stationId, this.travel.ship);
       if (!destination) throw new Error('Missing production station');
+      if (!this.production?.claimTransport(transport)) return;
       this.activeTransport = transport;
       this.travel.go(destination);
       return;
@@ -848,6 +858,8 @@ export class CrewDirector {
       this.startBackground('harvest', 'garden')
     )
       return;
+    if (this.autoHarvest && this.canHarvest())
+      for (const id of this.additionalGardens()) if (this.startBackground('harvest', id)) return;
     if (this.computerRequested && this.startBackground('computer', 'desk')) {
       this.computerRequested = false;
       return;
@@ -860,8 +872,9 @@ export class CrewDirector {
       if (last !== undefined && this.elapsed - last < maintenanceCooldownMinutes) continue;
       if (this.startBackground('maintenance', stationId)) return;
     }
-    for (let i = 0; i < leisureStations.length; i++) {
-      const stationId = leisureStations[this.leisureIndex++ % leisureStations.length];
+    const leisure = [...this.additionalLeisure(), ...leisureStations];
+    for (let i = 0; i < leisure.length; i++) {
+      const stationId = leisure[this.leisureIndex++ % leisure.length];
       if (stationId && this.startBackground('leisure', stationId)) return;
     }
     this.retryAfter = this.elapsed + 1;
@@ -924,6 +937,12 @@ export class CrewDirector {
     ) {
       this.nextChildChoice =
         this.elapsed + 18 * (this.meals?.multiplier('ellie', this.elapsed) ?? 1);
+      const homes = this.additionalChildActivities();
+      if (homes.length && this.childChoice % 3 === 2) {
+        const home = homes[Math.floor(this.childChoice / 3) % homes.length];
+        this.childChoice++;
+        if (home && this.child.visitHome(home)) return;
+      }
       if (next === 'garden' || next === 'television') {
         this.childChoice++;
         this.child.setActivity(next);

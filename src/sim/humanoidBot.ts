@@ -8,6 +8,9 @@ import {
   Journey,
 } from './journey.ts';
 import {
+  contains,
+  type FloorTile,
+  isWalkable,
   tileKey,
 } from './ship.ts';
 import type {
@@ -21,6 +24,7 @@ export class HumanoidBot {
   readonly travel: Journey;
   private idleSeconds = 0;
   private inspection = 0;
+  private legacyBerth: FloorTile | undefined;
   private readonly world: GameState;
   private readonly systems: ShipSystems;
 
@@ -94,14 +98,35 @@ export class HumanoidBot {
       travel: this.travel.snapshot(),
       idleSeconds: this.idleSeconds,
       inspection: this.inspection,
+      ...(this.legacyBerth ? { berth: { ...this.legacyBerth } } : {}),
     };
   }
 
   restore(saved: ReturnType<HumanoidBot['snapshot']> | undefined, installed: boolean): void {
     const dock = this.world.fixtures.find((fixture) => fixture.id === 'humanoidDock');
     if (!dock) throw new Error('Missing humanoid berth');
+    const engine = this.world.rooms.find((room) => room.id === 'engine');
+    let berth: FloorTile = saved?.berth ?? dock;
+    if (!saved && !isWalkable(this.world, dock)) {
+      // Pre-humanoid industry saves may have paid machinery on the newly introduced berth.
+      // Preserve it and park the damaged newcomer on the nearest free Engine Bay floor.
+      const free = this.world.floorTiles
+        .filter((tile) => engine && contains(engine, tile) && isWalkable(this.world, tile))
+        .sort(
+          (a, b) =>
+            Math.abs(a.x - dock.x) +
+            Math.abs(a.y - dock.y) -
+            Math.abs(b.x - dock.x) -
+            Math.abs(b.y - dock.y),
+        )[0];
+      if (!free) throw new Error('No safe humanoid berth');
+      berth = free;
+    }
+    if (!engine || !contains(engine, berth) || !isWalkable(this.world, berth))
+      throw new Error('Invalid humanoid berth');
+    this.legacyBerth = tileKey(berth) === tileKey(dock) ? undefined : { x: berth.x, y: berth.y };
     const initial = {
-      position: { x: dock.x, y: dock.y },
+      position: { x: berth.x, y: berth.y },
       order: null,
       stepEnd: null,
       progress: 0,
@@ -117,7 +142,7 @@ export class HumanoidBot {
       saved.inspection < 0 ||
       saved.inspection >= inspectionStations.length ||
       (!installed &&
-        (tileKey(saved.travel.position) !== tileKey(dock) ||
+        (tileKey(saved.travel.position) !== tileKey(berth) ||
           saved.travel.order ||
           saved.travel.stepEnd ||
           saved.idleSeconds ||

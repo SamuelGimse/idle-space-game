@@ -141,7 +141,13 @@ it('migrates an old deck, a finished corridor and laboratory, and a partially as
   ]);
   expect(migrated.construction.orders[0]?.progress).toBe(37);
   expect(migrated.production).toEqual(saved.production);
-  expect(migrated.crewXp).toEqual(saved.crewXp);
+  expect(migrated.crewXp).toEqual({
+    ...saved.crewXp,
+    mining: 0,
+    exploration: 0,
+    logistics: 0,
+    research: 0,
+  });
   expect(migrated.restoration).toEqual(saved.restoration);
   expect(migrated.systems).toEqual(saved.systems);
   expect(migrated.callum.position.x).toBe(saved.callum.position.x + 6);

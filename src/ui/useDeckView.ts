@@ -107,7 +107,7 @@ import type {
   BeltRow,
 } from './workBelt.ts';
 
-export type DeckPanel = Panel | 'skills' | 'alienLab' | 'humanoid';
+export type DeckPanel = Panel | 'skills' | 'alienLab' | 'industryMachine' | 'humanoid';
 
 export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => void) {
   const editions = new URLSearchParams(window.location.search);
@@ -633,6 +633,7 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
       '': '',
       skills: 'Crew skills',
       alienLab: 'Alien Research Lab',
+      industryMachine: selection.value?.name ?? 'Machine',
       furniture: selectedFurniture.value,
       station: selection.value?.name ?? 'Equipment',
       computer: 'Work PC',
@@ -700,6 +701,8 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
         : damagedPip
           ? { botFeet: damagedPip.position, botDamaged: true, botCarried: damagedPip.carried }
           : {}),
+      robots: session.industryRobots.readout,
+      drones: session.industryDrones.readout,
       botDirection: session.bot.travel.direction,
       botCargo: session.botCargo,
       botActivity: session.bot.pose,
@@ -851,7 +854,13 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
     selection.value = station;
     selectedSpaceTarget.value = null;
     hovered.value = undefined;
-    panel.value = station.id === 'alienResearchBench' ? 'alienLab' : stationPanelFor(station.id);
+    panel.value =
+      session.industry.machine(station.id) &&
+      (station.id.startsWith('machine:') || station.id.startsWith('module-machine:'))
+        ? 'industryMachine'
+        : station.id === 'alienResearchBench'
+          ? 'alienLab'
+          : stationPanelFor(station.id);
     if (panel.value === 'computer') workTab.value = 'work';
     session.setComputerOpen(station.id === 'desk');
     void nextTick(() => actionButton.value?.focus({ preventScroll: true }));
@@ -1750,6 +1759,12 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
     activateAlienSample: (id: string) => {
       session.toggleAlienSample(id);
       update();
+    },
+    chooseSkillBranch: (
+      skill: Parameters<CrewSession['chooseSkillBranch']>[0],
+      branch: 'a' | 'b' | null,
+    ) => {
+      if (session.chooseSkillBranch(skill, branch)) update();
     },
     chooseEngineeringBranch: (branch: CrewSession['crewProgress']['engineering']['branch']) => {
       if (session.chooseEngineeringBranch(branch)) update();

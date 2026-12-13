@@ -5,6 +5,9 @@ import type {
   EquipmentArt,
 } from './crew.ts';
 import {
+  paintIndustrySprite,
+} from './industrySprites.ts';
+import {
   block,
   type Surface,
 } from './pixels.ts';
@@ -70,6 +73,60 @@ function paintCultivator(c: Surface): void {
 }
 
 export function paintDomesticFixture(c: Surface, fixture: Fixture, art: EquipmentArt): boolean {
+  if (fixture.machine) {
+    if (
+      paintIndustrySprite(
+        c,
+        art,
+        fixture.machine.installed &&
+          [
+            'Hauler Bot',
+            'Builder Bot',
+            'Repair Bot',
+            'Research Bot',
+            'Universal Bot',
+            'Restored Bot',
+            'Mining Drone',
+            'Salvage Drone',
+            'Mining/Salvage Drone',
+            'Survey Drone',
+          ].includes(fixture.machine.name)
+          ? 'Robot Home'
+          : fixture.machine.name,
+        0,
+        -4,
+        fixture.width * 16,
+        fixture.height * 16 + 4,
+        fixture.machine.level,
+        fixture.machine.health,
+        fixture.machine.installed && fixture.machine.enabled !== false,
+      )
+    ) {
+      if (fixture.machine.exhibit)
+        paintIndustrySprite(
+          c,
+          art,
+          fixture.machine.exhibit.kind,
+          3,
+          -3,
+          Math.max(12, fixture.width * 16 - 6),
+          14,
+          1,
+          1,
+          true,
+          fixture.machine.exhibit.definitionId,
+        );
+      return true;
+    }
+    const colors = ['#728982', '#aa8d59', '#748b9c', '#8f738c'];
+    const color = colors[fixture.machine.name.length % colors.length] ?? '#728982';
+    block(c, 1, -4, fixture.width * 16 - 2, fixture.height * 16 + 2, '#241e28');
+    block(c, 2, -3, fixture.width * 16 - 4, fixture.height * 16 - 1, color);
+    block(c, 4, -1, 8, 5, fixture.machine.installed ? '#152e35' : '#624c35');
+    block(c, 5, 0, 5, 1, fixture.machine.health > 0 ? '#9ac9a0' : '#d37e61');
+    block(c, 3, 8, 10, 2, '#3d363e');
+    return true;
+  }
   if (fixture.id === 'armchair') paintArmchair(c);
   else if (fixture.id === 'foodFridge') paintFridge(c);
   else if (fixture.id === 'foodCultivator') paintCultivator(c);

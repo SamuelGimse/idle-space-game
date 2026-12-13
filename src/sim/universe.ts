@@ -1,3 +1,7 @@
+import {
+  type MaterialId,
+  materialNames,
+} from '../content/materials.ts';
 import type {
   OreId,
 } from './inventory.ts';
@@ -54,6 +58,7 @@ export type SpaceTarget = {
   readonly stock: number;
   readonly deepStock: number;
   readonly ore?: OreId;
+  readonly mineral?: MaterialId;
   readonly planetBiome?: PlanetBiomeId;
   readonly orbit?: { readonly radius: number; readonly period: number; readonly phase: number };
 };
@@ -76,6 +81,50 @@ export const spaceTargets: readonly SpaceTarget[] = [
     radius: 56,
     stock: 8,
     deepStock: 0,
+  },
+];
+
+// Deterministic early samples; the historical wreck and iron deposit keep their IDs and stock.
+const industryStarterTargets: readonly SpaceTarget[] = [
+  {
+    id: 'industry:starter:iron-field',
+    name: 'Iron field',
+    kind: 'asteroid',
+    position: { x: -1400, y: -700 },
+    radius: 72,
+    stock: 40,
+    deepStock: 0,
+    ore: 'ironOre',
+  },
+  {
+    id: 'industry:starter:silicates',
+    name: 'Silicate outcrop',
+    kind: 'asteroid',
+    position: { x: 1600, y: -800 },
+    radius: 52,
+    stock: 8,
+    deepStock: 0,
+    mineral: 'silicates',
+  },
+  {
+    id: 'industry:starter:ice',
+    name: 'Water ice outcrop',
+    kind: 'asteroid',
+    position: { x: 2450, y: -1400 },
+    radius: 48,
+    stock: 8,
+    deepStock: 0,
+    mineral: 'waterIce',
+  },
+  {
+    id: 'industry:starter:copper',
+    name: 'Copper outcrop',
+    kind: 'asteroid',
+    position: { x: 2450, y: 550 },
+    radius: 52,
+    stock: 10,
+    deepStock: 0,
+    ore: 'copperOre',
   },
 ];
 
@@ -390,35 +439,54 @@ export function generateSector(x: number, y: number, advancedOres = false): read
 
   // Keep one in four stellar cells. Even columns and odd rows include the existing
   // companion planets of orbital rings, world engines and hollow planet structures.
-  return bodies.flatMap((body) => {
-    if (body.kind === 'planet') {
-      if (!keepOuterPlanet(x, y)) return [];
-      const radius = outerPlanetRadius(x, y);
-      return [
-        radius > body.radius ? { ...body, id: `sector:${x}:${y}:outerPlanet`, radius } : body,
-      ];
-    }
-    // Copper and titanium keep their original deposits and IDs in charted saves.
-    if (
-      body.kind === 'asteroid' &&
-      body.ore &&
-      body.ore !== 'ironOre' &&
-      fraction(x, y, 655) >= 0.5
-    )
-      return [];
-    const { salt, chance } = outerBodyPopulation[body.kind];
-    const extent = body.radius + (body.orbit?.radius ?? 0) + planetFlightClearance;
-    return outerSpacePopulation(x, y, salt, chance) &&
-      intersectingPlanets(body.position, extent, true).next().done
-      ? [body]
-      : [];
-  });
+  return bodies
+    .flatMap((body) => {
+      if (body.kind === 'planet') {
+        if (!keepOuterPlanet(x, y)) return [];
+        const radius = outerPlanetRadius(x, y);
+        return [
+          radius > body.radius ? { ...body, id: `sector:${x}:${y}:outerPlanet`, radius } : body,
+        ];
+      }
+      // Copper and titanium keep their original deposits and IDs in charted saves.
+      if (
+        body.kind === 'asteroid' &&
+        body.ore &&
+        body.ore !== 'ironOre' &&
+        fraction(x, y, 655) >= 0.5
+      )
+        return [];
+      const { salt, chance } = outerBodyPopulation[body.kind];
+      const extent = body.radius + (body.orbit?.radius ?? 0) + planetFlightClearance;
+      return outerSpacePopulation(x, y, salt, chance) &&
+        intersectingPlanets(body.position, extent, true).next().done
+        ? [body]
+        : [];
+    })
+    .map((body) => {
+      if (body.kind !== 'asteroid' || body.ore || fraction(x, y, 702) > 0.6) return body;
+      const distance = Math.max(Math.abs(x), Math.abs(y));
+      const mineral: MaterialId =
+        distance > 80 && fraction(x, y, 703) < 0.08
+          ? 'prismDust'
+          : distance > 24 && fraction(x, y, 704) < 0.15
+            ? 'coreMineral'
+            : fraction(x, y, 705) < 0.35
+              ? 'waterIce'
+              : 'silicates';
+      return {
+        ...body,
+        id: `sector:${x}:${y}:industryDeposit`,
+        name: materialNames[mineral] + ' deposit',
+        mineral,
+      };
+    });
 }
 
 function sectorAddress(id: SpaceTargetId): readonly [number, number] | null {
   if (typeof id !== 'string') return null;
   const match =
-    /^sector:(-?\d+):(-?\d+):(asteroid|mineral|wreck|planet|outerPlanet|comet|biomeRock|biomeWreck|biomeComet)$/.exec(
+    /^sector:(-?\d+):(-?\d+):(asteroid|mineral|wreck|planet|outerPlanet|comet|biomeRock|biomeWreck|biomeComet|industryDeposit)$/.exec(
       id,
     );
   return match ? [Number(match[1]), Number(match[2])] : null;
@@ -509,6 +577,7 @@ export type UniverseSave = {
   readonly retainedDenseTargets?: readonly SpaceTargetId[];
   readonly outerPlanetLayout?: true;
   readonly extractionClaims?: readonly ExtractionClaim[];
+  readonly deepLayers?: readonly SpaceTargetId[];
 };
 
 export class Universe {
@@ -516,6 +585,7 @@ export class Universe {
   private radar = 1;
   private collector = 1;
   private readonly extracted = new Map<SpaceTargetId, number>();
+  private readonly deepLayers = new Set<SpaceTargetId>();
   private readonly claims = new Map<string, ExtractionClaim>();
   private readonly delivering = new Set<string>();
   private readonly discoveries = new Set<SpaceTargetId>(['wreck', 'asteroid']);
@@ -543,8 +613,9 @@ export class Universe {
   get collectorLevel(): number {
     return this.collector;
   }
+  extraRadarRange: () => number = () => 0;
   get radarRange(): number {
-    return radarRanges[this.radar - 1] ?? radarRanges[0];
+    return Math.max(radarRanges[this.radar - 1] ?? radarRanges[0], this.extraRadarRange());
   }
 
   private sector(x: number, y: number): readonly SpaceTarget[] {
@@ -561,7 +632,9 @@ export class Universe {
   }
 
   private generatedTarget(id: SpaceTargetId): SpaceTarget | undefined {
-    const fixed = spaceTargets.find((target) => target.id === id);
+    const fixed = [...spaceTargets, ...(this.advancedOres ? industryStarterTargets : [])].find(
+      (target) => target.id === id,
+    );
     if (fixed) return fixed;
     const address = sectorAddress(id);
     return address ? this.sector(...address).find((target) => target.id === id) : undefined;
@@ -586,10 +659,12 @@ export class Universe {
     };
   }
 
-  remaining(id: SpaceTargetId): number {
+  remaining(id: SpaceTargetId, deep = false): number {
     const target = this.base(id);
     if (!target) return 0;
-    const capacity = target.stock + (this.collector >= 2 ? target.deepStock : 0);
+    const capacity =
+      target.stock +
+      (this.collector >= 2 || (deep && target.kind === 'planet') ? target.deepStock : 0);
     return Math.max(0, capacity - (this.extracted.get(id) ?? 0));
   }
 
@@ -614,12 +689,16 @@ export class Universe {
     return claim && { ...claim };
   }
 
-  reserveExtraction(owner: string, targetId: SpaceTargetId): boolean {
+  reserveExtraction(
+    owner: string,
+    targetId: SpaceTargetId,
+    kind: 'asteroid' | 'wreck' = 'asteroid',
+  ): boolean {
     if (
       !validExtractionOwner(owner) ||
       this.claims.has(owner) ||
       !this.isKnown(targetId) ||
-      this.base(targetId)?.kind !== 'asteroid' ||
+      this.base(targetId)?.kind !== kind ||
       this.hasExtractionReservation(targetId) ||
       this.remaining(targetId) < 1
     )
@@ -641,10 +720,11 @@ export class Universe {
     return true;
   }
 
-  deliverExtraction(owner: string, receive: (ore: OreId) => boolean): boolean {
+  deliverExtraction(owner: string, receive: (ore: MaterialId) => boolean): boolean {
     const claim = this.claims.get(owner);
     if (!claim?.cargo || this.delivering.has(owner)) return false;
-    const ore = this.base(claim.targetId)?.ore ?? 'ironOre';
+    const target = this.base(claim.targetId);
+    const ore = target?.kind === 'wreck' ? 'scrap' : (target?.mineral ?? target?.ore ?? 'ironOre');
     this.delivering.add(owner);
     try {
       if (!receive(ore)) return false;
@@ -660,8 +740,10 @@ export class Universe {
     this.discoveries.add(id);
   }
 
-  consume(id: SpaceTargetId): boolean {
-    if (this.available(id) < 1) return false;
+  consume(id: SpaceTargetId, deep = false): boolean {
+    if (deep && this.base(id)?.kind !== 'planet') return false;
+    if (this.remaining(id, deep) - Number(this.hasExtractionReservation(id)) < 1) return false;
+    if (deep) this.deepLayers.add(id);
     this.recordExtraction(id);
     return true;
   }
@@ -702,6 +784,7 @@ export class Universe {
       result.push(target);
     };
     for (const target of spaceTargets) append(target.id);
+    if (this.advancedOres) for (const target of industryStarterTargets) append(target.id);
     const minX = Math.floor((bounds.x - margin) / sectorSize);
     const maxX = Math.floor((bounds.x + bounds.width + margin) / sectorSize);
     const minY = Math.floor((bounds.y - margin) / sectorSize);
@@ -801,6 +884,7 @@ export class Universe {
       collectorLevel: this.collector,
       extracted: [...this.extracted.entries()].sort(([a], [b]) => a.localeCompare(b)),
       discovered: this.knownIds,
+      ...(this.deepLayers.size ? { deepLayers: [...this.deepLayers].sort() } : {}),
       retainedTargets: [...this.retainedLegacy],
       ...(this.advancedOres ? { outerPlanetLayout: true as const } : {}),
       ...(this.retainedDense.length ? { retainedDenseTargets: [...this.retainedDense] } : {}),
@@ -841,6 +925,8 @@ export class Universe {
         saved.extracted.length > maxRecords ||
         !Array.isArray(saved.discovered) ||
         saved.discovered.length > maxRecords ||
+        (saved.deepLayers !== undefined &&
+          (!Array.isArray(saved.deepLayers) || saved.deepLayers.length > maxRecords)) ||
         (saved.retainedTargets !== undefined &&
           (!Array.isArray(saved.retainedTargets) || saved.retainedTargets.length > maxRecords)) ||
         (saved.outerPlanetLayout !== undefined &&
@@ -851,7 +937,11 @@ export class Universe {
             saved.retainedDenseTargets.length > maxRecords))
       )
         throw new Error('Invalid universe save');
-      const recorded = new Set([...saved.discovered, ...saved.extracted.map(([id]) => id)]);
+      const recorded = new Set([
+        ...saved.discovered,
+        ...saved.extracted.map(([id]) => id),
+        ...(saved.deepLayers ?? []),
+      ]);
       if (this.advancedOres && !saved.outerPlanetLayout && shipPosition) {
         // Keep the previous terrain under a parked ship and its possible active tether.
         for (const planet of intersectingPlanets(shipPosition, 1800, true)) {
@@ -930,12 +1020,18 @@ export class Universe {
           depletion.has(id) ||
           !Number.isInteger(count) ||
           count < 1 ||
-          count > target.stock + (saved.collectorLevel >= 2 ? target.deepStock : 0)
+          count >
+            target.stock +
+              (saved.collectorLevel >= 2 || saved.deepLayers?.includes(id) ? target.deepStock : 0)
         )
           throw new Error('Invalid world depletion');
         depletion.set(id, count);
       }
       if (
+        new Set(saved.deepLayers ?? []).size !== (saved.deepLayers ?? []).length ||
+        (saved.deepLayers ?? []).some(
+          (id) => resolve(id)?.kind !== 'planet' || !saved.discovered.includes(id),
+        ) ||
         new Set(saved.discovered).size !== saved.discovered.length ||
         saved.discovered.some((id) => !resolve(id))
       )
@@ -954,7 +1050,7 @@ export class Universe {
           typeof claim.cargo !== 'boolean' ||
           claims.has(claim.owner) ||
           !discovered.has(claim.targetId) ||
-          target?.kind !== 'asteroid'
+          (target?.kind !== 'asteroid' && target?.kind !== 'wreck')
         )
           throw new Error('Invalid extraction claim');
         const removed = depletion.get(target.id) ?? 0;
@@ -979,6 +1075,8 @@ export class Universe {
     this.radar = saved?.radarLevel ?? 1;
     this.collector = saved?.collectorLevel ?? 1;
     this.extracted.clear();
+    this.deepLayers.clear();
+    for (const id of saved?.deepLayers ?? []) this.deepLayers.add(id);
     for (const [id, count] of saved?.extracted ?? []) this.extracted.set(id, count);
     this.claims.clear();
     for (const [owner, claim] of claims) this.claims.set(owner, claim);

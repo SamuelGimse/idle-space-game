@@ -8,6 +8,7 @@ import {
 } from '../src/content/home.ts';
 import {
   Inventory,
+  type MaterialId,
 } from '../src/sim/inventory.ts';
 import {
   MiningCannon,
@@ -37,7 +38,7 @@ function setup() {
     position: () => position,
     space: () => ({ ship, shipPosition, targets: universe.around(position, settings.range) }),
     canReceive: () => hasSpace,
-    receive: (ore: 'ironOre' | 'copperOre' | 'titaniumOre') => {
+    receive: (ore: MaterialId) => {
       inventory.deposit(ore, 1);
       return true;
     },

@@ -45,7 +45,11 @@ export function tilePosition(point: FloorTile): FloorTile {
 }
 
 type Span = { start: number; end: number };
-type CachedShape = { rooms: Ship['rooms']; parts: readonly Rectangle[] };
+type CachedShape = {
+  rooms: Ship['rooms'];
+  exterior: Ship['exteriorEquipment'];
+  parts: readonly Rectangle[];
+};
 const cache = new WeakMap<Ship, CachedShape>();
 
 function mergeSpans(spans: Span[]): Span[] {
@@ -71,7 +75,8 @@ function subtractSpan(spans: Span[], start: number, end: number): Span[] {
 /** Union of occupied hull pixels in fixed ship-relative coordinates, not a bounding circle. */
 export function collisionParts(ship: Ship): readonly Rectangle[] {
   const cached = cache.get(ship);
-  if (cached?.rooms === ship.rooms) return cached.parts;
+  if (cached?.rooms === ship.rooms && cached.exterior === ship.exteriorEquipment)
+    return cached.parts;
   const anchor = shipAnchorFor(ship);
   const rows = new Map<number, Span[]>();
   function add(rectangle: Rectangle): void {
@@ -92,6 +97,7 @@ export function collisionParts(ship: Ship): readonly Rectangle[] {
         add({ x: point.x + span[0], y: point.y + index, width: span[1] - span[0], height: 1 });
     }
   }
+  for (const equipment of ship.exteriorEquipment ?? []) add(equipment);
   for (const room of ship.rooms) {
     if (room.corridor) {
       for (const point of room.corridor.floor) addTile(point);
@@ -171,7 +177,7 @@ export function collisionParts(ship: Ship): readonly Rectangle[] {
     active.clear();
     for (const [key, index] of next) active.set(key, index);
   }
-  cache.set(ship, { rooms: ship.rooms, parts });
+  cache.set(ship, { rooms: ship.rooms, exterior: ship.exteriorEquipment, parts });
   return parts;
 }
 

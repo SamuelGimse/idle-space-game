@@ -116,6 +116,19 @@ export function stationsFor(ship?: Ship): readonly Station[] {
         tiles: station.tiles.map((point) => starterPoint(ship.rooms, point)),
       })),
       ...expansionStations(ship),
+      ...ship.fixtures.flatMap((fixture): Station[] =>
+        fixture.machine
+          ? [
+            {
+              id: fixture.id,
+              name: fixture.machine.name,
+              action: 'Inspect ' + fixture.machine.name,
+              result: 'Working on ' + fixture.machine.name,
+              tiles: [fixture.machine.approach],
+              facing: fixture.machine.approach.y > fixture.y ? 'north' : 'south',
+            },
+          ]
+          : []),
     ];
   return ship?.layoutId === 'home-v4' ? modularStations : stations;
 }

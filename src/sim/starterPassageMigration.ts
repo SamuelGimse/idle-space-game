@@ -9,6 +9,9 @@ import {
 import type {
   Journey,
 } from './journey.ts';
+import {
+  shortestRoute,
+} from './path.ts';
 import type {
   CrewSession,
 } from './session.ts';
@@ -106,6 +109,44 @@ export function migrateStarterPassages(saved: Snapshot, previous: Ship): Snapsho
   movement(result.callum);
   movement(result.ellie.travel);
   movement(result.pip.travel);
+  for (const unit of result.industryRobots ?? []) movement(unit.state.travel);
+  for (const machine of result.industry?.machines ?? []) {
+    const before = { ...machine.point };
+    machine.point = point(machine.point);
+    machine.approach = point(machine.approach);
+    if (machine.mount)
+      machine.mount = {
+        ...machine.mount,
+        x: machine.mount.x + (machine.point.x - before.x) * 16,
+        y: machine.mount.y + (machine.point.y - before.y) * 16,
+      };
+  }
+  if (result.industry) {
+    const preview = {
+      ...newShip,
+      fixtures: [
+        ...newShip.fixtures,
+        ...result.industry.machines
+          .filter((machine) => machine.id.startsWith('machine:'))
+          .map((machine) => ({
+            id: machine.id,
+            ...machine.point,
+            width: machine.width,
+            height: machine.height,
+          })),
+      ],
+    };
+    for (const pipe of result.industry.machines.filter(
+      (machine) => machine.kind === 'Pipe' && machine.pipeRoute,
+    )) {
+      const from = result.industry.machines.find((machine) => machine.id === pipe.links[0]);
+      const to = result.industry.machines.find((machine) => machine.id === pipe.links[1]);
+      const route =
+        from && to ? shortestRoute(preview, from.approach, new Set([tileKey(to.approach)])) : null;
+      if (!route) throw new Error('Pipe cannot move safely with its room');
+      pipe.pipeRoute = route;
+    }
+  }
   if (result.humanoid) movement(result.humanoid.travel);
   if (result.ellie.play) result.ellie.play.origin = point(result.ellie.play.origin);
   result.bridgeRevision = 5;

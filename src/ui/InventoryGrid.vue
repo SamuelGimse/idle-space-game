@@ -21,6 +21,7 @@ import {
 } from './MaterialIcon.vue';
 
 const props = defineProps<{
+  stock?: GridStock;
   ore: StockView;
   bars: StockView;
   scrap?: StockView | undefined;
@@ -39,6 +40,7 @@ const stock = computed<GridStock>(() => ({
   ...(props.frozenSeeds ? { frozenSeeds: props.frozenSeeds } : {}),
   ...props.components,
   ...props.metals,
+  ...props.stock,
 }));
 const grid = computed(() => inventoryPage(stock.value, page.value));
 const slots = computed(() => {
@@ -135,6 +137,10 @@ function changePage(displacement: number): void {
     <small
       class="slot-info"
     >{{ description }}</small>
+    <small
+      v-if="selectedSlot?.material && stock[selectedSlot.material]?.precision"
+    >Precision parts: {{ stock[selectedSlot.material]?.precision }} /
+      {{ stock[selectedSlot.material]?.total }}</small>
     <small>Iron ore: {{ ore.available }}/{{ ore.total }} free · Iron bar: {{ bars.available }}/{{
       bars.total
     }}

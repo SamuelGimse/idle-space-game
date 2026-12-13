@@ -27,6 +27,7 @@ const approvedCrewAsset = approvedCrewAtlas + '?inline';
 const paths = [
   ...['assets', 'content', 'render', 'sim', 'preview', 'platform'].flatMap(files),
   '../docs/characters/assets/sprites.json',
+  '../docs/design/Idle_Space_Ship_Systems_v0.2.json',
 ];
 const imports = {};
 const assets = Object.fromEntries(
@@ -39,6 +40,10 @@ const assets = Object.fromEntries(
 );
 function moduleUrl(code) {
   return 'data:text/javascript;base64,' + Buffer.from(code).toString('base64');
+}
+for (const path of paths.filter((entry) => entry.endsWith('.svg'))) {
+  const url = 'data:image/svg+xml;base64,' + readFileSync(new URL(path, root)).toString('base64');
+  imports['@game/' + path] = moduleUrl('export default ' + JSON.stringify(url) + ';');
 }
 const crewData =
   'data:image/png;base64,' + readFileSync(new URL(approvedCrewAtlas, root)).toString('base64');
@@ -84,6 +89,11 @@ for (const path of paths.filter((entry) => entry.endsWith('.ts') || entry.endsWi
         module: typescript.ModuleKind.ESNext,
       },
     }).outputText;
+  // JSON is embedded as a JavaScript module in this import map, not fetched as JSON.
+  source = source.replace(
+    /(\bfrom\s+['"][^'"]+\.json['"])\s+with\s*\{\s*type:\s*['"]json['"]\s*\}/g,
+    '$1',
+  );
   source = source.replace(
     /(\bfrom\s+['"])(\.\.?\/[^'"]+)(['"])/g,
     (_match, prefix, relative, suffix) => {

@@ -18,6 +18,9 @@ import {
   simulationStep,
 } from '../src/sim/clock.ts';
 import {
+  ShipSystems,
+} from '../src/sim/flight.ts';
+import {
   Inventory,
 } from '../src/sim/inventory.ts';
 import {
@@ -706,6 +709,78 @@ test('depleted asteroid remains reachable for outstanding physical debris', () =
   equal(session.systems.collisions, 0);
   equal(session.systems.universe.remaining('asteroid'), 0);
 }, 30_000);
+
+test('returning to an exhausted field reaches actual loose ore beyond the former docking circle, including reload', () => {
+  const world = createStarterHome(false);
+  world.lockedRooms?.delete('storage');
+  let systems = new ShipSystems(world, true);
+  const asteroid = systems.target('asteroid');
+  ok(asteroid);
+  const mounts = miningMounts(world);
+  ok(mounts);
+  const oldDock = {
+    x: asteroid.position.x - mounts.collector.x,
+    y: asteroid.position.y - mounts.collector.y + asteroid.radius + 44,
+  };
+  const saved = systems.snapshot();
+  systems.restore({
+    ...saved,
+    position: oldDock,
+    universe: { ...saved.universe, extracted: [['asteroid', asteroid.stock]] },
+  });
+  let mining = new PhysicalMining(
+    world,
+    systems.universe,
+    new Inventory({ ironOre: 0, ironBar: 0 }),
+    () => systems.heading,
+  );
+  const mine = mining.snapshot();
+  mining.restore({
+    ...mine,
+    cannon: {
+      ...mine.cannon,
+      automatic: false,
+      emitted: [['asteroid', 1]],
+      fragments: [
+        {
+          id: 'fragment:asteroid:0',
+          parentId: 'asteroid',
+          ordinal: 0,
+          quantity: 1,
+          position: { x: asteroid.position.x - 236, y: asteroid.position.y + 10 },
+          velocity: { x: 0, y: 0 },
+        },
+      ],
+    },
+  });
+  const operational = { cannon: false, collector: true };
+  systems.debrisWaypoint = (id) => mining.debrisWaypoint(id, systems.position);
+  mining.tick(simulationStep, systems.position, operational, 20);
+  equal(mining.readout.incoming, 0);
+  equal(systems.withinRange('asteroid'), true);
+  equal(systems.setAuto('asteroid'), true);
+  systems.tick(simulationStep, false);
+  const flight = systems.snapshot();
+  const pulling = mining.snapshot();
+  systems = new ShipSystems(world, true);
+  systems.restore(flight);
+  mining = new PhysicalMining(
+    world,
+    systems.universe,
+    new Inventory({ ironOre: 0, ironBar: 0 }),
+    () => systems.heading,
+  );
+  mining.restore(pulling);
+  systems.debrisWaypoint = (id) => mining.debrisWaypoint(id, systems.position);
+  for (let step = 0; step < 1200 && (!systems.stopped || mining.bufferedCount < 1); step++) {
+    systems.tick(simulationStep, false);
+    mining.tick(simulationStep, systems.position, operational, 20);
+  }
+  equal(systems.stopped, true);
+  equal(mining.bufferedCount, 1);
+  equal(mining.cannon.fragments.length, 0);
+  equal(systems.collisions, 0);
+});
 
 test('compact magnet detects all directions from ship center and pulls into the side intake', () => {
   for (const turn of [0, 1, 2, 3] as const) {

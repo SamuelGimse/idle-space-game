@@ -21,6 +21,17 @@ import {
   stationsFor,
 } from '../content/home.ts';
 import {
+  isIndustryRecipe,
+  technologies,
+} from '../content/industryCatalog.ts';
+import {
+  industryRooms,
+  isIndustryRoomKind,
+} from '../content/industryRooms.ts';
+import {
+  materialIds,
+} from '../content/materials.ts';
+import {
   type AutomaticSmeltingMaterial,
   automaticSmeltingRecipes,
   type CraftRecipeId,
@@ -31,14 +42,23 @@ import {
   equipmentRecipes,
   type InstallationKind,
   installationRecipes,
+  isAutonomousRecipe,
   isInstallationRecipe,
   isSmeltingRecipe,
+  recipeFor,
   type RecipeId,
+  recipeInputs,
   type SmeltingRecipeId,
   smeltingRecipes,
   smeltIron,
   starterCraftRecipes,
 } from '../content/recipes.ts';
+import {
+  isSpecializedSkill,
+  skillTrees,
+  specializationTier,
+  type SpecializedSkill,
+} from '../content/skillTrees.ts';
 import {
   starterDeckRevision,
   starterRoomStations,
@@ -63,11 +83,13 @@ import {
 import {
   buildCatalog,
   type BuildFinish,
+  buildInputs,
   type BuildKind,
   buildMaterial,
   buildQuantity,
   BuildQueue,
   buildSeconds,
+  roomRecipeIds,
 } from './buildQueue.ts';
 import {
   simulationStep,
@@ -77,13 +99,13 @@ import {
   type BlueprintPlacement,
   blueprintRoom,
   compactRoomCount,
-  compactRoomLimit,
   type ConstructionPlan,
   isCorridorKind,
   planConstruction,
 } from './constructionLayout.ts';
 import {
   CrewDirector,
+  crewPhase,
   type OrderPriority,
 } from './crewDirector.ts';
 import {
@@ -138,6 +160,18 @@ import {
   HumanoidBot,
 } from './humanoidBot.ts';
 import {
+  Industry,
+} from './industry.ts';
+import {
+  industryDroneRole,
+  industryDroneRoles,
+  IndustryDrones,
+} from './industryDrones.ts';
+import {
+  IndustryRobots,
+  manufacturedRobotRoles,
+} from './industryRobots.ts';
+import {
   Inventory,
   type MaterialId,
 } from './inventory.ts';
@@ -151,6 +185,9 @@ import {
   type MaterialCost,
   materialCost,
 } from './materialCost.ts';
+import {
+  MaterialYield,
+} from './materialYield.ts';
 import {
   MiningDrone,
 } from './miningDrone.ts';
@@ -172,6 +209,7 @@ import {
   automaticOrderId,
   canCancelProduction,
   isAutomaticOrder,
+  isMachineAutomaticOrder,
   machinePriorities,
   type MachinePriority,
   type ProductionOrder,
@@ -187,6 +225,7 @@ import {
   RoomRestoration,
 } from './roomRestoration.ts';
 import {
+  contains,
   type Door,
   type FloorTile,
   isWalkable,
@@ -318,6 +357,9 @@ export class CrewSession {
   private readonly world: Home;
   private readonly inventory: Inventory;
   private readonly production: ProductionOrders;
+  readonly industry: Industry;
+  readonly industryRobots: IndustryRobots;
+  readonly industryDrones: IndustryDrones;
   private readonly construction: BuildQueue;
   private readonly robotProcessor = new RobotProcessor();
   readonly bot: TransportBot;
@@ -336,6 +378,7 @@ export class CrewSession {
   private nextProductionId = 1;
   private crewXp = restoreCrewExperience();
   private engineeringBranch: EngineeringBranch | null = null;
+  private readonly miningYield = new MaterialYield();
   private readonly pilotingRoutes = new PilotingExperience();
   private readonly alienResearch = new AlienResearch();
   private equipmentLevels = { ...initialEquipmentLevels };
@@ -366,8 +409,133 @@ export class CrewSession {
       () => this.equipmentLevels.greenhouse,
       (work) => this.creditCrewWork('farming', work, true),
     );
-    this.production = new ProductionOrders(undefined, this.inventory, (recipe, work) =>
-      this.creditCrewWork(this.productionSkill(recipe), work, isSmeltingRecipe(recipe)));
+    this.production = new ProductionOrders(undefined, this.inventory, (recipe, work, automated) =>
+      recipe === 'Z6'
+        ? undefined
+        : this.creditCrewWork(
+          this.productionSkill(recipe),
+          work,
+          isAutonomousRecipe(recipe) || automated === true,
+        ));
+    this.industry = new Industry(world, this.inventory, this.production);
+    this.industry.calibrationBonus = () => workSpeed(this.crewXp.robotics, 0.25) - 1;
+    this.industry.onSurvey = () => this.creditCrewWork('exploration', 20);
+    this.industry.canModify = (id) => {
+      const machine = this.industry.machine(id);
+      return (
+        this.ellie?.homeFurniture !== id &&
+        !(machine?.kind === 'Airlock Chamber' && this.eva?.airlockRoomId === machine.roomId) &&
+        !(machine?.kind === 'Drone Dock' && (this.drone?.active || this.industryDrones?.active))
+      );
+    };
+    this.industry.requireExteriorConstruction = world.starterDeck === true;
+    this.production.crewWorkAllowed = (order) => !this.industry.isExteriorOrder(order);
+    this.industry.sync();
+    this.production.orderPreference = (order) => this.skillOrderPreference(order);
+    this.production.outputBonus = (order, worker, quantity) => {
+      const recipe = recipeFor(order.recipeId);
+      if (recipe.machine !== 'Extraction' || !recipe.output) return 0;
+      const bonus =
+        worker === 'primary'
+          ? this.miningYield.collect(
+            recipe.output.material,
+            quantity,
+            workSpeed(this.crewXp.mining, 0.25) - 1,
+          ) - quantity
+          : 0;
+      this.creditCrewWork('mining', quantity, worker !== 'primary');
+      return bonus;
+    };
+    this.production.transportPreference = (worker, order) => {
+      const position =
+        worker === 'primary'
+          ? this.travel.position
+          : worker === 'pip'
+            ? this.bot.travel.position
+            : this.industryRobots?.readout.find((unit) => unit.id === worker)?.position;
+      const station = stationFor(order.stationId, this.world);
+      const point = station?.tiles[0];
+      if (!position || !point) return 0;
+      const distance = Math.abs(position.x - point.x) + Math.abs(position.y - point.y);
+      const room = this.world.rooms.find((room) => contains(room, position));
+      const sameRoom = !!room && contains(room, point);
+      if (this.skillBranch('logistics', 'a'))
+        return (
+          (sameRoom ? -50 : 0) +
+          (this.skillBranch('logistics', 'a') >= 2 && order.status === 'ready-output' && sameRoom
+            ? -50
+            : 0)
+        );
+      if (this.skillBranch('logistics', 'b'))
+        return distance + (this.skillBranch('logistics', 'b') >= 2 && sameRoom ? -10 : 0);
+      return 0;
+    };
+    this.production.carryCapacity = (worker) => this.carryingCapacity(worker);
+    this.production.preferPrecision = (order) =>
+      this.skillBranch('crafting', 'a') > 0 &&
+      (this.skillBranch('crafting', 'a') < 3 ||
+        order.recipeId.startsWith('U') ||
+        /Circuit|Lens|Glass|Optic/.test(recipeFor(order.recipeId).label));
+    this.production.precisionChance = (_order, automated) =>
+      this.starterDeck ? 0.05 + (automated ? 0 : workSpeed(this.crewXp.crafting, 0.2) - 1) : 0;
+    this.production.efficiencyFor = (order) => {
+      const quality = 1 + ((this.industry.machine(order.stationId)?.quality ?? 0.5) - 0.5) * 0.2;
+      const research =
+        order.recipeId.startsWith('T') || order.recipeId === 'Z7' || order.recipeId === 'Z9';
+      const technology = technologies.find((entry) => entry.id === order.recipeId);
+      const related = (id: string) => {
+        const other = technologies.find((entry) => entry.id === id);
+        return (
+          !!technology &&
+          !!other &&
+          id !== technology.id &&
+          other.requires.some((parent) => technology.requires.includes(parent))
+        );
+      };
+      const shared =
+        research && this.skillBranch('research', 'a') >= 2
+          ? Math.min(
+            0.1,
+            this.industry.learned.filter(related).length * 0.02 +
+                (this.skillBranch('research', 'a') >= 3
+                  ? this.production.activeOrders.filter(
+                    (other) => other.stationId !== order.stationId && related(other.recipeId),
+                  ).length * 0.05
+                  : 0),
+          )
+          : 0;
+      return quality * (1 + shared);
+    };
+    this.industry.wreckReader = () => this.skillBranch('exploration', 'b');
+    this.industry.recyclerTier = () => this.skillBranch('crafting', 'b');
+    this.industry.shareResearchData = () => this.skillBranch('research', 'a') >= 3;
+    this.industry.miningPreference = (material) =>
+      this.skillBranch('mining', 'b')
+        ? -materialIds.indexOf(material)
+        : this.skillBranch('mining', 'a') &&
+            this.production.pending.some((order) =>
+              recipeInputs(recipeFor(order.recipeId)).some((input) => input.material === material))
+          ? -100
+          : 0;
+    this.industry.preserveQuality = () => this.skillBranch('crafting', 'a') >= 2;
+    this.industry.precisionBonus = () => workSpeed(this.crewXp.crafting, 0.2) - 1;
+    this.industry.discoveryBonus = () => workSpeed(this.crewXp.exploration, 0.4) - 1;
+    this.industry.fieldRepair = () =>
+      this.skillBranch('mechanics', 'a') >= 3
+        ? 0.75
+        : this.skillBranch('mechanics', 'a') >= 2
+          ? 0.5
+          : 0;
+    this.production.canServiceBackground = () => this.usedCapacity === 0;
+    this.production.poweredFor = (order) => this.poweredProductionIds.has(order.id);
+    this.production.canReceive = (order) => this.industry.canReceive(order);
+    this.production.canFeed = (order) => this.industry.feedAvailable(order);
+    this.production.onServiceDelivery = (order) => this.industry.complete(order.recipeId, order);
+    this.production.onDelivery = (units, workerId) => {
+      const automated = workerId !== 'primary' || this.bot.enabled;
+      this.creditCrewWork('logistics', units, automated);
+      if (automated) this.industry.discover('robot-delivery');
+    };
     this.construction = new BuildQueue(
       this.inventory,
       world,
@@ -376,6 +544,7 @@ export class CrewSession {
           ? isCorridorKind(kind)
           : this.engineeringBranch === 'installer' && isExpansionRoomKind(kind),
       (kind) => this.buildFinishMethod(kind),
+      () => this.industry.roomCapacity,
     );
     this.world = world;
     const physicalMining =
@@ -390,17 +559,66 @@ export class CrewSession {
         (this.mining?.storageReserved ?? 0),
       () => this.mining?.activeBowMuzzle,
     );
+    this.systems.universe.extraRadarRange = () => this.industry.radarRange;
+    this.systems.precisionPilot = () => this.skillBranch('piloting', 'a');
+    this.systems.economicalPilot = () => this.skillBranch('piloting', 'b');
+    this.systems.turningSpeed = () => workSpeed(this.crewXp.piloting, 0.2);
+    this.systems.extraSolarGeneration = () => this.industry.solarGeneration;
+    this.systems.extraGeneration = () => this.industry.generation;
+    this.systems.extraElectricDrives = () => this.industry.electricDriveStrength;
+    this.systems.burnExtraDrive = (seconds) => this.industry.burnDrive(seconds);
+    this.systems.engineSpeed = () => this.industry.engineSpeed;
+    this.systems.pilotEfficiency = () => 2 - workSpeed(this.crewXp.piloting, 0.15);
+    this.systems.extraBoostDrives = () => this.industry.extraBoostDrives;
+    this.systems.burnExtraBoost = (seconds) => this.industry.burnBoost(seconds);
+    this.systems.extraReserve = () => this.industry.reservePower;
+    this.systems.settleExtra = (seconds, net) => this.industry.settlePower(seconds, net);
     this.mining = physicalMining
       ? new PhysicalMining(world, this.systems.universe, this.inventory, () => this.systems.heading)
       : null;
+    if (this.mining) {
+      this.mining.cannon.targetPreference = (target) => {
+        const material = target.mineral ?? target.ore ?? 'ironOre';
+        if (this.skillBranch('mining', 'b'))
+          return -[
+            'ironOre',
+            'waterIce',
+            'silicates',
+            'copperOre',
+            'titaniumOre',
+            'coreMineral',
+            'prismDust',
+          ].indexOf(material);
+        if (this.skillBranch('mining', 'a')) {
+          const needed = this.production.pending.some((order) =>
+            recipeInputs(recipeFor(order.recipeId)).some((input) => input.material === material));
+          return (
+            (needed ? -10000 : 0) -
+            (this.skillBranch('mining', 'a') >= 2 ? this.systems.universe.remaining(target.id) : 0)
+          );
+        }
+        return 0;
+      };
+      this.mining.cannon.onBeam = (id, seconds) => this.industry.heatMount(id, seconds);
+      this.mining.cannon.onMountShot = (id) => this.industry.heatMount(id, 1);
+      this.mining.additionalCannons = () => this.industry.cannonMounts;
+      this.mining.collectorMounts = () => this.industry.collectorMounts;
+      this.mining.additionalCollectors = () => this.industry.extraCollectors;
+      this.systems.debrisWaypoint = (id) => this.mining?.debrisWaypoint(id, this.systems.position);
+    }
     this.humanoid = world.starterDeck ? new HumanoidBot(world, this.systems) : null;
     this.exploration = new Exploration(world, this.systems.universe);
     this.deepSpace = world.starterDeck
       ? new DeepSpaceExpedition(this.systems, () => this.eva?.sampling)
       : null;
+    if (this.deepSpace) {
+      this.deepSpace.archive.signalHunter = () => this.skillBranch('exploration', 'a');
+      this.deepSpace.archive.wreckReader = () => this.skillBranch('exploration', 'b');
+    }
     if (world.layoutId === 'home-v4' && world.lockedRooms?.size) this.exploration.begin();
     this.actors = new ActorGroup(world);
     this.travel = travel;
+    travel.speedMultiplier = () => (this.callumCargo ? workSpeed(this.crewXp.logistics, 0.2) : 1);
     this.travel.setRestorationAccess(() => this.restoration.accessRoom);
     this.ellie = new EllieRoutine(world, world.daughter);
     this.bot = new TransportBot(
@@ -416,7 +634,13 @@ export class CrewSession {
         this.construction.rows.length +
         this.restoration.rows.length +
         (this.mining?.pendingCount ?? 0) +
-        Number(this.crewExteriorWork) +
+        Number(
+          this.crewExteriorWork &&
+            !(
+              this.eva?.readout.kind === 'repair' &&
+              !!this.industry.machine(this.eva.readout.targetId ?? '')?.exteriorOrderId
+            ),
+        ) +
         Number(this.alienResearch.current !== null),
       this.production,
       () =>
@@ -438,8 +662,10 @@ export class CrewSession {
         (!!this.production.craftingOrder && this.craftPowered) ||
         this.food.carryingHarvest,
       () => this.food.canHarvest && (!this.food.active || !this.callumCargo),
-      () => {
+      (stationId) => {
+        if (stationId !== 'garden' && !this.industry.readyGardens.includes(stationId)) return false;
         if (!this.food.harvest()) return false;
+        if (stationId !== 'garden') this.industry.harvestBed(stationId);
         this.creditCrewWork(
           'farming',
           workDefinition('garden').duration * this.food.readout(true).harvestQuantity,
@@ -454,6 +680,36 @@ export class CrewSession {
       () => 120 / (equipmentSpeed(this.equipmentLevels.greenhouse) + this.farmingSpeed - 1),
       () => this.starterDeck && this.systems.manualRequested,
     );
+    this.director.additionalChildActivities = () =>
+      this.industry.installed
+        .filter(
+          (machine) =>
+            machine.enabled &&
+            machine.health > 0 &&
+            ['Toy Shelf', 'Family Picture', 'Sofa', 'Telescope', 'Wall Screen'].includes(
+              machine.kind,
+            ),
+        )
+        .map((machine) => machine.id);
+    this.director.additionalGardens = () => this.industry.readyGardens;
+    this.director.additionalLeisure = () =>
+      this.industry.installed
+        .filter(
+          (machine) =>
+            machine.enabled &&
+            machine.health > 0 &&
+            [
+              'Sofa',
+              'Shower',
+              'Telescope',
+              'Recovery Bed',
+              'Toy Shelf',
+              'Family Picture',
+              'Coffee Maker',
+              'Wall Screen',
+            ].includes(machine.kind),
+        )
+        .map((machine) => machine.id);
     this.actors.add(travel, () =>
       this.callumCargo || this.food.carryingHarvest ? 3 : this.director.transport ? 2 : 1);
     this.actors.add(this.ellie.travel, () => 1);
@@ -477,8 +733,9 @@ export class CrewSession {
               if (work.kind === 'repair')
                 return (
                   work.damageVersion === 0 &&
-                    isBowCannonId(work.targetId) &&
-                    (this.mining?.cannonNeedsRepair(work.targetId) ?? false)
+                    ((isBowCannonId(work.targetId) &&
+                      (this.mining?.cannonNeedsRepair(work.targetId) ?? false)) ||
+                      !!this.industryExteriorWorkFor(work.targetId))
                 );
               return this.cargoRestored && this.evaWreckAvailable(work.targetId);
             },
@@ -487,6 +744,21 @@ export class CrewSession {
                 return this.deepSpace?.recordEva(work.targetId) ?? false;
               if (work.kind === 'sample')
                 return this.deepSpace?.archive.recordSample(work.targetId) ?? false;
+              if (
+                work.kind === 'repair' &&
+                  this.industry.machine(work.targetId)?.exteriorOrderId
+              ) {
+                const order = this.industryExteriorWorkFor(work.targetId);
+                return (
+                  !!order &&
+                    this.production.workCraft(
+                      order.id,
+                      recipeFor(order.recipeId).durationSeconds,
+                      true,
+                      (id, current) => this.industry.complete(id, current, true),
+                    )
+                );
+              }
               if (work.kind === 'repair')
                 return (
                   isBowCannonId(work.targetId) &&
@@ -495,7 +767,10 @@ export class CrewSession {
               return (
                 this.exploration.salvage(
                   this.systems.position,
-                  () => this.production.receiveOre(wreckOre),
+                  () => {
+                    this.production.receiveOre(wreckOre);
+                    if (this.starterDeck) this.industry.salvage(work.targetId);
+                  },
                   work.targetId,
                   this.systems.hull,
                   evaSalvageRange,
@@ -505,7 +780,9 @@ export class CrewSession {
             surveySite: (id) => this.deepSpace?.evaSite(id),
             sampleSite: (work) => this.deepSpace?.sampleSite(work),
             repairPoint: (id) =>
-              isBowCannonId(id) ? this.mining?.cannonRepairPoint(id) : undefined,
+              isBowCannonId(id)
+                ? this.mining?.cannonRepairPoint(id)
+                : this.industry.exteriorPoint(id),
           },
         )
         : null;
@@ -548,13 +825,54 @@ export class CrewSession {
           }),
           canReceive: () => this.exploration.coffinFound,
           receive: (ore) => {
-            this.production.receiveOre(1, ore);
+            this.production.receiveMaterial(ore, 1);
             return true;
           },
         },
         starterDroneSettings,
       )
       : null;
+    this.industryDrones = new IndustryDrones(
+      world,
+      this.industry,
+      this.systems,
+      this.production,
+      this.robotProcessor,
+      () => !this.crewExteriorWork && !this.drone?.active && this.exploration.coffinFound,
+    );
+    this.industryDrones.onRecovery = () => this.creditCrewWork('mining', 1, true);
+    this.industryDrones.canAutomate = () => this.usedCapacity === 0;
+    this.industryDrones.targetPreference = (target) =>
+      this.skillBranch('exploration', 'b')
+        ? Number(target.kind !== 'wreck')
+        : this.skillBranch('mining', 'b')
+          ? -[
+            'ironOre',
+            'waterIce',
+            'silicates',
+            'copperOre',
+            'titaniumOre',
+            'coreMineral',
+            'prismDust',
+          ].indexOf(target.mineral ?? target.ore ?? 'ironOre')
+          : 0;
+    this.industryRobots = new IndustryRobots(
+      world,
+      this.industry,
+      this.production,
+      this.actors,
+      this.robotProcessor,
+      (id, order) => this.completeInstallation(id, order),
+    );
+    this.industryRobots.energyTier = () => this.skillBranch('robotics', 'a');
+    this.industryRobots.coordinatorTier = () => this.skillBranch('robotics', 'b');
+    this.industryRobots.routerTier = () => this.skillBranch('logistics', 'b');
+    this.industryRobots.energyTechnician = () => this.skillBranch('robotics', 'a') > 0;
+    this.industryRobots.coordinator = () => this.skillBranch('robotics', 'b') > 0;
+  }
+
+  carryingCapacity(worker = 'primary'): number {
+    return worker === 'primary' ? Math.round(4 * workSpeed(this.crewXp.logistics, 0.5)) : 4;
   }
 
   get crewProgress() {
@@ -570,6 +888,23 @@ export class CrewSession {
       skills: crewSkills.map((skill) => ({
         skill,
         ...rankProgress(this.crewXp[skill]),
+        bonus:
+          skill === 'crafting'
+            ? `+${((workSpeed(this.crewXp.crafting, 0.2) - 1) * 100).toFixed(1)} pp precision`
+            : skill === 'mining'
+              ? `+${((workSpeed(this.crewXp.mining, 0.25) - 1) * 100).toFixed(1)}% yield`
+              : skill === 'logistics'
+                ? `${Math.round(4 * workSpeed(this.crewXp.logistics, 0.5))} cargo · +${((workSpeed(this.crewXp.logistics, 0.2) - 1) * 100).toFixed(1)}% loaded speed`
+                : skill === 'exploration'
+                  ? `+${((workSpeed(this.crewXp.exploration, 0.4) - 1) * 100).toFixed(1)}% discovery chance`
+                  : skill === 'robotics'
+                    ? `${((workSpeed(this.crewXp.robotics, 0.25) - 1) * 100).toFixed(1)}% calibration saving`
+                    : skill === 'piloting'
+                      ? `+${((workSpeed(this.crewXp.piloting, 0.2) - 1) * 100).toFixed(1)}% turn rate · ${((workSpeed(this.crewXp.piloting, 0.15) - 1) * 100).toFixed(1)}% fuel saving`
+                      : '',
+        choices: isSpecializedSkill(skill) ? skillTrees[skill] : null,
+        branch: this.industry.skillBranches[skill] ?? null,
+        tier: specializationTier(experienceLevel(this.crewXp[skill])),
         speed:
           skill === 'engineering'
             ? this.engineeringSpeed
@@ -582,6 +917,76 @@ export class CrewSession {
     };
   }
 
+  chooseSkillBranch(skill: SpecializedSkill, branch: 'a' | 'b' | null): boolean {
+    return (
+      this.starterDeck &&
+      isSpecializedSkill(skill) &&
+      (branch === null || experienceLevel(this.crewXp[skill]) >= 3) &&
+      this.industry.chooseBranch(skill, branch)
+    );
+  }
+  private skillBranch(skill: SpecializedSkill, branch: 'a' | 'b'): number {
+    return this.industry.skillBranches[skill] === branch
+      ? specializationTier(experienceLevel(this.crewXp[skill]))
+      : 0;
+  }
+  private skillOrderPreference(order: ProductionOrder): number {
+    const recipe = recipeFor(order.recipeId);
+    const machine = this.industry.machine(order.stationId);
+    if (order.recipeId === 'Z1')
+      return (
+        -1000 +
+        (this.skillBranch('mechanics', 'a') && machine?.health === 0
+          ? -100
+          : (machine?.health ?? 1) * 100) +
+        (this.skillBranch('mechanics', 'b') >= 2 && machine
+          ? Math.min(
+            10,
+            Math.abs(machine.approach.x - this.travel.position.x) +
+                Math.abs(machine.approach.y - this.travel.position.y),
+          )
+          : 0)
+      );
+    if (this.skillBranch('crafting', 'b') && recipe.machine === 'Recycler')
+      return (
+        -30 -
+        (this.skillBranch('crafting', 'b') >= 2 &&
+        recipeInputs(recipe).some(
+          (input) => input.material === 'brokenBoard' || input.material === 'robotParts',
+        )
+          ? 5
+          : 0)
+      );
+    if (this.skillBranch('crafting', 'a') && /Circuit|Lens|Glass|Optic/.test(recipe.label))
+      return -20;
+    if (this.skillBranch('research', 'a') && order.recipeId.startsWith('T')) {
+      const technology = technologies.find((entry) => entry.id === order.recipeId);
+      return (
+        -10 -
+        this.industry.learned.filter((id) => {
+          const known = technologies.find((entry) => entry.id === id);
+          return known?.requires.some((parent) => technology?.requires.includes(parent));
+        }).length
+      );
+    }
+    if (this.skillBranch('research', 'b') && (order.recipeId === 'Z9' || order.recipeId === 'Z7')) {
+      const find = this.industry.items.find((find) => find.id === order.subjectId);
+      const linked =
+        find &&
+        this.industry.items.some(
+          (other) => other.id !== find.id && other.origin === find.origin && other.analyzed,
+        );
+      return (
+        -20 -
+        (this.skillBranch('research', 'b') >= 2 && linked ? 10 : 0) -
+        (this.skillBranch('research', 'b') >= 3 && find
+          ? this.industry.researchQuestions(find.id).length * 5
+          : 0)
+      );
+    }
+
+    return 0;
+  }
   private get canChooseEngineeringBranch(): boolean {
     return (
       this.starterDeck &&
@@ -664,6 +1069,12 @@ export class CrewSession {
   }
 
   private productionSkill(recipe: RecipeId): CrewSkill {
+    if (recipeFor(recipe).machine === 'Extraction') return 'mining';
+    if (recipe === 'Z1') return 'mechanics';
+    if (recipe === 'Z5') return 'robotics';
+    if (recipe === 'Z7' || recipe === 'Z9') return 'research';
+    if (recipe.startsWith('T')) return 'research';
+    if (recipeFor(recipe).machine === 'Robot Bay') return 'robotics';
     if (recipe === 'installPipBuilderTool' || recipe === 'installBasicProcessor') return 'robotics';
     if (isInstallationRecipe(recipe) && recipe !== 'refineBasicFuel') return 'engineering';
     return 'crafting';
@@ -673,11 +1084,17 @@ export class CrewSession {
     const processor = this.robotProcessor.snapshot();
     const data = {
       version: 1 as const,
+      ...(this.starterDeck ? { industry: this.industry.snapshot() } : {}),
+      ...(this.industryDrones.present ? { industryDrones: this.industryDrones.snapshot() } : {}),
+      ...(this.industryRobots.active ? { industryRobots: this.industryRobots.snapshot() } : {}),
       ...(this.starterDeck
         ? {
           humanoid: this.humanoid?.snapshot(),
           crewXp: { ...this.crewXp } as SavedCrewExperience,
           pilotingRoutes: this.pilotingRoutes.snapshot(),
+          ...(Object.keys(this.miningYield.snapshot()).length
+            ? { miningYield: this.miningYield.snapshot() }
+            : {}),
           alienResearch: this.alienResearch.snapshot(),
         }
         : {}),
@@ -699,6 +1116,8 @@ export class CrewSession {
       ...(processor.processors ||
       this.queuedDrone ||
       this.drone?.active ||
+      this.industryRobots.active ||
+      this.industryDrones.present ||
       this.restoration.humanoidInstalled
         ? { robotProcessor: processor }
         : {}),
@@ -764,7 +1183,8 @@ export class CrewSession {
       saved.bridgeRevision === 4 &&
       !saved.eva?.mission &&
       !saved.probe?.mission &&
-      !saved.drone?.mission
+      !saved.drone?.mission &&
+      !saved.industryDrones?.some((unit) => unit.state.mission)
     ) {
       try {
         const migrated = migrateStarterPassages(detached, base);
@@ -788,10 +1208,13 @@ export class CrewSession {
   private applySnapshot(saved: ReturnType<CrewSession['snapshot']>): void {
     if (saved.crewXp !== undefined && !this.starterDeck) throw new Error('Different crew edition');
     this.crewXp = restoreCrewExperience(saved.crewXp);
+    this.miningYield.restore(saved.miningYield);
     if (this.world.layoutId === 'home-v4') {
       if (!saved.restoration) throw new Error('Missing modular restoration state');
       this.restoration.restoreLocks(saved.restoration);
     }
+    this.industryRobots.clear();
+    this.industryDrones.clear();
     if (
       saved.engineeringBranch !== undefined &&
       (!isEngineeringBranch(saved.engineeringBranch) || !this.canChooseEngineeringBranch)
@@ -799,6 +1222,14 @@ export class CrewSession {
       throw new Error('Invalid engineering branch');
     this.engineeringBranch = saved.engineeringBranch ?? null;
     this.construction.restoreGeometry(saved.construction);
+    if (saved.industry && !this.starterDeck) throw new Error('Different industry edition');
+    this.industry.restore(saved.industry);
+    if (
+      Object.keys(this.industry.skillBranches).some(
+        (skill) => isSpecializedSkill(skill) && experienceLevel(this.crewXp[skill]) < 3,
+      )
+    )
+      throw new Error('Skill specialization requires level 3');
     if (saved.deepSpace !== undefined && !this.deepSpace)
       throw new Error('Different exploration edition');
     if (saved.surveyLights !== undefined && (saved.surveyLights !== false || !this.deepSpace))
@@ -844,8 +1275,11 @@ export class CrewSession {
     this.queuedDrone = queuedDrone;
     const extractionClaims = saved.systems?.universe?.extractionClaims ?? [];
     if (
-      extractionClaims.some((claim) => claim.owner !== starterDroneId) ||
-      (extractionClaims.length > 0 && !saved.drone) ||
+      extractionClaims.some(
+        (claim) =>
+          claim.owner !== starterDroneId && !industryDroneRole(this.industry.machine(claim.owner)),
+      ) ||
+      (extractionClaims.some((claim) => claim.owner === starterDroneId) && !saved.drone) ||
       (saved.drone && !this.droneDockInstalled)
     ) {
       throw new Error('Save requires a mining drone installation');
@@ -904,10 +1338,23 @@ export class CrewSession {
       throw new Error('Invalid automatic smelting material');
     this.automaticSmeltingMaterial = material;
     this.production.restore(saved.production);
+    this.industry.tanks.reconcile();
+    this.industry.sync(true);
+    for (const order of this.production.pending) {
+      if (
+        order.machineBound &&
+        (!this.industry.machine(order.stationId) || !isIndustryRecipe(order.recipeId))
+      )
+        throw new Error('Invalid machine-bound production');
+      if (isIndustryRecipe(order.recipeId) && !order.machineBound)
+        throw new Error('Missing machine identity');
+    }
     if (
       this.production.pending.some(
         (order) =>
           isAutomaticOrder(order.id) &&
+          !isMachineAutomaticOrder(order.id) &&
+          !order.id.startsWith('auto-extract-') &&
           !this.automaticRecipes.some((recipe) => recipe.id === order.recipeId),
       )
     )
@@ -998,16 +1445,27 @@ export class CrewSession {
     this.robotProcessor.restore(processor);
     if (
       processor &&
-      (processor.processors > 1 ||
+      (processor.processors >
+        1 + this.industry.installed.filter((machine) => machine.kind === 'Processor').length ||
         (processor.processors
-          ? !this.hasBuilderStation
-          : !droneNeedsSlot && !this.restoration.humanoidInstalled) ||
+          ? !this.hasBuilderStation &&
+            !this.industry.installed.some((machine) => machine.kind === 'Processor')
+          : !droneNeedsSlot &&
+            !this.restoration.humanoidInstalled &&
+            !this.industry.installed.some(
+              (machine) =>
+                !!manufacturedRobotRoles[machine.kind] || !!industryDroneRoles[machine.kind],
+            )) ||
         processor.requests.some(({ id, role }) =>
           id === starterDroneId
             ? role !== 'miningDrone' || !droneNeedsSlot
-            : id === 'humanoid'
-              ? role !== 'repairBot' || !this.restoration.humanoidInstalled
-              : id !== 'pip' || role !== 'haulBot' || !this.botAvailable))
+            : id === 'pip'
+              ? role !== 'haulBot' || !this.botAvailable
+              : id === 'humanoid'
+                ? role !== 'repairBot' || !this.restoration.humanoidInstalled
+                : (this.industry.machine(id)?.robotRole ??
+                    manufacturedRobotRoles[this.industry.machine(id)?.kind ?? ''] ??
+                    industryDroneRoles[this.industry.machine(id)?.kind ?? '']) !== role))
     ) {
       throw new Error('Invalid installed processor');
     }
@@ -1028,6 +1486,16 @@ export class CrewSession {
     this.director.restore(saved.director);
     this.validateInstallations(saved.production.orders);
     this.validateEquipmentOrders(saved.production.orders);
+    for (const machine of this.industry.snapshot().machines)
+      if (machine.exteriorOrderId) {
+        const order = this.production.get(machine.exteriorOrderId);
+        if (
+          !order ||
+          order.status !== 'smelting' ||
+          (order.subjectId ?? order.stationId) !== machine.id
+        )
+          throw new Error('Exterior assembly has no funded work order');
+      }
     if (this.eva && saved.eva) this.eva.restore(saved.eva);
     this.probe?.restore(saved.probe);
     if (this.drone) {
@@ -1040,6 +1508,8 @@ export class CrewSession {
       )
         throw new Error('Drone cannot resume with the saved flight or processor state');
     }
+    this.industryRobots.restore(saved.industryRobots);
+    this.industryDrones.restore(saved.industryDrones);
     this.food.meals?.validateActors(this.travel, this.ellie, this.director.elapsedMinutes);
     if (
       (this.bot.enabled && this.director.transport) ||
@@ -1059,7 +1529,10 @@ export class CrewSession {
           saved.director.activeJob !== null)) ||
       (this.eva?.active && this.probe?.active) ||
       this.systems.evaLocked !==
-        (!!this.eva?.active || !!this.probe?.holdsShip || !!this.drone?.holdsShip) ||
+        (!!this.eva?.active ||
+          !!this.probe?.holdsShip ||
+          !!this.drone?.holdsShip ||
+          this.industryDrones.active) ||
       (this.probe?.active && !this.exploration.coffinFound) ||
       (this.crewExteriorWork &&
         (this.callumCargo ||
@@ -1145,7 +1618,7 @@ export class CrewSession {
   }
 
   get exclusiveExteriorWork(): boolean {
-    return this.crewExteriorWork || !!this.drone?.active;
+    return this.crewExteriorWork || !!this.drone?.active || this.industryDrones.active;
   }
 
   private get droneDockInstalled(): boolean {
@@ -1211,7 +1684,7 @@ export class CrewSession {
     if (!this.drone?.active) return;
     this.drone.tick(dt);
     if (!this.drone.active) {
-      this.systems.unlockEva();
+      if (!this.industryDrones.active) this.systems.unlockEva();
       this.robotProcessor.release(starterDroneId);
     }
   }
@@ -1224,6 +1697,17 @@ export class CrewSession {
     return this.probe?.position ?? null;
   }
 
+  private industryExteriorWorkFor(id: string): ProductionOrder | undefined {
+    const machine = this.industry.machine(id);
+    const order = machine?.exteriorOrderId
+      ? this.production.get(machine.exteriorOrderId)
+      : undefined;
+    return order?.status === 'smelting' &&
+      !order.paused &&
+      (order.subjectId ?? order.stationId) === id
+      ? order
+      : undefined;
+  }
   private canStartEvaWork(allowOrbit = false): boolean {
     return (
       !!this.eva?.ready &&
@@ -1342,6 +1826,8 @@ export class CrewSession {
   }
 
   recallEva(): void {
+    const order = this.industryExteriorWorkFor(this.eva?.readout.targetId ?? '');
+    if (order) this.production.setPaused(order.id, true);
     this.eva?.recall();
   }
 
@@ -1359,14 +1845,7 @@ export class CrewSession {
 
   private get temporaryUsed(): number {
     return (
-      this.ironOre.total +
-      this.ironBars.total +
-      this.advancedMetalUnits +
-      this.scrap.total +
-      this.frozenSeeds.total +
-      this.components.metalPlate.total +
-      this.components.metalRod.total +
-      this.components.mechanicalPart.total +
+      this.inventory.totalUnits +
       this.production.inFlightUnits +
       (this.mining?.storageReserved ?? 0)
     );
@@ -1533,9 +2012,18 @@ export class CrewSession {
   get buildCosts(): Readonly<Record<BuildKind, MaterialCost>> {
     const kinds = Object.keys(buildCatalog) as BuildKind[];
     return Object.fromEntries(
-      kinds.map((kind) => [
+      kinds.map((kind): [BuildKind, MaterialCost] => [
         kind,
-        materialCost(this.inventory, buildMaterial(kind), buildQuantity(kind)),
+        {
+          ...materialCost(
+            this.inventory,
+            buildInputs(kind)[0]?.material ?? buildMaterial(kind),
+            buildInputs(kind)[0]?.quantity ?? buildQuantity(kind),
+          ),
+          others: buildInputs(kind)
+            .slice(1)
+            .map((input) => materialCost(this.inventory, input.material, input.quantity)),
+        },
       ]),
     ) as Record<BuildKind, MaterialCost>;
   }
@@ -1561,12 +2049,15 @@ export class CrewSession {
         id: order.id,
         kind: order.kind,
         label: buildCatalog[order.kind],
-        cost: materialCost(
-          this.inventory,
-          buildMaterial(order.kind),
-          quantity,
-          order.reserved || !!order.stage,
-        ),
+        cost: {
+          ...this.buildCosts[order.kind],
+          committed: order.reserved || !!order.stage,
+          others:
+            this.buildCosts[order.kind].others?.map((cost) => ({
+              ...cost,
+              committed: order.reserved || !!order.stage,
+            })) ?? [],
+        },
         status,
         progress:
           order.stage === 'building'
@@ -1602,9 +2093,31 @@ export class CrewSession {
       : null;
   }
 
+  private get poweredProductionIds(): Set<string> {
+    let watts = this.productionPowerAvailable;
+    const ids = new Set<string>();
+    for (const order of this.production.activeOrders) {
+      if (
+        order.status !== 'smelting' ||
+        order.paused ||
+        !this.industry.operational(order) ||
+        (isSmeltingRecipe(order.recipeId) && this.systems.furnaceDamaged)
+      )
+        continue;
+      const demand = productionRecipe(order).powerWatts;
+      if (demand > watts) continue;
+      ids.add(order.id);
+      watts -= demand;
+    }
+    return ids;
+  }
   get craftPowerDemand(): number {
-    const order = this.production.craftingOrder;
-    return order ? productionRecipe(order).powerWatts : 0;
+    return this.production.activeOrders
+      .filter(
+        (order) =>
+          order.status === 'smelting' && !order.paused && !isSmeltingRecipe(order.recipeId),
+      )
+      .reduce((sum, order) => sum + productionRecipe(order).powerWatts, 0);
   }
 
   get powerPriorityLabel(): string {
@@ -1636,14 +2149,15 @@ export class CrewSession {
   }
 
   get craftPowered(): boolean {
-    const demand = this.craftPowerDemand;
-    const otherDemand =
-      (this.production.furnaceWorking ? 60 : 0) + (this.exploration.mining ? 40 : 0);
-    return demand === 0 || this.productionPowerAvailable - otherDemand >= demand;
+    const order = this.production.craftingOrder;
+    return !order || this.poweredProductionIds.has(order.id);
   }
 
   get craftPowerSupplied(): number {
-    return this.craftPowered ? this.craftPowerDemand : 0;
+    const powered = this.poweredProductionIds;
+    return this.production.activeOrders
+      .filter((order) => !isSmeltingRecipe(order.recipeId) && powered.has(order.id))
+      .reduce((sum, order) => sum + productionRecipe(order).powerWatts, 0);
   }
 
   get craftPowerSummary(): string {
@@ -1702,7 +2216,9 @@ export class CrewSession {
       : this.eva?.active
         ? 'EVA lock'
         : systems.autoTarget
-          ? 'Autopilot'
+          ? systems.navigation.charging
+            ? 'Solar charging stop'
+            : 'Autopilot'
           : systems.cruiseCourse
             ? waypoint
               ? 'Survey course'
@@ -1760,14 +2276,26 @@ export class CrewSession {
 
   get furnaceReadout() {
     const order = this.production.pending.find(
-      (entry) => isSmeltingRecipe(entry.recipeId) && entry.status === 'smelting',
+      (entry) =>
+        entry.stationId === 'furnace' &&
+        isAutonomousRecipe(entry.recipeId) &&
+        entry.status === 'smelting',
     );
     const chamber =
       order ??
       this.production.pending.find(
-        (entry) => isSmeltingRecipe(entry.recipeId) && entry.status === 'ready-output',
+        (entry) =>
+          entry.stationId === 'furnace' &&
+          isAutonomousRecipe(entry.recipeId) &&
+          entry.status === 'ready-output',
       );
     const recipe = chamber ? productionRecipe(chamber) : null;
+    const ore = order
+      ? recipeInputs(productionRecipe(order)).reduce((sum, input) => sum + input.quantity, 0)
+      : 0;
+    const bars = chamber?.status === 'ready-output' ? (recipe?.output?.quantity ?? 0) : 0;
+    const supplied =
+      order && this.poweredProductionIds.has(order.id) ? (recipe?.powerWatts ?? 0) : 0;
     const condition = !this.furnaceRestored
       ? 'Unrestored'
       : this.systems.furnaceDamaged
@@ -1776,12 +2304,18 @@ export class CrewSession {
     let state = 'Idle';
     if (order?.paused) state = 'Paused by player';
     else if (this.systems.furnaceDamaged) state = 'Waiting for repair';
-    else if (order) state = this.furnaceHasPower ? 'Smelting' : 'Waiting for power';
-    else if (this.production.furnaceBars) state = 'Output ready';
+    else if (order) state = supplied > 0 ? 'Smelting' : 'Waiting for power';
+    else if (bars) state = 'Output ready';
     return {
       condition,
       state,
       automaticMaterial: this.automaticSmeltingMaterial,
+      idleAutomatic: this.starterDeck
+        ? {
+          recipeId: this.industry.machine('furnace')?.autoRecipeId ?? null,
+          choices: this.industry.automaticRecipesFor('furnace'),
+        }
+        : null,
       orderRequirement: this.smeltIronRequirement,
       level: this.equipmentLevels.smelter,
       batch: equipmentBatch(this.equipmentLevels.smelter),
@@ -1789,13 +2323,13 @@ export class CrewSession {
       charge: recipe ? { input: recipe.input.material, output: recipe.output?.material } : null,
       progress: order
         ? order.progressSeconds / productionRecipe(order).durationSeconds
-        : this.production.furnaceBars
+        : bars
           ? 1
           : 0,
-      ore: this.production.furnaceOre,
-      bars: this.production.furnaceBars,
-      demand: this.production.furnaceWorking ? 60 : 0,
-      supplied: this.furnaceWorking ? 60 : 0,
+      ore,
+      bars,
+      demand: order && !order.paused ? (recipe?.powerWatts ?? 0) : 0,
+      supplied,
       repair: this.systems.repairProgress,
     };
   }
@@ -1948,6 +2482,7 @@ export class CrewSession {
       if (
         order.recipeId !== except &&
         isAutomaticOrder(order.id) &&
+        !isMachineAutomaticOrder(order.id) &&
         this.production.cancel(order.id)
       )
         this.assignments.delete(order.id);
@@ -1955,13 +2490,17 @@ export class CrewSession {
   }
 
   private automaticProduction(): void {
+    if (this.starterDeck) this.industry.automate(this.usedCapacity === 0 && this.storageReady);
+    if (this.industry.machine('furnace')?.autoRecipeId) return;
     if (
       this.machinePriority === 'off' ||
       !this.furnaceRestored ||
       !this.cargoRestored ||
       !this.storageReady ||
       !this.furnaceHasPower ||
-      this.production.pending.some((order) => isAutomaticOrder(order.id))
+      this.production.pending.some(
+        (order) => isAutomaticOrder(order.id) && !isMachineAutomaticOrder(order.id),
+      )
     )
       return;
     if (
@@ -2364,6 +2903,25 @@ export class CrewSession {
 
   private completeInstallation(id: RecipeId, order: ProductionOrder): boolean {
     const equipment = equipmentForRecipe(id);
+    if (isIndustryRecipe(id)) {
+      const completed = this.industry.complete(id, order);
+      if (completed && id === 'R22') this.robotProcessor.install();
+      if (completed && ['U16', 'U17', 'U18', 'U19'].includes(id)) {
+        this.completingComputerInstallation = true;
+        try {
+          const level = this.industry.machine(order.subjectId ?? order.stationId)?.level ?? 1;
+          for (let step = 0; step < 5 && this.director.level < level; step++) {
+            const before = this.director.level;
+            this.director.upgradeComputer();
+            if (this.director.level === before) break;
+          }
+        } finally {
+          this.completingComputerInstallation = false;
+        }
+      }
+      if (completed) this.industryRobots.sync();
+      return completed;
+    }
     if (equipment) return this.completeEquipmentUpgrade(equipment, order.equipmentLevel);
     if (!this.workshopRestored) return false;
     switch (id) {
@@ -2572,7 +3130,10 @@ export class CrewSession {
     this.releaseManualControl();
     return this.exploration.salvage(
       this.systems.position,
-      () => this.production.receiveOre(wreckOre),
+      () => {
+        this.production.receiveOre(wreckOre);
+        if (this.starterDeck) this.industry.salvage(id);
+      },
       id,
     );
   }
@@ -2689,7 +3250,7 @@ export class CrewSession {
     return this.starterDeck
       ? {
         rooms: compactRoomCount(this.world),
-        limit: compactRoomLimit,
+        limit: this.industry.roomCapacity,
         canAdd:
           this.construction.canAdd('hullRoom') &&
             expansionPorts(this.world).some((port) => !port.undeveloped),
@@ -2825,6 +3386,7 @@ export class CrewSession {
     if (
       !this.constructionAvailable ||
       this.exclusiveExteriorWork ||
+      this.industry.snapshot().machines.some((machine) => machine.roomId === plan.room.id) ||
       !this.systems.canInstall(plan.ship)
     ) {
       return false;
@@ -2907,10 +3469,47 @@ export class CrewSession {
     );
   }
 
-  private receiveMinedMaterial(material: CollectedMaterial): void {
-    if (material === 'frozenSeeds') this.inventory.deposit(material, 1);
-    else if (material === 'scrap') this.production.receiveMaterial(material, 1);
-    else this.production.receiveOre(1, material);
+  private receiveMinedMaterial(material: CollectedMaterial, automated = false): void {
+    const quantity =
+      material === 'frozenSeeds' || automated
+        ? 1
+        : this.miningYield.collect(material, 1, workSpeed(this.crewXp.mining, 0.25) - 1);
+    if (material === 'frozenSeeds') this.inventory.deposit(material, quantity);
+    else this.production.receiveMaterial(material, quantity);
+    this.creditCrewWork('mining', 1, automated);
+  }
+
+  private exchangeNearbyCargo(): void {
+    if (
+      this.skillBranch('logistics', 'a') < 3 ||
+      !this.bot.enabled ||
+      !this.bot.canTakeLoad ||
+      this.bot.travel.reservedTiles.length !== 1 ||
+      this.travel.reservedTiles.length !== 1 ||
+      this.exclusiveExteriorWork
+    )
+      return;
+    const first = this.production.cargoFor('primary');
+    const second = this.production.cargoFor('pip');
+    if (!first && !second) return;
+    const a = this.travel.position;
+    const b = this.bot.travel.position;
+    const separation = Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+    if (separation > 1) return;
+    const distance = (order: ProductionOrder | undefined, position: FloorTile) => {
+      if (!order) return 0;
+      const station = stationFor(
+        order.status === 'carrying-bar' ? 'coffin' : order.stationId,
+        this.world,
+      )?.tiles[0];
+      return station ? Math.abs(position.x - station.x) + Math.abs(position.y - station.y) : 0;
+    };
+    if (
+      distance(first, b) + distance(second, a) < distance(first, a) + distance(second, b) &&
+      this.production.exchangeCargo('primary', 'pip', separation)
+    ) {
+      this.refreshProductionDispatch();
+    }
   }
 
   private tickBot(dt: number): void {
@@ -2944,7 +3543,7 @@ export class CrewSession {
             this.bot.travel,
             dt,
             this.miningStorageSpace,
-            (material) => this.receiveMinedMaterial(material),
+            (material) => this.receiveMinedMaterial(material, true),
             'pip',
             true,
             this.miningStorageSlots,
@@ -2990,15 +3589,22 @@ export class CrewSession {
       const seat = stationFor('pilotSeat', this.world);
       if (seat && this.travel.canReach(seat)) return { ...seat, id: 'manual-flight' };
     }
+    if (!this.travel.active?.id.startsWith('craft:')) this.production.releaseWork('primary');
     const craft = this.production.craftingOrder;
     if (
       craft &&
+      (!isMachineAutomaticOrder(craft.id) || crewPhase(this.director.minute) === 'work') &&
       this.craftPowered &&
       !this.callumConstructionCargo &&
       (!this.requiresWorkshop(craft) || this.workshopRestored)
     ) {
       const station = stationFor(craft.stationId, this.world);
-      if (station && this.travel.canReach(station)) return { ...station, id: 'craft:' + craft.id };
+      if (
+        station &&
+        this.travel.canReach(station) &&
+        this.production.claimWork(craft.id, 'primary')
+      )
+        return { ...station, id: 'craft:' + craft.id };
     }
     if (this.alienResearch.current && !this.callumCargo) {
       const station = stationFor('alienResearchBench', this.world);
@@ -3018,6 +3624,19 @@ export class CrewSession {
   }
 
   private craftWorkSpeed(recipe: RecipeId): number {
+    if (isIndustryRecipe(recipe)) {
+      const skill = this.productionSkill(recipe);
+      return (
+        this.industry.equipmentBonus *
+        (skill === 'engineering'
+          ? this.engineeringSpeed
+          : skill === 'mechanics'
+            ? this.mechanicsSpeed
+            : skill === 'research'
+              ? workSpeed(this.crewXp.research, 0.3)
+              : 1)
+      );
+    }
     if (!isInstallationRecipe(recipe)) return equipmentSpeed(this.equipmentLevels.workshop);
     return this.productionSkill(recipe) === 'engineering' ? this.engineeringSpeed : 1;
   }
@@ -3127,6 +3746,7 @@ export class CrewSession {
       !this.storageReady ||
       !this.canOrder ||
       !this.construction.canAdd(kind) ||
+      (isIndustryRoomKind(kind) && !this.industry.hasTechnology(industryRooms[kind].technology)) ||
       (isCorridorKind(kind) && this.world.layoutId !== 'home-v4')
     )
       return false;
@@ -3430,7 +4050,13 @@ export class CrewSession {
       this.construction.rows.length +
       this.restoration.rows.length +
       (this.mining?.pendingCount ?? 0) +
-      Number(this.crewExteriorWork) +
+      Number(
+        this.crewExteriorWork &&
+          !(
+            this.eva?.readout.kind === 'repair' &&
+            !!this.industry.machine(this.eva.readout.targetId ?? '')?.exteriorOrderId
+          ),
+      ) +
       Number(this.alienResearch.current !== null)
     );
   }
@@ -3487,6 +4113,74 @@ export class CrewSession {
     return this.production.revision + this.construction.revision;
   }
 
+  get shipRooms() {
+    return this.world.rooms;
+  }
+
+  get materialStock() {
+    return Object.fromEntries(materialIds.map((id) => [id, this.inventory.view(id)])) as Record<
+      MaterialId,
+      ReturnType<Inventory['view']>
+    >;
+  }
+  restoreIndustryFind(id: string): boolean {
+    return this.canOrder && this.industry.restoreFind(id);
+  }
+  upgradeIndustryFind(id: string): boolean {
+    return this.canOrder && this.industry.upgradeFind(id);
+  }
+  calibrateIndustryRobot(id: string): boolean {
+    return this.canOrder && this.industry.calibrate(id);
+  }
+  relocateIndustryMachine(id: string, roomId: string, orientation: 0 | 90 | 180 | 270): boolean {
+    return this.canOrder && this.industry.relocate(id, roomId, orientation);
+  }
+  surveyIndustryLayers(): boolean {
+    return (
+      this.canOrder && !!this.systems.orbitTarget && this.industry.survey(this.systems.orbitTarget)
+    );
+  }
+  repairIndustryMachine(id: string): boolean {
+    return this.canOrder && this.industry.repair(id);
+  }
+  refitIndustryMount(id: string): boolean {
+    return this.canOrder && this.industry.refitMount(id);
+  }
+  setIndustryAutomatic(id: string, recipe: RecipeId | null): boolean {
+    if (!this.starterDeck || !this.industry.setAutomatic(id, recipe)) return false;
+    if (id === 'furnace') this.setMachinePriority('off');
+    this.refreshProductionDispatch();
+    return true;
+  }
+
+  requestWarp(id: string): boolean {
+    if (
+      !this.starterDeck ||
+      this.exclusiveExteriorWork ||
+      this.callumCargo ||
+      this.food.carryingHarvest
+    )
+      return false;
+    return this.industry.warp(this.systems, id);
+  }
+
+  requestIndustryRecipe(id: RecipeId, room: string, machine?: string): boolean {
+    const shell = (Object.keys(roomRecipeIds) as (keyof typeof roomRecipeIds)[]).find(
+      (kind) => roomRecipeIds[kind] === id,
+    );
+    if (shell) return this.requestBuild(shell);
+    if (
+      !this.starterDeck ||
+      !this.workshopRestored ||
+      !this.storageReady ||
+      !this.canOrder ||
+      !this.industry.submit(id, room, machine)
+    )
+      return false;
+    this.refreshProductionDispatch();
+    return true;
+  }
+
   get ironOre() {
     return this.production.stock('ironOre');
   }
@@ -3513,7 +4207,9 @@ export class CrewSession {
   }
 
   get components() {
+    const others: Partial<Record<MaterialId, ReturnType<Inventory['view']>>> = this.materialStock;
     return {
+      ...others,
       metalPlate: this.production.stock('metalPlate'),
       mechanicalPart: this.production.stock('mechanicalPart'),
       metalRod: this.production.stock('metalRod'),
@@ -3590,51 +4286,53 @@ export class CrewSession {
   get productionRows(): readonly ProductionRow[] {
     if (!this.production.pending.length) return [];
     const context = workCapabilityContext(this);
-    return this.production.pending.map((order) => {
-      const recipe = productionRecipe(order);
-      const crafting = !isSmeltingRecipe(order.recipeId);
-      const state =
-        !order.paused && order.status === 'smelting'
-          ? crafting && !this.craftPowered
-            ? 'Waiting for solar power'
-            : !crafting && !this.furnaceHasPower
-              ? this.systems.furnaceDamaged
-                ? 'Waiting for repair'
-                : 'Waiting for solar power'
-              : productionStatusLabel(order)
-          : productionStatusLabel(order);
-      const worker =
-        order.status === 'smelting'
-          ? crafting
-            ? 'Callum'
-            : 'Furnace'
-          : this.production.nextTransport(() => true)?.orderId === order.id
-            ? this.transportWorker
-            : transportModeLabels[this.assignments.get(order.id) ?? this.policy];
-      return {
-        id: order.id,
-        capabilities: workCapabilities({ kind: 'production', id: order.id }, context),
-        label:
-          recipe.label +
-          (isAutomaticOrder(order.id) ? ' · Automatic' : '') +
-          ((order.batch ?? 1) > 1 ? ` ×${order.batch}` : ''),
-        status:
+    return this.production.pending
+      .filter((order) => !isMachineAutomaticOrder(order.id))
+      .map((order) => {
+        const recipe = productionRecipe(order);
+        const crafting = !isAutonomousRecipe(order.recipeId);
+        const state =
+          !order.paused && order.status === 'smelting'
+            ? crafting && !this.craftPowered
+              ? 'Waiting for solar power'
+              : !crafting && !this.furnaceHasPower
+                ? this.systems.furnaceDamaged
+                  ? 'Waiting for repair'
+                  : 'Waiting for solar power'
+                : productionStatusLabel(order)
+            : productionStatusLabel(order);
+        const worker =
           order.status === 'smelting'
-            ? `${state} · ${Math.min(99, Math.floor((order.progressSeconds / recipe.durationSeconds) * 100))}%`
-            : state,
-        canCancel: canCancelProduction(order),
-        progress:
-          order.status === 'smelting'
-            ? order.progressSeconds / recipe.durationSeconds
-            : order.status === 'ready-output' || order.status === 'carrying-bar'
-              ? 1
-              : null,
-        assignment: this.assignments.get(order.id) ?? 'default',
-        priority: priorityOf(order),
-        worker: order.paused ? 'None' : worker,
-        locked: order.status === 'carrying-ore' || order.status === 'carrying-bar',
-      };
-    });
+            ? crafting
+              ? 'Callum'
+              : 'Furnace'
+            : this.production.nextTransport(() => true)?.orderId === order.id
+              ? this.transportWorker
+              : transportModeLabels[this.assignments.get(order.id) ?? this.policy];
+        return {
+          id: order.id,
+          capabilities: workCapabilities({ kind: 'production', id: order.id }, context),
+          label:
+            recipe.label +
+            (isAutomaticOrder(order.id) ? ' · Automatic' : '') +
+            ((order.batch ?? 1) > 1 ? ` ×${order.batch}` : ''),
+          status:
+            order.status === 'smelting'
+              ? `${this.industry.isExteriorOrder(order) ? 'EVA assembly / service' : state} · ${Math.min(99, Math.floor((order.progressSeconds / recipe.durationSeconds) * 100))}%`
+              : state,
+          canCancel: canCancelProduction(order),
+          progress:
+            order.status === 'smelting'
+              ? order.progressSeconds / recipe.durationSeconds
+              : order.status === 'ready-output' || order.status === 'carrying-bar'
+                ? 1
+                : null,
+          assignment: this.assignments.get(order.id) ?? 'default',
+          priority: priorityOf(order),
+          worker: order.paused ? 'None' : worker,
+          locked: order.status === 'carrying-ore' || order.status === 'carrying-bar',
+        };
+      });
   }
 
   requestSmeltIron(id?: string): boolean {
@@ -3714,6 +4412,7 @@ export class CrewSession {
     this.dispatchTransport();
     this.director.refreshProduction();
     this.bot.refresh();
+    this.industryRobots?.refresh();
   }
 
   setProductionPaused(id: string, paused: boolean): boolean {
@@ -3724,6 +4423,7 @@ export class CrewSession {
 
   cancelProduction(id: string): boolean {
     const cancelled = this.production.cancel(id);
+    if (cancelled) this.industry.cancel(id);
     if (cancelled) {
       if (isAutomaticOrder(id)) this.production.automaticPriority = 'off';
       this.assignments.delete(id);
@@ -3847,7 +4547,43 @@ export class CrewSession {
   }
 
   private tickStep(dt: number): void {
+    if (this.starterDeck) {
+      this.industry.tick(dt);
+      if (this.mining)
+        this.mining.cannon.extractionAllowed = (target) =>
+          (target.mineral !== 'coreMineral' && target.mineral !== 'prismDust') ||
+          this.industry.hasTechnology('T15');
+      if (this.systems.collisions) {
+        this.industry.discover('automatic-stop');
+        if (this.industry.discover('collision:' + this.systems.collisions)) {
+          const mounted = this.industry.installed.filter((machine) => !!machine.mount);
+          const damaged = mounted[this.systems.collisions % Math.max(1, mounted.length)];
+          if (damaged) this.industry.damage(damaged.id, 0.25);
+        }
+      }
+      if (this.systems.orbitTarget) this.industry.discover('orbit');
+      if (this.bot.currentTask) this.industry.discover('robot-delivery');
+      for (const entry of this.deepSpace?.archive.entries ?? []) {
+        if (this.industry.discover('survey:' + entry.id)) this.creditCrewWork('exploration', 10);
+        if (entry.kind === 'history') this.industry.discover('thermal-script');
+        if (entry.kind === 'artifact') this.industry.discover('solar-collector');
+        if (entry.id.includes('transmission')) this.industry.discover('home-signal');
+        if (entry.id.includes('star')) this.industry.discover('star');
+      }
+      if ((this.deepSpace?.archive.progress.decoded ?? 0) >= 2)
+        this.industry.discover('two-pulses');
+    }
     this.actors.update();
+    this.exchangeNearbyCargo();
+    if (this.skillBranch('logistics', 'b')) {
+      if (this.travel.waitingForTraffic)
+        this.actors.rerouteAvailable(this.travel.actorId, this.skillBranch('logistics', 'b') >= 3);
+      if (this.bot.travel.waitingForTraffic)
+        this.actors.rerouteAvailable(
+          this.bot.travel.actorId,
+          this.skillBranch('logistics', 'b') >= 3,
+        );
+    }
     const miningFirst = this.powerPriority === 'mining';
     if (miningFirst) this.tickMiningEquipment(dt, this.systems.availablePower);
     const priorityWatts = miningFirst ? this.miningPowerUsed : 0;
@@ -3887,6 +4623,16 @@ export class CrewSession {
       const sighting = deepSpace.archive.takeFaunaSighting();
       if (sighting) this.ellie.watchWildlife(sighting.name, sighting.reaction);
     }
+    const exterior = this.industry.exteriorOrder;
+    if (exterior && !this.exclusiveExteriorWork && this.director.canStartExclusiveWork) {
+      const machine = this.industry.machine(exterior.subjectId ?? exterior.stationId);
+      if (machine)
+        this.eva?.requestRepair(() => {
+          this.director.suspendForExclusiveWork();
+          const worker = this.production.workOwner(exterior.id);
+          if (worker) this.production.releaseWork(worker);
+        }, machine.id);
+    }
     this.eva?.tick(dt);
     this.probe?.tick(dt);
     this.tickMiningDrone(dt);
@@ -3916,6 +4662,14 @@ export class CrewSession {
       this.tickMiningEquipment(dt, available);
     }
     used += this.miningPowerUsed;
+    const advancedExtractionWatts = this.starterDeck
+      ? this.industry.processExtraction(
+        dt,
+        this.systems,
+        Math.max(0, this.systems.availablePower - used),
+      )
+      : 0;
+    used += advancedExtractionWatts;
     const foodPowered = batteryStep
       ? batteryStep.available - used >= cultureWatts
       : this.foodPowered;
@@ -3927,7 +4681,7 @@ export class CrewSession {
       dt,
       this.systems.position,
       miningPowered,
-      () => this.production.receiveOre(1),
+      () => this.receiveMinedMaterial('ironOre', true),
       this.systems.orbitTarget,
     );
     if (batteryStep) {
@@ -3936,6 +4690,24 @@ export class CrewSession {
       const pipCharger = this.botAvailable
         ? this.bot.receiveCharge(dt, batteryStep.available - supplied)
         : 0;
+      const dronesWereActive = this.industryDrones.active;
+      const dronePower = this.industryDrones.tick(
+        dt,
+        Math.max(0, batteryStep.available - supplied - pipCharger),
+      );
+      if (
+        dronesWereActive &&
+        !this.industryDrones.active &&
+        !this.drone?.active &&
+        !this.crewExteriorWork
+      )
+        this.systems.unlockEva();
+      const fleetCharger =
+        dronePower +
+        this.industryRobots.tick(
+          dt,
+          Math.max(0, batteryStep.available - supplied - pipCharger - dronePower),
+        );
       const mining = this.mining?.powerAllocation;
       this.electricalDraw = {
         smelter: batteryStep.smelter,
@@ -3943,10 +4715,10 @@ export class CrewSession {
         cultivator,
         cannons: mining?.cannon ?? 0,
         collector: mining?.collector ?? 0,
-        pipCharger,
-        extraction: extractionWatts,
+        pipCharger: pipCharger + fleetCharger,
+        extraction: extractionWatts + advancedExtractionWatts,
       };
-      this.systems.settleBattery(dt, batteryStep.solar, supplied + pipCharger);
+      this.systems.settleBattery(dt, batteryStep.solar, supplied + pipCharger + fleetCharger);
     }
     this.construction.allocate();
     for (const id of this.assignments.keys()) {

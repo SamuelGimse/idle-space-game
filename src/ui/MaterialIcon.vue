@@ -1,5 +1,12 @@
 <script setup lang="ts">
 import {
+  computed,
+} from 'vue';
+
+import {
+  default as atlas,
+} from '../assets/industry/items-robots-v1.png?inline';
+import {
   default as controlCore,
 } from '../assets/items/stockControlCore.svg';
 import {
@@ -23,11 +30,16 @@ import {
 import {
   default as servoMotor,
 } from '../assets/items/stockServoMotor.svg';
+import {
+  itemAtlasColumns,
+  itemAtlasSize,
+  materialArtNames,
+} from '../content/industryArt.ts';
 import type {
   MaterialId,
 } from '../sim/inventory.ts';
 
-const icons: Record<MaterialId, string> = {
+const icons: Partial<Record<MaterialId, string>> = {
   ironOre,
   ironBar,
   scrap: ironOre,
@@ -43,17 +55,36 @@ const icons: Record<MaterialId, string> = {
   controlCore,
 };
 
-defineProps<{ material: MaterialId }>();
+const props = defineProps<{ material: MaterialId }>();
+const index = computed(() => (materialArtNames as readonly string[]).indexOf(props.material));
+const viewBox = computed(() => {
+  const size = itemAtlasSize / itemAtlasColumns;
+  return `${(index.value % itemAtlasColumns) * size + 2} ${Math.floor(index.value / itemAtlasColumns) * size + 2} ${size - 4} ${size - 4}`;
+});
 </script>
 
 <template>
   <img
+    v-if="icons[material]"
     class="material-icon"
     :class="material"
     :src="icons[material]"
     alt=""
     aria-hidden="true"
   >
+  <svg
+    v-else
+    class="material-icon"
+    :viewBox="viewBox"
+    aria-hidden="true"
+    shape-rendering="crispEdges"
+  >
+    <image
+      :href="atlas"
+      :width="itemAtlasSize"
+      :height="itemAtlasSize"
+    />
+  </svg>
 </template>
 
 <style scoped>

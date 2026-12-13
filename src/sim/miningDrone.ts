@@ -9,7 +9,7 @@ import {
   validEvaRoute,
 } from './evaRoute.ts';
 import type {
-  OreId,
+  MaterialId,
 } from './inventory.ts';
 import type {
   FloorTile,
@@ -28,6 +28,7 @@ type Mission = {
   distance: number;
   progress: number;
   carrying: boolean;
+  surveyed?: true;
 };
 
 export type MiningDroneSave = {
@@ -41,14 +42,17 @@ type FlightSettings = {
   readonly range: number;
   readonly clearance: number;
   readonly miningSeconds: number;
+  readonly targetKind?: 'asteroid' | 'wreck' | 'both';
+  readonly survey?: boolean;
 };
 
 type Dock = {
   readonly position: () => FloorTile | null;
   readonly space: () => EvaSpace;
-  readonly canReceive: (ore: OreId) => boolean;
+  readonly canReceive: (ore: MaterialId) => boolean;
   /** Return true only when the cargo was accepted into the same checkpoint. */
-  readonly receive: (ore: OreId) => boolean;
+  readonly receive: (ore: MaterialId) => boolean;
+  readonly survey?: (id: SpaceTargetId) => boolean;
 };
 
 const workGap = 2;
@@ -102,11 +106,15 @@ export class MiningDrone {
     const target = this.universe.target(targetId);
     const origin = this.dock.position();
     if (
-      target?.kind !== 'asteroid' ||
+      !target ||
+      !this.accepts(target.kind) ||
       !origin ||
-      this.universe.available(targetId) < 1 ||
+      (!this.settings.survey && this.universe.available(targetId) < 1) ||
       !this.universe.isKnown(targetId) ||
-      !this.dock.canReceive(target.ore ?? 'ironOre')
+      (!this.settings.survey &&
+        !this.dock.canReceive(
+          target.kind === 'wreck' ? 'scrap' : (target.mineral ?? target.ore ?? 'ironOre'),
+        ))
     )
       return false;
     const distance = evaDistance(origin, target.position);
@@ -120,7 +128,12 @@ export class MiningDrone {
     if (
       !route ||
       evaRouteLength(route) > this.settings.range ||
-      !this.universe.reserveExtraction(this.owner, targetId)
+      (!this.settings.survey &&
+        !this.universe.reserveExtraction(
+          this.owner,
+          targetId,
+          target.kind === 'wreck' ? 'wreck' : 'asteroid',
+        ))
     )
       return false;
     this.mission = {
@@ -132,6 +145,14 @@ export class MiningDrone {
       carrying: false,
     };
     return true;
+  }
+
+  private accepts(kind: string): boolean {
+    return this.settings.survey
+      ? true
+      : this.settings.targetKind === 'both'
+        ? kind === 'asteroid' || kind === 'wreck'
+        : kind === (this.settings.targetKind ?? 'asteroid');
   }
 
   recall(): boolean {
@@ -169,7 +190,7 @@ export class MiningDrone {
         mission.distance = next;
         if (outbound && next === length) mission.phase = 'mining';
         if (!outbound && next === 0) {
-          if (mission.carrying) mission.phase = 'docked';
+          if (mission.carrying || mission.surveyed) mission.phase = 'docked';
           else this.mission = null;
         }
         return;
@@ -177,7 +198,8 @@ export class MiningDrone {
       case 'mining':
         mission.progress += seconds;
         if (mission.progress >= this.settings.miningSeconds - tolerance) {
-          mission.carrying = this.universe.takeExtraction(this.owner);
+          if (this.settings.survey) mission.surveyed = true;
+          mission.carrying = !this.settings.survey && this.universe.takeExtraction(this.owner);
           if (!mission.carrying) this.universe.releaseExtraction(this.owner);
           mission.phase = 'returning';
           mission.progress = 0;
@@ -185,10 +207,12 @@ export class MiningDrone {
         return;
       case 'docked':
         if (
-          this.universe.deliverExtraction(
-            this.owner,
-            (ore) => this.dock.canReceive(ore) && this.dock.receive(ore),
-          )
+          this.settings.survey
+            ? this.dock.survey?.(mission.targetId)
+            : this.universe.deliverExtraction(
+              this.owner,
+              (ore) => this.dock.canReceive(ore) && this.dock.receive(ore),
+            )
         ) {
           this.completed++;
           this.mission = null;
@@ -227,7 +251,8 @@ export class MiningDrone {
     const length = evaRouteLength(mission.route);
     const outbound = mission.phase === 'outbound' || mission.phase === 'mining';
     if (
-      target?.kind !== 'asteroid' ||
+      !target ||
+      !this.accepts(target.kind) ||
       !this.universe.isKnown(mission.targetId) ||
       !start ||
       !end ||
@@ -249,6 +274,14 @@ export class MiningDrone {
       (claim && claim.targetId !== mission.targetId)
     )
       return false;
+    if (this.settings.survey)
+      return (
+        !claim &&
+        !mission.carrying &&
+        (mission.surveyed === undefined || mission.surveyed === true) &&
+        (!outbound || !mission.surveyed) &&
+        (mission.phase !== 'docked' || (mission.distance === 0 && mission.surveyed === true))
+      );
     if (outbound && (!claim || claim.cargo)) return false;
     switch (mission.phase) {
       case 'outbound':

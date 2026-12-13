@@ -217,7 +217,9 @@ async function start(): Promise<void> {
   };
   function materialImage(material: MaterialCost['material']): HTMLImageElement {
     const image = document.createElement('img');
-    image.src = itemIcons[material];
+    image.src = Object.hasOwn(itemIcons, material)
+      ? itemIcons[material as keyof typeof itemIcons]
+      : itemIcons.mechanicalPart;
     image.className = 'material-icon ' + material;
     image.alt = '';
     image.setAttribute('aria-hidden', 'true');
@@ -924,10 +926,14 @@ async function start(): Promise<void> {
       ),
     );
     container.append(
-      tabBar(workTabs, workTab, (tab) => {
-        workTab = tab;
-        renderPanel();
-      }),
+      tabBar(
+        workTabs.filter((tab) => tab.id !== 'industry'),
+        workTab,
+        (tab) => {
+          workTab = tab;
+          renderPanel();
+        },
+      ),
     );
     if (workTab === 'production') {
       productionControls(container, 'computer');

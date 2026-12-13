@@ -20,8 +20,16 @@ export const starterDroneSettings = {
   miningSeconds: 8,
 } as const;
 
-export function droneDockExterior(ship: Ship, shipPosition: FloorTile, heading: ShipTurn = 0) {
-  const room = ship.rooms.find((entry) => entry.moduleKind === 'droneDock');
+export function droneDockExterior(
+  ship: Ship,
+  shipPosition: FloorTile,
+  heading: ShipTurn = 0,
+  roomId?: string,
+) {
+  const room = ship.rooms.find((entry) =>
+    roomId
+      ? entry.id === roomId
+      : entry.moduleKind === 'droneDock' || entry.moduleKind === 'industry-drone-hangar');
   if (!room) return null;
   const entrance = ship.doors.find((door) => door.roomIds.includes(room.id))?.tiles[0];
   if (!entrance) return null;

@@ -5,7 +5,9 @@ import {
 
 import {
   buildLighting,
+  buildRegionLighting,
   type Light,
+  lightingRegions,
 } from '../src/render/light.ts';
 import {
   type Rectangle,
@@ -19,6 +21,36 @@ const panels = [
   { x: 6, y: 6, width: 1, height: 3 },
 ];
 const hatch = { x: 6, y: 3, width: 1, height: 3 };
+
+test('sparse regional lighting matches the full field across walls, pulses and a moving torch', () => {
+  const size = { width: 180, height: 100 };
+  const sources: Light[] = [{ ...lamp, x: 62, y: 50, radius: 90, pulse: true, driftPhase: 0.6 }];
+  const blocks = [{ x: 72, y: 10, width: 3, height: 70 }];
+  const full = buildLighting(size.width, size.height, sources, blocks);
+  const regional = buildRegionLighting(size.width, size.height, sources, blocks);
+  const view = { x: 3, y: 4, width: 170, height: 89 };
+  const regions = lightingRegions(view, [view, { x: 50, y: 40, width: 80, height: 20 }]);
+  expect(regions.reduce((sum, region) => sum + region.width * region.height, 0)).toBe(
+    view.width * view.height,
+  );
+  for (const torch of [
+    { x: 62, y: 50 },
+    { x: 130, y: 20 },
+  ]) {
+    const expected = new Uint8ClampedArray(view.width * view.height * 4).fill(100);
+    full(expected, 2.5, 0.25, torch, view);
+    for (const region of regions) {
+      const actual = new Uint8ClampedArray(region.width * region.height * 4).fill(100);
+      regional(actual, 2.5, 0.25, torch, region);
+      for (let y = 0; y < region.height; y++) {
+        const offset = 4 * ((region.y - view.y + y) * view.width + region.x - view.x);
+        expect(actual.slice(y * region.width * 4, (y + 1) * region.width * 4)).toEqual(
+          expected.slice(offset, offset + region.width * 4),
+        );
+      }
+    }
+  }
+});
 
 function sample(sources: readonly Light[], blockers: readonly Rectangle[] = [], ambient = 0.25) {
   const apply = buildLighting(width, height, sources, blockers);

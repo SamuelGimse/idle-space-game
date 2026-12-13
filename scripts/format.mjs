@@ -87,6 +87,7 @@ const exclude = [
   'node_modules/**',
   'dist/**',
   'coverage/**',
+  'qa-output/**',
   'package-lock.json',
   'Idle-Space-Game-Steg-*.html',
   ...Object.keys(immutableArtifacts),

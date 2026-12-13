@@ -15,7 +15,7 @@ import {
 } from './ambientDebris.ts';
 import type {
   Inventory,
-  OreId,
+  MaterialId,
 } from './inventory.ts';
 import type {
   Destination,
@@ -23,6 +23,7 @@ import type {
 } from './journey.ts';
 import {
   type CannonSnapshot,
+  type CannonTuning,
   fragmentSource,
   MiningCannon,
 } from './miningCannon.ts';
@@ -122,7 +123,7 @@ function arrived(travel: Journey, destination: Destination): boolean {
   );
 }
 
-export type CollectedMaterial = OreId | 'frozenSeeds' | 'scrap';
+export type CollectedMaterial = MaterialId;
 
 export class PhysicalMining {
   cannon: MiningCannon;
@@ -145,6 +146,28 @@ export class PhysicalMining {
   private readonly inventory: Inventory;
 
   private readonly heading: () => ShipTurn;
+  additionalCannons: () => readonly {
+    id: string;
+    muzzle: FloorTile;
+    tuning: Partial<CannonTuning>;
+    level: number;
+  }[] = () => [];
+  additionalCollectors: () => number = () => 0;
+  collectorMounts: () => readonly {
+    id: string;
+    position: FloorTile;
+    range: number;
+    speed: number;
+    watts: number;
+    material?: MaterialId;
+  }[] = () => [];
+  private collectorRoutes: Record<string, { intake: FloorTile; speed: number }> = {};
+  private poweredCollectorMounts: {
+    position: FloorTile;
+    range: number;
+    speed: number;
+    material?: MaterialId;
+  }[] = [];
 
   constructor(
     world: Ship,
@@ -210,7 +233,8 @@ export class PhysicalMining {
   get collector() {
     const level = collectorLevel(this.level, this.collectorNorth);
     if (!level) throw new Error('Invalid collector level');
-    return level;
+    const extra = this.collectorMounts().length ? 0 : this.additionalCollectors();
+    return { ...level, range: level.range + extra * 40, speed: level.speed + extra * 15 };
   }
 
   get collectorNext() {
@@ -234,7 +258,11 @@ export class PhysicalMining {
     if (ambient) return ambient;
     const source = fragmentSource(id);
     const target = source ? this.universe.target(source) : undefined;
-    return target?.kind === 'comet' ? 'frozenSeeds' : (target?.ore ?? 'ironOre');
+    return target?.kind === 'wreck'
+      ? 'scrap'
+      : target?.kind === 'comet'
+        ? 'frozenSeeds'
+        : (target?.mineral ?? target?.ore ?? 'ironOre');
   }
 
   get carriedMaterial() {
@@ -301,11 +329,20 @@ export class PhysicalMining {
     const { range } = this.collector;
     const free = (this.bufferCapacity ?? Infinity) - this.buffer.length;
     if (!this.collectorEnabled || this.magnetUpgrade || free <= 0) return [];
+    this.collectorRoutes = {};
     const eligible = [...this.cannon.fragments, ...this.ambientFragments()].flatMap(
       ({ id, position }) => {
         if (!this.world.starterDeck && position.y < intake.y) return [];
         const distance = Math.hypot(position.x - origin.x, position.y - origin.y);
-        return distance <= range ? [{ id, distance }] : [];
+        const extra = this.poweredCollectorMounts.find(
+          (mount) =>
+            (!mount.material || mount.material === this.fragmentMaterial(id)) &&
+            Math.hypot(position.x - mount.position.x, position.y - mount.position.y) <= mount.range,
+        );
+        if (extra) this.collectorRoutes[id] = { intake: extra.position, speed: extra.speed };
+        return extra || distance <= range
+          ? [{ id, distance: extra?.material ? -1 : distance }]
+          : [];
       },
     );
     const inRange = new Set(eligible.map(({ id }) => id));
@@ -328,18 +365,57 @@ export class PhysicalMining {
     if (!mounts) return;
     const canFire = typeof operational === 'boolean' ? operational : operational.cannon;
     const canCollect = typeof operational === 'boolean' ? operational : operational.collector;
-    this.ambient?.refresh(position, this.collector.range);
+    let collectorMountWatts = 0;
+    this.poweredCollectorMounts = canCollect
+      ? this.collectorMounts().flatMap((mount) => {
+        if (watts - collectorMountWatts - this.collector.watts < mount.watts) return [];
+        collectorMountWatts += mount.watts;
+        const offset = rotateShipPoint(mount.position, this.heading());
+        return [{ ...mount, position: { x: position.x + offset.x, y: position.y + offset.y } }];
+      })
+      : [];
+    this.ambient?.refresh(
+      position,
+      Math.max(
+        this.collector.range,
+        ...this.poweredCollectorMounts.map(
+          (mount) =>
+            mount.range + Math.hypot(mount.position.x - position.x, mount.position.y - position.y),
+        ),
+      ),
+    );
     this.inbound = canCollect
       ? this.captureCandidates(mounts.collectorRangeOrigin, mounts.collector)
       : [];
+    const available = Math.max(0, watts);
+    const collector =
+      this.inbound.length && available >= this.collector.watts
+        ? this.collector.watts + collectorMountWatts
+        : 0;
+    const turn = this.heading();
+    const extra = this.additionalCannons().map((mount) => {
+      const offset = rotateShipPoint(mount.muzzle, turn);
+      return { ...mount, muzzle: { x: position.x + offset.x, y: position.y + offset.y } };
+    });
+    const allMounts = [
+      ...mounts.bow.map((mount) => ({ ...mount, tuning: {} as Partial<CannonTuning> })),
+      ...extra,
+    ];
     const bow = canFire
-      ? mounts.bow.flatMap(({ id, muzzle }) => {
-        if (this.damagedCannons.has(id)) return [];
+      ? allMounts.flatMap(({ id, muzzle, tuning }) => {
+        if (isBowCannonId(id) && this.damagedCannons.has(id)) return [];
         const clearShot = this.shotClearance(position, muzzle);
-        return this.cannon.wantsPower(muzzle, null, clearShot) ? [{ muzzle, clearShot }] : [];
+        return this.cannon.wantsPower(muzzle, null, clearShot, tuning)
+          ? [{ id, muzzle, clearShot, tuning }]
+          : [];
       })
       : [];
-    const selected = bow.length ? bow[(this.cannon.shotSequence - 1) % bow.length] : undefined;
+    const poweredBow = bow.filter(
+      (mount) => (mount.tuning.watts ?? this.cannon.settings.watts) <= available - collector,
+    );
+    const selected = poweredBow.length
+      ? poweredBow[(this.cannon.shotSequence - 1) % poweredBow.length]
+      : undefined;
     const charging =
       this.canOperateCannon &&
       this.cannon.automaticEnabled &&
@@ -350,20 +426,26 @@ export class PhysicalMining {
       (this.world.starterDeck
         ? !!selected || charging
         : this.cannon.wantsPower(mounts.cannon, 'south'));
-    const available = Math.max(0, watts);
-    const collector =
-      this.inbound.length && available >= this.collector.watts ? this.collector.watts : 0;
     const cannon =
-      requestCannon && available - collector >= this.cannon.settings.watts
-        ? this.cannon.settings.watts
+      requestCannon &&
+      available - collector >= (selected?.tuning.watts ?? this.cannon.settings.watts)
+        ? (selected?.tuning.watts ?? this.cannon.settings.watts)
         : 0;
     this.power = { cannon, collector };
     const capture = collector
-      ? { ids: this.inbound, intake: mounts.collector, speed: this.collector.speed }
+      ? {
+        ids: this.inbound,
+        intake: mounts.collector,
+        speed: this.collector.speed,
+        routes: this.collectorRoutes,
+      }
       : undefined;
     const captured = this.cannon.tick(dt, {
       muzzle: selected?.muzzle ?? mounts.bow[0]?.muzzle ?? mounts.cannon,
       operational: canFire,
+      ...(selected && this.world.starterDeck
+        ? { mountId: selected.id, tuning: selected.tuning }
+        : {}),
       grantedWatts: cannon,
       southFacing: !this.world.starterDeck,
       ...(this.world.starterDeck ? { clearShot: selected?.clearShot ?? (() => false) } : {}),
@@ -423,12 +505,17 @@ export class PhysicalMining {
     };
   }
 
-  aimVector(muzzle: FloorTile, position: FloorTile, id: BowCannonId): FloorTile | undefined {
-    if (this.damagedCannons.has(id)) return undefined;
+  aimVector(muzzle: FloorTile, position: FloorTile, id: string): FloorTile | undefined {
+    if (isBowCannonId(id) && this.damagedCannons.has(id)) return undefined;
     const turn = this.heading();
     const mount = rotateShipPoint(muzzle, turn);
     const origin = { x: position.x + mount.x, y: position.y + mount.y };
-    const aim = this.cannon.aimVector(origin, null, this.shotClearance(position, origin));
+    const aim = this.cannon.aimVector(
+      origin,
+      null,
+      this.shotClearance(position, origin),
+      this.additionalCannons().find((mount) => mount.id === id)?.tuning,
+    );
     const inverse = ([0, 3, 2, 1] as const)[turn];
     return aim ? rotateShipPoint(aim, inverse) : undefined;
   }
@@ -438,11 +525,22 @@ export class PhysicalMining {
     return mounts
       ? {
         ...mounts,
-        bow: mounts.bow.map((mount) => ({
-          ...mount,
-          damaged: this.damagedCannons.has(mount.id),
-          scale: exteriorEquipmentScale(this.cannon.level),
-        })),
+        bow: [
+          ...mounts.bow.map((mount) => ({
+            ...mount,
+            range: this.cannon.settings.range,
+            damaged: this.damagedCannons.has(mount.id),
+            scale: exteriorEquipmentScale(this.cannon.level),
+          })),
+          ...this.additionalCannons().map((mount) => ({
+            id: mount.id,
+            muzzle: mount.muzzle,
+            repair: mount.muzzle,
+            range: mount.tuning.range ?? this.cannon.settings.range,
+            damaged: false,
+            scale: exteriorEquipmentScale(mount.level),
+          })),
+        ],
         collector: {
           ...mounts.collector,
           rangeOrigin: mounts.collectorRangeOrigin,
@@ -455,6 +553,7 @@ export class PhysicalMining {
         automatic: this.cannon.automaticEnabled,
         cannonRange: this.cannon.settings.range,
         recharge: this.cannon.recharge,
+        beams: this.cannon.beams,
         projectiles: this.cannon.projectiles,
         fragments: this.cannon.fragments,
         impacts: this.cannon.impacts,
@@ -485,6 +584,34 @@ export class PhysicalMining {
 
   requestCannon(operational: boolean): boolean {
     return !this.magnetUpgrade && this.cannon.requestUpgrade(operational && this.canOperateCannon);
+  }
+
+  debrisWaypoint(parentId: string, ship: FloorTile): FloorTile | undefined {
+    const mounts = miningMounts(this.world, this.forwardCannons);
+    if (!mounts || !this.collectorOn) return undefined;
+    const origin = rotateShipPoint(mounts.collectorRangeOrigin, this.heading());
+    const pieces = this.cannon.fragments.filter((fragment) => fragment.parentId === parentId);
+    if (
+      pieces.some(
+        (fragment) =>
+          this.inbound.includes(fragment.id) ||
+          Math.hypot(
+            fragment.position.x - ship.x - origin.x,
+            fragment.position.y - ship.y - origin.y,
+          ) <= this.collector.range,
+      )
+    )
+      return undefined;
+    const piece = pieces
+      .filter((fragment) => fragment.parentId === parentId && !this.inbound.includes(fragment.id))
+      .sort(
+        (a, b) =>
+          Math.hypot(a.position.x - ship.x, a.position.y - ship.y) -
+          Math.hypot(b.position.x - ship.x, b.position.y - ship.y),
+      )[0];
+    if (!piece) return undefined;
+    const offset = rotateShipPoint({ x: 0, y: this.collectorNorth ? 60 : -60 }, this.heading());
+    return { x: piece.position.x - origin.x + offset.x, y: piece.position.y - origin.y + offset.y };
   }
 
   requestCollector(operational: boolean): boolean {

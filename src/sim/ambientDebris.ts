@@ -66,7 +66,12 @@ export function starterRingPlanetReferences(
   return hasRingDebris ? ['sector:0:0:planet'] : [];
 }
 
-type Capture = { ids: readonly string[]; intake: FloorTile; speed: number };
+type Capture = {
+  readonly routes?: Readonly<Record<string, { intake: FloorTile; speed: number }>>;
+  ids: readonly string[];
+  intake: FloorTile;
+  speed: number;
+};
 
 function fraction(source: DebrisSource, salt: number): number {
   return spaceFraction(source.cell.x, source.cell.y, salt + source.slot * 17);
@@ -289,15 +294,16 @@ export class AmbientDebris {
       const source = this.source(id);
       const natural = source && naturalPosition(source, this.universe, now);
       if (!natural) continue;
+      const receiver = capture.routes?.[id] ?? capture;
       const before = this.deflections.get(id);
       // Once attracted, follow the moving receiver in its local reference frame.
       // This lets the slow magnet collect while the ship is orbiting or cruising.
       const relative = before?.relative ?? {
-        x: natural.x + (before?.offset.x ?? 0) - capture.intake.x,
-        y: natural.y + (before?.offset.y ?? 0) - capture.intake.y,
+        x: natural.x + (before?.offset.x ?? 0) - receiver.intake.x,
+        y: natural.y + (before?.offset.y ?? 0) - receiver.intake.y,
       };
       const distance = Math.hypot(relative.x, relative.y);
-      if (distance <= capture.speed * dt) {
+      if (distance <= receiver.speed * dt) {
         if (this.held.size + this.cooldowns.size >= maxRecords) continue;
         this.held.add(id);
         this.deflections.delete(id);
@@ -305,14 +311,14 @@ export class AmbientDebris {
         continue;
       }
       if (!before && this.deflections.size >= maxRecords) continue;
-      const ratio = Math.max(0, 1 - (capture.speed * dt) / distance);
+      const ratio = Math.max(0, 1 - (receiver.speed * dt) / distance);
       const next = { x: relative.x * ratio, y: relative.y * ratio };
       this.deflections.set(id, {
         id,
         relative: next,
         offset: {
-          x: capture.intake.x + next.x - natural.x,
-          y: capture.intake.y + next.y - natural.y,
+          x: receiver.intake.x + next.x - natural.x,
+          y: receiver.intake.y + next.y - natural.y,
         },
       });
     }

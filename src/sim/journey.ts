@@ -237,9 +237,10 @@ export class Journey {
     );
   }
 
+  speedMultiplier: () => number = () => 1;
   tick(elapsedSeconds: number): void {
     if (!Number.isFinite(elapsedSeconds) || elapsedSeconds <= 0) return;
-    let distance = elapsedSeconds * this.actor.speed;
+    let distance = elapsedSeconds * this.actor.speed * this.speedMultiplier();
     while (distance > epsilon) {
       const next = this.path?.[1];
       if (next && !isWalkable(this.world, next, this.restorationAccess())) {

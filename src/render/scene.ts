@@ -45,6 +45,7 @@ import {
 import {
   type BowCannonId,
   collisionParts,
+  isBowCannonId,
   miningRoomControls,
   shipAnchorFor,
   type ShipTurn,
@@ -165,6 +166,12 @@ import {
   paintHumanoid,
 } from './humanoid.ts';
 import {
+  paintIndustrySprite,
+} from './industrySprites.ts';
+import {
+  lightingRegions,
+} from './light.ts';
+import {
   miningExteriorBounds,
   paintBowMiningCannon,
   paintCannonMount,
@@ -255,6 +262,15 @@ export type SceneOptions = {
   carriedMaterial?: MaterialId | null;
   carriedFood?: boolean;
   furnaceWorking?: boolean;
+  robots?: readonly {
+    identity?: string | undefined;
+    id: string;
+    kind: string;
+    feet: FloorTile;
+    direction: Facing;
+    pose: PipPose;
+    cargo: MaterialId | null;
+  }[];
   botFeet?: FloorTile;
   botDamaged?: boolean;
   botCarried?: boolean;
@@ -285,6 +301,12 @@ export type SceneOptions = {
   probeFloorOpen?: boolean;
   probePosition?: FloorTile;
   dronePosition?: FloorTile;
+  drones?: readonly {
+    id: string;
+    identity?: string | undefined;
+    kind: string;
+    position: FloorTile | null;
+  }[];
   probeCradle?: 'probeCradle' | 'advancedProbeCradle';
   universe?: Universe;
   pilotSeated?: boolean;
@@ -697,6 +719,21 @@ function depth(
   elliePose: ActorPose,
   botPose: ActorPose | undefined,
 ) {
+  for (const fixture of world.fixtures) {
+    const route = fixture.machine?.pipeRoute;
+    if (!route?.length) continue;
+    c.save();
+    c.strokeStyle = fixture.machine?.enabled === false ? '#514d4e' : '#7098a1';
+    c.lineWidth = 3;
+    c.beginPath();
+    route.forEach((point, index) => {
+      const at = position(point);
+      if (index === 0) c.moveTo(at.x + 8, at.y + 8);
+      else c.lineTo(at.x + 8, at.y + 8);
+    });
+    c.stroke();
+    c.restore();
+  }
   const items: DrawItem[] = furniture
     .filter(
       (entry) =>
@@ -735,6 +772,60 @@ function depth(
       depth: cannon.y + cannon.height,
       bounds: cannon,
       paint: () => paintCannonMount(c, cannon, art.equipment),
+    });
+  }
+  for (const robot of state.robots ?? []) {
+    const feet = actorFeet(robot.feet);
+    const image = art.equipment.pip;
+    if (!image) continue;
+    items.push({
+      depth: feet.y,
+      bounds: { x: feet.x - 12, y: feet.y - 24, width: 24, height: 24 },
+      paint: () => {
+        c.save();
+        c.translate(Math.round(feet.x), Math.round(feet.y) - 12);
+        c.rotate(
+          { south: 0, west: Math.PI / 2, north: Math.PI, east: -Math.PI / 2 }[robot.direction],
+        );
+        const painted = paintIndustrySprite(
+          c,
+          art.equipment,
+          robot.kind,
+          -12,
+          -12,
+          24,
+          24,
+          1,
+          1,
+          true,
+          robot.identity,
+        );
+        c.restore();
+        if (painted) return;
+        const activity = robot.cargo ? 3 : robot.pose === 'move' ? 2 : 0;
+        const row = activity * 4 + directionRow(robot.direction);
+        const frame = Math.floor(time * 4) % 4;
+        personShadow(c, feet.x, feet.y);
+        c.drawImage(
+          image,
+          frame * 24,
+          row * 24,
+          24,
+          24,
+          Math.round(feet.x) - 12,
+          Math.round(feet.y) - 24,
+          24,
+          24,
+        );
+        block(
+          c,
+          Math.round(feet.x) - 3,
+          Math.round(feet.y) - 19,
+          5,
+          2,
+          robot.cargo ? '#e8bd75' : '#8ab3ca',
+        );
+      },
     });
   }
   if (state.botFeet && botPose) {
@@ -1024,6 +1115,7 @@ export function startScene(
   let renderedContacts: readonly DeepSpaceContact[] = [];
   let previous = 0;
   let lastPaint = 0;
+  let renderedResolution = 1;
   let lastRegion = '';
   let lastEvaState = '';
   let lastPipMoving = false;
@@ -1113,13 +1205,34 @@ export function startScene(
       lastPaint = now;
       lastRegion = regionKey;
       lastEvaState = evaState;
+      // At overview scale, one native pixel is already smaller than a screen pixel.
+      // Shade that displayed resolution rather than millions of invisible source pixels.
+      const resolution =
+        viewWidth * viewHeight > 1_000_000 && camera.zoom < 0.5
+          ? camera.zoom < 0.25
+            ? 0.25
+            : 0.5
+          : 1;
       const key =
-        Object.values(state.power).join() + world.doors.map((door) => door.open).join() + locks;
+        Object.values(state.power).join() +
+        world.doors.map((door) => door.open).join() +
+        locks +
+        ':' +
+        resolution;
       if (!lighting || key !== lightKey) {
         lightKey = key;
-        lighting = illuminate(world, parts, state.power, width, height, barriers(world));
+        lighting = illuminate(
+          world,
+          parts,
+          state.power,
+          width,
+          height,
+          barriers(world),
+          resolution,
+        );
       }
       c.save();
+      c.scale(resolution, resolution);
       c.beginPath();
       c.rect(left, top, viewWidth, viewHeight);
       c.clip();
@@ -1178,14 +1291,45 @@ export function startScene(
         elliePose,
         botPose,
       );
-      const pixels = c.getImageData(left, top, viewWidth, viewHeight);
       const asleep = travel.state === 'arrived' && travel.active?.id === 'bed';
       const torch =
         state.power.torch && !asleep && !state.eva?.outside
           ? { x: feet.x, y: feet.y - 14 }
           : undefined;
-      lighting(pixels.data, time, state.ambient, torch, visible, state.reducedEffects ?? false);
-      c.putImageData(pixels, left, top);
+      const occupied = [
+        ...world.rooms.map((room) => {
+          const at = position(room);
+          return {
+            x: at.x - 32,
+            y: at.y - 32,
+            width: room.width * tile + 64,
+            height: room.height * tile + 64,
+          };
+        }),
+        ...furniture.map((entry) => entry.bounds),
+      ];
+      if (resolution < 1) {
+        const x = Math.floor(left * resolution);
+        const y = Math.floor(top * resolution);
+        const rasterWidth = Math.ceil((left + viewWidth) * resolution) - x;
+        const rasterHeight = Math.ceil((top + viewHeight) * resolution) - y;
+        const pixels = c.getImageData(x, y, rasterWidth, rasterHeight);
+        lighting(
+          pixels.data,
+          time,
+          state.ambient,
+          torch ? { x: torch.x * resolution, y: torch.y * resolution } : undefined,
+          { x, y, width: rasterWidth, height: rasterHeight },
+          state.reducedEffects ?? false,
+        );
+        c.putImageData(pixels, x, y);
+      } else {
+        for (const region of lightingRegions(visible, occupied)) {
+          const pixels = c.getImageData(region.x, region.y, region.width, region.height);
+          lighting(pixels.data, time, state.ambient, torch, region, state.reducedEffects ?? false);
+          c.putImageData(pixels, region.x, region.y);
+        }
+      }
       if (world.starterDeck && state.ellieSleeping) {
         const bunk = world.fixtures.find(({ id }) => id === 'bunk');
         if (bunk) paintAt(c, bunk, () => paintEllieSleepMarks(c, time, !!state.reducedEffects));
@@ -1241,6 +1385,7 @@ export function startScene(
       for (const blueprint of state.blueprints ?? []) paintBlueprint(c, blueprint);
       c.restore();
       composite.save();
+      composite.scale(resolution, resolution);
       composite.beginPath();
       composite.rect(left, top, viewWidth, viewHeight);
       composite.clip();
@@ -1268,7 +1413,47 @@ export function startScene(
         if (evaMode && state.evaSolarDamaged)
           paintEvaSolarDamage(composite, art.equipment, solar.x, solar.y);
       }
-      composite.drawImage(raw, left, top, viewWidth, viewHeight, left, top, viewWidth, viewHeight);
+      for (const equipment of world.exteriorEquipment ?? []) {
+        if (
+          paintIndustrySprite(
+            composite,
+            art.equipment,
+            equipment.kind,
+            equipment.x,
+            equipment.y,
+            equipment.width,
+            equipment.height,
+            equipment.level ?? 1,
+            equipment.health ?? 1,
+            equipment.installed !== false && equipment.enabled !== false,
+          )
+        )
+          continue;
+        block(composite, equipment.x, equipment.y, equipment.width, equipment.height, '#211e29');
+        block(
+          composite,
+          equipment.x + 2,
+          equipment.y + 2,
+          equipment.width - 4,
+          equipment.height - 4,
+          equipment.kind.includes('Solar') || equipment.kind === 'Prism Array'
+            ? '#526c8a'
+            : '#88735b',
+        );
+        for (let x = 5; x < equipment.width - 3; x += 6)
+          block(composite, equipment.x + x, equipment.y + 3, 1, equipment.height - 6, '#bfac83');
+      }
+      composite.drawImage(
+        raw,
+        left * resolution,
+        top * resolution,
+        viewWidth * resolution,
+        viewHeight * resolution,
+        left,
+        top,
+        viewWidth,
+        viewHeight,
+      );
       if (engine && world.starterDeck)
         paintAt(composite, engine, () =>
           drawReverseThruster(
@@ -1280,6 +1465,7 @@ export function startScene(
             !!state.reducedEffects,
           ));
       composite.restore();
+      renderedResolution = resolution;
     }
     const display = flightView.frame(now, {
       position: state.flightPosition ?? { x: 0, y: 0 },
@@ -1387,7 +1573,7 @@ export function startScene(
             paintRange(
               screen,
               relativePoint(mount.muzzle),
-              mining.cannonRange * camera.zoom,
+              mount.range * camera.zoom,
               null,
               '#f0c991c0',
               '#d79b6728',
@@ -1486,10 +1672,10 @@ export function startScene(
         const destination = camera.toViewport({ x: left, y: top });
         screen.drawImage(
           composite.canvas,
-          left,
-          top,
-          viewWidth,
-          viewHeight,
+          left * renderedResolution,
+          top * renderedResolution,
+          viewWidth * renderedResolution,
+          viewHeight * renderedResolution,
           destination.x,
           destination.y,
           viewWidth * camera.zoom,
@@ -1507,6 +1693,30 @@ export function startScene(
       screen.translate(Math.round(point.x), Math.round(point.y));
       screen.scale(camera.zoom, camera.zoom);
       paintStarterProbe(screen, time, !!state.reducedEffects);
+      screen.restore();
+    }
+    for (const drone of state.drones ?? []) {
+      if (!drone.position) continue;
+      const point = relativePoint({
+        x: drone.position.x - flight.x,
+        y: drone.position.y - flight.y,
+      });
+      screen.save();
+      screen.translate(Math.round(point.x), Math.round(point.y));
+      screen.scale(camera.zoom, camera.zoom);
+      paintIndustrySprite(
+        screen,
+        art.equipment,
+        drone.kind,
+        -12,
+        -12,
+        24,
+        24,
+        1,
+        1,
+        true,
+        drone.identity,
+      );
       screen.restore();
     }
     if (state.dronePosition) {
@@ -1635,6 +1845,18 @@ export function startScene(
           paintFrozenSeed(screen, point, Math.max(6, 8 * zoom));
         else paintEvaOre(screen, art.equipment, point.x, point.y, Math.max(3, 7 * zoom));
       }
+      for (const beam of mining.beams) {
+        const from = relativePoint({ x: beam.from.x - flight.x, y: beam.from.y - flight.y });
+        const to = relativePoint({ x: beam.to.x - flight.x, y: beam.to.y - flight.y });
+        screen.save();
+        screen.strokeStyle = '#8bddd5';
+        screen.lineWidth = Math.max(1, camera.zoom);
+        screen.beginPath();
+        screen.moveTo(from.x, from.y);
+        screen.lineTo(to.x, to.y);
+        screen.stroke();
+        screen.restore();
+      }
       for (const shot of mining.projectiles) {
         const point = worldPoint(shot.position);
         const tail = worldPoint({
@@ -1747,7 +1969,11 @@ export function startScene(
           true,
           scale,
         );
-        if (contains(bounds, local)) return { action: 'cannon', cannonId: id, ...bounds };
+        if (contains(bounds, local)) {
+          if (isBowCannonId(id)) return { action: 'cannon', cannonId: id, ...bounds };
+          const fixture = world.fixtures.find((entry) => entry.id === id);
+          if (fixture) return { action: 'select', fixture, ...bounds };
+        }
       }
     }
     const flight = renderedFlight ?? state.flightPosition;
