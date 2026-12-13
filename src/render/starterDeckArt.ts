@@ -805,9 +805,15 @@ export function paintStarterSleeping(c: Surface, art: EquipmentArt, child: boole
 export function paintStarterSeated(c: Surface, art: EquipmentArt): void {
   const image = art.callumIdle;
   if (!image) return;
-  c.drawImage(image, 0, directionRow('east') * 32, 24, 22, 0, -1, 15, 15);
-  block(c, 7, 12, 6, 4, '#39383e');
-  block(c, 11, 14, 4, 2, '#8c6751');
+  // Rest the hips on the cushion and bend the legs toward the console.
+  c.drawImage(image, 5, directionRow('east') * 32 + 3, 14, 19, 1, 3, 13, 17);
+  block(c, 7, 18, 7, 5, '#39383e');
+  block(c, 12, 20, 4, 3, '#8c6751');
+  const seat = art.pilotSeat;
+  if (seat) {
+    // The near edge of the compact chair covers the bottom of the legs.
+    c.drawImage(seat, 10, 23, 20, 11, 5, 22, 13, 10);
+  }
 }
 
 export function paintStarterProbeHatch(c: Surface, fixture: Fixture): void {
