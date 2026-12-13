@@ -1332,8 +1332,9 @@ export function startScene(
           center.y,
           radius,
         );
-        field.addColorStop(0, inspectingCollector ? '#6dc1ab28' : '#6dc1ab0c');
-        field.addColorStop(0.5, inspectingCollector ? '#6dc1ab1c' : '#6dc1ab08');
+        const fieldColor = inspectingCollector ? '#6dc1ab40' : '#6dc1ab24';
+        field.addColorStop(0, fieldColor);
+        field.addColorStop(0.75, fieldColor);
         field.addColorStop(1, '#6dc1ab00');
         screen.save();
         screen.beginPath();

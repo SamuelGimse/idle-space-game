@@ -99,7 +99,8 @@ Its visible field shares that center. Captured material travels to the physical
 magnet intake on the side of the ship. While actively pulling, a faint field is
 visible even with its menu closed. It disappears when pulling stops. Opening
 the collector menu shows the stronger range preview. The field fades smoothly
-to transparency at its edge.
+to transparency across its outer quarter, with a visible glow throughout
+the inner three quarters.
 
 The magnet's buffer has no capacity limit. It blinks red when there is cargo
 waiting in the buffer and the hold has no space to unload it.
