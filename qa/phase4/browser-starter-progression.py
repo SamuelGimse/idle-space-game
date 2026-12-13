@@ -193,7 +193,7 @@ def run(page, origin, output):
     feed.select_option('reclaimScrap')
     expect(load.get_by_role('img', name='2 Scrap to 1 Iron bar', exact=True)).to_be_visible()
     expect(load.get_by_role('button', name='Reclaim scrap', exact=True)).to_be_visible()
-    feed.select_option('smeltIron')
+    feed.select_option('R06')
     expect(oven.get_by_role('combobox', name='Automatic machine priority')).to_be_hidden()
     for index in range(8):
         if index:
