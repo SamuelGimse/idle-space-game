@@ -173,6 +173,9 @@ import {
   lightingRegions,
 } from './light.ts';
 import {
+  paintMagneticField,
+} from './magneticField.ts';
+import {
   miningExteriorBounds,
   paintBowMiningCannon,
   paintCannonMount,
@@ -1044,6 +1047,8 @@ export function startScene(
   }
   const disconnectCamera = connectCamera(canvas, camera, notifyCamera);
   resizeViewport();
+  const viewportObserver = new ResizeObserver(() => resizeViewport());
+  viewportObserver.observe(canvas);
   notifyCamera();
   const base = layer(width, height);
   const raw = document.createElement('canvas');
@@ -1161,7 +1166,6 @@ export function startScene(
   function frame(now: number) {
     request = requestAnimationFrame(frame);
     if (!c) return;
-    resizeViewport();
     const frameSeconds = previous ? Math.min(0.08, (now - previous) / 1000) : 0;
     if (camera.advanceZoom(frameSeconds)) notifyCamera();
     previous = now;
@@ -1562,24 +1566,7 @@ export function startScene(
       if (mining && (inspectingCollector || mining.collector.active)) {
         const center = relativePoint(mining.collector.rangeOrigin);
         const radius = mining.collector.range * camera.zoom;
-        const field = screen.createRadialGradient(
-          center.x,
-          center.y,
-          0,
-          center.x,
-          center.y,
-          radius,
-        );
-        const fieldColor = inspectingCollector ? '#6dc1ab40' : '#6dc1ab24';
-        field.addColorStop(0, fieldColor);
-        field.addColorStop(0.75, fieldColor);
-        field.addColorStop(1, '#6dc1ab00');
-        screen.save();
-        screen.beginPath();
-        screen.arc(center.x, center.y, radius, 0, mining.collectorNorth ? 2 * Math.PI : Math.PI);
-        screen.fillStyle = field;
-        screen.fill();
-        screen.restore();
+        paintMagneticField(screen, center, radius, mining.collectorNorth, inspectingCollector);
       }
       if (mining && state.miningRange === 'cannon') {
         if (mining.bow.length) {
@@ -1858,8 +1845,16 @@ export function startScene(
       }
       for (const fragment of mining.fragments) {
         const point = worldPoint(fragment.position);
+        const size = Math.max(6, 8 * zoom);
+        if (
+          point.x + size < 0 ||
+          point.y + size < 0 ||
+          point.x - size > canvas.width ||
+          point.y - size > canvas.height
+        )
+          continue;
         if (state.mining?.fragmentMaterial(fragment.id) === 'frozenSeeds')
-          paintFrozenSeed(screen, point, Math.max(6, 8 * zoom));
+          paintFrozenSeed(screen, point, size);
         else paintEvaOre(screen, art.equipment, point.x, point.y, Math.max(3, 7 * zoom));
       }
       for (const beam of mining.beams) {
@@ -2143,6 +2138,7 @@ export function startScene(
     },
     stop: () => {
       cancelAnimationFrame(request);
+      viewportObserver.disconnect();
       disconnectCamera();
       audio.dispose();
     },

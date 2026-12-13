@@ -579,8 +579,9 @@ export class MiningCannon {
     const decay = Math.exp(-fragmentDrag * dt);
     const travel = (1 - decay) / fragmentDrag;
     const captured: string[] = [];
+    const selected = new Set(capture?.ids);
     this.debris = this.debris.flatMap((fragment) => {
-      if (capture?.ids.includes(fragment.id)) {
+      if (capture && selected.has(fragment.id)) {
         const receiver = capture.routes?.[fragment.id] ?? capture;
         const dx = receiver.intake.x - fragment.position.x;
         const dy = receiver.intake.y - fragment.position.y;

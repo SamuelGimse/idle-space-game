@@ -2,6 +2,10 @@ import {
   type Rectangle,
 } from '../sim/ship.ts';
 
+const fieldWidth = 256;
+const fieldHeight = 64;
+const fieldPixelBudget = 1_048_576;
+
 export type Light = {
   readonly x: number;
   readonly y: number;
@@ -115,8 +119,9 @@ export function buildLighting(
   blockers: readonly Rectangle[],
 ) {
   const size = width * height * 3;
-  const steady = new Float32Array(sources.some((source) => !source.pulse) ? size : 0);
-  const pulses = new Float32Array(sources.some((source) => source.pulse) ? size : 0);
+  // Zero-filled fields keep channel reads in bounds even when a region has no lamps.
+  const steady = new Float32Array(size);
+  const pulses = new Float32Array(size);
   const drifting = sources.some((source) => source.driftPhase !== undefined);
   const driftSine = new Float32Array(drifting ? size : 0);
   const driftCosine = new Float32Array(drifting ? size : 0);
@@ -191,8 +196,8 @@ export function buildLighting(
     const variation = reducedEffects ? 1 : 1 + 0.04 * Math.sin(time * 2.5);
     const sine = reducedEffects ? 0 : Math.sin(time * 0.85);
     const cosine = reducedEffects ? 0 : Math.cos(time * 0.85);
-    const drift = (channel: number) =>
-      (driftSine[channel] ?? 0) * sine + (driftCosine[channel] ?? 0) * cosine;
+    // Region validation above guarantees that every channel index is within these fields.
+    const hasLocal = local.length > 0;
     const skyRed = ambient * 0.91;
     const skyGreen = ambient * 1.03;
     const skyBlue = ambient * 1.36;
@@ -205,23 +210,31 @@ export function buildLighting(
           continue;
         }
         const red =
-          (steady[channel] ?? 0) +
-          (local[channel] ?? 0) +
-          (pulses[channel] ?? 0) * variation +
-          drift(channel);
+          (steady[channel] as number) +
+          (hasLocal ? (local[channel] as number) : 0) +
+          (pulses[channel] as number) * variation +
+          (drifting
+            ? (driftSine[channel] as number) * sine + (driftCosine[channel] as number) * cosine
+            : 0);
         const green =
-          (steady[channel + 1] ?? 0) +
-          (local[channel + 1] ?? 0) +
-          (pulses[channel + 1] ?? 0) * variation +
-          drift(channel + 1);
+          (steady[channel + 1] as number) +
+          (hasLocal ? (local[channel + 1] as number) : 0) +
+          (pulses[channel + 1] as number) * variation +
+          (drifting
+            ? (driftSine[channel + 1] as number) * sine +
+              (driftCosine[channel + 1] as number) * cosine
+            : 0);
         const blue =
-          (steady[channel + 2] ?? 0) +
-          (local[channel + 2] ?? 0) +
-          (pulses[channel + 2] ?? 0) * variation +
-          drift(channel + 2);
-        data[pixel] = (data[pixel] ?? 0) * (skyRed + red * 0.67) + red * 11;
-        data[pixel + 1] = (data[pixel + 1] ?? 0) * (skyGreen + green * 0.72) + green * 9;
-        data[pixel + 2] = (data[pixel + 2] ?? 0) * (skyBlue + blue * 0.8) + blue * 10;
+          (steady[channel + 2] as number) +
+          (hasLocal ? (local[channel + 2] as number) : 0) +
+          (pulses[channel + 2] as number) * variation +
+          (drifting
+            ? (driftSine[channel + 2] as number) * sine +
+              (driftCosine[channel + 2] as number) * cosine
+            : 0);
+        data[pixel] = (data[pixel] as number) * (skyRed + red * 0.67) + red * 11;
+        data[pixel + 1] = (data[pixel + 1] as number) * (skyGreen + green * 0.72) + green * 9;
+        data[pixel + 2] = (data[pixel + 2] as number) * (skyBlue + blue * 0.8) + blue * 10;
       }
     }
   };
@@ -234,7 +247,8 @@ export function buildRegionLighting(
   sources: readonly Light[],
   blockers: readonly Rectangle[],
 ): ReturnType<typeof buildLighting> {
-  const regions = new Map<string, ReturnType<typeof buildLighting>>();
+  const regions = new Map<string, { apply: ReturnType<typeof buildLighting>; pixels: number }>();
+  let cachedPixels = 0;
   return (data, time, ambient, torch, region = { x: 0, y: 0, width, height }, reduced = false) => {
     if (
       region.x < 0 ||
@@ -243,20 +257,21 @@ export function buildRegionLighting(
       region.y + region.height > height
     )
       throw new Error('Invalid lighting region');
-    const cellX = Math.floor(region.x / 64) * 64;
-    const cellY = Math.floor(region.y / 64) * 64;
+    const cellX = Math.floor(region.x / fieldWidth) * fieldWidth;
+    const cellY = Math.floor(region.y / fieldHeight) * fieldHeight;
     const field =
-      region.x + region.width <= cellX + 64 && region.y + region.height <= cellY + 64
+      region.x + region.width <= cellX + fieldWidth &&
+      region.y + region.height <= cellY + fieldHeight
         ? {
           x: cellX,
           y: cellY,
-          width: Math.min(64, width - cellX),
-          height: Math.min(64, height - cellY),
+          width: Math.min(fieldWidth, width - cellX),
+          height: Math.min(fieldHeight, height - cellY),
         }
         : region;
     const key = `${field.x},${field.y},${field.width},${field.height}`;
-    let apply = regions.get(key);
-    if (!apply) {
+    let cached = regions.get(key);
+    if (!cached) {
       const relevant = sources.filter(
         (source) =>
           source.x + source.radius >= field.x &&
@@ -264,7 +279,7 @@ export function buildRegionLighting(
           source.x - source.radius < field.x + field.width &&
           source.y - source.radius < field.y + field.height,
       );
-      apply = buildLighting(
+      const apply = buildLighting(
         field.width,
         field.height,
         relevant.map((source) => ({ ...source, x: source.x - field.x, y: source.y - field.y })),
@@ -274,13 +289,20 @@ export function buildRegionLighting(
           y: blocker.y - field.y,
         })),
       );
-      if (regions.size >= 4096) {
-        const oldest = regions.keys().next().value;
-        if (oldest !== undefined) regions.delete(oldest);
+      const pixels = field.width * field.height;
+      while (cachedPixels + pixels > fieldPixelBudget && regions.size) {
+        const oldest = regions.entries().next().value;
+        if (!oldest) break;
+        cachedPixels -= oldest[1].pixels;
+        regions.delete(oldest[0]);
       }
-      regions.set(key, apply);
+      cached = { apply, pixels };
+      if (pixels <= fieldPixelBudget) {
+        regions.set(key, cached);
+        cachedPixels += pixels;
+      }
     }
-    apply(
+    cached.apply(
       data,
       time,
       ambient,
@@ -305,15 +327,32 @@ export function lightingRegions(view: Rectangle, occupied: readonly Rectangle[])
       for (let x = Math.floor(left / size); x < Math.ceil(right / size); x++)
         cells.add(`${x},${y}`);
   }
-  return [...cells].map((key) => {
-    const [column = 0, row = 0] = key.split(',').map(Number);
+  const ordered = [...cells]
+    .map((key) => {
+      const [column = 0, row = 0] = key.split(',').map(Number);
+      return { column, row };
+    })
+    .sort((a, b) => a.row - b.row || a.column - b.column);
+  const regions: Rectangle[] = [];
+  for (const { column, row } of ordered) {
     const x = Math.max(view.x, column * size);
     const y = Math.max(view.y, row * size);
-    return {
+    const region = {
       x,
       y,
       width: Math.min(view.x + view.width, (column + 1) * size) - x,
       height: Math.min(view.y + view.height, (row + 1) * size) - y,
     };
-  });
+    const previous = regions.at(-1);
+    // Batch adjacent readbacks without shading empty gaps or crossing a cached field.
+    if (
+      previous &&
+      previous.y === y &&
+      previous.x + previous.width === x &&
+      Math.floor(previous.x / fieldWidth) === Math.floor(x / fieldWidth)
+    )
+      regions[regions.length - 1] = { ...previous, width: previous.width + region.width };
+    else regions.push(region);
+  }
+  return regions;
 }
