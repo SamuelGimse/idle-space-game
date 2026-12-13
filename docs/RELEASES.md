@@ -2,7 +2,7 @@
 
 | Build | Entry point | Status |
 | --- | --- | --- |
-| Compact starter v5 | [Play Deep Space Exploration](starter-deck.html) | Restored expansion passages and repairable humanoid service robot in Engine Bay; existing v4 saves migrate |
+| Compact starter v5 | [Play Deep Space Exploration](starter-deck.html) | Industry, skill trees, individual tanks, idle Auto and overhead room/robot graphics; existing compact v4/v5 saves migrate |
 | Compact starter v3 | [Open compact v3 saves](starter-deck-v3.html) | Earlier ship layout with its original saves |
 | 42d | [Play](index.html) | Existing stable offline HTML, unchanged |
 | 42d legacy | [Play legacy](legacy.html) | Archived legacy layout |
@@ -10,6 +10,14 @@
 | Phase 4 Vue candidate | [Play test build](candidate.html) | Node 24 build and browser persistence smoke passed; separate saves, not stable |
 
 42e applies the existing meal patch to the actual 42d HTML rather than the older 42c TypeScript source. The patch introduces physical portion collection, scheduled meals, food reservation and return, and temporary food bonuses as documented in [the experiment](../experiments/42e-meals/README.md). The experimental IndexedDB database, local storage journal and writer lock have separate names. Export a stable save before testing. Do not import an experimental save back into the stable build.
+
+## Industry publication — 13 December 2026
+
+The compact release includes 42 expandable room types, the original production/research/refit catalogue, independent physical machine queues and idle Auto, individual saved tank contents and nine crew skill domains. New overhead room, equipment, material and original-robot images use the existing pixel presentation. Unique finds, manufactured robots/drones, deep and stellar extraction, warp and reversible Echo share the existing physical work and save systems.
+
+Source `598c1057a85bc4ef06f1a6459ad18575920b363b` incorporates PR #107. Its Git tree is identical to verified head `45beda0b86fe3547be0b86929a3cab2137b08922`; [all ten source CI jobs passed](https://github.com/SamuelGimse/idle-space-game/actions/runs/49124863617), including 440 tests, thirteen simulation smoke suites, offline, persistence and factory/progression browsers. [Build metadata](starter-deck-build.json) records that relationship and the exact published bytes.
+
+The exact release HTML was checked separately for the graphical Industry catalogue, per-tank quantities, craft/research, idle Auto and portable import from the previous published v5. The fresh Svale-to-Pip-and-hull-room browser run also uses that same release artifact. The [implementation handoff](INDUSTRY-HANDOFF-2026-12-13.md) records the wider verification and guided progression through warp and saved/reversible Echo. Publication was authorized by the owner; physical-phone and extended balance studies remain distinct from these automated checks.
 
 ## Deep Space Exploration
 

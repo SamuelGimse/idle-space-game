@@ -1,8 +1,17 @@
 {
-  "sourceCommit": "f9425c6eca6e0401992fe94ba334488524b84719",
+  "sourceCommit": "598c1057a85bc4ef06f1a6459ad18575920b363b",
   "buildRun": null,
   "nodeVersion": "v24.18.1",
-  "artifactGitBlob": "d1d185309e19db04e8a5fb0c578539b1c82ad0ee",
-  "artifactSha256": "032fa420c406a7ad81751aba6d4a25b0c668e9f866b6689937814d15e950dd3e",
-  "browserSmoke": "passed"
+  "artifactGitBlob": "44b0d0f5d25931c9de655951ead595661ffd3f6c",
+  "artifactSha256": "e1e2d3a77128d790189d0d0378f013f60c17f3e0548070151889d35461d75ecd",
+  "browserSmoke": "passed",
+  "sourceCiRun": 49124863617,
+  "sourceCiCommit": "45beda0b86fe3547be0b86929a3cab2137b08922",
+  "sourceTree": "93d485f16214a635037bf1239e1bf95a8e2b10f0",
+  "browserChecks": [
+    "Industry catalogue, original-robot images and individual tank contents",
+    "Physical craft/research and idle Auto without Work slots",
+    "Portable migration from previous published compact v5",
+    "Fresh Svale EVA to Pip and physical hull expansion"
+  ]
 }

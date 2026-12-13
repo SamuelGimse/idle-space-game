@@ -73,4 +73,4 @@ This longer playthrough found and repaired four real defects: completed physical
 
 Changes cover content, shared inventory/production/tanks, industry/fleets/drones, flight/universe/migration, rendering, Vue catalogue/skills/inventory, new PNGs/prompts, regressions and repeatable QA/CI. The PR diff is the exact file list. `Arbeidsplan.md` remains the sole worklist; the planning owner should reconcile this evidence there and decide release promotion.
 
-Human art/interaction acceptance, physical touch-device checks and extended balance play remain separate release gates. This branch has not published a new stable build. The PR remains a draft.
+The owner explicitly authorized publication on 13 December 2026. PR #107 was merged as `598c1057a85bc4ef06f1a6459ad18575920b363b`; all ten CI jobs passed for its identical source tree at `45beda0b86fe3547be0b86929a3cab2137b08922`. The exact compact release artifact and provenance are pinned in [the build metadata](starter-deck-build.json). Existing compact saves keep their namespace. Physical touch-device studies and extended balance play are not claimed by automated publication checks.
