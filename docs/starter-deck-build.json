@@ -1,8 +1,8 @@
 {
-  "sourceCommit": "5b5cbb0ad1feda645e9350729418c5e8e45ee5c0",
+  "sourceCommit": "8617329c116470737b22dc3ce4c0a702ee22c1d2",
   "buildRun": null,
   "nodeVersion": "v24.18.1",
-  "artifactGitBlob": "1006d861dcc9437a014573f0ed9b779e2319d6cc",
-  "artifactSha256": "c0985844676e4da7bd9f80f45017eac3d611dcec2717fb8dcafb34958be13460",
+  "artifactGitBlob": "805fd78b0329525c97cb6971b8f05149030ea920",
+  "artifactSha256": "d427de221334088dfd77216c1aa53bf346029b823ac0ae4e881cea61faa4fc2c",
   "browserSmoke": "passed"
 }
