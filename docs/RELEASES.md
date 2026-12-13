@@ -2,7 +2,7 @@
 
 | Build | Entry point | Status |
 | --- | --- | --- |
-| Compact starter v4 | [Play compact starter and exploration](starter-deck.html) | Ellie's activities, visual ship consoles and v4 saves |
+| Compact starter v4 | [Play Deep Space Exploration](starter-deck.html) | Ellie's activities, visual ship consoles and v4 saves |
 | Compact starter v3 | [Open compact v3 saves](starter-deck-v3.html) | Earlier ship layout with its original saves |
 | 42d | [Play](index.html) | Existing stable offline HTML, unchanged |
 | 42d legacy | [Play legacy](legacy.html) | Archived legacy layout |
@@ -10,6 +10,22 @@
 | Phase 4 Vue candidate | [Play test build](candidate.html) | Node 24 build and browser persistence smoke passed; separate saves, not stable |
 
 42e applies the existing meal patch to the actual 42d HTML rather than the older 42c TypeScript source. The patch introduces physical portion collection, scheduled meals, food reservation and return, and temporary food bonuses as documented in [the experiment](../experiments/42e-meals/README.md). The experimental IndexedDB database, local storage journal and writer lock have separate names. Export a stable save before testing. Do not import an experimental save back into the stable build.
+
+## Deep Space Exploration
+
+Open **Radar → Deep Space** in the compact starter. The galactic map plots
+courses through twelve biomes. Ten encounters, eight alien species and nine
+types of megastructure can be documented in the Discovery archive. Use the
+existing airlock for tethered excursions to docking points and chambers, or
+send the probe to investigate contacts and eight planetary environments.
+Ellie can watch wildlife at the cockpit window.
+
+Chromium checked the exact published HTML, resuming a previous compact v4
+save, steering to a new sector, scanning a signal, and saving and resuming
+a ruin EVA before artifacts enter the archive. The earlier 42d, 42e and
+compact v3 builds retain their separate entry points. See the
+[exploration controls](ship-design/COMPACT-STARTER.md#deep-space-exploration)
+and [verified artifact metadata](starter-deck-build.json).
 
 ## Compact starter v4
 

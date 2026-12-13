@@ -1,12 +1,15 @@
-# Idle Space Game · Steg 42c — Modular Home
+# Idle Space Game
 
 ## Published builds
 
-- [42d stable](https://samuelgimse.github.io/idle-space-game/)
-- [42d legacy](https://samuelgimse.github.io/idle-space-game/legacy.html)
-- [42e meal experiment](https://samuelgimse.github.io/idle-space-game/42e-meals.html) — separate saves; browser acceptance pending.
+- [Deep Space Exploration · Compact starter v4](https://samuelgimse.github.io/idle-space-game/docs/starter-deck.html)
+- [Compact starter v3](https://samuelgimse.github.io/idle-space-game/docs/starter-deck-v3.html)
+- [42d stable](https://samuelgimse.github.io/idle-space-game/docs/index.html)
+- [42d legacy](https://samuelgimse.github.io/idle-space-game/docs/legacy.html)
+- [42e meal experiment](https://samuelgimse.github.io/idle-space-game/docs/42e-meals.html)
 
-See [published build notes](docs/RELEASES.md). The source tree below is still 42c; the newer offline HTML builds do not imply that TypeScript/Vue integration is complete.
+See the [build notes](docs/RELEASES.md) and the [compact starter guide](docs/ship-design/COMPACT-STARTER.md).
+The remainder describes historic milestones.
 
 ## Aktiv delversjon
 
