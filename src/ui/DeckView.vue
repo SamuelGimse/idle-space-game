@@ -118,6 +118,12 @@ import {
 
 const props = defineProps<{ sprites: SpriteSet }>();
 const deepSpaceOpen = ref(false);
+const deepSpaceContact = ref<string | null>(null);
+
+function openDeepSpace(contact: string | null = null): void {
+  deepSpaceContact.value = contact;
+  deepSpaceOpen.value = true;
+}
 const {
   stationFor,
   workPcAvailable,
@@ -330,7 +336,7 @@ const {
   grid,
   toggleGrid,
   toggleControls,
-} = useDeckView(props.sprites);
+} = useDeckView(props.sprites, openDeepSpace);
 
 const smelterFeed = ref<SmeltingRecipeId>('smeltIron');
 
@@ -604,7 +610,7 @@ function changeTransportPolicy(event: Event): void {
           <button
             v-if="starterDeck"
             type="button"
-            @click="deepSpaceOpen = true"
+            @click="openDeepSpace()"
           >
             Deep Space
           </button>
@@ -626,6 +632,7 @@ function changeTransportPolicy(event: Event): void {
         v-if="deepSpaceOpen"
         :session="surveySession"
         :revision="surveyRevision"
+        :initial-contact="deepSpaceContact"
         @close="deepSpaceOpen = false"
       />
       <PowerHud
@@ -1374,7 +1381,7 @@ function changeTransportPolicy(event: Event): void {
               <button
                 v-if="starterDeck"
                 type="button"
-                @click="deepSpaceOpen = true"
+                @click="openDeepSpace()"
               >
                 Deep Space
               </button>

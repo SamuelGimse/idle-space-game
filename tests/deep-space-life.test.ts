@@ -28,11 +28,11 @@ import {
 
 const origin = { x: 0, y: 0 };
 const ghost = 'encounter:ghostSignal:0:-1';
-const observer = 'encounter:observer:-1:-1';
-const beacon = 'encounter:beacon:-1:-1';
+const observer = 'encounter:observer:-2:-2';
+const beacon = 'encounter:beacon:-2:-1';
 const transmission = 'encounter:transmission:-1:-2';
 const echo = 'encounter:echo:7:-4';
-const giant = 'encounter:sleepingGiant:1:-1';
+const giant = 'encounter:sleepingGiant:2:-1';
 const lantern = 'fauna:lanternSwarm:-1:-1';
 const parasite = 'fauna:hullParasite:-1:0';
 const crawler = 'fauna:crystalCrawler:0:0';
@@ -70,6 +70,38 @@ describe('deep-space encounter director', () => {
     });
     expect(signal?.canObserve).toBe(false);
     expect(signal?.canScan).toBe(true);
+  });
+
+  it('keeps the starter sectors quiet and restores their previously charted mysteries', () => {
+    const space = new DeepSpace();
+    const bounds = {
+      x: -sectorSize,
+      y: -sectorSize,
+      width: sectorSize * 3,
+      height: sectorSize * 3,
+    };
+    const starterEncounters = () =>
+      space.contacts(bounds, context()).filter((entry) => entry.kind === 'encounter');
+    expect(starterEncounters().map(({ id }) => id)).toEqual([ghost]);
+
+    const id = 'encounter:beacon:-1:-1';
+    const anchor = { x: -2950, y: -1550 };
+    expect(encounterSite(id)).toMatchObject({ anchor, chartedOnly: true });
+    expect(space.contact(id, context(anchor))).toBeUndefined();
+    space.restore({
+      version: 1,
+      charted: [],
+      entries: [
+        {
+          id,
+          name: 'The Beacon',
+          kind: 'encounter',
+          position: anchor,
+          findings: [{ method: 'scan', detail: 'The carrier was recorded before the relocation.' }],
+        },
+      ],
+    });
+    expect(starterEncounters().find((entry) => entry.id === id)?.position).toEqual(anchor);
   });
 
   it('only writes a new finding on an eligible in-range observation', () => {

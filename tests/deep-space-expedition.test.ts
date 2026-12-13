@@ -14,6 +14,9 @@ import {
 } from '../src/sim/exploration.ts';
 import {
   firstRuinId,
+  legacyRuinId,
+  megaDock,
+  megaStructure,
 } from '../src/sim/megaStructures.ts';
 import {
   CrewSession,
@@ -26,7 +29,7 @@ import {
   Universe,
 } from '../src/sim/universe.ts';
 
-const homePlanet = 'sector:0:0:planet';
+const surveyPlanet = 'sector:3:-4:outerPlanet';
 
 function fresh(locked = true): CrewSession {
   const session = new CrewSession(createStarterHome(locked), undefined, 0);
@@ -55,6 +58,37 @@ function waitFor(session: CrewSession, condition: () => boolean, limit = 240): v
   ).toBe(true);
 }
 
+test('plots to a charted anomaly outside radar range and resumes its exact approach after reload', () => {
+  const anomaly = 'encounter:ghostSignal:0:-1';
+  const session = fresh();
+  const start = { x: -4150, y: 950 };
+  const launched = session.snapshot();
+  const atDistance = { ...launched.systems, position: start };
+  session.systems.restore(atDistance);
+  expect(session.setSurveyCourse({ contact: anomaly })).toBe(false);
+
+  session.restore(launched);
+  const space = explorer(session);
+  expect(space.observeContact(anomaly, 'scan')).toBe(true);
+  const signal = space.archive.entry(anomaly);
+  if (!signal) throw new Error('Missing Ghost Signal archive position');
+  session.systems.restore(atDistance);
+  expect(space.nearby.some(({ contact }) => contact.id === anomaly)).toBe(false);
+  expect(session.setSurveyCourse({ contact: anomaly })).toBe(true);
+
+  const waypoint = session.systems.cruiseCourse?.waypoint;
+  if (!waypoint) throw new Error('Missing anomaly waypoint');
+  expect(Math.hypot(waypoint.x - signal.position.x, waypoint.y - signal.position.y)).toBeCloseTo(
+    320,
+  );
+  const loaded = fresh();
+  loaded.restore(session.snapshot());
+  waitFor(loaded, () => loaded.systems.stopped);
+  expect(loaded.systems.position.x).toBeCloseTo(waypoint.x);
+  expect(loaded.systems.position.y).toBeCloseTo(waypoint.y);
+  expect(loaded.systems.collisions).toBe(0);
+});
+
 test('steers the fresh compact ship to a surveyed sector and resumes the same waypoint after reload', () => {
   const session = fresh();
   const sector = { x: 0, y: -1 };
@@ -80,7 +114,7 @@ test('first ruin requires a scan, docking, a tethered excursion, and physical re
   expect(session.requestRestoration('storage')).toBe(true);
   waitFor(session, () => session.cargoRestored);
   expect(explorer(session).scanStructure(firstRuinId)).toBe(false);
-  expect(session.setSurveyCourse({ sector: { x: 0, y: -1 } })).toBe(true);
+  expect(session.setSurveyCourse({ sector: { x: 0, y: -2 } })).toBe(true);
   waitFor(session, () => !session.systems.cruiseCourse && session.systems.stopped);
   expect(explorer(session).scanStructure(firstRuinId)).toBe(true);
   const dock = explorer(session).structure(firstRuinId)?.docks[0];
@@ -130,6 +164,47 @@ test('first ruin requires a scan, docking, a tethered excursion, and physical re
   expect(explorer(restored).archive.entries).toEqual(explorer(session).archive.entries);
   expect(explorer(restored).archive.progress.artifacts).toBe(1);
 }, 30_000);
+
+test('resumes an EVA at the original Annex on a previously charted save', () => {
+  const session = fresh(false);
+  const structure = megaStructure(legacyRuinId);
+  const dock = megaDock(legacyRuinId, 'dock-1');
+  if (!structure || !dock) throw new Error('The original Annex is missing');
+  expect(explorer(session).structure(legacyRuinId)).toBeUndefined();
+  const save = session.snapshot();
+  session.restore({
+    ...save,
+    systems: { ...save.systems, position: dock.approach },
+    deepSpace: {
+      version: 1,
+      charted: [],
+      entries: [
+        {
+          id: structure.id,
+          name: structure.name,
+          kind: 'structure',
+          position: structure.position,
+          findings: [{ method: 'scan', detail: structure.description }],
+        },
+      ],
+    },
+  });
+  expect(explorer(session).nearbyStructures.map(({ id }) => id)).toContain(legacyRuinId);
+  expect(explorer(session).structure(firstRuinId)).toBeUndefined();
+  const chamber = explorer(session).structure(legacyRuinId)?.docks[0]?.chambers[0];
+  if (!chamber) throw new Error('The original chamber is missing');
+  session.director.setClock(420);
+  waitFor(session, () => session.canStartEva);
+  expect(session.requestSurveyEva(chamber.id)).toBe(true);
+  waitFor(session, () => session.evaReadout?.phase === 'outbound');
+  const restored = fresh(false);
+  restored.restore(session.snapshot());
+  expect(restored.evaReadout?.phase).toBe('outbound');
+  expect(explorer(restored).legacyRuinCharted).toBe(true);
+  restored.recallEva();
+  waitFor(restored, () => !restored.evaReadout?.active);
+  expect(explorer(restored).finding(chamber.id)).toBe(false);
+});
 
 test('Callum collects a wildlife sample at the end of a tether route and logs it only on return', () => {
   const session = fresh();
@@ -235,42 +310,42 @@ test('a chart from the previous compact edition keeps an active orbit and a stud
 test('the orbital science probe charts a planet after physical return without consuming or transferring ore', () => {
   const session = fresh(false);
   const systems = session.systems;
-  const target = systems.target(homePlanet);
-  if (!target) throw new Error('The starter planet does not exist');
-  systems.universe.observe(homePlanet);
+  const target = systems.target(surveyPlanet);
+  if (!target) throw new Error('The outer planet does not exist');
+  systems.universe.observe(surveyPlanet);
   const approach = planFlight(
     { x: target.position.x - target.radius - 900, y: target.position.y },
-    homePlanet,
+    surveyPlanet,
     systems.hull,
     [target],
   ).at(-1);
   if (!approach) throw new Error('No unobstructed planet approach');
   systems.restore({ ...systems.snapshot(), position: approach });
-  const sourceOre = systems.universe.remaining(homePlanet);
+  const sourceOre = systems.universe.remaining(surveyPlanet);
   const shipOre = session.ironOre.total;
-  expect(session.launchSurveyProbe(homePlanet)).toBe(false);
-  expect(explorer(session).recordPlanet(homePlanet, 'scan')).toBe(true);
-  expect(session.launchSurveyProbe(homePlanet)).toBe(false);
-  expect(session.enterOrbit(homePlanet)).toBe(true);
+  expect(session.launchSurveyProbe(surveyPlanet)).toBe(false);
+  expect(explorer(session).recordPlanet(surveyPlanet, 'scan')).toBe(true);
+  expect(session.launchSurveyProbe(surveyPlanet)).toBe(false);
+  expect(session.enterOrbit(surveyPlanet)).toBe(true);
   session.director.setClock(540);
-  expect(session.surveyProbeRequirement(homePlanet)).toBeNull();
-  expect(session.launchSurveyProbe(homePlanet)).toBe(true);
+  expect(session.surveyProbeRequirement(surveyPlanet)).toBeNull();
+  expect(session.launchSurveyProbe(surveyPlanet)).toBe(true);
   waitFor(session, () => session.probeReadout?.flight !== null && !!session.probePosition);
   expect(session.probeReadout?.surveying).toBe(true);
-  expect(explorer(session).finding(homePlanet, 'probe')).toBe(false);
+  expect(explorer(session).finding(surveyPlanet, 'probe')).toBe(false);
   const active = session.snapshot();
   const resumed = fresh(false);
   resumed.restore(active);
   expect(resumed.snapshot().probe).toEqual(active.probe);
   waitFor(resumed, () => !resumed.probeReadout?.active);
-  expect(explorer(resumed).finding(homePlanet, 'probe')).toBe(true);
-  expect(explorer(resumed).archive.entry(homePlanet)?.findings.at(-1)?.detail).toContain(
+  expect(explorer(resumed).finding(surveyPlanet, 'probe')).toBe(true);
+  expect(explorer(resumed).archive.entry(surveyPlanet)?.findings.at(-1)?.detail).toContain(
     'Samples returned',
   );
-  expect(resumed.systems.universe.remaining(homePlanet)).toBe(sourceOre);
+  expect(resumed.systems.universe.remaining(surveyPlanet)).toBe(sourceOre);
   expect(resumed.ironOre.total).toBe(shipOre);
-  expect(resumed.systems.orbitTarget).toBe(homePlanet);
-  expect(resumed.launchSurveyProbe(homePlanet)).toBe(false);
+  expect(resumed.systems.orbitTarget).toBe(surveyPlanet);
+  expect(resumed.launchSurveyProbe(surveyPlanet)).toBe(false);
 });
 
 test('accepts a published pre-survey save and rejects an invalid archive transactionally', () => {

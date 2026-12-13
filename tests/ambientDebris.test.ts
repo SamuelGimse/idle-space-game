@@ -39,7 +39,8 @@ import {
   Universe,
 } from '../src/sim/universe.ts';
 
-const planetId = 'sector:0:0:planet';
+const planetId = 'sector:3:-4:outerPlanet';
+const legacyStarterPlanet = 'sector:0:0:planet';
 
 function orbitalFragments(universe: Universe, debris: AmbientDebris, id = planetId) {
   const planet = universe.target(id);
@@ -51,6 +52,8 @@ function orbitalFragments(universe: Universe, debris: AmbientDebris, id = planet
 test('deterministic scrap rings counter-orbit while deep space material drifts', () => {
   const universe = new Universe(true);
   const debris = new AmbientDebris(universe);
+  debris.refresh({ x: 5_120, y: 5_120 }, 1_000);
+  expect(debris.fragments()).toEqual([]);
   const fragments = orbitalFragments(universe, debris);
   expect(fragments.length).toBeGreaterThanOrEqual(2);
   expect(fragments.length).toBeLessThanOrEqual(5);
@@ -170,24 +173,53 @@ test('powered collector captures moving orbital scrap, resumes mid-pull and unlo
 test('orbit uses the increased hull clearance and older checkpoints migrate without teleporting', () => {
   const session = new CrewSession(createStarterHome(false), undefined, 0);
   const systems = session.systems;
-  const planet = systems.target(planetId);
+  const planet = new Universe().target(legacyStarterPlanet);
   ok(planet);
   const radius = planet.radius + hullRadius(systems.hull);
   const oldPosition = { x: planet.position.x - radius - 46, y: planet.position.y };
-  systems.universe.observe(planetId);
+  const save = systems.snapshot();
   systems.restore({
-    ...systems.snapshot(),
+    ...save,
     position: oldPosition,
-    orbitTarget: planetId,
+    orbitTarget: legacyStarterPlanet,
+    universe: { ...save.universe, discovered: [...save.universe.discovered, legacyStarterPlanet] },
   });
   expect(systems.position).toEqual(oldPosition);
   expect(systems.orbitPath?.radius).toBeCloseTo(radius + 70);
   systems.tick(5, false);
   expect(systems.collisions).toBe(0);
-  expect(systems.orbitTarget).toBe(planetId);
-  const center = systems.target(planetId);
+  expect(systems.orbitTarget).toBe(legacyStarterPlanet);
+  const center = systems.target(legacyStarterPlanet);
   ok(center);
   expect(
     Math.hypot(systems.position.x - center.position.x, systems.position.y - center.position.y),
   ).toBeCloseTo(radius + 70, 5);
+});
+
+test('older compact saves keep debris collected from the former starter planet without a radar fix', () => {
+  const make = () => new CrewSession(createStarterHome(false), undefined, 0);
+  const session = make();
+  const checkpoint = session.snapshot();
+  const mining = checkpoint.mining;
+  ok(mining?.version === 3);
+  const id = 'ambient:orbit:0:0:0';
+  session.restore({
+    ...checkpoint,
+    mining: {
+      ...mining,
+      buffer: [id],
+      ambient: { version: 1, held: [id], deflections: [], cooldowns: [], delivered: 0 },
+    },
+  });
+  expect(session.systems.target(legacyStarterPlanet)).toEqual(
+    new Universe().target(legacyStarterPlanet),
+  );
+  expect(session.systems.universe.isKnown(legacyStarterPlanet)).toBe(false);
+  expect(session.mining?.fragmentMaterial(id)).toBe('scrap');
+  const restored = make();
+  restored.restore(session.snapshot());
+  expect(restored.snapshot().mining).toEqual(session.snapshot().mining);
+  expect(restored.systems.target(legacyStarterPlanet)).toEqual(
+    session.systems.target(legacyStarterPlanet),
+  );
 });

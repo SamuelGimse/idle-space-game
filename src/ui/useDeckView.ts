@@ -108,7 +108,7 @@ import type {
 
 export type DeckPanel = Panel | 'skills';
 
-export function useDeckView(sprites: SpriteSet) {
+export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => void) {
   const home = createSelectedHome();
   const world = {
     ...home,
@@ -1423,6 +1423,10 @@ export function useDeckView(sprites: SpriteSet) {
     }
     if (hit.action === 'space-target') {
       openTarget(hit.targetId);
+      return;
+    }
+    if (hit.action === 'anomaly') {
+      viewAnomaly(hit.contactId);
       return;
     }
     if (hit.action === 'actor') {

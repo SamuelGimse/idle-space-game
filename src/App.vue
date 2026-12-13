@@ -56,10 +56,10 @@ onUnmounted(() => window.removeEventListener('resize', resize));
 
 <style scoped>
 @font-face {
-  font-family: Pixelify;
-  font-weight: 700;
+  font-family: 'Fira Code';
+  font-weight: 300 700;
   font-display: swap;
-  src: url('@fontsource/pixelify-sans/files/pixelify-sans-latin-700-normal.woff2') format('woff2');
+  src: url('@fontsource-variable/fira-code/files/fira-code-latin-wght-normal.woff2') format('woff2');
 }
 
 :global(body) {
@@ -76,8 +76,9 @@ main {
   grid-template-columns: minmax(0, 1fr);
   color: #ffe5bd;
   font:
-    700 18px/1.15 Pixelify,
+    600 16px/1.25 'Fira Code',
     monospace;
+  font-variant-ligatures: none;
   display: grid;
   place-items: center;
   isolation: isolate;
@@ -103,6 +104,10 @@ main :deep(img) {
   color: inherit;
   cursor: pointer;
   touch-action: manipulation;
+}
+
+:global(:where(main input, main select, main textarea)) {
+  font-family: inherit;
 }
 
 main :deep(button:focus-visible) {

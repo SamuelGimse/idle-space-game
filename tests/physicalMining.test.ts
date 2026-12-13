@@ -194,7 +194,7 @@ test('a compact turret tracks a copper asteroid aft, uses the clear mount, and r
   const world = createStarterHome(false);
   const session = new CrewSession(world);
   const mining = session.mining;
-  const copper = session.systems.target('sector:1:0:mineral');
+  const copper = session.systems.target('sector:-2:2:mineral');
   const [port, starboard] = miningMounts(world)?.bow ?? [];
   ok(mining && copper && copper.ore === 'copperOre' && port && starboard);
   const relative = rotateShipPoint(
@@ -227,22 +227,29 @@ test('a compact turret tracks a copper asteroid aft, uses the clear mount, and r
   equal(mining.cannon.shotSequence, 2);
 });
 
+const seedComet = 'sector:-4:-2:biomeComet';
+
 for (const [cannonId, forward] of [
   ['cannon-port', false],
   ['cannon-port', true],
   ['cannon-starboard', false],
 ] as const) {
-  test(`a home comet course aligns the repaired ${cannonId} in the ${forward ? 'fore' : 'aft'} mount`, () => {
+  test(`a comet course aligns the repaired ${cannonId} in the ${forward ? 'fore' : 'aft'} mount`, () => {
     const session = new CrewSession(createStarterHome(false), undefined, 0);
-    const cometId = 'sector:0:0:comet';
+    const comet = session.systems.target(seedComet);
+    ok(comet);
+    session.systems.restore({
+      ...session.systems.snapshot(),
+      position: { x: comet.position.x, y: comet.position.y - 2900 },
+    });
     ok(session.mining?.repairCannon(cannonId));
     if (forward) ok(session.moveCannon(cannonId));
-    session.systems.universe.observe(cometId);
-    session.setCourse(cometId);
-    equal(session.systems.autoTarget, cometId);
-    until(session, () => session.systems.universe.remaining(cometId) === 0, 180);
+    session.systems.universe.observe(seedComet);
+    session.setCourse(seedComet);
+    equal(session.systems.autoTarget, seedComet);
+    until(session, () => session.systems.universe.remaining(seedComet) === 0, 180);
     equal(session.systems.collisions, 0);
-    ok(session.mining?.cannon.hasReleasedSeed(cometId));
+    ok(session.mining?.cannon.hasReleasedSeed(seedComet));
   });
 }
 
@@ -250,6 +257,11 @@ test('a moving comet releases one frozen seed that survives reload and reaches s
   const make = () => new CrewSession(createStarterHome(false), undefined, 0);
   let session = make();
   const cometId = 'sector:0:0:comet';
+  const systems = session.systems.snapshot();
+  session.systems.restore({
+    ...systems,
+    universe: { ...systems.universe, discovered: [...systems.universe.discovered, cometId] },
+  });
   const comet = session.systems.target(cometId);
   const [port] = miningMounts(session.travel.ship)?.bow ?? [];
   ok(comet && port && session.mining);

@@ -80,7 +80,9 @@ button:active {
   transform: translateY(1px);
 }
 kbd {
-  font: 600 11px monospace;
+  font:
+    600 11px 'Fira Code',
+    monospace;
   color: #b6a998;
   border: 1px solid #625752;
   padding: 2px 4px;

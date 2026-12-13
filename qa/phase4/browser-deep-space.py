@@ -1,6 +1,7 @@
 """Exercise the compact release, Deep Space and Ellie's bunk over HTTP."""
 
 import json
+import math
 import runpy
 from argparse import ArgumentParser
 from functools import partial
@@ -276,7 +277,7 @@ def desktop(browser, origin, path, previous, screenshots):
 
     button(survey, 'Galactic map').click()
     survey.get_by_role('spinbutton', name='Sector X').fill('0')
-    survey.get_by_role('spinbutton', name='Sector Y').fill('-1')
+    survey.get_by_role('spinbutton', name='Sector Y').fill('-2')
     button(survey, 'Plot sector course').click()
     expect(survey.get_by_text('Autopilot course set.', exact=True)).to_be_visible()
     close_survey(survey)
@@ -372,6 +373,76 @@ def manual_flight(browser, origin, path):
     page.close()
 
 
+def anomaly_course(browser, origin, path):
+    page = browser.new_page(viewport={'width': 1440, 'height': 900}, reduced_motion='reduce')
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.clock.install()
+    page.goto(origin + path)
+    canvas = page.locator('canvas.deck')
+    expect(canvas).to_be_visible()
+    assert page.evaluate("""async () => {
+      await document.fonts.ready;
+      return getComputedStyle(document.querySelector('main')).fontFamily.includes('Fira Code') &&
+        [...document.fonts].some(font => font.family.includes('Fira Code') && font.status === 'loaded');
+    }""")
+
+    survey = open_survey(page)
+    chart = survey.locator('.map-display canvas').bounding_box()
+    assert chart
+    ghost_x, ghost_y = 840, -920
+    page.mouse.click(
+        chart['x'] + chart['width'] * (5.5 + (ghost_x - 2048) / 4096) / 11,
+        chart['y'] + chart['height'] * (3.5 + (ghost_y - 2048) / 4096) / 7,
+    )
+    expect(survey.get_by_role('heading', name='Ghost Signal', exact=True)).to_be_visible()
+    button(survey, 'Scan contact').click()
+    button(survey, 'Set course').click()
+    expect(survey.get_by_text('Autopilot course set.', exact=True)).to_be_visible()
+    close_survey(survey)
+    snapshot = export_save(page)
+    waypoint = snapshot['systems']['cruiseCourse']['waypoint']
+    assert math.isclose(math.hypot(waypoint['x'] - ghost_x, waypoint['y'] - ghost_y), 320)
+
+    ship = snapshot['systems']
+    ship.update(position={'x': -6330, 'y': -3180}, velocity={'x': 0, 'y': 0},
+                autoTarget=None, autoRoute=[], braking=False)
+    ship.pop('cruiseCourse')
+    ship.pop('cruiseStop', None)
+    import_save(page, snapshot)
+
+    survey = open_survey(page)
+    button(survey, 'Discovery archive').click()
+    survey.get_by_text('Ghost Signal', exact=True).click()
+    recorded = survey.locator('details').filter(has_text='Ghost Signal')
+    button(recorded, 'Set course').click()
+    expect(survey.get_by_text('Autopilot course set.', exact=True)).to_be_visible()
+    close_survey(survey)
+    course = export_save(page)['systems']['cruiseCourse']['waypoint']
+    assert math.isclose(math.hypot(course['x'] - ghost_x, course['y'] - ghost_y), 320)
+
+    import_save(page, snapshot)
+    control(page, 'Fit ship').click()
+    control(page, 'Zoom out').click()
+    control(page, 'Zoom out').click()
+    deck = canvas.bounding_box()
+    assert deck
+    zoom = min(deck['width'] / 656, deck['height'] / 544, 4) / 2
+    page.mouse.click(
+        deck['x'] + deck['width'] / 2 + (332 - 6900 + 6330 - 328) * zoom,
+        deck['y'] + deck['height'] / 2 + (336 - 272) * zoom,
+    )
+    survey = page.get_by_role('dialog', name='Deep Space Exploration')
+    expect(survey.get_by_role('heading', name='The Beacon', exact=True)).to_be_visible()
+    button(survey, 'Set course').click()
+    expect(survey.get_by_text('Autopilot course set.', exact=True)).to_be_visible()
+    close_survey(survey)
+    waypoint = export_save(page)['systems']['cruiseCourse']['waypoint']
+    assert math.isclose(math.hypot(waypoint['x'] + 6900, waypoint['y'] + 3180), 442)
+    assert not errors, errors
+    page.close()
+
+
 def mobile(browser, origin, path):
     page = browser.new_page(viewport={'width': 393, 'height': 852}, is_mobile=True,
                             has_touch=True, device_scale_factor=2)
@@ -405,6 +476,7 @@ def main():
     try:
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
+            anomaly_course(browser, host, args.page)
             desktop(browser, host, args.page, args.previous, args.screenshots)
             manual_flight(browser, host, args.page)
             mobile(browser, host, args.page)
@@ -413,7 +485,7 @@ def main():
         server.shutdown()
         server.server_close()
         thread.join()
-    print('PASS compact starter: Deep Space desktop and touch, course and orbit handoffs, ruin and sampling EVA, save migration and Ellie’s bunk')
+    print('PASS compact starter: Deep Space desktop and touch, anomaly and orbit courses, Fira Code, ruin and sampling EVA, save migration and Ellie’s bunk')
 
 
 if __name__ == '__main__':

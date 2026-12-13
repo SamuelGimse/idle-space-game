@@ -28,6 +28,11 @@ her head on the pillow and animated sleep marks over the bunk. The starter
 cannons recharge in three seconds and show the countdown in the cannon panel.
 The exterior view removes the old cockpit light cone.
 
+Select an alien anomaly in the exterior view, the galactic map or the
+Discovery archive to set a direct course. Fresh games begin in quieter,
+planet-free sectors, and iron is the most common asteroid resource. Compact
+starter uses Fira Code for its text.
+
 Chromium checked the exact published HTML, resuming a previous compact v4
 save, changing flight modes, steering to a new sector, scanning a signal, and
 saving and resuming tethered ruin and wildlife EVAs before discoveries enter

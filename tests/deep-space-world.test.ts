@@ -6,6 +6,7 @@ import {
 
 import {
   firstRuinId,
+  legacyRuinId,
   megaChambers,
   megaDock,
   megaStructure,
@@ -168,19 +169,39 @@ describe('megastructure streaming', () => {
     expect(kinds).toEqual(new Set(Object.keys(megaStructureProfiles)));
   });
 
-  test('the tutorial berth and chamber are local to the ship and render from a small viewport', () => {
+  test('the Annex begins outside the starter sectors and keeps the original berth for old charts', () => {
+    const starter = {
+      x: -sectorSize,
+      y: -sectorSize,
+      width: 3 * sectorSize,
+      height: 3 * sectorSize,
+    };
+    expect(megaStructureParts(starter)).toEqual([]);
     const dock = megaDock(firstRuinId, 'dock-1');
-    expect(dock?.position).toEqual({ x: 1870, y: -2230 });
-    expect(dock?.approach).toEqual({ x: 1550, y: -2230 });
+    if (!dock) throw new Error('The relocated Annex is missing its first berth');
+    expect(dock.position.y).toBeLessThan(-sectorSize);
+    expect(clearGeneratedSpace(dock.position, 660)).toBe(true);
+    expect(dock.approach.x).toBeCloseTo(dock.position.x - 320);
+    expect(dock.approach.y).toBeCloseTo(dock.position.y);
     const rooms = megaChambers(firstRuinId, 'dock-1');
     expect(rooms[0]?.artifact?.name).toBe('Witness plate');
     expect(
-      rooms.every((room) => Math.hypot(room.position.x - 1550, room.position.y + 2230) < 560),
+      rooms.every(
+        (room) =>
+          Math.hypot(room.position.x - dock.approach.x, room.position.y - dock.approach.y) < 560,
+      ),
     ).toBe(true);
-    const visible = megaStructureParts({ x: 1800, y: -2350, width: 330, height: 280 });
+    const bounds = { x: dock.position.x - 70, y: dock.position.y - 120, width: 330, height: 280 };
+    const visible = megaStructureParts(bounds);
     expect(visible.some(({ role }) => role === 'dock')).toBe(true);
     expect(visible.some(({ role }) => role === 'wreck')).toBe(true);
-    expect(visible).toEqual(megaStructureParts({ x: 1800, y: -2350, width: 330, height: 280 }));
+    expect(visible).toEqual(megaStructureParts(bounds));
+
+    expect(megaDock(legacyRuinId, 'dock-1')?.position).toEqual({ x: 1870, y: -2230 });
+    const legacy = megaStructureParts({ x: 1800, y: -2350, width: 330, height: 280 }, true);
+    expect(
+      legacy.some(({ role, structureId }) => role === 'dock' && structureId === legacyRuinId),
+    ).toBe(true);
   });
 
   test('a multi-hour station streams a far terminal independently of its center', () => {

@@ -111,14 +111,20 @@ Open **Radar**, then **Deep Space** on compact starter v4. The galactic map can
 show sectors, regions, stellar systems, galactic regions and deep space. Select a
 cell or enter signed sector coordinates and plot a course. The ship brakes at
 the waypoint. Visited space and recorded sites stay on the map after reload.
-Farther from Svale, empty sectors separate ore fields, wrecks and signals.
+
+Fresh games start in a quiet three-by-three block of sectors with the Svale
+wreck and an iron asteroid. Planets, copper, titanium and the first alien
+ruin are farther out. Iron is the most common asteroid resource. Farther from
+Svale, empty sectors separate ore fields, wrecks and signals.
 Drifting scrap is sparse between planets, with separate scrap rings around the
 worlds themselves. The regular planet pattern spans twice the previous distance. Uncharted outer worlds
 have larger silhouettes, with the largest giants up to 65% wider. Charted worlds
 keep their positions, radii and remaining resources when older saves resume.
 
-**Survey contacts** lists radar signals and reachable structures. The first
-distress signal can be scanned from home. Some signals require multiple scans
+**Survey contacts** lists radar signals and reachable structures. Select an
+anomaly on the galactic map or in the exterior view and choose **Set course**.
+The Discovery archive can plot a return to the recorded signal even from outside
+radar range. The first distress signal can be scanned from home. Some signals require multiple scans
 before decoding. Visible contacts can be observed, and the scan results
 show whether a survey probe or Callum's tethered EVA can investigate further.
 Exterior lights change how nearby animals react. Ellie watches her first

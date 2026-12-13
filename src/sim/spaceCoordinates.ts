@@ -7,6 +7,10 @@ export const sectorSize = 4096;
 export const universeSeed = 20261211;
 export const sectorCoordinateLimit = 1_000_000;
 
+export function isStarterSector(x: number, y: number): boolean {
+  return Math.abs(x) <= 1 && Math.abs(y) <= 1;
+}
+
 export function hashCoordinates(x: number, y: number, salt: number): number {
   const mixed =
     Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(salt | 0, 1274126177);

@@ -2,6 +2,7 @@ import type {
   FloorTile,
 } from './ship.ts';
 import {
+  isStarterSector,
   outerSpacePopulation,
   sectorCoordinateLimit,
   sectorSize,
@@ -48,6 +49,22 @@ export type AmbientDebrisSave = {
   readonly deflections: readonly Deflection[];
   readonly delivered: number;
 };
+
+export function starterRingPlanetReferences(
+  saved: AmbientDebrisSave | undefined,
+  inbound: readonly string[],
+): readonly string[] {
+  const inStarterRing = (id: unknown) =>
+    typeof id === 'string' && id.startsWith('ambient:orbit:0:0:');
+  const hasRingDebris =
+    (Array.isArray(inbound) && inbound.some(inStarterRing)) ||
+    (Array.isArray(saved?.held) && saved.held.some(inStarterRing)) ||
+    (Array.isArray(saved?.cooldowns) &&
+      saved.cooldowns.some((entry) => inStarterRing(entry?.[0]))) ||
+    (Array.isArray(saved?.deflections) &&
+      saved.deflections.some((pull) => inStarterRing(pull?.id)));
+  return hasRingDebris ? ['sector:0:0:planet'] : [];
+}
 
 type Capture = { ids: readonly string[]; intake: FloorTile; speed: number };
 
@@ -206,9 +223,10 @@ export class AmbientDebris {
       height: bounds.height + 1100,
     });
     for (const { x, y } of visibleSpaceCells(bounds, cellSize)) {
+      const sectorX = Math.floor((x * cellSize) / sectorSize);
+      const sectorY = Math.floor((y * cellSize) / sectorSize);
+      if (isStarterSector(sectorX, sectorY)) continue;
       if (Math.abs(x) > 8 || Math.abs(y) > 8) {
-        const sectorX = Math.floor((x * cellSize) / sectorSize);
-        const sectorY = Math.floor((y * cellSize) / sectorSize);
         if (!outerSpacePopulation(sectorX, sectorY, 790, 0.72) || spaceFraction(x, y, 791) > 0.32)
           continue;
       }

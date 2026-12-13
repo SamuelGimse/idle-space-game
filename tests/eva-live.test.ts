@@ -160,7 +160,7 @@ test('cannon and solar repairs follow the hull in orbit and resume from a saved 
   const start = () => new CrewSession(createStarterHome(false), undefined, 0);
   const session = start();
   const systems = session.systems;
-  const planetId = 'sector:0:0:planet';
+  const planetId = 'sector:3:-4:outerPlanet';
   const planet = systems.target(planetId);
   ok(planet);
   systems.universe.observe(planetId);
