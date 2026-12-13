@@ -152,7 +152,10 @@ def run(context, url, output, offline):
     expect(page.get_by_role('button', name=re.compile(r'^Priority: .* first$'))).to_have_count(0)
     expect(button(page, 'Upgrade cannon')).to_have_count(0)
     expect(button(page, 'Open Construction PC')).to_be_visible()
-    expect(page.get_by_text('Level 1 / 10', exact=False)).to_be_visible()
+    if offline:
+        expect(page.get_by_text('Level 1 / 10', exact=False)).to_be_visible()
+    else:
+        expect(page.get_by_role('img', name='Equipment level 1 of 10', exact=True)).to_be_visible()
     button(page, 'Automatic: On').click()
     expect(button(page, 'Automatic: Off')).to_be_visible()
     button(page, 'Automatic: Off').click()
