@@ -940,6 +940,7 @@ export function startScene(
   let lighting: ReturnType<typeof illuminate> | undefined;
   const callumMotion = new CrewMotion(2, approvedWalkFrames, approvedWalkCycles.callum);
   let evaMotion = new EvaMotionView();
+  let showedSample = false;
   const ellieMotion = new CrewMotion(4, approvedWalkFrames, approvedWalkCycles.ellie);
   const botMotion = new CrewMotion(3);
   function refreshLayout(blueprints: readonly BlueprintVisual[]): void {
@@ -1047,6 +1048,18 @@ export function startScene(
       ? heading
       : easeHeading(displayedHeading, heading, frameSeconds);
     const thrust = rotateAround(state.flightThrust ?? { x: 0, y: 0 }, { x: 0, y: 0 }, -heading);
+    const eva = state.eva;
+    if (!eva?.sampling) showedSample = false;
+    if (eva?.sampling && eva.working && eva.position && state.flightPosition && !showedSample) {
+      showedSample = true;
+      if (
+        camera.revealExterior({
+          x: shipAnchor.x + eva.position.x - state.flightPosition.x,
+          y: shipAnchor.y + eva.position.y - state.flightPosition.y - 14,
+        })
+      )
+        notifyCamera();
+    }
     const visible = shipRegion();
     const { x: left, y: top, width: viewWidth, height: viewHeight } = visible;
     const shipVisible = viewWidth > 0 && viewHeight > 0;
@@ -1417,32 +1430,6 @@ export function startScene(
       screen.restore();
     }
     if (deepView) paintDeepSpace(screen, deepView);
-    if (deepView && camera.exteriorView && state.deepSpace?.lights) {
-      const cockpit = world.rooms.find((room) => room.id === 'cockpit');
-      if (cockpit) {
-        const bow = {
-          x: (cockpit.x + cockpit.width) * tile,
-          y: (cockpit.y + cockpit.height / 2) * tile,
-        };
-        const project = (x: number, y: number) =>
-          camera.toViewport(rotateAround({ x, y }, shipAnchor, displayedHeading));
-        const start = project(bow.x, bow.y);
-        const end = project(bow.x + 290, bow.y);
-        const upper = project(bow.x + 290, bow.y - 94);
-        const lower = project(bow.x + 290, bow.y + 94);
-        const beam = screen.createLinearGradient(start.x, start.y, end.x, end.y);
-        beam.addColorStop(0, '#a7dfc24a');
-        beam.addColorStop(0.38, '#a7dfc21c');
-        beam.addColorStop(1, '#a7dfc200');
-        screen.fillStyle = beam;
-        screen.beginPath();
-        screen.moveTo(start.x, start.y);
-        screen.lineTo(upper.x, upper.y);
-        screen.lineTo(lower.x, lower.y);
-        screen.closePath();
-        screen.fill();
-      }
-    }
     paintOriented(() => {
       if (shipVisible) {
         const destination = camera.toViewport({ x: left, y: top });
@@ -1490,7 +1477,6 @@ export function startScene(
       screen.fillRect(5, -1, 2, 2);
       screen.restore();
     }
-    const eva = state.eva;
     if (eva?.position) {
       // EVA positions and tether are sampled at the same physics instant as
       // the ship. Subtract that sample, not the independently interpolated flight view.

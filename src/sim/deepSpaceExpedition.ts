@@ -201,8 +201,26 @@ export class DeepSpaceExpedition {
     if (contact.kind === 'fauna') {
       const specimen = faunaSamplePoint(contact, context.position);
       const gap = context.evaGap?.(specimen, 0) ?? distance(specimen, context.position);
-      if (gap >= 24 && gap <= sampleRange) return this.ship.setAuto(null);
-      if (this.waypoint(surveyPoint(specimen, 370, context.position))) return true;
+      if (gap >= 24 && gap <= 130) return this.ship.setAuto(null);
+      // Aim for the specimen's estimated position when the ship finishes its approach.
+      const travelSeconds = Math.max(
+        6,
+        Math.min(36, (distance(specimen, context.position) - 260) / 55 + 7),
+      );
+      const predicted = this.archive.contact(id, {
+        ...context,
+        time: context.time + travelSeconds,
+      });
+      const point =
+        predicted?.kind === 'fauna' ? faunaSamplePoint(predicted, context.position) : specimen;
+      for (const standoff of [330, 390, 460]) {
+        const hold = surveyPoint(point, standoff, context.position);
+        const hullGap = distanceToHull(
+          { x: point.x - hold.x, y: point.y - hold.y },
+          this.ship.hull,
+        );
+        if (hullGap >= 105 && hullGap <= 240 && this.waypoint(hold)) return true;
+      }
     }
     const { anchor, position, radius, kind } = contact;
     const site = kind === 'fauna' || contact.type === 'silentFleet' ? position : anchor;

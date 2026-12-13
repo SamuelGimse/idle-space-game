@@ -379,6 +379,7 @@ export class PhysicalMining {
       cannon: this.cannon.settings,
       cannonMaxLevel: this.cannon.maxLevel,
       recharge: this.cannon.recharge,
+      cooldownRemaining: this.cannon.cooldownRemaining,
       next: this.cannon.nextUpgrade,
       automatic: this.cannon.automaticEnabled,
       upgrade: this.cannon.upgrade,
@@ -644,7 +645,8 @@ export class PhysicalMining {
       saved.version === 3 ? saved.inbound : saved.inbound === null ? [] : [saved.inbound];
     if (
       (saved.version !== 1 && saved.version !== 2 && saved.version !== 3) ||
-      saved.cannon.version !== Math.min(saved.version, 2) ||
+      (saved.cannon.version !== Math.min(saved.version, 2) &&
+        !(saved.version === 3 && this.collectorNorth && saved.cannon.version === 3)) ||
       (saved.version === 1 && saved.oreCarrier !== undefined) ||
       (saved.ambient !== undefined && (!this.ambient || saved.version !== 3)) ||
       !Number.isInteger(saved.collectorLevel) ||

@@ -24,7 +24,8 @@ cockpit corners. The storage room includes two starter robot chargers.
 ## Equipment progression
 
 The smelter, greenhouse, workshop, mining probe, cannons and magnet reach level 100. Standard levels improve speed or reach. Every 10 levels adds capacity or
-another shot per cannon salvo. The first smelter evolution unlocks copper and
+another shot per cannon salvo. The starter cannon pair recharges in three seconds.
+The first smelter evolution unlocks copper and
 two-bar batches. Level 20 unlocks titanium. Look for separate mineral asteroids
 on the radar. The advanced modules still require physical transport and assembly.
 

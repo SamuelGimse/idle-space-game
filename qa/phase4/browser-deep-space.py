@@ -135,6 +135,36 @@ def scan_ghost(survey):
     return listing
 
 
+def check_exterior_lights(page):
+    page.evaluate("""() => {
+      const ctx = CanvasRenderingContext2D.prototype;
+      const gradient = CanvasGradient.prototype;
+      const {drawImage} = ctx;
+      const {addColorStop} = gradient;
+      window.exteriorPaint = {frames: 0, cones: 0};
+      ctx.drawImage = function (...args) {
+        if (this.canvas.matches?.('canvas.deck')) window.exteriorPaint.frames++;
+        return drawImage.apply(this, args);
+      };
+      gradient.addColorStop = function (offset, color) {
+        if (color === '#a7dfc24a') window.exteriorPaint.cones++;
+        return addColorStop.call(this, offset, color);
+      };
+      window.restoreExteriorCanvas = () => {
+        ctx.drawImage = drawImage;
+        gradient.addColorStop = addColorStop;
+      };
+    }""")
+    try:
+        control(page, 'Zoom out').click()
+        page.clock.run_for(240)
+        result = page.evaluate('window.exteriorPaint')
+        assert result['frames'] > 0 and result['cones'] == 0, result
+    finally:
+        page.evaluate('window.restoreExteriorCanvas()')
+        control(page, 'Fit ship').click()
+
+
 def check_wildlife_sample(page, screenshots):
     survey = open_survey(page)
     button(survey, 'Survey contacts').click()
@@ -167,7 +197,11 @@ def check_wildlife_sample(page, screenshots):
       const rect = ctx.fillRect;
       window.samplePaint = {syringe: 0, vial: 0};
       ctx.fillRect = function (...args) {
-        if (this.fillStyle === '#64bfab' && args[2] === 3 && args[3] === 2) window.samplePaint.syringe++;
+        if (this.fillStyle === '#64bfab' && args[2] === 3 && args[3] === 2 && this.canvas.matches?.('canvas.deck')) {
+          const point = new DOMPoint(args[0], args[1]).matrixTransform(this.getTransform());
+          if (point.x > 48 && point.x < this.canvas.width - 48 &&
+              point.y > 100 && point.y < this.canvas.height - 48) window.samplePaint.syringe++;
+        }
         if (this.fillStyle === '#8be2b9' && args[2] === 4 && args[3] === 5) window.samplePaint.vial++;
         return rect.apply(this, args);
       };
@@ -224,6 +258,11 @@ def desktop(browser, origin, path, previous, screenshots):
         restore_cargo(page)
 
     check_ellie_sleep(page, screenshots)
+    check_exterior_lights(page)
+    control(page, 'Radar').click()
+    control(page, 'Cannons').click()
+    expect(page.get_by_text('3 s cooldown', exact=True)).to_be_visible()
+    close(page)
     check_wildlife_sample(page, screenshots)
     survey = open_survey(page)
     expect(survey.get_by_role('combobox', name='Map scale')).to_have_value('0')
@@ -322,7 +361,7 @@ def manual_flight(browser, origin, path):
     systems['universe']['discovered'].append(planet)
     import_save(page, snapshot)
     hud = start()
-    expect(page.get_by_text('Giant planet -12:-4', exact=True).first).to_be_visible()
+    expect(button(page, 'Inspect Giant planet -12:-4')).to_be_visible()
     control(page, 'Enter orbit').click()
     page.keyboard.up('d')
     expect(hud.get_by_text('Orbit mode', exact=True)).to_be_visible()

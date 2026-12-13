@@ -24,7 +24,9 @@ The outer routes have longer stretches of empty space, wider planet spacing and
 larger newly charted planets. Callum can enter orbit from manual flight or hand
 the controls directly to the autopilot by setting a course. A tethered wildlife
 EVA adds the returned syringe sample to the Discovery archive. Ellie rests with
-her head on the pillow and animated sleep marks over the bunk.
+her head on the pillow and animated sleep marks over the bunk. The starter
+cannons recharge in three seconds and show the countdown in the cannon panel.
+The exterior view removes the old cockpit light cone.
 
 Chromium checked the exact published HTML, resuming a previous compact v4
 save, changing flight modes, steering to a new sector, scanning a signal, and
