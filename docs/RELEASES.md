@@ -40,6 +40,13 @@ Resource costs now use the inventory item sprite and the exact required amount o
 
 ## Compact starter v4
 
+Select Callum to see his overall level and four skill meters. Restoration,
+construction, production and robot work grant XP as the work progresses.
+Checkpoints preserve XP, and earlier compact v4 checkpoints start at level 1.
+Chromium verified level-ups through the starter progression, the mobile
+skill panel and the checkpoint round trip. [Build metadata](starter-deck-build.json)
+pins the tested HTML and its source commit.
+
 The HUD uses continuous bands for controls, Cargo materials, and the Work PC
 queue. Construction PC groups blueprints into Rooms, Corridors, and Modules.
 Its Equipment overview shows system levels and material costs, and opens the
