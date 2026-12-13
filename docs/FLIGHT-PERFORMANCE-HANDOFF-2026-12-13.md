@@ -1,0 +1,39 @@
+# Flight and magnetic collection performance
+
+Base: `f4f29b5e64e4f9a38dac628be05a01f35034705f` from GitHub `main`.
+Task branch: `codex/flight-performance`. The delivery commit is the branch head accompanying this report.
+
+## Changes
+
+- `src/render/light.ts`: batch adjacent occupied lighting cells into strips, reducing the compact ship's usual 60 pixel readbacks per paint to 15. Empty gaps remain excluded. Cache fields use stable coordinates and a 1,048,576-pixel retention budget. Validated channel indices avoid out-of-bounds reads and per-pixel drift closures.
+- `src/render/magneticField.ts`, `src/render/scene.ts`: reuse two small gradient textures for the normal and inspected magnetic field. Preserve the semicircle with a separate clip. Skip invisible mining fragments before material lookup and drawing. Observe canvas resizing instead of reading layout dimensions on every animation frame; disconnect the observer when the scene stops.
+- `src/sim/miningCannon.ts`: convert selected fragment IDs to a set once per step, replacing a linear search for every fragment. Capture order, acceleration, routes, power, capacity and saves retain their existing rules.
+- `tests/light.test.ts`, `tests/miningCannon.test.ts`: check sparse strip coverage, the original lighting pixel checksum, and simultaneous routed collection through a checkpoint without duplicate collection.
+- `qa/phase4/benchmark-flight.py`: repeatable isolated browser scenes, drawing-operation counters, a native-gradient comparison and responsive canvas checks. The stress fixtures pass through the existing mining snapshot validator.
+
+## Measurements
+
+Sequential original/optimized runs on this Windows host, Chromium 140 / Playwright 1.55, Vite, 1920 × 1080, normal effects, six measured seconds after warmup. Browser contexts and saves are isolated. These are seeded renderer probes, not fresh-game balance or physical-device acceptance.
+
+| Scene | Original FPS | Optimized FPS | Change |
+| --- | ---: | ---: | ---: |
+| Stationary fresh ship | 29.6 | 28.7 | No demonstrated improvement |
+| Flight at 96 px/s | 28.7 | 35.4 | +23% |
+| Magnet pulling 512 visible fragments | 23.4 | 27.1 | +16% |
+| 4,096 fragments outside the viewport | 22.5 | 33.0 | +47% |
+
+The magnet scene's median frame interval changed from 49.9 ms to 33.4 ms. Its main-canvas gradient creations changed from 141 to zero during the sample. The offscreen scene submitted 559,368 image draws before and 3,383 after; the fragments remain in the simulation. FPS varies with host load and hardware; the stationary scene does not establish a general idle speedup.
+
+The cached magnetic field differed from the native gradient by at most 3/255 in any output channel against an opaque dark background, across both field shapes, both strengths and radii of 60 and 500 pixels. The lighting checksum is byte-identical to the original across shadows, alpha, steady light, pulses, drift, moving torch, torch removal and reduced effects.
+
+Reproduce with Node 24, `npm ci`, `npm run dev -- --host 127.0.0.1 --port 5178`, then `python qa/phase4/benchmark-flight.py --label optimized --check-field`. Compare the same harness against the base source in a separate checkout, without other CPU-heavy checks running. Results and screenshots are written to ignored `qa-output/`.
+
+## Acceptance and handoff
+
+- Passed `npm run verify`: format, zero-warning lint, TypeScript/Vue checking, 443 tests in 65 files, production build and all thirteen configured simulation smoke suites.
+- Passed `python qa/phase4/benchmark-flight.py --label optimized-final --check-field`: four isolated scenes, validated fragment fixtures, field raster comparison, mobile canvas resizing and no page errors.
+- Passed `python qa/phase4/browser-deep-space.py` on the final production build: desktop/touch, anomaly and orbit courses, manual flight, ruin/sampling EVA, save migration and Ellie's bunk.
+- Passed `python qa/phase4/browser-starter-progression.py` on the final production build: fresh compact v5 Svale EVA save/load, physical mining and collection, smelting, Workshop, Pip and a hull room.
+- The additional older `browser-starter.py` is not green against current compact v5: one attempt stopped at its range-outline assertion; a diagnostic retry passed the outlines and reached its obsolete `bridgeRevision == 4` assertion. The current save revision is 5 in unchanged simulation code. This older script is not the compact progression script used in current CI.
+
+No release HTML, assets, persistence namespaces or planning worklist are changed. Planning owner: review the source and measured limits, then coordinate integration and a separately accepted compact publication. Performance on the player's actual device and long-session saves remains to be checked.

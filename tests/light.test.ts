@@ -1,4 +1,8 @@
 import {
+  createHash,
+} from 'node:crypto';
+
+import {
   expect,
   test,
 } from 'vitest';
@@ -21,6 +25,55 @@ const panels = [
   { x: 6, y: 6, width: 1, height: 3 },
 ];
 const hatch = { x: 6, y: 3, width: 1, height: 3 };
+
+test('batched readbacks cover occupied cells once and preserve sparse gaps and viewport edges', () => {
+  const regions = lightingRegions({ x: 3, y: 5, width: 550, height: 90 }, [
+    { x: 0, y: 0, width: 320, height: 64 },
+    { x: 512, y: 64, width: 64, height: 64 },
+  ]);
+  expect(regions).toEqual([
+    { x: 3, y: 5, width: 253, height: 59 },
+    { x: 256, y: 5, width: 64, height: 59 },
+    { x: 512, y: 64, width: 41, height: 31 },
+  ]);
+});
+
+test('lighting preserves baseline pixels for shadows, drift, pulses, alpha and torch changes', () => {
+  const hash = createHash('sha256');
+  for (const drift of [false, true]) {
+    const apply = buildLighting(
+      96,
+      80,
+      [
+        {
+          x: 23,
+          y: 30,
+          radius: 70,
+          rgb: [1.6, 0.85, 0.25],
+          pulse: true,
+          ...(drift ? { driftPhase: 0.6 } : {}),
+        },
+        { x: 80, y: 40, radius: 60, rgb: [0.4, 0.6, 1.2] },
+      ],
+      [{ x: 50, y: 0, width: 3, height: 45 }],
+    );
+    const samples = [
+      { time: 0, torch: { x: 24, y: 31 }, reduced: false },
+      { time: 2.5, torch: { x: 85, y: 70 }, reduced: false },
+      { time: 4, torch: undefined, reduced: false },
+      { time: 5, torch: { x: 12, y: 13 }, reduced: true },
+    ];
+    for (const { time, torch, reduced } of samples) {
+      const pixels = Uint8ClampedArray.from({ length: 96 * 80 * 4 }, (_, i) =>
+        i % 11 === 0 ? 0 : (i * 17) % 256);
+      apply(pixels, time, 0.25, torch, undefined, reduced);
+      hash.update(pixels);
+    }
+  }
+  expect(hash.digest('hex')).toBe(
+    '16151a73d663c77059e8b9103cc074eac71c82f72cf34df6f520d322251422f7',
+  );
+});
 
 test('sparse regional lighting matches the full field across walls, pulses and a moving torch', () => {
   const size = { width: 180, height: 100 };

@@ -166,6 +166,41 @@ test('identical checkpoints resume in-flight projectiles, damage and drift', () 
   });
 });
 
+test('simultaneous magnetic routes capture each selected fragment once across a checkpoint', () => {
+  const { cannon, universe, inventory } = create();
+  advance(cannon, 120);
+  cannon.setAutomatic(false);
+  const fragments = cannon.fragments;
+  ok(fragments.length >= 4);
+  const selected = fragments.filter((_, index) => index % 2 === 0);
+  const capture = {
+    ids: [...selected.map(({ id }) => id), selected[0]?.id ?? '', 'missing-fragment'],
+    intake: { x: 0, y: 0 },
+    speed: 80,
+    routes: Object.fromEntries(
+      selected.map(({ id }, index) => [
+        id,
+        {
+          intake: { x: index * 30, y: 10 },
+          speed: 80,
+        },
+      ]),
+    ),
+  };
+  const context = { ...ready, operational: false, grantedWatts: 0, capture };
+  for (let tick = 0; tick < 30; tick++) cannon.tick(1 / 30, context);
+  const restored = MiningCannon.fromSnapshot(universe, inventory, cannon.snapshot());
+  const captured: string[] = [];
+  for (let tick = 0; tick < 1800; tick++) {
+    captured.push(...cannon.tick(1 / 30, context));
+    restored.tick(1 / 30, context);
+  }
+  deepStrictEqual(captured.sort(), selected.map(({ id }) => id).sort());
+  deepStrictEqual(restored.snapshot(), cannon.snapshot());
+  equal(cannon.fragments.length, fragments.length - selected.length);
+  equal(inventory.view('ironOre').total, 0);
+});
+
 test('every level increases cost and work, improves range, cadence and precision', () => {
   equal(cannonLevels.length, 10);
   for (const [index, entry] of cannonLevels.entries()) {
