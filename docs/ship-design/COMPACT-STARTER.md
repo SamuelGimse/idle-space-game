@@ -116,6 +116,15 @@ waiting in the buffer and the hold has no space to unload it.
 
 The compact layout starts with a solar panel and a small chargeable battery.
 
+## Humanoid service robot
+
+The humanoid service robot starts seated and broken in an Engine Bay corner,
+separate from Pip. Select it directly or use Engine Bay → Humanoid bot. Restore
+Cargo and Workshop, then repair it with three titanium bars and 120 seconds of
+physical welding. Repair progress survives loading. Once repaired, it uses a
+Processor slot to inspect systems and repair a reachable damaged smelter.
+Pip retains the starter hauling slot. See [humanoid robot](../design/HUMANOID-BOT.md).
+
 ## Basic drive equipment
 
 After restoring Workshop, open Engine Bay or the reactor to order the auxiliary

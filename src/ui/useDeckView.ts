@@ -106,7 +106,7 @@ import type {
   BeltRow,
 } from './workBelt.ts';
 
-export type DeckPanel = Panel | 'skills' | 'alienLab';
+export type DeckPanel = Panel | 'skills' | 'alienLab' | 'humanoid';
 
 export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => void) {
   const home = createSelectedHome();
@@ -629,6 +629,7 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
       production: 'Smelter',
       inventory: 'Black Hole Storage Coffin',
       robot: 'Pip · Cargo Bot',
+      humanoid: 'Humanoid bot',
       cockpit: 'Cockpit',
       radar: 'Radar',
       target: 'Target',
@@ -691,6 +692,13 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
       botDirection: session.bot.travel.direction,
       botCargo: session.botCargo,
       botActivity: session.bot.pose,
+      ...(session.humanoid
+        ? {
+          humanoid: session.humanoid,
+          humanoidDamaged: !session.restoration.humanoidInstalled,
+          humanoidActive: session.humanoidReadout.active,
+        }
+        : {}),
       furnaceWorking: session.furnaceWorking,
       televisionActive: session.televisionActive,
       ...(buildingProgress !== null ? { buildingProgress } : {}),
@@ -789,6 +797,10 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
   }
   function select(station: Station | undefined) {
     if (!station) return;
+    if (station.id === 'humanoidDock') {
+      show('humanoid');
+      return;
+    }
     if (
       station.id === 'makerBench' ||
       station.id === 'craftBench' ||
@@ -1440,6 +1452,7 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
     if (hit.action === 'actor') {
       if (hit.actorId === 'ellie') select(stationFor('ellie'));
       else if (hit.actorId === 'pip') show('robot');
+      else if (hit.actorId === 'humanoid') show('humanoid');
       else if (world.starterDeck) show('skills');
       else select(stationFor('desk'));
       return;
@@ -1707,6 +1720,15 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
     panelTitle,
     crewProgress,
     alienLab,
+    humanoid: computed(() => {
+      void queueRevision.value;
+      void minute.value;
+      return session.humanoidReadout;
+    }),
+    repairHumanoid: () => {
+      session.requestRestoration('humanoid');
+      update();
+    },
     analyzeAlienSample: (id: string) => {
       if (!session.researchAlienSample(id)) inform('Lab unavailable or research queue full');
       update();

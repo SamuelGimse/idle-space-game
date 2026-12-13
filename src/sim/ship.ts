@@ -82,7 +82,8 @@ export type Fixture = Rectangle & {
     | 'bayRobotDock'
     | 'advancedProbeCradle'
     | 'droneDock'
-    | 'alienResearchBench';
+    | 'alienResearchBench'
+    | 'humanoidDock';
 };
 
 export type Door = {

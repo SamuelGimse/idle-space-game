@@ -113,6 +113,7 @@ class Ledger {
     if (!prerequisites.every((key) => this.restored.has(key as RestorationId)))
       throw new Error('Missing room');
     const material = scrapAirlock ? 'scrap' : recipe.material;
+    if (material === 'titaniumBar') throw new Error('Advanced compact recipe outside bootstrap');
     const quantity = scrapAirlock ? 1 : recipe.quantity;
     this.debit(material, quantity);
     this.spent[material] += quantity;

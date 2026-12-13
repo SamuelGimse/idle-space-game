@@ -135,6 +135,9 @@ import {
   migrateHomeJourneys,
 } from './homeMigration.ts';
 import {
+  HumanoidBot,
+} from './humanoidBot.ts';
+import {
   Inventory,
   type MaterialId,
 } from './inventory.ts';
@@ -318,6 +321,8 @@ export class CrewSession {
   private readonly construction: BuildQueue;
   private readonly robotProcessor = new RobotProcessor();
   readonly bot: TransportBot;
+  readonly humanoid: HumanoidBot | null;
+  private humanoidRegistered = false;
   readonly systems: ShipSystems;
   readonly restoration: RoomRestoration;
   readonly food: DomesticFood;
@@ -388,6 +393,7 @@ export class CrewSession {
     this.mining = physicalMining
       ? new PhysicalMining(world, this.systems.universe, this.inventory, () => this.systems.heading)
       : null;
+    this.humanoid = world.starterDeck ? new HumanoidBot(world, this.systems) : null;
     this.exploration = new Exploration(world, this.systems.universe);
     this.deepSpace = world.starterDeck
       ? new DeepSpaceExpedition(this.systems, () => this.eva?.sampling)
@@ -669,6 +675,7 @@ export class CrewSession {
       version: 1 as const,
       ...(this.starterDeck
         ? {
+          humanoid: this.humanoid?.snapshot(),
           crewXp: { ...this.crewXp } as SavedCrewExperience,
           pilotingRoutes: this.pilotingRoutes.snapshot(),
           alienResearch: this.alienResearch.snapshot(),
@@ -689,7 +696,10 @@ export class CrewSession {
         : {}),
       ...(this.builderTool ? { builderTool: this.builderTool } : {}),
       ...(this.queuedDrone ? { queuedDrone: this.queuedDrone } : {}),
-      ...(processor.processors || this.queuedDrone || this.drone?.active
+      ...(processor.processors ||
+      this.queuedDrone ||
+      this.drone?.active ||
+      this.restoration.humanoidInstalled
         ? { robotProcessor: processor }
         : {}),
       machinePriority: this.machinePriority,
@@ -985,17 +995,26 @@ export class CrewSession {
     if (
       processor &&
       (processor.processors > 1 ||
-        (processor.processors ? !this.hasBuilderStation : !droneNeedsSlot) ||
+        (processor.processors
+          ? !this.hasBuilderStation
+          : !droneNeedsSlot && !this.restoration.humanoidInstalled) ||
         processor.requests.some(({ id, role }) =>
           id === starterDroneId
             ? role !== 'miningDrone' || !droneNeedsSlot
-            : id !== 'pip' || role !== 'haulBot' || !this.botAvailable))
+            : id === 'humanoid'
+              ? role !== 'repairBot' || !this.restoration.humanoidInstalled
+              : id !== 'pip' || role !== 'haulBot' || !this.botAvailable))
     ) {
       throw new Error('Invalid installed processor');
     }
     if (droneNeedsSlot && this.robotProcessor.status(starterDroneId) === null)
       throw new Error('Mining drone is missing its processor request');
     if (this.starterDeck && this.botAvailable) this.robotProcessor.reserve('pip', 'haulBot');
+    if (this.restoration.humanoidInstalled) this.robotProcessor.reserve('humanoid', 'repairBot');
+    if (saved.humanoid !== undefined && !this.humanoid)
+      throw new Error('Different humanoid edition');
+    this.humanoid?.restore(saved.humanoid, this.restoration.humanoidInstalled);
+    this.syncHumanoid();
     if (!this.botAvailable && saved.pip.enabled)
       throw new Error('Robot unavailable in this starter ship');
     this.bot.restore(saved.pip);
@@ -1063,6 +1082,36 @@ export class CrewSession {
   }
   get botAvailable(): boolean {
     return this.restoration.robotInstalled;
+  }
+
+  private syncHumanoid(): void {
+    const installed = this.restoration.humanoidInstalled;
+    if (installed && this.humanoid && !this.humanoidRegistered) {
+      this.actors.add(this.humanoid.travel, () => (this.humanoid?.canRepair ? 1 : 0), 'bot');
+      this.humanoidRegistered = true;
+    } else if (!installed && this.humanoidRegistered) {
+      this.actors.remove('humanoid');
+      this.humanoidRegistered = false;
+    }
+  }
+
+  private get humanoidWorking(): boolean {
+    return (
+      this.restoration.humanoidInstalled && this.robotProcessor.status('humanoid') === 'active'
+    );
+  }
+
+  get humanoidReadout() {
+    return {
+      ...this.roomReadout('humanoid'),
+      installed: this.restoration.humanoidInstalled,
+      active: this.humanoidWorking,
+      status: !this.restoration.humanoidInstalled
+        ? 'Damaged'
+        : this.humanoidWorking
+          ? (this.humanoid?.status ?? 'Standby')
+          : 'Waiting for processor slot',
+    };
   }
 
   get damagedPip() {
@@ -1438,7 +1487,9 @@ export class CrewSession {
       ...readout,
       name: built?.label ?? (readout.supported ? readout.name : roomNameFor(this.world, id)),
       seconds:
-        id === 'pip' ? readout.seconds : Number((readout.seconds / this.mechanicsSpeed).toFixed(1)),
+        id === 'pip' || id === 'humanoid'
+          ? readout.seconds
+          : Number((readout.seconds / this.mechanicsSpeed).toFixed(1)),
       pipRepair: id === 'pip' ? this.restoration.pipRepair : null,
       queueRequirement: readout.canOrder && !this.canOrder ? this.queueFullReason : null,
     };
@@ -2924,6 +2975,7 @@ export class CrewSession {
     if (
       this.furnaceRestored &&
       this.systems.furnaceDamaged &&
+      !(this.humanoidWorking && this.humanoid?.canRepair) &&
       !this.callumConstructionCargo &&
       !this.callumCargo
     ) {
@@ -3024,16 +3076,29 @@ export class CrewSession {
       const workshopPosition =
         this.restoration.pipRepair === 'workshop' ? this.restoration.pipRepairPosition : undefined;
       const pipRepair = this.travel.active.id.startsWith('restore:pip:');
+      const robotRepair = pipRepair || this.travel.active.id.startsWith('restore:humanoid:');
       if (
         this.restoration.work(
           this.travel,
-          dt * (pipRepair ? 1 : this.mechanicsSpeed),
-          (room, work) => this.creditCrewWork(room === 'pip' ? 'robotics' : 'mechanics', work),
+          dt * (robotRepair ? 1 : this.mechanicsSpeed),
+          (room, work) =>
+            this.creditCrewWork(
+              room === 'pip' || room === 'humanoid' ? 'robotics' : 'mechanics',
+              work,
+            ),
         )
       ) {
         if (!wasAvailable && this.botAvailable) {
           this.bot.commission(workshopPosition);
-          if (this.starterDeck) this.robotProcessor.reserve('pip', 'haulBot');
+          if (this.starterDeck) {
+            // Hauling keeps the starter slot even when the humanoid was repaired first.
+            this.robotProcessor.release('humanoid');
+            this.robotProcessor.reserve('pip', 'haulBot');
+          }
+        }
+        if (this.restoration.humanoidInstalled) {
+          this.robotProcessor.reserve('humanoid', 'repairBot');
+          this.syncHumanoid();
         }
         this.travel.refresh();
         this.ellie.travel.refresh();
@@ -3042,6 +3107,10 @@ export class CrewSession {
       return;
     }
     if (this.travel.active?.id === 'repair-furnace') {
+      if (this.humanoidWorking && this.humanoid?.canRepair) {
+        this.travel.cancel();
+        return;
+      }
       if (this.systems.repairFurnace(dt)) this.travel.cancel();
       return;
     }
@@ -3785,6 +3854,8 @@ export class CrewSession {
     this.director.tick(dt);
     this.restoration.updateDoorAccess(this.travel);
     if (this.botAvailable && this.robotProcessor.status('pip') !== 'waiting') this.tickBot(dt);
+    if (this.humanoidWorking)
+      this.humanoid?.tick(dt, (work) => this.creditCrewWork('mechanics', work, true));
     const manuallyPiloted = this.manualFlightReady;
     const wasOrbiting = this.systems.orbitTarget !== null;
     this.systems.tick(dt, manuallyPiloted);

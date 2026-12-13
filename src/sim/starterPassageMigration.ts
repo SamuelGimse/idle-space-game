@@ -106,6 +106,7 @@ export function migrateStarterPassages(saved: Snapshot, previous: Ship): Snapsho
   movement(result.callum);
   movement(result.ellie.travel);
   movement(result.pip.travel);
+  if (result.humanoid) movement(result.humanoid.travel);
   if (result.ellie.play) result.ellie.play.origin = point(result.ellie.play.origin);
   result.bridgeRevision = 5;
   return result;
