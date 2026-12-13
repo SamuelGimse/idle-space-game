@@ -1,0 +1,83 @@
+<script setup lang="ts">
+import {
+  type MaterialCost,
+  materialCostDescription,
+  materialShortage,
+} from '../sim/materialCost.ts';
+import {
+  default as MaterialIcon,
+} from './MaterialIcon.vue';
+
+defineProps<{ cost: MaterialCost }>();
+</script>
+
+<template>
+  <span
+    class="resource-cost"
+    :class="{ missing: materialShortage(cost), secured: cost.committed }"
+    role="img"
+    :data-material="cost.material"
+    :data-quantity="cost.quantity"
+    :aria-label="materialCostDescription(cost)"
+    :title="materialCostDescription(cost)"
+  >
+    <template
+      v-if="cost.quantity"
+    >
+      <MaterialIcon
+        :material="cost.material"
+      />
+      <b>{{ cost.quantity }}</b>
+      <small
+        v-if="materialShortage(cost)"
+        class="shortage"
+      >{{ cost.available }}/{{ cost.quantity }}</small>
+    </template>
+    <small
+      v-else
+    >Free</small>
+    <span
+      v-if="cost.quantity && cost.committed"
+      aria-hidden="true"
+    >✓</span>
+  </span>
+</template>
+
+<style scoped>
+.resource-cost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  gap: 3px;
+  min-height: 22px;
+  border: 1px solid #66867c;
+  padding: 1px 4px;
+  border-radius: 2px;
+  background: #142421;
+  color: #d6f2ce;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+.resource-cost.missing {
+  border-color: #d87968;
+  color: #ffd3b9;
+  background: #49282b;
+}
+.resource-cost.secured {
+  border-color: #8dc9a8;
+  color: #b2e8c1;
+}
+.resource-cost b {
+  font-size: 15px;
+}
+.resource-cost small {
+  font-size: 10px;
+  color: inherit;
+}
+.shortage {
+  border-left: 1px solid #b86f60;
+  padding-left: 3px;
+}
+</style>
