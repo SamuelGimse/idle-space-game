@@ -56,7 +56,8 @@ Engineering branches now show level 3, 8 and 15 effects. Level 8 chains
 matching hull work or ready equipment modules. Level 15 completes the selected
 branch's inspections on site. Farming earns XP through harvests and cultivation,
 and Piloting remembers new flight areas. A dedicated Alien Research Lab
-analyzes EVA samples. Each selected specimen gives a displayed 2% stat bonus.
+analyzes EVA samples. Its visual console shares the ship's containment bench art,
+with live analysis progress, specimen racks and active-slot indicators. Each selected specimen gives a displayed 2% stat bonus.
 Alien Research starts with one active slot and unlocks more every seven levels. Chromium verified the skill controls,
 milestones, and older v4 checkpoint imports. See the
 [crew skill rules](ship-design/COMPACT-STARTER.md#crew-skills).

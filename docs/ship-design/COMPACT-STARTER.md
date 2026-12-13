@@ -64,7 +64,7 @@ no further XP.
 
 Build the dedicated Alien Research Lab from Construction PC → Modules, at a
 finished corridor hatch. The prototype costs three metal plates and 180 seconds
-of assembly. Its bench has sealed sample jars.
+of assembly. Its containment bench combines a sealed chamber, microscope and sample racks.
 
 Callum analyzes each returned biological sample at the bench for 60 seconds,
 earning Alien Research XP for new progress. Analyzed specimens stay in the
