@@ -8,9 +8,11 @@ import type {
 import {
   hashCoordinates,
 } from '../sim/universe.ts';
+import type {
+  SkyPainter,
+} from './gpuSky.ts';
 import {
   layer,
-  type Surface,
 } from './pixels.ts';
 
 const tileSize = 104;
@@ -96,7 +98,7 @@ function cloudImage(profile: BiomeProfile, variant: number): HTMLCanvasElement {
 }
 
 function paintHaze(
-  c: Surface,
+  c: SkyPainter,
   width: number,
   height: number,
   location: FloorTile,
@@ -130,7 +132,7 @@ function paintHaze(
 }
 
 function paintDust(
-  c: Surface,
+  c: SkyPainter,
   width: number,
   height: number,
   location: FloorTile,
@@ -183,7 +185,7 @@ function paintDust(
 }
 
 export function paintDeepSky(
-  c: Surface,
+  c: SkyPainter,
   width: number,
   height: number,
   location: FloorTile,
