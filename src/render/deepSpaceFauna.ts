@@ -5,6 +5,10 @@ import type {
   FloorTile,
 } from '../sim/ship.ts';
 import {
+  faunaArtRadius,
+  serpentSection,
+} from '../sim/spaceFauna.ts';
+import {
   oval,
   polygon,
   stroke,
@@ -26,10 +30,12 @@ function jellyfish(c: Surface, group: FaunaContact, time: number): void {
   for (let index = 0; index < count; index++) {
     const angle = random() * twoPi;
     const distance = count === 1 ? 0 : 37 * Math.sqrt(random());
+    const held = group.sampling && index === 0;
     const pulse = time + index * 1.43;
     const flatten = 1 + 0.17 * Math.sin(pulse);
     c.save();
-    c.translate(Math.cos(angle) * distance + Math.sin(pulse) * 3, Math.sin(angle) * distance);
+    if (!held)
+      c.translate(Math.cos(angle) * distance + Math.sin(pulse) * 3, Math.sin(angle) * distance);
     c.scale(flatten * 0.62, 0.62);
     // Illuminated inner tissue shows through the soft bell.
     polygon(c, '#346580cb', [
@@ -313,8 +319,9 @@ function lanterns(c: Surface, group: FaunaContact, time: number, reduced: boolea
   for (let index = 0; index < count; index++) {
     const radius = 46 * Math.sqrt(random());
     const angle = random() * twoPi + time * (0.085 - radius * 0.0004);
-    const x = radius * Math.cos(angle);
-    const y = radius * Math.sin(angle) * 0.7;
+    const held = group.sampling && index === 0;
+    const x = held ? 0 : radius * Math.cos(angle);
+    const y = held ? 0 : radius * Math.sin(angle) * 0.7;
     const intensity = 0.32 + (reduced ? 0.38 : (0.5 + 0.5 * Math.sin(time * 2 + index)) * 0.66);
     const large = index % 10 === 0;
     if (large && !reduced) halo(c, x, y, 7, '#e6d97d', 0.34 * intensity);
@@ -325,13 +332,8 @@ function lanterns(c: Surface, group: FaunaContact, time: number, reduced: boolea
 
 function serpent(c: Surface, time: number, large: boolean): void {
   const pieces = large ? 30 : 24;
-  const length = large ? 94 : 88;
   for (let part = pieces; part >= 0; part--) {
-    const offset = part / pieces;
-    const wave = time * 0.87 - offset * (large ? 9.4 : 8.8);
-    const x = 46 - offset * length;
-    const y = Math.sin(wave) * (5 + offset * (large ? 9 : 17));
-    const girth = 1 + (1 - offset) ** 0.58 * (large ? 15 : 7);
+    const { x, y, girth } = serpentSection(part, time, large);
     const skin = large ? '#29474b' : '#58517c';
     const plates = large ? '#6d9290' : '#a394b0';
     oval(c, skin, x, y, girth * 1.11, girth);
@@ -390,11 +392,11 @@ export function paintDeepFauna(
   time: number,
   reduced: boolean,
 ): void {
-  const detail = reduced ? contact.phase * twoPi : time + contact.phase * twoPi;
+  const detail = reduced || contact.sampling ? contact.phase * twoPi : time + contact.phase * twoPi;
   c.save();
   c.translate(point.x, point.y);
   c.rotate(contact.heading);
-  c.scale(radius / 58, radius / 58);
+  c.scale(radius / faunaArtRadius, radius / faunaArtRadius);
   switch (contact.type) {
     case 'jellyfish':
       jellyfish(c, contact, detail);

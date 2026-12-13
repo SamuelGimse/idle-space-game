@@ -24,17 +24,17 @@ import {
 
 const planetId = 'sector:0:0:planet';
 
-function setup() {
+function setup(target = planetId) {
   const world = createStarterHome(false);
   const session = new CrewSession(world, undefined, 0);
   const universe = session.systems.universe;
-  const planet = universe.target(planetId);
+  const planet = universe.target(target);
   ok(planet);
-  universe.observe(planetId);
+  universe.observe(target);
   ok(universe.consume('wreck'));
   const position = planFlight(
     { x: planet.position.x - planet.radius - 900, y: planet.position.y },
-    planetId,
+    target,
     session.systems.hull,
     [planet],
   ).at(-1);
@@ -56,32 +56,58 @@ function until(session: CrewSession, done: () => boolean): void {
   ok(done(), session.status);
 }
 
-test('manual flight hands off a moving compact ship to orbit and releases the pilot', () => {
-  const { session } = setup();
+test.each([planetId, 'sector:-12:-4:outerPlanet'])(
+  'manual flight enters orbit of %s while moving and releases the pilot',
+  (target) => {
+    const { session } = setup(target);
+    session.director.setClock(540);
+    session.toggleManualFlight();
+    until(session, () => session.manualFlightReady);
+    ok(session.pilotSeated);
+    equal(session.enterOrbit('asteroid'), false);
+    ok(session.pilotSeated);
+
+    ok(session.setFlightKey('KeyA', true));
+    session.tick(0.3);
+    ok(session.systems.speed > 0);
+    equal(session.targetReadout(target)?.orbit?.requirement, null);
+    const position = session.systems.position;
+    ok(session.enterOrbit(target));
+    deepStrictEqual(session.systems.position, position);
+    equal(session.systems.orbitTarget, target);
+    equal(session.systems.manualRequested, false);
+    equal(session.pilotSeated, false);
+
+    const restored = setup(target).session;
+    restored.restore(session.snapshot());
+    equal(restored.systems.orbitTarget, target);
+    equal(restored.pilotSeated, false);
+    restored.tick(2);
+    ok(restored.systems.position.x !== position.x || restored.systems.position.y !== position.y);
+  },
+);
+
+test('setting a target or survey waypoint hands off moving manual flight to the autopilot', () => {
+  const session = new CrewSession(createStarterHome(false), undefined, 0);
   session.director.setClock(540);
   session.toggleManualFlight();
   until(session, () => session.manualFlightReady);
-  ok(session.pilotSeated);
-  equal(session.enterOrbit('asteroid'), false);
-  ok(session.pilotSeated);
-
-  ok(session.setFlightKey('KeyA', true));
-  session.tick(0.3);
+  ok(session.setFlightKey('KeyD', true));
+  session.tick(0.4);
   ok(session.systems.speed > 0);
-  equal(session.targetReadout(planetId)?.orbit?.requirement, null);
-  const position = session.systems.position;
-  ok(session.enterOrbit(planetId));
-  deepStrictEqual(session.systems.position, position);
-  equal(session.systems.orbitTarget, planetId);
+  equal(session.setCourse('unknown'), false);
+  ok(session.systems.manualRequested);
+  ok(session.setCourse('asteroid'));
   equal(session.systems.manualRequested, false);
   equal(session.pilotSeated, false);
+  equal(session.systems.autoTarget, 'asteroid');
 
-  const restored = setup().session;
-  restored.restore(session.snapshot());
-  equal(restored.systems.orbitTarget, planetId);
-  equal(restored.pilotSeated, false);
-  restored.tick(2);
-  ok(restored.systems.position.x !== position.x || restored.systems.position.y !== position.y);
+  session.toggleManualFlight();
+  until(session, () => session.manualFlightReady);
+  ok(session.setSurveyCourse({ sector: { x: -1, y: 0 } }));
+  equal(session.systems.manualRequested, false);
+  equal(session.pilotSeated, false);
+  ok(session.systems.cruiseCourse?.waypoint);
 });
 
 test('compact probe seals the shared chamber, conserves cargo, and resumes a returning checkpoint', () => {

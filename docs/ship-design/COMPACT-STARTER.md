@@ -110,8 +110,9 @@ show sectors, regions, stellar systems, galactic regions and deep space. Select 
 cell or enter signed sector coordinates and plot a course. The ship brakes at
 the waypoint. Visited space and recorded sites stay on the map after reload.
 Farther from Svale, empty sectors separate ore fields, wrecks and signals. The
-regular planet pattern spans twice the previous distance. Charted bodies keep
-their positions and remaining resources when older saves resume.
+regular planet pattern spans twice the previous distance. Uncharted outer worlds
+have larger silhouettes, with the largest giants up to 65% wider. Charted worlds
+keep their positions, radii and remaining resources when older saves resume.
 
 **Survey contacts** lists radar signals and reachable structures. The first
 distress signal can be scanned from home. Some signals require multiple scans
@@ -120,12 +121,23 @@ show whether a survey probe or Callum's tethered EVA can investigate further.
 Exterior lights change how nearby animals react. Ellie watches her first
 sightings from the cockpit when her family schedule allows.
 
+Scan an animal, bring the ship within tether range and stop. Choose **Collect
+sample by EVA** to send Callum through the airlock with a syringe. He floats to
+the animal on his tether and returns with a sealed vial. The **Biological
+samples** filter in the Discovery archive shows the sample after he comes back
+inside. A recall before collection leaves the sample available for another trip.
+Dim the exterior lights if a wary animal moves away.
+
 Scan a megastructure before approaching its docking positions. After the ship
 holds a berth, order Callum to survey the first accessible chamber by EVA.
 Surveying a chamber can reveal the approach to the next one. Recovered artifacts,
 probe evidence and decoded messages appear in the **Discovery archive**. Higher
 survey ranks extend exploration radar range. Large complexes are rendered in
 local sections, with some berths hours apart at normal drive speed.
+
+Near a known planet, select **Enter orbit** on the radar or in the target panel.
+You can enter orbit while flying manually. Setting a course transfers control to
+the autopilot automatically.
 
 On a known planet, use **Scan atmosphere** in the target panel. A restored probe
 can return ecology samples while the ship holds orbit. This is a separate

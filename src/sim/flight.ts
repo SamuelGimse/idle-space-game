@@ -744,7 +744,7 @@ export class ShipSystems {
   }
 
   setWaypoint(point: FloorTile): boolean {
-    if (!pointValid(point) || this.evaHold || this.manualRequested) return false;
+    if (!pointValid(point) || this.evaHold) return false;
     const hull = this.hull;
     const nearby = this.universe.around(point, hullRadius(hull) + 350);
     if (!canOccupy(point, hull, nearby)) return false;
@@ -1249,6 +1249,7 @@ export class ShipSystems {
     this.universe.restore(
       saved?.universe,
       saved?.autoTarget ? [...referenced, saved.autoTarget] : referenced,
+      saved?.position,
     );
     this.solarEnabled = saved?.solarEnabled ?? true;
     this.manualRequested = saved?.manualRequested ?? false;

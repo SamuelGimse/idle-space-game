@@ -1529,6 +1529,10 @@ export function startScene(
         world.starterDeck && !state.reducedEffects ? time : undefined,
       );
       const point = relativePoint(smooth);
+      const specimen =
+        eva.sampling && eva.working && eva.workPoint
+          ? relativePoint(relative(eva.workPoint))
+          : null;
       screen.save();
       screen.translate(point.x, point.y);
       screen.scale(zoom, zoom);
@@ -1549,6 +1553,7 @@ export function startScene(
         eva.working,
         time,
         !!state.reducedEffects,
+        specimen ? Math.atan2(specimen.y - (point.y - 11 * zoom), specimen.x - point.x) : undefined,
       );
       screen.restore();
     } else if (evaMode) evaMotion = new EvaMotionView();

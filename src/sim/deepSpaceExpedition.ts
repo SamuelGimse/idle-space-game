@@ -33,7 +33,10 @@ import {
 } from './spaceEncounters.ts';
 import {
   faunaCatalog,
+  faunaSamplePoint,
+  type FaunaSampleWork,
   faunaSite,
+  validFaunaSample,
 } from './spaceFauna.ts';
 import {
   sectorSize,
@@ -41,6 +44,8 @@ import {
 
 const dockTolerance = 110;
 const introSurveyRadius = 180;
+const sampleRange = 300;
+const sampleReach = 18;
 const chartLimit = 976_560;
 
 function distance(first: FloorTile, second: FloorTile): number {
@@ -61,12 +66,17 @@ function surveyPoint(anchor: FloorTile, radius: number, ship: FloorTile): FloorT
 export class DeepSpaceExpedition {
   readonly archive = new DeepSpace();
   private readonly ship: ShipSystems;
+  private readonly activeSample: () => FaunaSampleWork | undefined;
   lights = true;
   private radarField:
     { sector: string; lenses: ReturnType<typeof stellarObjectsInBounds> } | undefined;
 
-  constructor(ship: ShipSystems) {
+  constructor(
+    ship: ShipSystems,
+    activeSample: () => FaunaSampleWork | undefined = () => undefined,
+  ) {
     this.ship = ship;
+    this.activeSample = activeSample;
   }
 
   get context(): SurveyContext {
@@ -84,8 +94,10 @@ export class DeepSpaceExpedition {
       (body) =>
         body.kind === 'gravityLens' && distance(position, body.position) < body.radius * 1.6,
     );
+    const sample = this.activeSample();
     return {
       position,
+      ...(sample ? { sample } : {}),
       velocity: this.ship.velocity,
       heading: (this.ship.heading * Math.PI) / 2,
       time: this.ship.universe.time,
@@ -185,8 +197,15 @@ export class DeepSpaceExpedition {
     const context = this.context;
     const readout = this.archive.readContact(id, context);
     if (!readout || readout.distance > context.radarRange) return false;
-    const { anchor, position, radius, kind } = readout.contact;
-    const site = kind === 'fauna' || readout.contact.type === 'silentFleet' ? position : anchor;
+    const contact = readout.contact;
+    if (contact.kind === 'fauna') {
+      const specimen = faunaSamplePoint(contact, context.position);
+      const gap = context.evaGap?.(specimen, 0) ?? distance(specimen, context.position);
+      if (gap >= 24 && gap <= sampleRange) return this.ship.setAuto(null);
+      if (this.waypoint(surveyPoint(specimen, 370, context.position))) return true;
+    }
+    const { anchor, position, radius, kind } = contact;
+    const site = kind === 'fauna' || contact.type === 'silentFleet' ? position : anchor;
     const dx = context.position.x - site.x;
     const dy = context.position.y - site.y;
     const length = Math.hypot(dx, dy) || 1;
@@ -312,6 +331,60 @@ export class DeepSpaceExpedition {
     if (!this.finding(id, 'scan')) return false;
     const dock = megaDock(id, dockId);
     return !!dock && this.waypoint(dock.approach);
+  }
+
+  sampleRequirement(id: string): string | null {
+    const context = this.context;
+    const contact = this.archive.contact(id, context);
+    if (contact?.kind !== 'fauna') return 'Move within range of the wildlife';
+    if (this.archive.sample(id)) return 'Sample aboard';
+    if (!this.finding(id, 'scan')) return 'Scan the wildlife first';
+    if (contact.state === 'fleeing') return 'Let the wildlife settle. Turn off the exterior lights';
+    if (!this.ship.canHoldForEva()) return 'Stop the ship before opening the airlock';
+    const work = this.archive.planSample(id, context);
+    if (work && this.sampleSite(work)) return null;
+    const point = faunaSamplePoint(contact, context.position);
+    return (context.evaGap?.(point, 0) ?? distance(point, context.position)) > sampleRange
+      ? 'Fly closer to bring the specimen within tether range'
+      : 'Reposition the ship to give Callum room beside the specimen';
+  }
+
+  planSample(id: string): FaunaSampleWork | undefined {
+    return this.archive.planSample(id, this.context);
+  }
+
+  sampleSite(
+    work: FaunaSampleWork,
+  ): { position: FloorTile; contact: FloorTile; seconds: number } | undefined {
+    const context = this.context;
+    if (
+      !validFaunaSample(work) ||
+      work.time > context.time ||
+      !this.finding(work.targetId, 'scan') ||
+      this.archive.sample(work.targetId)
+    )
+      return;
+    const subject = this.archive.contact(work.targetId, { ...context, sample: work });
+    if (subject?.kind !== 'fauna' || (work.attached && subject.type !== 'hullParasite')) return;
+    const contact = faunaSamplePoint(subject, context.position);
+    const gap = context.evaGap?.(contact, 0) ?? distance(contact, context.position);
+    if (gap < 2 || gap > sampleRange) return;
+    const bearing = Math.atan2(context.position.y - contact.y, context.position.x - contact.x);
+    const obstacles = this.ship.universe.around(contact, sampleReach + 5, work.time);
+    // Leave space on the outside of the hull or beside a crawler's rock.
+    for (const offset of [0, -1, 1, -2, 2, -3, 3, 4]) {
+      const angle = bearing + (offset * Math.PI) / 4;
+      const position = {
+        x: contact.x + sampleReach * Math.cos(angle),
+        y: contact.y + sampleReach * Math.sin(angle),
+      };
+      if (
+        (context.evaGap?.(position, 0) ?? Infinity) >= 5 &&
+        obstacles.every((target) => distance(position, target.position) >= target.radius + 5)
+      )
+        return { position, contact, seconds: 6 };
+    }
+    return undefined;
   }
 
   canStartEva(id: string): boolean {

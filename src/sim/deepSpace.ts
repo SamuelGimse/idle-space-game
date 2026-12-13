@@ -22,6 +22,7 @@ import {
   faunaContact,
   type FaunaContext,
   type FaunaId,
+  type FaunaSampleWork,
   faunaSite,
   faunaSites,
 } from './spaceFauna.ts';
@@ -33,7 +34,7 @@ export type SurveyContext = FaunaContext & {
 };
 
 type ExternalFindingKind = 'structure' | 'planet' | 'artifact' | 'history';
-export type DiscoveryKind = DeepSpaceContact['kind'] | ExternalFindingKind;
+export type DiscoveryKind = DeepSpaceContact['kind'] | ExternalFindingKind | 'sample';
 
 export type DiscoveryEvidence = {
   readonly method: SurveyMethod;
@@ -63,6 +64,7 @@ export type SurveyContactReadout = {
   readonly fragments: number;
   readonly nextScanIn: number;
   readonly finding?: DiscoveryEntry;
+  readonly sample?: DiscoveryEntry;
 };
 
 export type DiscoveryProgress = {
@@ -110,6 +112,7 @@ const requiredFragments = 3;
 const observeRange = 1450;
 const probeRange = 1850;
 const evaRange = 230;
+const samplePrefix = 'sample|';
 
 function isChartCoordinate(value: number): boolean {
   return Number.isSafeInteger(value) && Math.abs(value) <= sectorCoordinateLimit;
@@ -331,9 +334,9 @@ export class DeepSpace {
       if (contact.visible && visibleSpaceCircle(bounds, contact.position, contact.radius))
         contacts.push(contact);
     }
-    const attached = this.attachment?.id;
-    if (attached && !nearby.some(({ id }) => id === attached)) {
-      const contact = this.contact(attached, context);
+    for (const id of new Set([this.attachment?.id, context.sample?.targetId])) {
+      if (!id || nearby.some((site) => site.id === id)) continue;
+      const contact = this.contact(id, context);
       if (contact && visibleSpaceCircle(bounds, contact.position, contact.radius))
         contacts.push(contact);
     }
@@ -356,6 +359,7 @@ export class DeepSpace {
       ? Math.max(0, transmission.lastScan + scanInterval - context.time)
       : 0;
     const scanned = knownMethod(findings, 'scan');
+    const sample = contact.kind === 'fauna' ? this.sample(id) : undefined;
     return {
       contact,
       description,
@@ -378,6 +382,7 @@ export class DeepSpace {
       fragments,
       nextScanIn,
       ...(findings ? { finding: findings } : {}),
+      ...(sample ? { sample } : {}),
     };
   }
 
@@ -447,6 +452,38 @@ export class DeepSpace {
     if (transmission)
       this.transmissions.set(id, { fragments: readout.fragments + 1, lastScan: context.time });
     return true;
+  }
+
+  sample(id: string): DiscoveryEntry | undefined {
+    return this.archive.get(samplePrefix + id);
+  }
+
+  planSample(id: string, context: SurveyContext): FaunaSampleWork | undefined {
+    if (!knownMethod(this.archive.get(id), 'scan') || this.sample(id)) return;
+    const contact = this.contact(id, context);
+    if (contact?.kind !== 'fauna' || contact.state === 'fleeing') return;
+    return {
+      kind: 'sample',
+      targetId: id,
+      time: context.time,
+      lights: context.lights ?? true,
+      attached: contact.state === 'attached',
+    };
+  }
+
+  recordSample(id: string): boolean {
+    const site = faunaSite(id);
+    if (!site || this.sample(id) || !knownMethod(this.archive.get(id), 'scan')) return false;
+    const sample = faunaCatalog[site.type].sample;
+    return this.addEvidence(
+      {
+        id: samplePrefix + id,
+        name: sample.name,
+        kind: 'sample',
+        position: { ...site.anchor },
+      },
+      { method: 'eva', detail: sample.detail },
+    );
   }
 
   /** Called on return from the existing physical probe or airlock mission. */
@@ -613,6 +650,13 @@ export class DeepSpace {
         chart.set(row, spans);
       }
     }
+    for (const entry of archive.values()) {
+      if (
+        entry.kind === 'sample' &&
+        !knownMethod(archive.get(entry.id.slice(samplePrefix.length)), 'scan')
+      )
+        throw new Error('Missing wildlife scan for sample');
+    }
     const transmissions = restoreTransmissions(archive, saved?.transmissions);
     const departures = restoreDepartures(archive, saved?.departures);
     const pendingSighting = saved?.pendingSighting;
@@ -667,6 +711,22 @@ function validateEvidence(entry: DiscoveryEntry): void {
       entry.findings.some(({ method }) => !profile.evidence[method])
     )
       throw new Error('Invalid species evidence');
+  } else if (entry.kind === 'sample') {
+    const site = entry.id.startsWith(samplePrefix)
+      ? faunaSite(entry.id.slice(samplePrefix.length))
+      : undefined;
+    const sample = site && faunaCatalog[site.type].sample;
+    if (
+      !site ||
+      !sample ||
+      entry.name !== sample.name ||
+      entry.position.x !== site.anchor.x ||
+      entry.position.y !== site.anchor.y ||
+      entry.findings.length !== 1 ||
+      entry.findings[0]?.method !== 'eva' ||
+      entry.findings[0].detail !== sample.detail
+    )
+      throw new Error('Invalid wildlife sample');
   } else if (
     !externalKinds.has(entry.kind) ||
     new Set(entry.findings.map(({ method }) => method)).size !== entry.findings.length

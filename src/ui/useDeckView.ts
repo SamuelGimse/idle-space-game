@@ -935,11 +935,9 @@ export function useDeckView(sprites: SpriteSet) {
   function setCourse(target: SpaceTargetId | null): void {
     if (!session.setCourse(target))
       inform(
-        session.systems.manualRequested
-          ? 'Stop manual flight before setting a course.'
-          : session.exclusiveExteriorWork
-            ? 'Finish the exterior mission before setting a course.'
-            : 'No clear course to that target.',
+        session.exclusiveExteriorWork
+          ? 'Finish the exterior mission before setting a course.'
+          : 'No clear course to that target.',
       );
     update();
   }
@@ -950,6 +948,10 @@ export function useDeckView(sprites: SpriteSet) {
   function enterOrbit(id: SpaceTargetId): void {
     session.enterOrbit(id);
     update();
+  }
+  function toggleTargetOrbit(id: SpaceTargetId): void {
+    if (session.systems.orbitTarget === id) brakeFlight();
+    else enterOrbit(id);
   }
   function readSvaleLog(entry: SvaleLogEntry): void {
     if (session.readSvaleLog(entry)) update();
@@ -1638,7 +1640,7 @@ export function useDeckView(sprites: SpriteSet) {
     panelTitle,
     activeProgress,
     brakeFlight,
-    enterOrbit,
+    toggleTargetOrbit,
     readSvaleLog,
     upgradeRadar,
     upgradeCollector,

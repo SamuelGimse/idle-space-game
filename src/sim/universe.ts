@@ -1,6 +1,9 @@
 import type {
   OreId,
 } from './inventory.ts';
+import {
+  megaStructuresInBounds,
+} from './megaStructures.ts';
 import type {
   FloorTile,
   Rectangle,
@@ -25,6 +28,7 @@ const massiveWreckRadius = 440;
 export const largestWreckRadius = 680;
 const planetRegionSize = 8;
 const largestPlanetRadius = 10400;
+const largestOuterPlanetRadius = Math.ceil(largestPlanetRadius * 1.65);
 const planetOrbitRadius = 90;
 const planetFlightClearance = 1450;
 const homeSector = { x: 0, y: 0 };
@@ -108,8 +112,53 @@ function planetRadius(x: number, y: number): number {
     : 2420 + Math.floor(size * 720);
 }
 
-function* nearbyPlanetSectors(bounds: Rectangle): Iterable<FloorTile> {
-  const margin = largestPlanetRadius + planetOrbitRadius;
+function keepOuterPlanet(x: number, y: number): boolean {
+  return Math.floor(x / planetRegionSize) % 2 === 0 && Math.floor(y / planetRegionSize) % 2 !== 0;
+}
+
+const outerPlanetSizes = new Map<string, number>();
+
+function outerPlanetRadius(x: number, y: number): number {
+  const original = planetRadius(x, y);
+  const regionX = Math.floor(x / planetRegionSize);
+  const regionY = Math.floor(y / planetRegionSize);
+  // Orbital rings, hollow worlds and world engines use their companion's original scale.
+  if ((regionX - 2) % 6 === 0 && (regionY - 3) % 6 === 0) return original;
+
+  const key = `${x}:${y}`;
+  const cached = outerPlanetSizes.get(key);
+  if (cached !== undefined) return cached;
+  const center = planetCenter(x, y);
+  const dockClearance = 900 + planetOrbitRadius;
+  let radius = Math.floor(original * (original >= 7200 ? 1.65 : 1.45));
+  const range = radius + dockClearance;
+  // Structure berths use the original layout. Leave room for the ship and tether routes.
+  for (const structure of megaStructuresInBounds({
+    x: center.x - range,
+    y: center.y - range,
+    width: 2 * range,
+    height: 2 * range,
+  })) {
+    for (const dock of structure.docks) {
+      for (const point of [dock.position, dock.approach]) {
+        radius = Math.min(
+          radius,
+          Math.floor(Math.hypot(center.x - point.x, center.y - point.y) - dockClearance),
+        );
+      }
+    }
+  }
+  const result = Math.max(original, radius);
+  if (outerPlanetSizes.size >= 128) {
+    const oldest = outerPlanetSizes.keys().next().value;
+    if (oldest !== undefined) outerPlanetSizes.delete(oldest);
+  }
+  outerPlanetSizes.set(key, result);
+  return result;
+}
+
+function* nearbyPlanetSectors(bounds: Rectangle, compact = false): Iterable<FloorTile> {
+  const margin = (compact ? largestOuterPlanetRadius : largestPlanetRadius) + planetOrbitRadius;
   const regionSpan = sectorSize * planetRegionSize;
   const minX = Math.floor((bounds.x - margin) / regionSpan);
   const maxX = Math.floor((bounds.x + bounds.width + margin) / regionSpan);
@@ -123,16 +172,29 @@ function* nearbyPlanetSectors(bounds: Rectangle): Iterable<FloorTile> {
   }
 }
 
-function* intersectingPlanets(position: FloorTile, extent: number): Generator<SpaceTargetId> {
+function* intersectingPlanets(
+  position: FloorTile,
+  extent: number,
+  compact = false,
+): Generator<SpaceTargetId> {
   const { x, y } = position;
   const bounds = { x: x - extent, y: y - extent, width: extent * 2, height: extent * 2 };
-  for (const sector of nearbyPlanetSectors(bounds)) {
+  for (const sector of nearbyPlanetSectors(bounds, compact)) {
+    const home = sector.x === 0 && sector.y === 0;
+    if (compact && !home && !keepOuterPlanet(sector.x, sector.y)) continue;
     const center = planetCenter(sector.x, sector.y);
+    const distance = Math.hypot(x - center.x, y - center.y);
     if (
-      Math.hypot(x - center.x, y - center.y) <
-      planetRadius(sector.x, sector.y) + planetOrbitRadius + extent
+      distance >=
+      (compact ? largestOuterPlanetRadius : largestPlanetRadius) + planetOrbitRadius + extent
     )
-      yield `sector:${sector.x}:${sector.y}:planet`;
+      continue;
+    const original = planetRadius(sector.x, sector.y);
+    const radius = compact && !home ? outerPlanetRadius(sector.x, sector.y) : original;
+    if (distance < radius + planetOrbitRadius + extent) {
+      const kind = radius > original ? 'outerPlanet' : 'planet';
+      yield `sector:${sector.x}:${sector.y}:${kind}`;
+    }
   }
 }
 
@@ -327,19 +389,27 @@ export function generateSector(x: number, y: number, advancedOres = false): read
 
   // Keep one in four stellar cells. Even columns and odd rows include the existing
   // companion planets of orbital rings, world engines and hollow planet structures.
-  const planetCell =
-    Math.floor(x / planetRegionSize) % 2 === 0 && Math.floor(y / planetRegionSize) % 2 !== 0;
-  return bodies.filter(({ kind }) => {
-    if (kind === 'planet') return planetCell;
-    const { salt, chance } = outerBodyPopulation[kind];
-    return outerSpacePopulation(x, y, salt, chance);
+  return bodies.flatMap((body) => {
+    if (body.kind === 'planet') {
+      if (!keepOuterPlanet(x, y)) return [];
+      const radius = outerPlanetRadius(x, y);
+      return [
+        radius > body.radius ? { ...body, id: `sector:${x}:${y}:outerPlanet`, radius } : body,
+      ];
+    }
+    const { salt, chance } = outerBodyPopulation[body.kind];
+    const extent = body.radius + (body.orbit?.radius ?? 0) + planetFlightClearance;
+    return outerSpacePopulation(x, y, salt, chance) &&
+      intersectingPlanets(body.position, extent, true).next().done
+      ? [body]
+      : [];
   });
 }
 
 function sectorAddress(id: SpaceTargetId): readonly [number, number] | null {
   if (typeof id !== 'string') return null;
   const match =
-    /^sector:(-?\d+):(-?\d+):(asteroid|mineral|wreck|planet|comet|biomeRock|biomeWreck|biomeComet)$/.exec(
+    /^sector:(-?\d+):(-?\d+):(asteroid|mineral|wreck|planet|outerPlanet|comet|biomeRock|biomeWreck|biomeComet)$/.exec(
       id,
     );
   return match ? [Number(match[1]), Number(match[2])] : null;
@@ -428,6 +498,7 @@ export type UniverseSave = {
   readonly discovered: readonly SpaceTargetId[];
   readonly retainedTargets?: readonly SpaceTargetId[];
   readonly retainedDenseTargets?: readonly SpaceTargetId[];
+  readonly outerPlanetLayout?: true;
   readonly extractionClaims?: readonly ExtractionClaim[];
 };
 
@@ -639,7 +710,10 @@ export class Universe {
         }
       }
     // Planets span multiple sectors. Look them up by region so local flight queries stay small.
-    for (const { x, y } of nearbyPlanetSectors(bounds)) append(`sector:${x}:${y}:planet`);
+    for (const { x, y } of nearbyPlanetSectors(bounds, this.advancedOres)) {
+      append(`sector:${x}:${y}:planet`);
+      if (this.advancedOres) append(`sector:${x}:${y}:outerPlanet`);
+    }
     return result;
   }
 
@@ -715,6 +789,7 @@ export class Universe {
       extracted: [...this.extracted.entries()].sort(([a], [b]) => a.localeCompare(b)),
       discovered: this.knownIds,
       retainedTargets: [...this.retainedLegacy],
+      ...(this.advancedOres ? { outerPlanetLayout: true as const } : {}),
       ...(this.retainedDense.length ? { retainedDenseTargets: [...this.retainedDense] } : {}),
       ...(this.claims.size
         ? {
@@ -726,12 +801,17 @@ export class Universe {
     };
   }
 
-  restore(saved?: UniverseSave, referenced: readonly SpaceTargetId[] = []): void {
+  restore(
+    saved?: UniverseSave,
+    referenced: readonly SpaceTargetId[] = [],
+    shipPosition?: FloorTile,
+  ): void {
     const retained = new Map<SpaceTargetId, SpaceTarget>();
     const retainedLegacy: SpaceTargetId[] = [];
     const retainedDense: SpaceTargetId[] = [];
     const blockedPlanets = new Set<SpaceTargetId>();
     const claims = new Map<string, ExtractionClaim>();
+    const nearbyChart: SpaceTargetId[] = [];
     if (saved) {
       if (
         saved.version !== 1 ||
@@ -750,6 +830,8 @@ export class Universe {
         saved.discovered.length > maxRecords ||
         (saved.retainedTargets !== undefined &&
           (!Array.isArray(saved.retainedTargets) || saved.retainedTargets.length > maxRecords)) ||
+        (saved.outerPlanetLayout !== undefined &&
+          (saved.outerPlanetLayout !== true || !this.advancedOres)) ||
         (saved.retainedDenseTargets !== undefined &&
           (!this.advancedOres ||
             !Array.isArray(saved.retainedDenseTargets) ||
@@ -757,6 +839,16 @@ export class Universe {
       )
         throw new Error('Invalid universe save');
       const recorded = new Set([...saved.discovered, ...saved.extracted.map(([id]) => id)]);
+      if (this.advancedOres && !saved.outerPlanetLayout && shipPosition) {
+        // Keep the previous terrain under a parked ship and its possible active tether.
+        for (const planet of intersectingPlanets(shipPosition, 1800, true)) {
+          if (planet.endsWith(':outerPlanet')) {
+            const old = planet.replace(':outerPlanet', ':planet');
+            if (!recorded.has(old)) nearbyChart.push(old);
+            recorded.add(old);
+          }
+        }
+      }
       const previousTargets = new Map<SpaceTargetId, SpaceTarget | undefined>();
       const previouslyGenerated = (id: SpaceTargetId): SpaceTarget | undefined => {
         const current = this.generatedTarget(id);
@@ -805,10 +897,14 @@ export class Universe {
         }
       }
       for (const target of retained.values()) {
-        for (const planet of intersectingPlanets(
-          target.position,
-          target.radius + (target.orbit?.radius ?? 0) + planetFlightClearance,
-        )) {
+        const extent = target.radius + (target.orbit?.radius ?? 0) + planetFlightClearance;
+        const overlaps = this.advancedOres
+          ? [
+            ...intersectingPlanets(target.position, extent),
+            ...intersectingPlanets(target.position, extent, true),
+          ]
+          : intersectingPlanets(target.position, extent);
+        for (const planet of overlaps) {
           if (!recorded.has(planet)) blockedPlanets.add(planet);
         }
       }
@@ -875,6 +971,7 @@ export class Universe {
     for (const [owner, claim] of claims) this.claims.set(owner, claim);
     this.discoveries.clear();
     for (const id of saved?.discovered ?? ['wreck', 'asteroid']) this.discoveries.add(id);
+    for (const id of nearbyChart) this.discoveries.add(id);
     this.retained = retained;
     this.retainedLegacy = retainedLegacy.sort();
     this.retainedDense = retainedDense.sort();

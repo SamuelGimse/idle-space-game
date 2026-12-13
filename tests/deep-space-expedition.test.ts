@@ -131,6 +131,61 @@ test('first ruin requires a scan, docking, a tethered excursion, and physical re
   expect(explorer(restored).archive.progress.artifacts).toBe(1);
 }, 30_000);
 
+test('Callum collects a wildlife sample at the end of a tether route and logs it only on return', () => {
+  const session = fresh();
+  const animal = 'fauna:lanternSwarm:-1:-1';
+  expect(session.requestRestoration('storage')).toBe(true);
+  waitFor(session, () => session.cargoRestored);
+  expect(session.faunaSampleRequirement(animal)).toBe('Scan the wildlife first');
+  expect(explorer(session).observeContact(animal, 'scan')).toBe(true);
+  expect(session.requestFaunaSample(animal)).toBe(false);
+  expect(session.setSurveyCourse({ contact: animal })).toBe(true);
+  waitFor(session, () => session.systems.stopped);
+  session.director.setClock(540);
+  waitFor(session, () => session.faunaSampleRequirement(animal) === null);
+  expect(session.requestFaunaSample(animal)).toBe(true);
+  expect(session.systems.evaLocked).toBe(true);
+  waitFor(session, () => (session.evaReadout?.cableLength ?? 0) > 40);
+
+  const checkpoint = session.snapshot();
+  const copy = fresh();
+  copy.restore(checkpoint);
+  expect(copy.snapshot().eva).toEqual(checkpoint.eva);
+  const position = explorer(copy).archive.contact(animal, explorer(copy).context)?.position;
+  expect(position).toBeDefined();
+
+  session.recallEva();
+  waitFor(session, () => !session.evaReadout?.active);
+  expect(explorer(session).archive.sample(animal)).toBeUndefined();
+  expect(session.systems.evaLocked).toBe(false);
+
+  waitFor(copy, () => copy.evaReadout?.phase === 'work');
+  const visual = copy.evaVisuals;
+  expect(visual?.working && visual.sampling).toBe(true);
+  if (!visual?.position || !visual.workPoint) throw new Error('Missing syringe contact');
+  expect(
+    Math.hypot(visual.position.x - visual.workPoint.x, visual.position.y - visual.workPoint.y),
+  ).toBeCloseTo(18);
+  expect(explorer(copy).archive.contact(animal, explorer(copy).context)?.position).toEqual(
+    position,
+  );
+
+  waitFor(copy, () => copy.evaVisuals?.cargo === 'sample');
+  expect(explorer(copy).archive.sample(animal)).toBeUndefined();
+  const returnTrip = fresh();
+  returnTrip.restore(copy.snapshot());
+  waitFor(returnTrip, () => !returnTrip.evaReadout?.active);
+  const sample = explorer(returnTrip).archive.sample(animal);
+  expect(sample).toMatchObject({ kind: 'sample', name: 'Lantern swarm glow fluid' });
+  expect(returnTrip.requestFaunaSample(animal)).toBe(false);
+  expect(returnTrip.systems.evaLocked).toBe(false);
+
+  const returnedSave = returnTrip.snapshot();
+  copy.restore(returnedSave);
+  expect(explorer(copy).archive.sample(animal)).toEqual(sample);
+  expect(explorer(copy).archive.entries.filter(({ kind }) => kind === 'sample')).toHaveLength(1);
+}, 30_000);
+
 test('a chart from the previous compact edition keeps an active orbit and a studied habitat', () => {
   const session = fresh(false);
   const planetId = 'sector:4:20:planet';

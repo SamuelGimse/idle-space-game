@@ -8,6 +8,9 @@ import {
 } from 'vitest';
 
 import {
+  megaStructuresInBounds,
+} from '../src/sim/megaStructures.ts';
+import {
   chartedCompactSector,
   generateSector,
   sectorSize,
@@ -195,6 +198,48 @@ test('outer sectors have more empty space and standard planet tracks are two ste
   for (const { x, y } of coordinates.filter(({ x, y }) => Math.abs(x) <= 1 && Math.abs(y) <= 1)) {
     expect(generateSector(x, y, true)).toEqual(chartedCompactSector(x, y));
   }
+});
+
+test('an enlarged giant has a discoverable limb and keeps nearby docking points clear', () => {
+  const fresh = new Universe(true);
+  const old = new Universe().target('sector:-28:12:planet');
+  const giant = fresh.target('sector:-28:12:outerPlanet');
+  ok(old && giant);
+  expect(giant.radius).toBe(Math.floor(old.radius * 1.65));
+  expect(giant.position).toEqual(old.position);
+  expect(giant.planetBiome).toBe(old.planetBiome);
+  const wing = { x: giant.position.x + giant.radius - 5, y: giant.position.y };
+  expect(fresh.around(wing, 6)).toContainEqual(giant);
+  const stations = megaStructuresInBounds({
+    x: giant.position.x - giant.radius - 1000,
+    y: giant.position.y - giant.radius - 1000,
+    width: 2 * (giant.radius + 1000),
+    height: 2 * (giant.radius + 1000),
+  });
+  expect(stations.length).toBeGreaterThan(0);
+  for (const dock of stations.flatMap(({ docks }) => docks)) {
+    for (const point of [dock.position, dock.approach])
+      expect(Math.hypot(point.x - giant.position.x, point.y - giant.position.y)).toBeGreaterThan(
+        giant.radius + 900,
+      );
+  }
+});
+
+test('enlargement keeps the previous giant near a ship saved before the layout change', () => {
+  const fresh = new Universe(true);
+  const giant = fresh.target('sector:-28:12:outerPlanet');
+  const old = new Universe().target('sector:-28:12:planet');
+  ok(giant && old);
+  const parked = { x: giant.position.x + giant.radius - 300, y: giant.position.y };
+  const { outerPlanetLayout, ...previous } = fresh.snapshot();
+  expect(outerPlanetLayout).toBe(true);
+  fresh.restore(previous, [], parked);
+  expect(fresh.target(old.id)).toEqual(old);
+  expect(fresh.target(giant.id)).toBeUndefined();
+  const loaded = new Universe(true);
+  loaded.restore(fresh.snapshot(), [], parked);
+  expect(loaded.target(old.id)).toEqual(old);
+  expect(loaded.target(giant.id)).toBeUndefined();
 });
 
 test('charted compact giants, comets and a mining target survive the spacing update', () => {

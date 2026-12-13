@@ -212,7 +212,7 @@ const {
   panelTitle,
   activeProgress,
   brakeFlight,
-  enterOrbit,
+  toggleTargetOrbit,
   readSvaleLog,
   upgradeRadar,
   upgradeCollector,
@@ -491,7 +491,9 @@ function changeTransportPolicy(event: Event): void {
           <output
             aria-live="polite"
           >{{
-            evaReadout?.active ? 'EVA · ' + evaReadout.phase : active?.name
+            evaReadout?.active
+              ? (evaReadout.kind === 'sample' ? 'Sampling EVA · ' : 'EVA · ') + evaReadout.phase
+              : active?.name
           }}</output>
           <button
             v-if="blocked"
@@ -568,6 +570,7 @@ function changeTransportPolicy(event: Event): void {
         @collector="show('collector')"
         @inspect="inspectRadarTarget"
         @course="setRadarCourse"
+        @orbit="toggleTargetOrbit"
         @exit-manual="exitManualFlight"
       >
         <template
@@ -843,11 +846,12 @@ function changeTransportPolicy(event: Event): void {
             >
               <MachineStatus
                 machine="suit"
-                :state="'EVA · ' + evaReadout.phase"
+                :state="
+                  (evaReadout.kind === 'sample' ? 'Sampling EVA · ' : 'EVA · ') + evaReadout.phase
+                "
                 powered
               />
-              <small>{{ evaReadout.targetId }} · Drive locked ·
-                {{ Math.round(evaReadout.cableLength) }} px tether</small>
+              <small>Drive locked · {{ Math.round(evaReadout.cableLength) }} px tether</small>
               <ReadoutGauge
                 label="Airlock pressure"
                 :value="evaReadout.pressure"
@@ -862,9 +866,13 @@ function changeTransportPolicy(event: Event): void {
               />
               <small
                 v-text="
-                  evaReadout.holdingCargo
-                    ? 'Cargo secured · deliver to storage'
-                    : 'No recovered cargo'
+                  evaReadout.kind === 'sample'
+                    ? evaReadout.holdingCargo
+                      ? 'Sample sealed in suit vial'
+                      : 'Syringe ready'
+                    : evaReadout.holdingCargo
+                      ? 'Cargo secured · deliver to storage'
+                      : 'No recovered cargo'
                 "
               />
             </section>
@@ -1319,7 +1327,7 @@ function changeTransportPolicy(event: Event): void {
                 v-if="starterDeck"
                 :course="flight.course"
                 :maximum-speed="flight.maxSpeed"
-                :disabled="manualFlight || !!evaReadout?.active || !!probeReadout?.active"
+                :disabled="flight.driveLocked || !!probeReadout?.active"
                 @engage="setCruise"
               />
               <small
@@ -1429,7 +1437,7 @@ function changeTransportPolicy(event: Event): void {
                   type="button"
                   :disabled="!!targetView.orbit.requirement"
                   :title="targetView.orbit.requirement ?? undefined"
-                  @click="targetView.orbit.active ? brakeFlight() : enterOrbit(targetView.id)"
+                  @click="toggleTargetOrbit(targetView.id)"
                 >
                   {{ targetView.orbit.active ? 'Exit orbit' : 'Enter orbit' }}
                 </button>

@@ -41,6 +41,7 @@ type FaunaProfile = {
   readonly light: 'drawn' | 'wary' | 'indifferent';
   readonly description: string;
   readonly reaction: string;
+  readonly sample: { readonly name: string; readonly detail: string };
   readonly evidence: Readonly<Partial<Record<SurveyMethod, string>>>;
 };
 
@@ -55,6 +56,11 @@ export const faunaCatalog: Readonly<Record<FaunaId, FaunaProfile>> = {
     description:
       'A group of translucent bells drifts from cloud to cloud, trailing combs of light.',
     reaction: 'Ellie counts the bells at the glass. “That one forgot its tail.”',
+    sample: {
+      name: 'Jellyfish bell gel',
+      detail:
+        'A fleck of bell gel keeps pulsing in step with the group, even inside the sealed vial.',
+    },
     evidence: {
       observe:
         'The group alternates between drifting with its bells closed and spreading them to filter dust.',
@@ -72,6 +78,10 @@ export const faunaCatalog: Readonly<Record<FaunaId, FaunaProfile>> = {
     light: 'indifferent',
     description: 'Broad fins and long streamers turn slowly in the ship’s wake.',
     reaction: 'Ellie holds her arms out and leans with the ray until it passes the window.',
+    sample: {
+      name: 'Void ray fin filament',
+      detail: 'The filament curls toward the ship’s artificial gravity one strand at a time.',
+    },
     evidence: {
       observe:
         'The rays ride shallow gravity gradients. One makes a wide circuit to look back at the ship.',
@@ -88,6 +98,11 @@ export const faunaCatalog: Readonly<Record<FaunaId, FaunaProfile>> = {
     light: 'wary',
     description: 'Jointed glints march along an asteroid face and disappear behind its chips.',
     reaction: 'Ellie follows one with her finger. “It’s taking the shiny bits home.”',
+    sample: {
+      name: 'Crystal crawler plate grains',
+      detail:
+        'The living grains keep aligning with the crystal seams of the asteroid they came from.',
+    },
     evidence: {
       observe:
         'Small bodies crawl over a real asteroid face, pausing at breaks in the rock to feed.',
@@ -105,6 +120,10 @@ export const faunaCatalog: Readonly<Record<FaunaId, FaunaProfile>> = {
     light: 'indifferent',
     description: 'Enormous backs rise out of the dark in slow, deliberate crossings.',
     reaction: 'Ellie stops talking until the last flank has passed. “Can we go where it’s going?”',
+    sample: {
+      name: 'Star whale keel fluid',
+      detail: 'Charged bubbles line up in the vial at the same interval as the whale’s low call.',
+    },
     evidence: {
       observe:
         'One whale rolls before a crossing and the rest follow. Their route predates the nearby wrecks.',
@@ -122,6 +141,10 @@ export const faunaCatalog: Readonly<Record<FaunaId, FaunaProfile>> = {
     light: 'drawn',
     description: 'Dozens of tiny flashes fold into a tight knot and open as the light changes.',
     reaction: 'Ellie presses both palms to the glass. “Look, it’s got little lights like us.”',
+    sample: {
+      name: 'Lantern swarm glow fluid',
+      detail: 'The sealed sample flashes twice whenever the swarm answers across the dark.',
+    },
     evidence: {
       observe:
         'A loose cloud of pinpricks draws close when lit and circles before breaking into smaller knots.',
@@ -140,6 +163,10 @@ export const faunaCatalog: Readonly<Record<FaunaId, FaunaProfile>> = {
     description:
       'Tiny segmented shapes steer toward warm metal and grip it with their hooked feet.',
     reaction: 'Ellie spots a cluster near the rim of the window. “It’s trying to climb in.”',
+    sample: {
+      name: 'Hull parasite seam residue',
+      detail: 'An iridescent thread from the parasite’s foot brightens beside warm ship metal.',
+    },
     evidence: {
       observe: 'The parasites cluster around seams and unfold only while the metal stays warm.',
       scan: 'They collect condensate from the surface. Sharp acceleration makes their grip release.',
@@ -156,6 +183,11 @@ export const faunaCatalog: Readonly<Record<FaunaId, FaunaProfile>> = {
     description:
       'A string of dark coils slips through the cloud, lit briefly where it passes the bright edges.',
     reaction: 'Ellie whispers “There’s more behind it” as the last coil comes into view.',
+    sample: {
+      name: 'Nebula serpent scale dust',
+      detail:
+        'Each dark grain scatters the colors of the cloud in the same order as the serpent’s feeding trail.',
+    },
     evidence: {
       observe:
         'Each animal threads a route through the gas and folds back along the same trail to feed.',
@@ -173,6 +205,11 @@ export const faunaCatalog: Readonly<Record<FaunaId, FaunaProfile>> = {
     description: 'A living contour bigger than any nearby world moves almost too slowly to notice.',
     reaction:
       'Ellie falls quiet. After a while she asks if it can see the ship from all the way over there.',
+    sample: {
+      name: 'Leviathan living skin',
+      detail:
+        'Microscopic bands in the vial repeat the cadence of the currents that cross the leviathan’s flank.',
+    },
     evidence: {
       observe:
         'The limb changes shape. Light from the far edge arrives seconds after the near edge has moved.',
@@ -204,7 +241,25 @@ export type FaunaContact = FaunaSite & {
   readonly state: FaunaState;
   readonly groupSize: number;
   readonly phase: number;
+  readonly sampling?: true;
 };
+
+export type FaunaSampleWork = {
+  readonly kind: 'sample';
+  readonly targetId: string;
+  readonly time: number;
+  readonly lights: boolean;
+  readonly attached: boolean;
+};
+
+export function validFaunaSample(work: FaunaSampleWork): boolean {
+  return (
+    Number.isFinite(work.time) &&
+    work.time >= 0 &&
+    typeof work.lights === 'boolean' &&
+    typeof work.attached === 'boolean'
+  );
+}
 
 export type FaunaContext = {
   readonly position: FloorTile;
@@ -215,9 +270,11 @@ export type FaunaContext = {
   readonly rocks?: readonly SpaceTarget[];
   readonly rockAvailable?: (id: string) => boolean;
   readonly hullOffset?: FloorTile;
+  readonly sample?: FaunaSampleWork;
 };
 
 const tau = Math.PI * 2;
+export const faunaArtRadius = 58;
 const regionWidth = 4;
 const regionSpan = sectorSize * regionWidth;
 const margin = 20_000;
@@ -314,7 +371,11 @@ export function faunaContact(
   attached = false,
 ): FaunaContact {
   const { type, anchor, seed, rock } = site;
-  const { lights = true, position: ship, time, velocity } = context;
+  const { position: ship } = context;
+  const sample = context.sample?.targetId === site.id ? context.sample : undefined;
+  const lights = sample?.lights ?? context.lights ?? true;
+  const time = sample?.time ?? context.time;
+  const onHull = sample?.attached ?? attached;
   const profile = faunaCatalog[type];
   const phaseSeed = (hashCoordinates(seed, 82, universeSeed) % 10000) / 10000;
   const phase = (time / profile.cycle + phaseSeed) % 1;
@@ -335,9 +396,9 @@ export function faunaContact(
   const dx = ship.x - position.x;
   const dy = ship.y - position.y;
   const distance = Math.max(1, Math.hypot(dx, dy));
-  const speed = Math.hypot(velocity.x, velocity.y);
+  const speed = sample ? 0 : Math.hypot(context.velocity.x, context.velocity.y);
   const responseDistance = radius + (type === 'leviathan' ? 1700 : 460);
-  if (attached) {
+  if (onHull) {
     const offset = context.hullOffset ?? { x: 112, y: -46 };
     position = { x: ship.x + offset.x, y: ship.y + offset.y };
     heading = context.heading ?? 0;
@@ -363,11 +424,69 @@ export function faunaContact(
     radius,
     heading,
     visible:
+      !!sample ||
       !rock ||
       (context.rockAvailable?.(rock.id) ??
         (!context.rocks || context.rocks.some(({ id }) => id === rock.id))),
-    state,
+    state: sample && !onHull ? 'observing' : state,
+    ...(sample ? { sampling: true as const } : {}),
     groupSize: profile.herd[0] + (seed % (profile.herd[1] - profile.herd[0] + 1)),
     phase,
+  };
+}
+
+export function serpentSection(part: number, time: number, large: boolean) {
+  const offset = part / (large ? 30 : 24);
+  return {
+    x: 46 - offset * (large ? 94 : 88),
+    y: Math.sin(time * 0.87 - offset * (large ? 9.4 : 8.8)) * (5 + offset * (large ? 9 : 17)),
+    girth: 1 + (1 - offset) ** 0.58 * (large ? 15 : 7),
+  };
+}
+
+const sampleBody: Record<
+  Exclude<FaunaId, 'nebulaSerpent' | 'leviathan'>,
+  readonly [number, number]
+> = {
+  jellyfish: [10, 9],
+  voidRay: [32, 12],
+  crystalCrawler: [9, 5],
+  starWhale: [39, 14],
+  lanternSwarm: [1, 1],
+  hullParasite: [8, 5],
+};
+
+/** A skin point on a held specimen, in the same pose used by the exterior renderer. */
+export function faunaSamplePoint(contact: FaunaContact, ship: FloorTile): FloorTile {
+  const scale = contact.radius / faunaArtRadius;
+  const cos = Math.cos(contact.heading);
+  const sin = Math.sin(contact.heading);
+  const x = (ship.x - contact.position.x) / scale;
+  const y = (ship.y - contact.position.y) / scale;
+  const observer = { x: x * cos + y * sin, y: -x * sin + y * cos };
+  const edge = (x: number, y: number, width: number, height: number) => {
+    const angle = Math.atan2((observer.y - y) / height, (observer.x - x) / width);
+    return { x: x + width * Math.cos(angle), y: y + height * Math.sin(angle) };
+  };
+  let point: FloorTile;
+  if (contact.type === 'leviathan' || contact.type === 'nebulaSerpent') {
+    const large = contact.type === 'leviathan';
+    let nearest = Infinity;
+    point = { x: 0, y: 0 };
+    for (let part = 0; part <= (large ? 30 : 24); part++) {
+      const { x, y, girth } = serpentSection(part, contact.phase * tau, large);
+      const candidate = edge(x, y, girth, girth * 0.9);
+      const distance = Math.hypot(observer.x - candidate.x, observer.y - candidate.y);
+      if (distance >= nearest) continue;
+      point = candidate;
+      nearest = distance;
+    }
+  } else {
+    const [width, height] = sampleBody[contact.type];
+    point = edge(0, 0, width, height);
+  }
+  return {
+    x: contact.position.x + scale * (point.x * cos - point.y * sin),
+    y: contact.position.y + scale * (point.x * sin + point.y * cos),
   };
 }

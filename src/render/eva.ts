@@ -265,12 +265,25 @@ export function drawEvaCrew(
   working: boolean,
   time: number,
   reducedEffects: boolean,
+  sampleAngle?: number,
 ): void {
-  const frame = evaCrewFrame(pose, cargo, working);
+  const frame = evaCrewFrame(pose, cargo, working && sampleAngle === undefined);
   cell(c, art.evaCrew, frame, evaCrewCellSize, x - 16, y - 32);
-  if (cargo === 'coffin' || (cargo === 'ore' && frame !== 12 && frame !== 13))
+  if (cargo && (cargo !== 'ore' || (frame !== 12 && frame !== 13)))
     drawEvaCargo(c, art, x, y, pose.direction, cargo);
-  if (working) {
+  if (sampleAngle !== undefined) {
+    c.save();
+    c.translate(x, y - 17);
+    c.rotate(sampleAngle);
+    const reach = reducedEffects ? 8 : 6 + Math.round((Math.sin(time * 5) + 1) * 1.5);
+    block(c, reach - 4, -2, 2, 4, '#b1b9b9');
+    block(c, reach - 2, -1, 4, 2, '#dadae0');
+    block(c, reach + 1, -3, 8, 6, '#203746');
+    block(c, reach + 2, -2, 6, 4, '#d1ede1');
+    block(c, reach + 5, -1, 3, 2, '#64bfab');
+    block(c, reach + 9, 0, 6, 1, '#dadede');
+    c.restore();
+  } else if (working) {
     const east = pose.direction !== 'west';
     const spark =
       !reducedEffects && Math.floor(time * 5) % 2 === 1
@@ -291,6 +304,13 @@ export function drawEvaCargo(
   cargo: EvaCargo,
 ): void {
   if (!cargo) return;
+  if (cargo === 'sample') {
+    const vial = x + (facing === 'west' ? -11 : 6);
+    block(c, vial, y - 19, 6, 3, '#a6c1c4');
+    block(c, vial, y - 16, 6, 7, '#2d4a4e');
+    block(c, vial + 1, y - 15, 4, 5, '#8be2b9');
+    return;
+  }
   const offset = facing === 'west' ? -21 : 5;
   prop(
     c,

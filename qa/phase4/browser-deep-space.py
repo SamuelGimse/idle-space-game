@@ -17,6 +17,7 @@ button = STARTER['button']
 control = STARTER['control']
 close = STARTER['close']
 export_save = STARTER['export_save']
+import_save = STARTER['import_save']
 work_shift = STARTER['work_shift']
 
 
@@ -134,6 +135,64 @@ def scan_ghost(survey):
     return listing
 
 
+def check_wildlife_sample(page, screenshots):
+    survey = open_survey(page)
+    button(survey, 'Survey contacts').click()
+    listing = survey.get_by_role('complementary', name='Nearby contacts and structures')
+    listing.get_by_role('button', name='Lantern Swarms', exact=False).click()
+    collect = button(survey, 'Collect sample by EVA')
+    expect(collect).to_be_disabled()
+    scan = button(survey, 'Scan contact')
+    if scan.is_enabled():
+        scan.click()
+    expect(collect).to_be_disabled()
+    button(survey, 'Approach contact').click()
+    expect(survey.get_by_text('Autopilot course set.', exact=True)).to_be_visible()
+    wait_for(page, lambda: collect.is_enabled(), seconds=68)
+    collect.click()
+    expect(survey.get_by_text('Callum is taking a syringe and securing the tether.', exact=True)).to_be_visible()
+    wait_for(page, lambda: survey.get_by_text('Sampling EVA · outbound', exact=False).is_visible(), seconds=104)
+    close_survey(survey)
+    partial = export_save(page)
+    mission = partial['eva']['mission']
+    assert mission['plan']['work']['kind'] == 'sample'
+    assert not any(entry['kind'] == 'sample' for entry in partial['deepSpace']['entries'])
+    save_locally(page)
+    page.reload()
+    expect(page.get_by_text('Saved game resumed', exact=True)).to_be_visible()
+
+    # See the actual syringe render during the exterior work phase, then the closed vial on return.
+    page.evaluate("""() => {
+      const ctx = CanvasRenderingContext2D.prototype;
+      const rect = ctx.fillRect;
+      window.samplePaint = {syringe: 0, vial: 0};
+      ctx.fillRect = function (...args) {
+        if (this.fillStyle === '#64bfab' && args[2] === 3 && args[3] === 2) window.samplePaint.syringe++;
+        if (this.fillStyle === '#8be2b9' && args[2] === 4 && args[3] === 5) window.samplePaint.vial++;
+        return rect.apply(this, args);
+      };
+      window.restoreSampleCanvas = () => { ctx.fillRect = rect; };
+    }""")
+    try:
+        wait_for(page, lambda: page.evaluate('window.samplePaint.syringe > 0'), seconds=100)
+        if screenshots:
+            page.screenshot(path=screenshots / 'wildlife-syringe-eva.png')
+        wait_for(page, lambda: page.evaluate('window.samplePaint.vial > 0'), seconds=30)
+    finally:
+        page.evaluate('window.restoreSampleCanvas()')
+    survey = open_survey(page)
+    wait_for(page, lambda: survey.get_by_text('Sampling EVA ·', exact=False).count() == 0, seconds=150)
+    button(survey, 'Discovery archive').click()
+    survey.get_by_role('combobox', name='Discovery type').select_option('sample')
+    expect(survey.get_by_text('Lantern swarm glow fluid', exact=True)).to_be_visible()
+    close_survey(survey)
+    final = export_save(page)
+    samples = [entry for entry in final['deepSpace']['entries'] if entry['kind'] == 'sample']
+    assert len(samples) == 1 and samples[0]['findings'][0]['method'] == 'eva'
+    assert final['eva']['mission'] is None
+    work_shift(page)
+
+
 def desktop(browser, origin, path, previous, screenshots):
     page = browser.new_page(viewport={'width': 1440, 'height': 900}, reduced_motion='reduce')
     errors = []
@@ -165,6 +224,7 @@ def desktop(browser, origin, path, previous, screenshots):
         restore_cargo(page)
 
     check_ellie_sleep(page, screenshots)
+    check_wildlife_sample(page, screenshots)
     survey = open_survey(page)
     expect(survey.get_by_role('combobox', name='Map scale')).to_have_value('0')
     survey.get_by_role('combobox', name='Map scale').select_option('4')
@@ -225,6 +285,54 @@ def desktop(browser, origin, path, previous, screenshots):
     page.close()
 
 
+def manual_flight(browser, origin, path):
+    page = browser.new_page(viewport={'width': 1440, 'height': 900}, reduced_motion='reduce')
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.clock.install()
+    page.goto(origin + path)
+    expect(page.locator('canvas.deck')).to_be_visible()
+
+    def start():
+        work_shift(page)
+        control(page, 'Navigation').click()
+        control(page, 'Start manual flight').click()
+        close(page)
+        control(page, 'Radar').click()
+        hud = page.locator('.flight-hud')
+        wait_for(page, lambda: hud.get_by_text('Manual', exact=True).is_visible(), seconds=64)
+        page.keyboard.down('d')
+        page.clock.run_for(400)
+        assert float(hud.get_by_role('img', name='Speed', exact=False).get_attribute('aria-label').split()[1]) > 0
+        return hud
+
+    hud = start()
+    button(page, 'Inspect Svale wreck').click()
+    control(page, 'Set course').click()
+    page.keyboard.up('d')
+    expect(hud.get_by_text('Autopilot', exact=True)).to_be_visible()
+    assert button(hud, 'Exit manual mode').count() == 0
+
+    # Use a known outer giant just outside its orbit for the manual capture.
+    snapshot = export_save(page)
+    planet = 'sector:-12:-4:outerPlanet'
+    systems = snapshot['systems']
+    systems.update(position={'x': -60646, 'y': -13360}, velocity={'x': 0, 'y': 0},
+                   autoTarget=None, autoRoute=[], braking=False)
+    systems['universe']['discovered'].append(planet)
+    import_save(page, snapshot)
+    hud = start()
+    expect(page.get_by_text('Giant planet -12:-4', exact=True).first).to_be_visible()
+    control(page, 'Enter orbit').click()
+    page.keyboard.up('d')
+    expect(hud.get_by_text('Orbit mode', exact=True)).to_be_visible()
+    expect(button(page, 'Exit orbit')).to_be_visible()
+    end = export_save(page)
+    assert end['systems']['orbitTarget'] == planet and not end['systems']['manualRequested']
+    assert not errors, errors
+    page.close()
+
+
 def mobile(browser, origin, path):
     page = browser.new_page(viewport={'width': 393, 'height': 852}, is_mobile=True,
                             has_touch=True, device_scale_factor=2)
@@ -259,13 +367,14 @@ def main():
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
             desktop(browser, host, args.page, args.previous, args.screenshots)
+            manual_flight(browser, host, args.page)
             mobile(browser, host, args.page)
             browser.close()
     finally:
         server.shutdown()
         server.server_close()
         thread.join()
-    print('PASS compact starter: Deep Space desktop and touch, tethered EVA, reload and Ellie’s bunk')
+    print('PASS compact starter: Deep Space desktop and touch, course and orbit handoffs, ruin and sampling EVA, save migration and Ellie’s bunk')
 
 
 if __name__ == '__main__':

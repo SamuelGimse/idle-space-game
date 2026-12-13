@@ -44,6 +44,7 @@ const categories = [
   { id: 'all', label: 'All discoveries' },
   { id: 'encounter', label: 'Encounters' },
   { id: 'fauna', label: 'Fauna' },
+  { id: 'sample', label: 'Biological samples' },
   { id: 'structure', label: 'Structures' },
   { id: 'planet', label: 'Planet surveys' },
   { id: 'artifact', label: 'Artifacts' },
@@ -125,11 +126,7 @@ const markers = computed<ChartMarkers | null>(() => {
 });
 const canCourse = computed(() => {
   void props.revision;
-  return (
-    !props.session.exclusiveExteriorWork &&
-    !props.session.systems.manualRequested &&
-    !props.session.systems.evaLocked
-  );
+  return !props.session.exclusiveExteriorWork && !props.session.systems.evaLocked;
 });
 const probe = computed(() => {
   void props.revision;
@@ -145,6 +142,13 @@ const reaction = computed(() => {
 });
 const signalProbeReason = computed(() =>
   signal.value?.canProbe ? props.session.surveyProbeRequirement(signal.value.contact.id) : null);
+const samplingSignal = computed(
+  () => eva.value?.kind === 'sample' && eva.value.targetId === signal.value?.contact.id,
+);
+const sampleReason = computed(() =>
+  signal.value?.contact.kind === 'fauna' && !signal.value.sample && !samplingSignal.value
+    ? props.session.faunaSampleRequirement(signal.value.contact.id)
+    : null);
 const structureProbeReason = computed(() =>
   structure.value?.charted ? props.session.surveyProbeRequirement(structure.value.id) : null);
 
@@ -217,6 +221,14 @@ function dispatch(id: string): void {
     props.session.requestSurveyEva(id),
     'Callum is preparing for survey EVA.',
     'No clear tether route. Check the docking point and Airlock.',
+  );
+}
+
+function collectSample(id: string): void {
+  act(
+    props.session.requestFaunaSample(id),
+    'Callum is taking a syringe and securing the tether.',
+    'The tether route is blocked. Reposition the ship and try again.',
   );
 }
 
@@ -300,7 +312,8 @@ function chartEntry(entry: DiscoveryEntry): void {
       >Survey probe · {{ probe.status }}</span>
       <span
         v-else-if="eva?.active"
-      >EVA · {{ eva.phase }} · {{ Math.round(eva.cableLength) }} px tether</span>
+      >{{ eva.kind === 'sample' ? 'Sampling EVA' : 'EVA' }} · {{ eva.phase }} ·
+        {{ Math.round(eva.cableLength) }} px tether</span>
       <button
         v-if="probe?.surveying"
         type="button"
@@ -431,6 +444,24 @@ function chartEntry(entry: DiscoveryEntry): void {
           >
             Order survey EVA
           </button>
+          <button
+            v-if="signal.contact.kind === 'fauna' && !signal.sample && !samplingSignal"
+            type="button"
+            :disabled="!!sampleReason"
+            @click="collectSample(signal.contact.id)"
+          >
+            Collect sample by EVA
+          </button>
+        </div>
+        <small
+          v-if="sampleReason"
+        >{{ sampleReason }}</small>
+        <div
+          v-if="signal.sample"
+          class="evidence"
+        >
+          <strong>Sample aboard · {{ signal.sample.name }}</strong>
+          <p>{{ signal.sample.findings[0]?.detail }}</p>
         </div>
         <small
           v-if="signalProbeReason"
@@ -577,7 +608,7 @@ function chartEntry(entry: DiscoveryEntry): void {
       <p
         v-if="!shown.length"
       >
-        No matching discoveries. Survey a contact, document a planet or explore a ruin to create a
+        No matching discoveries. Survey a contact, collect a sample or explore a ruin to create a
         record.
       </p>
       <details

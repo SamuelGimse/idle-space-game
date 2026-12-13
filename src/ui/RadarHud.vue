@@ -41,6 +41,7 @@ const emit = defineEmits<{
   select: [id: SpaceTargetId];
   inspect: [id: SpaceTargetId];
   course: [id: SpaceTargetId];
+  orbit: [id: SpaceTargetId];
   exitManual: [];
 }>();
 
@@ -193,6 +194,16 @@ function step(direction: number): void {
           Course
         </button>
       </div>
+      <button
+        v-if="target?.orbit"
+        type="button"
+        class="orbit-control"
+        :disabled="!!target.orbit.requirement"
+        :title="target.orbit.requirement ?? undefined"
+        @click="emit('orbit', target.id)"
+      >
+        {{ target.orbit.active ? 'Exit orbit' : 'Enter orbit' }}
+      </button>
     </aside>
   </div>
 </template>
@@ -250,6 +261,10 @@ button {
   min-width: 23px;
   height: 24px;
   padding: 1px 4px;
+}
+.orbit-control {
+  width: 100%;
+  margin-top: 4px;
 }
 button:hover {
   background: #4b4337;
