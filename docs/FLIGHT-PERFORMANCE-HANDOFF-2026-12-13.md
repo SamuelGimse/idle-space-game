@@ -37,3 +37,9 @@ Reproduce with Node 24, `npm ci`, `npm run dev -- --host 127.0.0.1 --port 5178`,
 - The additional older `browser-starter.py` is not green against current compact v5: one attempt stopped at its range-outline assertion; a diagnostic retry passed the outlines and reached its obsolete `bridgeRevision == 4` assertion. The current save revision is 5 in unchanged simulation code. This older script is not the compact progression script used in current CI.
 
 No release HTML, assets, persistence namespaces or planning worklist are changed. Planning owner: review the source and measured limits, then coordinate integration and a separately accepted compact publication. Performance on the player's actual device and long-session saves remains to be checked.
+
+## Integration and publication acceptance
+
+The owner authorized merging PR #109 and publication once tests are green. The latest `main` (`60e89a1`) was merged into the task branch to retain PR #108's powered furnace and canonical iron correction.
+
+The first PR CI run passed nine jobs and stopped at native touch zoom. A local probe reproduced the same assertion by delaying IndexedDB opening 400 ms: touch events arrived while the visible canvas still had its default 300 × 150 buffer and the camera handlers were not installed. The touch browser now waits for the initialized viewport buffer before starting the gesture; its zoom-in, zoom-out, accidental-selection and subsequent-tap assertions are unchanged. Both the ordinary and delayed-start probes pass locally. This establishes a concrete startup race without claiming that every prior touch failure had the same cause.

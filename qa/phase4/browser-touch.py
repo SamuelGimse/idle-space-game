@@ -21,6 +21,12 @@ def run(context, origin, output):
     fit = page.get_by_role('button', name='Fit ship', exact=True)
     expect(canvas).to_be_visible()
     expect(fit).to_have_text('Fit')
+    # Persistence opens asynchronously after Vue inserts the canvas. Its default
+    # 300x150 buffer can be visible before startScene installs the input handlers.
+    page.wait_for_function("""() => {
+        const canvas = document.querySelector('canvas.deck');
+        return canvas && canvas.width === canvas.clientWidth && canvas.height === canvas.clientHeight;
+    }""")
     box = canvas.bounding_box()
     assert box is not None
     x = box['x'] + box['width'] / 2
