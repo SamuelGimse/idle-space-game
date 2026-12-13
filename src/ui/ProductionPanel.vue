@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type {
   AutomaticSmeltingMaterial,
+  FurnaceRecipeId,
   RecipeId,
-  SmeltingRecipeId,
 } from '../content/recipes.ts';
 import type {
   AdvancedMetalId,
@@ -57,10 +57,10 @@ defineProps<{
   temporaryStorage?: boolean;
 }>();
 
-const feed = defineModel<SmeltingRecipeId>('feed', { default: 'smeltIron' });
+const feed = defineModel<FurnaceRecipeId>('feed', { default: 'smeltIron' });
 
 const emit = defineEmits<{
-  order: [id: SmeltingRecipeId];
+  order: [id: FurnaceRecipeId];
   upgrade: [id: UpgradeKind];
   priority: [priority: MachinePriority];
   automaticMaterial: [material: AutomaticSmeltingMaterial];

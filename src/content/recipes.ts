@@ -92,6 +92,7 @@ export const smeltingRecipes = [
 ] as const satisfies readonly (Recipe & { readonly level: number })[];
 
 export type SmeltingRecipeId = (typeof smeltingRecipes)[number]['id'];
+export type FurnaceRecipeId = SmeltingRecipeId | 'R06';
 
 export const automaticSmeltingRecipes = smeltingRecipes.filter(
   (recipe) => recipe.id !== 'reclaimScrap',
@@ -371,4 +372,9 @@ export function recipeInputs(recipe: Recipe): readonly MaterialAmount[] {
 }
 export function isAutonomousRecipe(id: RecipeId): boolean {
   return isSmeltingRecipe(id) || recipeFor(id).autonomous === true;
+}
+
+/** Furnace recipe families include the original catalogue as well as saved prototype jobs. */
+export function isFurnaceRecipe(id: RecipeId): boolean {
+  return isSmeltingRecipe(id) || recipeFor(id).machine?.startsWith('Furnace') === true;
 }

@@ -66,3 +66,27 @@ export function paintIndustrySprite(
   c.restore();
   return true;
 }
+
+/** Emission for independent furnace instances; only powered production calls this. */
+export function paintFurnaceHeat(
+  c: Surface,
+  width: number,
+  height: number,
+  time: number,
+  reduced: boolean,
+): void {
+  const pulse = reduced ? 1 : 0.9 + Math.sin(time * 8) * 0.1;
+  const x = width * 0.5;
+  const y = height * 0.52 - 4;
+  const radius = Math.min(width, height) * 0.48;
+  c.save();
+  const heat = c.createRadialGradient(x, y, 1, x, y, radius);
+  heat.addColorStop(0, '#ffb54d66');
+  heat.addColorStop(0.45, '#f0752c2e');
+  heat.addColorStop(1, '#e64c1800');
+  c.globalCompositeOperation = 'screen';
+  c.globalAlpha = pulse;
+  c.fillStyle = heat;
+  c.fillRect(0, -4, width, height + 4);
+  c.restore();
+}
