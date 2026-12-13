@@ -74,3 +74,16 @@ This longer playthrough found and repaired four real defects: completed physical
 Changes cover content, shared inventory/production/tanks, industry/fleets/drones, flight/universe/migration, rendering, Vue catalogue/skills/inventory, new PNGs/prompts, regressions and repeatable QA/CI. The PR diff is the exact file list. `Arbeidsplan.md` remains the sole worklist; the planning owner should reconcile this evidence there and decide release promotion.
 
 The owner explicitly authorized publication on 13 December 2026. PR #107 was merged as `598c1057a85bc4ef06f1a6459ad18575920b363b`; all ten CI jobs passed for its identical source tree at `45beda0b86fe3547be0b86929a3cab2137b08922`. The exact compact release artifact and provenance are pinned in [the build metadata](starter-deck-build.json). Existing compact saves keep their namespace. Physical touch-device studies and extended balance play are not claimed by automated publication checks.
+
+
+## Furnace follow-up — 13 December 2026
+
+PR #108 fixes the owner-reported missing heat during iron production. Each furnace now emits only while its own smelting job has allocated power; pause, damage and disabled machinery use the existing allocation rules. Independent Furnace I/II/III also show heat in the ship renderer and machine console. Approved static graphics remain unchanged.
+
+Compact manual iron and idle Auto select catalogue recipe R06: one ore to one bar, 10 seconds at base speed and 60 W. Paid legacy `smeltIron` batches keep their original 12 seconds; saved legacy Auto settings select R06 for later batches. Native batch/speed upgrades, portable reload and smelting before Workshop restoration are preserved.
+
+Changed source groups: recipe identity and compatibility; production/session power, state, batch validation and dispatch; renderer/preview; Furnace, Industry and production Vue consoles; five simulation regressions and the furnace/fresh-starter browser checks in CI. The PR diff records the exact file list. `Arbeidsplan.md` remains unchanged.
+
+Local acceptance: `npm run verify` passed all 445 tests in 66 files, all thirteen simulation smoke suites (88 assertions), formatting, lint, types and build. Chromium measured actual emitted pixels on the native furnace and all three independent tiers, with paused/unpowered comparisons and single manual/Auto iron choices. Independent tier II/III visual fixtures seed the machine tier; they do not claim paid tier progression. A fresh no-resource starter run passed Svale EVA/save-load, mining, canonical smelting, Workshop, Pip and hull-room construction. The exact compact publication file also passed furnace, Industry, older-save migration and fresh-starter browsers. All ten source CI jobs passed in run `49139965741`. PR #108 was merged as `ccc4ed1192cbedbb4552bffe21c78831c89e3222`, whose Git tree exactly matches the tested candidate.
+
+Accepted source: `2db07de55c0de0f7fe9fcf495d129eb0da24523a`. The final source commit, CI and artifact hashes are recorded in `starter-deck-build.json`. Next step for the planning owner: reconcile this bounded follow-up with the sole worklist. Physical-device checks and extended balance play are not claimed.

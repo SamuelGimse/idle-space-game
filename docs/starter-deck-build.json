@@ -1,16 +1,17 @@
 {
-  "sourceCommit": "598c1057a85bc4ef06f1a6459ad18575920b363b",
+  "sourceCommit": "2db07de55c0de0f7fe9fcf495d129eb0da24523a",
   "buildRun": null,
   "nodeVersion": "v24.18.1",
-  "artifactGitBlob": "44b0d0f5d25931c9de655951ead595661ffd3f6c",
-  "artifactSha256": "e1e2d3a77128d790189d0d0378f013f60c17f3e0548070151889d35461d75ecd",
+  "artifactGitBlob": "aa244d3a4fcd3d2e61fb84e20a257151df3b688e",
+  "artifactSha256": "8cb2948e508f018b2ee9f72f406d5b67cdebd2dae5f0a4d892caeb029a00cf3e",
   "browserSmoke": "passed",
-  "sourceCiRun": 49124863617,
-  "sourceCiCommit": "45beda0b86fe3547be0b86929a3cab2137b08922",
-  "sourceTree": "93d485f16214a635037bf1239e1bf95a8e2b10f0",
+  "sourceCiRun": 49139965741,
+  "sourceCiCommit": "2db07de55c0de0f7fe9fcf495d129eb0da24523a",
+  "sourceTree": "81adad7075b41fb2997d1510aa0e0383e73c95ad",
   "browserChecks": [
-    "Industry catalogue, original-robot images and individual tank contents",
-    "Physical craft/research and idle Auto without Work slots",
+    "Powered native and independent Furnace I/II/III emission; pause and power-loss comparisons",
+    "Canonical manual and idle Auto iron; paid legacy save compatibility",
+    "Industry catalogue, individual tank contents, physical craft/research and idle Auto",
     "Portable migration from previous published compact v5",
     "Fresh Svale EVA to Pip and physical hull expansion"
   ]

@@ -40,9 +40,11 @@ import {
   equipmentForRecipe,
   equipmentRecipe,
   equipmentRecipes,
+  type FurnaceRecipeId,
   type InstallationKind,
   installationRecipes,
   isAutonomousRecipe,
+  isFurnaceRecipe,
   isInstallationRecipe,
   isSmeltingRecipe,
   recipeFor,
@@ -2101,7 +2103,9 @@ export class CrewSession {
         order.status !== 'smelting' ||
         order.paused ||
         !this.industry.operational(order) ||
-        (isSmeltingRecipe(order.recipeId) && this.systems.furnaceDamaged)
+        (order.stationId === 'furnace' &&
+          isFurnaceRecipe(order.recipeId) &&
+          this.systems.furnaceDamaged)
       )
         continue;
       const demand = productionRecipe(order).powerWatts;
@@ -2312,7 +2316,10 @@ export class CrewSession {
       automaticMaterial: this.automaticSmeltingMaterial,
       idleAutomatic: this.starterDeck
         ? {
-          recipeId: this.industry.machine('furnace')?.autoRecipeId ?? null,
+          recipeId:
+            this.industry.machine('furnace')?.autoRecipeId === 'smeltIron'
+              ? 'R06'
+              : (this.industry.machine('furnace')?.autoRecipeId ?? null),
           choices: this.industry.automaticRecipesFor('furnace'),
         }
         : null,
@@ -2670,7 +2677,9 @@ export class CrewSession {
 
   private requiresWorkshop(order: ProductionOrder): boolean {
     const gear = equipmentForRecipe(order.recipeId);
-    return gear ? gear === 'workshop' : !isSmeltingRecipe(order.recipeId);
+    return gear
+      ? gear === 'workshop'
+      : order.recipeId !== 'R06' && !isSmeltingRecipe(order.recipeId);
   }
 
   private equipmentRoomReady(kind: StationEquipmentId): boolean {
@@ -2743,7 +2752,9 @@ export class CrewSession {
         throw new Error('Invalid saved evolution order');
     }
     for (const order of orders) {
-      const smelting = isSmeltingRecipe(order.recipeId);
+      const smelting =
+        isSmeltingRecipe(order.recipeId) ||
+        (order.recipeId === 'R06' && order.stationId === 'furnace');
       const level = this.equipmentLevels[smelting ? 'smelter' : 'workshop'];
       const minimum = smeltingRecipes.find((recipe) => recipe.id === order.recipeId)?.level ?? 1;
       if (minimum > level || (order.batch ?? 1) > equipmentBatch(level))
@@ -4272,8 +4283,25 @@ export class CrewSession {
     return this.production.carriedMaterial;
   }
 
+  get workingFurnaces(): readonly string[] {
+    const powered = this.poweredProductionIds;
+    return [
+      ...new Set(
+        this.production.activeOrders
+          .filter(
+            (order) =>
+              powered.has(order.id) &&
+              isFurnaceRecipe(order.recipeId) &&
+              (order.stationId === 'furnace' ||
+                this.industry.machine(order.stationId)?.kind.startsWith('Furnace')),
+          )
+          .map((order) => order.stationId),
+      ),
+    ];
+  }
+
   get furnaceWorking(): boolean {
-    return this.production.furnaceWorking && this.furnaceHasPower;
+    return this.workingFurnaces.includes('furnace');
   }
 
   get productionSummary(): string {
@@ -4360,7 +4388,19 @@ export class CrewSession {
 
   get smeltingChoices() {
     const level = this.equipmentLevels.smelter;
-    return smeltingRecipes
+    const choices = this.starterDeck
+      ? [
+        {
+          ...recipeFor('R06'),
+          id: 'R06' as const,
+          label: smeltIron.label,
+          output: smeltIron.output,
+          level: 1,
+        },
+        ...smeltingRecipes.filter((recipe) => recipe.id !== smeltIron.id),
+      ]
+      : smeltingRecipes;
+    return choices
       .filter((recipe) => this.starterDeck || recipe.id === smeltIron.id)
       .map((recipe) => {
         const batch = this.batchFor(recipe.input.material, 'smelter', recipe.input.quantity);
@@ -4386,12 +4426,15 @@ export class CrewSession {
       });
   }
 
-  requestSmelting(id: SmeltingRecipeId): boolean {
+  requestSmelting(id: FurnaceRecipeId): boolean {
     if (id === smeltIron.id) return this.requestSmeltIron();
     const choice = this.smeltingChoices.find((recipe) => recipe.id === id);
     if (!choice?.canOrder) return false;
     this.openFurnaceHatch();
-    return this.queueRecipe(id, 'smelt', choice.batch > 1 ? { batch: choice.batch } : {});
+    return this.queueRecipe(id, 'smelt', {
+      ...(choice.batch > 1 ? { batch: choice.batch } : {}),
+      ...(id === 'R06' ? { stationId: 'furnace' as const } : {}),
+    });
   }
 
   cycleProductionPriority(id: string): boolean {

@@ -5,7 +5,7 @@ import {
 } from 'vue';
 
 import type {
-  SmeltingRecipeId,
+  FurnaceRecipeId,
 } from '../content/recipes.ts';
 import type {
   SpriteSet,
@@ -357,7 +357,7 @@ const {
   toggleControls,
 } = useDeckView(props.sprites, openDeepSpace);
 
-const smelterFeed = ref<SmeltingRecipeId>('smeltIron');
+const smelterFeed = ref<FurnaceRecipeId>('smeltIron');
 
 function useScrap(): void {
   if (furnace.value.condition === 'Unrestored') openRoom('smelter');

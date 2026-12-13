@@ -95,6 +95,13 @@ const automaticRecipes = computed(() => {
   void model.value;
   return machine.value ? props.session.industry.automaticRecipesFor(machine.value.id) : [];
 });
+const automaticRecipeId = computed(() =>
+  machine.value?.autoRecipeId === 'smeltIron' ? 'R06' : (machine.value?.autoRecipeId ?? ''));
+const furnaceWorking = computed(() => {
+  void props.revision;
+  void changed.value;
+  return !!machine.value && props.session.workingFurnaces.includes(machine.value.id);
+});
 function changeMountTarget(event: Event, mineral: boolean): void {
   if (!(event.target instanceof HTMLSelectElement) || !machine.value) return;
   const value = event.target.value;
@@ -493,7 +500,10 @@ function assignFluid(id: string, event: Event): void {
         </header>
         <div
           class="machine-stage"
-          :class="{ dimmed: !machine.enabled || !machine.installed }"
+          :class="{
+            dimmed: !machine.enabled || !machine.installed,
+            'furnace-working': furnaceWorking,
+          }"
         >
           <IndustryArt
             :kind="machine.kind"
@@ -635,7 +645,7 @@ function assignFluid(id: string, event: Event): void {
           <label><PixelIcon
             name="tasks"
           />Auto<select
-            :value="machine.autoRecipeId ?? ''"
+            :value="automaticRecipeId"
             aria-label="Automatic product"
             @change="changeAutomatic"
           >
@@ -1132,6 +1142,13 @@ function assignFluid(id: string, event: Event): void {
 </template>
 
 <style scoped>
+.machine-stage.furnace-working {
+  background: radial-gradient(ellipse at center, #d66a2770, transparent 72%);
+}
+.machine-stage.furnace-working :deep(svg),
+.machine-stage.furnace-working :deep(img) {
+  filter: brightness(1.2) drop-shadow(0 0 7px #f8a345);
+}
 .industry-panel {
   width: min(100%, 960px);
   margin-inline: auto;

@@ -11,6 +11,12 @@
 
 42e applies the existing meal patch to the actual 42d HTML rather than the older 42c TypeScript source. The patch introduces physical portion collection, scheduled meals, food reservation and return, and temporary food bonuses as documented in [the experiment](../experiments/42e-meals/README.md). The experimental IndexedDB database, local storage journal and writer lock have separate names. Export a stable save before testing. Do not import an experimental save back into the stable build.
 
+## Furnace correction — 13 December 2026
+
+Powered native and independent furnaces now emit heat during catalogue smelting, including Furnace II/III and machine consoles. Pause, missing power and disabled machines stop the emission. Compact manual iron and idle Auto share R06 (one ore to one bar, 10 seconds and 60 W at base speed). Existing paid `smeltIron` batches keep their original duration, while later Auto batches use R06. Native smelter upgrades and pre-Workshop progression remain supported.
+
+[PR #108](https://github.com/SamuelGimse/idle-space-game/pull/108) contains the bounded source fix. Local verification passed 445 tests in 66 files, thirteen simulation smoke suites, formatting, lint, types and build. The exact compact artifact passed powered/paused furnace pixel checks, Industry, older-save migration and fresh Svale-to-Pip/hull-room browsers. All ten [source CI jobs passed](https://github.com/SamuelGimse/idle-space-game/actions/runs/49139965741); [build metadata](starter-deck-build.json) record source acceptance and artifact provenance; the [handoff](INDUSTRY-HANDOFF-2026-12-13.md) records the test scope.
+
 ## Industry publication — 13 December 2026
 
 The compact release includes 42 expandable room types, the original production/research/refit catalogue, independent physical machine queues and idle Auto, individual saved tank contents and nine crew skill domains. New overhead room, equipment, material and original-robot images use the existing pixel presentation. Unique finds, manufactured robots/drones, deep and stellar extraction, warp and reversible Echo share the existing physical work and save systems.

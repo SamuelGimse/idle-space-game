@@ -13,6 +13,7 @@ import {
   equipmentRecipe,
   isAutomaticSmeltingRecipe,
   isAutonomousRecipe,
+  isFurnaceRecipe,
   isInstallationRecipe,
   isRecipeId,
   isSmeltingRecipe,
@@ -327,15 +328,15 @@ export function productionStatusLabel(order: ProductionOrder): string {
       );
     case 'carrying-ore':
       if (!recipe.output) return 'Carrying component to equipment';
-      if (isSmeltingRecipe(order.recipeId)) return 'Carrying ore to furnace';
+      if (isFurnaceRecipe(order.recipeId)) return 'Carrying ore to furnace';
       return recipe.stationId === 'sheetPress' || recipe.stationId === 'rodMachine'
         ? 'Carrying materials to the Smelter room'
         : 'Carrying materials to Workshop';
     case 'smelting':
-      if (isSmeltingRecipe(order.recipeId)) return 'Smelting';
+      if (isFurnaceRecipe(order.recipeId)) return 'Smelting';
       return recipe.output ? 'Crafting' : 'Installing equipment';
     case 'ready-output':
-      return isSmeltingRecipe(order.recipeId)
+      return isFurnaceRecipe(order.recipeId)
         ? 'Bars ready for collection'
         : 'Component ready for collection';
     case 'carrying-bar':
@@ -1153,7 +1154,12 @@ export class ProductionOrders {
         continue;
       this.advance(
         order,
-        seconds * (isSmeltingRecipe(order.recipeId) ? efficiency : 1) * this.efficiencyFor(order),
+        seconds *
+          (isSmeltingRecipe(order.recipeId) ||
+          (order.recipeId === 'R06' && order.stationId === 'furnace')
+            ? efficiency
+            : 1) *
+          this.efficiencyFor(order),
       );
     }
   }
