@@ -322,6 +322,10 @@ export class ProductionOrders {
   }
 
   receiveOre(quantity: number, material: OreId = 'ironOre'): void {
+    this.receiveMaterial(material, quantity);
+  }
+
+  receiveMaterial(material: MaterialId, quantity: number): void {
     this.inventory.deposit(material, quantity);
     this.allocateWaiting();
     this.changeCount++;
