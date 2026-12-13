@@ -711,8 +711,13 @@ export class Universe {
       }
     // Planets span multiple sectors. Look them up by region so local flight queries stay small.
     for (const { x, y } of nearbyPlanetSectors(bounds, this.advancedOres)) {
-      append(`sector:${x}:${y}:planet`);
-      if (this.advancedOres) append(`sector:${x}:${y}:outerPlanet`);
+      const original = `sector:${x}:${y}:planet`;
+      if (!this.advancedOres || (x === 0 && y === 0) || this.retained.has(original))
+        append(original);
+      if (this.advancedOres && keepOuterPlanet(x, y)) {
+        const outerPlanet = this.sector(x, y).find(({ kind }) => kind === 'planet');
+        if (outerPlanet) append(outerPlanet.id);
+      }
     }
     return result;
   }

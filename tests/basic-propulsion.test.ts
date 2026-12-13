@@ -32,7 +32,11 @@ test('paid work installs compact drive hardware and deposits repeatable fuel int
     },
   });
   const until = (done: () => boolean) => {
-    for (let step = 0; step < 12_000 && !done(); step++) session.tick(1 / 30);
+    // Poll the saved order state a few times per simulation second.
+    for (let step = 0; step < 12_000; step++) {
+      if (step % 5 === 0 && done()) return;
+      session.tick(1 / 30);
+    }
     expect(done(), session.status).toBe(true);
   };
   const job = (kind: InstallationKind, checkpoint = false) => {
