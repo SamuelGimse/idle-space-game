@@ -278,6 +278,11 @@ export class ShipSystems {
   }
 
   extraElectricDrives: () => number = () => 0;
+  engineSpeed: () => { electric: number; boost: number } = () => ({ electric: 1, boost: 1 });
+  burnExtraDrive: (seconds: number) => void = () => undefined;
+  pilotEfficiency: () => number = () => 1;
+  extraBoostDrives: () => number = () => 0;
+  burnExtraBoost: (seconds: number) => void = () => undefined;
   private get electricDrives(): number {
     return (this.auxiliaryElectricDrive || this.boostFuel ? 2 : 1) + this.extraElectricDrives();
   }
@@ -362,27 +367,39 @@ export class ShipSystems {
 
   private driveStep(dt: number, mass = this.mass): DriveStep {
     const engineAcceleration = (acceleration * this.referenceHullMass) / mass;
-    const electricAcceleration = engineAcceleration * this.electricDrives;
-    const requestedFuel = dt * boostFuelPerSecond;
+    const electricAcceleration =
+      engineAcceleration * (this.electricDrives + this.extraBoostDrives() * boostThrustBonus);
+    const requestedFuel = dt * boostFuelPerSecond * this.pilotEfficiency();
     const fuel = this.boostRequested
       ? Math.min(requestedFuel, this.boostFuel?.snapshot().machine ?? 0)
       : 0;
     if (fuel <= epsilon || !this.boostFuel?.canConsume(fuel)) {
       return {
         acceleration: electricAcceleration,
-        maximumSpeed: this.boostFuel ? boostElectricSpeed : maximumSpeed,
+        maximumSpeed:
+          this.extraBoostDrives() > 0
+            ? Math.max(boostedSpeed, maximumSpeed * this.engineSpeed().boost)
+            : this.boostFuel
+              ? boostElectricSpeed
+              : Math.max(maximumSpeed, maximumSpeed * this.engineSpeed().electric),
         fuel: 0,
       };
     }
     return {
       acceleration:
         electricAcceleration + (engineAcceleration * boostThrustBonus * fuel) / requestedFuel,
-      maximumSpeed: boostedSpeed,
+      maximumSpeed: Math.max(boostedSpeed, maximumSpeed * this.engineSpeed().boost),
       fuel,
     };
   }
 
   private burnFuel(drive: DriveStep, velocityChange: number, dt: number): void {
+    if (velocityChange > epsilon)
+      this.burnExtraDrive(dt * Math.min(1, velocityChange / (drive.acceleration * dt)));
+    if (velocityChange > epsilon && this.extraBoostDrives() > 0)
+      this.burnExtraBoost(
+        dt * this.pilotEfficiency() * Math.min(1, velocityChange / (drive.acceleration * dt)),
+      );
     if (drive.fuel > 0 && velocityChange > epsilon) {
       this.boostFuel?.consume(drive.fuel * Math.min(1, velocityChange / (drive.acceleration * dt)));
     }
@@ -744,7 +761,7 @@ export class ShipSystems {
   }
 
   setCruise(course: CruiseCourse): boolean {
-    const speedLimit = this.boostFuel ? boostedSpeed : maximumSpeed;
+    const speedLimit = this.boostFuel || this.extraBoostDrives() > 0 ? boostedSpeed : maximumSpeed;
     if (!this.ship.starterDeck || this.evaHold || !validCruise(course, speedLimit)) return false;
     this.orbitDestination = null;
     this.manualRequested = false;
@@ -1257,7 +1274,11 @@ export class ShipSystems {
       throw new Error('Invalid battery charge');
     if (
       !pointValid(velocity) ||
-      length(velocity) > (boost ? boostedSpeed : maximumSpeed) + epsilon ||
+      length(velocity) >
+        (boost || this.ship.exteriorEquipment?.some((unit) => unit.kind === 'Boost Engine')
+          ? boostedSpeed
+          : maximumSpeed) +
+          epsilon ||
       (saved?.braking !== undefined && typeof saved.braking !== 'boolean') ||
       (damage &&
         (typeof damage.furnace !== 'boolean' ||
@@ -1331,7 +1352,12 @@ export class ShipSystems {
         target ||
         orbit !== undefined ||
         this.manualRequested ||
-        !validCruise(course, boost ? boostedSpeed : maximumSpeed) ||
+        !validCruise(
+          course,
+          boost || this.ship.exteriorEquipment?.some((unit) => unit.kind === 'Boost Engine')
+            ? boostedSpeed
+            : maximumSpeed,
+        ) ||
         typeof saved?.cruiseStop !== 'boolean' ||
         (saved.cruiseStop && course.obstacles !== 'stop' && !course.waypoint))
     )

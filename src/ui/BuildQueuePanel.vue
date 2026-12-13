@@ -23,6 +23,9 @@ import {
   capabilityReason,
 } from '../sim/workCapabilities.ts';
 import {
+  default as IndustryArt,
+} from './IndustryArt.vue';
+import {
   default as PixelIcon,
 } from './PixelIcon.vue';
 import {
@@ -181,7 +184,12 @@ function drop(index: number): void {
         :title="materialCostDescription(plan.cost)"
         @click="emit('add', plan.kind)"
       >
+        <IndustryArt
+          v-if="isIndustryRoomKind(plan.kind)"
+          :kind="plan.kind"
+        />
         <i
+          v-else
           class="blueprint"
           :class="plan.shape"
           aria-hidden="true"
@@ -350,6 +358,15 @@ function drop(index: number): void {
   flex: 0 1 150px;
   align-content: center;
   text-align: start;
+}
+.blueprint-catalog :deep(.industry-art) {
+  width: 64px;
+  height: 64px;
+  grid-row: span 3;
+}
+.blueprint-catalog.cards button:has(.industry-art) {
+  grid-template-columns: 64px minmax(0, 1fr);
+  flex-basis: 190px;
 }
 .blueprint-catalog.cards .blueprint {
   grid-row: span 2;

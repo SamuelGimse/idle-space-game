@@ -160,6 +160,9 @@ import {
   railCenters,
 } from './hull.ts';
 import {
+  paintIndustrySprite,
+} from './industrySprites.ts';
+import {
   miningExteriorBounds,
   paintBowMiningCannon,
   paintCannonMount,
@@ -252,6 +255,7 @@ export type SceneOptions = {
   furnaceWorking?: boolean;
   robots?: readonly {
     id: string;
+    kind: string;
     feet: FloorTile;
     direction: Facing;
     pose: PipPose;
@@ -284,6 +288,7 @@ export type SceneOptions = {
   probeFloorOpen?: boolean;
   probePosition?: FloorTile;
   dronePosition?: FloorTile;
+  drones?: readonly { id: string; kind: string; position: FloorTile | null }[];
   probeCradle?: 'probeCradle' | 'advancedProbeCradle';
   universe?: Universe;
   pilotSeated?: boolean;
@@ -696,6 +701,21 @@ function depth(
   elliePose: ActorPose,
   botPose: ActorPose | undefined,
 ) {
+  for (const fixture of world.fixtures) {
+    const route = fixture.machine?.pipeRoute;
+    if (!route?.length) continue;
+    c.save();
+    c.strokeStyle = fixture.machine?.enabled === false ? '#514d4e' : '#7098a1';
+    c.lineWidth = 3;
+    c.beginPath();
+    route.forEach((point, index) => {
+      const at = position(point);
+      if (index === 0) c.moveTo(at.x + 8, at.y + 8);
+      else c.lineTo(at.x + 8, at.y + 8);
+    });
+    c.stroke();
+    c.restore();
+  }
   const items: DrawItem[] = furniture
     .filter(
       (entry) =>
@@ -744,6 +764,14 @@ function depth(
       depth: feet.y,
       bounds: { x: feet.x - 12, y: feet.y - 24, width: 24, height: 24 },
       paint: () => {
+        c.save();
+        c.translate(Math.round(feet.x), Math.round(feet.y) - 12);
+        c.rotate(
+          { south: 0, west: Math.PI / 2, north: Math.PI, east: -Math.PI / 2 }[robot.direction],
+        );
+        const painted = paintIndustrySprite(c, art.equipment, robot.kind, -12, -12, 24, 24);
+        c.restore();
+        if (painted) return;
         const activity = robot.cargo ? 3 : robot.pose === 'move' ? 2 : 0;
         const row = activity * 4 + directionRow(robot.direction);
         const frame = Math.floor(time * 4) % 4;
@@ -1276,6 +1304,18 @@ export function startScene(
           paintEvaSolarDamage(composite, art.equipment, solar.x, solar.y);
       }
       for (const equipment of world.exteriorEquipment ?? []) {
+        if (
+          paintIndustrySprite(
+            composite,
+            art.equipment,
+            equipment.kind,
+            equipment.x,
+            equipment.y,
+            equipment.width,
+            equipment.height,
+          )
+        )
+          continue;
         block(composite, equipment.x, equipment.y, equipment.width, equipment.height, '#211e29');
         block(
           composite,
@@ -1531,6 +1571,18 @@ export function startScene(
       paintStarterProbe(screen, time, !!state.reducedEffects);
       screen.restore();
     }
+    for (const drone of state.drones ?? []) {
+      if (!drone.position) continue;
+      const point = relativePoint({
+        x: drone.position.x - flight.x,
+        y: drone.position.y - flight.y,
+      });
+      screen.save();
+      screen.translate(Math.round(point.x), Math.round(point.y));
+      screen.scale(camera.zoom, camera.zoom);
+      paintIndustrySprite(screen, art.equipment, drone.kind, -12, -12, 24, 24);
+      screen.restore();
+    }
     if (state.dronePosition) {
       const point = relativePoint({
         x: state.dronePosition.x - flight.x,
@@ -1656,6 +1708,18 @@ export function startScene(
         if (state.mining?.fragmentMaterial(fragment.id) === 'frozenSeeds')
           paintFrozenSeed(screen, point, Math.max(6, 8 * zoom));
         else paintEvaOre(screen, art.equipment, point.x, point.y, Math.max(3, 7 * zoom));
+      }
+      for (const beam of mining.beams) {
+        const from = relativePoint({ x: beam.from.x - flight.x, y: beam.from.y - flight.y });
+        const to = relativePoint({ x: beam.to.x - flight.x, y: beam.to.y - flight.y });
+        screen.save();
+        screen.strokeStyle = '#8bddd5';
+        screen.lineWidth = Math.max(1, camera.zoom);
+        screen.beginPath();
+        screen.moveTo(from.x, from.y);
+        screen.lineTo(to.x, to.y);
+        screen.stroke();
+        screen.restore();
       }
       for (const shot of mining.projectiles) {
         const point = worldPoint(shot.position);

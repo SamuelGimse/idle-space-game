@@ -275,13 +275,15 @@ export class TransportBot {
     }
   }
 
+  chargerPenalty: (tile: FloorTile) => number = () => 0;
+  efficiency: () => number = () => 1;
   private move(delta: number): void {
     const before = this.travel.feet;
     this.travel.tick(delta);
     if (this.batteryCharge === null) return;
     const after = this.travel.feet;
     const distance = Math.abs(after.x - before.x) + Math.abs(after.y - before.y);
-    this.batteryCharge = Math.max(0, this.batteryCharge - distance);
+    this.batteryCharge = Math.max(0, this.batteryCharge - distance * this.efficiency());
   }
 
   private returnToCharger(delta: number): void {
@@ -305,8 +307,11 @@ export class TransportBot {
       ))
         continue;
       const route = this.travel.findRoute(new Set(station.tiles.map(tileKey)));
-      if (!route || route.length >= shortest) continue;
-      shortest = route.length;
+      const cost = route
+        ? route.length + this.chargerPenalty(route.at(-1) ?? this.travel.position)
+        : Infinity;
+      if (!route || cost >= shortest) continue;
+      shortest = cost;
       destination = { id: rechargeDestination, tiles: station.tiles, facing: station.facing };
     }
     if (!destination) return;

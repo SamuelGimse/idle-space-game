@@ -16,6 +16,18 @@ import {
   default as screen,
 } from '../assets/domestic/televisionL1.png';
 import {
+  default as specialAtlas,
+} from '../assets/industry/computers-relics-v2.png';
+import {
+  default as machinesAtlas,
+} from '../assets/industry/machines-v2.png';
+import {
+  default as robotsAtlas,
+} from '../assets/industry/robots-v2.png';
+import {
+  default as roomsAtlas,
+} from '../assets/industry/rooms-home-v2.png';
+import {
   default as cannon,
 } from '../assets/mining/cannonBase.png';
 import {
@@ -60,6 +72,9 @@ import {
 import {
   default as computer,
 } from '../assets/v21/shipComputerL1.png';
+import {
+  industrySprite,
+} from '../content/industryArt.ts';
 import type {
   MaterialId,
 } from '../content/materials.ts';
@@ -67,7 +82,26 @@ import {
   default as MaterialIcon,
 } from './MaterialIcon.vue';
 
-const props = defineProps<{ kind: string; material?: MaterialId | undefined }>();
+const props = defineProps<{ kind: string; material?: MaterialId | undefined; level?: number }>();
+const sprite = computed(() => industrySprite(props.kind, props.level));
+const slot = computed(() => sprite.value?.index ?? null);
+const atlases = {
+  industrySpecial: specialAtlas,
+  industryRobots: robotsAtlas,
+  industryRooms: roomsAtlas,
+  industryMachines: machinesAtlas,
+};
+const atlasSource = computed(() => atlases[sprite.value?.atlas ?? 'industryMachines']);
+const atlasWidth = computed(() => sprite.value?.width ?? 1254);
+const atlasHeight = computed(() => sprite.value?.height ?? 1254);
+const atlasViewBox = computed(() => {
+  const columns = sprite.value?.columns ?? 8;
+  const rows = sprite.value?.rows ?? 8;
+  const size = atlasWidth.value / columns;
+  const height = atlasHeight.value / rows;
+  const index = slot.value ?? 0;
+  return `${(index % columns) * size + 2} ${Math.floor(index / columns) * height + 2} ${size - 4} ${height - 4}`;
+});
 const family = computed(() => {
   const name = props.kind.toLowerCase();
   if (/solar|prism array/.test(name)) return 'solar';
@@ -108,6 +142,17 @@ const source = computed(() => {
       v-if="material"
       :material="material"
     />
+    <svg
+      v-else-if="slot !== null"
+      :viewBox="atlasViewBox"
+      aria-hidden="true"
+    >
+      <image
+        :href="atlasSource"
+        :width="atlasWidth"
+        :height="atlasHeight"
+      />
+    </svg>
     <svg
       v-else-if="family === 'solar'"
       viewBox="0 0 64 48"

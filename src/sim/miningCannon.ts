@@ -5,6 +5,7 @@ import {
 } from '../content/miningCannonCatalog.ts';
 import type {
   Inventory,
+  MaterialId,
 } from './inventory.ts';
 import type {
   FloorTile,
@@ -84,7 +85,12 @@ export type CannonSnapshot = {
   readonly mountCooldowns?: readonly (readonly [string, number])[];
 };
 
-export type CannonTuning = ReturnType<typeof cannonLevel>;
+export type CannonTuning = ReturnType<typeof cannonLevel> & {
+  readonly targetId?: string;
+  readonly mineral?: MaterialId;
+  readonly beam?: boolean;
+  readonly wreck?: boolean;
+};
 
 export type CannonContext = {
   readonly tuning?: Partial<CannonTuning>;
@@ -95,7 +101,12 @@ export type CannonContext = {
   readonly eastFacing?: boolean;
   readonly forward?: FloorTile;
   readonly clearShot?: ShotClearance;
-  readonly capture?: { ids: readonly string[]; intake: FloorTile; speed: number };
+  readonly capture?: {
+    ids: readonly string[];
+    intake: FloorTile;
+    speed: number;
+    routes?: Readonly<Record<string, { intake: FloorTile; speed: number }>>;
+  };
   readonly mountId?: string;
 };
 
@@ -169,7 +180,13 @@ export class MiningCannon {
   private cooldown = 0;
   private readonly mountCooldowns = new Map<string, number>();
   extractionAllowed: (target: SpaceTarget) => boolean = () => true;
+  targetPreference: (target: SpaceTarget) => number = () => 0;
   onMountShot: (id: string) => void = () => undefined;
+  onBeam: (id: string, seconds: number) => void = () => undefined;
+  private beamSegments: { from: FloorTile; to: FloorTile; pulse: boolean }[] = [];
+  get beams() {
+    return this.beamSegments;
+  }
   private nextShotId = 1;
   private readonly damage = new Map<SpaceTargetId, number>();
   private readonly emitted = new Map<SpaceTargetId, number>();
@@ -240,12 +257,16 @@ export class MiningCannon {
   }
 
   private canHit(target: SpaceTarget | undefined): target is SpaceTarget {
-    return target?.kind === 'asteroid' || (this.expanded && target?.kind === 'comet');
+    return (
+      target?.kind === 'asteroid' ||
+      (this.expanded && (target?.kind === 'comet' || target?.kind === 'wreck'))
+    );
   }
 
   private yieldsFragments(target: SpaceTarget): boolean {
     return (
       target.kind === 'asteroid' ||
+      (this.expanded && target.kind === 'wreck') ||
       (this.expanded &&
         target.kind === 'comet' &&
         (target.id === firstComet || cometContainsSeeds(target.id)))
@@ -348,7 +369,9 @@ export class MiningCannon {
     tuning?: Partial<CannonTuning>,
   ): boolean {
     return (
-      this.automatic && !this.pending && !!this.nearest(muzzle, direction, clearShot, tuning?.range)
+      this.automatic &&
+      !this.pending &&
+      !!this.nearest(muzzle, direction, clearShot, tuning?.range, tuning)
     );
   }
 
@@ -359,7 +382,7 @@ export class MiningCannon {
     tuning?: Partial<CannonTuning>,
   ): FloorTile | undefined {
     if (!this.automatic || this.pending) return undefined;
-    const target = this.nearest(muzzle, direction, clearShot, tuning?.range);
+    const target = this.nearest(muzzle, direction, clearShot, tuning?.range, tuning);
     return target
       ? { x: target.position.x - muzzle.x, y: target.position.y - muzzle.y }
       : undefined;
@@ -370,12 +393,17 @@ export class MiningCannon {
     direction: FiringDirection,
     clearShot?: ShotClearance,
     range = this.settings.range,
+    selection?: Partial<CannonTuning>,
   ): SpaceTarget | undefined {
     return this.universe
       .around(muzzle, range)
       .filter(
         (target) =>
           this.canHit(target) &&
+          (selection?.wreck ? target.kind === 'wreck' : target.kind !== 'wreck') &&
+          (!selection?.targetId || target.id === selection.targetId) &&
+          (!selection?.mineral ||
+            (target.mineral ?? target.ore ?? 'ironOre') === selection.mineral) &&
           this.extractionAllowed(target) &&
           this.targetHealth(target) > 0 &&
           !this.universe.hasExtractionReservation(target.id) &&
@@ -389,7 +417,12 @@ export class MiningCannon {
             this.activeFragments + this.universe.remaining(target.id) <= maxFragments) &&
           (!clearShot || clearShot(this.shotEnd(muzzle, target.position, target))),
       )
-      .sort((a, b) => gap(muzzle, a) - gap(muzzle, b) || compareId(a.id, b.id))[0];
+      .sort(
+        (a, b) =>
+          this.targetPreference(a) - this.targetPreference(b) ||
+          gap(muzzle, a) - gap(muzzle, b) ||
+          compareId(a.id, b.id),
+      )[0];
   }
 
   private shotEnd(start: FloorTile, end: FloorTile, target: SpaceTarget): FloorTile {
@@ -548,11 +581,12 @@ export class MiningCannon {
     const captured: string[] = [];
     this.debris = this.debris.flatMap((fragment) => {
       if (capture?.ids.includes(fragment.id)) {
-        const dx = capture.intake.x - fragment.position.x;
-        const dy = capture.intake.y - fragment.position.y;
+        const receiver = capture.routes?.[fragment.id] ?? capture;
+        const dx = receiver.intake.x - fragment.position.x;
+        const dy = receiver.intake.y - fragment.position.y;
         const distance = Math.hypot(dx, dy);
         const current = Math.hypot(fragment.velocity.x, fragment.velocity.y);
-        const speed = Math.min(capture.speed, current + dt * 24);
+        const speed = Math.min(receiver.speed, current + dt * 24);
         if (distance <= speed * dt + epsilon) {
           captured.push(fragment.id);
           this.collected.add(fragment.id);
@@ -587,6 +621,7 @@ export class MiningCannon {
   tick(dt: number, context: CannonContext): string[] {
     if (!Number.isFinite(dt) || dt <= 0 || dt > fixedStep + epsilon)
       throw new Error('Cannon requires a fixed simulation step');
+    this.beamSegments = [];
     const settings = { ...this.settings, ...context.tuning };
     const captured = this.advanceFragments(dt, context.capture);
     this.visibleImpacts = this.visibleImpacts.flatMap((impact) => {
@@ -606,21 +641,40 @@ export class MiningCannon {
       context.grantedWatts < settings.watts
     )
       return captured;
-    if (context.mountId) {
+    if (context.mountId && !settings.beam) {
       for (const [id, cooldown] of this.mountCooldowns)
         this.mountCooldowns.set(id, Math.max(0, cooldown - dt));
       if ((this.mountCooldowns.get(context.mountId) ?? 0) > epsilon) return captured;
-    } else {
+    } else if (!settings.beam) {
       this.cooldown = Math.max(0, this.cooldown - dt);
       if (this.cooldown > epsilon) return captured;
     }
     const facing =
       context.forward ?? (context.eastFacing ? 'east' : context.southFacing ? 'south' : null);
-    const target = this.nearest(context.muzzle, facing, context.clearShot, settings.range);
+    const target = this.nearest(
+      context.muzzle,
+      facing,
+      context.clearShot,
+      settings.range,
+      settings,
+    );
     if (target && this.nextShotId < Number.MAX_SAFE_INTEGER) {
-      this.fire(context.muzzle, target, facing, context.clearShot, settings);
+      if (settings.beam) {
+        const to = this.shotEnd(context.muzzle, target.position, target);
+        const shot = {
+          id: this.nextShotId++,
+          targetId: target.id,
+          position: context.muzzle,
+          velocity: { x: 0, y: 0 },
+          remainingRange: settings.range,
+          damage: settings.damage * dt,
+        };
+        this.hit(target, shot, to);
+        this.beamSegments.push({ from: context.muzzle, to, pulse: false });
+        if (context.mountId) this.onBeam(context.mountId, dt);
+      } else this.fire(context.muzzle, target, facing, context.clearShot, settings);
       if (context.mountId) this.mountCooldowns.set(context.mountId, settings.cooldownSeconds);
-      if (context.mountId) this.onMountShot(context.mountId);
+      if (context.mountId && !settings.beam) this.onMountShot(context.mountId);
     }
     if (context.mountId)
       this.cooldown = Math.min(
@@ -742,7 +796,7 @@ export class MiningCannon {
         !cannon.canHit(target) ||
         universe.remaining(id) <= 0 ||
         cannon.damage.has(id) ||
-        !Number.isSafeInteger(health) ||
+        !Number.isFinite(health) ||
         health <= 0 ||
         health >= maximumHealth(target)
       )

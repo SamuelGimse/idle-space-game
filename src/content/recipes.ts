@@ -8,6 +8,7 @@ import {
 import {
   extractionOutputRecipes,
   extractionRecipes,
+  fixtureRecipes,
   type IndustryRecipeId,
   industryRecipes,
   researchRecipes,
@@ -310,10 +311,11 @@ export type InstallationRecipeId = (typeof installationRecipes)[InstallationKind
 export type RecipeId =
   SmeltingRecipeId | CraftRecipeId | InstallationRecipeId | EquipmentRecipeId | IndustryRecipeId;
 
-const recipes = [
+export const recipes: readonly Recipe[] = [
   ...industryRecipes,
   ...researchRecipes,
   ...serviceRecipes,
+  ...fixtureRecipes,
   ...upgradeRecipes,
   ...extractionRecipes,
   ...extractionOutputRecipes,

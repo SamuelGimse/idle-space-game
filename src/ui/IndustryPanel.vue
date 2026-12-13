@@ -7,16 +7,23 @@ import {
 import {
   extractionFamilies,
   extractionRecipes,
+  fixtureRecipes,
   industryRecipes,
   industryUpgrades,
   isIndustryRecipe,
   technologies,
 } from '../content/industryCatalog.ts';
 import {
+  isIndustryRoomKind,
+  roomFittings,
+} from '../content/industryRooms.ts';
+import {
+  isMaterialId,
   type MaterialAmount,
   materialNames,
 } from '../content/materials.ts';
 import {
+  isRecipeId,
   type RecipeId,
   recipeInputs,
 } from '../content/recipes.ts';
@@ -47,15 +54,20 @@ const props = defineProps<{
   revision: number;
   rooms: readonly Room[];
   roomId?: string;
+  machineId?: string;
 }>();
 const changed = ref(0);
-const tab = ref('recipes');
+const tab = ref(props.machineId ? 'machines' : 'recipes');
 const selectedRoom = ref(props.roomId ?? 'makerLab');
-const selectedMachine = ref('');
+const selectedMachine = ref(props.machineId ?? '');
 const selectedRecipe = ref('R09');
 const selectedTech = ref('T03');
 const selectedFind = ref('');
-const category = ref('components');
+const category = ref(props.roomId ? 'room' : 'components');
+const fittings = computed(() => {
+  const kind = props.rooms.find((room) => room.id === selectedRoom.value)?.moduleKind;
+  return kind && isIndustryRoomKind(kind) ? roomFittings[kind] : [];
+});
 const query = ref('');
 const warpTarget = ref('wreck');
 const echoSource = ref('');
@@ -81,12 +93,24 @@ const automaticRecipes = computed(() => {
   void model.value;
   return machine.value ? props.session.industry.automaticRecipesFor(machine.value.id) : [];
 });
+function changeMountTarget(event: Event, mineral: boolean): void {
+  if (!(event.target instanceof HTMLSelectElement) || !machine.value) return;
+  const value = event.target.value;
+  const unit = machine.value;
+  if (mineral && value && !isMaterialId(value)) return;
+  action(() =>
+    props.session.industry.setTarget(
+      unit.id,
+      mineral ? (unit.targetId ?? null) : value || null,
+      mineral ? (isMaterialId(value) ? value : null) : (unit.targetMaterial ?? null),
+    ));
+}
 function changeAutomatic(event: Event): void {
   if (!(event.target instanceof HTMLSelectElement) || !machine.value) return;
   const id = machine.value.id;
   const recipe = event.target.value;
   if (!recipe) action(() => props.session.setIndustryAutomatic(id, null));
-  else if (isIndustryRecipe(recipe)) action(() => props.session.setIndustryAutomatic(id, recipe));
+  else if (isRecipeId(recipe)) action(() => props.session.setIndustryAutomatic(id, recipe));
 }
 const finds = computed(() => model.value.finds);
 const find = computed(
@@ -123,16 +147,18 @@ function costFor(inputs: readonly MaterialAmount[]): MaterialCost {
   };
 }
 const recipes = computed(() =>
-  [...industryRecipes, ...extractionRecipes]
+  [...industryRecipes, ...extractionRecipes, ...fixtureRecipes]
     .filter((entry) => entry.label.toLowerCase().includes(query.value.toLowerCase()))
     .filter(
       (entry) =>
         query.value ||
-        (category.value === 'components'
-          ? !!entry.output
-          : category.value === 'extraction'
-            ? entry.id.startsWith('X')
-            : !!entry.installs && !entry.id.startsWith('X')),
+        (category.value === 'room'
+          ? !!entry.installs && (!fittings.value.length || fittings.value.includes(entry.installs))
+          : category.value === 'components'
+            ? !!entry.output
+            : category.value === 'extraction'
+              ? entry.id.startsWith('X')
+              : !!entry.installs && !entry.id.startsWith('X')),
     )
     .map((entry) => {
       const inputs = recipeInputs(entry);
@@ -172,6 +198,12 @@ const upgrades = computed(() => {
   return industryUpgrades.filter(
     (entry) => !props.session.industry.requirement(entry.id as RecipeId, machine.value?.id),
   );
+});
+const droneTarget = ref('');
+const drones = computed(() => {
+  void props.revision;
+  void changed.value;
+  return props.session.industryDrones.readout;
 });
 const robots = computed(() => {
   void props.revision;
@@ -280,7 +312,7 @@ function assignFluid(id: string, event: Event): void {
             aria-label="Recipe categories"
           >
             <button
-              v-for="group in ['components', 'equipment', 'extraction']"
+              v-for="group in ['room', 'components', 'equipment', 'extraction']"
               :key="group"
               type="button"
               :aria-pressed="category === group"
@@ -427,6 +459,7 @@ function assignFluid(id: string, event: Event): void {
         >
           <IndustryArt
             :kind="unit.kind"
+            :level="unit.level"
           /><span>{{ unit.kind }}</span><small><i
             :class="{ off: !unit.enabled || !unit.installed }"
           />L{{ unit.level }} ·
@@ -447,8 +480,57 @@ function assignFluid(id: string, event: Event): void {
         >
           <IndustryArt
             :kind="machine.kind"
+            :level="machine.level"
           />
         </div>
+        <label
+          v-if="machine.mount"
+        >Target<select
+          :value="machine.targetId ?? ''"
+          aria-label="Mount target"
+          @change="changeMountTarget($event, false)"
+        >
+          <option
+            value=""
+          >Nearest valid target</option>
+          <option
+            v-for="target in warpTargets"
+            :key="target.id"
+            :value="target.id"
+          >
+            {{ target.name }}
+          </option>
+        </select></label>
+        <label
+          v-if="machine.mount"
+        >Mineral<select
+          :value="machine.targetMaterial ?? ''"
+          aria-label="Mount mineral"
+          @change="changeMountTarget($event, true)"
+        >
+          <option
+            value=""
+          >Any mineral</option>
+          <option
+            v-for="material in [
+              'ironOre',
+              'copperOre',
+              'titaniumOre',
+              'silicates',
+              'waterIce',
+              'coreMineral',
+              'prismDust',
+            ]"
+            :key="material"
+            :value="material"
+          >
+            {{ material }}
+          </option>
+        </select></label>
+        <small
+          v-if="machine.heat"
+        >Heat {{ Math.floor(machine.heat) }}% ·
+          {{ machine.coolingSeconds ? 'Coolant active' : 'Passive cooling' }}</small>
         <div
           class="readings"
         >
@@ -464,6 +546,70 @@ function assignFluid(id: string, event: Event): void {
             min="0"
             max="1"
           />{{ Math.floor(machine.health * 100) }}%</label>
+        <div
+          v-if="
+            machine.id.startsWith('machine:') &&
+              !machine.mount &&
+              !machine.kind.endsWith('Bot') &&
+              !machine.kind.endsWith('Drone')
+          "
+          class="actions"
+        >
+          <select
+            v-model="selectedRoom"
+            aria-label="Move machine to room"
+          >
+            <option
+              v-for="room in rooms"
+              :key="room.id"
+              :value="room.id"
+            >
+              {{ roomName(room.id) }}
+            </option>
+          </select>
+          <button
+            type="button"
+            title="1 Service kit · physical relocation"
+            @click="
+              action(() =>
+                session.relocateIndustryMachine(machine!.id, selectedRoom, machine!.orientation),
+              )
+            "
+          >
+            Move
+          </button>
+          <button
+            type="button"
+            title="1 Service kit · physical rotation"
+            @click="
+              action(() =>
+                session.relocateIndustryMachine(
+                  machine!.id,
+                  machine!.roomId,
+                  ((machine!.orientation + 90) % 360) as 0 | 90 | 180 | 270,
+                ),
+              )
+            "
+          >
+            Rotate 90°
+          </button>
+        </div>
+        <button
+          v-if="machine.kind.endsWith('Bot') || machine.kind.endsWith('Drone')"
+          type="button"
+          title="1 Service kit · replaces the previous calibration"
+          @click="action(() => session.calibrateIndustryRobot(machine!.id))"
+        >
+          Calibrate · {{ ((machine.calibration ?? 0) * 100).toFixed(1) }}% economy
+        </button>
+        <button
+          v-if="['Ship Scanner', 'Survey Radar', 'Deep Radar'].includes(machine.kind)"
+          type="button"
+          :disabled="!session.systems.orbitTarget"
+          @click="action(() => session.surveyIndustryLayers())"
+        >
+          Survey orbital layers
+        </button>
         <div
           v-if="automaticRecipes.length"
           class="auto-production"
@@ -535,6 +681,84 @@ function assignFluid(id: string, event: Event): void {
             />{{ upgrade.name }}
           </button>
         </div>
+        <div
+          v-if="drones.some((unit) => unit.id === machine?.id)"
+          class="drone-controls"
+        >
+          <label>Mission target<select
+            v-model="droneTarget"
+            aria-label="Drone target"
+          >
+            <option
+              value=""
+            >Choose target</option>
+            <option
+              v-for="target in warpTargets"
+              :key="target.id"
+              :value="target.id"
+            >
+              {{ target.name }}
+            </option>
+          </select></label>
+          <small
+            v-for="unit in drones.filter((entry) => entry.id === machine?.id)"
+            :key="unit.id"
+          >{{ unit.phase }} · {{ Math.floor(unit.charge / 36) }}% ·
+            {{ unit.slot ?? 'Docked' }}</small>
+          <div
+            class="actions"
+          >
+            <button
+              type="button"
+              :disabled="!droneTarget"
+              @click="action(() => session.industryDrones.request(machine!.id, droneTarget))"
+            >
+              Launch
+            </button><button
+              type="button"
+              @click="action(() => session.industryDrones.recall(machine!.id))"
+            >
+              Recall
+            </button><button
+              type="button"
+              :disabled="!droneTarget"
+              @click="action(() => session.industryDrones.setAutomatic(machine!.id, droneTarget))"
+            >
+              Auto target
+            </button><button
+              type="button"
+              @click="action(() => session.industryDrones.setAutomatic(machine!.id, '*'))"
+            >
+              Auto next
+            </button><button
+              type="button"
+              @click="action(() => session.industryDrones.setAutomatic(machine!.id, null))"
+            >
+              Auto off
+            </button>
+          </div>
+        </div>
+        <button
+          v-if="
+            [
+              'Sofa',
+              'Dining Table',
+              'Shower',
+              'Telescope',
+              'Recovery Bed',
+              'Toy Shelf',
+              'Family Picture',
+              'Growing Bed',
+              'Coffee Maker',
+              'Wall Screen',
+              'Bunk',
+            ].includes(machine.kind)
+          "
+          type="button"
+          @click="action(() => session.director.enqueue(machine!.id))"
+        >
+          {{ machine.kind === 'Growing Bed' ? 'Harvest' : 'Visit' }}
+        </button>
         <label
           v-if="machine.kind === 'Fluid Tank'"
         >Tank<select

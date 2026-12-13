@@ -117,7 +117,9 @@ export class CrewDirector {
   private readonly furnaceEfficiency: () => number;
   private readonly gardenGrowth: () => number;
   private readonly piloting: () => boolean;
-  private readonly harvest: () => boolean;
+  private readonly harvest: (stationId: Station['id']) => boolean;
+  additionalGardens: () => readonly Station['id'][] = () => [];
+  additionalLeisure: () => readonly Station['id'][] = () => [];
   private readonly meals: DomesticMeals | null;
   private readonly mayEat: () => boolean;
   private readonly authorizeComputerUpgrade: () => boolean;
@@ -149,7 +151,7 @@ export class CrewDirector {
     productionPowered: () => boolean = () => true,
     prioritizeExternal: () => boolean = () => false,
     canHarvest: () => boolean = () => true,
-    harvest: () => boolean = () => true,
+    harvest: (stationId: Station['id']) => boolean = () => true,
     meals: DomesticMeals | null = null,
     mayEat: () => boolean = () => true,
     authorizeComputerUpgrade: () => boolean = () => travel.ship.layoutId !== 'home-v4',
@@ -681,13 +683,15 @@ export class CrewDirector {
     if (!job) return;
     if (
       workDefinition(job.order.stationId).effect === 'harvest' &&
-      this.gardenReady &&
+      (job.order.stationId !== 'garden' || this.gardenReady) &&
       (job.source === 'manual' || job.source === 'harvest') &&
-      this.harvest()
+      this.harvest(job.order.stationId)
     ) {
       this.gatheredHerbs++;
-      this.gardenReady = false;
-      this.nextGardenReadyAt = this.elapsed + this.gardenGrowth();
+      if (job.order.stationId === 'garden') {
+        this.gardenReady = false;
+        this.nextGardenReadyAt = this.elapsed + this.gardenGrowth();
+      }
     }
     if (job.source === 'maintenance') this.lastMaintenance.set(job.order.stationId, this.elapsed);
     if (job.source === 'manual') this.completedOrders++;
@@ -856,6 +860,8 @@ export class CrewDirector {
       this.startBackground('harvest', 'garden')
     )
       return;
+    if (this.autoHarvest && this.canHarvest())
+      for (const id of this.additionalGardens()) if (this.startBackground('harvest', id)) return;
     if (this.computerRequested && this.startBackground('computer', 'desk')) {
       this.computerRequested = false;
       return;
@@ -868,8 +874,9 @@ export class CrewDirector {
       if (last !== undefined && this.elapsed - last < maintenanceCooldownMinutes) continue;
       if (this.startBackground('maintenance', stationId)) return;
     }
-    for (let i = 0; i < leisureStations.length; i++) {
-      const stationId = leisureStations[this.leisureIndex++ % leisureStations.length];
+    const leisure = [...this.additionalLeisure(), ...leisureStations];
+    for (let i = 0; i < leisure.length; i++) {
+      const stationId = leisure[this.leisureIndex++ % leisure.length];
       if (stationId && this.startBackground('leisure', stationId)) return;
     }
     this.retryAfter = this.elapsed + 1;

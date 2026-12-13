@@ -113,12 +113,21 @@ def run(context, url, output, offline):
     context.add_init_script(RESTORATION['WORK_EFFECTS_PROBE'])
     context.add_init_script('''
         window.magnetRangeDraws = 0;
-        const drawDash = CanvasRenderingContext2D.prototype.setLineDash;
-        CanvasRenderingContext2D.prototype.setLineDash = function (pattern) {
-          if (pattern.length === 2 && pattern[0] === 6 && pattern[1] === 4) {
-            window.magnetRangeDraws++;
-          }
-          return drawDash.call(this, pattern);
+        const fields = new WeakSet();
+        const makeGradient = CanvasRenderingContext2D.prototype.createRadialGradient;
+        CanvasRenderingContext2D.prototype.createRadialGradient = function (...args) {
+          const gradient = makeGradient.apply(this, args);
+          const add = gradient.addColorStop.bind(gradient);
+          gradient.addColorStop = function (offset, color) {
+            if (color === '#6dc1ab40' || color === '#6dc1ab24') fields.add(gradient);
+            return add(offset, color);
+          };
+          return gradient;
+        };
+        const fill = CanvasRenderingContext2D.prototype.fill;
+        CanvasRenderingContext2D.prototype.fill = function (...args) {
+          if (fields.has(this.fillStyle)) window.magnetRangeDraws++;
+          return fill.apply(this, args);
         };
     ''')
     page = open_game(context, url + '?mining=1', errors, offline)

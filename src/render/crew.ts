@@ -42,6 +42,13 @@ export async function loadSprites(): Promise<SpriteSet> {
     loadImage('approved crew atlas', crewAtlasUrl).then(
       (image) => ['approvedCrew', image] as const,
     ),
+    loadImage('industry/computers-relics-v2.png').then(
+      (image) => ['industrySpecial', image] as const,
+    ),
+    loadImage('industry/machines-v2.png').then((image) => ['industryMachines', image] as const),
+    loadImage('industry/robots-v2.png').then((image) => ['industryRobots', image] as const),
+    loadImage('industry/items-robots-v1.png').then((image) => ['industryItems', image] as const),
+    loadImage('industry/rooms-home-v2.png').then((image) => ['industryRooms', image] as const),
   ]);
   const equipment = Object.fromEntries(entries);
   return {

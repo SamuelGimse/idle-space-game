@@ -5,6 +5,9 @@ import type {
   EquipmentArt,
 } from './crew.ts';
 import {
+  paintIndustrySprite,
+} from './industrySprites.ts';
+import {
   block,
   type Surface,
 } from './pixels.ts';
@@ -71,6 +74,32 @@ function paintCultivator(c: Surface): void {
 
 export function paintDomesticFixture(c: Surface, fixture: Fixture, art: EquipmentArt): boolean {
   if (fixture.machine) {
+    if (
+      paintIndustrySprite(
+        c,
+        art,
+        fixture.machine.name,
+        0,
+        -4,
+        fixture.width * 16,
+        fixture.height * 16 + 4,
+        fixture.machine.level,
+        fixture.machine.health,
+        fixture.machine.installed && fixture.machine.enabled !== false,
+      )
+    ) {
+      if (fixture.machine.exhibit)
+        paintIndustrySprite(
+          c,
+          art,
+          fixture.machine.exhibit.kind,
+          3,
+          -3,
+          Math.max(12, fixture.width * 16 - 6),
+          14,
+        );
+      return true;
+    }
     const colors = ['#728982', '#aa8d59', '#748b9c', '#8f738c'];
     const color = colors[fixture.machine.name.length % colors.length] ?? '#728982';
     block(c, 1, -4, fixture.width * 16 - 2, fixture.height * 16 + 2, '#241e28');

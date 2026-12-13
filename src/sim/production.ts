@@ -38,6 +38,7 @@ import {
   movePriorityOrder,
   prioritizedOrders,
   priorityOf,
+  priorityRank,
 } from './orderPriority.ts';
 
 export const machinePriorities = ['off', 'low', 'normal', 'high'] as const;
@@ -65,7 +66,7 @@ export function automaticOrderId(recipe: RecipeId, sequence: number): string {
 }
 
 function acceptsRecipe(id: string, recipeId: RecipeId): boolean {
-  if (isMachineAutomaticOrder(id)) return !!recipeFor(recipeId).output;
+  if (isMachineAutomaticOrder(id)) return !!recipeFor(recipeId).output || recipeId === 'Z8';
   if (id.startsWith('auto-extract-')) return recipeFor(recipeId).machine === 'Extraction';
   if (id.startsWith(ironOrderPrefix)) return recipeId === smeltIron.id;
   return !isAutomaticOrder(id) || isAutomaticSmeltingRecipe(recipeId);
@@ -287,11 +288,13 @@ export class ProductionOrders {
   private readonly workClaims = new Map<string, string>();
   private changeCount = 0;
   private completedCount = 0;
+  orderPreference: (order: ProductionOrder) => number = () => 0;
   automaticPriority: MachinePriority = 'off';
   poweredFor: ((order: ProductionOrder) => boolean) | null = null;
   canReceive: ((order: ProductionOrder) => boolean) | null = null;
   canFeed: ((order: ProductionOrder) => boolean) | null = null;
   canServiceBackground: (() => boolean) | null = null;
+  onServiceDelivery: ((order: ProductionOrder) => boolean) | null = null;
   onDelivery: ((units: number, workerId: string) => void) | null = null;
 
   constructor(
@@ -392,6 +395,11 @@ export class ProductionOrders {
   get pending(): readonly ProductionOrder[] {
     const orders = prioritizedOrders(
       [...this.orders.values()].filter((order) => !terminal(order.status)),
+    );
+    orders.sort(
+      (a, b) =>
+        priorityRank(priorityOf(a)) - priorityRank(priorityOf(b)) ||
+        this.orderPreference(a) - this.orderPreference(b),
     );
     return orders.some((order) => isMachineAutomaticOrder(order.id))
       ? [
@@ -793,6 +801,8 @@ export class ProductionOrders {
         if (fluids.length && !this.inventory.withdrawPart('production:' + order.id, fluids))
           throw new Error('Reserved fluid missing at machine inlet');
         this.transition(order, 'smelting');
+        if (order.recipeId === 'Z8' && this.onServiceDelivery?.(order))
+          this.transition(order, 'completed');
         this.onDelivery?.(
           solids.reduce((sum, input) => sum + input.quantity, 0),
           workerId,

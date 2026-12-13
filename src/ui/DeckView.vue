@@ -161,6 +161,7 @@ const {
   analyzeAlienSample,
   activateAlienSample,
   chooseEngineeringBranch,
+  chooseSkillBranch,
   surveySession,
   surveyRevision,
   planetSurvey,
@@ -378,6 +379,7 @@ const panelIcons = {
   doors: 'door',
   lights: 'lamp',
   furniture: 'cargo',
+  industryMachine: 'settings',
   tasks: 'tasks',
   station: 'tasks',
   skills: 'tasks',
@@ -960,10 +962,19 @@ function changeTransportPolicy(event: Event): void {
               @analyze="analyzeAlienSample"
               @activate="activateAlienSample"
             />
+            <IndustryPanel
+              v-else-if="panel === 'industryMachine' && selection"
+              :key="selection.id"
+              :session="surveySession"
+              :revision="surveyRevision"
+              :rooms="surveySession.shipRooms"
+              :machine-id="selection.id"
+            />
             <CrewSkills
               v-else-if="panel === 'skills'"
               :progress="crewProgress"
               @engineering-branch="chooseEngineeringBranch"
+              @specialization="chooseSkillBranch"
               @alien-lab="show('alienLab')"
             />
             <small

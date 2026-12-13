@@ -601,8 +601,9 @@ export class Universe {
   get collectorLevel(): number {
     return this.collector;
   }
+  extraRadarRange: () => number = () => 0;
   get radarRange(): number {
-    return radarRanges[this.radar - 1] ?? radarRanges[0];
+    return Math.max(radarRanges[this.radar - 1] ?? radarRanges[0], this.extraRadarRange());
   }
 
   private sector(x: number, y: number): readonly SpaceTarget[] {
@@ -674,12 +675,16 @@ export class Universe {
     return claim && { ...claim };
   }
 
-  reserveExtraction(owner: string, targetId: SpaceTargetId): boolean {
+  reserveExtraction(
+    owner: string,
+    targetId: SpaceTargetId,
+    kind: 'asteroid' | 'wreck' = 'asteroid',
+  ): boolean {
     if (
       !validExtractionOwner(owner) ||
       this.claims.has(owner) ||
       !this.isKnown(targetId) ||
-      this.base(targetId)?.kind !== 'asteroid' ||
+      this.base(targetId)?.kind !== kind ||
       this.hasExtractionReservation(targetId) ||
       this.remaining(targetId) < 1
     )
@@ -705,7 +710,7 @@ export class Universe {
     const claim = this.claims.get(owner);
     if (!claim?.cargo || this.delivering.has(owner)) return false;
     const target = this.base(claim.targetId);
-    const ore = target?.mineral ?? target?.ore ?? 'ironOre';
+    const ore = target?.kind === 'wreck' ? 'scrap' : (target?.mineral ?? target?.ore ?? 'ironOre');
     this.delivering.add(owner);
     try {
       if (!receive(ore)) return false;
@@ -1016,7 +1021,7 @@ export class Universe {
           typeof claim.cargo !== 'boolean' ||
           claims.has(claim.owner) ||
           !discovered.has(claim.targetId) ||
-          target?.kind !== 'asteroid'
+          (target?.kind !== 'asteroid' && target?.kind !== 'wreck')
         )
           throw new Error('Invalid extraction claim');
         const removed = depletion.get(target.id) ?? 0;

@@ -4,6 +4,10 @@ import {
 } from 'vue';
 
 import {
+  isSpecializedSkill,
+  type SpecializedSkill,
+} from '../content/skillTrees.ts';
+import {
   type EngineeringBranch,
   engineeringBranches,
 } from '../sim/crewProgression.ts';
@@ -18,7 +22,11 @@ import {
 } from './ReadoutGauge.vue';
 
 defineProps<{ progress: CrewSession['crewProgress'] }>();
-const emit = defineEmits<{ engineeringBranch: [branch: EngineeringBranch | null]; alienLab: [] }>();
+const emit = defineEmits<{
+  engineeringBranch: [branch: EngineeringBranch | null];
+  alienLab: [];
+  specialization: [skill: SpecializedSkill, branch: 'a' | 'b' | null];
+}>();
 const treeOpen = ref(false);
 const branchCards = {
   shipwright: {
@@ -103,6 +111,9 @@ const skills = {
   },
 } as const;
 
+function chooseSpecialization(skill: string, index: number): void {
+  if (isSpecializedSkill(skill)) emit('specialization', skill, index === 0 ? 'a' : 'b');
+}
 function experienceText(earned: number, required: number): string {
   return `${Math.floor(earned + 1e-8)} / ${required} XP`;
 }
@@ -172,6 +183,43 @@ function experienceText(earned: number, required: number): string {
             class="bonus"
           >+{{ ((entry.speed - 1) * 100).toFixed(1) }}% speed</small>
         </div>
+        <details
+          v-if="entry.choices"
+          class="specialization"
+        >
+          <summary>
+            {{
+              entry.branch
+                ? entry.choices[entry.branch === 'a' ? 0 : 1].name
+                : 'Specialization · L3'
+            }}
+          </summary>
+          <div
+            class="branch-choices"
+          >
+            <button
+              v-for="(choice, index) in entry.choices"
+              :key="choice.name"
+              class="branch"
+              type="button"
+              :disabled="entry.level < 3"
+              :aria-pressed="entry.branch === (index === 0 ? 'a' : 'b')"
+              @click="chooseSpecialization(entry.skill, index)"
+            >
+              <PixelIcon
+                :name="skills[entry.skill].icon"
+              /><span><strong>{{ choice.name }}</strong><span
+                v-for="(effect, tier) in choice.effects"
+                :key="effect"
+                class="branch-effect"
+                :class="{
+                  available: entry.tier > tier,
+                  active: entry.tier > tier && entry.branch === (index === 0 ? 'a' : 'b'),
+                }"
+              ><b>L{{ [3, 8, 15][tier] }}</b><small>{{ effect }}</small></span></span>
+            </button>
+          </div>
+        </details>
       </li>
     </ul>
     <section
@@ -238,6 +286,14 @@ function experienceText(earned: number, required: number): string {
 </template>
 
 <style scoped>
+.specialization {
+  grid-column: 1 / -1;
+}
+.specialization summary {
+  cursor: pointer;
+  font-size: 11px;
+  color: #a4c3bc;
+}
 .skills {
   display: grid;
   gap: 7px;

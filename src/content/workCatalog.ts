@@ -17,5 +17,7 @@ const definitions: Partial<Record<Station['id'], WorkDefinition>> = {
 };
 
 export function workDefinition(stationId: Station['id']): WorkDefinition {
-  return definitions[stationId] ?? inspection;
+  return stationId.startsWith('machine:growing-bed-')
+    ? { duration: 7, requirement: 'available', effect: 'harvest' }
+    : (definitions[stationId] ?? inspection);
 }

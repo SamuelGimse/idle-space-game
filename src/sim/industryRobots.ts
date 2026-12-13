@@ -77,8 +77,12 @@ export class IndustryRobots {
   }
   sync(): void {
     for (const machine of this.industry.installed) {
-      const role = manufacturedRobotRoles[machine.kind];
-      if (!role || this.robots.has(machine.id)) continue;
+      const role =
+        machine.kind === 'Restored Bot'
+          ? (machine.robotRole ?? 'haulBot')
+          : manufacturedRobotRoles[machine.kind];
+      if (!role || role === 'miningDrone' || role === 'salvageDrone' || this.robots.has(machine.id))
+        continue;
       const bot = new TransportBot(
         this.world,
         this.production,
@@ -93,6 +97,7 @@ export class IndustryRobots {
         (creation ? stationFor(creation.stationId, this.world)?.tiles[0] : undefined) ??
           machine.approach,
       );
+      bot.efficiency = () => 1 - (machine.calibration ?? 0);
       const robot = { bot, role, workId: null };
       this.robots.set(machine.id, robot);
       this.actors.add(
@@ -112,6 +117,12 @@ export class IndustryRobots {
     return [...this.robots].map(([id, { bot, role, workId }]) => ({
       id,
       role,
+      kind: this.industry.machine(id)?.kind ?? 'Hauler Bot',
+      name:
+        this.industry.items.find((find) => find.id === this.industry.machine(id)?.originalFindId)
+          ?.name ??
+        this.industry.machine(id)?.kind ??
+        id,
       workId,
       status: workId ? 'Working · ' + workId : bot.status,
       feet: bot.travel.feet,
@@ -131,11 +142,26 @@ export class IndustryRobots {
       return isInstallationRecipe(order.recipeId) && !order.recipeId.startsWith('T');
     return role === 'utilityBot';
   }
+  energyTechnician: () => boolean = () => false;
+  coordinator: () => boolean = () => false;
   tick(seconds: number, power: number): number {
     this.sync();
     let used = 0;
-    for (const [id, robot] of this.robots) {
+    const units = [...this.robots];
+    if (this.coordinator())
+      units.sort((a, b) => Number(a[1].role === 'utilityBot') - Number(b[1].role === 'utilityBot'));
+    for (const [id, robot] of units) {
       const { bot, role } = robot;
+      bot.chargerPenalty = (tile) =>
+        this.energyTechnician()
+          ? [...this.robots.values()].filter(
+            (other) =>
+              other !== robot &&
+                other.bot.travel.active?.tiles.some(
+                  (point) => point.x === tile.x && point.y === tile.y,
+                ),
+          ).length * 15
+          : 0;
       const enabled = this.industry.machine(id)?.enabled === true;
       const holding = !!this.production.carriedMaterialFor(id);
       if (enabled || holding) this.processor.reserve(id, role);
@@ -150,6 +176,7 @@ export class IndustryRobots {
       }
       let work = robot.workId ? this.production.get(robot.workId) : undefined;
       if (
+        !bot.canTakeLoad ||
         !work ||
         work.status !== 'smelting' ||
         work.paused ||
