@@ -1,18 +1,16 @@
 {
-  "sourceCommit": "2331023b998b88a23145ad779290135a4633f759",
-  "buildRun": null,
-  "nodeVersion": "v24.18.1",
-  "artifactGitBlob": "a672d26598629978e945b01d92403f6c97c12e6b",
-  "artifactSha256": "f788288eb712733a5ae0f7de12f77879017aa6e48165564fe974ee87d927ab00",
+  "sourceCommit": "925037d20d29cb01a89b0418416131879da7a579",
+  "buildRun": 49154262524,
+  "nodeVersion": "v24.22.3",
+  "artifactGitBlob": "6537f0d57505d1d42714155cbc929f6325f5c623",
+  "artifactSha256": "ad8f6f13916bc8b2bf8b7e5a4488d153a1f1f99931b163145c330218de93db19",
   "browserSmoke": "passed",
-  "sourceCiRun": 49148882882,
-  "sourceCiCommit": "488a690cac4950a213387e4c8cb83207c3b14ef1",
-  "sourceTree": "70a98bf2311dd5e52634c579696fa52ef076d405",
+  "sourceCiRun": 49153949844,
+  "sourceCiCommit": "925037d20d29cb01a89b0418416131879da7a579",
+  "sourceTree": "47f4c99169c1433b93d63c64f5b06e062fdcb8d5",
   "browserChecks": [
-    "Powered native and independent Furnace I/II/III emission and canonical iron retained",
-    "Industry catalogue, individual tank contents, physical craft/research and idle Auto",
-    "Portable save migration from the previous published compact v5",
-    "Fresh Svale EVA/save-load, physical mining/collection, smelting, Pip and hull expansion",
-    "Deep Space desktop/touch, manual flight, anomaly/orbit courses and EVA"
+    "WebGL2 sky texture orientation, alpha, resize, parity and context loss",
+    "Exact compact artifact Deep Space GPU-mode request and previous-save migration",
+    "Exact compact artifact furnace, Industry and fresh Svale/Pip/hull-room progression"
   ]
 }

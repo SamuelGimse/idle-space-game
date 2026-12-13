@@ -11,6 +11,12 @@
 
 42e applies the existing meal patch to the actual 42d HTML rather than the older 42c TypeScript source. The patch introduces physical portion collection, scheduled meals, food reservation and return, and temporary food bonuses as documented in [the experiment](../experiments/42e-meals/README.md). The experimental IndexedDB database, local storage journal and writer lock have separate names. Export a stable save before testing. Do not import an experimental save back into the stable build.
 
+## Experimental GPU sky — 13 December 2026
+
+PR #110 adds an opt-in WebGL 2 starfield, nebula, biome haze and space dust backend. Append `?renderer=webgl2` to the compact starter URL to request GPU sky rendering. Canvas 2D is the default and fallback. Ship, lighting and other scene passes remain Canvas 2D. Performance improvements are not yet established.
+
+Source `925037d20d29cb01a89b0418416131879da7a579`; source verification [CI 49153949844](https://github.com/SamuelGimse/idle-space-game/actions/runs/49153949844). The exact compact HTML passed the release browser checks recorded in [build metadata](starter-deck-build.json). The existing save format and other published editions are unchanged.
+
 ## Flight and magnetic collection performance — 13 December 2026
 
 [PR #109](https://github.com/SamuelGimse/idle-space-game/pull/109) reduces lighting readbacks, reuses the magnetic field texture, avoids rendering invisible fragments and accelerates capture selection. Local seeded probes measured 23% higher flight FPS, 16% with 512 visible fragments under magnetic attraction and 47% with offscreen fragments. The stationary scene showed no improvement; these figures are host-specific measurements.
