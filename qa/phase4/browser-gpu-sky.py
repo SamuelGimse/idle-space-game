@@ -109,7 +109,7 @@ def main():
     url = f'http://127.0.0.1:{port}'
     server = subprocess.Popen(
         ['node', 'node_modules/vite/bin/vite.js', '--host', '127.0.0.1',
-         '--port', str(port), '--strictPort'],
+         '--port', str(port), '--strictPort', '--bypass-lock'],
         cwd=ROOT,
     )
     try:

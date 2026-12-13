@@ -255,7 +255,8 @@ export class GpuSky implements SkyPainter {
       this.textures.set(image, cached);
     }
     const alpha = this.globalAlpha;
-    this.quad(cached, this.imageSmoothingEnabled, x, y, width, height, [alpha, alpha, alpha, alpha]);
+    const color: Color = [alpha, alpha, alpha, alpha];
+    this.quad(cached, this.imageSmoothingEnabled, x, y, width, height, color);
   }
 
   /** Returns false on failure so the caller can repaint the same frame with Canvas 2D. */
