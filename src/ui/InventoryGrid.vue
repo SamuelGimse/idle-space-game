@@ -10,10 +10,15 @@ import type {
   StockView,
 } from '../sim/inventory.ts';
 import {
+  type GridStock,
   inventoryPage,
+  materialIds,
   slotDescription,
   slotsPerPage,
 } from '../sim/inventoryGrid.ts';
+import {
+  default as MaterialIcon,
+} from './MaterialIcon.vue';
 
 const props = defineProps<{
   ore: StockView;
@@ -27,27 +32,43 @@ const props = defineProps<{
 }>();
 const page = ref(0);
 const selected = ref(0);
-const pageSize = computed(() => (props.docked ? 8 : slotsPerPage));
-const grid = computed(() =>
-  inventoryPage(
-    {
-      ironOre: props.ore,
-      ironBar: props.bars,
-      ...(props.scrap ? { scrap: props.scrap } : {}),
-      ...(props.frozenSeeds ? { frozenSeeds: props.frozenSeeds } : {}),
-      ...props.components,
-      ...props.metals,
-    },
-    page.value,
-    pageSize.value,
-  ));
-const description = computed(() => {
-  const slot = grid.value.slots.find((entry) => entry.index === selected.value);
-  return slot ? slotDescription(slot) : 'Select an inventory slot';
+const stock = computed<GridStock>(() => ({
+  ironOre: props.ore,
+  ironBar: props.bars,
+  ...(props.scrap ? { scrap: props.scrap } : {}),
+  ...(props.frozenSeeds ? { frozenSeeds: props.frozenSeeds } : {}),
+  ...props.components,
+  ...props.metals,
+}));
+const grid = computed(() => inventoryPage(stock.value, page.value));
+const slots = computed(() => {
+  if (!props.docked) return grid.value.slots;
+  const materials = materialIds.flatMap((material, index) => {
+    const entry = stock.value[material];
+    return entry?.total
+      ? [
+        {
+          index,
+          material,
+          quantity: entry.total,
+          reserved: entry.reserved,
+          available: entry.available,
+        },
+      ]
+      : [];
+  });
+  return materials.length ? materials : grid.value.slots.slice(0, 1);
 });
+const selectedSlot = computed(
+  () =>
+    slots.value.find((entry) => entry.index === selected.value) ??
+    (props.docked ? slots.value[0] : undefined),
+);
+const description = computed(() =>
+  selectedSlot.value ? slotDescription(selectedSlot.value) : 'Select an inventory slot');
 function changePage(displacement: number): void {
   page.value = grid.value.page + displacement;
-  selected.value = page.value * pageSize.value;
+  selected.value = page.value * slotsPerPage;
 }
 </script>
 
@@ -67,20 +88,19 @@ function changePage(displacement: number): void {
       class="inventory-grid"
     >
       <button
-        v-for="slot in grid.slots"
+        v-for="slot in slots"
         :key="slot.index"
         type="button"
         class="inventory-slot"
         :class="{ reserved: slot.reserved > 0, empty: !slot.material }"
         :title="slotDescription(slot)"
         :aria-label="slotDescription(slot)"
-        :aria-pressed="selected === slot.index"
+        :aria-pressed="selectedSlot?.index === slot.index"
         @click="selected = slot.index"
       >
-        <span
+        <MaterialIcon
           v-if="slot.material"
-          class="material-icon"
-          :class="slot.material"
+          :material="slot.material"
         />
         <span
           v-if="slot.material"
@@ -93,6 +113,7 @@ function changePage(displacement: number): void {
       </button>
     </div>
     <div
+      v-if="!docked"
       class="grid-title"
     >
       <button
@@ -127,11 +148,21 @@ function changePage(displacement: number): void {
   gap: 6px;
 }
 .docked .inventory-grid {
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  max-width: 282px;
+  display: flex;
+  flex-wrap: wrap;
+  max-width: none;
 }
 .docked .inventory-slot {
-  max-height: 30px;
+  min-inline-size: 42px;
+  min-block-size: 35px;
+  aspect-ratio: auto;
+  padding: 3px 4px 1px;
+  display: grid;
+  justify-items: center;
+}
+.docked .material-icon,
+.docked .quantity {
+  position: static;
 }
 .grid-title {
   display: flex;
@@ -170,41 +201,12 @@ function changePage(displacement: number): void {
 .material-icon {
   position: absolute;
   inset: 12%;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: contain;
-  image-rendering: pixelated;
+  width: auto;
+  height: auto;
 }
-.scrap,
-.ironOre,
-.copperOre,
-.titaniumOre {
-  background-image: url('../assets/items/stockIronOre.png');
-}
-.ironBar,
-.copperBar,
-.titaniumBar {
-  background-image: url('../assets/items/stockIronIngot.png');
-}
-.copperOre,
-.copperBar {
-  filter: sepia(0.85) saturate(1.8) hue-rotate(342deg);
-}
-.titaniumOre,
-.titaniumBar {
-  filter: sepia(0.6) saturate(1.8) hue-rotate(162deg);
-}
-.metalPlate {
-  background-image: url('../assets/items/stockMetalPlate.png');
-}
-.mechanicalPart {
-  background-image: url('../assets/items/stockMechanicalPart.png');
-}
-.metalRod {
-  background-image: url('../assets/items/stockMetalRod.png');
-}
-.frozenSeeds {
-  background-image: url('../assets/items/stockFrozenSeeds.png');
+.docked .material-icon {
+  width: 18px;
+  height: 18px;
 }
 .quantity,
 .reservation {

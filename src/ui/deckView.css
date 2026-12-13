@@ -737,7 +737,7 @@ select {
   --edge-left: max(8px, env(safe-area-inset-left));
   --edge-right: max(8px, env(safe-area-inset-right));
   --edge-bottom: env(safe-area-inset-bottom, 0px);
-  --hud-page: clamp(80px, 12dvh, 112px);
+  --hud-content-limit: min(38dvh, 300px);
   --toolbar-overlay-height: 36px;
   --radar-size: clamp(120px, 15vw, 202px);
   --radar-top: calc(var(--edge-top) + 45px);
@@ -857,12 +857,13 @@ select {
   height: 27px;
   min-width: 0;
   font-size: 14px;
-  padding: 0 145px 0 0;
+  justify-content: flex-start;
+  padding: 0 48px 0 0;
   background: none;
 }
 .edge-hud .edge-station .detail {
   min-height: 27px;
-  padding-inline-end: 145px;
+  padding-inline-end: 36px;
   display: flex;
   align-items: center;
   gap: 5px;
@@ -877,74 +878,66 @@ select {
 .edge-hud .edge-panel :deep(button),
 .edge-hud .edge-station :deep(button) {
   min-height: 26px;
-  height: 26px;
+  height: auto;
   font-size: 12px;
   padding: 1px 6px;
   gap: 4px;
   white-space: normal;
 }
-.edge-hud :deep(.hud-flow) {
+.edge-hud .edge-panel :deep(.inventory.docked .inventory-slot) {
+  min-height: 38px;
+  padding: 3px 4px 1px;
+  gap: 0;
+}
+.edge-hud :deep(.bar-content) {
   color: #e6cdb0;
   overflow-wrap: anywhere;
 }
-.edge-hud :deep(.hud-flow > :is(button, small, strong, label, span)) {
+.edge-hud :deep(.bar-content > :is(button, small, strong, label, span)) {
   display: inline-flex;
   vertical-align: middle;
   margin: 1px 5px 3px 0;
-  break-inside: avoid;
 }
-.edge-hud :deep(.hud-flow > small) {
+.edge-hud :deep(.bar-content > small) {
   line-height: 1.25;
   max-width: 100%;
 }
-.edge-hud :deep(.hud-flow > :is(.queue-row, .gauges, .readout)) {
-  break-inside: avoid;
+.edge-hud :deep(.bar-content > :is(.queue-row, .gauges, .readout)) {
   padding: 4px;
   gap: 4px 7px;
   margin-bottom: 4px;
 }
-.edge-hud :deep(.hud-flow .choices) {
+.edge-hud :deep(.bar-content .choices) {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
   margin-bottom: 3px;
 }
-.edge-hud :deep(.hud-flow .choices button) {
+.edge-hud :deep(.bar-content .choices button) {
   flex: 0 0 auto;
-  break-inside: avoid;
 }
-.edge-hud
-  :deep(
-    .hud-flow :is(.queue-list, .build-list, .work-queue, .production-panel, .build-queue, .recipe)
-  ) {
-  display: block;
+.edge-hud :deep(.bar-content .queue-list) {
   max-height: none;
   overflow: visible;
-  scrollbar-gutter: auto;
 }
-.edge-hud :deep(.hud-flow :is(.queue-row, .build-row, .order, .equipment-progress)) {
-  break-inside: avoid;
-}
-.edge-hud :deep(.hud-flow :is(.tabs, .build-actions, .row-controls)) {
+.edge-hud :deep(.bar-content :is(.tabs, .build-actions, .row-controls)) {
   gap: 4px;
   margin-bottom: 3px;
-  break-inside: avoid;
 }
-.edge-hud :deep(.hud-flow .cruise) {
-  break-inside: avoid;
+.edge-hud :deep(.bar-content .cruise) {
   gap: 3px 7px;
   margin-bottom: 4px;
 }
-.edge-hud :deep(.hud-flow .cruise > strong) {
+.edge-hud :deep(.bar-content .cruise > strong) {
   display: none;
 }
-.edge-hud :deep(.hud-flow label) {
+.edge-hud :deep(.bar-content label) {
   gap: 4px;
 }
-.edge-hud :deep(.hud-flow :is(select, input)) {
+.edge-hud :deep(.bar-content :is(select, input)) {
   padding: 2px 4px;
 }
-.edge-hud :deep(.hud-flow .food-slots) {
+.edge-hud :deep(.bar-content .food-slots) {
   width: min(250px, 100%);
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 2px;
@@ -969,7 +962,6 @@ select {
 @media (max-width: 550px) {
   .edge-hud {
     --radar-size: min(43vw, 165px);
-    --hud-page: clamp(96px, 16dvh, 116px);
     --toolbar-overlay-height: 68px;
   }
   .edge-hud .dock .ship-toolbar {
@@ -983,13 +975,12 @@ select {
     min-height: 29px;
     padding: 1px 3px;
   }
-  .edge-hud :deep(.hud-flow > small) {
+  .edge-hud :deep(.bar-content > small) {
     font-size: 11px;
   }
 }
 @media (max-height: 500px) {
   .edge-hud {
-    --hud-page: clamp(60px, 18dvh, 86px);
     --radar-size: min(145px, 43vw);
   }
   .edge-hud.radar-open,
@@ -1029,11 +1020,34 @@ select {
   border-color: #588b8c;
   background: #111e25f5;
 }
+.mode-build :deep(.bar-content) {
+  scroll-padding-top: 38px;
+}
+.mode-build .edge-panel :deep(.blueprint-catalog.cards button) {
+  min-height: 62px;
+  padding: 4px 6px;
+}
+.mode-build .edge-panel .equipment-installation {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  flex: 0 1 175px;
+  min-width: 0;
+  gap: 4px;
+  padding: 5px;
+  border: 1px solid #426e76;
+  background: #161f27;
+}
+.mode-build .edge-panel .equipment-installation button {
+  display: inline-flex;
+  align-items: center;
+  text-align: start;
+}
 .mode-flight .edge-panel {
   border-color: #6d8f87;
 }
 .edge-hud.radar-open:has(.edge-panel) {
-  --flight-controls-height: calc(var(--toolbar-overlay-height) + var(--hud-page) + 36px);
+  --flight-controls-height: calc(var(--toolbar-overlay-height) + var(--hud-content-limit) + 36px);
 }
 .flight-details {
   color: #d1bda0;

@@ -25,6 +25,7 @@ import {
 } from '../sim/panels.ts';
 import {
   demoTimes,
+  type UpgradeKind,
 } from '../sim/session.ts';
 import {
   isTransportMode,
@@ -59,14 +60,17 @@ import {
   default as GunRack,
 } from './GunRack.vue';
 import {
-  default as HudPages,
-} from './HudPages.vue';
+  default as HudBar,
+} from './HudBar.vue';
 import {
   default as InventoryGrid,
 } from './InventoryGrid.vue';
 import {
   default as MachineStatus,
 } from './MachineStatus.vue';
+import {
+  default as MaterialCost,
+} from './MaterialCost.vue';
 import {
   default as OrderPriorityControls,
 } from './OrderPriorityControls.vue';
@@ -103,6 +107,23 @@ import {
 
 const props = defineProps<{ sprites: SpriteSet }>();
 const deepSpaceOpen = ref(false);
+const upgradeIcons = {
+  computer: 'tasks',
+  radar: 'radar',
+  smelter: 'furnace',
+  greenhouse: 'lamp',
+  workshop: 'build',
+  probe: 'route',
+  cannon: 'cannon',
+  collector: 'cargo',
+  processor: 'robot',
+  builderTool: 'robot',
+  electricDrive: 'power',
+  boostDrive: 'helm',
+  driveTank: 'cargo',
+  drivePipe: 'route',
+  basicFuel: 'furnace',
+} as const satisfies Record<UpgradeKind, InstanceType<typeof PixelIcon>['$props']['name']>;
 const {
   stationFor,
   workPcAvailable,
@@ -362,14 +383,6 @@ const workspace = computed(() => {
 const flightRadar = computed(() => docked.value && workspace.value === 'flight');
 const powerMode = computed(() => docked.value && workspace.value === 'power');
 const gunMode = computed(() => docked.value && workspace.value === 'guns' && !!miningReadout.value);
-const hudPageKey = computed(() =>
-  [
-    panel.value,
-    settingsTab.value,
-    placementActive.value,
-    selection.value?.id,
-    restoreRoom.value.roomId,
-  ].join(':'));
 
 function changeTransportPolicy(event: Event): void {
   if (!(event.target instanceof HTMLSelectElement)) return;
@@ -632,9 +645,9 @@ function changeTransportPolicy(event: Event): void {
           <span
             class="detail"
           ><small>{{ selectedRoom }}</small>{{ selection?.name }}</span>
-          <HudPages
+          <HudBar
+            :key="selection?.id ?? ''"
             :docked="docked"
-            :layout-key="hudPageKey"
           >
             <button
               ref="actionButton"
@@ -779,7 +792,7 @@ function changeTransportPolicy(event: Event): void {
               :option="selectedEquipment"
               @upgrade="requestUpgrade"
             />
-          </HudPages>
+          </HudBar>
           <button
             type="button"
             class="close-bed"
@@ -824,9 +837,9 @@ function changeTransportPolicy(event: Event): void {
               />
             </button>
           </div>
-          <HudPages
+          <HudBar
+            :key="panel === 'room' ? restoreRoom.roomId : panel"
             :docked="docked && panel !== 'production'"
-            :layout-key="hudPageKey"
           >
             <small
               v-if="evaReadout?.failure && !docked"
@@ -1045,6 +1058,9 @@ function changeTransportPolicy(event: Event): void {
                 }}
               </button>
               <BuildQueuePanel
+                :docked="docked"
+                :equipment-available="!legacyLayout"
+                :stock="{ ironBar: ironBars, ...components }"
                 :rows="buildRows"
                 :can-order="canOrder && storageReady"
                 :placement-active="placementActive"
@@ -1066,41 +1082,47 @@ function changeTransportPolicy(event: Event): void {
                 @lane="swapBlueprintLane"
                 @confirm="confirmBlueprint"
                 @dismiss="cancelBlueprint"
-              />
-              <template
-                v-if="!legacyLayout"
               >
-                <strong>Equipment upgrades</strong>
-                <small>Components are reserved, delivered and installed at the equipment. Manage orders
-                  at the Work PC.</small>
                 <template
-                  v-for="option in upgradeOptions"
-                  :key="option.id"
+                  #equipment
                 >
-                  <EquipmentProgress
-                    v-if="'level' in option"
-                    :option="option"
-                    @upgrade="requestUpgrade"
-                  />
-                  <div
-                    v-else
-                    class="equipment-installation"
+                  <template
+                    v-for="option in upgradeOptions"
+                    :key="option.id"
                   >
-                    <button
-                      type="button"
-                      :disabled="!option.canOrder"
-                      @click="requestUpgrade(option.id)"
+                    <EquipmentProgress
+                      v-if="'level' in option"
+                      :option="option"
+                      :icon="upgradeIcons[option.id]"
+                      :compact="docked"
+                      @upgrade="requestUpgrade"
+                    />
+                    <div
+                      v-else
+                      class="equipment-installation"
+                      :title="option.detail"
                     >
-                      <PixelIcon
-                        name="build"
-                      />{{ option.label }}
-                    </button>
-                    <small>{{ option.detail }}</small>
-                  </div>
+                      <button
+                        type="button"
+                        :disabled="!option.canOrder"
+                        :title="option.detail"
+                        @click="requestUpgrade(option.id)"
+                      >
+                        <PixelIcon
+                          :name="upgradeIcons[option.id]"
+                        />{{ option.label }}
+                      </button>
+                      <MaterialCost
+                        v-if="docked && option.cost"
+                        v-bind="option.cost"
+                      />
+                      <small
+                        v-else
+                      >{{ option.detail }}</small>
+                    </div>
+                  </template>
                 </template>
-                <small>Metal plates: {{ components.metalPlate.available }} · Mechanical parts:
-                  {{ components.mechanicalPart.available }}</small>
-              </template>
+              </BuildQueuePanel>
             </template>
             <ProductionPanel
               v-else-if="panel === 'production' || panel === 'inventory'"
@@ -2239,7 +2261,7 @@ function changeTransportPolicy(event: Event): void {
                 </button>
               </div>
             </template>
-          </HudPages>
+          </HudBar>
           <span
             v-if="note && !docked"
             class="notification"

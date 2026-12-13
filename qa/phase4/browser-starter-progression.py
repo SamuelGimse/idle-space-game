@@ -20,16 +20,7 @@ until = BASE['until']
 
 
 def control(page, name, exact=True):
-    item = page.get_by_role('button', name=name, exact=exact).and_(
-        page.locator('button:not([inert])'),
-    )
-    # Wait for the HUD to recompute columns after actions appear or labels change.
-    page.clock.run_for(50)
-    for direction in ('Previous controls page', 'Next controls page'):
-        step = button(page, direction)
-        while not item.is_visible() and step.is_visible() and step.is_enabled():
-            step.click()
-            page.clock.run_for(50)
+    item = page.get_by_role('button', name=name, exact=exact)
     expect(item).to_be_visible()
     return item
 
@@ -85,8 +76,16 @@ def open_target(page, title):
     expect(page.locator('.popover .heading strong')).to_have_text(title)
 
 
-def place_build(page, action):
-    control(page, action).click()
+def place_build(page, category, action, cost):
+    category_button = control(page, category)
+    expect(category_button).to_have_attribute('aria-expanded', 'false')
+    category_button.click()
+    expect(category_button).to_have_attribute('aria-expanded', 'true')
+    blueprint = control(page, action)
+    expect(blueprint).to_have_attribute('title', cost)
+    expect(blueprint.locator('.blueprint')).to_be_visible()
+    expect(blueprint.locator('.material-cost .material-icon')).to_be_visible()
+    blueprint.click()
     control(page, 'Place').click()
     confirm = control(page, 'Confirm blueprint')
     expect(confirm).to_be_enabled()
@@ -227,9 +226,9 @@ def run(page, origin, output):
 
     work_shift(page)
     button(page, 'Construction PC').click()
-    place_build(page, 'Queue Straight corridor')
+    place_build(page, 'Corridors', 'Queue Straight corridor', '1 × Iron bar · 1 available')
     until(page, lambda: page.get_by_text('No build orders', exact=True).is_visible())
-    place_build(page, 'Build hull room')
+    place_build(page, 'Rooms', 'Build hull room', '3 × Metal plate · 3 available')
     until(page, lambda: page.get_by_text('No build orders', exact=True).is_visible(), seconds=420)
     close(page)
     final = export_save(page)

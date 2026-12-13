@@ -5,11 +5,18 @@ import {
 } from 'vue';
 
 import {
-  expansionModuleNames,
-} from '../content/expansionEquipment.ts';
-import type {
-  BuildKind,
+  buildCatalog,
+  type BuildKind,
+  buildMaterial,
+  buildQuantity,
 } from '../sim/buildQueue.ts';
+import type {
+  MaterialId,
+  StockView,
+} from '../sim/inventory.ts';
+import {
+  materialNames,
+} from '../sim/inventoryGrid.ts';
 import type {
   BuildRow,
   CrewSession,
@@ -17,6 +24,12 @@ import type {
 import {
   capabilityReason,
 } from '../sim/workCapabilities.ts';
+import {
+  default as MaterialCost,
+} from './MaterialCost.vue';
+import {
+  default as PixelIcon,
+} from './PixelIcon.vue';
 import {
   default as ReadoutGauge,
 } from './ReadoutGauge.vue';
@@ -27,6 +40,9 @@ const props = defineProps<{
   placementActive: boolean;
   placementDescription: string;
   placementValid: boolean;
+  docked?: boolean;
+  equipmentAvailable?: boolean;
+  stock?: Partial<Record<MaterialId, StockView>>;
   manageOnly?: boolean;
   advancedModulesAvailable?: boolean;
   corridorsAvailable?: boolean;
@@ -49,17 +65,76 @@ const emit = defineEmits<{
   dismiss: [];
 }>();
 const dragging = ref<string | null>(null);
-const orderHelp = computed(() =>
-  props.advancedModulesAvailable
-    ? 'Corridors open after material delivery. Rooms take 180 seconds of active work to seal.'
-    : '1 Iron bar per prototype module · place an outline before construction.');
-const expansionKinds = ['advancedWorkshop', 'robotBay', 'probeBay', 'droneDock'] as const;
-const corridors = [
-  { kind: 'corridor-straight', label: 'Straight corridor' },
-  { kind: 'corridor-corner', label: 'Corner corridor' },
-  { kind: 'corridor-tee', label: 'T-junction corridor' },
-  { kind: 'corridor-cross', label: 'Cross corridor' },
+const categories = [
+  { id: 'rooms', label: 'Rooms', icon: 'build' },
+  { id: 'corridors', label: 'Corridors', icon: 'route' },
+  { id: 'modules', label: 'Modules', icon: 'cargo' },
+  { id: 'equipment', label: 'Equipment', icon: 'power' },
 ] as const;
+type BuildCategory = (typeof categories)[number]['id'];
+const category = ref<BuildCategory | null>(null);
+const shownCategories = computed(() =>
+  categories.filter(
+    ({ id }) =>
+      id === 'rooms' ||
+      (id === 'corridors' && props.corridorsAvailable) ||
+      (id === 'modules' && props.advancedModulesAvailable) ||
+      (id === 'equipment' && props.equipmentAvailable),
+  ));
+const plans = [
+  { kind: 'hullRoom', category: 'rooms', action: 'Build hull room', shape: 'room-shape' },
+  {
+    kind: 'workshop',
+    category: 'rooms',
+    title: 'Workshop',
+    action: 'Queue workshop module',
+    shape: 'room-shape tool-room',
+  },
+  {
+    kind: 'storage',
+    category: 'rooms',
+    title: 'Storage',
+    action: 'Queue storage module',
+    shape: 'room-shape cargo-room',
+  },
+  { kind: 'advancedWorkshop', category: 'modules', shape: 'room-shape tool-room' },
+  { kind: 'robotBay', category: 'modules', shape: 'room-shape robot-room' },
+  { kind: 'probeBay', category: 'modules', shape: 'room-shape probe-room' },
+  { kind: 'droneDock', category: 'modules', shape: 'room-shape drone-room' },
+  { kind: 'corridor-straight', category: 'corridors', shape: 'corridor-straight' },
+  { kind: 'corridor-corner', category: 'corridors', shape: 'corridor-corner' },
+  { kind: 'corridor-tee', category: 'corridors', shape: 'corridor-tee' },
+  { kind: 'corridor-cross', category: 'corridors', shape: 'corridor-cross' },
+] as const satisfies readonly {
+  kind: BuildKind;
+  category: BuildCategory;
+  title?: string;
+  action?: string;
+  shape: string;
+}[];
+const visiblePlans = computed(() =>
+  plans
+    .filter(
+      (plan) =>
+        (!props.docked || plan.category === category.value) &&
+        shownCategories.value.some(({ id }) => id === plan.category) &&
+        (plan.kind !== 'hullRoom' || !!props.roomExpansion),
+    )
+    .map((plan) => {
+      const material = buildMaterial(plan.kind);
+      return {
+        ...plan,
+        title: 'title' in plan ? plan.title : buildCatalog[plan.kind],
+        action: 'action' in plan ? plan.action : 'Queue ' + buildCatalog[plan.kind],
+        material,
+        quantity: buildQuantity(plan.kind),
+        available: props.stock?.[material]?.available ?? 0,
+      };
+    }));
+
+function chooseCategory(next: BuildCategory): void {
+  category.value = category.value === next ? null : next;
+}
 
 function startDrag(event: DragEvent, id: string): void {
   dragging.value = id;
@@ -77,26 +152,9 @@ function drop(index: number): void {
     class="build-queue"
     aria-label="Construction orders"
   >
-    <strong>Build queue</strong>
     <small
-      v-if="!manageOnly"
-    >{{ orderHelp }}</small>
-    <div
-      v-if="roomExpansion && !manageOnly"
-      class="build-actions"
-    >
-      <small>Rooms {{ roomExpansion.rooms }}/{{ roomExpansion.limit }} · 3 metal plates</small>
-      <button
-        type="button"
-        :disabled="!canOrder || !roomExpansion.canAdd"
-        @click="emit('add', 'hullRoom')"
-      >
-        <i
-          class="blueprint room-shape"
-          aria-hidden="true"
-        />Build hull room
-      </button>
-    </div>
+      v-if="!manageOnly && !docked"
+    >Place an outline before construction.</small>
     <div
       v-if="placementActive && !manageOnly"
       class="placement"
@@ -176,76 +234,71 @@ function drop(index: number): void {
       </div>
     </div>
     <div
-      v-if="!manageOnly"
+      v-if="docked && !manageOnly && !placementActive"
+      class="build-categories"
+      role="group"
+      aria-label="Build categories"
+    >
+      <button
+        v-for="item in shownCategories"
+        :key="item.id"
+        type="button"
+        :aria-expanded="category === item.id"
+        @click="chooseCategory(item.id)"
+      >
+        <PixelIcon
+          :name="item.icon"
+        />{{ item.label }}
+      </button>
+    </div>
+    <div
+      v-if="!manageOnly && (!docked || !placementActive) && visiblePlans.length"
       class="blueprint-catalog"
+      :class="{ cards: docked }"
+      role="group"
       aria-label="Blueprints"
     >
       <button
+        v-for="plan in visiblePlans"
+        :key="plan.kind"
         type="button"
-        :disabled="!canOrder"
-        aria-label="Queue workshop module"
-        @click="emit('add', 'workshop')"
+        :disabled="!canOrder || (plan.kind === 'hullRoom' && !roomExpansion?.canAdd)"
+        :aria-label="plan.action"
+        :title="`${plan.quantity} × ${materialNames[plan.material]} · ${plan.available} available`"
+        @click="emit('add', plan.kind)"
       >
         <i
-          class="blueprint room-shape tool-room"
+          class="blueprint"
+          :class="plan.shape"
           aria-hidden="true"
-        />Workshop
+        />
+        <strong>{{ plan.title }}</strong>
+        <MaterialCost
+          :material="plan.material"
+          :quantity="plan.quantity"
+          :available="plan.available"
+        />
+        <small
+          v-if="plan.kind === 'hullRoom' && roomExpansion"
+        >{{ roomExpansion.rooms }}/{{ roomExpansion.limit }} rooms</small>
       </button>
-      <button
-        type="button"
-        :disabled="!canOrder"
-        aria-label="Queue storage module"
-        @click="emit('add', 'storage')"
-      >
-        <i
-          class="blueprint room-shape cargo-room"
-          aria-hidden="true"
-        />Storage
-      </button>
-      <template
-        v-if="advancedModulesAvailable"
-      >
-        <button
-          v-for="kind in expansionKinds"
-          :key="kind"
-          type="button"
-          :disabled="!canOrder"
-          :aria-label="
-            'Queue ' +
-              expansionModuleNames[kind] +
-              (kind === 'droneDock' ? ' · 2 mechanical parts' : '')
-          "
-          :title="kind === 'droneDock' ? '2 mechanical parts' : undefined"
-          @click="emit('add', kind)"
-        >
-          <i
-            class="blueprint room-shape"
-            :class="kind === 'advancedWorkshop' ? 'tool-room' : 'bay-room'"
-            aria-hidden="true"
-          />{{ expansionModuleNames[kind] }}
-        </button>
-      </template>
-      <template
-        v-if="corridorsAvailable"
-      >
-        <button
-          v-for="corridor in corridors"
-          :key="corridor.kind"
-          type="button"
-          :disabled="!canOrder"
-          :aria-label="'Queue ' + corridor.label"
-          @click="emit('add', corridor.kind)"
-        >
-          <i
-            class="blueprint"
-            :class="corridor.kind"
-            aria-hidden="true"
-          />{{ corridor.label }}
-        </button>
-      </template>
+    </div>
+    <div
+      v-if="
+        !manageOnly &&
+          equipmentAvailable &&
+          (!docked || (category === 'equipment' && !placementActive))
+      "
+      class="equipment-catalog"
+    >
+      <slot
+        name="equipment"
+      />
     </div>
     <div
       class="queue-list"
+      role="region"
+      aria-label="Build queue"
     >
       <small
         v-if="rows.length === 0"
@@ -263,7 +316,8 @@ function drop(index: number): void {
         <span
           class="build-label"
         ><i
-          class="blueprint room-shape"
+          class="blueprint"
+          :class="plans.find((plan) => plan.kind === order.kind)?.shape"
           aria-hidden="true"
         />{{ order.label }}<small>{{ order.status }}</small></span>
         <button
@@ -358,30 +412,61 @@ function drop(index: number): void {
   background: repeating-linear-gradient(90deg, #172c32 0 4px, #3d676b 4px 5px);
   box-shadow: inset 0 0 0 1px #21393d;
 }
-.blueprint-catalog {
+.blueprint-catalog,
+.build-categories,
+.equipment-catalog {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
 }
-.blueprint-catalog button {
+.build-categories {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-block: 2px;
+  background: #111e25;
+}
+.blueprint-catalog button,
+.build-categories button {
   display: inline-flex;
   align-items: center;
   min-height: 28px;
+  gap: 4px;
   background: #193038;
   border: 1px solid #426e76;
   color: #dffcfa;
 }
-.blueprint-catalog button:hover {
+.blueprint-catalog button:hover,
+.build-categories button:hover,
+.build-categories button[aria-expanded='true'] {
   border-color: #a7d4ca;
   background: #25444b;
 }
 .blueprint-catalog button:disabled {
-  opacity: 0.42;
+  opacity: 0.65;
 }
 .blueprint-catalog .blueprint {
   flex-basis: 22px;
   width: 22px;
   margin-inline-end: 2px;
+}
+.blueprint-catalog.cards button {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  flex: 0 1 150px;
+  align-content: center;
+  text-align: start;
+}
+.blueprint-catalog.cards .blueprint {
+  grid-row: span 2;
+  width: 26px;
+  height: 25px;
+}
+.blueprint-catalog.cards .material-cost {
+  justify-self: start;
+}
+.blueprint-catalog.cards small {
+  grid-column: 2;
 }
 .blueprint-catalog .room-shape {
   background-position: center;
@@ -392,9 +477,21 @@ function drop(index: number): void {
 .blueprint-catalog .cargo-room {
   background: linear-gradient(90deg, #335e63 47%, #96c7bf 48% 53%, #335e63 54%);
 }
-.blueprint-catalog .bay-room {
+.blueprint-catalog .robot-room {
   border-inline-width: 3px;
-  background: radial-gradient(ellipse at center, #699e98 29%, #284650 31%);
+  background: radial-gradient(ellipse at center, #9ec5ac 29%, #284650 31%);
+}
+.blueprint-catalog .probe-room {
+  background: linear-gradient(90deg, #284650 32%, #80bbb7 33% 66%, #284650 67%);
+}
+.blueprint-catalog .drone-room {
+  background: radial-gradient(
+    circle at center,
+    #a5d9bb 20%,
+    #1b3544 21% 39%,
+    #5d8a88 40% 48%,
+    #284650 49%
+  );
 }
 .corridor-straight {
   clip-path: polygon(0 31%, 100% 31%, 100% 68%, 0 68%);

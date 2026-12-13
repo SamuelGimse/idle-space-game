@@ -193,6 +193,7 @@ type UpgradeOption = {
   readonly label: string;
   readonly detail: string;
   readonly canOrder: boolean;
+  readonly cost: { material: MaterialId; quantity: number; available: number } | null;
 };
 
 type EquipmentOption = UpgradeOption & {
@@ -221,6 +222,7 @@ export type QueueRow = {
 
 export type BuildRow = {
   readonly id: string;
+  readonly kind: BuildKind;
   readonly label: string;
   readonly status: string;
   readonly progress: number | null;
@@ -1213,6 +1215,7 @@ export class CrewSession {
       return {
         capabilities: workCapabilities({ kind: 'construction', id: order.id }, context),
         id: order.id,
+        kind: order.kind,
         label: buildCatalog[order.kind],
         status,
         progress:
@@ -1857,6 +1860,10 @@ export class CrewSession {
     }
   }
 
+  private upgradeCost(material: MaterialId, quantity: number): UpgradeOption['cost'] {
+    return { material, quantity, available: this.inventory.view(material).available };
+  }
+
   private equipmentOption(kind: StationEquipmentId): EquipmentOption {
     const level = this.equipmentLevels[kind];
     const tier = equipmentTier(level);
@@ -1886,6 +1893,10 @@ export class CrewSession {
       maximum: equipmentMaxLevel,
       benefit,
       nextEvolution: evolution,
+      cost:
+        active || level === equipmentMaxLevel || !this.equipmentRoomReady(kind)
+          ? null
+          : this.upgradeCost(recipe.input.material, recipe.input.quantity),
       requirement: active ? productionStatusLabel(active) + progress : requirement,
       detail: `L${level}/${equipmentMaxLevel} · ${benefit} · ${active ? productionStatusLabel(active) + progress : requirement}`,
       canOrder: this.canUpgradeEquipment(kind),
@@ -2053,6 +2064,10 @@ export class CrewSession {
         : '';
     const status = pending ? ' · ' + productionStatusLabel(pending) + progress : '';
     const cost = `${recipe.input.quantity} ${materialNames[recipe.input.material]} · ${recipe.durationSeconds} s active work`;
+    const materials =
+      level === max || pending
+        ? null
+        : this.upgradeCost(recipe.input.material, recipe.input.quantity);
     if (kind === 'processor' || kind === 'builderTool') {
       const benefit =
         kind === 'processor' ? 'Four active robot slots' : 'Pip can work on construction';
@@ -2067,6 +2082,7 @@ export class CrewSession {
         label: recipe.label,
         detail: `${benefit} · ${requirement}${status}`,
         canOrder: this.canInstall(kind),
+        cost: this.hasBuilderStation ? materials : null,
       };
     }
     if (basicDriveWork.some((id) => id === kind)) {
@@ -2075,6 +2091,7 @@ export class CrewSession {
         label: recipe.label,
         detail: (level === max ? 'Installed' : cost) + status,
         canOrder: this.canInstall(kind),
+        cost: materials,
       };
     }
     return {
@@ -2082,6 +2099,7 @@ export class CrewSession {
       label: recipe.label,
       detail: `Level ${level}/${max} · ${cost}${status}`,
       canOrder: this.canInstall(kind),
+      cost: materials,
     };
   }
 
@@ -2099,6 +2117,9 @@ export class CrewSession {
           label: 'Upgrade cannon',
           detail: `L${mining.cannon.level}/${mining.cannonMaxLevel} · ${mining.next.upgradeBars} × ${materialNames[mining.next.upgradeMaterial]} · ${mining.next.upgradeSeconds} s active work`,
           canOrder: mining.canUpgradeCannon,
+          cost: mining.upgrade
+            ? null
+            : this.upgradeCost(mining.next.upgradeMaterial, mining.next.upgradeBars),
         });
       if (mining.collectorNext)
         options.push({
@@ -2106,6 +2127,9 @@ export class CrewSession {
           label: 'Upgrade collector',
           detail: `L${mining.collector.level}/${mining.collectorMaxLevel} · ${mining.collectorNext.bars} × ${materialNames[mining.collectorNext.material]} · ${mining.collectorNext.seconds} s active work`,
           canOrder: mining.canUpgradeCollector,
+          cost: mining.collectorUpgrade
+            ? null
+            : this.upgradeCost(mining.collectorNext.material, mining.collectorNext.bars),
         });
     } else options.push(this.installationOption('collector'));
     if (this.starterDeck) {
