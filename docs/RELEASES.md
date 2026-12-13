@@ -27,6 +27,8 @@ compact v3 builds retain their separate entry points. See the
 [exploration controls](ship-design/COMPACT-STARTER.md#deep-space-exploration)
 and [verified artifact metadata](starter-deck-build.json).
 
+Resource costs now use the inventory item sprite and the exact required amount on build, restoration, crafting, smelting and equipment action buttons. Red badges show missing materials against available unreserved stock. Free and secured work are identified separately. No changes to prices or save slots. Published source: `6f5f3daf0d7d47797c96ed2db2b3166e80f0440a`; [source CI](https://github.com/SamuelGimse/idle-space-game/actions/runs/49072643078).
+
 ## Compact starter v4
 
 Ellie can choose eleven free-time activities. The ship and equipment have visual consoles, and the cannon controls open in the selected cannon card. Chromium checks covered the new controls, all eleven activities, saving mid-play, resuming a checkpoint from the previous published v4 build, and progression from Svale to Pip and a hull room. [Build metadata](starter-deck-build.json) identifies the source revision and the exact tested HTML artifact.
