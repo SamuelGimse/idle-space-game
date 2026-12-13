@@ -1554,6 +1554,33 @@ export function startScene(
         for (const impact of mining.impacts)
           paintMiningImpact(screen, impact, worldPoint(impact.position), zoom);
       }
+      for (const fragment of state.mining?.ambientFragments(display.time) ?? []) {
+        const point = worldPoint(fragment.position);
+        const size = Math.max(4, 12 * zoom);
+        if (
+          point.x < -size ||
+          point.y < -size ||
+          point.x > canvas.width + size ||
+          point.y > canvas.height + size
+        )
+          continue;
+        screen.save();
+        screen.translate(point.x, point.y);
+        screen.scale(size / 12, size / 12);
+        if (!state.reducedEffects) screen.rotate(fragment.angle);
+        if (fragment.material === 'ironOre') {
+          const image = art.equipment.stockIronOre;
+          if (image) screen.drawImage(image, -6, -6, 12, 12);
+        } else {
+          block(screen, -5, -4, 8, 7, '#332e32');
+          block(screen, -4, -5, 6, 2, '#9c9680');
+          block(screen, -4, -3, 6, 5, '#777e7a');
+          block(screen, 2, -2, 3, 4, '#b28863');
+          block(screen, -3, -1, 2, 2, '#bfc4aa');
+          block(screen, 0, 2, 4, 2, '#4a5151');
+        }
+        screen.restore();
+      }
       for (const fragment of mining.fragments) {
         const point = worldPoint(fragment.position);
         if (state.mining?.fragmentMaterial(fragment.id) === 'frozenSeeds')

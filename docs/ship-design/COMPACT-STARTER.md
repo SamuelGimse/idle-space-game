@@ -97,6 +97,8 @@ The ship stays in orbit during the 120-second sortie. To leave early, select
 Exit orbit. The ship recalls the probe and leaves orbit after recovery. Callum
 transports recovered ore from the cradle to the Storage Coffin.
 
+Compact starter also has sparse ambient salvage: mostly scrap, with occasional iron ore in deep space. Planet rings contain two to five scrap fragments travelling opposite the ship's orbital direction. The powered magnet captures them into its normal buffer, and Callum or Pip unloads them through the usual storage workflow. A recovered source returns after 30 minutes of simulation time; uncollected drift and in-progress capture survive save/load. The initial scripted recovery routes are kept clear of free-floating salvage. Orbit clearance beyond the enclosing hull radius is 70 source pixels (formerly 46).
+
 Rare giant planets span several sectors. Distant wrecks range from small
 derelicts to large installations. Search an ice comet while stopped in range.
 A successful search stores frozen seeds in the Storage Coffin.
