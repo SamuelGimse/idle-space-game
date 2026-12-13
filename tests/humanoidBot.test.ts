@@ -355,11 +355,18 @@ test('advanced repair parts are physically craftable, power-gated and then consu
   });
   session.restore(saved);
   expect(session.requestCraft('craftServoMotor')).toBe(true);
-  // Poll the live order, keeping complete save checks at the actual checkpoints below.
-  until(session, () =>
-    session.production.activeOrders.some(
-      (order) => order.recipeId === 'craftServoMotor' && order.progressSeconds > 1,
-    ));
+  // Avoid cloning the entire save while its production state has not changed.
+  let observedRevision = -1;
+  let observedProgress = 0;
+  until(session, () => {
+    if (observedRevision !== session.productionRevision) {
+      observedRevision = session.productionRevision;
+      observedProgress =
+        session.snapshot().production.orders.find((order) => order.recipeId === 'craftServoMotor')
+          ?.progressSeconds ?? 0;
+    }
+    return observedProgress > 1;
+  });
   const running = session.snapshot();
   session.systems.restore({ ...session.systems.snapshot(), solarEnabled: false, batteryCharge: 0 });
   session.tick(5);
