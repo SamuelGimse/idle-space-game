@@ -36,6 +36,7 @@ export type Recipe = {
     | 'warpFuelTank'
     | 'probeCradle'
     | 'labBench'
+    | `module-machine:${string}`
     | `machine:${string}`;
   readonly label: string;
   readonly inputs?: readonly MaterialAmount[];

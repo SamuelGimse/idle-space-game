@@ -281,7 +281,7 @@ export class ProductionOrders {
   poweredFor: ((order: ProductionOrder) => boolean) | null = null;
   canReceive: ((order: ProductionOrder) => boolean) | null = null;
   canFeed: ((order: ProductionOrder) => boolean) | null = null;
-  onDelivery: ((units: number) => void) | null = null;
+  onDelivery: ((units: number, workerId: string) => void) | null = null;
 
   constructor(
     stock: MaterialStock = { ironOre: 1, ironBar: 0 },
@@ -328,6 +328,12 @@ export class ProductionOrders {
         (order.stationId !== productionRecipe(order).stationId && order.machineBound !== true) ||
         !acceptsRecipe(order.id, order.recipeId) ||
         !Object.hasOwn(productionStatusLabels, order.status) ||
+        (order.carrierId !== undefined &&
+          (typeof order.carrierId !== 'string' ||
+            !order.carrierId.trim() ||
+            (order.status !== 'carrying-ore' && order.status !== 'carrying-bar'))) ||
+        (order.subjectId !== undefined &&
+          (typeof order.subjectId !== 'string' || !order.subjectId.trim())) ||
         (order.paused !== undefined && typeof order.paused !== 'boolean') ||
         (order.priority !== undefined &&
           (!isOrderPriority(order.priority) || isAutomaticOrder(order.id))) ||
@@ -451,7 +457,12 @@ export class ProductionOrders {
       return (
         sum +
         Math.max(
-          recipeInputs(recipe).reduce((total, input) => total + input.quantity, 0),
+          recipeInputs(recipe)
+            .filter(
+              (input) =>
+                order.status !== 'carrying-ore' || !fluidMaterials.includes(input.material),
+            )
+            .reduce((total, input) => total + input.quantity, 0),
           recipe.output?.quantity ?? 0,
         )
       );
@@ -504,7 +515,8 @@ export class ProductionOrders {
         existing.recipeId !== recipeId ||
         existing.batch !== selection.batch ||
         existing.equipmentLevel !== selection.equipmentLevel ||
-        existing.stationId !== (selection.stationId ?? recipeFor(recipeId).stationId)
+        existing.stationId !== (selection.stationId ?? recipeFor(recipeId).stationId) ||
+        existing.subjectId !== selection.subjectId
       )
         throw new Error('Order recipe mismatch');
       return existing;
@@ -719,7 +731,10 @@ export class ProductionOrders {
         if (fluids.length && !this.inventory.withdrawPart('production:' + order.id, fluids))
           throw new Error('Reserved fluid missing at machine inlet');
         this.transition(order, 'smelting');
-        this.onDelivery?.(inputs.reduce((sum, input) => sum + input.quantity, 0));
+        this.onDelivery?.(
+          solids.reduce((sum, input) => sum + input.quantity, 0),
+          workerId,
+        );
         return true;
       case 'collect-bar':
         if (!output) return false;
@@ -732,7 +747,7 @@ export class ProductionOrders {
       case 'deliver-bar':
         if (!output) return false;
         this.inventory.deposit(output.material, output.quantity);
-        this.onDelivery?.(output.quantity);
+        this.onDelivery?.(output.quantity, workerId);
         this.transition(order, 'completed');
         this.completedCount++;
         this.allocateWaiting();

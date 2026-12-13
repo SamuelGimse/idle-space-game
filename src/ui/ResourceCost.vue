@@ -32,9 +32,11 @@ const dataAttributes = computed(() => ({
     <template
       v-if="cost.quantity"
     >
-      <template
+      <span
         v-for="part in parts"
         :key="part.material"
+        class="cost-part"
+        v-bind="{ 'data-cost-material': part.material, 'data-cost-quantity': part.quantity }"
       >
         <MaterialIcon
           :material="part.material"
@@ -43,7 +45,7 @@ const dataAttributes = computed(() => ({
           v-if="!part.committed && part.available < part.quantity"
           class="shortage"
         >{{ part.available }}/{{ part.quantity }}</small>
-      </template>
+      </span>
     </template>
     <small
       v-else
@@ -76,6 +78,11 @@ const dataAttributes = computed(() => ({
   border-color: #d87968;
   color: #ffd3b9;
   background: #49282b;
+}
+.cost-part {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
 }
 .resource-cost.secured {
   border-color: #8dc9a8;

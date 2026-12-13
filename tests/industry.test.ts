@@ -4,6 +4,9 @@ import {
 } from 'vitest';
 
 import {
+  expansionEquipment,
+} from '../src/content/expansionEquipment.ts';
+import {
   createStarterHome,
   stationFor,
 } from '../src/content/home.ts';
@@ -27,6 +30,13 @@ import {
 import {
   BuildQueue,
 } from '../src/sim/buildQueue.ts';
+import {
+  planConstruction,
+  suggestedPlacement,
+} from '../src/sim/constructionLayout.ts';
+import {
+  ShipSystems,
+} from '../src/sim/flight.ts';
 import {
   Industry,
 } from '../src/sim/industry.ts';
@@ -233,6 +243,124 @@ test('new room blueprints exceed twelve rooms and allow repeated special rooms',
   expect(queue.rows).toHaveLength(22);
 });
 
+test('a second physical furnace runs a different metal recipe alongside the original furnace', () => {
+  const world = createStarterHome(false);
+  for (const kind of ['corridor-straight', 'industry-smelter'] as const) {
+    const placement = suggestedPlacement(world, kind, kind);
+    if (!placement) throw new Error('Missing test expansion placement');
+    const plan = planConstruction(world, { ...placement, id: kind, kind });
+    if (!plan) throw new Error('Invalid test expansion geometry');
+    Object.assign(world, plan.ship);
+  }
+  const stock = new Inventory({ ironOre: 3, copperOre: 2, ironBar: 10, copperBar: 10 });
+  const orders = new ProductionOrders(undefined, stock);
+  const industry = new Industry(world, stock, orders);
+  industry.sync();
+  expect(industry.submit('R02', 'module-industry-smelter')).toBe(true);
+  const build = orders.pending[0];
+  if (!build) throw new Error('Missing furnace installation');
+  transport(orders, 'coffin');
+  transport(orders, build.stationId);
+  orders.workCraft(build.id, 1000, true, (recipe, order) => industry.complete(recipe, order));
+  expect(industry.submit('R06', 'smelter', 'furnace')).toBe(true);
+  expect(industry.submit('R07', 'storage', build.stationId)).toBe(true);
+  transport(orders, 'coffin');
+  transport(orders, 'furnace');
+  transport(orders, 'coffin');
+  transport(orders, build.stationId);
+  orders.tick(2);
+  expect(orders.activeOrders.map((order) => order.progressSeconds)).toEqual([2, 2]);
+  const saved = orders.snapshot();
+  orders.restore(saved);
+  expect(orders.snapshot()).toEqual(saved);
+  orders.tick(1000);
+  expect(orders.activeOrders.every((order) => order.status === 'ready-output')).toBe(true);
+  transport(orders, 'furnace');
+  transport(orders, 'coffin');
+  transport(orders, build.stationId);
+  transport(orders, 'coffin');
+  expect(stock.view('ironBar').total).toBe(7);
+  expect(stock.view('copperBar').total).toBe(9);
+});
+
+test('an order short of a known ingredient waits without partially reserving other ingredients', () => {
+  const world = createStarterHome(false);
+  const stock = new Inventory({ ironOre: 0, ironBar: 2, copperBar: 1 });
+  const orders = new ProductionOrders(undefined, stock);
+  const industry = new Industry(world, stock, orders);
+  industry.sync();
+  stock.reserve('other', 'copperBar', 1);
+  stock.withdraw('other', 'copperBar', 1);
+  expect(industry.submit('R09', 'makerLab')).toBe(true);
+  expect(orders.pending[0]?.status).toBe('waiting-materials');
+  expect(stock.view('ironBar').reserved).toBe(0);
+  orders.receiveMaterial('copperBar', 1);
+  expect(orders.pending[0]?.status).toBe('reserved');
+  expect(stock.view('ironBar').reserved).toBe(2);
+});
+
+test('warp consumes connected coolant and its dedicated reserve only after a mapped safe jump', () => {
+  const world = createStarterHome(false);
+  for (const [index, kind] of [
+    'corridor-straight',
+    'corridor-straight',
+    'corridor-straight',
+    'industry-foundry',
+  ].entries()) {
+    const buildKind = kind as 'corridor-straight' | 'industry-foundry';
+    const id = buildKind === 'industry-foundry' ? buildKind : 'warp-access-' + index;
+    const placement = suggestedPlacement(world, buildKind, id);
+    const plan = placement && planConstruction(world, { ...placement, id, kind: buildKind });
+    if (!plan) throw new Error('Missing warp test room');
+    Object.assign(world, plan.ship);
+  }
+  const stock = new Inventory({
+    ironOre: 0,
+    ironBar: 30,
+    copperBar: 30,
+    glass: 10,
+    phaseLens: 3,
+    fluxCoil: 3,
+    titaniumAlloy: 3,
+    heatSink: 2,
+    coolant: 2,
+  });
+  const orders = new ProductionOrders(undefined, stock);
+  const industry = new Industry(world, stock, orders);
+  industry.sync();
+  const ready = industry.snapshot();
+  ready.technologies = technologies.map((tech) => tech.id);
+  industry.restore(ready);
+  function install(recipe: 'R50' | 'R30' | 'R31'): string {
+    expect(industry.submit(recipe, 'module-industry-foundry')).toBe(true);
+    const order = orders.pending[0];
+    if (!order) throw new Error('Missing warp installation');
+    transport(orders, 'coffin');
+    transport(orders, order.stationId);
+    orders.workCraft(order.id, 1000, true, (id, work) => industry.complete(id, work));
+    return order.stationId;
+  }
+  const drive = install('R50');
+  const tank = install('R30');
+  install('R31');
+  expect(industry.assignFluid(tank, 'coolant')).toBe(true);
+  industry.settlePower(60, 120);
+  expect(industry.machine(drive)?.charge).toBe(7200);
+  const systems = new ShipSystems(world, true);
+  const target = systems.target('wreck');
+  if (!target) throw new Error('Missing mapped destination');
+  systems.universe.scan(target.position);
+  expect(industry.warp(systems, 'wreck')).toBe(false);
+  expect(stock.view('coolant').total).toBe(2);
+  expect(industry.connect(drive, tank, 'coolant')).toBe(true);
+  expect(industry.warp(systems, 'unknown')).toBe(false);
+  expect(industry.machine(drive)?.charge).toBe(7200);
+  expect(industry.warp(systems, 'wreck')).toBe(true);
+  expect(industry.machine(drive)?.charge).toBe(0);
+  expect(stock.view('coolant').total).toBe(0);
+  expect(industry.warp(systems, 'wreck')).toBe(false);
+});
+
 test('Callum physically delivers multi-resource components and completes laboratory research after reload', () => {
   let session = new CrewSession(createStarterHome(false));
   const saved = session.snapshot();
@@ -380,4 +508,71 @@ test('refinery reserves both solids and tank inputs, stops on disconnection and 
   orders.tick(100);
   expect(stock.view('driveFuel').total).toBe(2);
   expect(orders.nextTransport(() => true)).toBeNull();
+});
+
+test('repeated legacy special rooms have unique fixtures and service points', () => {
+  const world = createStarterHome(false);
+  const first = { id: 'bay-a', x: 45, y: 2, width: 5, height: 5, moduleKind: 'robotBay' as const };
+  const second = { ...first, id: 'bay-b', x: 51 };
+  Object.assign(world, { rooms: [...world.rooms, first, second] });
+  expect(expansionEquipment(first, world)?.fixture.id).toBe('bayRobotDock');
+  expect(expansionEquipment(second, world)?.fixture.id).toBe('module-machine:bay-b');
+  expect(expansionEquipment(second, world)?.station.tiles).toEqual([{ x: 53, y: 4 }]);
+});
+
+test('installed power and extraction mounts keep independent condition, levels and saved charge', () => {
+  const world = createStarterHome(false);
+  const stock = new Inventory({
+    ironOre: 0,
+    ironBar: 100,
+    copperBar: 100,
+    glass: 20,
+    frame: 20,
+    circuit: 20,
+    serviceKit: 10,
+    solarCell: 20,
+  });
+  const orders = new ProductionOrders(undefined, stock);
+  const industry = new Industry(world, stock, orders);
+  industry.sync();
+  const initial = industry.snapshot();
+  initial.technologies = technologies.map((tech) => tech.id);
+  industry.restore(initial);
+  function install(recipe: 'R03' | 'R20' | 'X1' | 'X2'): string {
+    expect(world.rooms.some((room) => industry.submit(recipe, room.id))).toBe(true);
+    const order = orders.pending.find((entry) => entry.recipeId === recipe);
+    if (!order) throw new Error('Missing installation');
+    transport(orders, 'coffin');
+    transport(orders, order.stationId);
+    expect(orders.workCraft(order.id, 1000, true, (id, work) => industry.complete(id, work))).toBe(
+      true,
+    );
+    return order.subjectId ?? order.stationId;
+  }
+  const panel = install('R03');
+  const battery = install('R20');
+  const cannon = install('X1');
+  const light = install('X2');
+  expect(industry.generation).toBe(90);
+  industry.settlePower(10, 60);
+  expect(industry.machine(battery)?.charge).toBe(600);
+  expect(industry.damage(panel, 1)).toBe(true);
+  expect(industry.generation).toBe(0);
+  expect(industry.reservePower).toBe(60);
+  industry.damage(battery, 1);
+  expect(industry.reservePower).toBe(0);
+  expect(industry.cannonMounts).toHaveLength(2);
+  expect(industry.refitMount(cannon)).toBe(true);
+  const refit = orders.pending.find((order) => order.recipeId === 'Z4');
+  if (!refit) throw new Error('Missing refit');
+  transport(orders, 'coffin');
+  transport(orders, cannon);
+  orders.workCraft(refit.id, 1000, true, (id, order) => industry.complete(id, order));
+  expect(industry.machine(cannon)?.level).toBe(2);
+  expect(industry.machine(light)?.level).toBe(1);
+  expect(industry.cannonMounts.find((mount) => mount.id === cannon)?.tuning.range).toBe(280);
+  const saved = industry.snapshot();
+  industry.restore(saved);
+  expect(industry.snapshot()).toEqual(saved);
+  expect(industry.machine(battery)?.charge).toBe(600);
 });

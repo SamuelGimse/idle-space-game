@@ -73,7 +73,6 @@ const branchCards = {
 } as const;
 
 const skills = {
-
   mining: { name: 'Mining', icon: 'furnace', source: 'Extract and deliver raw materials' },
   exploration: { name: 'Exploration', icon: 'radar', source: 'Record new discoveries' },
   logistics: {

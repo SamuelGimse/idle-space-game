@@ -5,6 +5,7 @@ import {
 } from 'vue';
 
 import {
+  extractionFamilies,
   extractionRecipes,
   industryRecipes,
   industryUpgrades,
@@ -12,6 +13,7 @@ import {
   technologies,
 } from '../content/industryCatalog.ts';
 import {
+  type MaterialAmount,
   materialNames,
 } from '../content/materials.ts';
 import {
@@ -19,14 +21,23 @@ import {
   recipeInputs,
 } from '../content/recipes.ts';
 import type {
+  MaterialCost,
+} from '../sim/materialCost.ts';
+import type {
   CrewSession,
 } from '../sim/session.ts';
 import type {
   Room,
 } from '../sim/ship.ts';
 import {
+  default as IndustryArt,
+} from './IndustryArt.vue';
+import {
   default as InventoryGrid,
 } from './InventoryGrid.vue';
+import {
+  default as PixelIcon,
+} from './PixelIcon.vue';
 import {
   default as ResourceCost,
 } from './ResourceCost.vue';
@@ -41,9 +52,35 @@ const changed = ref(0);
 const tab = ref('recipes');
 const selectedRoom = ref(props.roomId ?? 'makerLab');
 const selectedMachine = ref('');
+const selectedRecipe = ref('R09');
+const selectedTech = ref('T03');
+const selectedFind = ref('');
+const category = ref('components');
 const query = ref('');
 const warpTarget = ref('wreck');
 const echoSource = ref('');
+const notice = ref('');
+const model = computed(() => {
+  void props.revision;
+  void changed.value;
+  return props.session.industry.snapshot();
+});
+const stock = computed(() => {
+  void props.revision;
+  void changed.value;
+  return props.session.materialStock;
+});
+const rooms = computed(() =>
+  props.rooms.filter((room) => !room.corridor && room.id !== 'main-corridor'));
+const machines = computed(() =>
+  model.value.machines.filter((entry) => !props.roomId || entry.roomId === props.roomId));
+const machine = computed(
+  () => machines.value.find((entry) => entry.id === selectedMachine.value) ?? machines.value[0],
+);
+const finds = computed(() => model.value.finds);
+const find = computed(
+  () => finds.value.find((entry) => entry.id === selectedFind.value) ?? finds.value[0],
+);
 const warpTargets = computed(() => {
   void props.revision;
   return props.session.systems.universe.knownIds.map((id) => ({
@@ -51,103 +88,112 @@ const warpTargets = computed(() => {
     name: props.session.systems.target(id)?.name ?? id,
   }));
 });
-const notice = ref('');
-const model = computed(() => {
-  void props.revision;
-  void changed.value;
-  return props.session.industry.snapshot();
-});
-const rooms = computed(() =>
-  props.rooms.filter((room) => !room.corridor && room.id !== 'main-corridor'));
-const machines = computed(() =>
-  model.value.machines.filter((machine) => !props.roomId || machine.roomId === props.roomId));
-const stock = computed(() => {
-  void props.revision;
-  void changed.value;
-  return props.session.materialStock;
-});
+const fluidMachines = [
+  'Refinery',
+  'Gas Scoop',
+  'Star Collector',
+  'Fusion Plant',
+  'Warp Drive',
+  'Boost Engine',
+  'Pulse Mining Laser',
+];
+
+function costFor(inputs: readonly MaterialAmount[]): MaterialCost {
+  const first = inputs[0] ?? { material: 'ironOre' as const, quantity: 0 };
+  return {
+    ...first,
+    available: stock.value[first.material].available,
+    committed: false,
+    others: inputs.slice(1).map((input) => ({
+      ...input,
+      available: stock.value[input.material].available,
+      committed: false,
+    })),
+  };
+}
 const recipes = computed(() =>
   [...industryRecipes, ...extractionRecipes]
-    .filter((recipe) => recipe.label.toLowerCase().includes(query.value.toLowerCase()))
-    .map((recipe) => {
-      const inputs = recipeInputs(recipe);
-      const missing = inputs.filter(
-        (input) => stock.value[input.material].available < input.quantity,
-      );
+    .filter((entry) => entry.label.toLowerCase().includes(query.value.toLowerCase()))
+    .filter(
+      (entry) =>
+        query.value ||
+        (category.value === 'components'
+          ? !!entry.output
+          : category.value === 'extraction'
+            ? entry.id.startsWith('X')
+            : !!entry.installs && !entry.id.startsWith('X')),
+    )
+    .map((entry) => {
+      const inputs = recipeInputs(entry);
       const requirement = props.session.industry.requirement(
-        recipe.id as RecipeId,
+        entry.id as RecipeId,
         selectedMachine.value || undefined,
       );
       return {
-        ...recipe,
-        cost: {
-          material: inputs[0]?.material ?? 'ironOre',
-          quantity: inputs[0]?.quantity ?? 0,
-          available: stock.value[inputs[0]?.material ?? 'ironOre'].available,
-          committed: false,
-          others: inputs
-            .slice(1)
-            .map((input) => ({
-              ...input,
-              available: stock.value[input.material].available,
-              committed: false,
-            })),
-        },
-        requirement: requirement ?? (missing.length ? 'Missing materials' : ''),
-        disabled:
-          !!requirement ||
-          missing.length > 0 ||
-          !props.session.canOrder ||
-          !props.session.workshopRestored,
+        ...entry,
+        cost: costFor(inputs),
+        requirement:
+          requirement ??
+          (inputs.some((input) => stock.value[input.material].available < input.quantity)
+            ? 'Waiting for materials'
+            : ''),
+        disabled: !!requirement || !props.session.canOrder || !props.session.workshopRestored,
       };
     }));
+const recipe = computed(
+  () => recipes.value.find((entry) => entry.id === selectedRecipe.value) ?? recipes.value[0],
+);
 const research = computed(() => {
   void model.value;
   return technologies
-    .filter((tech) => tech.id !== 'T00' && props.session.industry.technologyVisible(tech.id))
-    .map((tech) => ({
-      ...tech,
-      requirement: props.session.industry.researchRequirement(tech.id),
-      cost:
-        tech.inputs
-          .map((input) => `${input.quantity} ${materialNames[input.material]}`)
-          .join(' + ') || 'No materials',
+    .filter((entry) => entry.id !== 'T00' && props.session.industry.technologyVisible(entry.id))
+    .map((entry) => ({
+      ...entry,
+      cost: costFor(entry.inputs),
+      requirement: props.session.industry.researchRequirement(entry.id),
     }));
 });
+const tech = computed(
+  () => research.value.find((entry) => entry.id === selectedTech.value) ?? research.value[0],
+);
 const upgrades = computed(() => {
   void model.value;
-  return industryUpgrades.map((entry) => ({
-    ...entry,
-    requirement: props.session.industry.requirement(entry.id as RecipeId, selectedMachine.value),
-  }));
+  return industryUpgrades.filter(
+    (entry) => !props.session.industry.requirement(entry.id as RecipeId, machine.value?.id),
+  );
 });
-const robotReadout = computed(() => {
+const robots = computed(() => {
   void props.revision;
   void changed.value;
   return props.session.industryRobots.readout;
 });
-const tabs = ['recipes', 'machines', 'research', 'finds', 'materials'] as const;
+const tabs = [
+  { id: 'recipes', label: 'Crafting', icon: 'furnace' },
+  { id: 'machines', label: 'Machines', icon: 'power' },
+  { id: 'research', label: 'Research', icon: 'radar' },
+  { id: 'finds', label: 'Finds', icon: 'eye' },
+  { id: 'materials', label: 'Materials', icon: 'cargo' },
+] as const;
+const fluids = ['cloudGas', 'stellarPlasma', 'coolant', 'driveFuel', 'fusionFuel'] as const;
 
 function action(run: () => boolean | undefined): void {
-  const success = run();
-  notice.value =
-    success === false
-      ? 'Check materials, technology, machine compatibility, free room space and tank connections.'
-      : '';
+  notice.value = run() === false ? 'Check materials, room space and connections.' : '';
   changed.value++;
 }
-function order(id: string): void {
-  if (!isIndustryRecipe(id)) return;
-  action(() =>
-    props.session.requestIndustryRecipe(id, selectedRoom.value, selectedMachine.value || undefined));
+function order(id: string, target = selectedMachine.value): void {
+  if (isIndustryRecipe(id))
+    action(() => props.session.requestIndustryRecipe(id, selectedRoom.value, target || undefined));
 }
-function restoreFind(id: string): void {
-  action(() => props.session.restoreIndustryFind(id));
+function roomName(id: string): string {
+  return props.session.roomReadout(id).name;
+}
+function unitName(id: string): string {
+  return id.startsWith('machine:') ? '#' + id.slice(8) : 'Core';
 }
 function connectTank(id: string, event: Event): void {
   if (!(event.target instanceof HTMLSelectElement)) return;
   const tankId = event.target.value;
-  const tank = model.value.machines.find((machine) => machine.id === tankId);
+  const tank = model.value.machines.find((entry) => entry.id === tankId);
   const fluid = tank?.fluid;
   if (tank && fluid) action(() => props.session.industry.connect(id, tank.id, fluid));
 }
@@ -171,207 +217,351 @@ function assignFluid(id: string, event: Event): void {
     aria-label="Industry and research"
   >
     <nav
+      class="console-tabs"
       aria-label="Industry views"
     >
       <button
         v-for="view in tabs"
-        :key="view"
+        :key="view.id"
         type="button"
-        :aria-pressed="tab === view"
-        @click="tab = view"
+        :aria-pressed="tab === view.id"
+        @click="
+          tab = view.id;
+          notice = '';
+        "
       >
-        {{ view }}
+        <PixelIcon
+          :name="view.icon"
+        />{{ view.label }}
       </button>
+      <small
+        v-if="robots.length"
+        class="fleet-count"
+      ><PixelIcon
+        name="robot"
+      />{{ robots.length }} online</small>
     </nav>
     <p
       v-if="!session.workshopRestored"
+      class="notice"
     >
-      Restore Workshop to begin industrial construction.
+      Restore Workshop to begin.
     </p>
-    <label>Installation room
-      <select
-        v-model="selectedRoom"
-        aria-label="Installation room"
-      >
-        <option
-          v-for="room in rooms"
-          :key="room.id"
-          :value="room.id"
-        >
-          {{ room.moduleKind ?? room.id }} · {{ room.id }}
-        </option>
-      </select>
-    </label>
-    <label>Machine instance
-      <select
-        v-model="selectedMachine"
-        aria-label="Machine instance"
-      >
-        <option
-          value=""
-        >First compatible machine</option>
-        <option
-          v-for="machine in machines"
-          :key="machine.id"
-          :value="machine.id"
-        >
-          {{ machine.kind }} · {{ machine.id }} · L{{ machine.level }}
-        </option>
-      </select>
-    </label>
-    <small
-      v-for="robot in robotReadout"
-      :key="robot.id"
-    >{{ robot.id }} · {{ robot.role }} · {{ robot.slot }} · {{ robot.status }}</small>
     <p
       v-if="notice"
+      class="notice"
       role="status"
     >
       {{ notice }}
     </p>
-    <template
+    <div
       v-if="tab === 'recipes'"
+      class="console-layout"
     >
-      <label>Find recipe
-        <input
-          v-model="query"
-          type="search"
-          aria-label="Find recipe"
-        ></label>
-      <small>Ingredients are reserved together. Inputs and outputs travel physically; machines keep
-        separate queues.</small>
-      <article
-        v-for="recipe in recipes"
-        :key="recipe.id"
+      <div
+        class="catalogue"
       >
-        <strong>{{ recipe.id }} · {{ recipe.label }}</strong>
-        <small>{{ recipe.machine }} · {{ recipe.durationSeconds }} s · {{ recipe.powerWatts }} W</small>
+        <div
+          class="catalogue-tools"
+        >
+          <div
+            class="category-tabs"
+            aria-label="Recipe categories"
+          >
+            <button
+              v-for="group in ['components', 'equipment', 'extraction']"
+              :key="group"
+              type="button"
+              :aria-pressed="category === group"
+              @click="
+                category = group;
+                query = '';
+              "
+            >
+              {{ group }}
+            </button>
+          </div>
+          <input
+            v-model="query"
+            type="search"
+            aria-label="Find recipe"
+            placeholder="Find recipe…"
+          >
+        </div>
+        <div
+          class="thumbnail-grid"
+          aria-label="Recipe catalogue"
+        >
+          <button
+            v-for="entry in recipes"
+            :key="entry.id"
+            class="thumbnail"
+            type="button"
+            :aria-label="'Select ' + entry.label + ' ' + entry.id"
+            :aria-pressed="recipe?.id === entry.id"
+            :class="{ locked: entry.disabled }"
+            @click="selectedRecipe = entry.id"
+          >
+            <IndustryArt
+              :kind="entry.installs ?? entry.machine ?? entry.label"
+              :material="entry.output?.material"
+            />
+            <span>{{ entry.label }}</span><small>{{ entry.id }}</small>
+          </button>
+          <small
+            v-if="!recipes.length"
+            class="empty"
+          >No matching recipes.</small>
+        </div>
+      </div>
+      <article
+        v-if="recipe"
+        class="console-detail recipe-detail"
+        aria-label="Selected recipe"
+      >
+        <header>
+          <strong>{{ recipe.label }}</strong><small>{{ recipe.id }}</small>
+        </header>
+        <div
+          class="machine-stage"
+        >
+          <IndustryArt
+            :kind="recipe.machine ?? recipe.label"
+          /><span
+            class="flow-arrow"
+          >›</span><IndustryArt
+            :kind="recipe.installs ?? recipe.label"
+            :material="recipe.output?.material"
+          />
+        </div>
+        <div
+          class="readings"
+        >
+          <span><PixelIcon
+            name="tasks"
+          />{{ recipe.durationSeconds }} s</span><span><PixelIcon
+            name="power"
+          />{{ recipe.powerWatts }} W</span><small>{{ recipe.machine }}</small>
+        </div>
         <ResourceCost
           :cost="recipe.cost"
         />
-        <small
-          v-if="recipe.requirement"
-        >{{ recipe.requirement }}</small>
-        <button
-          type="button"
-          :disabled="recipe.disabled"
-          @click="order(recipe.id)"
-        >
-          {{ recipe.installs ? 'Install' : 'Produce' }} {{ recipe.label }}
-        </button>
-      </article>
-    </template>
-    <template
-      v-else-if="tab === 'research'"
-    >
-      <article
-        v-for="tech in research"
-        :key="tech.id"
-      >
-        <strong>{{ tech.id }} · {{ tech.name }}</strong><small>{{ tech.cost }} · {{ tech.seconds }} s at Research Lab</small>
-        <small>{{ tech.requirement ?? 'Ready for research' }}</small>
-        <small>{{ tech.unlocks.join(' · ') }}</small>
-        <button
-          type="button"
-          :disabled="!!tech.requirement || !session.canOrder"
-          @click="order(tech.id)"
-        >
-          Research {{ tech.name }}
-        </button>
-      </article>
-    </template>
-    <template
-      v-else-if="tab === 'machines'"
-    >
-      <article
-        v-for="machine in machines"
-        :key="machine.id"
-      >
-        <strong>{{ machine.kind }} · {{ machine.id }}</strong>
-        <small>{{ machine.roomId }} · L{{ machine.level }} ·
-          {{ machine.installed ? 'Installed' : 'Under construction' }} ·
-          {{ Math.floor(machine.health * 100) }}% condition</small>
-        <button
-          type="button"
-          :disabled="!machine.installed"
-          @click="action(() => session.industry.toggle(machine.id))"
-        >
-          {{ machine.enabled ? 'Switch off' : 'Switch on' }}
-        </button>
-        <button
-          v-if="machine.health < 1"
-          type="button"
-          @click="action(() => session.repairIndustryMachine(machine.id))"
-        >
-          Repair · 1 Service kit
-        </button>
         <label
-          v-if="machine.kind === 'Fluid Tank'"
-        >Dedicated substance
-          <select
-            :value="machine.fluid ?? ''"
-            aria-label="Tank substance"
-            @change="assignFluid(machine.id, $event)"
+          v-if="recipe.installs"
+        >Room<select
+          v-model="selectedRoom"
+          aria-label="Installation room"
+        >
+          <option
+            v-for="room in rooms"
+            :key="room.id"
+            :value="room.id"
           >
-            <option
-              value=""
-            >Choose substance</option>
-            <option
-              value="cloudGas"
-            >Cloud gas</option>
-            <option
-              value="stellarPlasma"
-            >Stellar plasma</option>
-            <option
-              value="coolant"
-            >Coolant</option>
-            <option
-              value="driveFuel"
-            >Drive fuel</option>
-            <option
-              value="fusionFuel"
-            >Fusion fuel</option>
-          </select>
-        </label>
+            {{ roomName(room.id) }}
+          </option>
+        </select></label>
         <label
           v-else
-        >Pipe to tank
-          <select
-            aria-label="Connect tank"
-            @change="connectTank(machine.id, $event)"
-          >
-            <option
-              value=""
-            >Choose tank</option>
-            <template
-              v-for="tank in model.machines"
-              :key="tank.id"
-            ><option
-              v-if="tank.kind === 'Fluid Tank' && tank.fluid"
-              :value="tank.id"
-            >
-              {{ tank.id }} · {{ tank.fluid }}
-            </option></template>
-          </select>
-        </label>
-        <small
-          v-if="machine.links.length"
-        >Connected: {{ machine.links.join(', ') }}</small>
-        <button
-          v-for="link in machine.links"
-          :key="link"
-          type="button"
-          @click="action(() => session.industry.disconnect(machine.id, link))"
+        >Station<select
+          v-model="selectedMachine"
+          aria-label="Machine instance"
         >
-          Disconnect {{ link }}
-        </button>
+          <option
+            value=""
+          >Auto · compatible station</option>
+          <option
+            v-for="unit in machines"
+            :key="unit.id"
+            :value="unit.id"
+          >
+            {{ unit.kind }} {{ unitName(unit.id) }}
+          </option>
+        </select></label>
         <small
-          v-if="machine.kind === 'Battery Bank'"
-        >Stored energy: {{ Math.floor(machine.charge) }} / {{ 3600 * machine.level }} J</small>
+          v-if="recipe.requirement"
+          class="requirement"
+        >{{ recipe.requirement }}</small>
+        <button
+          class="primary-action"
+          type="button"
+          :disabled="recipe.disabled"
+          :aria-label="(recipe.installs ? 'Install ' : 'Produce ') + recipe.label"
+          @click="order(recipe.id)"
+        >
+          <PixelIcon
+            :name="recipe.installs ? 'build' : 'tasks'"
+          />{{
+            recipe.installs ? 'Install' : 'Produce'
+          }}
+        </button>
+      </article>
+    </div>
+    <div
+      v-else-if="tab === 'machines'"
+      class="console-layout"
+    >
+      <div
+        class="thumbnail-grid machine-grid"
+        aria-label="Installed machines"
+      >
+        <button
+          v-for="unit in machines"
+          :key="unit.id"
+          type="button"
+          class="thumbnail"
+          :aria-label="'Inspect ' + unit.kind + ' ' + unit.id"
+          :aria-pressed="machine?.id === unit.id"
+          :class="{ damaged: unit.health < 1, locked: !unit.installed }"
+          @click="selectedMachine = unit.id"
+        >
+          <IndustryArt
+            :kind="unit.kind"
+          /><span>{{ unit.kind }}</span><small><i
+            :class="{ off: !unit.enabled || !unit.installed }"
+          />L{{ unit.level }} ·
+            {{ unitName(unit.id) }}</small>
+        </button>
+      </div>
+      <article
+        v-if="machine"
+        class="console-detail"
+        aria-label="Selected machine"
+      >
+        <header>
+          <strong>{{ machine.kind }}</strong><small>L{{ machine.level }} · {{ unitName(machine.id) }}</small>
+        </header>
+        <div
+          class="machine-stage"
+          :class="{ dimmed: !machine.enabled || !machine.installed }"
+        >
+          <IndustryArt
+            :kind="machine.kind"
+          />
+        </div>
+        <div
+          class="readings"
+        >
+          <small>{{ roomName(machine.roomId) }}</small><span>{{
+            machine.installed ? (machine.enabled ? 'Online' : 'Off') : 'Building'
+          }}</span>
+        </div>
+        <label
+          class="condition"
+        >Condition
+          <meter
+            :value="machine.health"
+            min="0"
+            max="1"
+          />{{ Math.floor(machine.health * 100) }}%</label>
+        <div
+          class="actions"
+        >
+          <button
+            type="button"
+            :disabled="!machine.installed"
+            @click="action(() => session.industry.toggle(machine!.id))"
+          >
+            <PixelIcon
+              name="power"
+            />{{ machine.enabled ? 'Off' : 'On' }}
+          </button>
+          <button
+            v-if="machine.health < 1"
+            type="button"
+            title="1 Service kit"
+            @click="action(() => session.repairIndustryMachine(machine!.id))"
+          >
+            <PixelIcon
+              name="build"
+            />Repair
+          </button>
+          <button
+            v-if="
+              machine.mount &&
+                machine.level < 5 &&
+                extractionFamilies.some(([name]) => name === machine?.kind)
+            "
+            type="button"
+            title="1 Frame + 1 Circuit + 1 Service kit"
+            @click="action(() => session.refitIndustryMount(machine!.id))"
+          >
+            <PixelIcon
+              name="build"
+            />Refit L{{ machine.level + 1 }}
+          </button>
+          <button
+            v-for="upgrade in upgrades"
+            :key="upgrade.id"
+            type="button"
+            @click="order(upgrade.id, machine.id)"
+          >
+            <PixelIcon
+              name="build"
+            />{{ upgrade.name }}
+          </button>
+        </div>
+        <label
+          v-if="machine.kind === 'Fluid Tank'"
+        >Tank<select
+          :value="machine.fluid ?? ''"
+          aria-label="Tank substance"
+          @change="assignFluid(machine!.id, $event)"
+        >
+          <option
+            value=""
+          >Choose substance</option>
+          <option
+            v-for="fluid in fluids"
+            :key="fluid"
+            :value="fluid"
+          >
+            {{ materialNames[fluid] }}
+          </option>
+        </select></label>
+        <label
+          v-else-if="fluidMachines.includes(machine.kind)"
+        >Inlet / outlet<select
+          aria-label="Connect tank"
+          @change="connectTank(machine!.id, $event)"
+        >
+          <option
+            value=""
+          >Connect tank…</option>
+          <template
+            v-for="tank in model.machines"
+            :key="tank.id"
+          ><option
+            v-if="tank.kind === 'Fluid Tank' && tank.fluid"
+            :value="tank.id"
+          >
+            {{ materialNames[tank.fluid] }} {{ unitName(tank.id) }}
+          </option></template>
+        </select></label>
+        <div
+          v-if="machine.links.length && machine.kind !== 'Pipe'"
+          class="actions"
+        >
+          <button
+            v-for="link in machine.links"
+            :key="link"
+            type="button"
+            @click="action(() => session.industry.disconnect(machine!.id, link))"
+          >
+            Disconnect {{ unitName(link) }}
+          </button>
+        </div>
+        <label
+          v-if="machine.kind === 'Battery Bank' || machine.kind === 'Warp Drive'"
+          class="condition"
+        ><PixelIcon
+          name="power"
+        /><meter
+          :value="machine.charge"
+          :max="machine.kind === 'Warp Drive' ? 7200 : 3600 * machine.level"
+        />{{ Math.floor(machine.charge) }} J</label>
         <template
           v-if="machine.kind === 'Warp Drive'"
         >
-          <small>Jump reserve: {{ Math.floor(machine.charge) }} / 7200 J · 2 Coolant per jump</small>
           <select
             v-model="warpTarget"
             aria-label="Warp destination"
@@ -383,90 +573,194 @@ function assignFluid(id: string, event: Event): void {
             >
               {{ target.name }}
             </option>
-          </select>
-          <button
+          </select><button
+            class="primary-action"
             type="button"
             @click="action(() => session.requestWarp(warpTarget))"
           >
-            Jump to mapped destination
+            <PixelIcon
+              name="helm"
+            />Jump · 2 Coolant
           </button>
         </template>
         <small
           v-if="machine.fuelSeconds"
-        >Fuel remaining: {{ Math.ceil(machine.fuelSeconds) }} s</small>
+        >{{ Math.ceil(machine.fuelSeconds) }} s fuel</small>
       </article>
-      <details>
-        <summary>Equipment refits</summary>
-        <article
-          v-for="upgrade in upgrades"
-          :key="upgrade.id"
-        >
-          <strong>{{ upgrade.id }} · {{ upgrade.name }}</strong><small>{{ upgrade.requirement }}</small><button
-            type="button"
-            :disabled="!!upgrade.requirement"
-            @click="order(upgrade.id)"
-          >
-            Refit selected instance
-          </button>
-        </article>
-      </details>
-    </template>
-    <template
-      v-else-if="tab === 'finds'"
+    </div>
+    <div
+      v-else-if="tab === 'research'"
+      class="console-layout"
     >
-      <p
-        v-if="!model.finds.length"
+      <div
+        class="thumbnail-grid research-grid"
+        aria-label="Technology catalogue"
       >
-        Salvage wrecks to recover individual equipment and relics.
-      </p>
-      <article
-        v-for="find in model.finds"
-        :key="find.id"
-      >
-        <svg
-          class="find-icon"
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-          shape-rendering="crispEdges"
+        <button
+          v-for="entry in research"
+          :key="entry.id"
+          type="button"
+          class="thumbnail"
+          :aria-label="'Inspect ' + entry.name"
+          :aria-pressed="tech?.id === entry.id"
+          :class="{
+            learned: model.technologies.includes(entry.id),
+            locked: !!entry.requirement && !model.technologies.includes(entry.id),
+          }"
+          @click="selectedTech = entry.id"
         >
-          <rect
-            x="2"
-            y="3"
-            width="20"
-            height="18"
-            fill="#493b4b"
+          <IndustryArt
+            :kind="entry.unlocks[0] ?? 'Research Lab'"
+          /><span>{{ entry.name }}</span><small>{{ entry.id }}<span
+            v-if="model.technologies.includes(entry.id)"
+          > ✓</span></small>
+        </button>
+      </div>
+      <article
+        v-if="tech"
+        class="console-detail"
+        aria-label="Selected technology"
+      >
+        <header>
+          <strong>{{ tech.name }}</strong><small>{{ tech.id }}</small>
+        </header>
+        <div
+          class="machine-stage"
+        >
+          <IndustryArt
+            kind="Research Lab"
+          /><span
+            class="flow-arrow"
+          >›</span><IndustryArt
+            :kind="tech.unlocks[0] ?? 'Research Lab'"
           />
-          <rect
-            :x="4 + (find.appearance % 7)"
-            y="5"
-            width="10"
-            height="6"
-            fill="#b6b4cb"
+        </div>
+        <div
+          class="readings"
+        >
+          <span><PixelIcon
+            name="tasks"
+          />{{ tech.seconds }} s</span><span>Research Lab</span>
+        </div>
+        <ResourceCost
+          :cost="tech.cost"
+        />
+        <small
+          v-if="tech.unlocks.length"
+          class="unlocks"
+        >Unlocks {{ tech.unlocks.join(' · ') }}</small>
+        <small
+          class="requirement"
+        >{{ tech.requirement ?? 'Ready for research' }}</small>
+        <button
+          class="primary-action"
+          type="button"
+          :aria-label="'Research ' + tech.name"
+          :disabled="!!tech.requirement || !session.canOrder"
+          @click="order(tech.id, '')"
+        >
+          <PixelIcon
+            name="radar"
+          />Research
+        </button>
+      </article>
+    </div>
+    <div
+      v-else-if="tab === 'finds'"
+      class="console-layout"
+    >
+      <div
+        class="thumbnail-grid"
+        aria-label="Recovered finds"
+      >
+        <button
+          v-for="entry in finds"
+          :key="entry.id"
+          type="button"
+          class="thumbnail"
+          :aria-label="'Inspect ' + entry.name + ' ' + entry.id"
+          :aria-pressed="find?.id === entry.id"
+          @click="selectedFind = entry.id"
+        >
+          <IndustryArt
+            :kind="entry.kind"
+          /><span>{{ entry.name }}</span><small>{{ entry.rarity }} · L{{ entry.level }}</small>
+        </button>
+        <div
+          v-if="!finds.length"
+          class="empty"
+        >
+          <IndustryArt
+            kind="relic"
+          /><strong>Uncharted stories</strong><small>Recover equipment and relics from wrecks.</small>
+        </div>
+      </div>
+      <article
+        v-if="find"
+        class="console-detail"
+        aria-label="Selected find"
+      >
+        <header>
+          <strong>{{ find.name }}</strong><small>{{ find.rarity }}</small>
+        </header>
+        <div
+          class="machine-stage"
+        >
+          <IndustryArt
+            :kind="find.kind"
           />
-          <rect
-            x="5"
-            :y="12 + (find.appearance % 4)"
-            width="14"
-            height="2"
-            fill="#c89c67"
-          />
-        </svg>
-        <strong>{{ find.name }} · {{ find.rarity }}</strong><small>{{ find.id }} · {{ find.age }} years · {{ find.origin }}</small>
-        <small>{{ find.history }}</small><small>Quality {{ Math.round(find.quality * 100) }}% · power demand ×{{
-          find.drawback.toFixed(2)
+        </div>
+        <div
+          class="readings"
+        >
+          <span>{{ find.age }} years</span><span>L{{ find.level }} · {{ find.location }}</span>
+        </div>
+        <small>{{ find.origin }}</small><small>{{ find.history }}</small>
+        <small>Quality {{ Math.round(find.quality * 100) }}% · efficiency ×{{
+          find.traits.efficiency.toFixed(2)
         }}
-          · L{{ find.level }}</small><small>Efficiency {{ find.traits.efficiency.toFixed(2) }} · capacity
-          {{ find.traits.capacity }} · {{ find.location }}</small>
+          · demand ×{{ find.drawback.toFixed(2) }}</small>
         <button
           v-if="!find.restored"
+          class="primary-action"
           type="button"
-          @click="restoreFind(find.id)"
+          title="1 Service kit + 1 Circuit"
+          @click="action(() => session.restoreIndustryFind(find!.id))"
         >
-          Restore · 1 Service kit + 1 Circuit
+          <PixelIcon
+            name="build"
+          />Restore
         </button>
         <template
           v-else
         >
+          <div
+            class="actions"
+          >
+            <button
+              type="button"
+              @click="action(() => session.industry.moveFind(find!.id, 'equipped'))"
+            >
+              Equip
+            </button><button
+              type="button"
+              @click="action(() => session.industry.moveFind(find!.id, 'museum'))"
+            >
+              Display
+            </button><button
+              type="button"
+              @click="action(() => session.industry.moveFind(find!.id, 'storage'))"
+            >
+              Store
+            </button><button
+              type="button"
+              :disabled="find.level >= 5"
+              title="1 Frame + 1 Circuit"
+              @click="action(() => session.upgradeIndustryFind(find!.id))"
+            >
+              Refit
+            </button>
+          </div>
           <template
             v-if="session.industry.hasTechnology('T24')"
           >
@@ -480,55 +774,33 @@ function assignFluid(id: string, event: Event): void {
                 Choose original effect
               </option>
               <option
-                v-for="original in model.finds"
+                v-for="original in finds"
                 :key="original.id"
                 :value="original.id"
               >
-                {{ original.name }} · {{ original.id }}
+                {{ original.name }}
               </option>
             </select>
-            <button
-              type="button"
-              @click="action(() => session.industry.bindEcho(echoSource, find.id))"
+            <div
+              class="actions"
             >
-              Bind original effect
-            </button>
-            <button
-              v-if="find.echoSourceId"
-              type="button"
-              @click="action(() => session.industry.unbindEcho(find.id))"
-            >
-              Return original effect
-            </button>
+              <button
+                type="button"
+                @click="action(() => session.industry.bindEcho(echoSource, find!.id))"
+              >
+                Bind echo
+              </button><button
+                v-if="find.echoSourceId"
+                type="button"
+                @click="action(() => session.industry.unbindEcho(find!.id))"
+              >
+                Return effect
+              </button>
+            </div>
           </template>
-          <button
-            type="button"
-            :disabled="find.level >= 5"
-            @click="action(() => session.upgradeIndustryFind(find.id))"
-          >
-            Upgrade · 1 Frame + 1 Circuit
-          </button>
-          <button
-            type="button"
-            @click="action(() => session.industry.moveFind(find.id, 'equipped'))"
-          >
-            Equip
-          </button>
-          <button
-            type="button"
-            @click="action(() => session.industry.moveFind(find.id, 'museum'))"
-          >
-            Display in museum
-          </button>
-          <button
-            type="button"
-            @click="action(() => session.industry.moveFind(find.id, 'storage'))"
-          >
-            Store
-          </button>
         </template>
       </article>
-    </template>
+    </div>
     <InventoryGrid
       v-else
       :ore="stock.ironOre"
@@ -539,51 +811,334 @@ function assignFluid(id: string, event: Event): void {
 </template>
 
 <style scoped>
-.find-icon {
-  width: 32px;
-  height: 32px;
-  image-rendering: pixelated;
-}
 .industry-panel {
-  display: grid;
-  gap: 8px;
+  width: min(100%, 960px);
+  margin-inline: auto;
   min-width: 0;
+  padding: 6px;
+  color: #edd5ad;
+  background: #11151bf5;
+  border: 1px solid #765c43;
+  box-shadow: inset 0 0 0 2px #20222b;
+  font-size: 11px;
 }
-nav {
+.console-tabs,
+.category-tabs,
+.actions,
+.readings,
+.console-detail header,
+.catalogue-tools {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-label {
-  display: grid;
-  gap: 4px;
-}
-article {
-  display: grid;
+  align-items: center;
   gap: 5px;
-  padding: 8px;
-  border: 1px solid #675044;
-  background: #211c22;
+  flex-wrap: wrap;
+}
+.console-tabs {
+  padding-bottom: 6px;
+  border-bottom: 1px solid #4e4136;
+  margin-bottom: 6px;
 }
 button,
 select,
 input {
-  min-height: 34px;
-  max-width: 100%;
-  color: #ffe2b4;
-  background: #211c22;
-  border: 1px solid #876040;
-  padding: 5px 8px;
+  width: auto;
+  min-width: 0;
+  min-height: 30px;
+  padding: 4px 7px;
+  color: #ead3ac;
+  background: #25232a;
+  border: 1px solid #65503e;
   font: inherit;
+}
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+}
+button:hover,
+button[aria-pressed='true'] {
+  border-color: #d1a56e;
+  background: #46342b;
+  color: #ffe0a3;
+}
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid #93c1b3;
+  outline-offset: 1px;
 }
 button:disabled {
   opacity: 0.45;
+  cursor: default;
 }
-button[aria-pressed='true'] {
-  background: #57422f;
+button :deep(svg),
+.readings :deep(svg),
+.condition :deep(svg),
+.fleet-count :deep(svg) {
+  width: 14px;
+  height: 14px;
 }
-small {
-  display: block;
-  color: #c0ae96;
+.console-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 290px;
+  gap: 8px;
+  height: 300px;
+  min-width: 0;
+}
+.catalogue {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+  gap: 5px;
+}
+.catalogue-tools {
+  gap: 4px;
+}
+.catalogue-tools input {
+  width: 130px;
+  flex: 1;
+}
+.category-tabs button {
+  min-height: 26px;
+  text-transform: capitalize;
+  padding: 3px 5px;
+}
+.thumbnail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(94px, 1fr));
+  gap: 4px;
+  overflow-y: auto;
+  align-content: start;
+  padding: 2px 4px 2px 2px;
+  min-width: 0;
+}
+.thumbnail {
+  position: relative;
+  flex-direction: column;
+  min-height: 104px;
+  padding: 5px 3px;
+  gap: 3px;
+  border-color: #46403a;
+  background: radial-gradient(ellipse at 50% 38%, #293237 0, #191d24 65%);
+  text-align: center;
+}
+.thumbnail :deep(.industry-art) {
+  width: 54px;
+  height: 54px;
+}
+.thumbnail > span:not(.industry-art) {
+  max-width: 100%;
+  line-height: 1.2;
+}
+.thumbnail small {
+  font-size: 9px;
+  color: #b2a18a;
+}
+.thumbnail.locked :deep(.industry-art) {
+  opacity: 0.48;
+  filter: saturate(0.5);
+}
+.thumbnail.damaged {
+  border-color: #bd7756;
+}
+.thumbnail.learned {
+  border-color: #648e7d;
+}
+.thumbnail i {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-right: 4px;
+  background: #9cccaa;
+  box-shadow: 0 0 4px #9cccaa88;
+}
+.thumbnail i.off {
+  background: #7c7166;
+  box-shadow: none;
+}
+.console-detail {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+  min-width: 0;
+  overflow: auto;
+  padding: 8px;
+  border: 1px solid #62513f;
+  background: #1a1b23;
+  box-shadow: inset 0 0 0 2px #22252b;
+}
+.console-detail header {
+  justify-content: space-between;
+  color: #ffe1ad;
+}
+.console-detail header small {
+  color: #ad9980;
+}
+.machine-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 92px;
+  flex-shrink: 0;
+  gap: 12px;
+  border-block: 1px solid #3c3a37;
+  background: radial-gradient(ellipse at center, #33423f77, #10151b 72%);
+}
+.machine-stage :deep(.industry-art) {
+  width: 76px;
+  height: 76px;
+}
+.machine-stage.dimmed :deep(.industry-art) {
+  opacity: 0.4;
+}
+.flow-arrow {
+  color: #bfab7b;
+  font-size: 26px;
+}
+.readings {
+  justify-content: space-between;
+  color: #c2b397;
+  font-size: 10px;
+}
+.readings span,
+.fleet-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.fleet-count {
+  margin-inline-start: auto;
+  color: #9dbcac;
+}
+.console-detail :deep(.resource-cost) {
+  align-self: flex-start;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  max-width: 100%;
+  min-height: 25px;
+  border-color: #595346;
+  background: #16201f;
+}
+.console-detail :deep(.resource-cost b) {
+  font-size: 12px;
+}
+.console-detail label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+}
+.console-detail label select {
+  flex: 1;
+  width: 0;
+}
+.console-detail small {
+  color: #b8a88f;
+  font-size: 10px;
+  line-height: 1.4;
+}
+.console-detail .requirement {
+  color: #c9ac7b;
+}
+.primary-action {
+  align-self: flex-start;
+  min-width: 96px;
+  border-color: #a37d51;
+  background: #4a3627;
+  box-shadow: inset 0 1px #9d784b66;
+  margin-top: auto;
+}
+.actions button {
+  padding: 3px 6px;
+  min-height: 28px;
+}
+.condition meter {
+  width: 80px;
+  height: 8px;
+  flex: 1;
+  accent-color: #94b5a1;
+}
+.empty {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 35px 15px;
+  color: #b5a083;
+}
+.notice {
+  margin: 4px 0;
+  color: #e2b77f;
+}
+.industry-panel > :deep(.inventory) {
+  max-height: 300px;
+  overflow: auto;
+}
+@media (max-width: 700px) {
+  .industry-panel {
+    padding: 4px;
+  }
+  .console-tabs {
+    gap: 3px;
+  }
+  .console-tabs button {
+    padding: 4px;
+    min-height: 32px;
+  }
+  .console-tabs :deep(svg) {
+    display: none;
+  }
+  .console-layout {
+    grid-template-columns: minmax(0, 1fr) 220px;
+    height: 280px;
+    gap: 4px;
+  }
+  .thumbnail-grid {
+    grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+  }
+  .thumbnail {
+    min-height: 90px;
+    font-size: 10px;
+  }
+  .thumbnail :deep(.industry-art) {
+    width: 44px;
+    height: 44px;
+  }
+  .console-detail {
+    padding: 6px;
+    gap: 5px;
+  }
+  .machine-stage {
+    min-height: 68px;
+  }
+  .machine-stage :deep(.industry-art) {
+    width: 58px;
+    height: 58px;
+  }
+  .fleet-count {
+    display: none;
+  }
+}
+@media (max-width: 430px) {
+  .console-layout {
+    grid-template-columns: minmax(0, 1fr) 190px;
+  }
+  .category-tabs {
+    gap: 2px;
+  }
+  .category-tabs button {
+    font-size: 9px;
+    padding: 2px;
+  }
+  .thumbnail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .readings {
+    gap: 2px;
+  }
 }
 </style>

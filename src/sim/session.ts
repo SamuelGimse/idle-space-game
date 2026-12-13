@@ -73,8 +73,8 @@ import {
 } from './ambientDebris.ts';
 import {
   buildCatalog,
-  buildInputs,
   type BuildFinish,
+  buildInputs,
   type BuildKind,
   buildMaterial,
   buildQuantity,
@@ -390,8 +390,11 @@ export class CrewSession {
     this.production.poweredFor = (order) => this.poweredProductionIds.has(order.id);
     this.production.canReceive = (order) => this.industry.canReceive(order);
     this.production.canFeed = (order) => this.industry.feedAvailable(order);
-    this.production.onDelivery = (units) =>
-      this.creditCrewWork('logistics', units, this.bot.enabled);
+    this.production.onDelivery = (units, workerId) => {
+      const automated = workerId !== 'primary' || this.bot.enabled;
+      this.creditCrewWork('logistics', units, automated);
+      if (automated) this.industry.discover('robot-delivery');
+    };
     this.construction = new BuildQueue(
       this.inventory,
       world,
@@ -933,6 +936,7 @@ export class CrewSession {
       throw new Error('Invalid automatic smelting material');
     this.automaticSmeltingMaterial = material;
     this.production.restore(saved.production);
+    this.industry.sync(true);
     for (const order of this.production.pending) {
       if (
         order.machineBound &&
@@ -3534,6 +3538,9 @@ export class CrewSession {
   }
   repairIndustryMachine(id: string): boolean {
     return this.canOrder && this.industry.repair(id);
+  }
+  refitIndustryMount(id: string): boolean {
+    return this.canOrder && this.industry.refitMount(id);
   }
 
   requestWarp(id: string): boolean {

@@ -203,7 +203,7 @@ test('outer sectors have more empty space and standard planet tracks are two ste
   expect(rocks.some(({ ore }) => ore === 'titaniumOre')).toBe(true);
 });
 
-test('fresh compact flight starts with only Svale and the iron asteroid in the surrounding sectors', () => {
+test('fresh compact flight preserves Svale and iron and adds predictable industry samples', () => {
   const fresh = new Universe(true);
   const startingArea = {
     x: -sectorSize,
@@ -211,7 +211,13 @@ test('fresh compact flight starts with only Svale and the iron asteroid in the s
     width: sectorSize * 3,
     height: sectorSize * 3,
   };
-  expect(fresh.inBounds(startingArea).map(({ id }) => id)).toEqual(['wreck', 'asteroid']);
+  expect(fresh.inBounds(startingArea).map(({ id }) => id)).toEqual([
+    'wreck',
+    'asteroid',
+    'industry:starter:silicates',
+    'industry:starter:ice',
+    'industry:starter:copper',
+  ]);
   expect(fresh.target('asteroid')?.name).toBe('Iron asteroid');
   expect(fresh.target('sector:-2:2:mineral')?.ore).toBe('copperOre');
   expect(fresh.target('sector:0:2:mineral')?.ore).toBe('titaniumOre');

@@ -2,6 +2,7 @@ import {
   stationFor,
 } from '../content/home.ts';
 import {
+  extractionFamilies,
   industryUpgrades,
   isIndustryRecipe,
   technologies,
@@ -115,7 +116,7 @@ const baseMachines: readonly [Fixture['id'], string, string][] = [
   ['craftBench', 'Workbench', 'makerLab'],
   ['makerBench', 'Fabricator', 'makerLab'],
   ['furnace', 'Furnace', 'smelter'],
-  ['labBench', 'Research Lab', 'researchLab'],
+  ['labBench', 'Research Lab', 'makerLab'],
   ['reactor', 'Drive Reactor', 'engine'],
   ['batteryBank', 'Battery Bank', 'engine'],
   ['desk', 'Ship Computer', 'cockpit'],
@@ -127,6 +128,7 @@ const furnaceRank: Readonly<Record<string, number>> = {
   'Furnace II': 2,
   'Furnace III': 3,
 };
+const extractionKinds = new Set<string>(extractionFamilies.map(([name]) => name));
 const upgradedKinds: Readonly<Record<string, string>> = {
   'Furnace II': 'Furnace',
   'Furnace III': 'Furnace II',
@@ -146,6 +148,7 @@ function copy<T>(value: T): T {
 /** Installed instances and research share the existing production and storage ledgers. */
 export class Industry {
   private machines: Machine[] = [];
+  private installedMachines: Machine[] = [];
   private unlocked = new Set(['T00']);
   private discoveries = new Set<string>();
   private sources = new Set<string>();
@@ -153,53 +156,113 @@ export class Industry {
   private branches: Record<string, 'a' | 'b'> = {};
   private nextId = 1;
 
-  constructor(
-    private readonly world: Ship,
-    private readonly inventory: Inventory,
-    private readonly production: ProductionOrders,
-  ) {}
+  private readonly world: Ship;
+  private readonly inventory: Inventory;
+  private readonly production: ProductionOrders;
+  private syncedFixtures: Ship['fixtures'] | null = null;
+  private syncedLocks = '';
+  private syncedInventory = -1;
+  private stellarCell = '';
+  private extractionStars: ReturnType<typeof stellarObjectsInBounds> = [];
+  constructor(world: Ship, inventory: Inventory, production: ProductionOrders) {
+    this.world = world;
+    this.inventory = inventory;
+    this.production = production;
+  }
 
-  sync(): void {
-    for (const [id, kind, roomId] of baseMachines) {
-      const fixture = this.world.fixtures.find((entry) => entry.id === id);
-      const station = stationFor(id, this.world);
-      if (
-        !fixture ||
-        !station ||
-        this.world.lockedRooms?.has(roomId) ||
-        this.machines.some((entry) => entry.id === id)
-      )
-        continue;
-      this.machines.push({
-        id,
-        kind,
-        roomId,
-        level: 1,
-        health: 1,
-        installed: true,
-        enabled: true,
-        charge: 0,
-        fuelSeconds: 0,
-        point: { x: fixture.x, y: fixture.y },
-        width: fixture.width,
-        height: fixture.height,
-        orientation: 0,
-        approach: { ...(station.tiles[0] ?? fixture) },
-        links: [],
-        fluid: null,
-      });
-    }
+  sync(force = false): void {
+    const locks = [...(this.world.lockedRooms ?? [])].sort().join(',');
+    const changedGeometry =
+      force || this.syncedFixtures !== this.world.fixtures || this.syncedLocks !== locks;
+    if (changedGeometry)
+      for (const [id, kind, roomId] of baseMachines) {
+        const fixture = this.world.fixtures.find((entry) => entry.id === id);
+        const station = stationFor(id, this.world);
+        if (
+          !fixture ||
+          !station ||
+          this.world.lockedRooms?.has(roomId) ||
+          this.machines.some((entry) => entry.id === id)
+        )
+          continue;
+        this.machines.push({
+          id,
+          kind,
+          roomId,
+          level: 1,
+          health: 1,
+          installed: true,
+          enabled: true,
+          charge: 0,
+          fuelSeconds: 0,
+          point: { x: fixture.x, y: fixture.y },
+          width: fixture.width,
+          height: fixture.height,
+          orientation: 0,
+          approach: { ...(station.tiles[0] ?? fixture) },
+          links: [],
+          fluid: null,
+        });
+      }
+    if (changedGeometry)
+      for (const fixture of this.world.fixtures) {
+        if (
+          !fixture.id.startsWith('module-machine:') ||
+          !fixture.machine ||
+          this.machines.some((machine) => machine.id === fixture.id)
+        )
+          continue;
+        const room = this.world.rooms.find((entry) => contains(entry, fixture));
+        if (!room) continue;
+        const kinds: Readonly<Record<string, string>> = {
+          'Robot service dock': 'Robot Bay',
+          'Advanced workbench': 'Workbench',
+          'Advanced probe cradle': 'Mining/Survey Probe',
+        };
+        this.machines.push({
+          id: fixture.id,
+          kind: kinds[fixture.machine.name] ?? fixture.machine.name,
+          roomId: room.id,
+          level: 1,
+          health: 1,
+          installed: true,
+          enabled: true,
+          charge: 0,
+          fuelSeconds: 0,
+          point: { x: fixture.x, y: fixture.y },
+          approach: { ...fixture.machine.approach },
+          width: fixture.width,
+          height: fixture.height,
+          orientation: 0,
+          links: [],
+          fluid: null,
+        });
+      }
     if (!this.world.lockedRooms?.has('makerLab')) this.unlocked.add('T01');
     this.discoveries.add('solar');
-    for (const id of materialIds) if (this.inventory.view(id).total > 0) this.discoveries.add(id);
+    if (force || this.syncedInventory !== this.inventory.revision) {
+      for (const id of materialIds) if (this.inventory.view(id).total > 0) this.discoveries.add(id);
+      this.syncedInventory = this.inventory.revision;
+    }
     if (this.production.completed) this.discoveries.add('delivery');
     for (const machine of this.machines) {
       if (machine.kind.endsWith('Bot') && machine.installed) this.discoveries.add('robot');
     }
-    this.attachFixtures();
+    if (
+      new Set(
+        this.installed
+          .filter((machine) => ['Tool Pack', 'Cargo Suit'].includes(machine.kind))
+          .map((machine) => machine.kind),
+      ).size >= 2
+    )
+      this.discover('tools');
+    if (changedGeometry) this.attachFixtures();
+    this.syncedFixtures = this.world.fixtures;
+    this.syncedLocks = locks;
   }
 
   private attachFixtures(): void {
+    this.installedMachines = this.machines.filter((machine) => machine.installed);
     const fixtures = this.world.fixtures.filter((fixture) => !fixture.id.startsWith('machine:'));
     for (const machine of this.machines.filter((entry) => entry.id.startsWith('machine:'))) {
       fixtures.push({
@@ -236,7 +299,7 @@ export class Industry {
           : 12;
   }
   get installed(): readonly Machine[] {
-    return this.machines.filter((machine) => machine.installed);
+    return this.installedMachines;
   }
   get items(): readonly UniqueFind[] {
     return this.finds;
@@ -511,17 +574,16 @@ export class Industry {
   }
 
   submit(recipeId: RecipeId, roomId: string, machineId?: string): boolean {
-    this.sync();
+    this.sync(true);
     const recipe = recipeFor(recipeId);
     if (this.requirement(recipeId, machineId)) return false;
     if (
       recipeInputs(recipe).some(
-        ({ material, quantity }) => this.inventory.view(material).available < quantity,
+        ({ material, quantity }) =>
+          this.discoveries.has(material) && this.inventory.view(material).available < quantity,
       )
-    ) {
+    )
       this.discover('shortage');
-      return false;
-    }
     let target = machineId ? this.machine(machineId) : undefined;
     let planned: Machine | null = null;
     if (
@@ -627,10 +689,14 @@ export class Industry {
 
   complete(recipeId: RecipeId, order: ProductionOrder): boolean {
     if (!isIndustryRecipe(recipeId)) return false;
-    if (recipeId === 'Z1') {
+    if (recipeId === 'Z1' || recipeId === 'Z4') {
       const target = this.machine(order.stationId);
       if (!target) return false;
-      target.health = 1;
+      if (recipeId === 'Z1') target.health = 1;
+      else {
+        if (target.level >= 5) return false;
+        target.level++;
+      }
       this.attachFixtures();
       return true;
     }
@@ -671,6 +737,7 @@ export class Industry {
         original.restored = true;
       }
     }
+    if (target.mount) target.mount = { ...target.mount, kind: target.kind };
     this.attachFixtures();
     return true;
   }
@@ -709,6 +776,21 @@ export class Industry {
     )
       return false;
     this.production.submit('industry-' + this.nextId++, 'Z1', {
+      stationId: machine.id as `machine:${string}`,
+    });
+    return true;
+  }
+  refitMount(id: string): boolean {
+    const machine = this.machine(id);
+    if (
+      !machine?.installed ||
+      !machine.mount ||
+      !extractionKinds.has(machine.kind) ||
+      machine.level >= 5 ||
+      this.production.pending.some((order) => order.stationId === id)
+    )
+      return false;
+    this.production.submit('industry-' + this.nextId++, 'Z4', {
       stationId: machine.id as `machine:${string}`,
     });
     return true;
@@ -924,13 +1006,20 @@ export class Industry {
     return this.installed
       .filter(
         (machine) =>
-          machine.id.startsWith('machine:') && machine.kind === 'Battery Bank' && machine.enabled,
+          machine.id.startsWith('machine:') &&
+          machine.kind === 'Battery Bank' &&
+          machine.enabled &&
+          machine.health > 0,
       )
       .reduce((sum, machine) => sum + Math.min(60 * machine.level, machine.charge * 30), 0);
   }
   settlePower(seconds: number, net: number): void {
     for (const machine of this.installed.filter(
-      (entry) => entry.id.startsWith('machine:') && entry.kind === 'Battery Bank' && entry.enabled,
+      (entry) =>
+        entry.id.startsWith('machine:') &&
+        entry.kind === 'Battery Bank' &&
+        entry.enabled &&
+        entry.health > 0,
     )) {
       const delta = Math.max(
         -machine.charge,
@@ -943,7 +1032,7 @@ export class Industry {
       net -= delta / seconds;
     }
     for (const machine of this.installed.filter(
-      (entry) => entry.kind === 'Warp Drive' && entry.enabled,
+      (entry) => entry.kind === 'Warp Drive' && entry.enabled && entry.health > 0,
     )) {
       const delta = Math.min(7200 - machine.charge, Math.max(0, Math.min(120, net)) * seconds);
       machine.charge += delta;
@@ -977,8 +1066,14 @@ export class Industry {
   tick(seconds: number): void {
     this.sync();
     for (const machine of this.installed) {
-      if (!machine.enabled || !['Fission Plant', 'Fusion Plant'].includes(machine.kind)) continue;
+      if (
+        !machine.enabled ||
+        machine.health <= 0 ||
+        !['Fission Plant', 'Fusion Plant'].includes(machine.kind)
+      )
+        continue;
       const fuel = machine.kind === 'Fission Plant' ? 'reactorCell' : 'fusionFuel';
+      if (fuel === 'fusionFuel' && !this.connectedTank(machine, fuel)) continue;
       if (machine.fuelSeconds <= 0 && this.inventory.reserve('fuel:' + machine.id, fuel, 1)) {
         this.inventory.withdraw('fuel:' + machine.id, fuel, 1);
         machine.fuelSeconds += 300;
@@ -988,21 +1083,34 @@ export class Industry {
   }
 
   processExtraction(seconds: number, systems: ShipSystems, availableWatts: number): number {
+    const extractors = this.installed.filter((machine) =>
+      ['Gas Scoop', 'Star Collector', 'Mining Rig', 'Deep Rig', 'Mining/Survey Probe'].includes(
+        machine.kind,
+      ));
+    if (!extractors.length && !this.hasTechnology('T15')) return 0;
     const position = systems.position;
-    const stars = stellarObjectsInBounds({
-      x: position.x - 6000,
-      y: position.y - 6000,
-      width: 12000,
-      height: 12000,
-    });
-    const star = stars.find(
+    const cell = {
+      x: Math.floor(position.x / 1024) * 1024,
+      y: Math.floor(position.y / 1024) * 1024,
+    };
+    const key = `${cell.x},${cell.y}`;
+    if (key !== this.stellarCell) {
+      this.extractionStars = stellarObjectsInBounds({
+        x: cell.x - 6000,
+        y: cell.y - 6000,
+        width: 13024,
+        height: 13024,
+      });
+      this.stellarCell = key;
+    }
+    const star = this.extractionStars.find(
       (body) =>
         body.kind === 'star' &&
         Math.hypot(body.position.x - position.x, body.position.y - position.y) - body.radius < 1800,
     );
     if (star) this.discover('star');
     let used = 0;
-    for (const machine of this.installed) {
+    for (const machine of extractors) {
       if (
         !machine.enabled ||
         machine.health <= 0 ||
@@ -1221,6 +1329,10 @@ export class Industry {
     });
   }
   restore(saved?: IndustrySnapshot): void {
+    this.syncedFixtures = null;
+    this.syncedInventory = -1;
+    this.stellarCell = '';
+    this.extractionStars = [];
     this.machines = [];
     this.unlocked = new Set(['T00']);
     this.discoveries.clear();
@@ -1229,7 +1341,7 @@ export class Industry {
     this.nextId = 1;
     this.branches = {};
     if (!saved) {
-      this.sync();
+      this.attachFixtures();
       return;
     }
     const seen = new Set<string>();
@@ -1268,6 +1380,25 @@ export class Industry {
         typeof machine.installed !== 'boolean' ||
         typeof machine.enabled !== 'boolean' ||
         !Array.isArray(machine.links) ||
+        new Set(machine.links).size !== machine.links.length ||
+        machine.links.some(
+          (id) =>
+            typeof id !== 'string' ||
+            id === machine.id ||
+            !saved.machines.some((entry) => entry.id === id),
+        ) ||
+        (machine.id.startsWith('machine:') &&
+          (!/^machine:[1-9]\d*$/.test(machine.id) ||
+            Number(machine.id.slice(8)) >= saved.nextId)) ||
+        (machine.mount !== undefined &&
+          (machine.mount.id !== machine.id ||
+            machine.mount.kind !== machine.kind ||
+            !['north', 'south', 'east', 'west'].includes(machine.mount.side) ||
+            ![machine.mount.x, machine.mount.y, machine.mount.width, machine.mount.height].every(
+              Number.isFinite,
+            ) ||
+            machine.mount.width <= 0 ||
+            machine.mount.height <= 0)) ||
         (machine.fluid !== null && !fluidMaterials.includes(machine.fluid)) ||
         !Number.isSafeInteger(machine.width) ||
         !Number.isSafeInteger(machine.height) ||
@@ -1278,6 +1409,8 @@ export class Industry {
         ![0, 90, 180, 270].includes(machine.orientation) ||
         !Number.isSafeInteger(machine.point.x) ||
         !Number.isSafeInteger(machine.point.y) ||
+        !Number.isSafeInteger(machine.approach.x) ||
+        !Number.isSafeInteger(machine.approach.y) ||
         (machine.id.startsWith('machine:') &&
           (!contains(room, machine.point) ||
             !contains(room, {
@@ -1297,7 +1430,10 @@ export class Industry {
     if (
       !saved.technologies.includes('T00') ||
       new Set(saved.technologies).size !== saved.technologies.length ||
-      new Set(saved.sources).size !== saved.sources.length
+      new Set(saved.sources).size !== saved.sources.length ||
+      saved.sources.some((source) => typeof source !== 'string' || !source.trim()) ||
+      saved.discoveries.some((discovery) => typeof discovery !== 'string' || !discovery.trim()) ||
+      new Set(saved.finds.map((find) => find.source)).size !== saved.finds.length
     )
       throw new Error('Invalid industry identities');
     for (const find of saved.finds) {
@@ -1318,6 +1454,12 @@ export class Industry {
         typeof find.restored !== 'boolean' ||
         !Number.isSafeInteger(find.level) ||
         find.level < 1 ||
+        find.level > 5 ||
+        !['robot', 'suit', 'tool', 'processor', 'relic'].includes(find.kind) ||
+        ![find.name, find.origin, find.history].every((value) => typeof value === 'string') ||
+        !Number.isSafeInteger(find.traits.capacity) ||
+        find.traits.capacity < 1 ||
+        find.traits.capacity > 4 ||
         !Number.isFinite(find.traits.efficiency) ||
         find.traits.efficiency < 1 ||
         find.traits.efficiency > 2 ||
@@ -1332,6 +1474,9 @@ export class Industry {
         (!saved.finds.some(
           (source) =>
             source.id === find.echoSourceId &&
+            source.restored &&
+            source.location === 'storage' &&
+            find.restored &&
             !source.echoSourceId &&
             rarities.indexOf(source.rarity) >= 4,
         ) ||
@@ -1347,6 +1492,5 @@ export class Industry {
     this.branches = { ...saved.branches };
     this.nextId = saved.nextId;
     this.attachFixtures();
-    this.sync();
   }
 }

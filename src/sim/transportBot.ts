@@ -64,15 +64,19 @@ export class TransportBot {
   private batteryCharge: number | null;
   private suppliedWatts = 0;
   private readonly externalCargo: () => boolean;
+  private readonly workerId: string;
+  private readonly workerName: string;
 
   constructor(
     world: GameState,
     production: ProductionOrders,
     externalCargo = () => false,
-    private readonly workerId = 'primary',
-    private readonly workerName = 'Pip',
+    workerId = 'primary',
+    workerName = 'Pip',
   ) {
     this.externalCargo = externalCargo;
+    this.workerId = workerId;
+    this.workerName = workerName;
     this.world = world;
     this.production = production;
     this.batteryCharge = world.starterDeck ? batteryCapacity : null;

@@ -39,6 +39,7 @@ const jobIcons = {
 const props = defineProps<{
   rows: readonly BeltRow[];
   available: boolean;
+  industryAvailable?: boolean;
   capacity: string;
   upgrade?: ReturnType<CrewSession['installationsAt']>[number] | undefined;
 }>();
@@ -52,6 +53,7 @@ const emit = defineEmits<{
 }>();
 
 const filter = ref<'all' | BeltKind>('all');
+const showIndustry = ref(false);
 const filters = [
   { id: 'all', label: 'All' },
   { id: 'manual', label: 'Work' },
@@ -89,6 +91,7 @@ function changeAssignment(event: Event): void {
 }
 
 function setFilter(kind: typeof filter.value): void {
+  showIndustry.value = false;
   filter.value = kind;
   selectedKey.value = null;
 }
@@ -114,10 +117,18 @@ function setFilter(kind: typeof filter.value): void {
           v-for="item in filters"
           :key="item.id"
           type="button"
-          :aria-pressed="filter === item.id"
+          :aria-pressed="!showIndustry && filter === item.id"
           @click="setFilter(item.id)"
         >
           {{ item.label }}
+        </button>
+        <button
+          v-if="industryAvailable"
+          type="button"
+          :aria-pressed="showIndustry"
+          @click="showIndustry = !showIndustry"
+        >
+          Industry
         </button>
         <button
           type="button"
@@ -139,7 +150,12 @@ function setFilter(kind: typeof filter.value): void {
       </button>
     </header>
     <template
-      v-if="available"
+      v-if="available && showIndustry"
+    >
+      <slot />
+    </template>
+    <template
+      v-else-if="available"
     >
       <ResourceAction
         v-if="upgrade"

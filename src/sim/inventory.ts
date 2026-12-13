@@ -46,9 +46,12 @@ function same(a: readonly MaterialAmount[], b: readonly MaterialAmount[]): boole
 }
 export class Inventory {
   private stock: Record<MaterialId, number>;
+  private stockRevision = 0;
+  private units = 0;
   private readonly reservations = new Map<string, readonly MaterialAmount[]>();
   constructor(stock: MaterialStock) {
     this.stock = Inventory.validStock(stock);
+    this.units = Object.values(this.stock).reduce((sum, quantity) => sum + quantity, 0);
   }
   private static validStock(stock: MaterialStock): Record<MaterialId, number> {
     if (
@@ -66,7 +69,10 @@ export class Inventory {
     ) as Record<MaterialId, number>;
   }
   get totalUnits(): number {
-    return Object.values(this.stock).reduce((total, quantity) => total + quantity, 0);
+    return this.units;
+  }
+  get revision(): number {
+    return this.stockRevision;
   }
   snapshot(): MaterialStock {
     return {
@@ -80,6 +86,8 @@ export class Inventory {
   restore(stock: MaterialStock): void {
     const checked = Inventory.validStock(stock);
     this.stock = checked;
+    this.units = Object.values(checked).reduce((sum, quantity) => sum + quantity, 0);
+    this.stockRevision++;
     this.reservations.clear();
   }
   view(material: MaterialId): StockView {
@@ -113,7 +121,11 @@ export class Inventory {
     if (!reservation || !same(reservation, checked)) return false;
     if (checked.some(({ material, quantity }) => this.stock[material] < quantity))
       throw new Error('Reservation exceeds stock');
-    for (const { material, quantity } of checked) this.stock[material] -= quantity;
+    for (const { material, quantity } of checked) {
+      this.stock[material] -= quantity;
+      this.units -= quantity;
+    }
+    this.stockRevision++;
     this.reservations.delete(id);
     return true;
   }
@@ -141,7 +153,11 @@ export class Inventory {
           (checked.find((amount) => amount.material === entry.material)?.quantity ?? 0),
       }))
       .filter((entry) => entry.quantity > 0);
-    for (const { material, quantity } of checked) this.stock[material] -= quantity;
+    for (const { material, quantity } of checked) {
+      this.stock[material] -= quantity;
+      this.units -= quantity;
+    }
+    this.stockRevision++;
     if (remaining.length) this.reservations.set(id, remaining);
     else this.reservations.delete(id);
     return true;
@@ -156,6 +172,8 @@ export class Inventory {
     )
       throw new Error('Invalid deposit');
     this.stock[material] = total;
+    this.units += quantity;
+    this.stockRevision++;
   }
   release(id: string): boolean {
     return this.reservations.delete(id);

@@ -72,13 +72,26 @@ const equipment = {
   ModuleEquipment
 >;
 
-export function expansionEquipment(room: Room): { fixture: Fixture; station: Station } | null {
+export function expansionEquipment(
+  room: Room,
+  ship?: Ship,
+): { fixture: Fixture; station: Station } | null {
   if (!room.moduleKind || isIndustryRoomKind(room.moduleKind)) return null;
   const { fixture, point, name, facing } = equipment[room.moduleKind];
+  const first = ship?.rooms.find((entry) => entry.moduleKind === room.moduleKind);
+  const duplicate = !!first && first.id !== room.id;
+  const id: Fixture['id'] = duplicate ? `module-machine:${room.id}` : fixture.id;
+  const approach = { x: room.x + point.x, y: room.y + point.y };
   return {
-    fixture: { ...fixture, x: room.x + fixture.x, y: room.y + fixture.y },
+    fixture: {
+      ...fixture,
+      id,
+      x: room.x + fixture.x,
+      y: room.y + fixture.y,
+      ...(duplicate ? { machine: { name, approach, installed: true, level: 1, health: 1 } } : {}),
+    },
     station: {
-      id: fixture.id,
+      id,
       name,
       action: 'Inspect ' + name.toLowerCase(),
       result: 'Checking ' + name.toLowerCase(),
@@ -90,7 +103,7 @@ export function expansionEquipment(room: Room): { fixture: Fixture; station: Sta
 
 export function expansionStations(ship: Ship): readonly Station[] {
   return ship.rooms.flatMap((room) => {
-    const equipment = expansionEquipment(room);
+    const equipment = expansionEquipment(room, ship);
     return equipment ? [equipment.station] : [];
   });
 }

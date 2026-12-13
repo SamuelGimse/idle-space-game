@@ -187,15 +187,17 @@ export class BuildQueue {
   private inspection: string | null = null;
   private nextId = 1;
   private changeCount = 0;
+  private readonly capacity: () => number;
 
   constructor(
     inventory: Inventory,
     world?: Ship,
     prefers?: (kind: BuildKind) => boolean,
     finishMethod?: (kind: BuildKind) => BuildFinish,
-    private readonly capacity: () => number = () => compactRoomLimit,
+    capacity: () => number = () => compactRoomLimit,
   ) {
     this.inventory = inventory;
+    this.capacity = capacity;
     this.finishMethod = finishMethod;
     this.prefers = prefers;
     this.world = world;
@@ -420,7 +422,7 @@ export class BuildQueue {
     if (this.inspection && this.world) {
       const room = this.world.rooms.find((entry) => entry.id === this.inspection);
       if (room) {
-        const equipment = expansionEquipment(room);
+        const equipment = expansionEquipment(room, this.world);
         const goal: Destination = {
           id: 'inspect:' + room.id,
           tiles: equipment?.station.tiles ?? [

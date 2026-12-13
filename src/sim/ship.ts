@@ -95,6 +95,7 @@ export type Fixture = Rectangle & {
     | 'advancedProbeCradle'
     | 'droneDock'
     | 'alienResearchBench'
+    | `module-machine:${string}`
     | `machine:${string}`;
 };
 

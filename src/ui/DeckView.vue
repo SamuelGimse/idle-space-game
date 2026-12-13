@@ -124,7 +124,8 @@ import {
 
 const props = defineProps<{ sprites: SpriteSet }>();
 const deepSpaceOpen = ref(false);
-const shownWorkTabs = computed(() => workTabs.filter((tab) => tab.id !== 'industry' || starterDeck));
+const shownWorkTabs = computed(() =>
+  workTabs.filter((tab) => tab.id !== 'industry' || starterDeck));
 const deepSpaceContact = ref<string | null>(null);
 
 function openDeepSpace(contact: string | null = null): void {
@@ -857,6 +858,7 @@ function changeTransportPolicy(event: Event): void {
           v-else-if="docked && panel === 'computer'"
           :rows="beltRows"
           :available="workPcAvailable"
+          :industry-available="starterDeck"
           :capacity="`${usedCapacity}/${director.capacity}`"
           :upgrade="workPcUpgrade"
           @close="close"
@@ -865,7 +867,14 @@ function changeTransportPolicy(event: Event): void {
           @upgrade="requestUpgrade('computer')"
           @action="applyBeltAction"
           @assign="assignTransport"
-        />
+        >
+          <IndustryPanel
+            v-if="starterDeck"
+            :session="surveySession"
+            :revision="surveyRevision"
+            :rooms="surveySession.shipRooms"
+          />
+        </WorkBelt>
         <div
           v-else-if="panel && !gunMode && !powerMode && (!docked || panel !== 'radar')"
           class="panel popover"

@@ -1,6 +1,7 @@
 node_modules/
 dist/
 coverage/
+qa-output/
 *.tsbuildinfo
 *.local
 npm-debug.log*

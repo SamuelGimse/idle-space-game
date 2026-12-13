@@ -4,6 +4,9 @@ import {
   stationsFor,
 } from '../content/home.ts';
 import {
+  fluidMaterials,
+} from '../content/materials.ts';
+import {
   recipeInputs,
 } from '../content/recipes.ts';
 import {
@@ -163,7 +166,12 @@ function readLedger(session: CrewSession, saved: Snapshot): MigrationLedger {
         : recipe.output
           ? [recipe.output]
           : [];
-    if (order.status === 'cancelled' || (order.status === 'completed' && recipe.output)) continue;
+    if (
+      order.status === 'waiting-materials' ||
+      order.status === 'cancelled' ||
+      (order.status === 'completed' && recipe.output)
+    )
+      continue;
     for (const amount of amounts)
       entries.push({
         owner,
@@ -171,17 +179,21 @@ function readLedger(session: CrewSession, saved: Snapshot): MigrationLedger {
         state:
           order.status === 'reserved'
             ? 'reserved'
-            : order.status === 'carrying-ore' || order.status === 'carrying-bar'
-              ? 'carried'
-              : order.status === 'completed'
-                ? 'paid'
-                : 'machine',
+            : order.status === 'carrying-ore' && fluidMaterials.includes(amount.material)
+              ? 'reserved'
+              : order.status === 'carrying-ore' || order.status === 'carrying-bar'
+                ? 'carried'
+                : order.status === 'completed'
+                  ? 'paid'
+                  : 'machine',
         holder:
           order.status === 'reserved'
             ? 'inventory'
-            : order.status === 'carrying-ore' || order.status === 'carrying-bar'
-              ? session.transportWorker
-              : order.stationId,
+            : order.status === 'carrying-ore' && fluidMaterials.includes(amount.material)
+              ? 'inventory'
+              : order.status === 'carrying-ore' || order.status === 'carrying-bar'
+                ? (order.carrierId ?? session.transportWorker)
+                : order.stationId,
       });
   }
   for (const order of saved.construction.orders) {

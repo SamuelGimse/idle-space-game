@@ -269,7 +269,7 @@ function isExpansionConnection(world: Ship, room: Room, door: Door): boolean {
 
 function starterModulePlan(world: Ship, room: Room): ConstructionPlan | null {
   if (compactRoomCount(world) >= compactRoomLimit || !clearsExterior(world, room)) return null;
-  const equipment = expansionEquipment(room);
+  const equipment = expansionEquipment(room, world);
   const fixtures = equipment ? [...world.fixtures, equipment.fixture] : world.fixtures;
   const existingDoors = new Set(world.doors.map((door) => door.id));
   for (const port of expansionPorts(world)) {
@@ -325,7 +325,7 @@ function computePlan(world: Ship, blueprint: PlacedBlueprint): ConstructionPlan 
   try {
     const offsets = offsetsFor(world);
     const layout = [...world.rooms, room];
-    const equipment = expansionEquipment(room);
+    const equipment = expansionEquipment(room, world);
     const fixtures = equipment ? [...world.fixtures, equipment.fixture] : world.fixtures;
     const preview = buildShip(layout, fixtures, 1, offsets);
     const connections = preview.doors.filter(

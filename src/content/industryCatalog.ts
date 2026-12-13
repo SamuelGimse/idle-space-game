@@ -1,6 +1,6 @@
 import {
   default as systems,
-} from '../../docs/design/Idle_Space_Ship_Systems_v0.2.json';
+} from '../../docs/design/Idle_Space_Ship_Systems_v0.2.json' with { type: 'json' };
 import type {
   MaterialAmount,
   MaterialId,
@@ -167,14 +167,14 @@ export const extractionFamilies = [
   ['Light Mining Turret', 'T01', 0.6, 6, 45],
   ['Heavy Mining Cannon', 'T08', 2, 24, 120],
   ['Precision Mining Laser', 'T06', 1, 14, 75],
-  ['Pulse Mining Laser', 'T15', 1.5, 30, 150],
+  ['Pulse Mining Laser', 'T08', 1.5, 30, 150],
   ['Mining Rig', 'T07', 1, 10, 75],
   ['Deep Rig', 'T15', 1.5, 20, 105],
   ['Salvage Cutter', 'T02', 1, 10, 30],
   ['Gas Scoop', 'T09', 1, 4, 60],
   ['Star Collector', 'T17', 1, 4, 120],
   ['Magnetic Collector', 'T00', 1, 4, 30],
-  ['Precision Collector', 'T06', 1, 6, 45],
+  ['Precision Collector', 'T22', 1, 6, 45],
   ['Mining/Survey Probe', 'T07', 1, 6, 60],
   ['Mining/Salvage Drone', 'T11', 1, 4, 30],
 ] as const;
@@ -214,6 +214,22 @@ export const extractionOutputRecipes: readonly Recipe[] = (
 }));
 
 export const serviceRecipes: readonly Recipe[] = [
+  {
+    id: 'Z4',
+    label: 'Refit extraction mount',
+    machine: 'Service',
+    stationId: 'craftBench',
+    input: { material: 'frame', quantity: 1 },
+    inputs: [
+      { material: 'frame', quantity: 1 },
+      { material: 'circuit', quantity: 1 },
+      { material: 'serviceKit', quantity: 1 },
+    ],
+    durationSeconds: 40,
+    powerWatts: 0,
+    output: null,
+    installs: 'refit-mount',
+  },
   {
     id: 'Z1',
     label: 'Repair machine',
@@ -257,13 +273,16 @@ export const serviceRecipes: readonly Recipe[] = [
   },
 ];
 
-export function isIndustryRecipe(id: string): id is IndustryRecipeId {
-  return [
+const industryRecipeIds: ReadonlySet<string> = new Set(
+  [
     ...industryRecipes,
     ...researchRecipes,
     ...upgradeRecipes,
     ...extractionRecipes,
     ...extractionOutputRecipes,
     ...serviceRecipes,
-  ].some((recipe) => recipe.id === id);
+  ].map((recipe) => recipe.id),
+);
+export function isIndustryRecipe(id: string): id is IndustryRecipeId {
+  return industryRecipeIds.has(id);
 }

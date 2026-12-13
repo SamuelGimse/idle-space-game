@@ -45,14 +45,27 @@ export type IndustryRobotSave = readonly {
 /** Each manufactured unit reuses the physical route, traffic, transport and charging systems. */
 export class IndustryRobots {
   private readonly robots = new Map<string, Robot>();
+  private readonly world: GameState;
+  private readonly industry: Industry;
+  private readonly production: ProductionOrders;
+  private readonly actors: ActorGroup;
+  private readonly processor: RobotProcessor;
+  private readonly install: (id: RecipeId, order: ProductionOrder) => boolean;
   constructor(
-    private readonly world: GameState,
-    private readonly industry: Industry,
-    private readonly production: ProductionOrders,
-    private readonly actors: ActorGroup,
-    private readonly processor: RobotProcessor,
-    private readonly install: (id: RecipeId, order: ProductionOrder) => boolean,
-  ) {}
+    world: GameState,
+    industry: Industry,
+    production: ProductionOrders,
+    actors: ActorGroup,
+    processor: RobotProcessor,
+    install: (id: RecipeId, order: ProductionOrder) => boolean,
+  ) {
+    this.world = world;
+    this.industry = industry;
+    this.production = production;
+    this.actors = actors;
+    this.processor = processor;
+    this.install = install;
+  }
 
   clear(): void {
     for (const [id] of this.robots) {
