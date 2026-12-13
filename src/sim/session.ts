@@ -2600,6 +2600,7 @@ export class CrewSession {
 
   private receiveMinedMaterial(material: CollectedMaterial): void {
     if (material === 'frozenSeeds') this.inventory.deposit(material, 1);
+    else if (material === 'scrap') this.production.receiveMaterial(material, 1);
     else this.production.receiveOre(1, material);
   }
 
