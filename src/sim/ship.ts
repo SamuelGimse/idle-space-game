@@ -47,7 +47,13 @@ export type Fixture = Rectangle & {
     readonly health: number;
     readonly enabled?: boolean;
     readonly pipeRoute?: readonly FloorTile[];
-    readonly exhibit?: { kind: string; name: string; appearance: number; rarity: string };
+    readonly exhibit?: {
+      kind: string;
+      name: string;
+      appearance: number;
+      rarity: string;
+      definitionId?: string;
+    };
   };
   readonly id:
     | 'bed'

@@ -1,6 +1,9 @@
 import {
   industryRooms,
 } from './industryRooms.ts';
+import {
+  robotIdentities,
+} from './robotIdentities.ts';
 
 export const machineAtlasWidth = 1262;
 export const machineAtlasHeight = 1246;
@@ -166,7 +169,11 @@ export function robotArtIndex(kind: string): number | null {
 }
 
 export type IndustryAtlas =
-  'industrySpecial' | 'industryRobots' | 'industryRooms' | 'industryMachines';
+  | 'industrySpecial'
+  | 'industryRobots'
+  | 'industryRooms'
+  | 'industryMachines'
+  | 'industryOriginalRobots';
 type Sprite = {
   atlas: IndustryAtlas;
   width: number;
@@ -176,11 +183,22 @@ type Sprite = {
   index: number;
 };
 const sprites = new Map<string, Sprite | null>();
-export function industrySprite(kind: string, level = 1): Sprite | null {
-  const key = kind + ':' + level;
+export function industrySprite(kind: string, level = 1, identity?: string): Sprite | null {
+  const key = kind + ':' + level + ':' + (identity ?? '');
   const cached = sprites.get(key);
   if (cached !== undefined) return cached;
-  const result = resolveIndustrySprite(kind, level);
+  const original = identity ? robotIdentities.findIndex((robot) => robot.serial === identity) : -1;
+  const result: Sprite | null =
+    original > 0 || kind === 'Robot Home'
+      ? {
+        atlas: 'industryOriginalRobots',
+        width: 1161,
+        height: 1354,
+        columns: 6,
+        rows: 7,
+        index: kind === 'Robot Home' ? 0 : original,
+      }
+      : resolveIndustrySprite(kind, level);
   sprites.set(key, result);
   return result;
 }

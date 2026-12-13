@@ -163,6 +163,9 @@ import {
   paintIndustrySprite,
 } from './industrySprites.ts';
 import {
+  lightingRegions,
+} from './light.ts';
+import {
   miningExteriorBounds,
   paintBowMiningCannon,
   paintCannonMount,
@@ -254,6 +257,7 @@ export type SceneOptions = {
   carriedFood?: boolean;
   furnaceWorking?: boolean;
   robots?: readonly {
+    identity?: string | undefined;
     id: string;
     kind: string;
     feet: FloorTile;
@@ -288,7 +292,12 @@ export type SceneOptions = {
   probeFloorOpen?: boolean;
   probePosition?: FloorTile;
   dronePosition?: FloorTile;
-  drones?: readonly { id: string; kind: string; position: FloorTile | null }[];
+  drones?: readonly {
+    id: string;
+    identity?: string | undefined;
+    kind: string;
+    position: FloorTile | null;
+  }[];
   probeCradle?: 'probeCradle' | 'advancedProbeCradle';
   universe?: Universe;
   pilotSeated?: boolean;
@@ -769,7 +778,19 @@ function depth(
         c.rotate(
           { south: 0, west: Math.PI / 2, north: Math.PI, east: -Math.PI / 2 }[robot.direction],
         );
-        const painted = paintIndustrySprite(c, art.equipment, robot.kind, -12, -12, 24, 24);
+        const painted = paintIndustrySprite(
+          c,
+          art.equipment,
+          robot.kind,
+          -12,
+          -12,
+          24,
+          24,
+          1,
+          1,
+          true,
+          robot.identity,
+        );
         c.restore();
         if (painted) return;
         const activity = robot.cargo ? 3 : robot.pose === 'move' ? 2 : 0;
@@ -1213,14 +1234,28 @@ export function startScene(
         elliePose,
         botPose,
       );
-      const pixels = c.getImageData(left, top, viewWidth, viewHeight);
       const asleep = travel.state === 'arrived' && travel.active?.id === 'bed';
       const torch =
         state.power.torch && !asleep && !state.eva?.outside
           ? { x: feet.x, y: feet.y - 14 }
           : undefined;
-      lighting(pixels.data, time, state.ambient, torch, visible, state.reducedEffects ?? false);
-      c.putImageData(pixels, left, top);
+      const occupied = [
+        ...world.rooms.map((room) => {
+          const at = position(room);
+          return {
+            x: at.x - 32,
+            y: at.y - 32,
+            width: room.width * tile + 64,
+            height: room.height * tile + 64,
+          };
+        }),
+        ...furniture.map((entry) => entry.bounds),
+      ];
+      for (const region of lightingRegions(visible, occupied)) {
+        const pixels = c.getImageData(region.x, region.y, region.width, region.height);
+        lighting(pixels.data, time, state.ambient, torch, region, state.reducedEffects ?? false);
+        c.putImageData(pixels, region.x, region.y);
+      }
       if (world.starterDeck && state.ellieSleeping) {
         const bunk = world.fixtures.find(({ id }) => id === 'bunk');
         if (bunk) paintAt(c, bunk, () => paintEllieSleepMarks(c, time, !!state.reducedEffects));
@@ -1583,7 +1618,19 @@ export function startScene(
       screen.save();
       screen.translate(Math.round(point.x), Math.round(point.y));
       screen.scale(camera.zoom, camera.zoom);
-      paintIndustrySprite(screen, art.equipment, drone.kind, -12, -12, 24, 24);
+      paintIndustrySprite(
+        screen,
+        art.equipment,
+        drone.kind,
+        -12,
+        -12,
+        24,
+        24,
+        1,
+        1,
+        true,
+        drone.identity,
+      );
       screen.restore();
     }
     if (state.dronePosition) {

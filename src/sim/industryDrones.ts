@@ -157,6 +157,9 @@ export class IndustryDrones {
             ? 'Salvage Drone'
             : 'Mining Drone'
           : (this.industry.machine(id)?.kind ?? 'Mining Drone'),
+      identity: this.industry.items.find(
+        (find) => find.id === this.industry.machine(id)?.originalFindId,
+      )?.definitionId,
       charge: this.industry.machine(id)?.charge ?? 0,
       automatic: unit.automatic,
       slot: this.processor.status(id),

@@ -87,6 +87,16 @@ export const spaceTargets: readonly SpaceTarget[] = [
 // Deterministic early samples; the historical wreck and iron deposit keep their IDs and stock.
 const industryStarterTargets: readonly SpaceTarget[] = [
   {
+    id: 'industry:starter:iron-field',
+    name: 'Iron field',
+    kind: 'asteroid',
+    position: { x: -1400, y: -700 },
+    radius: 72,
+    stock: 40,
+    deepStock: 0,
+    ore: 'ironOre',
+  },
+  {
     id: 'industry:starter:silicates',
     name: 'Silicate outcrop',
     kind: 'asteroid',

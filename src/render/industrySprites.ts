@@ -19,8 +19,9 @@ export function paintIndustrySprite(
   level = 1,
   health = 1,
   enabled = true,
+  identity?: string,
 ): boolean {
-  const sprite = industrySprite(kind, level);
+  const sprite = industrySprite(kind, level, identity);
   const atlas = sprite ? art[sprite.atlas] : undefined;
   if (!sprite || !atlas) {
     const id = (
@@ -41,6 +42,7 @@ export function paintIndustrySprite(
     return true;
   }
   const { index, columns } = sprite;
+  const inset = sprite.atlas === 'industryOriginalRobots' ? 0 : 2;
   const size = sprite.width / columns;
   const cellHeight = sprite.height / sprite.rows;
   c.save();
@@ -48,10 +50,10 @@ export function paintIndustrySprite(
   c.globalAlpha = enabled && health > 0 ? 1 : 0.35;
   c.drawImage(
     atlas,
-    (index % columns) * size + 2,
-    Math.floor(index / columns) * cellHeight + 2,
-    size - 4,
-    cellHeight - 4,
+    (index % columns) * size + inset,
+    Math.floor(index / columns) * cellHeight + inset,
+    size - inset * 2,
+    cellHeight - inset * 2,
     x,
     y,
     width,

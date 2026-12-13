@@ -156,17 +156,18 @@ test('two manufactured haulers use physical paths, slots and independently saved
   session.restore(saved);
   session.director.setClock(420);
   function manufacture(recipe: 'R22' | 'R24' | 'R25'): void {
+    const kind = recipeFor(recipe).installs;
+    const installed = session.industry.installed.filter((machine) => machine.kind === kind).length;
     expect(session.shipRooms.some((room) => session.requestIndustryRecipe(recipe, room.id))).toBe(
       true,
     );
+    // Poll the commissioned instances; serializing the entire game on every simulation step
+    // made this physical integration test exceed its unchanged five-second budget on CI.
     until(
       session,
       () =>
-        !session
-          .snapshot()
-          .production.orders.some(
-            (order) => order.recipeId === recipe && order.status !== 'completed',
-          ),
+        session.industry.installed.filter((machine) => machine.kind === kind).length ===
+        installed + 1,
     );
   }
   manufacture('R22');

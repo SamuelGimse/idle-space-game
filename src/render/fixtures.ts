@@ -42,7 +42,7 @@ import {
   railCenters,
 } from './hull.ts';
 import {
-  buildLighting,
+  buildRegionLighting,
   type Light,
 } from './light.ts';
 import {
@@ -343,7 +343,7 @@ export function illuminate(
       rgb: door.open ? [0.23, 0.6, 0.47] : [2.3, 0.39, 0.15],
     });
   }
-  return buildLighting(width, height, sources, blocks);
+  return buildRegionLighting(width, height, sources, blocks);
 }
 export function emit(
   c: Surface,

@@ -5,6 +5,8 @@ import {
 } from '../content/equipmentProgression.ts';
 import {
   fluidMaterials,
+  isMaterialId,
+  type MaterialAmount,
 } from '../content/materials.ts';
 import {
   equipmentForRecipe,
@@ -81,7 +83,23 @@ export type ProductionStatus =
   | 'carrying-bar'
   | 'completed'
   | 'cancelled';
+export type FluidDraw = {
+  readonly tankId: string;
+  readonly material: MaterialId;
+  readonly quantity: number;
+};
 export type ProductionOrder = {
+  readonly deliveredInputs?: readonly MaterialAmount[];
+  readonly carriedInputs?: readonly MaterialAmount[];
+  readonly precisionInputs?: number;
+  readonly deliveredOutput?: number;
+  readonly carriedOutput?: number;
+  readonly deliveredPrecision?: number;
+  readonly preferPrecision?: true;
+  readonly inputQuality?: number;
+  readonly precisionOutput?: number;
+  readonly automatedInputs?: true;
+  readonly fluidInputs?: readonly FluidDraw[];
   readonly id: string;
   readonly recipeId: RecipeId;
   readonly stationId: Recipe['stationId'];
@@ -138,6 +156,7 @@ export type TransportTask = {
   readonly action: 'collect-ore' | 'deliver-ore' | 'collect-bar' | 'deliver-bar';
   readonly stationId: 'coffin' | Recipe['stationId'];
   readonly recipeId?: RecipeId;
+  readonly material?: MaterialId;
   readonly workerId?: string;
 };
 
@@ -160,6 +179,11 @@ const transportLabels = {
 } as const;
 
 export function transportLabel(task: TransportTask): string {
+  if (task.material)
+    return (
+      (task.action === 'collect-ore' ? 'Collecting ' : 'Delivering ') +
+      materialNames[task.material].toLowerCase()
+    );
   if (!task.recipeId || task.recipeId === smeltIron.id) return transportLabels[task.action];
   const recipe = recipeFor(task.recipeId);
   switch (task.action) {
@@ -182,8 +206,98 @@ function terminal(status: ProductionStatus): boolean {
   return status === 'completed' || status === 'cancelled';
 }
 
+function solidInputs(order: ProductionOrder): readonly MaterialAmount[] {
+  return recipeInputs(productionRecipe(order)).filter(
+    (input) => !fluidMaterials.includes(input.material),
+  );
+}
+function carriedInputs(order: ProductionOrder): readonly MaterialAmount[] {
+  return order.status === 'carrying-ore' ? (order.carriedInputs ?? solidInputs(order)) : [];
+}
+function remainingInputs(order: ProductionOrder): readonly MaterialAmount[] {
+  const carried = carriedInputs(order);
+  return recipeInputs(productionRecipe(order))
+    .map((input) => ({
+      ...input,
+      quantity:
+        input.quantity -
+        (order.deliveredInputs?.find((item) => item.material === input.material)?.quantity ?? 0) -
+        (carried.find((item) => item.material === input.material)?.quantity ?? 0),
+    }))
+    .filter((input) => input.quantity > 0);
+}
+function inputCount(inputs: readonly MaterialAmount[]): number {
+  return inputs.reduce((sum, input) => sum + input.quantity, 0);
+}
+function mergeInputs(
+  first: readonly MaterialAmount[],
+  second: readonly MaterialAmount[],
+): readonly MaterialAmount[] {
+  const quantities = new Map<MaterialId, number>();
+  for (const input of [...first, ...second])
+    quantities.set(input.material, (quantities.get(input.material) ?? 0) + input.quantity);
+  return [...quantities].map(([material, quantity]) => ({ material, quantity }));
+}
+function validCargo(order: ProductionOrder): boolean {
+  const recipe = productionRecipe(order);
+  for (const field of ['deliveredInputs', 'carriedInputs'] as const) {
+    const inputs = order[field];
+    if (inputs === undefined) continue;
+    if (
+      !Array.isArray(inputs) ||
+      (field === 'carriedInputs' && order.status !== 'carrying-ore') ||
+      new Set(inputs.map((input) => input.material)).size !== inputs.length ||
+      inputs.some(
+        (input) =>
+          !isMaterialId(input.material) ||
+          fluidMaterials.includes(input.material) ||
+          !Number.isSafeInteger(input.quantity) ||
+          input.quantity <= 0,
+      )
+    )
+      return false;
+  }
+  const paid = mergeInputs(order.deliveredInputs ?? [], order.carriedInputs ?? []);
+  if (
+    paid.some(
+      (input) =>
+        input.quantity >
+        (solidInputs(order).find((item) => item.material === input.material)?.quantity ?? 0),
+    )
+  )
+    return false;
+  for (const field of [
+    'deliveredOutput',
+    'carriedOutput',
+    'deliveredPrecision',
+    'precisionInputs',
+  ] as const) {
+    const quantity = order[field];
+    if (
+      quantity !== undefined &&
+      (!Number.isSafeInteger(quantity) ||
+        quantity < 0 ||
+        quantity >
+          (field === 'precisionInputs'
+            ? inputCount(solidInputs(order))
+            : (recipe.output?.quantity ?? 0)))
+    )
+      return false;
+  }
+  if (
+    (order.carriedOutput !== undefined && order.status !== 'carrying-bar') ||
+    (order.deliveredOutput ?? 0) + (order.carriedOutput ?? 0) > (recipe.output?.quantity ?? 0) ||
+    (order.deliveredPrecision ?? 0) > (order.precisionOutput ?? 0)
+  )
+    return false;
+  return true;
+}
+
 export function canCancelProduction(order: ProductionOrder): boolean {
-  return order.status === 'reserved' || order.status === 'waiting-materials';
+  return (
+    !order.deliveredInputs?.length &&
+    (order.status === 'reserved' || order.status === 'waiting-materials')
+  );
 }
 
 export function canReorderProduction(order: ProductionOrder): boolean {
@@ -255,8 +369,17 @@ function transportFor(
   workerId = order.carrierId ?? 'primary',
 ): TransportTask | null {
   if (order.paused) return null;
+  const physicalMaterial =
+    (order.carriedInputs || order.deliveredInputs) &&
+    (order.status === 'reserved' || order.status === 'carrying-ore')
+      ? (order.status === 'carrying-ore'
+        ? carriedInputs(order)
+        : remainingInputs(order).filter((input) => !fluidMaterials.includes(input.material)))[0]
+        ?.material
+      : undefined;
   const identity = {
     orderId: order.id,
+    ...(physicalMaterial ? { material: physicalMaterial } : {}),
     ...(order.recipeId === smeltIron.id ? {} : { recipeId: order.recipeId }),
     ...(workerId === 'primary' ? {} : { workerId }),
   };
@@ -288,6 +411,16 @@ export class ProductionOrders {
   private readonly workClaims = new Map<string, string>();
   private changeCount = 0;
   private completedCount = 0;
+  transportPreference: (workerId: string, order: ProductionOrder) => number = () => 0;
+  outputBonus: (order: ProductionOrder, workerId: string, quantity: number) => number = () => 0;
+  carryCapacity: (workerId: string) => number = () => Infinity;
+  preferPrecision: (order: ProductionOrder) => boolean = () => false;
+  precisionChance: ((order: ProductionOrder, automated: boolean) => number) | null = null;
+  efficiencyFor: (order: ProductionOrder) => number = () => 1;
+  planFluidInputs:
+    ((order: ProductionOrder, restoring?: boolean) => readonly FluidDraw[] | null) | null = null;
+  onFluidsConsumed: ((order: ProductionOrder) => void) | null = null;
+  onFluidOutput: ((order: ProductionOrder) => boolean) | null = null;
   crewWorkAllowed: (order: ProductionOrder) => boolean = () => true;
   orderPreference: (order: ProductionOrder) => number = () => 0;
   automaticPriority: MachinePriority = 'off';
@@ -310,6 +443,9 @@ export class ProductionOrders {
   snapshot() {
     return {
       stock: this.inventory.snapshot(),
+      ...(Object.values(this.inventory.snapshotPrecision()).some((quantity) => quantity > 0)
+        ? { precision: this.inventory.snapshotPrecision() }
+        : {}),
       orders: [...this.orders.values()].map((order) => ({ ...order })),
     };
   }
@@ -331,10 +467,34 @@ export class ProductionOrders {
     )
       throw new Error('Multiple active production orders at one machine');
     const checkedInventory = new Inventory(saved.stock);
+    checkedInventory.restorePrecision(saved.precision);
     const checkedOrders = new Map<string, ProductionOrder>();
     let completedCount = 0;
     for (const order of saved.orders) {
       if (
+        !validCargo(order) ||
+        (order.fluidInputs !== undefined &&
+          (!Array.isArray(order.fluidInputs) ||
+            order.fluidInputs.some(
+              (draw) =>
+                typeof draw.tankId !== 'string' ||
+                !draw.tankId.trim() ||
+                !fluidMaterials.includes(draw.material) ||
+                !Number.isSafeInteger(draw.quantity) ||
+                draw.quantity <= 0,
+            ) ||
+            new Set(order.fluidInputs.map((draw) => draw.tankId)).size !==
+              order.fluidInputs.length)) ||
+        (order.preferPrecision !== undefined && order.preferPrecision !== true) ||
+        (order.automatedInputs !== undefined && order.automatedInputs !== true) ||
+        (order.inputQuality !== undefined &&
+          (!Number.isFinite(order.inputQuality) ||
+            order.inputQuality < 0.5 ||
+            order.inputQuality > 1)) ||
+        (order.precisionOutput !== undefined &&
+          (!Number.isSafeInteger(order.precisionOutput) ||
+            order.precisionOutput < 0 ||
+            order.precisionOutput > (productionRecipe(order).output?.quantity ?? 0))) ||
         typeof order.id !== 'string' ||
         !order.id.trim() ||
         seen.has(order.id) ||
@@ -360,29 +520,26 @@ export class ProductionOrders {
       )
         throw new Error('Invalid saved production order');
       seen.add(order.id);
-      const inputs = recipeInputs(productionRecipe(order)).filter(
-        (input) => order.status === 'reserved' || fluidMaterials.includes(input.material),
-      );
+      const inputs = remainingInputs(order);
       if (
         (order.status === 'reserved' || order.status === 'carrying-ore') &&
         inputs.length > 0 &&
-        !checkedInventory.reserveMany('production:' + order.id, inputs)
+        !checkedInventory.reserveMany('production:' + order.id, inputs, order.preferPrecision)
       )
         throw new Error('Invalid saved production reservation');
       checkedOrders.set(order.id, { ...order });
       if (order.status === 'completed') completedCount++;
     }
     this.inventory.restore(saved.stock);
+    this.inventory.restorePrecision(saved.precision);
     this.orders.clear();
     this.transportClaims.clear();
     this.workClaims.clear();
     for (const [id, order] of checkedOrders) {
       this.orders.set(id, order);
-      const inputs = recipeInputs(productionRecipe(order)).filter(
-        (input) => order.status === 'reserved' || fluidMaterials.includes(input.material),
-      );
+      const inputs = remainingInputs(order);
       if ((order.status === 'reserved' || order.status === 'carrying-ore') && inputs.length)
-        this.inventory.reserveMany('production:' + id, inputs);
+        this.inventory.reserveMany('production:' + id, inputs, order.preferPrecision);
     }
     this.completedCount = completedCount;
     this.allocateWaiting();
@@ -440,11 +597,7 @@ export class ProductionOrders {
     const order = this.carriedOrderFor(workerId);
     if (!order) return null;
     const recipe = productionRecipe(order);
-    if (order.status === 'carrying-ore')
-      return (
-        recipeInputs(recipe).find((input) => !fluidMaterials.includes(input.material))?.material ??
-        null
-      );
+    if (order.status === 'carrying-ore') return carriedInputs(order)[0]?.material ?? null;
     if (order.status === 'carrying-bar') return recipe.output?.material ?? null;
     return null;
   }
@@ -453,11 +606,8 @@ export class ProductionOrders {
     const order = this.carriedOrder;
     if (!order) return 0;
     const recipe = productionRecipe(order);
-    if (order.status === 'carrying-ore')
-      return recipeInputs(recipe)
-        .filter((input) => !fluidMaterials.includes(input.material))
-        .reduce((sum, input) => sum + input.quantity, 0);
-    if (order.status === 'carrying-bar') return recipe.output?.quantity ?? 0;
+    if (order.status === 'carrying-ore') return inputCount(carriedInputs(order));
+    if (order.status === 'carrying-bar') return order.carriedOutput ?? recipe.output?.quantity ?? 0;
     return 0;
   }
 
@@ -481,18 +631,14 @@ export class ProductionOrders {
   }
   get inFlightUnits(): number {
     return this.activeOrders.reduce((sum, order) => {
-      const recipe = productionRecipe(order);
+      if (order.status === 'reserved') return sum + inputCount(order.deliveredInputs ?? []);
+      if (order.status === 'carrying-ore')
+        return sum + inputCount(order.deliveredInputs ?? []) + inputCount(carriedInputs(order));
+      if (order.status === 'smelting')
+        return sum + inputCount(recipeInputs(productionRecipe(order)));
       return (
         sum +
-        Math.max(
-          recipeInputs(recipe)
-            .filter(
-              (input) =>
-                order.status !== 'carrying-ore' || !fluidMaterials.includes(input.material),
-            )
-            .reduce((total, input) => total + input.quantity, 0),
-          recipe.output?.quantity ?? 0,
-        )
+        Math.max(0, (productionRecipe(order).output?.quantity ?? 0) - (order.deliveredOutput ?? 0))
       );
     }, 0);
   }
@@ -512,6 +658,39 @@ export class ProductionOrders {
     return this.carriedOrderFor('primary');
   }
 
+  cargoFor(workerId: string): ProductionOrder | undefined {
+    return this.carriedOrderFor(workerId);
+  }
+  exchangeCargo(first: string, second: string, separation: number): boolean {
+    if (first === second || !Number.isFinite(separation) || separation > 1 || separation < 0)
+      return false;
+    const a = this.carriedOrderFor(first);
+    const b = this.carriedOrderFor(second);
+    if (!a && !b) return false;
+    const quantity = (order: ProductionOrder | undefined) =>
+      !order
+        ? 0
+        : order.status === 'carrying-ore'
+          ? inputCount(carriedInputs(order))
+          : (order.carriedOutput ?? productionRecipe(order).output?.quantity ?? 0);
+    if (quantity(a) > this.carryCapacity(second) || quantity(b) > this.carryCapacity(first))
+      return false;
+    const give = (order: ProductionOrder | undefined, receiver: string) => {
+      if (!order) return;
+      const { carrierId: previous, ...cargo } = order;
+      void previous;
+      this.orders.set(order.id, {
+        ...cargo,
+        ...(receiver === 'primary' ? {} : { carrierId: receiver }),
+      });
+    };
+    give(a, second);
+    give(b, first);
+    this.releaseTransport(first);
+    this.releaseTransport(second);
+    this.changeCount++;
+    return true;
+  }
   private carriedOrderFor(workerId: string): ProductionOrder | undefined {
     return this.pending.find(
       (order) =>
@@ -720,9 +899,17 @@ export class ProductionOrders {
         recipeInputs(productionRecipe(order)).some(
           (input) => !fluidMaterials.includes(input.material),
         ) &&
-        !this.activeOrders.some((active) => stationQueueKey(active) === stationQueueKey(order))
+        !this.activeOrders.some(
+          (active) => active.id !== order.id && stationQueueKey(active) === stationQueueKey(order),
+        )
       );
     });
+    candidates.sort(
+      (a, b) =>
+        priorityRank(priorityOf(a)) - priorityRank(priorityOf(b)) ||
+        this.orderPreference(a) - this.orderPreference(b) ||
+        this.transportPreference(workerId, a) - this.transportPreference(workerId, b),
+    );
     const background = candidates.filter((order) => isMachineAutomaticOrder(order.id));
     const automatic = candidates.filter(
       (order) => isAutomaticOrder(order.id) && !isMachineAutomaticOrder(order.id),
@@ -757,6 +944,29 @@ export class ProductionOrders {
     this.transportClaims.delete(workerId);
   }
 
+  /** Restore existing custody/dispatch without applying today's job preference again. */
+  restoreTransport(task: TransportTask): boolean {
+    const workerId = task.workerId ?? 'primary';
+    const order = this.orders.get(task.orderId);
+    const current = order ? transportFor(order, workerId) : null;
+    if (
+      !current ||
+      current.action !== task.action ||
+      current.stationId !== task.stationId ||
+      current.recipeId !== task.recipeId ||
+      [...this.transportClaims].some(
+        ([owner, claim]) => owner !== workerId && claim.orderId === task.orderId,
+      )
+    )
+      return false;
+    const carried = this.carriedOrderFor(workerId);
+    if (task.action === 'deliver-ore' || task.action === 'deliver-bar') {
+      if (carried?.id !== task.orderId) return false;
+    } else if (carried) return false;
+    this.transportClaims.set(workerId, task);
+    return true;
+  }
+
   isCurrent(task: TransportTask): boolean {
     const order = this.orders.get(task.orderId);
     if (!order) return false;
@@ -784,48 +994,121 @@ export class ProductionOrders {
     const recipe = productionRecipe(order);
     const inputs = recipeInputs(recipe);
     const solids = inputs.filter((input) => !fluidMaterials.includes(input.material));
+    const inputQuantity = solids.reduce((sum, input) => sum + input.quantity, 0);
     const fluids = inputs.filter((input) => fluidMaterials.includes(input.material));
     const { output } = recipe;
     const workerId = task.workerId ?? 'primary';
     switch (task.action) {
-      case 'collect-ore':
-        if (solids.length > 0 && !this.inventory.withdrawPart('production:' + order.id, solids)) {
-          throw new Error('Reserved material missing at collection');
+      case 'collect-ore': {
+        let capacity = Math.max(1, Math.floor(this.carryCapacity(workerId)));
+        const load: MaterialAmount[] = [];
+        for (const input of remainingInputs(order).filter(
+          (input) => !fluidMaterials.includes(input.material),
+        )) {
+          const quantity = Math.min(input.quantity, capacity);
+          if (quantity > 0) load.push({ ...input, quantity });
+          capacity -= quantity;
         }
+        const precise = this.inventory.reservedPrecision('production:' + order.id, load);
+        if (load.length > 0 && !this.inventory.withdrawPart('production:' + order.id, load))
+          throw new Error('Reserved material missing at collection');
         this.transportClaims.delete(workerId);
+        const precisionInputs = (order.precisionInputs ?? 0) + precise;
         this.transition(
-          { ...order, ...(workerId === 'primary' ? {} : { carrierId: workerId }) },
+          {
+            ...order,
+            ...(inputCount(load) < inputQuantity || order.deliveredInputs
+              ? { carriedInputs: load }
+              : {}),
+            ...(precisionInputs > 0
+              ? {
+                precisionInputs,
+                inputQuality: 0.5 + (precisionInputs / Math.max(1, inputQuantity)) * 0.5,
+              }
+              : {}),
+            ...(workerId === 'primary'
+              ? {}
+              : { carrierId: workerId, automatedInputs: true as const }),
+          },
           'carrying-ore',
         );
         return true;
-      case 'deliver-ore':
-        if (!(this.canFeed?.(order) ?? true)) return false;
-        if (fluids.length && !this.inventory.withdrawPart('production:' + order.id, fluids))
+      }
+      case 'deliver-ore': {
+        const load = carriedInputs(order);
+        const delivered = mergeInputs(order.deliveredInputs ?? [], load);
+        const finalLoad = inputCount(delivered) === inputQuantity;
+        if (finalLoad && !(this.canFeed?.(order) ?? true)) return false;
+        if (
+          finalLoad &&
+          fluids.length &&
+          !this.inventory.withdrawPart('production:' + order.id, fluids)
+        )
           throw new Error('Reserved fluid missing at machine inlet');
-        this.transition(order, 'smelting');
-        if (order.recipeId === 'Z8' && this.onServiceDelivery?.(order))
-          this.transition(order, 'completed');
-        this.onDelivery?.(
-          solids.reduce((sum, input) => sum + input.quantity, 0),
-          workerId,
-        );
+        if (finalLoad && fluids.length) this.onFluidsConsumed?.(order);
+        const { carriedInputs: removedCargo, ...unloaded } = order;
+        void removedCargo;
+        const next = {
+          ...unloaded,
+          ...(order.carriedInputs || order.deliveredInputs ? { deliveredInputs: delivered } : {}),
+        };
+        this.transition(next, finalLoad ? 'smelting' : 'reserved');
+        if (finalLoad && order.recipeId === 'Z8' && this.onServiceDelivery?.(order))
+          this.transition(next, 'completed');
+        this.onDelivery?.(inputCount(load), workerId);
         return true;
-      case 'collect-bar':
+      }
+      case 'collect-bar': {
         if (!output) return false;
+        const quantity = Math.min(
+          output.quantity - (order.deliveredOutput ?? 0),
+          Math.max(1, Math.floor(this.carryCapacity(workerId))),
+        );
         this.transportClaims.delete(workerId);
         this.transition(
-          { ...order, ...(workerId === 'primary' ? {} : { carrierId: workerId }) },
+          {
+            ...order,
+            ...(quantity < output.quantity || order.deliveredOutput
+              ? { carriedOutput: quantity }
+              : {}),
+            ...(workerId === 'primary' ? {} : { carrierId: workerId }),
+          },
           'carrying-bar',
         );
         return true;
-      case 'deliver-bar':
+      }
+      case 'deliver-bar': {
         if (!output) return false;
-        this.inventory.deposit(output.material, output.quantity);
-        this.onDelivery?.(output.quantity, workerId);
-        this.transition(order, 'completed');
-        this.completedCount++;
+        const quantity = order.carriedOutput ?? output.quantity;
+        const precise = Math.min(
+          quantity,
+          (order.precisionOutput ?? 0) - (order.deliveredPrecision ?? 0),
+        );
+        this.inventory.deposit(
+          output.material,
+          quantity + this.outputBonus(order, workerId, quantity),
+          precise,
+        );
+        this.onDelivery?.(quantity, workerId);
+        const delivered = (order.deliveredOutput ?? 0) + quantity;
+        const { carriedOutput: removedCargo, ...unloaded } = order;
+        void removedCargo;
+        this.transition(
+          {
+            ...unloaded,
+            ...(order.carriedOutput !== undefined
+              ? {
+                deliveredOutput: delivered,
+                deliveredPrecision: (order.deliveredPrecision ?? 0) + precise,
+              }
+              : {}),
+          },
+          delivered === output.quantity ? 'completed' : 'ready-output',
+        );
+        if (delivered === output.quantity) this.completedCount++;
         this.allocateWaiting();
         return true;
+      }
     }
   }
 
@@ -839,11 +1122,14 @@ export class ProductionOrders {
         this.backgroundServiceAllowed(order) &&
         !order.paused &&
         inputs.every((input) => fluidMaterials.includes(input.material)) &&
-        !this.activeOrders.some((active) => stationQueueKey(active) === stationQueueKey(order)) &&
+        !this.activeOrders.some(
+          (active) => active.id !== order.id && stationQueueKey(active) === stationQueueKey(order),
+        ) &&
         (this.canFeed?.(order) ?? true)
       ) {
         if (inputs.length && !this.inventory.withdrawMany('production:' + order.id, inputs))
           throw new Error('Reserved fluid missing at inlet');
+        if (inputs.length) this.onFluidsConsumed?.(order);
         this.transition(order, 'smelting');
       }
     }
@@ -855,7 +1141,10 @@ export class ProductionOrders {
         !(this.poweredFor?.(order) ?? powered)
       )
         continue;
-      this.advance(order, seconds * (isSmeltingRecipe(order.recipeId) ? efficiency : 1));
+      this.advance(
+        order,
+        seconds * (isSmeltingRecipe(order.recipeId) ? efficiency : 1) * this.efficiencyFor(order),
+      );
     }
   }
 
@@ -901,7 +1190,7 @@ export class ProductionOrders {
       seconds <= 0
     )
       return false;
-    this.advance(order, seconds, install, workerId !== 'primary');
+    this.advance(order, seconds * this.efficiencyFor(order), install, workerId !== 'primary');
     const status = this.get(orderId)?.status;
     return status === 'ready-output' || status === 'completed';
   }
@@ -915,8 +1204,43 @@ export class ProductionOrders {
     const { durationSeconds, output } = productionRecipe(order);
     const progressSeconds = Math.min(durationSeconds, order.progressSeconds + seconds);
     const complete = progressSeconds >= durationSeconds - 1e-8;
+    const qualityMaterials: readonly MaterialId[] = [
+      'metalPlate',
+      'metalRod',
+      'mechanicalPart',
+      'glass',
+      'frame',
+      'circuit',
+      'driveUnit',
+      'serviceKit',
+      'solarCell',
+      'titaniumAlloy',
+      'heatCeramic',
+      'heatSink',
+      'reactorCell',
+      'fluxCoil',
+      'prismGlass',
+      'phaseLens',
+    ];
+    let precise = order.precisionOutput ?? 0;
+    if (
+      complete &&
+      output &&
+      qualityMaterials.includes(output.material) &&
+      this.precisionChance &&
+      order.precisionOutput === undefined
+    ) {
+      const chance = this.precisionChance(order, automated || order.automatedInputs === true);
+      for (let index = 0; index < output.quantity; index++) {
+        let seed = 2166136261;
+        for (const letter of order.id + ':' + order.recipeId + ':' + index)
+          seed = Math.imul(seed ^ letter.charCodeAt(0), 16777619);
+        if ((seed >>> 0) / 4294967296 < chance) precise++;
+      }
+    }
     const next = {
       ...order,
+      ...(precise > 0 ? { precisionOutput: precise } : {}),
       progressSeconds: complete ? durationSeconds : progressSeconds,
     };
     if (complete) {
@@ -926,7 +1250,8 @@ export class ProductionOrders {
         this.completedCount++;
         this.allocateWaiting();
       } else if (fluidMaterials.includes(output.material)) {
-        if (this.canReceive?.(order) === false) this.orders.set(order.id, next);
+        if (this.canReceive?.(order) === false || this.onFluidOutput?.(order) === false)
+          this.orders.set(order.id, next);
         else {
           this.inventory.deposit(output.material, output.quantity);
           this.transition(next, 'completed');
@@ -964,6 +1289,23 @@ export class ProductionOrders {
     this.changeCount++;
   }
 
+  refreshReservations(): void {
+    this.allocateWaiting();
+    this.changeCount++;
+  }
+  restoreFluidReservations(): void {
+    for (const order of this.pending) {
+      if (
+        (order.status === 'reserved' || order.status === 'carrying-ore') &&
+        order.fluidInputs === undefined
+      ) {
+        const draws = this.planFluidInputs?.(order, true);
+        if (draws?.length) this.orders.set(order.id, { ...order, fluidInputs: draws });
+      }
+    }
+    this.allocateWaiting();
+  }
+
   private allocateWaiting(): void {
     const pending = this.pending;
     const background = pending.filter((order) => isMachineAutomaticOrder(order.id));
@@ -980,9 +1322,20 @@ export class ProductionOrders {
     for (const order of queue) {
       if (order.paused || order.status !== 'waiting-materials') continue;
       const inputs = recipeInputs(productionRecipe(order));
-      if (inputs.length > 0 && !this.inventory.reserveMany('production:' + order.id, inputs))
+      const draws = this.planFluidInputs?.(order);
+      const preferPrecision = this.preferPrecision(order);
+      if (draws === null) continue;
+      if (
+        inputs.length > 0 &&
+        !this.inventory.reserveMany('production:' + order.id, inputs, preferPrecision)
+      )
         continue;
-      this.orders.set(order.id, { ...order, status: 'reserved' });
+      this.orders.set(order.id, {
+        ...order,
+        ...(preferPrecision ? { preferPrecision: true as const } : {}),
+        ...(draws?.length ? { fluidInputs: draws } : {}),
+        status: 'reserved',
+      });
     }
   }
 }

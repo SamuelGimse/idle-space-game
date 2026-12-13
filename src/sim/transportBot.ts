@@ -126,10 +126,16 @@ export class TransportBot {
     return this.assigned;
   }
 
+  chargeThreshold: () => number = () => lowBattery;
+  deferCharging: () => boolean = () => false;
+  get chargeRatio(): number {
+    return this.batteryCharge === null ? 1 : this.batteryCharge / batteryCapacity;
+  }
   private get needsCharge(): boolean {
     return (
       this.batteryCharge !== null &&
-      (this.batteryCharge <= lowBattery || this.travel.active?.id === rechargeDestination)
+      (this.batteryCharge <= this.chargeThreshold() ||
+        this.travel.active?.id === rechargeDestination)
     );
   }
 
@@ -349,6 +355,10 @@ export class TransportBot {
     const holding = this.assigned && !!this.production.carriedMaterialFor(this.workerId);
     // Finish existing custody on reserve drive. Low charge stops new pickups and patrols.
     if (this.needsCharge && !holding && !external?.holding) {
+      if (this.deferCharging() && !this.atCharger) {
+        this.travel.cancel();
+        return;
+      }
       this.task = null;
       this.production.releaseTransport(this.workerId);
       if (this.travel.active?.id !== rechargeDestination) this.travel.cancel();
@@ -429,10 +439,7 @@ export class TransportBot {
   }
 
   restore(saved: ReturnType<TransportBot['snapshot']>): void {
-    if (
-      typeof saved.enabled !== 'boolean' ||
-      (saved.task && (!saved.enabled || !this.production.isCurrent(saved.task)))
-    )
+    if (typeof saved.enabled !== 'boolean' || (saved.task && !saved.enabled))
       throw new Error('Invalid saved Pip task');
     const idleSeconds = saved.idleSeconds ?? 0;
     const patrolIndex = saved.patrolIndex ?? 0;
@@ -458,7 +465,7 @@ export class TransportBot {
     this.assigned = saved.enabled;
     if (saved.task && (saved.task.workerId ?? 'primary') !== this.workerId)
       throw new Error('Wrong robot transport owner');
-    if (saved.task && !this.production.claimTransport(saved.task))
+    if (saved.task && !this.production.restoreTransport(saved.task))
       throw new Error('Conflicting saved robot pickup');
     this.task = saved.task;
     this.idleSeconds = idleSeconds;

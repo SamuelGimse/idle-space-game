@@ -11,7 +11,10 @@ The owner rejected the initial frontal room illustrations. Runtime uses the repl
 | rooms-home-v2.png | 42 room catalogue views and seven furniture sprites | 7 × 7 / 1254 × 1254 | rooms-home-v2.prompt.txt |
 | computers-relics-v2.png | Five computer levels, original equipment/relics and exterior station illustrations | 4 × 3 / 1448 × 1086 | computers-relics-v2.prompt.txt |
 | robots-v2.png | Twelve robot/drone silhouettes from above | 4 × 3 / 1448 × 1086 | robots-v2.prompt.txt |
+| original-robots-v1.png | 41 distinct archived originals and an empty assembly berth; approved Pip remains separate | 6 × 7 / 1161 × 1354 | original-robots-v1.prompt.txt |
 
 Cropping metadata lives in `src/content/industryArt.ts`; the world renderer and Vue catalogue use the same descriptors. Sprite images use nearest-neighbor rendering. Off, incomplete and damaged states are applied by the renderer. Room thumbnails illustrate a fitting choice; physical footprints, paid installations and walking routes remain authoritative in the simulation.
 
 Original generated outputs remain under the local generation session `C:/Users/Bruker/.codex/generated_images/01a26e3c-a285-73b0-944a-a7fdb1f8d0bc/`. Integrated exports are committed here. Their ordering is recorded in the prompts and atlas descriptors. Human art acceptance, including native-size readability and all edge pixels, is separate from successful image loading and runtime tests.
+
+Original serials select their own atlas cell in both the find catalogue and moving world actors. The same mapping applies to restored mining/salvage drones. Installed robot footprints show the empty assembly berth instead of a second stationary robot.

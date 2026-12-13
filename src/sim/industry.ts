@@ -38,6 +38,9 @@ import {
   shortestRoute,
 } from './path.ts';
 import {
+  productionRecipe,
+} from './production.ts';
+import {
   isMachineAutomaticOrder,
   type ProductionOrder,
   type ProductionOrders,
@@ -61,6 +64,9 @@ import {
 import {
   stellarObjectsInBounds,
 } from './spaceBiomes.ts';
+import {
+  TankStorage,
+} from './tankStorage.ts';
 
 export const rarities = [
   'Common',
@@ -89,6 +95,8 @@ export type Machine = {
   approach: FloorTile;
   links: string[];
   fluid: MaterialId | null;
+  tankQuantity?: number;
+  quality?: number;
   workTargetId?: string;
   originalFindId?: string;
   mount?: NonNullable<Ship['exteriorEquipment']>[number];
@@ -119,6 +127,7 @@ export type UniqueFind = {
   quality: number;
   drawback: number;
   echoSourceId?: string;
+  analyzed?: true;
   restored: boolean;
   level: number;
   location: 'storage' | 'equipped' | 'museum';
@@ -186,10 +195,20 @@ export class Industry {
   private syncedInventory = -1;
   private stellarCell = '';
   private extractionStars: ReturnType<typeof stellarObjectsInBounds> = [];
+  readonly tanks: TankStorage;
   constructor(world: Ship, inventory: Inventory, production: ProductionOrders) {
     this.world = world;
     this.inventory = inventory;
     this.production = production;
+    this.tanks = new TankStorage(() => this.machines, inventory, production);
+    production.planFluidInputs = (order, restoring) => this.tanks.plan(order, restoring);
+    production.onFluidsConsumed = (order) => this.tanks.consumeOrder(order);
+    production.onFluidOutput = (order) => {
+      if (!isIndustryRecipe(order.recipeId)) return true;
+      const output = productionRecipe(order).output;
+      const machine = this.machine(order.stationId);
+      return !!output && !!machine && this.tanks.deposit(machine, output.material, output.quantity);
+    };
   }
 
   sync(force = false): void {
@@ -716,8 +735,25 @@ export class Industry {
     return undefined;
   }
 
+  wreckReader: () => number = () => 0;
+  recyclerTier: () => number = () => 0;
+  shareResearchData: () => boolean = () => false;
+  miningPreference: (material: MaterialId) => number = () => 0;
   submit(recipeId: RecipeId, roomId: string, machineId?: string, originalFindId?: string): boolean {
     this.sync(true);
+    const salvageRecipe = (
+      { R10: 'R76', R11: 'R77', R12: 'R78', R67: 'R79' } as Readonly<Record<string, RecipeId>>
+    )[recipeId];
+    if (
+      !machineId &&
+      salvageRecipe &&
+      this.recyclerTier() >= 3 &&
+      !this.requirement(salvageRecipe) &&
+      recipeInputs(recipeFor(salvageRecipe)).every(
+        (input) => this.inventory.view(input.material).available >= input.quantity,
+      )
+    )
+      recipeId = salvageRecipe;
     const recipe = recipeFor(recipeId);
     if (
       recipe.installs === 'Airlock Chamber' &&
@@ -789,7 +825,14 @@ export class Industry {
         this.installed.find((machine) => machine.kind === upgradedKinds[recipe.installs ?? '']);
       if (target?.kind !== upgradedKinds[recipe.installs]) return false;
     } else if (!recipeId.startsWith('U')) {
-      target = target ?? this.installed.find((machine) => this.compatible(machine, recipeId));
+      const candidates = this.installed.filter((machine) => this.compatible(machine, recipeId));
+      if (recipe.machine === 'Research Lab' && this.shareResearchData())
+        candidates.sort(
+          (a, b) =>
+            this.production.pending.filter((order) => order.stationId === a.id).length -
+            this.production.pending.filter((order) => order.stationId === b.id).length,
+        );
+      target = target ?? candidates[0];
       if (!target || !this.compatible(target, recipeId)) return false;
     }
     if (!target) return false;
@@ -841,6 +884,7 @@ export class Industry {
     return true;
   }
 
+  preserveQuality: () => boolean = () => false;
   precisionBonus: () => number = () => 0;
   discoveryBonus: () => number = () => 0;
   fieldRepair: () => number = () => 0;
@@ -966,6 +1010,13 @@ export class Industry {
       this.attachFixtures();
       return true;
     }
+    if (recipeId === 'Z9') {
+      const find = this.finds.find((entry) => entry.id === order.subjectId);
+      if (!find || find.analyzed) return false;
+      find.analyzed = true;
+      this.discover('analysis:' + find.origin);
+      return true;
+    }
     if (recipeId === 'Z7') {
       if (!order.subjectId) return false;
       this.recordSurvey(order.subjectId);
@@ -998,6 +1049,11 @@ export class Industry {
     const target = this.machine(order.subjectId ?? order.stationId);
     const recipe = recipeFor(recipeId);
     if (!target || !recipe.installs) return false;
+    const priorQuality = target.quality ?? 0.5;
+    target.quality = order.inputQuality ?? 0.5;
+    if ((recipeId.startsWith('U') || target.installed) && this.preserveQuality())
+      target.quality = Math.max(priorQuality, target.quality ?? 0.5);
+
     if (recipeId.startsWith('U')) {
       const upgrade = industryUpgrades.find((entry) => entry.id === recipeId);
       if (!upgrade) return false;
@@ -1082,6 +1138,9 @@ export class Industry {
     });
     return true;
   }
+  loadTank(id: string): boolean {
+    return this.tanks.fill(id);
+  }
   assignFluid(id: string, fluid: MaterialId): boolean {
     const tank = this.machine(id);
     if (
@@ -1092,6 +1151,8 @@ export class Industry {
     )
       return false;
     tank.fluid = fluid;
+    tank.tankQuantity ??= 0;
+    this.tanks.fill(id);
     return true;
   }
   connect(id: string, tankId: string, fluid: MaterialId): boolean {
@@ -1111,10 +1172,14 @@ export class Industry {
     if (!pipe) return false;
     const route = shortestRoute(this.world, machine.approach, new Set([tileKey(tank.approach)]));
     if (!route) return false;
+    const firstAssignment = tank.fluid === null;
     tank.fluid = fluid;
+    tank.tankQuantity ??= 0;
+    if (firstAssignment) this.tanks.fill(tankId);
     pipe.pipeRoute = route;
     pipe.links = [id, tankId];
     machine.links.push(tankId);
+    this.production.refreshReservations();
     return true;
   }
   disconnect(id: string, tankId: string): boolean {
@@ -1131,46 +1196,20 @@ export class Industry {
     return true;
   }
   feedAvailable(order: ProductionOrder): boolean {
-    const recipe = recipeFor(order.recipeId);
-    const machine = this.machine(order.stationId);
-    return recipeInputs(recipe)
-      .filter((input) => fluidMaterials.includes(input.material))
-      .every((input) => !!machine && this.connectedTank(machine, input.material));
+    return this.tanks.feedAvailable(order);
   }
   private connectedTank(machine: Machine, fluid: MaterialId): boolean {
-    return machine.links.some((id) => {
-      const tank = this.machine(id);
-      return (
-        tank?.installed &&
-        tank.enabled &&
-        tank.health > 0 &&
-        tank.kind === 'Fluid Tank' &&
-        tank.fluid === fluid &&
-        this.installed.some(
-          (pipe) =>
-            pipe.kind === 'Pipe' &&
-            pipe.enabled &&
-            pipe.health > 0 &&
-            pipe.links[0] === machine.id &&
-            pipe.links[1] === tank.id,
-        )
-      );
-    });
+    return this.tanks.connected(machine, fluid).length > 0;
   }
   canReceive(order: ProductionOrder): boolean {
-    const output = recipeFor(order.recipeId).output;
+    const output = productionRecipe(order).output;
     if (!output || !fluidMaterials.includes(output.material)) return true;
     const machine = this.machine(order.stationId);
-    if (!machine || !this.connectedTank(machine, output.material)) return false;
-    const capacity =
-      this.installed.filter(
-        (machine) => machine.kind === 'Fluid Tank' && machine.fluid === output.material,
-      ).length * 40;
-    return this.inventory.view(output.material).total + output.quantity <= capacity;
+    return !!machine && this.tanks.room(machine, output.material) >= output.quantity;
   }
   operatingEfficiency(machine: Machine): number {
     if (!machine.enabled) return 0;
-    if (machine.health > 0) return 1;
+    if (machine.health > 0) return 1 + ((machine.quality ?? 0.5) - 0.5) * 0.2;
     const repair = this.production.activeOrders.find(
       (order) =>
         order.recipeId === 'Z1' &&
@@ -1425,6 +1464,18 @@ export class Industry {
         1800,
       );
   }
+  get solarGeneration(): number {
+    return this.installed.reduce(
+      (sum, machine) =>
+        sum +
+        (this.operatingEfficiency(machine) > 0
+          ? ({ 'Solar Panel': 90, 'Solar Array': 180, 'Prism Array': 600 }[machine.kind] ?? 0) *
+            (1 + (machine.level - 1) * 0.5) *
+            this.operatingEfficiency(machine)
+          : 0),
+      0,
+    );
+  }
   get generation(): number {
     return this.installed.reduce((sum, machine) => {
       if (this.operatingEfficiency(machine) <= 0) return sum;
@@ -1508,14 +1559,9 @@ export class Industry {
     if (
       !drive ||
       !this.hasTechnology('T23') ||
-      !this.inventory.reserve('warp:' + drive.id, 'coolant', 2)
+      !this.tanks.consume(drive, 'coolant', 2, 'warp:' + drive.id, () => systems.warpTo(id))
     )
       return false;
-    if (!systems.warpTo(id)) {
-      this.inventory.release('warp:' + drive.id);
-      return false;
-    }
-    this.inventory.withdraw('warp:' + drive.id, 'coolant', 2);
     drive.charge -= 7200;
     return true;
   }
@@ -1548,9 +1594,8 @@ export class Industry {
         (machine.heat ?? 0) > 40 &&
         !machine.coolingSeconds &&
         this.connectedTank(machine, 'coolant') &&
-        this.inventory.reserve('cool:' + machine.id, 'coolant', 1)
+        this.tanks.consume(machine, 'coolant', 1, 'cool:' + machine.id)
       ) {
-        this.inventory.withdraw('cool:' + machine.id, 'coolant', 1);
         machine.coolingSeconds = 60;
       }
       if (
@@ -1559,9 +1604,8 @@ export class Industry {
         machine.health > 0 &&
         machine.fuelSeconds <= 0 &&
         this.connectedTank(machine, 'driveFuel') &&
-        this.inventory.reserve('fuel:' + machine.id, 'driveFuel', 1)
+        this.tanks.consume(machine, 'driveFuel', 1, 'fuel:' + machine.id)
       ) {
-        this.inventory.withdraw('fuel:' + machine.id, 'driveFuel', 1);
         machine.fuelSeconds = 30;
       }
       if (machine.kind === 'Growing Bed' && machine.enabled && machine.health > 0)
@@ -1587,9 +1631,8 @@ export class Industry {
         if (!this.connectedTank(machine, 'fusionFuel')) continue;
         if (
           machine.fuelSeconds <= 0 &&
-          this.inventory.reserve('fuel:' + machine.id, 'fusionFuel', 1)
+          this.tanks.consume(machine, 'fusionFuel', 1, 'fuel:' + machine.id)
         ) {
-          this.inventory.withdraw('fuel:' + machine.id, 'fusionFuel', 1);
           machine.fuelSeconds = 300;
         }
       }
@@ -1598,7 +1641,10 @@ export class Industry {
   }
 
   orbitalMaterials(planet: { planetBiome?: string }, deep: boolean): readonly MaterialId[] {
-    if (deep) return ['coreMineral', 'titaniumOre'];
+    if (deep)
+      return planet.planetBiome === 'crystal'
+        ? ['coreMineral', 'prismDust', 'titaniumOre']
+        : ['coreMineral', 'titaniumOre'];
     return planet.planetBiome === 'ice'
       ? ['waterIce', 'silicates']
       : planet.planetBiome === 'crystal'
@@ -1666,7 +1712,9 @@ export class Industry {
         systems.universe.remaining(orbit.id) > 0 &&
         (machine.kind !== 'Deep Rig' || this.sources.has('survey:' + orbit.id))
       ) {
-        const choices = this.orbitalMaterials(orbit, machine.kind === 'Deep Rig');
+        const choices = [...this.orbitalMaterials(orbit, machine.kind === 'Deep Rig')].sort(
+          (a, b) => this.miningPreference(a) - this.miningPreference(b),
+        );
         material =
           machine.targetMaterial && choices.includes(machine.targetMaterial)
             ? machine.targetMaterial
@@ -1677,7 +1725,7 @@ export class Industry {
       if (
         availableWatts - used < watts ||
         (fluidMaterials.includes(material) &&
-          (!this.connectedTank(machine, material) || this.fluidRoom(material) < 1))
+          (!this.connectedTank(machine, material) || this.tanks.room(machine, material) < 1))
       )
         continue;
       if (machine.workTargetId !== source) {
@@ -1722,20 +1770,15 @@ export class Industry {
           continue;
         if (!systems.universe.consume(source))
           throw new Error('Extraction source depleted during delivery reservation');
-      } else this.production.receiveMaterial(material, 1);
+      } else {
+        if (!this.tanks.deposit(machine, material, 1)) continue;
+        this.production.receiveMaterial(material, 1);
+      }
       machine.fuelSeconds = 0;
       this.discover(material);
     }
     return used;
   }
-  private fluidRoom(material: MaterialId): number {
-    const capacity =
-      this.installed.filter(
-        (machine) => machine.kind === 'Fluid Tank' && machine.fluid === material,
-      ).length * 40;
-    return Math.max(0, capacity - this.inventory.view(material).total);
-  }
-
   surveyed(source: string): boolean {
     return this.sources.has('survey:' + source);
   }
@@ -1751,6 +1794,7 @@ export class Industry {
   }
   salvage(source: string): void {
     if (this.sources.has(source)) return;
+    if (this.wreckReader() >= 1) this.recordSurvey(source);
     this.sources.add(source);
     this.discover('wreck');
     this.inventory.deposit('brokenBoard', 1);
@@ -1801,6 +1845,52 @@ export class Industry {
     });
     if (kind === 'robot') this.discover('robot-memory');
     if (rarities.indexOf(rarity) >= 4) this.discover('legendary');
+  }
+  researchQuestions(id: string): readonly string[] {
+    const find = this.finds.find((entry) => entry.id === id);
+    if (!find) return [];
+    const related =
+      find.kind === 'robot'
+        ? ['T20', 'T19']
+        : find.kind === 'processor'
+          ? ['T23', 'T13']
+          : find.kind === 'relic'
+            ? ['T21', 'T24']
+            : ['T02', 'T21'];
+    return technologies
+      .filter((tech) => related.includes(tech.id) && !this.unlocked.has(tech.id))
+      .map((tech) => tech.name);
+  }
+  relatedFinds(id: string): readonly UniqueFind[] {
+    const find = this.finds.find((entry) => entry.id === id);
+    return find?.analyzed
+      ? this.finds.filter((other) => other.id !== id && other.origin === find.origin)
+      : [];
+  }
+  analyzeFind(id: string): boolean {
+    const find = this.finds.find((entry) => entry.id === id);
+    const labs = this.installed.filter(
+      (unit) => unit.kind === 'Research Lab' && this.operatingEfficiency(unit) > 0,
+    );
+    if (this.shareResearchData())
+      labs.sort(
+        (a, b) =>
+          this.production.pending.filter((order) => order.stationId === a.id).length -
+          this.production.pending.filter((order) => order.stationId === b.id).length,
+      );
+    const lab = labs[0];
+    if (
+      !find ||
+      find.analyzed ||
+      !lab ||
+      this.production.pending.some((order) => order.recipeId === 'Z9' && order.subjectId === id)
+    )
+      return false;
+    this.production.submit('industry-' + this.nextId++, 'Z9', {
+      stationId: lab.id as `machine:${string}`,
+      subjectId: id,
+    });
+    return true;
   }
   restoreFind(id: string): boolean {
     const find = this.finds.find((entry) => entry.id === id);
@@ -1971,6 +2061,14 @@ export class Industry {
         !room ||
         typeof machine.id !== 'string' ||
         seen.has(machine.id) ||
+        (machine.tankQuantity !== undefined &&
+          (machine.kind !== 'Fluid Tank' ||
+            !Number.isSafeInteger(machine.tankQuantity) ||
+            machine.tankQuantity < 0 ||
+            machine.tankQuantity > 40 ||
+            (!machine.fluid && machine.tankQuantity > 0))) ||
+        (machine.quality !== undefined &&
+          (!Number.isFinite(machine.quality) || machine.quality < 0.5 || machine.quality > 1)) ||
         typeof machine.kind !== 'string' ||
         !Number.isSafeInteger(machine.level) ||
         machine.level < 1 ||
@@ -2094,6 +2192,7 @@ export class Industry {
       throw new Error('Invalid industry identities');
     for (const find of saved.finds) {
       if (
+        (find.analyzed !== undefined && find.analyzed !== true) ||
         typeof find.id !== 'string' ||
         find.generatorVersion !== 1 ||
         typeof find.definitionId !== 'string' ||

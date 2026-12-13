@@ -7,6 +7,7 @@ import {
   createStarterHome,
 } from '../src/content/home.ts';
 import {
+  industrySprite,
   machineArtIndex,
   materialArtNames,
   robotArtNames,
@@ -69,6 +70,12 @@ import {
   Universe,
 } from '../src/sim/universe.ts';
 
+function requiredMachine(industry: Industry, id: string) {
+  const machine = industry.machine(id);
+  if (!machine) throw new Error('Missing test machine');
+  return machine;
+}
+
 function factory() {
   const world = createStarterHome(false);
   for (const [index, kind] of (
@@ -123,6 +130,11 @@ test('all new rooms, materials and robot roles have dedicated raster atlas cover
   expect(robotIdentities).toHaveLength(42);
   expect(new Set(robotIdentities.map((robot) => robot.origin)).size).toBe(14);
   expect(new Set(robotIdentities.map((robot) => robot.serial)).size).toBe(42);
+  const originalArt = robotIdentities
+    .slice(1)
+    .map((robot) => industrySprite('Restored Bot', 1, robot.serial));
+  expect(originalArt.every((sprite) => sprite?.atlas === 'industryOriginalRobots')).toBe(true);
+  expect(new Set(originalArt.map((sprite) => sprite?.index)).size).toBe(41);
   expect(machineArtIndex('Electric Engine', 1)).not.toBe(machineArtIndex('Electric Engine', 5));
   expect(machineArtIndex('Battery Bank', 1)).not.toBe(machineArtIndex('Battery Bank', 5));
 });
@@ -701,4 +713,178 @@ test('Furnace III makes the Prism Glass consumed by Phase Lens and charged warp 
   orders.restore(orders.snapshot());
   expect(industry.machine(drive)?.charge).toBe(7200);
   expect(stock.view('prismDust').total).toBe(dust - 2);
+});
+
+test('same-fluid tanks have separate contents and an isolated full tank cannot feed an empty connected tank', () => {
+  const { industry, install, stock } = factory();
+  const engine = install('R34');
+  const first = install('R30');
+  const second = install('R30');
+  install('R31');
+  expect(industry.assignFluid(first, 'driveFuel')).toBe(true);
+  expect(industry.assignFluid(second, 'driveFuel')).toBe(true);
+  expect(industry.tanks.readout(first).quantity).toBe(40);
+  expect(industry.tanks.readout(second).quantity).toBe(40);
+  expect(industry.connect(engine, first, 'driveFuel')).toBe(true);
+  const total = stock.view('driveFuel').total;
+  for (let index = 0; index < 40; index++)
+    expect(
+      industry.tanks.consume(requiredMachine(industry, engine), 'driveFuel', 1, 'test-fuel'),
+    ).toBe(true);
+  expect(industry.tanks.readout(first).quantity).toBe(0);
+  expect(industry.tanks.readout(second).quantity).toBe(40);
+  expect(
+    industry.tanks.consume(requiredMachine(industry, engine), 'driveFuel', 1, 'test-fuel'),
+  ).toBe(false);
+  expect(stock.view('driveFuel').total).toBe(total - 40);
+  industry.restore(industry.snapshot());
+  expect(industry.tanks.readout(first).quantity).toBe(0);
+  expect(industry.disconnect(engine, first)).toBe(true);
+  expect(industry.connect(engine, second, 'driveFuel')).toBe(true);
+  expect(
+    industry.tanks.consume(requiredMachine(industry, engine), 'driveFuel', 1, 'test-fuel'),
+  ).toBe(true);
+  expect(industry.tanks.readout(second).quantity).toBe(39);
+});
+
+test('fluid recipes reserve specific tanks, release on cancel and retain the same draw across reload', () => {
+  const { industry, install, orders, stock, room, finish } = factory();
+  const refinery = install('R32');
+  const gas = install('R30');
+  const fuel = install('R30');
+  install('R31');
+  install('R31');
+  expect(industry.connect(refinery, gas, 'cloudGas')).toBe(true);
+  expect(industry.connect(refinery, fuel, 'driveFuel')).toBe(true);
+  expect(industry.submit('R69', room.id, refinery)).toBe(true);
+  const first = orders.pending[0];
+  if (!first) throw new Error('No refinery job');
+  expect(first.fluidInputs).toEqual([{ tankId: gas, material: 'cloudGas', quantity: 2 }]);
+  expect(industry.tanks.readout(gas).reserved).toBe(2);
+  expect(orders.cancel(first.id)).toBe(true);
+  expect(industry.tanks.readout(gas).reserved).toBe(0);
+  expect(industry.submit('R69', room.id, refinery)).toBe(true);
+  const second = orders.pending[0];
+  if (!second) throw new Error('No replacement job');
+  industry.restore(industry.snapshot());
+  orders.restore(orders.snapshot());
+  industry.tanks.reconcile();
+  expect(orders.pending[0]?.fluidInputs).toEqual(second.fluidInputs);
+  const total = stock.view('cloudGas').total;
+  const contents = industry.tanks.readout(gas).quantity;
+  orders.canFeed = (order) => industry.feedAvailable(order);
+  orders.canReceive = (order) => industry.canReceive(order);
+  expect(industry.disconnect(refinery, gas)).toBe(true);
+  const pickup = orders.nextTransport(() => true);
+  if (!pickup) throw new Error('No ice pickup');
+  expect(orders.arrive(pickup)).toBe(true);
+  const delivery = orders.nextTransport(() => true);
+  if (!delivery) throw new Error('No ice delivery');
+  expect(orders.arrive(delivery)).toBe(false);
+  expect(industry.tanks.readout(gas).quantity).toBe(contents);
+  expect(stock.view('cloudGas').total).toBe(total);
+  expect(industry.connect(refinery, gas, 'cloudGas')).toBe(true);
+  expect(orders.arrive(delivery)).toBe(true);
+  expect(industry.tanks.readout(gas).quantity).toBe(contents - 2);
+  expect(stock.view('cloudGas').total).toBe(total - 2);
+  expect(
+    industry.tanks.consume(requiredMachine(industry, refinery), 'driveFuel', 40, 'clear-fuel'),
+  ).toBe(true);
+  finish();
+  expect(industry.tanks.readout(fuel).quantity).toBe(2);
+});
+
+test('legacy fluid totals migrate into separate tanks once and impossible compartment saves are rejected', () => {
+  const { industry, install, stock } = factory();
+  const first = install('R30');
+  const second = install('R30');
+  industry.assignFluid(first, 'coolant');
+  industry.assignFluid(second, 'coolant');
+  const legacy = industry.snapshot();
+  for (const machine of legacy.machines) delete machine.tankQuantity;
+  industry.restore(legacy);
+  industry.tanks.reconcile();
+  expect(industry.tanks.readout(first).quantity).toBe(40);
+  expect(industry.tanks.readout(second).quantity).toBe(40);
+  const migrated = industry.snapshot();
+  industry.restore(migrated);
+  industry.tanks.reconcile();
+  expect(industry.snapshot()).toEqual(migrated);
+  expect(stock.view('coolant').total).toBe(100);
+  const reserved = stock.reserve('remove-coolant', 'coolant', 50);
+  expect(reserved).toBe(true);
+  expect(stock.withdraw('remove-coolant', 'coolant', 50)).toBe(true);
+  expect(() => industry.tanks.reconcile()).toThrow('Tank quantities exceed shared inventory');
+});
+
+test('precision component quality reaches installed machinery and an advanced refit preserves it', () => {
+  const { industry, orders, stock, room, finish } = factory();
+  stock.deposit('ironBar', 1, 1);
+  stock.deposit('copperBar', 1, 1);
+  orders.preferPrecision = () => true;
+  expect(industry.submit('R03', room.id)).toBe(true);
+  const job = orders.pending[0];
+  if (!job) throw new Error('No panel');
+  finish();
+  const panel = industry.machine(job.subjectId ?? job.stationId);
+  expect(panel?.quality).toBeGreaterThan(0.5);
+  if (!panel) throw new Error('No quality panel');
+  const quality = panel.quality;
+  industry.preserveQuality = () => true;
+  expect(industry.submit('U01', room.id, panel.id)).toBe(true);
+  finish();
+  expect(industry.machine(panel.id)?.quality).toBeGreaterThanOrEqual(quality ?? 0.5);
+  industry.restore(industry.snapshot());
+  expect(industry.machine(panel.id)?.quality).toBeGreaterThanOrEqual(quality ?? 0.5);
+});
+
+test('a recycler specialist can substitute an approved recovered circuit recipe without touching unique originals', () => {
+  const { industry, orders, stock, install, room, finish } = factory();
+  install('R18');
+  industry.recyclerTier = () => 3;
+  industry.salvage('retained-original');
+  const originals = industry.items;
+  const boards = stock.view('brokenBoard').total;
+  expect(industry.submit('R10', room.id)).toBe(true);
+  expect(orders.pending[0]?.recipeId).toBe('R76');
+  finish();
+  expect(stock.view('brokenBoard').total).toBe(boards - 1);
+  expect(industry.items).toEqual(originals);
+});
+
+test('original analysis is a physical once-only lab job that retains provenance and links research questions', () => {
+  const { industry, orders, stock, finish } = factory();
+  industry.salvage('analyzed-wreck');
+  const original = industry.items[0];
+  if (!original) throw new Error('No original');
+  const circuits = stock.view('circuit').total;
+  expect(industry.analyzeFind(original.id)).toBe(true);
+  expect(industry.analyzeFind(original.id)).toBe(false);
+  expect(orders.pending[0]?.recipeId).toBe('Z9');
+  finish();
+  expect(industry.items[0]).toMatchObject({
+    id: original.id,
+    source: original.source,
+    origin: original.origin,
+    analyzed: true,
+  });
+  expect(stock.view('circuit').total).toBe(circuits - 1);
+  expect(industry.analyzeFind(original.id)).toBe(false);
+  industry.restore(industry.snapshot());
+  expect(industry.items[0]?.analyzed).toBe(true);
+});
+
+test('advanced analyst dispatch uses separate free labs while preserving each original subject', () => {
+  const { industry, orders, install, finish } = factory();
+  install('R15');
+  industry.shareResearchData = () => true;
+  industry.salvage('parallel-analysis-one');
+  industry.salvage('parallel-analysis-two');
+  const [first, second] = industry.items;
+  if (!first || !second) throw new Error('No original subjects');
+  expect(industry.analyzeFind(first.id)).toBe(true);
+  expect(industry.analyzeFind(second.id)).toBe(true);
+  expect(new Set(orders.pending.map((order) => order.stationId)).size).toBe(2);
+  finish();
+  expect(industry.items.every((find) => find.analyzed)).toBe(true);
 });

@@ -137,6 +137,10 @@ function changePage(displacement: number): void {
     <small
       class="slot-info"
     >{{ description }}</small>
+    <small
+      v-if="selectedSlot?.material && stock[selectedSlot.material]?.precision"
+    >Precision parts: {{ stock[selectedSlot.material]?.precision }} /
+      {{ stock[selectedSlot.material]?.total }}</small>
     <small>Iron ore: {{ ore.available }}/{{ ore.total }} free · Iron bar: {{ bars.available }}/{{
       bars.total
     }}

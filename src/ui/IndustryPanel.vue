@@ -115,6 +115,10 @@ function changeAutomatic(event: Event): void {
   else if (isRecipeId(recipe)) action(() => props.session.setIndustryAutomatic(id, recipe));
 }
 const finds = computed(() => model.value.finds);
+function machineIdentity(id: string): string | undefined {
+  const original = model.value.machines.find((machine) => machine.id === id)?.originalFindId;
+  return model.value.finds.find((find) => find.id === original)?.definitionId;
+}
 const find = computed(
   () => finds.value.find((entry) => entry.id === selectedFind.value) ?? finds.value[0],
 );
@@ -471,6 +475,7 @@ function assignFluid(id: string, event: Event): void {
         >
           <IndustryArt
             :kind="unit.kind"
+            :identity="machineIdentity(unit.id)"
             :level="unit.level"
           /><span>{{ unit.kind }}</span><small><i
             :class="{ off: !unit.enabled || !unit.installed }"
@@ -492,6 +497,7 @@ function assignFluid(id: string, event: Event): void {
         >
           <IndustryArt
             :kind="machine.kind"
+            :identity="machineIdentity(machine.id)"
             :level="machine.level"
           />
         </div>
@@ -789,8 +795,23 @@ function assignFluid(id: string, event: Event): void {
             {{ materialNames[fluid] }}
           </option>
         </select></label>
+        <div
+          v-if="machine.kind === 'Fluid Tank'"
+          class="readings"
+        >
+          <span>{{ session.industry.tanks.readout(machine.id).quantity }} /
+            {{ session.industry.tanks.readout(machine.id).capacity }} units</span>
+          <span>{{ session.industry.tanks.readout(machine.id).reserved }} reserved</span>
+          <button
+            type="button"
+            :disabled="!machine.fluid || session.industry.tanks.unallocated(machine.fluid) <= 0"
+            @click="action(() => session.industry.loadTank(machine!.id))"
+          >
+            Load stored fluid
+          </button>
+        </div>
         <label
-          v-else-if="fluidMachines.includes(machine.kind)"
+          v-if="fluidMachines.includes(machine.kind)"
         >Inlet / outlet<select
           aria-label="Connect tank"
           @change="connectTank(machine!.id, $event)"
@@ -821,6 +842,9 @@ function assignFluid(id: string, event: Event): void {
             Disconnect {{ unitName(link) }}
           </button>
         </div>
+        <small
+          v-if="machine.quality !== undefined"
+        >Build quality {{ Math.round(machine.quality * 100) }}%</small>
         <small
           v-if="machine.exteriorOrderId"
         >Awaiting exterior assembly / service · reachable Airlock required</small>
@@ -958,6 +982,7 @@ function assignFluid(id: string, event: Event): void {
         >
           <IndustryArt
             :kind="entry.kind"
+            :identity="entry.definitionId"
           /><span>{{ entry.name }}</span><small>{{ entry.rarity }} · L{{ entry.level }}</small>
         </button>
         <div
@@ -982,6 +1007,7 @@ function assignFluid(id: string, event: Event): void {
         >
           <IndustryArt
             :kind="find.kind"
+            :identity="find.definitionId"
           />
         </div>
         <div
@@ -990,6 +1016,21 @@ function assignFluid(id: string, event: Event): void {
           <span>{{ find.age }} years</span><span>L{{ find.level }} · {{ find.location }}</span>
         </div>
         <small>{{ find.origin }}</small><small>{{ find.history }}</small>
+        <button
+          v-if="!find.analyzed"
+          type="button"
+          title="Research Lab · 1 Circuit · 30 seconds"
+          @click="action(() => session.industry.analyzeFind(find!.id))"
+        >
+          Analyze original
+        </button>
+        <small
+          v-if="find.analyzed"
+        >Archive linked · {{ session.industry.relatedFinds(find.id).length }} related
+          originals</small>
+        <small
+          v-if="session.industry.researchQuestions(find.id).length"
+        >Research leads: {{ session.industry.researchQuestions(find.id).join(' · ') }}</small>
         <small>Quality {{ Math.round(find.quality * 100) }}% · efficiency ×{{
           find.traits.efficiency.toFixed(2)
         }}

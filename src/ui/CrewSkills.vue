@@ -179,6 +179,10 @@ function experienceText(earned: number, required: number): string {
         >
           <small>{{ experienceText(entry.earned, entry.required) }}</small>
           <small
+            v-if="entry.bonus"
+            class="bonus"
+          >{{ entry.bonus }}</small>
+          <small
             v-if="entry.speed > 1"
             class="bonus"
           >+{{ ((entry.speed - 1) * 100).toFixed(1) }}% speed</small>

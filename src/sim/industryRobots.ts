@@ -4,6 +4,7 @@ import {
 import {
   isAutonomousRecipe,
   isInstallationRecipe,
+  recipeFor,
   type RecipeId,
 } from '../content/recipes.ts';
 import type {
@@ -35,11 +36,12 @@ export const manufacturedRobotRoles: Readonly<Record<string, RobotRole>> = {
   'Universal Bot': 'utilityBot',
   'Restored Bot': 'haulBot',
 };
-type Robot = { bot: TransportBot; role: RobotRole; workId: string | null };
+type Robot = { bot: TransportBot; role: RobotRole; workId: string | null; lastWorkTag?: string };
 export type IndustryRobotSave = readonly {
   id: string;
   state: ReturnType<TransportBot['snapshot']>;
   workId: string | null;
+  lastWorkTag?: string;
 }[];
 
 /** Each manufactured unit reuses the physical route, traffic, transport and charging systems. */
@@ -123,8 +125,12 @@ export class IndustryRobots {
           ?.name ??
         this.industry.machine(id)?.kind ??
         id,
+      identity: this.industry.items.find(
+        (find) => find.id === this.industry.machine(id)?.originalFindId,
+      )?.definitionId,
       workId,
       status: workId ? 'Working · ' + workId : bot.status,
+      position: { ...bot.travel.position },
       feet: bot.travel.feet,
       direction: bot.travel.direction,
       pose: bot.pose,
@@ -136,7 +142,7 @@ export class IndustryRobots {
 
   private accepts(role: RobotRole, order: ProductionOrder): boolean {
     if (isAutonomousRecipe(order.recipeId)) return false;
-    if (role === 'researchBot') return order.recipeId.startsWith('T');
+    if (role === 'researchBot') return order.recipeId.startsWith('T') || order.recipeId === 'Z9';
     if (role === 'repairBot') return order.recipeId === 'Z1';
     if (role === 'buildBot')
       return isInstallationRecipe(order.recipeId) && !order.recipeId.startsWith('T');
@@ -144,14 +150,25 @@ export class IndustryRobots {
   }
   energyTechnician: () => boolean = () => false;
   coordinator: () => boolean = () => false;
+  energyTier: () => number = () => 0;
+  coordinatorTier: () => number = () => 0;
+  routerTier: () => number = () => 0;
   tick(seconds: number, power: number): number {
     this.sync();
     let used = 0;
     const units = [...this.robots];
     if (this.coordinator())
       units.sort((a, b) => Number(a[1].role === 'utilityBot') - Number(b[1].role === 'utilityBot'));
+    if (this.energyTier() >= 3) units.sort((a, b) => b[1].bot.chargeRatio - a[1].bot.chargeRatio);
     for (const [id, robot] of units) {
       const { bot, role } = robot;
+      bot.chargeThreshold = () => (this.energyTier() >= 3 || this.coordinatorTier() >= 3 ? 60 : 40);
+      bot.deferCharging = () =>
+        this.energyTier() >= 2 &&
+        bot.chargeRatio > 0.15 &&
+        units.some(([, other]) => other !== robot && other.bot.charging);
+      if (this.routerTier() && bot.travel.waitingForTraffic)
+        this.actors.rerouteAvailable(id, this.routerTier() >= 3);
       bot.chargerPenalty = (tile) =>
         this.energyTechnician()
           ? [...this.robots.values()].filter(
@@ -184,12 +201,21 @@ export class IndustryRobots {
         !this.accepts(role, work) ||
         !this.production.backgroundServiceAllowed(work)
       ) {
+        if (work?.status === 'completed')
+          robot.lastWorkTag = recipeFor(work.recipeId).machine ?? work.recipeId;
         this.production.releaseWork(id);
         robot.workId = null;
         work = undefined;
       }
       if (!work && !holding && !bot.currentTask && bot.canTakeLoad) {
-        work = this.production.activeOrders.find(
+        const options = [...this.production.activeOrders];
+        if (this.coordinatorTier() >= 2 && robot.lastWorkTag)
+          options.sort(
+            (a, b) =>
+              Number((recipeFor(b.recipeId).machine ?? b.recipeId) === robot.lastWorkTag) -
+              Number((recipeFor(a.recipeId).machine ?? a.recipeId) === robot.lastWorkTag),
+          );
+        work = options.find(
           (order) =>
             order.status === 'smelting' &&
             this.production.crewWorkAllowed(order) &&
@@ -229,6 +255,7 @@ export class IndustryRobots {
       id,
       state: robot.bot.snapshot(),
       workId: robot.workId,
+      ...(robot.lastWorkTag ? { lastWorkTag: robot.lastWorkTag } : {}),
     }));
   }
   restore(saved?: IndustryRobotSave): void {
@@ -239,6 +266,8 @@ export class IndustryRobots {
       const robot = this.robots.get(entry.id);
       if (
         !robot ||
+        (entry.lastWorkTag !== undefined &&
+          (typeof entry.lastWorkTag !== 'string' || !entry.lastWorkTag.trim())) ||
         seen.has(entry.id) ||
         (entry.workId !== null && typeof entry.workId !== 'string')
       )
@@ -255,6 +284,7 @@ export class IndustryRobots {
           throw new Error('Invalid robot work reservation');
       }
       robot.workId = entry.workId;
+      if (entry.lastWorkTag) robot.lastWorkTag = entry.lastWorkTag;
     }
     for (const order of this.production.pending)
       if (order.carrierId && !seen.has(order.carrierId))

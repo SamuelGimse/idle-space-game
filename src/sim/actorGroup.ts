@@ -62,6 +62,19 @@ export class ActorGroup {
     }
   }
 
+  rerouteAvailable(actorId: string, avoidDoorQueues = false): boolean {
+    const actor = this.actors.get(actorId);
+    if (!actor) return false;
+    const avoid = this.occupiedByOthers(actor);
+    if (avoidDoorQueues)
+      for (const door of this.ship.doors) {
+        const occupant = this.doorOccupant(door);
+        if (occupant && occupant !== actorId)
+          for (const tile of door.tiles) avoid.add(tileKey(tile));
+      }
+    return actor.rerouteAround(avoid);
+  }
+
   doorOccupant(door: Door): string | null {
     for (const journey of this.actors.values()) {
       if (!journey.canClose(door)) return journey.actorId;

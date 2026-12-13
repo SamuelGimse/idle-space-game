@@ -260,10 +260,7 @@ export class CrewDirector {
       }
     }
     if (activeJob?.order.paused) throw new Error('Invalid paused active work order');
-    if (saved.activeTransport && !this.production?.isCurrent(saved.activeTransport)) {
-      throw new Error('Invalid saved transport');
-    }
-    if (saved.activeTransport && !this.production?.claimTransport(saved.activeTransport))
+    if (saved.activeTransport && !this.production?.restoreTransport(saved.activeTransport))
       throw new Error('Conflicting saved transport');
     this.orders = orders.map((order) => ({ ...order }));
     this.pausedBackground.clear();

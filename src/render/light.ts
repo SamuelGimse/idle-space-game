@@ -115,10 +115,11 @@ export function buildLighting(
   blockers: readonly Rectangle[],
 ) {
   const size = width * height * 3;
-  const steady = new Float32Array(size);
-  const pulses = new Float32Array(size);
-  const driftSine = new Float32Array(size);
-  const driftCosine = new Float32Array(size);
+  const steady = new Float32Array(sources.some((source) => !source.pulse) ? size : 0);
+  const pulses = new Float32Array(sources.some((source) => source.pulse) ? size : 0);
+  const drifting = sources.some((source) => source.driftPhase !== undefined);
+  const driftSine = new Float32Array(drifting ? size : 0);
+  const driftCosine = new Float32Array(drifting ? size : 0);
   for (const source of sources) {
     accumulate(source.pulse ? pulses : steady, width, height, source, blockers);
     if (source.driftPhase !== undefined) {
@@ -146,7 +147,7 @@ export function buildLighting(
       );
     }
   }
-  const local = new Float32Array(size);
+  let local = new Float32Array(0);
   let lastX = -100;
   let lastY = -100;
   const clearLocal = () => {
@@ -180,8 +181,10 @@ export function buildLighting(
     const y = torch?.y ?? -100;
     if (x !== lastX || y !== lastY) {
       clearLocal();
-      if (torch)
+      if (torch && x + 42 >= 0 && y + 42 >= 0 && x - 42 < width && y - 42 < height) {
+        if (!local.length) local = new Float32Array(size);
         accumulate(local, width, height, { x, y, radius: 42, rgb: [1.04, 0.91, 0.69] }, blockers);
+      }
       lastX = x;
       lastY = y;
     }
@@ -222,4 +225,95 @@ export function buildLighting(
       }
     }
   };
+}
+
+/** Lazily keep light fields for occupied raster regions, rather than a sparse ship's full bounding box. */
+export function buildRegionLighting(
+  width: number,
+  height: number,
+  sources: readonly Light[],
+  blockers: readonly Rectangle[],
+): ReturnType<typeof buildLighting> {
+  const regions = new Map<string, ReturnType<typeof buildLighting>>();
+  return (data, time, ambient, torch, region = { x: 0, y: 0, width, height }, reduced = false) => {
+    if (
+      region.x < 0 ||
+      region.y < 0 ||
+      region.x + region.width > width ||
+      region.y + region.height > height
+    )
+      throw new Error('Invalid lighting region');
+    const cellX = Math.floor(region.x / 64) * 64;
+    const cellY = Math.floor(region.y / 64) * 64;
+    const field =
+      region.x + region.width <= cellX + 64 && region.y + region.height <= cellY + 64
+        ? {
+          x: cellX,
+          y: cellY,
+          width: Math.min(64, width - cellX),
+          height: Math.min(64, height - cellY),
+        }
+        : region;
+    const key = `${field.x},${field.y},${field.width},${field.height}`;
+    let apply = regions.get(key);
+    if (!apply) {
+      const relevant = sources.filter(
+        (source) =>
+          source.x + source.radius >= field.x &&
+          source.y + source.radius >= field.y &&
+          source.x - source.radius < field.x + field.width &&
+          source.y - source.radius < field.y + field.height,
+      );
+      apply = buildLighting(
+        field.width,
+        field.height,
+        relevant.map((source) => ({ ...source, x: source.x - field.x, y: source.y - field.y })),
+        blockers.map((blocker) => ({
+          ...blocker,
+          x: blocker.x - field.x,
+          y: blocker.y - field.y,
+        })),
+      );
+      if (regions.size >= 4096) {
+        const oldest = regions.keys().next().value;
+        if (oldest !== undefined) regions.delete(oldest);
+      }
+      regions.set(key, apply);
+    }
+    apply(
+      data,
+      time,
+      ambient,
+      torch ? { x: torch.x - field.x, y: torch.y - field.y } : undefined,
+      { x: region.x - field.x, y: region.y - field.y, width: region.width, height: region.height },
+      reduced,
+    );
+  };
+}
+
+/** Non-overlapping occupied cells clipped to the current view; no second multiplication on shared walls. */
+export function lightingRegions(view: Rectangle, occupied: readonly Rectangle[]): Rectangle[] {
+  const cells = new Set<string>();
+  const size = 64;
+  for (const bounds of occupied) {
+    const left = Math.max(view.x, Math.floor(bounds.x));
+    const top = Math.max(view.y, Math.floor(bounds.y));
+    const right = Math.min(view.x + view.width, Math.ceil(bounds.x + bounds.width));
+    const bottom = Math.min(view.y + view.height, Math.ceil(bounds.y + bounds.height));
+    if (right <= left || bottom <= top) continue;
+    for (let y = Math.floor(top / size); y < Math.ceil(bottom / size); y++)
+      for (let x = Math.floor(left / size); x < Math.ceil(right / size); x++)
+        cells.add(`${x},${y}`);
+  }
+  return [...cells].map((key) => {
+    const [column = 0, row = 0] = key.split(',').map(Number);
+    const x = Math.max(view.x, column * size);
+    const y = Math.max(view.y, row * size);
+    return {
+      x,
+      y,
+      width: Math.min(view.x + view.width, (column + 1) * size) - x,
+      height: Math.min(view.y + view.height, (row + 1) * size) - y,
+    };
+  });
 }

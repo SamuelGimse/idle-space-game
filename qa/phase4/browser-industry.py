@@ -42,11 +42,39 @@ def fixture():
     return json.loads(result.stdout)
 
 
+
+def tank_and_robot_fixture():
+    source = """
+      import { CrewSession } from './src/sim/session.ts';
+      import { createStarterHome } from './src/content/home.ts';
+      import { technologies } from './src/content/industryCatalog.ts';
+      const session = new CrewSession(createStarterHome(false));
+      const save = session.snapshot();
+      save.production.stock = { ironOre: 0, ironBar: 50, copperBar: 50, glass: 50, frame: 20, circuit: 30, coolant: 40 };
+      save.industry.technologies = technologies.map(tech => tech.id);
+      session.restore(save); session.director.setClock(420);
+      for (let index = 0; index < 2; index++) {
+        const before = new Set(session.industry.snapshot().machines.map(unit => unit.id));
+        if (!session.shipRooms.some(room => session.requestIndustryRecipe('R30', room.id))) throw new Error('No tank footprint');
+        const unit = session.industry.snapshot().machines.find(unit => !before.has(unit.id));
+        if (!unit) throw new Error('No tank installation');
+        for (let step = 0; step < 8000 && !session.industry.machine(unit.id)?.installed; step++) session.tick(0.1);
+        if (!session.industry.machine(unit.id)?.installed) throw new Error('Tank installation stalled');
+        session.industry.assignFluid(unit.id, 'coolant');
+      }
+      for (let index = 0; index < 200 && session.industry.items.filter(find => find.kind === 'robot').length < 3; index++) session.industry.salvage('art-original-' + index);
+      const result = session.snapshot(); const tanks = result.industry.machines.filter(unit => unit.kind === 'Fluid Tank');
+      tanks[0].tankQuantity = 10; tanks[1].tankQuantity = 30; session.restore(result);
+      process.stdout.write(JSON.stringify(session.snapshot()));
+    """
+    result = subprocess.run(['node', '--experimental-strip-types', '--input-type=module'], input=source, text=True, capture_output=True, check=True, cwd=ROOT)
+    return json.loads(result.stdout)
+
 def industry(page, view='recipes'):
     button(page, 'Work PC').click()
     button(page, 'Industry').click()
     panel = page.get_by_role('region', name='Industry and research')
-    panel.get_by_role('button', name={'recipes': 'Crafting', 'machines': 'Machines', 'research': 'Research', 'materials': 'Materials'}[view], exact=True).click()
+    panel.get_by_role('button', name={'recipes': 'Crafting', 'machines': 'Machines', 'research': 'Research', 'materials': 'Materials', 'finds': 'Finds'}[view], exact=True).click()
     return panel
 
 
@@ -155,7 +183,28 @@ def run(page, origin, output):
     assert 'autoRecipeId' not in next(machine for machine in stopped['industry']['machines'] if machine['id'] == 'furnace')
     assert not errors, errors
     (output / 'industry-ledger.json').write_text(json.dumps(stopped, indent=2), encoding='utf-8')
-    print('PASS seeded Industry UI: graphics, craft, research, portable saves and idle Auto glass without Work slots')
+    supplemental = tank_and_robot_fixture()
+    import_save(page, supplemental)
+    tanks = [unit for unit in supplemental['industry']['machines'] if unit['kind'] == 'Fluid Tank']
+    panel = industry(page, 'machines')
+    for unit in tanks:
+        panel.get_by_role('button', name='Inspect Fluid Tank ' + unit['id'], exact=True).click()
+        expect(panel.get_by_text(str(unit['tankQuantity']) + ' / 40 units', exact=True)).to_be_visible()
+        expect(panel.get_by_role('button', name='Load stored fluid', exact=True)).to_be_disabled()
+    page.screenshot(path=output / 'industry-tank-contents.png')
+    panel.get_by_role('button', name='Finds', exact=True).click()
+    originals = [find for find in supplemental['industry']['finds'] if find['kind'] == 'robot']
+    views = set()
+    for original in originals:
+        panel.get_by_role('button', name='Inspect ' + original['name'] + ' ' + original['id'], exact=True).click()
+        art = panel.get_by_role('article', name='Selected find').locator('.machine-stage svg')
+        views.add(art.get_attribute('viewBox'))
+        assert art.locator('image').get_attribute('width') == '1161'
+        assert art.locator('image').evaluate("""async element => { const image = new Image(); image.src = element.getAttribute('href'); await image.decode(); return image.naturalWidth === 1161; }""")
+    assert len(views) == 3, 'Original robots share the same sprite cell'
+    page.screenshot(path=output / 'industry-original-robots.png')
+    assert not errors, errors
+    print('PASS seeded Industry UI: room/original graphics, independent tank contents, craft, research, portable saves and idle Auto glass without Work slots')
 
 
 def main():

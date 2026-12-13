@@ -20,6 +20,12 @@ import {
   type FluidFeedSave,
   fluidTankCapacity,
 } from './fluidFeed.ts';
+import {
+  economicalRoutes,
+  type NavigationEstimate,
+  precisionApproach,
+  solarExposure,
+} from './navigationMethods.ts';
 import type {
   FloorTile,
   Rectangle,
@@ -278,6 +284,21 @@ export class ShipSystems {
   }
 
   extraElectricDrives: () => number = () => 0;
+  precisionPilot: () => number = () => 0;
+  economicalPilot: () => number = () => 0;
+  turningSpeed: () => number = () => 1;
+  private nextTurn = 0;
+  private chargingStop = false;
+  private stationKeepTarget: SpaceTargetId | null = null;
+  private routeEstimates: readonly NavigationEstimate[] = [];
+  get navigation() {
+    return { choices: this.routeEstimates, charging: this.chargingStop, sunlight: this.sunlight };
+  }
+  private get sunlight(): number {
+    return this.ship.starterDeck
+      ? solarExposure(this.location, this.universe.around(this.location, 600))
+      : 1;
+  }
   engineSpeed: () => { electric: number; boost: number } = () => ({ electric: 1, boost: 1 });
   burnExtraDrive: (seconds: number) => void = () => undefined;
   pilotEfficiency: () => number = () => 1;
@@ -395,7 +416,9 @@ export class ShipSystems {
 
   private burnFuel(drive: DriveStep, velocityChange: number, dt: number): void {
     if (velocityChange > epsilon)
-      this.burnExtraDrive(dt * Math.min(1, velocityChange / (drive.acceleration * dt)));
+      this.burnExtraDrive(
+        dt * this.pilotEfficiency() * Math.min(1, velocityChange / (drive.acceleration * dt)),
+      );
     if (velocityChange > epsilon && this.extraBoostDrives() > 0)
       this.burnExtraBoost(
         dt * this.pilotEfficiency() * Math.min(1, velocityChange / (drive.acceleration * dt)),
@@ -405,12 +428,17 @@ export class ShipSystems {
     }
   }
 
+  extraSolarGeneration: () => number = () => 0;
   extraGeneration: () => number = () => 0;
   extraReserve: () => number = () => 0;
   settleExtra: (seconds: number, net: number) => void = () => undefined;
   get generation(): number {
     return (
-      (this.solarEnabled && !this.evaSolarDamaged ? solarArrayWatts : 0) + this.extraGeneration()
+      ((this.solarEnabled && !this.evaSolarDamaged ? solarArrayWatts : 0) +
+        this.extraSolarGeneration()) *
+        this.sunlight +
+      this.extraGeneration() -
+      this.extraSolarGeneration()
     );
   }
   get solarCapacity(): number {
@@ -464,6 +492,7 @@ export class ShipSystems {
     return (
       this.speed <= epsilon &&
       !this.autoTarget &&
+      !this.stationKeepTarget &&
       !this.orbitDestination &&
       !this.course &&
       !this.braking &&
@@ -487,7 +516,13 @@ export class ShipSystems {
   }
 
   turnShip(direction: -1 | 1): boolean {
-    if (!this.ship.starterDeck || !this.manualRequested || this.evaHold) return false;
+    if (
+      !this.ship.starterDeck ||
+      !this.manualRequested ||
+      this.evaHold ||
+      this.universe.time < this.nextTurn
+    )
+      return false;
     // Make sure every intermediate angle clears nearby bodies and current momentum.
     const extent = hullRadius(this.hull) + turnClearance + this.speed * 0.35;
     const nearby = this.universe.around(this.location, extent);
@@ -500,6 +535,7 @@ export class ShipSystems {
     const turn = (this.turn + direction + 4) % 4;
     if (!isShipTurn(turn)) return false;
     this.turn = turn;
+    this.nextTurn = this.universe.time + 0.3 / this.turningSpeed();
     return true;
   }
 
@@ -636,6 +672,9 @@ export class ShipSystems {
   }
 
   brake(): void {
+    this.stationKeepTarget = null;
+    this.chargingStop = false;
+    this.routeEstimates = [];
     if (this.evaHold) return;
     this.orbitDestination = null;
     this.course = null;
@@ -721,7 +760,24 @@ export class ShipSystems {
           ? { ...destination, radius: destination.radius + dockingClearance }
           : intercept,
       );
-    return this.safeRoute(planFlight(this.location, target, hull, obstacles, dock));
+    const precise =
+      this.precisionPilot() && destination.kind !== 'planet' && destination.kind !== 'comet'
+        ? precisionApproach(this.location, destination, hull, obstacles)
+        : [];
+    const shortest = precise.length
+      ? this.safeRoute(precise)
+      : this.safeRoute(planFlight(this.location, target, hull, obstacles, dock));
+    const tier = this.economicalPilot();
+    if (!tier) return shortest;
+    this.routeEstimates = economicalRoutes(
+      this.location,
+      shortest,
+      hull,
+      nearby,
+      tier,
+      this.batteryCharge ?? starterBatteryCapacity,
+    );
+    return this.routeEstimates[0]?.route ?? shortest;
   }
 
   private safeRoute(route: FloorTile[]): FloorTile[] {
@@ -752,6 +808,7 @@ export class ShipSystems {
     this.courseStopsAtEnd = false;
     this.manualRequested = false;
     this.releaseKeys();
+    this.stationKeepTarget = null;
     this.autoTarget = moving || route.length ? target : null;
     this.autoRoute = route;
     this.nextCourseCheck = 0;
@@ -1049,7 +1106,15 @@ export class ShipSystems {
       this.motion = zero();
       this.autoRoute.shift();
       this.force = zero();
-      if (!this.autoRoute.length && this.withinRange(destination)) this.autoTarget = null;
+      if (!this.autoRoute.length && this.withinRange(destination)) {
+        this.autoTarget = null;
+        const moving = this.target(destination);
+        if (
+          this.precisionPilot() >= 3 &&
+          (moving?.kind === 'comet' || (moving?.kind === 'wreck' && moving.orbit))
+        )
+          this.stationKeepTarget = destination;
+      }
       this.move(this.location, dt);
       return;
     }
@@ -1070,7 +1135,22 @@ export class ShipSystems {
       }
     }
     // Bounded acceleration and a conservative stopping-distance speed envelope.
-    const desired = Math.min(drive.maximumSpeed, Math.sqrt(2 * brakingAcceleration * distance));
+    const precision = this.precisionPilot();
+    const economy = this.economicalPilot();
+    if (economy >= 2 && this.solarEnabled && this.generation > 0 && this.batteryCharge !== null) {
+      if (this.batteryCharge < starterBatteryCapacity * 0.15) this.chargingStop = true;
+      if (this.batteryCharge >= starterBatteryCapacity * 0.8) this.chargingStop = false;
+      if (this.chargingStop) {
+        this.decelerate(dt);
+        return;
+      }
+    }
+    const approachBrake =
+      brakingAcceleration * (precision >= 2 ? Math.min(1, this.referenceHullMass / this.mass) : 1);
+    const cruiseLimit = economy ? drive.maximumSpeed * 0.85 : drive.maximumSpeed;
+    const precisionLimit =
+      precision && distance < 400 ? maximumSpeed * (precision >= 3 ? 0.45 : 0.6) : Infinity;
+    const desired = Math.min(cruiseLimit, precisionLimit, Math.sqrt(2 * approachBrake * distance));
     const speed = Math.max(
       0,
       Math.min(
@@ -1088,7 +1168,15 @@ export class ShipSystems {
         this.motion = zero();
         this.force = zero();
         // Moving destinations are replanned if they have drifted out of range.
-        if (!this.autoRoute.length && this.withinRange(destination)) this.autoTarget = null;
+        if (!this.autoRoute.length && this.withinRange(destination)) {
+          this.autoTarget = null;
+          const moving = this.target(destination);
+          if (
+            this.precisionPilot() >= 3 &&
+            (moving?.kind === 'comet' || (moving?.kind === 'wreck' && moving.orbit))
+          )
+            this.stationKeepTarget = destination;
+        }
       }
       return;
     }
@@ -1124,6 +1212,16 @@ export class ShipSystems {
 
   private advance(dt: number, atPilot: boolean): void {
     this.boostFuel?.tick(dt);
+    if (this.stationKeepTarget && this.precisionPilot() < 3) this.stationKeepTarget = null;
+    if (
+      this.stationKeepTarget &&
+      !this.evaHold &&
+      !this.autoTarget &&
+      !this.withinRange(this.stationKeepTarget)
+    ) {
+      this.autoTarget = this.stationKeepTarget;
+      this.autoRoute = [];
+    }
     if (this.evaHold && !this.orbitDestination) {
       if (this.braking) {
         this.decelerate(dt);
@@ -1211,6 +1309,11 @@ export class ShipSystems {
         ? { auxiliaryElectricDrive: true }
         : undefined;
     return {
+      ...(this.stationKeepTarget ? { stationKeepTarget: this.stationKeepTarget } : {}),
+      ...(this.chargingStop ? { chargingStop: true as const } : {}),
+      ...(this.nextTurn > this.universe.time
+        ? { turnCooldown: this.nextTurn - this.universe.time }
+        : {}),
       solarEnabled: this.solarEnabled,
       manualRequested: this.manualRequested,
       ...(this.turn ? { heading: this.turn } : {}),
@@ -1245,6 +1348,21 @@ export class ShipSystems {
         !pointValid(saved.position))
     )
       throw new Error('Invalid ship systems');
+    if (
+      saved?.stationKeepTarget !== undefined &&
+      (typeof saved.stationKeepTarget !== 'string' || saved.manualRequested)
+    )
+      throw new Error('Invalid station keeping');
+    if (
+      saved?.chargingStop !== undefined &&
+      (saved.chargingStop !== true || !saved.autoTarget || saved.manualRequested)
+    )
+      throw new Error('Invalid charging stop');
+    if (
+      saved?.turnCooldown !== undefined &&
+      (!Number.isFinite(saved.turnCooldown) || saved.turnCooldown < 0 || saved.turnCooldown > 0.3)
+    )
+      throw new Error('Invalid turn cooldown');
     const velocity = saved?.velocity ?? zero();
     const damage = saved?.damage;
     const battery = saved?.batteryCharge;
@@ -1327,6 +1445,12 @@ export class ShipSystems {
       saved?.autoTarget ? [...referenced, saved.autoTarget] : referenced,
       saved?.position,
     );
+    this.stationKeepTarget = saved?.stationKeepTarget ?? null;
+    if (this.stationKeepTarget && !this.universe.isKnown(this.stationKeepTarget))
+      throw new Error('Unknown station keeping target');
+    this.chargingStop = saved?.chargingStop ?? false;
+    this.nextTurn = this.universe.time + (saved?.turnCooldown ?? 0);
+    this.routeEstimates = [];
     this.solarEnabled = saved?.solarEnabled ?? true;
     this.manualRequested = saved?.manualRequested ?? false;
     this.geometry = this.ship.rooms;

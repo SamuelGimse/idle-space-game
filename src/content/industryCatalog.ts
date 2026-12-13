@@ -229,6 +229,17 @@ export const extractionOutputRecipes: readonly Recipe[] = (
 
 export const serviceRecipes: readonly Recipe[] = [
   {
+    id: 'Z9',
+    label: 'Analyze original find',
+    machine: 'Research Lab',
+    stationId: 'labBench',
+    input: { material: 'circuit', quantity: 1 },
+    durationSeconds: 30,
+    powerWatts: 30,
+    output: null,
+    installs: 'analysis',
+  },
+  {
     id: 'Z8',
     label: 'Load reactor cell',
     machine: 'Fission Plant',

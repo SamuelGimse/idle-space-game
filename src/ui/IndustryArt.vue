@@ -22,6 +22,9 @@ import {
   default as machinesAtlas,
 } from '../assets/industry/machines-v2.png';
 import {
+  default as originalsAtlas,
+} from '../assets/industry/original-robots-v1.png';
+import {
   default as robotsAtlas,
 } from '../assets/industry/robots-v2.png';
 import {
@@ -82,10 +85,16 @@ import {
   default as MaterialIcon,
 } from './MaterialIcon.vue';
 
-const props = defineProps<{ kind: string; material?: MaterialId | undefined; level?: number }>();
-const sprite = computed(() => industrySprite(props.kind, props.level));
+const props = defineProps<{
+  kind: string;
+  identity?: string | undefined;
+  material?: MaterialId | undefined;
+  level?: number;
+}>();
+const sprite = computed(() => industrySprite(props.kind, props.level, props.identity));
 const slot = computed(() => sprite.value?.index ?? null);
 const atlases = {
+  industryOriginalRobots: originalsAtlas,
   industrySpecial: specialAtlas,
   industryRobots: robotsAtlas,
   industryRooms: roomsAtlas,
@@ -100,7 +109,8 @@ const atlasViewBox = computed(() => {
   const size = atlasWidth.value / columns;
   const height = atlasHeight.value / rows;
   const index = slot.value ?? 0;
-  return `${(index % columns) * size + 2} ${Math.floor(index / columns) * height + 2} ${size - 4} ${height - 4}`;
+  const inset = sprite.value?.atlas === 'industryOriginalRobots' ? 0 : 2;
+  return `${(index % columns) * size + inset} ${Math.floor(index / columns) * height + inset} ${size - inset * 2} ${height - inset * 2}`;
 });
 const family = computed(() => {
   const name = props.kind.toLowerCase();

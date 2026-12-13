@@ -78,7 +78,21 @@ export function paintDomesticFixture(c: Surface, fixture: Fixture, art: Equipmen
       paintIndustrySprite(
         c,
         art,
-        fixture.machine.name,
+        fixture.machine.installed &&
+          [
+            'Hauler Bot',
+            'Builder Bot',
+            'Repair Bot',
+            'Research Bot',
+            'Universal Bot',
+            'Restored Bot',
+            'Mining Drone',
+            'Salvage Drone',
+            'Mining/Salvage Drone',
+            'Survey Drone',
+          ].includes(fixture.machine.name)
+          ? 'Robot Home'
+          : fixture.machine.name,
         0,
         -4,
         fixture.width * 16,
@@ -97,6 +111,10 @@ export function paintDomesticFixture(c: Surface, fixture: Fixture, art: Equipmen
           -3,
           Math.max(12, fixture.width * 16 - 6),
           14,
+          1,
+          1,
+          true,
+          fixture.machine.exhibit.definitionId,
         );
       return true;
     }

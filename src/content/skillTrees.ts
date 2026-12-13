@@ -21,9 +21,9 @@ export const skillTrees = {
     {
       name: 'Precision Engineer',
       effects: [
-        'Prioritize precision components',
-        'Preserve original find quality during refits',
-        'Reserve precision work before routine parts',
+        'Select the most precise suitable component',
+        'Preserve component and original quality during refits',
+        'Reserve precision stock for demanding components and refits',
       ],
     },
     {
@@ -41,15 +41,15 @@ export const skillTrees = {
       effects: [
         'Use a careful final approach',
         'Brake for current ship mass',
-        'Maintain safe survey stand-off',
+        'Keep survey distance from a drifting wreck',
       ],
     },
     {
       name: 'Long-distance Pilot',
       effects: [
-        'Use an economical cruise speed',
-        'Preserve battery reserve on approach',
-        'Reduce fueled thrust consumption',
+        'Choose a safe route with lower energy demand',
+        'Compare alternate routes and stop to recharge',
+        'Include sunlight along the chosen route',
       ],
     },
   ],
@@ -75,16 +75,16 @@ export const skillTrees = {
     {
       name: 'Signal Hunter',
       effects: [
-        'Survey new independent sources first',
-        'Skip previously decoded sources',
-        'Continue to the next survey source',
+        'Follow the weakest new signal first',
+        'Distinguish echoes from independent sources',
+        'Cross-correlate independent signals to shorten the search',
       ],
     },
     {
       name: 'Wreck Reader',
       effects: [
-        'Prioritize wreck data',
-        'Preserve original equipment identities',
+        'Read wreck data before salvaging equipment',
+        'Identify intact equipment traces in surveyed wrecks',
         'Link recovered serials with the archive',
       ],
     },
@@ -130,8 +130,8 @@ export const skillTrees = {
       name: 'Analyst',
       effects: [
         'Study known fields first',
-        'Reuse the shared prerequisite graph',
-        'Run related experiments across separate labs',
+        'Reuse measurements from related completed experiments',
+        'Share related data across separate available laboratories',
       ],
     },
     {
