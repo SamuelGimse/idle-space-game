@@ -12,6 +12,7 @@ import {
 } from '../src/sim/megaStructures.ts';
 import {
   chartedCompactSector,
+  cometContainsSeeds,
   generateSector,
   sectorSize,
   type SpaceKind,
@@ -136,7 +137,7 @@ test('previously charted objects retain their positions, collision sizes and dep
 });
 
 test('compact asteroid fields leave multi-sector gaps and previously charted copper is retained', () => {
-  const size = 16;
+  const size = 32;
   const sectors = Array.from({ length: size * size }, (_, index) =>
     generateSector(8 + (index % size), 8 + Math.floor(index / size), true));
   const rocks = sectors.flat().filter(({ kind }) => kind === 'asteroid');
@@ -152,7 +153,7 @@ test('compact asteroid fields leave multi-sector gaps and previously charted cop
   const original = 'sector:0:0:mineral';
   const fresh = new Universe(true);
   expect(fresh.target(original)).toBeUndefined();
-  expect(fresh.target('sector:1:0:mineral')?.ore).toBe('copperOre');
+  expect(fresh.target('sector:1:0:mineral')).toBeUndefined();
   const snapshot = fresh.snapshot();
   fresh.restore({
     ...snapshot,
@@ -179,7 +180,7 @@ test('outer sectors have more empty space and standard planet tracks are two ste
   const count = (sectors: typeof wider, kind: SpaceKind) =>
     sectors.flat().filter((body) => body.kind === kind).length;
 
-  expect(count(wider, 'planet') - 1).toBe((count(original, 'planet') - 1) / 4);
+  expect(count(wider, 'planet')).toBe((count(original, 'planet') - 1) / 4);
   expect(wider.filter((sector) => sector.length === 0).length).toBeGreaterThan(span ** 2 * 0.8);
   for (const kind of ['asteroid', 'wreck', 'comet'] as const) {
     expect(count(wider, kind)).toBeLessThan(count(original, kind) * 0.65);
@@ -195,8 +196,72 @@ test('outer sectors have more empty space and standard planet tracks are two ste
       ).toBeGreaterThanOrEqual(15 * sectorSize);
     }
   }
-  for (const { x, y } of coordinates.filter(({ x, y }) => Math.abs(x) <= 1 && Math.abs(y) <= 1)) {
-    expect(generateSector(x, y, true)).toEqual(chartedCompactSector(x, y));
+  const rocks = wider.flat().filter(({ kind }) => kind === 'asteroid');
+  const iron = rocks.filter(({ ore }) => !ore || ore === 'ironOre');
+  expect(iron.length).toBeGreaterThan(rocks.length / 2);
+  expect(rocks.some(({ ore }) => ore === 'copperOre')).toBe(true);
+  expect(rocks.some(({ ore }) => ore === 'titaniumOre')).toBe(true);
+});
+
+test('fresh compact flight starts with only Svale and the iron asteroid in the surrounding sectors', () => {
+  const fresh = new Universe(true);
+  const startingArea = {
+    x: -sectorSize,
+    y: -sectorSize,
+    width: sectorSize * 3,
+    height: sectorSize * 3,
+  };
+  expect(fresh.inBounds(startingArea).map(({ id }) => id)).toEqual(['wreck', 'asteroid']);
+  expect(fresh.target('asteroid')?.name).toBe('Iron asteroid');
+  expect(fresh.target('sector:-2:2:mineral')?.ore).toBe('copperOre');
+  expect(fresh.target('sector:0:2:mineral')?.ore).toBe('titaniumOre');
+  expect(fresh.target('sector:3:-4:outerPlanet')?.kind).toBe('planet');
+  const seedComet = fresh.target('sector:-4:-2:biomeComet');
+  ok(seedComet);
+  expect(cometContainsSeeds(seedComet.id)).toBe(true);
+});
+
+test('an older compact checkpoint keeps charted starter bodies and active references', () => {
+  const oldPlanet = 'sector:0:0:planet';
+  const oldComet = 'sector:0:0:comet';
+  const oldCopper = 'sector:1:0:mineral';
+  const oldTitanium = 'sector:0:-1:mineral';
+  const previous = new Universe();
+  const fresh = new Universe(true);
+  const snapshot = fresh.snapshot();
+  fresh.restore(
+    {
+      ...snapshot,
+      discovered: [...snapshot.discovered, oldPlanet, oldComet, oldCopper],
+      extracted: [
+        [oldPlanet, 2],
+        [oldCopper, 1],
+      ],
+    },
+    [oldTitanium],
+  );
+  const planet = fresh.target(oldPlanet);
+  ok(planet);
+  expect(planet).toEqual(previous.target(oldPlanet));
+  expect(fresh.target(oldComet)).toEqual(previous.target(oldComet));
+  expect(fresh.target(oldCopper)).toEqual(
+    chartedCompactSector(1, 0).find(({ id }) => id === oldCopper),
+  );
+  expect(fresh.target(oldTitanium)).toEqual(
+    chartedCompactSector(0, -1).find(({ id }) => id === oldTitanium),
+  );
+  expect(fresh.remaining(oldPlanet)).toBe(18);
+  expect(fresh.remaining(oldCopper)).toBe((fresh.target(oldCopper)?.stock ?? 0) - 1);
+  expect(fresh.target(oldCopper)?.ore).toBe('copperOre');
+  expect(fresh.target(oldTitanium)?.ore).toBe('titaniumOre');
+  expect(fresh.isKnown(oldTitanium)).toBe(false);
+  const limb = { x: planet.position.x + planet.radius - 5, y: planet.position.y };
+  expect(fresh.around(limb, 6)).toContainEqual(planet);
+  const resumed = new Universe(true);
+  resumed.restore(fresh.snapshot(), [oldTitanium]);
+  for (const id of [oldPlanet, oldComet, oldCopper, oldTitanium]) {
+    expect(resumed.target(id)).toEqual(fresh.target(id));
+    expect(resumed.remaining(id)).toEqual(fresh.remaining(id));
   }
 });
 

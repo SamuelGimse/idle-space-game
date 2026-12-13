@@ -15,6 +15,7 @@ import {
 } from './spaceBiomes.ts';
 import {
   hashCoordinates,
+  isStarterSector,
   outerSpacePopulation,
   sectorCoordinateLimit,
   sectorSize,
@@ -180,8 +181,7 @@ function* intersectingPlanets(
   const { x, y } = position;
   const bounds = { x: x - extent, y: y - extent, width: extent * 2, height: extent * 2 };
   for (const sector of nearbyPlanetSectors(bounds, compact)) {
-    const home = sector.x === 0 && sector.y === 0;
-    if (compact && !home && !keepOuterPlanet(sector.x, sector.y)) continue;
+    if (compact && !keepOuterPlanet(sector.x, sector.y)) continue;
     const center = planetCenter(sector.x, sector.y);
     const distance = Math.hypot(x - center.x, y - center.y);
     if (
@@ -190,7 +190,7 @@ function* intersectingPlanets(
     )
       continue;
     const original = planetRadius(sector.x, sector.y);
-    const radius = compact && !home ? outerPlanetRadius(sector.x, sector.y) : original;
+    const radius = compact ? outerPlanetRadius(sector.x, sector.y) : original;
     if (distance < radius + planetOrbitRadius + extent) {
       const kind = radius > original ? 'outerPlanet' : 'planet';
       yield `sector:${sector.x}:${sector.y}:${kind}`;
@@ -207,7 +207,7 @@ function sectorTargets(
 ): readonly SpaceTarget[] {
   if (!validSector(x) || !validSector(y)) return [];
   const targets: SpaceTarget[] = [];
-  const home = Math.abs(x) <= 1 && Math.abs(y) <= 1;
+  const home = isStarterSector(x, y);
   const homePlanet = x === 0 && y === 0;
   const region = regionPlanet(Math.floor(x / planetRegionSize), Math.floor(y / planetRegionSize));
   const planet =
@@ -384,8 +384,9 @@ const outerBodyPopulation = {
 
 export function generateSector(x: number, y: number, advancedOres = false): readonly SpaceTarget[] {
   if (!advancedOres) return sectorTargets(x, y);
+  // Svale and the first iron asteroid are placed separately from procedural bodies.
+  if (isStarterSector(x, y)) return [];
   const bodies = chartedCompactSector(x, y);
-  if (Math.abs(x) <= 1 && Math.abs(y) <= 1) return bodies;
 
   // Keep one in four stellar cells. Even columns and odd rows include the existing
   // companion planets of orbital rings, world engines and hollow planet structures.
@@ -397,6 +398,14 @@ export function generateSector(x: number, y: number, advancedOres = false): read
         radius > body.radius ? { ...body, id: `sector:${x}:${y}:outerPlanet`, radius } : body,
       ];
     }
+    // Copper and titanium keep their original deposits and IDs in charted saves.
+    if (
+      body.kind === 'asteroid' &&
+      body.ore &&
+      body.ore !== 'ironOre' &&
+      fraction(x, y, 655) >= 0.5
+    )
+      return [];
     const { salt, chance } = outerBodyPopulation[body.kind];
     const extent = body.radius + (body.orbit?.radius ?? 0) + planetFlightClearance;
     return outerSpacePopulation(x, y, salt, chance) &&
@@ -712,8 +721,7 @@ export class Universe {
     // Planets span multiple sectors. Look them up by region so local flight queries stay small.
     for (const { x, y } of nearbyPlanetSectors(bounds, this.advancedOres)) {
       const original = `sector:${x}:${y}:planet`;
-      if (!this.advancedOres || (x === 0 && y === 0) || this.retained.has(original))
-        append(original);
+      if (!this.advancedOres || this.retained.has(original)) append(original);
       if (this.advancedOres && keepOuterPlanet(x, y)) {
         const outerPlanet = this.sector(x, y).find(({ kind }) => kind === 'planet');
         if (outerPlanet) append(outerPlanet.id);

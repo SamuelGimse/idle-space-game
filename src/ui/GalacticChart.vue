@@ -27,7 +27,7 @@ const props = defineProps<{
   revision: number;
   courseAllowed: boolean;
 }>();
-const emit = defineEmits<{ course: [sector: FloorTile] }>();
+const emit = defineEmits<{ course: [sector: FloorTile]; contact: [id: string] }>();
 const origin = computed(() => containingSector(props.markers.ship));
 const center = ref(origin.value);
 const selection = ref(origin.value);
@@ -47,6 +47,34 @@ const visited = computed(() => {
 
 function select(sector: FloorTile): void {
   selection.value = { ...sector };
+}
+
+const selectedAnomalies = computed(() =>
+  props.markers.signals.flatMap((signal) => {
+    if (!signal.anomaly) return [];
+    const at = chartPoint(signal.position, selection.value, span.value);
+    return at.x >= 5 && at.x < 6 && at.y >= 3 && at.y < 4 ? [signal.anomaly] : [];
+  }));
+
+function chooseCell(sector: FloorTile, event: MouseEvent): void {
+  select(sector);
+  if (!event.detail || !canvas.value) return;
+  const bounds = canvas.value.getBoundingClientRect();
+  let contact: string | undefined;
+  let closest = 14;
+  for (const signal of props.markers.signals) {
+    if (!signal.anomaly) continue;
+    const at = chartPoint(signal.position, center.value, span.value);
+    const distance = Math.hypot(
+      bounds.left + (at.x * bounds.width) / 11 - event.clientX,
+      bounds.top + (at.y * bounds.height) / 7 - event.clientY,
+    );
+    if (distance < closest) {
+      closest = distance;
+      contact = signal.anomaly.id;
+    }
+  }
+  if (contact) emit('contact', contact);
 }
 
 function pan(x: number, y: number): void {
@@ -102,6 +130,10 @@ watchEffect(() => {
     const point = map(signal.position);
     pen.fillStyle = signal.color;
     pen.fillRect(point.x - 2, point.y - 2, 4, 4);
+    if (signal.anomaly) {
+      pen.strokeStyle = signal.color;
+      pen.strokeRect(point.x - 4, point.y - 4, 8, 8);
+    }
   }
   pen.fillStyle = '#e5fffb';
   pen.beginPath();
@@ -192,7 +224,7 @@ watchEffect(() => {
           type="button"
           :title="`Sector ${cell.sector.x}, ${cell.sector.y} · ${cell.biome}${cell.visited ? ' · surveyed' : ''}`"
           :aria-pressed="selection.x === cell.sector.x && selection.y === cell.sector.y"
-          @click="select(cell.sector)"
+          @click="chooseCell(cell.sector, $event)"
         />
       </div>
     </div>
@@ -221,6 +253,19 @@ watchEffect(() => {
           {{ address.stellar.y }} · Galactic {{ address.galactic.x }}, {{ address.galactic.y }} ·
           Deep {{ address.deep.x }}, {{ address.deep.y }}</small>
         <p>{{ area.description }}</p>
+        <div
+          v-if="selectedAnomalies.length"
+          class="chart-anomalies"
+        >
+          <button
+            v-for="contact in selectedAnomalies"
+            :key="contact.id"
+            type="button"
+            @click="emit('contact', contact.id)"
+          >
+            {{ contact.name }}
+          </button>
+        </div>
       </div>
       <form
         @submit.prevent="setCourse"
@@ -277,6 +322,11 @@ watchEffect(() => {
   display: grid;
   gap: 0.22rem;
   font-size: 0.8rem;
+}
+.chart-anomalies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 .map-display {
   position: relative;

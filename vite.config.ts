@@ -12,7 +12,7 @@ import {
   viteSingleFile,
 } from 'vite-plugin-singlefile';
 
-const licenses = ['vue', '@fontsource/pixelify-sans'].map((name) =>
+const licenses = ['vue', '@fontsource-variable/fira-code'].map((name) =>
   readFileSync(new URL('./node_modules/' + name + '/LICENSE', import.meta.url), 'utf8'));
 
 export default defineConfig({

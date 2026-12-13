@@ -6,6 +6,9 @@ import {
   ShipAudio,
 } from '../platform/shipAudio.ts';
 import type {
+  DeepSpaceContact,
+} from '../sim/deepSpace.ts';
+import type {
   DeepSpaceExpedition,
 } from '../sim/deepSpaceExpedition.ts';
 import {
@@ -983,6 +986,7 @@ export function startScene(
   let displayedHeading = ((read().shipHeading ?? 0) * Math.PI) / 2;
   let renderedFlight: FloorTile | undefined;
   let renderedAt: number | undefined;
+  let renderedContacts: readonly DeepSpaceContact[] = [];
   let previous = 0;
   let lastPaint = 0;
   let lastRegion = '';
@@ -1284,8 +1288,10 @@ export function startScene(
         time: display.time,
         reduced: !!state.reducedEffects,
         contacts: state.deepSpace.contacts(bounds, display.time),
+        legacyRuinCharted: state.deepSpace.legacyRuinCharted,
       }
       : undefined;
+    renderedContacts = deepView?.contacts ?? [];
     drawStarfield(
       screen,
       canvas.width,
@@ -1418,7 +1424,7 @@ export function startScene(
         if (!camera.exteriorView || (state.universe && !state.universe.isKnown(target.id)))
           continue;
         screen.fillStyle = '#b4a18d';
-        screen.font = '11px monospace';
+        screen.font = '11px "Fira Code", monospace';
         screen.textAlign = 'center';
         const label = salvaged
           ? 'Salvaged wreck'
@@ -1731,6 +1737,24 @@ export function startScene(
             height: radius * 2,
           };
         }
+      }
+      if (closest) return closest;
+      for (const contact of renderedContacts) {
+        if (contact.kind !== 'encounter' || !contact.visible) continue;
+        const x = shipAnchor.x + contact.position.x - flight.x;
+        const y = shipAnchor.y + contact.position.y - flight.y;
+        const distance = Math.hypot(spacePoint.x - x, spacePoint.y - y);
+        const radius = Math.max(contact.radius, 10 / zoom);
+        if (distance > radius || distance >= closestDistance) continue;
+        closestDistance = distance;
+        closest = {
+          action: 'anomaly',
+          contactId: contact.id,
+          x: x - radius,
+          y: y - radius,
+          width: 2 * radius,
+          height: 2 * radius,
+        };
       }
       if (closest) return closest;
     }

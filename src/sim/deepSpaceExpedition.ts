@@ -6,6 +6,8 @@ import type {
   ShipSystems,
 } from './flight.ts';
 import {
+  firstRuinId,
+  legacyRuinId,
   type MegaChamber,
   megaChambers,
   type MegaDock,
@@ -167,8 +169,16 @@ export class DeepSpaceExpedition {
       .slice(0, 18);
   }
 
+  get legacyRuinCharted(): boolean {
+    return this.finding(legacyRuinId, 'scan');
+  }
+
   get nearbyStructures() {
-    return megaStructureChart(this.ship.position, this.context.radarRange).slice(0, 12);
+    return megaStructureChart(
+      this.ship.position,
+      this.context.radarRange,
+      this.legacyRuinCharted,
+    ).slice(0, 12);
   }
 
   waypoint(position: FloorTile): boolean {
@@ -196,42 +206,52 @@ export class DeepSpaceExpedition {
   approachContact(id: string): boolean {
     const context = this.context;
     const readout = this.archive.readContact(id, context);
-    if (!readout || readout.distance > context.radarRange) return false;
-    const contact = readout.contact;
-    if (contact.kind === 'fauna') {
-      const specimen = faunaSamplePoint(contact, context.position);
-      const gap = context.evaGap?.(specimen, 0) ?? distance(specimen, context.position);
-      if (gap >= 24 && gap <= 130) return this.ship.setAuto(null);
-      // Aim for the specimen's estimated position when the ship finishes its approach.
-      const travelSeconds = Math.max(
-        6,
-        Math.min(36, (distance(specimen, context.position) - 260) / 55 + 7),
-      );
-      const predicted = this.archive.contact(id, {
-        ...context,
-        time: context.time + travelSeconds,
-      });
-      const point =
-        predicted?.kind === 'fauna' ? faunaSamplePoint(predicted, context.position) : specimen;
-      for (const standoff of [330, 390, 460]) {
-        const hold = surveyPoint(point, standoff, context.position);
-        const hullGap = distanceToHull(
-          { x: point.x - hold.x, y: point.y - hold.y },
-          this.ship.hull,
-        );
-        if (hullGap >= 105 && hullGap <= 240 && this.waypoint(hold)) return true;
-      }
+    const contact = readout?.contact;
+    const inRange = !!readout && readout.distance <= context.radarRange;
+    const entry = this.archive.entry(id);
+    if (contact?.kind === 'encounter' && (inRange || (contact.visible && !entry))) {
+      const point = contact.type === 'silentFleet' ? contact.position : contact.anchor;
+      return this.approachAnomaly(point, contact.radius);
     }
-    const { anchor, position, radius, kind } = contact;
-    const site = kind === 'fauna' || contact.type === 'silentFleet' ? position : anchor;
-    const dx = context.position.x - site.x;
-    const dy = context.position.y - site.y;
-    const length = Math.hypot(dx, dy) || 1;
+    const charted = entry?.kind === 'encounter' ? encounterSite(id) : undefined;
+    if (entry && charted)
+      return this.approachAnomaly(entry.position, encounterCatalog[charted.type].radius);
+    if (contact?.kind !== 'fauna' || !inRange) return false;
+    const specimen = faunaSamplePoint(contact, context.position);
+    const gap = context.evaGap?.(specimen, 0) ?? distance(specimen, context.position);
+    if (gap >= 24 && gap <= 130) return this.ship.setAuto(null);
+    // Aim for the specimen's estimated position when the ship finishes its approach.
+    const travelSeconds = Math.max(
+      6,
+      Math.min(36, (distance(specimen, context.position) - 260) / 55 + 7),
+    );
+    const predicted = this.archive.contact(id, {
+      ...context,
+      time: context.time + travelSeconds,
+    });
+    const point =
+      predicted?.kind === 'fauna' ? faunaSamplePoint(predicted, context.position) : specimen;
+    for (const standoff of [330, 390, 460]) {
+      const hold = surveyPoint(point, standoff, context.position);
+      const hullGap = distanceToHull({ x: point.x - hold.x, y: point.y - hold.y }, this.ship.hull);
+      if (hullGap >= 105 && hullGap <= 240 && this.waypoint(hold)) return true;
+    }
+    const standoff = contact.radius + 320;
+    if (distance(contact.position, context.position) <= standoff) return this.ship.setAuto(null);
+    return this.waypoint(surveyPoint(contact.position, standoff, context.position));
+  }
+
+  private approachAnomaly(site: FloorTile, radius: number): boolean {
+    const ship = this.ship.position;
     const standoff = radius + 320;
-    if (length <= standoff) return this.ship.setAuto(null);
-    return this.waypoint({
-      x: site.x + (dx * standoff) / length,
-      y: site.y + (dy * standoff) / length,
+    if (distance(site, ship) <= standoff) return this.ship.setAuto(null);
+    const bearing = Math.atan2(ship.y - site.y, ship.x - site.x);
+    return [0, 1, -1, 2, -2, 3, -3, 4].some((offset) => {
+      const angle = bearing + (offset * Math.PI) / 4;
+      return this.waypoint({
+        x: site.x + Math.cos(angle) * standoff,
+        y: site.y + Math.sin(angle) * standoff,
+      });
     });
   }
 
@@ -294,6 +314,7 @@ export class DeepSpaceExpedition {
   }
 
   structure(id: string) {
+    if (id === (this.legacyRuinCharted ? firstRuinId : legacyRuinId)) return undefined;
     const structure = megaStructure(id);
     if (!structure) return undefined;
     const charted = this.finding(id, 'scan');

@@ -22,7 +22,7 @@ import {
   CrewSession,
 } from '../src/sim/session.ts';
 
-const planetId = 'sector:0:0:planet';
+const planetId = 'sector:3:-4:outerPlanet';
 
 function setup(target = planetId) {
   const world = createStarterHome(false);

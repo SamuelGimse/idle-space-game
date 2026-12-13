@@ -511,7 +511,12 @@ const dockClearance = 660;
 const dockApproach = 320;
 const twoPi = Math.PI * 2;
 
-export const firstRuinId = 'mega:svale-cathedral';
+export const firstRuinId = 'mega:svale-cathedral:outer';
+export const legacyRuinId = 'mega:svale-cathedral';
+
+function isSvaleAnnex(id: string): boolean {
+  return id === firstRuinId || id === legacyRuinId;
+}
 
 type GeneratedStructure = MegaStructure & {
   readonly scale: number;
@@ -547,7 +552,7 @@ function structureDocks(
   rotation: number,
   profile: MegaProfile,
 ): readonly MegaDock[] {
-  const intro = id === firstRuinId;
+  const intro = isSvaleAnnex(id);
   const names = id.startsWith('mega:long:') ? longDocks : profile.dockNames;
   return names.flatMap((name, index) => {
     const angle = rotation + (index / names.length) * twoPi;
@@ -555,7 +560,7 @@ function structureDocks(
     const heading = infinite ? rotation + ((index % 2 === 0 ? -1 : 1) * Math.PI) / 2 : angle;
     const idealPosition =
       intro && index === 0
-        ? { x: 1870, y: -2230 }
+        ? { x: center.x - 790, y: center.y + 170 }
         : infinite
           ? offset(
             offset(center, rotation, ((2 * index) / (names.length - 1) - 1) * scale * 0.96),
@@ -579,7 +584,7 @@ function structureDocks(
 }
 
 function generatedStructure(id: string): GeneratedStructure | null {
-  const intro = id === firstRuinId;
+  const intro = isSvaleAnnex(id);
   const match = /^mega:(long:)?(-?\d{1,5}):(-?\d{1,5})$/.exec(id);
   if (!intro && !match) return null;
   const long = !!match?.[1];
@@ -599,7 +604,7 @@ function generatedStructure(id: string): GeneratedStructure | null {
         'theArchive');
   const span = long ? longStationSpan : galacticSpan;
   let position: FloorTile = intro
-    ? { x: 2660, y: -2400 }
+    ? { x: 2660, y: id === legacyRuinId ? -2400 : -7000 }
     : {
       x: (x + 0.36 + spaceFraction(x, y, 522) * 0.28) * span,
       y: (y + 0.36 + spaceFraction(x, y, 523) * 0.28) * span,
@@ -683,7 +688,7 @@ export function megaChambers(structureId: string, dockId: string): readonly Mega
   if (!structure || !dock) return [];
   const profile = megaStructureProfiles[structure.kind];
   const dockIndex = Number(dock.id.slice('dock-'.length)) - 1;
-  const tutorial = structureId === firstRuinId && dockIndex === 0;
+  const tutorial = isSvaleAnnex(structureId) && dockIndex === 0;
   const evidence = dockEvidence[structure.kind][dockIndex];
   return profile.rooms.map((defaultRoom, index) => {
     const room = profile.rooms[(index + dockIndex) % profile.rooms.length] ?? defaultRoom;
@@ -706,13 +711,16 @@ export function megaChambers(structureId: string, dockId: string): readonly Mega
         dock.heading + Math.PI / 2,
         index % 2 === 0 ? 32 : -44,
       ),
-      duration: structureId === firstRuinId ? 7 + index * 6 : 26 + index * 23,
+      duration: isSvaleAnnex(structureId) ? 7 + index * 6 : 26 + index * 23,
     };
   });
 }
 
-function* structuresNear(bounds: Rectangle): Iterable<GeneratedStructure> {
-  const intro = cachedStructure(firstRuinId);
+function* structuresNear(
+  bounds: Rectangle,
+  legacyRuinCharted = false,
+): Iterable<GeneratedStructure> {
+  const intro = cachedStructure(legacyRuinCharted ? legacyRuinId : firstRuinId);
   if (intro && visibleSpaceCircle(bounds, intro.position, intro.radius)) yield intro;
   for (const { x, y } of visibleSpaceCells(bounds, galacticSpan, maximumStructureRadius)) {
     const structure = cachedStructure(['mega', x, y].join(':'));
@@ -730,16 +738,23 @@ export function megaStructuresInBounds(bounds: Rectangle): readonly MegaStructur
   return [...structuresNear(bounds)];
 }
 
-export function megaStructureChart(position: FloorTile, radius: number): readonly MegaStructure[] {
+export function megaStructureChart(
+  position: FloorTile,
+  radius: number,
+  legacyRuinCharted = false,
+): readonly MegaStructure[] {
   if (!Number.isFinite(radius) || radius <= 0) return [];
   const range = Math.min(radius, galacticSpan * 4);
   return [
-    ...structuresNear({
-      x: position.x - range,
-      y: position.y - range,
-      width: range * 2,
-      height: range * 2,
-    }),
+    ...structuresNear(
+      {
+        x: position.x - range,
+        y: position.y - range,
+        width: range * 2,
+        height: range * 2,
+      },
+      legacyRuinCharted,
+    ),
   ]
     .filter((structure) =>
       structure.docks.some(
@@ -767,7 +782,7 @@ type Shape = {
 
 function structureShapes(structure: GeneratedStructure): readonly Shape[] {
   const size = structure.scale;
-  const intro = structure.id === firstRuinId;
+  const intro = isSvaleAnnex(structure.id);
   const ellipse = (
     a: number,
     b: number,
@@ -884,7 +899,7 @@ function drawTrack(
   trackIndex: number,
 ): void {
   const angle = structure.rotation + shape.rotation;
-  const step = structure.id === firstRuinId ? 92 : 255;
+  const step = isSvaleAnnex(structure.id) ? 92 : 255;
   const loop = shape.type === 'ellipse';
   const trackLength = loop ? twoPi * Math.max(shape.a, shape.b) : 2 * shape.a;
   const pieces = Math.max(1, Math.ceil(trackLength / step));
@@ -947,9 +962,12 @@ function drawTrack(
 }
 
 /** Streams only panels and chambers intersecting the camera, including remote limbs. */
-export function megaStructureParts(bounds: Rectangle): readonly MegaPart[] {
+export function megaStructureParts(
+  bounds: Rectangle,
+  legacyRuinCharted = false,
+): readonly MegaPart[] {
   const result: MegaPart[] = [];
-  for (const structure of structuresNear(bounds)) {
+  for (const structure of structuresNear(bounds, legacyRuinCharted)) {
     for (const [index, shape] of structureShapes(structure).entries()) {
       drawTrack(result, structure, bounds, shape, index);
     }

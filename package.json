@@ -36,7 +36,7 @@
     "smoke:42d": "node --experimental-strip-types --test scripts/smoke-42d.mjs"
   },
   "dependencies": {
-    "@fontsource/pixelify-sans": "5.3.1",
+    "@fontsource-variable/fira-code": "^5.3.1",
     "vue": "3.5.47"
   },
   "devDependencies": {

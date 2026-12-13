@@ -57,6 +57,9 @@ import {
   specimenBonus,
 } from './alienResearch.ts';
 import {
+  starterRingPlanetReferences,
+} from './ambientDebris.ts';
+import {
   buildCatalog,
   type BuildFinish,
   type BuildKind,
@@ -764,12 +767,16 @@ export class CrewSession {
       this.deepSpace.archive.restore(saved.deepSpace);
       this.deepSpace.lights = saved.surveyLights !== false;
     }
-    const cannon = saved.mining?.cannon;
+    const mining = saved.mining;
+    const cannon = mining?.cannon;
     const surveyedTargets = this.deepSpace
       ? [
         ...this.deepSpace.archive.chartedHabitatRocks,
         ...(cannon?.damage.map(([id]) => id) ?? []),
         ...(cannon?.projectiles.map(({ targetId }) => targetId) ?? []),
+        ...(mining?.version === 3
+          ? starterRingPlanetReferences(mining.ambient, mining.inbound)
+          : []),
       ]
       : [];
     if (saved.alienResearch !== undefined && !this.starterDeck)

@@ -75,6 +75,7 @@ export type Hotspot = Rectangle &
     | { action: 'select'; fixture: Fixture }
     | { action: 'actor'; actorId: 'callum' | 'ellie' | 'pip' }
     | { action: 'space-target'; targetId: SpaceTargetId }
+    | { action: 'anomaly'; contactId: string }
     | { action: 'room'; roomId: string }
     | { action: 'expansion'; portId: string }
   );

@@ -169,16 +169,16 @@ export const encounterCatalog: Readonly<Record<EncounterId, EncounterProfile>> =
 
 const introductorySites = [
   { type: 'ghostSignal', anchor: { x: 840, y: -920 } },
-  { type: 'observer', anchor: { x: -300, y: -2100 } },
-  { type: 'beacon', anchor: { x: -2950, y: -1550 } },
-  { type: 'sleepingGiant', anchor: { x: 5300, y: -1840 } },
+  { type: 'observer', anchor: { x: -7200, y: -7600 }, legacy: { x: -300, y: -2100 } },
+  { type: 'beacon', anchor: { x: -6900, y: -3180 }, legacy: { x: -2950, y: -1550 } },
+  { type: 'sleepingGiant', anchor: { x: 10500, y: -1880 }, legacy: { x: 5300, y: -1840 } },
   { type: 'transmission', anchor: { x: -810, y: -7400 } },
   { type: 'impossiblePlanet', anchor: { x: 13250, y: -5600 } },
   { type: 'silentFleet', anchor: { x: -19500, y: -11150 } },
   { type: 'echo', anchor: { x: 29250, y: -12600 } },
   { type: 'door', anchor: { x: 35500, y: -21000 } },
   { type: 'movingStars', anchor: { x: -49000, y: -36000 } },
-] as const satisfies readonly { type: EncounterId; anchor: FloorTile }[];
+] satisfies readonly { type: EncounterId; anchor: FloorTile; legacy?: FloorTile }[];
 
 const transmissions = [
   'The carrier contains an unanswered roll call from the Pilgrim Convoy.',
@@ -251,8 +251,12 @@ function makeSite(type: EncounterId, anchor: FloorTile, seed: number): Encounter
   return { id: `encounter:${type}:${x}:${y}`, type, anchor, seed };
 }
 
-const fixedSites = introductorySites.map(({ type, anchor }, index) =>
-  makeSite(type, anchor, hashCoordinates(index, 0, universeSeed + 781)));
+const fixedSites = introductorySites.flatMap<EncounterSite>(({ type, anchor, legacy }, index) => {
+  const seed = hashCoordinates(index, 0, universeSeed + 781);
+  const site = makeSite(type, anchor, seed);
+  // The original sites remain addressable for archived findings and their existing EVA routes.
+  return legacy ? [site, { ...makeSite(type, legacy, seed), chartedOnly: true }] : [site];
+});
 const fixedById = new Map(fixedSites.map((site) => [site.id, site]));
 
 function generateEncounter(regionX: number, regionY: number): EncounterSite | undefined {

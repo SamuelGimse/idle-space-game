@@ -2220,7 +2220,7 @@ async function start(): Promise<void> {
         if (hit.actorId === 'ellie') choose(stationFor('ellie'));
         else if (hit.actorId === 'pip') show('robot');
         else choose(stationFor('desk'));
-      } else power[hit.action] = !power[hit.action];
+      } else if (hit.action !== 'anomaly') power[hit.action] = !power[hit.action];
     },
     { signal },
   );

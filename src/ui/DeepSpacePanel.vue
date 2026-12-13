@@ -23,13 +23,16 @@ import {
 const props = defineProps<{
   session: CrewSession;
   revision: number;
+  initialContact: string | null;
 }>();
 const emit = defineEmits<{ close: [] }>();
 
 const dialog = useTemplateRef('dialog');
 onMounted(() => dialog.value?.showModal());
-const tab = ref<'chart' | 'contacts' | 'archive'>('chart');
-const selected = ref<{ id: string; kind: 'signal' | 'structure' } | null>(null);
+const tab = ref<'chart' | 'contacts' | 'archive'>(props.initialContact ? 'contacts' : 'chart');
+const selected = ref<{ id: string; kind: 'signal' | 'structure' } | null>(
+  props.initialContact ? { id: props.initialContact, kind: 'signal' } : null,
+);
 const filter = ref('all');
 const search = ref('');
 const archiveLimit = ref(12);
@@ -92,6 +95,11 @@ const entries = computed(() => {
   void actionsRevision.value;
   return deep.value?.archive.entries ?? [];
 });
+const recordedAnomaly = computed(() => {
+  const site = selected.value;
+  if (site?.kind !== 'signal') return;
+  return entries.value.find(({ id, kind }) => id === site.id && kind === 'encounter');
+});
 const progress = computed(() => {
   void props.revision;
   void actionsRevision.value;
@@ -111,16 +119,26 @@ const shown = computed(() => searched.value.slice(0, archiveLimit.value));
 const markers = computed<ChartMarkers | null>(() => {
   const ship = telemetry.value;
   if (!ship) return null;
+  const activeContacts = new Set(contacts.value.map(({ contact }) => contact.id));
   return {
     ship: ship.ship,
     waypoint: ship.waypoint,
     signals: [
-      ...entries.value.map((entry) => ({
-        position: entry.position,
-        color: entry.kind === 'structure' ? '#e5ba7a' : '#9bddce',
-      })),
+      ...entries.value
+        .filter((entry) => !activeContacts.has(entry.id))
+        .map((entry) => ({
+          position: entry.position,
+          color: entry.kind === 'structure' ? '#e5ba7a' : '#9bddce',
+          ...(entry.kind === 'encounter' ? { anomaly: { id: entry.id, name: entry.name } } : {}),
+        })),
       ...structures.value.map((entry) => ({ position: entry.position, color: '#e5ba7a' })),
-      ...contacts.value.map((entry) => ({ position: entry.contact.position, color: '#9bddce' })),
+      ...contacts.value.map(({ contact, finding }) => ({
+        position: contact.position,
+        color: '#9bddce',
+        ...(contact.kind === 'encounter'
+          ? { anomaly: { id: contact.id, name: finding?.name ?? contact.name } }
+          : {}),
+      })),
     ],
   };
 });
@@ -233,7 +251,11 @@ function collectSample(id: string): void {
 }
 
 function chartEntry(entry: DiscoveryEntry): void {
-  course({ sector: containingSector(entry.position) });
+  course(
+    entry.kind === 'encounter'
+      ? { contact: entry.id }
+      : { sector: containingSector(entry.position) },
+  );
 }
 </script>
 
@@ -344,6 +366,7 @@ function chartEntry(entry: DiscoveryEntry): void {
       :course-allowed="canCourse"
       :has-surveyed="charted"
       @course="course({ sector: $event })"
+      @contact="select('signal', $event)"
     />
 
     <div
@@ -367,7 +390,8 @@ function chartEntry(entry: DiscoveryEntry): void {
           @click="select('signal', entry.contact.id)"
         >
           <strong>{{ entry.finding?.name ?? entry.contact.name }}</strong>
-          <small>{{ Math.round(entry.distance) }} px · {{ entry.contact.kind }}</small>
+          <small>{{ Math.round(entry.distance) }} px ·
+            {{ entry.contact.kind === 'encounter' ? 'Anomaly' : 'Fauna' }}</small>
         </button>
         <button
           v-for="site in structures"
@@ -405,7 +429,7 @@ function chartEntry(entry: DiscoveryEntry): void {
             :disabled="!canCourse"
             @click="course({ contact: signal.contact.id })"
           >
-            Approach contact
+            {{ signal.contact.kind === 'encounter' ? 'Set course' : 'Approach contact' }}
           </button>
           <button
             type="button"
@@ -473,6 +497,25 @@ function chartEntry(entry: DiscoveryEntry): void {
         >
           <strong>{{ methodLabel[finding.method] ?? finding.method }}</strong>
           <p>{{ finding.detail }}</p>
+        </div>
+      </article>
+
+      <article
+        v-else-if="recordedAnomaly"
+        class="contact-detail"
+      >
+        <h3>{{ recordedAnomaly.name }}</h3>
+        <p>Last recorded position</p>
+        <div
+          class="actions"
+        >
+          <button
+            type="button"
+            :disabled="!canCourse"
+            @click="chartEntry(recordedAnomaly)"
+          >
+            Set course
+          </button>
         </div>
       </article>
 
@@ -641,7 +684,7 @@ function chartEntry(entry: DiscoveryEntry): void {
             :disabled="!canCourse"
             @click="chartEntry(entry)"
           >
-            Plot course to sector
+            {{ entry.kind === 'encounter' ? 'Set course' : 'Plot course to sector' }}
           </button>
         </div>
       </details>

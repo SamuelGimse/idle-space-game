@@ -20,7 +20,11 @@ export const chartScales = [
 export type ChartMarkers = Readonly<{
   ship: FloorTile;
   waypoint: FloorTile | null;
-  signals: readonly { position: FloorTile; color: string }[];
+  signals: readonly {
+    position: FloorTile;
+    color: string;
+    anomaly?: { id: string; name: string };
+  }[];
 }>;
 
 export function sectorCentre(sector: FloorTile): FloorTile {

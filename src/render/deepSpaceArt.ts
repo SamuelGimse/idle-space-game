@@ -31,6 +31,7 @@ export type DeepSpaceView = {
   readonly zoom: number;
   readonly time: number;
   readonly reduced: boolean;
+  readonly legacyRuinCharted?: boolean;
   readonly contacts: readonly DeepSpaceContact[];
 };
 
@@ -69,7 +70,7 @@ export function paintDeepSpaceBackground(c: Surface, view: DeepSpaceView): void 
 }
 
 export function paintDeepSpace(c: Surface, view: DeepSpaceView): void {
-  for (const module of megaStructureParts(view.bounds)) {
+  for (const module of megaStructureParts(view.bounds, view.legacyRuinCharted)) {
     const point = view.toViewport(module.position);
     if (visible(c, point, Math.max(4, module.radius * view.zoom))) {
       paintDeepStructure(c, module, point, view.zoom, view.time, view.reduced);
