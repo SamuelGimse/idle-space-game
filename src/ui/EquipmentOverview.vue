@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import type {
+  UpgradeEffect,
+} from '../content/upgradeBenefits.ts';
+import type {
   MaterialCost,
 } from '../sim/materialCost.ts';
 import type {
@@ -14,6 +17,9 @@ import {
 import {
   default as ResourceCost,
 } from './ResourceCost.vue';
+import {
+  default as UpgradePreview,
+} from './UpgradePreview.vue';
 
 type Equipment = Exclude<UpgradeKind, 'basicFuel'>;
 const systems = {
@@ -43,6 +49,7 @@ defineProps<{
     maximum: number;
     cost: MaterialCost | null;
     canOpen: boolean;
+    effects: readonly UpgradeEffect[];
   }[];
 }>();
 const emit = defineEmits<{ open: [id: Equipment] }>();
@@ -73,6 +80,9 @@ const emit = defineEmits<{ open: [id: Equipment] }>();
       <ResourceCost
         v-if="entry.cost"
         :cost="entry.cost"
+      />
+      <UpgradePreview
+        :effects="entry.effects"
       />
     </button>
   </section>

@@ -4,6 +4,9 @@ import {
   ref,
 } from 'vue';
 
+import {
+  materialCapabilities,
+} from '../content/buildBenefits.ts';
 import type {
   AdvancedMetalId,
   ComponentId,
@@ -16,6 +19,9 @@ import {
   slotDescription,
   slotsPerPage,
 } from '../sim/inventoryGrid.ts';
+import {
+  default as CapabilityPreview,
+} from './CapabilityPreview.vue';
 import {
   default as MaterialIcon,
 } from './MaterialIcon.vue';
@@ -137,6 +143,11 @@ function changePage(displacement: number): void {
     <small
       class="slot-info"
     >{{ description }}</small>
+    <CapabilityPreview
+      v-if="selectedSlot?.material"
+      :capability="materialCapabilities(selectedSlot.material)"
+      compact
+    />
     <small
       v-if="selectedSlot?.material && stock[selectedSlot.material]?.precision"
     >Precision parts: {{ stock[selectedSlot.material]?.precision }} /

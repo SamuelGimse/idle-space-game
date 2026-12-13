@@ -237,7 +237,7 @@ export class BuildQueue {
   }
 
   get sections() {
-    return this.completed.map(({ id, kind }) => ({ id, label: buildCatalog[kind] }));
+    return this.completed.map(({ id, kind }) => ({ id, kind, label: buildCatalog[kind] }));
   }
 
   sectionPlacement(id: string): BlueprintPlacement | undefined {

@@ -37,7 +37,7 @@ const largestOuterPlanetRadius = Math.ceil(largestPlanetRadius * 1.65);
 const planetOrbitRadius = 90;
 const planetFlightClearance = 1450;
 const homeSector = { x: 0, y: 0 };
-const radarRanges = [1800, 3600, 7200] as const;
+export const radarRanges = [1800, 3600, 7200] as const;
 const maxLevel = 3;
 const maxRecords = 100_000;
 

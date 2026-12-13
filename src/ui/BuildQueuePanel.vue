@@ -5,6 +5,9 @@ import {
 } from 'vue';
 
 import {
+  buildCapabilities,
+} from '../content/buildBenefits.ts';
+import {
   industryRooms,
   isIndustryRoomKind,
 } from '../content/industryRooms.ts';
@@ -22,6 +25,9 @@ import type {
 import {
   capabilityReason,
 } from '../sim/workCapabilities.ts';
+import {
+  default as CapabilityPreview,
+} from './CapabilityPreview.vue';
 import {
   default as IndustryArt,
 } from './IndustryArt.vue';
@@ -125,6 +131,7 @@ const visiblePlans = computed(() =>
       title: 'title' in plan ? plan.title : buildCatalog[plan.kind],
       action: 'action' in plan ? plan.action : 'Queue ' + buildCatalog[plan.kind],
       cost: props.costs[plan.kind],
+      capability: buildCapabilities(plan.kind),
     })));
 
 function chooseCategory(next: BuildCategory): void {
@@ -175,33 +182,41 @@ function drop(index: number): void {
       role="group"
       aria-label="Blueprints"
     >
-      <button
+      <article
         v-for="plan in visiblePlans"
         :key="plan.kind"
-        type="button"
-        :disabled="!canOrder || (plan.kind === 'hullRoom' && !roomExpansion?.canAdd)"
-        :aria-label="plan.action"
-        :title="materialCostDescription(plan.cost)"
-        @click="emit('add', plan.kind)"
+        class="blueprint-card"
       >
-        <IndustryArt
-          v-if="isIndustryRoomKind(plan.kind)"
-          :kind="plan.kind"
+        <button
+          type="button"
+          :disabled="!canOrder || (plan.kind === 'hullRoom' && !roomExpansion?.canAdd)"
+          :aria-label="plan.action"
+          :title="materialCostDescription(plan.cost)"
+          @click="emit('add', plan.kind)"
+        >
+          <IndustryArt
+            v-if="isIndustryRoomKind(plan.kind)"
+            :kind="plan.kind"
+          />
+          <i
+            v-else
+            class="blueprint"
+            :class="plan.shape"
+            aria-hidden="true"
+          />
+          <strong>{{ plan.title }}</strong>
+          <ResourceCost
+            :cost="plan.cost"
+          />
+          <small
+            v-if="plan.kind === 'hullRoom' && roomExpansion"
+          >{{ roomExpansion.rooms }}/{{ roomExpansion.limit }} rooms</small>
+        </button>
+        <CapabilityPreview
+          :capability="plan.capability"
+          compact
         />
-        <i
-          v-else
-          class="blueprint"
-          :class="plan.shape"
-          aria-hidden="true"
-        />
-        <strong>{{ plan.title }}</strong>
-        <ResourceCost
-          :cost="plan.cost"
-        />
-        <small
-          v-if="plan.kind === 'hullRoom' && roomExpansion"
-        >{{ roomExpansion.rooms }}/{{ roomExpansion.limit }} rooms</small>
-      </button>
+      </article>
     </div>
     <div
       v-if="docked && equipmentOverview && category === 'equipment' && !placementActive"
@@ -321,6 +336,9 @@ function drop(index: number): void {
   flex-wrap: wrap;
   gap: 4px;
 }
+.blueprint-catalog {
+  align-items: flex-start;
+}
 .build-categories {
   position: sticky;
   top: 0;
@@ -359,7 +377,19 @@ function drop(index: number): void {
   align-content: center;
   text-align: start;
 }
-.blueprint-catalog :deep(.industry-art) {
+.blueprint-card {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  flex: 0 1 230px;
+  min-width: 0;
+  padding: 5px;
+  border: 1px solid #37535c;
+}
+.blueprint-card > button {
+  width: 100%;
+}
+.blueprint-card > button :deep(.industry-art) {
   width: 64px;
   height: 64px;
   grid-row: span 3;
