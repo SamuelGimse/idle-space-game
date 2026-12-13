@@ -22,6 +22,13 @@ progress. Completed repair, actor movement, inspection state and processor reque
 survive checkpoints. Starting a new expedition restores the damaged chassis.
 Legacy bridge editions do not receive this compact robot.
 
+## Walking test
+
+Open `starter-deck.html?humanoidPreview=1` or choose **Settings → Test controls →
+Humanoid walking test**. The separate in-memory scene starts with the humanoid
+online and zooms into Engine Bay. It does not load or write the normal checkpoint.
+Returning to the ordinary URL resumes the saved expedition.
+
 ## Artwork
 
 New runtime asset produced using the built-in imagegen tool. The requested design

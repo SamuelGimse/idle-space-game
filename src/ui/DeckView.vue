@@ -223,6 +223,7 @@ const {
   requestEvaRepair,
   requestEvaCannonRepair,
   testEvaSolarFault,
+  previewHumanoid,
   toggleCannon,
   upgradeCannon,
   moveCannon,
@@ -2277,6 +2278,13 @@ function changeTransportPolicy(event: Event): void {
                   @click="beginExpedition"
                 >
                   New expedition (reset)
+                </button>
+                <button
+                  v-if="starterDeck"
+                  type="button"
+                  @click="previewHumanoid"
+                >
+                  Humanoid walking test
                 </button>
               </div>
             </template>
