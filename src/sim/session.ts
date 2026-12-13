@@ -71,6 +71,9 @@ import {
   type OrderPriority,
 } from './crewDirector.ts';
 import {
+  DeepSpaceExpedition,
+} from './deepSpaceExpedition.ts';
+import {
   cultureWatts,
   DomesticFood,
 } from './domesticFood.ts';
@@ -147,6 +150,7 @@ import {
 } from './roomRestoration.ts';
 import {
   type Door,
+  type FloorTile,
   isWalkable,
 } from './ship.ts';
 import {
@@ -280,6 +284,7 @@ export class CrewSession {
   readonly mining: PhysicalMining | null;
   readonly eva: EvaMission | null;
   readonly probe: MiningProbe | null;
+  readonly deepSpace: DeepSpaceExpedition | null;
   private readonly drone: MiningDrone | null;
   private queuedDrone: SpaceTargetId | null = null;
   private nextProductionId = 1;
@@ -329,6 +334,7 @@ export class CrewSession {
       ? new PhysicalMining(world, this.systems.universe, this.inventory, () => this.systems.heading)
       : null;
     this.exploration = new Exploration(world, this.systems.universe);
+    this.deepSpace = world.starterDeck ? new DeepSpaceExpedition(this.systems) : null;
     if (world.layoutId === 'home-v4' && world.lockedRooms?.size) this.exploration.begin();
     this.actors = new ActorGroup(world);
     this.travel = travel;
@@ -394,6 +400,7 @@ export class CrewSession {
           [this.ellie.travel, this.bot.travel],
           {
             available: (work) => {
+              if (work.kind === 'survey') return !!this.deepSpace?.evaSite(work.targetId);
               if (work.kind === 'repair')
                 return (
                   work.damageVersion === 0 &&
@@ -403,6 +410,8 @@ export class CrewSession {
               return this.cargoRestored && this.evaWreckAvailable(work.targetId);
             },
             deliver: (work) => {
+              if (work.kind === 'survey')
+                return this.deepSpace?.recordEva(work.targetId) ?? false;
               if (work.kind === 'repair')
                 return (
                   isBowCannonId(work.targetId) &&
@@ -418,6 +427,7 @@ export class CrewSession {
                 ) !== null
               );
             },
+            surveySite: (id) => this.deepSpace?.evaSite(id),
             repairPoint: (id) =>
               isBowCannonId(id) ? this.mining?.cannonRepairPoint(id) : undefined,
           },
@@ -437,6 +447,10 @@ export class CrewSession {
           deposit: (quantity) => this.production.receiveOre(quantity),
         },
         () => this.equipmentLevels.probe,
+        {
+          site: (id) => this.deepSpace?.probeSite(id),
+          deliver: (id) => this.deepSpace?.recordProbe(id) ?? false,
+        },
       )
       : null;
     this.drone = this.starterDeck
@@ -473,6 +487,8 @@ export class CrewSession {
       version: 1 as const,
       systems: this.systems.snapshot(),
       exploration: this.exploration.snapshot(),
+      ...(this.deepSpace ? { deepSpace: this.deepSpace.archive.snapshot() } : {}),
+      ...(this.deepSpace?.lights === false ? { surveyLights: false as const } : {}),
       ...(this.mining ? { mining: this.mining.snapshot() } : {}),
       ...(this.eva ? { eva: this.eva.snapshot() } : {}),
       ...(this.probe ? { probe: this.probe.snapshot() } : {}),
@@ -550,6 +566,14 @@ export class CrewSession {
     }
     this.construction.restoreGeometry(saved.construction);
     this.systems.restore(saved.systems);
+    if (saved.deepSpace !== undefined && !this.deepSpace)
+      throw new Error('Different exploration edition');
+    if (saved.surveyLights !== undefined && (saved.surveyLights !== false || !this.deepSpace))
+      throw new Error('Invalid exterior lights setting');
+    if (this.deepSpace) {
+      this.deepSpace.archive.restore(saved.deepSpace);
+      this.deepSpace.lights = saved.surveyLights !== false;
+    }
     this.electricalDraw = idleElectricalDraw;
     const queuedDrone = saved.queuedDrone ?? null;
     if (
@@ -947,6 +971,30 @@ export class CrewSession {
     });
   }
 
+  requestSurveyEva(id: string): boolean {
+    if (!this.eva || !this.canStartEva || !this.deepSpace?.canStartEva(id)) return false;
+    return this.eva.requestSurvey(id, () => {
+      this.director.suspendForExclusiveWork();
+      this.exploration.stopMining();
+    });
+  }
+
+  surveyProbeRequirement(id: string): string | null {
+    if (!this.probe || !this.deepSpace) return 'No survey probe aboard';
+    if (this.exclusiveExteriorWork) return 'Finish the current exterior mission first';
+    if (this.callumCargo || this.food.carryingHarvest || !this.director.canStartExclusiveWork)
+      return 'Wait until Callum is available';
+    return this.probe.surveyRequirement(id);
+  }
+
+  launchSurveyProbe(id: string): boolean {
+    if (!this.probe || this.surveyProbeRequirement(id)) return false;
+    return this.probe.requestSurvey(id, () => {
+      this.director.suspendForExclusiveWork();
+      this.exploration.stopMining();
+    });
+  }
+
   requestEvaRepair(): boolean {
     if (!this.eva || !this.canStartEvaWork(true)) return false;
     return this.eva.requestRepair(() => {
@@ -1294,6 +1342,7 @@ export class CrewSession {
         ? `${Math.round(((Math.atan2(velocity.x, -velocity.y) * 180) / Math.PI + 360) % 360) % 360}°`
         : 'Stationary';
     const destination = systems.orbitTarget ?? systems.autoTarget;
+    const waypoint = systems.cruiseCourse?.waypoint;
     const target = destination ? systems.target(destination) : undefined;
     const mode = systems.orbitTarget
       ? 'Orbit mode'
@@ -1302,7 +1351,9 @@ export class CrewSession {
         : systems.autoTarget
           ? 'Autopilot'
           : systems.cruiseCourse
-            ? 'Cruise control'
+            ? waypoint
+              ? 'Survey course'
+              : 'Cruise control'
             : this.manualFlightReady
               ? 'Manual'
               : systems.manualRequested
@@ -1325,9 +1376,17 @@ export class CrewSession {
       driveLocked: systems.evaLocked,
       target:
         target?.name ??
-        (systems.cruiseCourse ? `Heading ${systems.cruiseCourse.heading}°` : 'No destination'),
+        (waypoint
+          ? `Waypoint ${Math.round(waypoint.x)}, ${Math.round(waypoint.y)}`
+          : systems.cruiseCourse
+            ? `Heading ${systems.cruiseCourse.heading}°`
+            : 'No destination'),
       course: systems.cruiseCourse,
-      distance: target ? Math.max(0, systems.gapTo(target.id)) : null,
+      distance: target
+        ? Math.max(0, systems.gapTo(target.id))
+        : waypoint
+          ? Math.hypot(waypoint.x - systems.position.x, waypoint.y - systems.position.y)
+          : null,
       position: systems.position,
       probe: this.probe?.readout.flight ?? this.exploration.probe,
     };
@@ -2141,6 +2200,20 @@ export class CrewSession {
     const handled = this.systems.setKey(code, down);
     if (handled && code === 'Space' && down) this.exploration.stopMining();
     return handled;
+  }
+
+  setSurveyCourse(
+    address: { sector: FloorTile } | { contact: string } | { structure: string; dock: string },
+  ): boolean {
+    if (!this.deepSpace || this.exclusiveExteriorWork || this.systems.manualRequested) return false;
+    const accepted =
+      'sector' in address
+        ? this.deepSpace.sectorWaypoint(address.sector)
+        : 'contact' in address
+          ? this.deepSpace.approachContact(address.contact)
+          : this.deepSpace.approachDock(address.structure, address.dock);
+    if (accepted) this.exploration.stopMining();
+    return accepted;
   }
 
   enterOrbit(id: SpaceTargetId): boolean {
@@ -3213,6 +3286,7 @@ export class CrewSession {
       food.meal,
       Math.floor(food.progress * 100),
       this.systems.solarEnabled,
+      this.ellie.wildlifeReaction,
       this.systems.battery,
       this.powerPriority,
       this.electricalDraw,
@@ -3316,6 +3390,19 @@ export class CrewSession {
     this.restoration.updateDoorAccess(this.travel);
     if (this.botAvailable && this.robotProcessor.status('pip') !== 'waiting') this.tickBot(dt);
     this.systems.tick(dt, this.manualFlightReady);
+    const deepSpace = this.deepSpace;
+    deepSpace?.tick(dt);
+    if (
+      deepSpace &&
+      this.director.childPhase === 'play' &&
+      this.director.phase === 'work' &&
+      !this.food.meals?.active &&
+      !this.ellie.watchingWildlife &&
+      this.director.current !== 'ellie'
+    ) {
+      const sighting = deepSpace.archive.takeFaunaSighting();
+      if (sighting) this.ellie.watchWildlife(sighting.name, sighting.reaction);
+    }
     this.eva?.tick(dt);
     this.probe?.tick(dt);
     this.tickMiningDrone(dt);

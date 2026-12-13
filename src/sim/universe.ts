@@ -5,9 +5,21 @@ import type {
   FloorTile,
   Rectangle,
 } from './ship.ts';
+import {
+  biomeProfileAt,
+  type PlanetBiomeId,
+  planetEnvironment,
+} from './spaceBiomes.ts';
+import {
+  hashCoordinates,
+  sectorCoordinateLimit,
+  sectorSize,
+  spaceFraction as fraction,
+  universeSeed,
+} from './spaceCoordinates.ts';
 
-export const sectorSize = 4096;
-export const universeSeed = 20261211;
+export { hashCoordinates, sectorSize, universeSeed } from './spaceCoordinates.ts';
+
 const massiveWreckRadius = 440;
 export const largestWreckRadius = 680;
 const planetRegionSize = 8;
@@ -15,7 +27,6 @@ const largestPlanetRadius = 10400;
 const planetOrbitRadius = 90;
 const planetFlightClearance = 1450;
 const homeSector = { x: 0, y: 0 };
-const coordinateLimit = 1_000_000;
 const radarRanges = [1800, 3600, 7200] as const;
 const maxLevel = 3;
 const maxRecords = 100_000;
@@ -37,6 +48,7 @@ export type SpaceTarget = {
   readonly stock: number;
   readonly deepStock: number;
   readonly ore?: OreId;
+  readonly planetBiome?: PlanetBiomeId;
   readonly orbit?: { readonly radius: number; readonly period: number; readonly phase: number };
 };
 
@@ -61,19 +73,8 @@ export const spaceTargets: readonly SpaceTarget[] = [
   },
 ];
 
-export function hashCoordinates(x: number, y: number, salt: number): number {
-  const mixed =
-    Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(salt | 0, 1274126177);
-  const value = Math.imul(mixed ^ (mixed >>> 13), 1274126177);
-  return (value ^ (value >>> 16)) >>> 0;
-}
-
-function fraction(x: number, y: number, salt: number): number {
-  return hashCoordinates(x, y, salt + universeSeed) / 4294967296;
-}
-
 function validSector(value: number): boolean {
-  return Number.isSafeInteger(value) && Math.abs(value) <= coordinateLimit;
+  return Number.isSafeInteger(value) && Math.abs(value) <= sectorCoordinateLimit;
 }
 
 function rareSector(x: number, y: number, size: number, salt: number): boolean {
@@ -235,6 +236,7 @@ function sectorTargets(
     targets.push({
       ...body,
       name: body.radius >= 7200 ? 'Giant planet ' + name : body.name,
+      planetBiome: planetEnvironment(body.id).id,
       orbit: { radius: planetOrbitRadius, period: 1800, phase: fraction(x, y, 12) * Math.PI * 2 },
     });
   }
@@ -249,6 +251,60 @@ function sectorTargets(
     if (homePlanet) targets.push(comet);
     else addSmallBody(comet);
   }
+  // Supplements use fresh IDs so already charted stock, cargo and depletions stay intact.
+  if (sparse && (Math.abs(x) > 2 || Math.abs(y) > 2)) {
+    const { resources } = biomeProfileAt({
+      x: origin.x + sectorSize / 2,
+      y: origin.y + sectorSize / 2,
+    });
+    if (
+      !distantRock &&
+      x % 2 === 0 &&
+      y % 2 === 0 &&
+      fraction(x, y, 502) <
+        Math.max(resources.ironOre, resources.copperOre, resources.titaniumOre) * 0.9
+    ) {
+      const total = resources.ironOre + resources.copperOre + resources.titaniumOre;
+      const selector = fraction(x, y, 503) * total;
+      const ore =
+        selector < resources.ironOre
+          ? 'ironOre'
+          : selector < resources.ironOre + resources.copperOre
+            ? 'copperOre'
+            : 'titaniumOre';
+      const oreName = ore === 'copperOre' ? 'Copper' : ore === 'titaniumOre' ? 'Titanium' : 'Iron';
+      addSmallBody({
+        ...make('asteroid', 950 + offset(1), 1000 + offset(2), 52, 10 + Math.floor(total * 7)),
+        id: ['sector', x, y, 'biomeRock'].join(':'),
+        name: oreName + ' pocket ' + name,
+        ore,
+      });
+    }
+    if (
+      !planet &&
+      !targets.some(({ kind }) => kind === 'wreck') &&
+      fraction(x, y, 504) < resources.wreck ** 5 * 0.23
+    ) {
+      const frozen = resources.ice >= 0.8;
+      addSmallBody({
+        ...make('wreck', 2970 + offset(6), 990 + offset(7), 91, 2),
+        id: ['sector', x, y, 'biomeWreck'].join(':'),
+        name: (frozen ? 'Frozen derelict ' : 'Drifting hulk ') + name,
+      });
+    }
+    if (
+      !planet &&
+      !targets.some(({ kind }) => kind === 'comet') &&
+      fraction(x, y, 505) < resources.ice ** 5 * 0.28
+    ) {
+      addSmallBody({
+        ...make('comet', 900 + offset(14), 2940 + offset(15), 76, 1),
+        id: ['sector', x, y, 'biomeComet'].join(':'),
+        name: 'Glacial comet ' + name,
+        orbit: { radius: 96, period: 910, phase: fraction(x, y, 506) * Math.PI * 2 },
+      });
+    }
+  }
   return targets;
 }
 
@@ -259,14 +315,53 @@ export function generateSector(x: number, y: number, advancedOres = false): read
 
 function sectorAddress(id: SpaceTargetId): readonly [number, number] | null {
   if (typeof id !== 'string') return null;
-  const match = /^sector:(-?\d+):(-?\d+):(asteroid|mineral|wreck|planet|comet)$/.exec(id);
+  const match =
+    /^sector:(-?\d+):(-?\d+):(asteroid|mineral|wreck|planet|comet|biomeRock|biomeWreck|biomeComet)$/.exec(
+      id,
+    );
   return match ? [Number(match[1]), Number(match[2])] : null;
+}
+
+/** Conservative clearance for planned exterior docks and exploration routes. */
+export function clearGeneratedSpace(position: FloorTile, extent: number): boolean {
+  if (!intersectingPlanets(position, extent).next().done) return false;
+  const nearby = (target: SpaceTarget) =>
+    Math.hypot(position.x - target.position.x, position.y - target.position.y) <
+    extent + target.radius + (target.orbit?.radius ?? 0);
+  if (spaceTargets.some(nearby)) return false;
+  const margin = extent + largestWreckRadius + 360;
+  const minX = Math.floor((position.x - margin) / sectorSize);
+  const maxX = Math.floor((position.x + margin) / sectorSize);
+  const minY = Math.floor((position.y - margin) / sectorSize);
+  const maxY = Math.floor((position.y + margin) / sectorSize);
+  for (let y = minY; y <= maxY; y++) {
+    for (let x = minX; x <= maxX; x++) {
+      if (
+        sectorTargets(x, y, false, true).some(nearby) ||
+        sectorTargets(x, y, false, true, false).some(nearby) ||
+        sectorTargets(x, y, true, true).some(nearby)
+      )
+        return false;
+    }
+  }
+  return true;
+}
+
+/** A world position and maximum radius for a generated stellar-region planet. */
+export function stellarPlanet(x: number, y: number): { position: FloorTile; radius: number } {
+  const sector = regionPlanet(x, y);
+  return {
+    position: planetCenter(sector.x, sector.y),
+    radius: planetRadius(sector.x, sector.y) + planetOrbitRadius,
+  };
 }
 
 /** The world seed fixes the result, including across return visits and reloads. */
 export function cometContainsSeeds(id: SpaceTargetId): boolean {
   const address = sectorAddress(id);
-  return !!address && id.endsWith(':comet') && fraction(address[0], address[1], 118) < 0.25;
+  if (!address) return false;
+  if (id.endsWith(':biomeComet')) return fraction(address[0], address[1], 508) < 0.42;
+  return id.endsWith(':comet') && fraction(address[0], address[1], 118) < 0.25;
 }
 
 function historicalTarget(

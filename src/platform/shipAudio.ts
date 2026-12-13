@@ -5,6 +5,12 @@ import type {
   FloorTile,
   Ship,
 } from '../sim/ship.ts';
+import type {
+  BiomeBand,
+} from '../sim/spaceBiomes.ts';
+import {
+  DeepSpaceAudio,
+} from './deepSpaceAudio.ts';
 
 const urls = import.meta.glob<string>(
   '../assets/audio/{amb_cabin_24s,amb_cockpit_24s,amb_engine_room_24s,amb_eva_inside_suit_24s,furnace_work_loop_8s,robot_roll_loop_4s,door_slide_open,door_slide_close,furnace_ignite,coffee_brew,step_metal_a,step_metal_b,step_metal_c,step_metal_d}.ogg',
@@ -25,6 +31,7 @@ export type AudioState = {
   readonly pipMoving: boolean;
   readonly furnaceWorking: boolean;
   readonly coffee: boolean;
+  readonly deepSpaceBiome?: BiomeBand;
 };
 
 type LoopName = 'room' | 'machine' | 'robot';
@@ -71,6 +78,7 @@ function clip(id: string, loop = false): HTMLAudioElement {
 /** A presentation-only audio manager. Never advances simulation or replays saved events. */
 export class ShipAudio {
   private readonly ship: Ship;
+  private readonly deepSpace = new DeepSpaceAudio();
   private readonly loops = new Map<LoopName, Loop>();
   private readonly loopRetries = new Map<LoopName, { id: string; until: number }>();
   private readonly voices = new Map<HTMLAudioElement, () => void>();
@@ -117,6 +125,7 @@ export class ShipAudio {
   }
 
   reset(): void {
+    this.deepSpace.reset();
     for (const [name, loop] of this.loops) this.stopLoop(name, loop);
     this.loopRetries.clear();
     for (const [voice, release] of this.voices) {
@@ -248,6 +257,11 @@ export class ShipAudio {
         state.listener.y < start.y + entry.height * tilePixels
       );
     });
+    this.deepSpace.update(
+      this.mix,
+      room?.id === 'cockpit' ? state.deepSpaceBiome : undefined,
+      seconds,
+    );
     const roomTone =
       room?.id === 'cabin' || room?.id === 'kitchen'
         ? 'amb_cabin_24s'

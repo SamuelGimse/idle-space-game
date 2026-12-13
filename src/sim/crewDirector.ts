@@ -903,6 +903,7 @@ export class CrewDirector {
       this.child.setActivity('ellie');
       return;
     }
+    if (this.child.watchingWildlife) return;
     if (this.computerOpen || this.current === 'desk') {
       this.child.setActivity('desk');
       return;

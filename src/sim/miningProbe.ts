@@ -69,6 +69,7 @@ type Mission = {
   sourceStock: number;
   orbitalSeconds?: number;
   exitOrbit?: true;
+  science?: { collected: boolean };
 };
 
 type ProbeBay = {
@@ -90,6 +91,11 @@ export type MiningProbeSave = {
 type Stock = {
   canReceive(quantity: number): boolean;
   deposit(quantity: number): void;
+};
+
+type ProbeResearch = {
+  site(id: SpaceTargetId): { position?: FloorTile } | undefined;
+  deliver(id: SpaceTargetId): boolean;
 };
 
 const cycleSeconds = 2;
@@ -138,6 +144,7 @@ export class MiningProbe {
   private readonly actors: ActorGroup;
   private readonly otherActors: readonly Journey[];
   private readonly stock: Stock;
+  private readonly research: ProbeResearch | undefined;
 
   constructor(
     ship: Ship,
@@ -147,6 +154,7 @@ export class MiningProbe {
     otherActors: readonly Journey[],
     stock: Stock,
     level: () => number = () => 1,
+    research?: ProbeResearch,
   ) {
     this.ship = ship;
     this.level = level;
@@ -155,6 +163,7 @@ export class MiningProbe {
     this.actors = actors;
     this.otherActors = otherActors;
     this.stock = stock;
+    this.research = research;
   }
 
   get active(): boolean {
@@ -230,43 +239,60 @@ export class MiningProbe {
     return planEvaRoute(space, bay.guide, sample, probeClearance);
   }
 
-  private plan(targetId: SpaceTargetId) {
+  private plan(id: SpaceTargetId, site?: FloorTile) {
     const universe = this.systems.universe;
-    const target = universe.target(targetId);
-    if (!target || target.kind !== 'planet' || !universe.isKnown(targetId)) return null;
+    const target = universe.target(id);
+    if (!site && (!target || target.kind !== 'planet' || !universe.isKnown(id))) return null;
     const space = this.space();
     for (const id of ['advancedProbeCradle', 'probeCradle'] as const) {
       const bay = this.bay(id);
       if (!bay?.door.open || !this.travel.canReach(bay.setup)) continue;
-      const route = this.routeToPlanet(bay, target, space);
+      const route = site
+        ? planEvaRoute(space, bay.guide, site, probeClearance)
+        : target && this.routeToPlanet(bay, target, space);
       if (route && evaRouteLength(route) <= bay.range * 2) return { id, bay, route };
     }
     return null;
   }
 
-  requirement(id: SpaceTargetId): string | null {
+  private launchRequirement(id: SpaceTargetId, site?: FloorTile): string | null {
     if (this.active || this.systems.evaLocked) return 'Finish the current probe or EVA mission';
     if (this.ship.lockedRooms?.has('probeBay')) return 'Restore the Mining Probe Bay first';
-    if (this.systems.orbitTarget !== id) return 'Enter orbit around this planet first';
+    const range = this.bay('advancedProbeCradle')?.range ?? this.bay('probeCradle')?.range;
+    if (!range) return 'Restore a probe cradle first';
     if (!this.systems.availablePower) return 'The launch cradle needs power';
-    if (!this.systems.universe.remaining(id)) return 'No ore remains at the target';
-    if (!this.stock.canReceive(1)) return 'Storage unavailable';
-    // Route planning is done on the action. The readout is refreshed each simulation step.
-    const target = this.systems.universe.target(id);
-    if (target?.kind !== 'planet' || !this.systems.universe.isKnown(id))
-      return 'Select a known planet';
-    if (
-      this.systems.gapTo(id) >
-      (this.bay('advancedProbeCradle')?.range ?? this.bay('probeCradle')?.range ?? 600)
-    )
-      return 'Move closer to the planet';
+    if (site) {
+      if (!this.systems.canHoldForEva()) return 'Park the ship to launch the survey probe';
+      if (evaDistance(this.systems.position, site) > range) return 'Move closer to the survey site';
+    } else {
+      if (this.systems.orbitTarget !== id) return 'Enter orbit around this planet first';
+      const target = this.systems.universe.target(id);
+      if (target?.kind !== 'planet' || !this.systems.universe.isKnown(id))
+        return 'Select a known planet';
+      if (this.systems.gapTo(id) > range) return 'Move closer to the planet';
+    }
     return null;
   }
 
-  request(id: SpaceTargetId, prepare: () => void): boolean {
-    if (!this.ship.starterDeck || this.requirement(id)) return false;
-    const plan = this.plan(id);
-    if (!plan) return false;
+  requirement(id: SpaceTargetId): string | null {
+    const reason = this.launchRequirement(id);
+    if (reason) return reason;
+    if (!this.systems.universe.remaining(id)) return 'No ore remains at the target';
+    return this.stock.canReceive(1) ? null : 'Storage unavailable';
+  }
+
+  surveyRequirement(id: SpaceTargetId): string | null {
+    const site = this.research?.site(id);
+    if (!site) return 'Scan the site before sending a survey probe';
+    return this.launchRequirement(id, site.position);
+  }
+
+  private begin(id: SpaceTargetId, prepare: () => void, survey: boolean): boolean {
+    if (!this.ship.starterDeck || (survey ? this.surveyRequirement(id) : this.requirement(id)))
+      return false;
+    const site = survey ? this.research?.site(id)?.position : undefined;
+    const plan = this.plan(id, site);
+    if (!plan || (site && !this.systems.lockEva())) return false;
     this.visualRoute = null;
     prepare();
     this.mission = {
@@ -278,11 +304,20 @@ export class MiningProbe {
       progress: 0,
       recall: false,
       cargo: 0,
-      sourceStock: this.systems.universe.remaining(id),
-      orbitalSeconds: 0,
+      sourceStock: survey ? 0 : this.systems.universe.remaining(id),
+      ...(site ? {} : { orbitalSeconds: 0 }),
+      ...(survey ? { science: { collected: false } } : {}),
     };
     this.travel.go(plan.bay.setup);
     return true;
+  }
+
+  request(id: SpaceTargetId, prepare: () => void): boolean {
+    return this.begin(id, prepare, false);
+  }
+
+  requestSurvey(id: SpaceTargetId, prepare: () => void): boolean {
+    return this.begin(id, prepare, true);
   }
 
   recall(): void {
@@ -353,6 +388,10 @@ export class MiningProbe {
   }
 
   private collect(mission: Mission, bay: ProbeBay): void {
+    if (mission.science) {
+      mission.science.collected = true;
+      return;
+    }
     while (
       mission.cargo < bay.capacity &&
       this.stock.canReceive(mission.cargo + 1) &&
@@ -439,10 +478,15 @@ export class MiningProbe {
       case 'sampling': {
         const point = mission.route.at(-1);
         const target = this.systems.universe.target(mission.targetId);
+        const surveyPoint = mission.science
+          ? this.research?.site(mission.targetId)?.position
+          : undefined;
         const atSite =
           !!point &&
-          !!target &&
-          Math.abs(evaDistance(point, target.position) - target.radius - margin) < margin / 2;
+          (surveyPoint
+            ? sameTile(point, surveyPoint)
+            : !!target &&
+              Math.abs(evaDistance(point, target.position) - target.radius - margin) < margin / 2);
         if (!abort && atSite && this.time(mission, seconds)) {
           this.collect(mission, bay);
         } else if (!abort && atSite) break;
@@ -458,7 +502,11 @@ export class MiningProbe {
       case 'repressurizing':
         if (!this.time(mission, seconds) || (!bay.door.open && !this.actors.toggleDoor(bay.door)))
           break;
-        if (!mission.cargo) this.finish();
+        if (mission.science) {
+          if (mission.science.collected && this.research?.deliver(mission.targetId))
+            this.completed++;
+          this.finish();
+        } else if (!mission.cargo) this.finish();
         else {
           MiningProbe.phase(mission, 'pickup');
           this.travel.go(bay.setup);
@@ -499,7 +547,13 @@ export class MiningProbe {
       level: this.level(),
       targetId: job?.targetId ?? null,
       bayId: job?.bayId ?? null,
-      status: job ? phaseLabels[job.phase] : 'Docked',
+      status:
+        job?.science && job.phase === 'sampling'
+          ? 'Recording survey readings'
+          : job
+            ? phaseLabels[job.phase]
+            : 'Docked',
+      surveying: !!job?.science,
       pressure:
         !job || !isSealed(job.phase)
           ? 1
@@ -554,6 +608,7 @@ export class MiningProbe {
       const target = this.systems.universe.target(job.targetId);
       const duration = phaseDuration(job.phase);
       const orbital = job.orbitalSeconds !== undefined;
+      const site = job.science ? this.research?.site(job.targetId) : undefined;
       const destination =
         job.phase === 'delivery'
           ? this.deliverGoal()
@@ -569,9 +624,15 @@ export class MiningProbe {
           ? !job.recall && this.systems.orbitTarget !== job.targetId
           : !this.systems.stopped) ||
         this.ship.lockedRooms?.has('probeBay') ||
-        !target ||
-        target.kind !== 'planet' ||
-        !this.systems.universe.isKnown(job.targetId) ||
+        (job.science !== undefined
+          ? !job.science ||
+            !site ||
+            typeof job.science.collected !== 'boolean' ||
+            orbital === !!site.position ||
+            (!orbital && !sameTile(job.route?.at(-1), site.position)) ||
+            (job.science.collected &&
+              !['returning', 'raising', 'repressurizing'].includes(job.phase))
+          : !target || target.kind !== 'planet' || !this.systems.universe.isKnown(job.targetId)) ||
         !Object.hasOwn(phaseLabels, job.phase) ||
         !validEvaRoute(job.route) ||
         (!orbital && !sameTile(job.route[0], bay.guide)) ||
@@ -593,8 +654,10 @@ export class MiningProbe {
         job.cargo < 0 ||
         job.cargo > bay.capacity ||
         !Number.isSafeInteger(job.sourceStock) ||
-        job.sourceStock < 1 ||
-        this.systems.universe.remaining(job.targetId) !== job.sourceStock - job.cargo ||
+        (job.science
+          ? job.sourceStock !== 0 || job.cargo !== 0
+          : job.sourceStock < 1 ||
+            this.systems.universe.remaining(job.targetId) !== job.sourceStock - job.cargo) ||
         (job.cargo > 0 &&
           !['returning', 'raising', 'repressurizing', 'pickup', 'delivery'].includes(job.phase)) ||
         (job.cargo === 0 && ['pickup', 'delivery'].includes(job.phase)) ||

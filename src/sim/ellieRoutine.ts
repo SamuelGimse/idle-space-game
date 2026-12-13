@@ -26,7 +26,7 @@ import type {
 } from './world.ts';
 
 export type ChildActivity =
-  'bunk' | 'childStool' | 'desk' | 'ellie' | 'garden' | 'wash' | 'television';
+  'bunk' | 'childStool' | 'desk' | 'ellie' | 'garden' | 'wash' | 'television' | 'childPilotSeat';
 
 type PlayState = {
   id: EllieGame;
@@ -35,10 +35,13 @@ type PlayState = {
   elapsed: number | null;
 };
 
+type Sighting = { name: string; reaction: string; elapsed: number };
+
 const playRooms = ['cabin', 'kitchen'] as const;
 
 const goals: Record<ChildActivity, Destination> = {
   bunk: { id: 'bunk', tiles: [{ x: 14, y: 4 }], facing: 'west' },
+  childPilotSeat: { id: 'childPilotSeat', tiles: [], facing: 'east' },
   childStool: { id: 'childStool', tiles: [], facing: 'north' },
   desk: { id: 'desk', tiles: [{ x: 24, y: 9 }], facing: 'north' },
   ellie: { id: 'ellie', tiles: [{ x: 14, y: 14 }], facing: 'east' },
@@ -51,6 +54,7 @@ export class EllieRoutine {
   readonly travel: Journey;
   private goalId: ChildActivity = 'garden';
   private currentPlay: PlayState | null = null;
+  private sighting: Sighting | null = null;
 
   constructor(world: GameState, actor?: Actor) {
     this.travel = new Journey(
@@ -73,15 +77,40 @@ export class EllieRoutine {
       goalId: this.goalId,
       travel: this.travel.snapshot(),
       ...(play ? { play: { ...play, origin: { ...play.origin } } } : {}),
+      ...(this.sighting ? { sighting: { ...this.sighting } } : {}),
     };
   }
 
   restore(saved: ReturnType<EllieRoutine['snapshot']>): void {
     if (!Object.hasOwn(goals, saved.goalId)) throw new Error('Invalid Ellie activity');
     this.validatePlay(saved);
+    const sighting = saved.sighting;
+    if (
+      (saved.goalId === 'childPilotSeat') !== !!sighting ||
+      (sighting &&
+        (!this.travel.ship.starterDeck ||
+          saved.play !== undefined ||
+          typeof sighting.name !== 'string' ||
+          !sighting.name ||
+          sighting.name.length > 90 ||
+          typeof sighting.reaction !== 'string' ||
+          !sighting.reaction ||
+          sighting.reaction.length > 240 ||
+          !Number.isFinite(sighting.elapsed) ||
+          sighting.elapsed < 0 ||
+          sighting.elapsed >= 14 ||
+          saved.travel.order?.id !== 'childPilotSeat' ||
+          saved.travel.order.tiles.length !== 1 ||
+          !this.destination('childPilotSeat').tiles.some(
+            ({ x, y }) =>
+              x === saved.travel.order?.tiles[0]?.x && y === saved.travel.order?.tiles[0]?.y,
+          )))
+    )
+      throw new Error('Invalid wildlife observation');
     this.goalId = saved.goalId;
     this.travel.restore(saved.travel);
     this.currentPlay = saved.play ? { ...saved.play, origin: { ...saved.play.origin } } : null;
+    this.sighting = sighting ? { ...sighting } : null;
   }
 
   get feet(): FloorTile {
@@ -105,6 +134,22 @@ export class EllieRoutine {
     return play && play.elapsed !== null ? { id: play.id, elapsed: play.elapsed } : undefined;
   }
 
+  get wildlifeReaction(): string | null {
+    return this.arrived ? (this.sighting?.reaction ?? null) : null;
+  }
+
+  get watchingWildlife(): boolean {
+    return this.sighting !== null;
+  }
+
+  watchWildlife(name: string, reaction: string): boolean {
+    if (!this.travel.ship.starterDeck || this.sighting || !this.canReach('childPilotSeat'))
+      return false;
+    this.setActivity('childPilotSeat');
+    this.sighting = { name, reaction, elapsed: 0 };
+    return true;
+  }
+
   get activity(): string {
     if (this.travel.state === 'blocked') return 'Waiting for a clear path';
     if (this.currentPlay) {
@@ -120,6 +165,8 @@ export class EllieRoutine {
     switch (this.goalId) {
       case 'bunk':
         return 'In bed';
+      case 'childPilotSeat':
+        return 'Watching ' + (this.sighting?.name ?? 'space');
       case 'childStool':
         return 'At the dining stool';
       case 'desk':
@@ -164,6 +211,7 @@ export class EllieRoutine {
   setActivity(id: ChildActivity): void {
     if (this.goalId === id && !this.currentPlay) return;
     this.currentPlay = null;
+    this.sighting = null;
     this.goalId = id;
     this.travel.go(this.destination(id));
   }
@@ -174,6 +222,7 @@ export class EllieRoutine {
     const play = { id, origin, step: 0, elapsed: null };
     const destination = this.playDestination(play);
     if (!this.travel.canReach(destination)) return false;
+    this.sighting = null;
     this.currentPlay = play;
     this.goalId = 'ellie';
     this.travel.go(destination);
@@ -188,6 +237,10 @@ export class EllieRoutine {
     const play = this.currentPlay;
     const lapping = !!play && playsInLaps(play.id);
     this.travel.tick(lapping && play.elapsed !== null ? seconds * 1.65 : seconds);
+    if (this.sighting) {
+      if (this.arrived) this.sighting.elapsed += seconds;
+      if (this.sighting.elapsed >= 14 || this.travel.state === 'blocked') this.setActivity('ellie');
+    }
     if (!play) return;
     if (this.travel.state === 'blocked') {
       this.stopPlay();

@@ -104,6 +104,8 @@ jobs:
         run: python qa/phase4/browser-progression.py
       - name: Fresh compact progression from Svale to Pip and hull expansion
         run: python qa/phase4/browser-starter-progression.py
+      - name: Deep Space map, archive and tethered expedition
+        run: python qa/phase4/browser-deep-space.py
       - name: Live corridor construction and portable save (Vue)
         run: python qa/phase4/browser-corridors.py
       - name: Native touch pinch and selection

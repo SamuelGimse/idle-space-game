@@ -1,0 +1,184 @@
+import {
+  expect,
+  test,
+} from 'vitest';
+
+import {
+  createStarterHome,
+} from '../src/content/home.ts';
+import {
+  simulationStep,
+} from '../src/sim/clock.ts';
+import {
+  planFlight,
+} from '../src/sim/exploration.ts';
+import {
+  firstRuinId,
+} from '../src/sim/megaStructures.ts';
+import {
+  CrewSession,
+} from '../src/sim/session.ts';
+
+const homePlanet = 'sector:0:0:planet';
+
+function fresh(locked = true): CrewSession {
+  const session = new CrewSession(createStarterHome(locked), undefined, 0);
+  session.director.setClock(420);
+  return session;
+}
+
+function explorer(session: CrewSession) {
+  if (!session.deepSpace) throw new Error('The compact starter must support exploration');
+  return session.deepSpace;
+}
+
+function waitFor(session: CrewSession, condition: () => boolean, limit = 240): void {
+  for (let frame = 0; frame < limit / simulationStep; frame++) {
+    if (condition()) return;
+    session.tick(simulationStep);
+  }
+  expect(
+    condition(),
+    [
+      session.status,
+      session.navigationSummary,
+      session.evaReadout?.phase,
+      session.probeReadout?.status,
+    ].join(' · '),
+  ).toBe(true);
+}
+
+test('steers the fresh compact ship to a surveyed sector and resumes the same waypoint after reload', () => {
+  const session = fresh();
+  const sector = { x: 0, y: -1 };
+  expect(explorer(session).archive.hasSurveyed(sector.x, sector.y)).toBe(false);
+  expect(session.setSurveyCourse({ sector })).toBe(true);
+  const waypoint = session.systems.cruiseCourse?.waypoint;
+  expect(waypoint).toBeDefined();
+  session.tick(4);
+  expect(session.systems.speed).toBeGreaterThan(0);
+  const loaded = fresh();
+  loaded.restore(session.snapshot());
+  expect(loaded.systems.cruiseCourse?.waypoint).toEqual(waypoint);
+  expect(loaded.systems.position).toEqual(session.systems.position);
+  waitFor(loaded, () => !loaded.systems.cruiseCourse && loaded.systems.stopped);
+  expect(loaded.systems.position.x).toBeCloseTo(waypoint?.x ?? 0, 3);
+  expect(loaded.systems.position.y).toBeCloseTo(waypoint?.y ?? 0, 3);
+  expect(explorer(loaded).archive.hasSurveyed(sector.x, sector.y)).toBe(true);
+  expect(loaded.systems.collisions).toBe(0);
+});
+
+test('first ruin requires a scan, docking, a tethered excursion, and physical return before archiving an artifact', () => {
+  let session = fresh();
+  expect(session.requestRestoration('storage')).toBe(true);
+  waitFor(session, () => session.cargoRestored);
+  expect(explorer(session).scanStructure(firstRuinId)).toBe(false);
+  expect(session.setSurveyCourse({ sector: { x: 0, y: -1 } })).toBe(true);
+  waitFor(session, () => !session.systems.cruiseCourse && session.systems.stopped);
+  expect(explorer(session).scanStructure(firstRuinId)).toBe(true);
+  const dock = explorer(session).structure(firstRuinId)?.docks[0];
+  const access = dock?.chambers[0];
+  const next = dock?.chambers[1];
+  if (!dock || !access || !next) throw new Error('The first ruin is missing its entry chambers');
+  expect(access.accessible).toBe(true);
+  expect(next.accessible).toBe(false);
+  expect(session.requestSurveyEva(access.id)).toBe(false);
+  expect(session.setSurveyCourse({ structure: firstRuinId, dock: dock.id })).toBe(true);
+  waitFor(session, () => !session.systems.cruiseCourse && session.systems.stopped);
+  expect(explorer(session).structure(firstRuinId)?.docks[0]?.docked).toBe(true);
+
+  session.director.setClock(420);
+  waitFor(session, () => session.canStartEva);
+  expect(session.requestSurveyEva(next.id)).toBe(false);
+  expect(session.requestSurveyEva(access.id)).toBe(true);
+  waitFor(session, () => session.evaReadout?.phase === 'outbound' && !!session.evaVisuals?.outside);
+  expect(session.setSurveyCourse({ sector: { x: 0, y: 0 } })).toBe(false);
+  expect(explorer(session).finding(access.id)).toBe(false);
+  const checkpoint = session.snapshot();
+  const loaded = fresh();
+  loaded.restore(checkpoint);
+  expect(loaded.snapshot().eva).toEqual(checkpoint.eva);
+  session = loaded;
+  session.recallEva();
+  waitFor(session, () => !session.evaReadout?.active);
+  expect(explorer(session).finding(access.id)).toBe(false);
+  expect(explorer(session).archive.progress.artifacts).toBe(0);
+  expect(session.systems.evaLocked).toBe(false);
+
+  session.director.setClock(420);
+  waitFor(session, () => session.canStartEva);
+  expect(session.requestSurveyEva(access.id)).toBe(true);
+  waitFor(session, () => session.evaReadout?.phase === 'work');
+  expect(session.evaVisuals?.working).toBe(true);
+  expect(explorer(session).finding(access.id)).toBe(false);
+  waitFor(session, () => session.evaReadout?.phase === 'inbound');
+  expect(explorer(session).finding(access.id)).toBe(false);
+  waitFor(session, () => !session.evaReadout?.active);
+  expect(explorer(session).finding(access.id, 'eva')).toBe(true);
+  expect(explorer(session).archive.entry('artifact|' + access.id)?.name).toBe('Witness plate');
+  expect(explorer(session).structure(firstRuinId)?.docks[0]?.chambers[1]?.accessible).toBe(true);
+  expect(session.requestSurveyEva(access.id)).toBe(false);
+  const restored = fresh();
+  restored.restore(session.snapshot());
+  expect(explorer(restored).archive.entries).toEqual(explorer(session).archive.entries);
+  expect(explorer(restored).archive.progress.artifacts).toBe(1);
+}, 30_000);
+
+test('the orbital science probe charts a planet after physical return without consuming or transferring ore', () => {
+  const session = fresh(false);
+  const systems = session.systems;
+  const target = systems.target(homePlanet);
+  if (!target) throw new Error('The starter planet does not exist');
+  systems.universe.observe(homePlanet);
+  const approach = planFlight(
+    { x: target.position.x - target.radius - 900, y: target.position.y },
+    homePlanet,
+    systems.hull,
+    [target],
+  ).at(-1);
+  if (!approach) throw new Error('No unobstructed planet approach');
+  systems.restore({ ...systems.snapshot(), position: approach });
+  const sourceOre = systems.universe.remaining(homePlanet);
+  const shipOre = session.ironOre.total;
+  expect(session.launchSurveyProbe(homePlanet)).toBe(false);
+  expect(explorer(session).recordPlanet(homePlanet, 'scan')).toBe(true);
+  expect(session.launchSurveyProbe(homePlanet)).toBe(false);
+  expect(session.enterOrbit(homePlanet)).toBe(true);
+  session.director.setClock(540);
+  expect(session.surveyProbeRequirement(homePlanet)).toBeNull();
+  expect(session.launchSurveyProbe(homePlanet)).toBe(true);
+  waitFor(session, () => session.probeReadout?.flight !== null && !!session.probePosition);
+  expect(session.probeReadout?.surveying).toBe(true);
+  expect(explorer(session).finding(homePlanet, 'probe')).toBe(false);
+  const active = session.snapshot();
+  const resumed = fresh(false);
+  resumed.restore(active);
+  expect(resumed.snapshot().probe).toEqual(active.probe);
+  waitFor(resumed, () => !resumed.probeReadout?.active);
+  expect(explorer(resumed).finding(homePlanet, 'probe')).toBe(true);
+  expect(explorer(resumed).archive.entry(homePlanet)?.findings.at(-1)?.detail).toContain(
+    'Samples returned',
+  );
+  expect(resumed.systems.universe.remaining(homePlanet)).toBe(sourceOre);
+  expect(resumed.ironOre.total).toBe(shipOre);
+  expect(resumed.systems.orbitTarget).toBe(homePlanet);
+  expect(resumed.launchSurveyProbe(homePlanet)).toBe(false);
+});
+
+test('accepts a published pre-survey save and rejects an invalid archive transactionally', () => {
+  const session = fresh();
+  const old = session.snapshot();
+  delete old.deepSpace;
+  const continued = fresh();
+  continued.restore(old);
+  expect(explorer(continued).archive.entries).toEqual([]);
+  expect(continued.systems.snapshot()).toEqual(old.systems);
+  expect(explorer(continued).observeContact('encounter:ghostSignal:0:-1', 'scan')).toBe(true);
+  const saved = continued.snapshot();
+  expect(() =>
+    continued.restore({
+      ...saved,
+      deepSpace: { version: 1, entries: [], charted: [[0, 10, 4]] },
+    })).toThrow('Invalid chart order');
+  expect(continued.snapshot()).toEqual(saved);
+});

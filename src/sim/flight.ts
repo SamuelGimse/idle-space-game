@@ -77,6 +77,7 @@ export type CruiseCourse = {
   heading: number;
   speed: number;
   obstacles: 'avoid' | 'stop';
+  waypoint?: FloorTile;
 };
 
 function validCruise(course: CruiseCourse, speedLimit: number): boolean {
@@ -88,7 +89,8 @@ function validCruise(course: CruiseCourse, speedLimit: number): boolean {
     Number.isFinite(course.speed) &&
     course.speed >= 1 &&
     course.speed <= speedLimit &&
-    (course.obstacles === 'avoid' || course.obstacles === 'stop')
+    (course.obstacles === 'avoid' || course.obstacles === 'stop') &&
+    (course.waypoint === undefined || (course.obstacles === 'avoid' && pointValid(course.waypoint)))
   );
 }
 const zero = (): FloorTile => ({ x: 0, y: 0 });
@@ -200,7 +202,9 @@ export class ShipSystems {
   }
 
   get cruiseCourse(): CruiseCourse | null {
-    return this.course ? { ...this.course } : null;
+    const course = this.course;
+    if (!course) return null;
+    return course.waypoint ? { ...course, waypoint: { ...course.waypoint } } : { ...course };
   }
 
   get evaLocked(): boolean {
@@ -732,17 +736,39 @@ export class ShipSystems {
     this.manualRequested = false;
     this.autoTarget = null;
     this.autoRoute = [];
-    this.course = { ...course };
+    this.course = course.waypoint ? { ...course, waypoint: { ...course.waypoint } } : { ...course };
     this.courseStopsAtEnd = false;
     this.braking = this.speed > epsilon;
     this.releaseKeys();
     return true;
   }
 
+  setWaypoint(point: FloorTile): boolean {
+    if (!pointValid(point) || this.evaHold || this.manualRequested) return false;
+    const hull = this.hull;
+    const nearby = this.universe.around(point, hullRadius(hull) + 350);
+    if (!canOccupy(point, hull, nearby)) return false;
+    const { x, y } = difference(point, this.location);
+    const heading = ((Math.atan2(x, -y) * 180) / Math.PI + 360) % 360;
+    return this.setCruise({ heading, speed: maximumSpeed, obstacles: 'avoid', waypoint: point });
+  }
+
   private planCruise(course: CruiseCourse): FloorTile[] {
     const radians = (course.heading * Math.PI) / 180;
-    const bearing = { x: Math.sin(radians), y: -Math.cos(radians) };
-    const end = plus(this.location, scaled(bearing, cruiseDistance));
+    const delta = course.waypoint ? difference(course.waypoint, this.location) : null;
+    const distance = delta ? length(delta) : Infinity;
+    if (distance <= epsilon) {
+      this.courseStopsAtEnd = true;
+      return [];
+    }
+    const bearing = delta
+      ? scaled(delta, 1 / distance)
+      : { x: Math.sin(radians), y: -Math.cos(radians) };
+    const step = Math.min(cruiseDistance, distance);
+    const end =
+      course.waypoint && distance <= step
+        ? course.waypoint
+        : plus(this.location, scaled(bearing, step));
     if (!pointValid(end)) return [];
     const hull = this.hull;
     const reach = hullRadius(hull);
@@ -753,7 +779,7 @@ export class ShipSystems {
           segmentDistance(target.position, this.location, end) <= reach + target.radius + 250,
       );
     const contact = firstContact(this.location, end, hull, obstacles, cruiseClearance);
-    this.courseStopsAtEnd = false;
+    this.courseStopsAtEnd = !!course.waypoint && distance <= step;
     if (contact > 1) return [end];
     if (course.obstacles === 'stop') {
       const distance = contact * cruiseDistance;
@@ -762,8 +788,15 @@ export class ShipSystems {
     }
 
     // Plan against inflated obstacles so orbital drift does not erase the detour clearance.
-    for (const lookAhead of [cruiseDistance, cruiseDistance + 550, cruiseDistance + 1100]) {
-      const rejoin = plus(this.location, scaled(bearing, lookAhead));
+    for (const lookAhead of new Set([
+      step,
+      Math.min(distance, step + 550),
+      Math.min(distance, step + 1100),
+    ])) {
+      const rejoin =
+        course.waypoint && distance <= lookAhead
+          ? course.waypoint
+          : plus(this.location, scaled(bearing, lookAhead));
       if (!pointValid(rejoin)) break;
       const local = this.universe.inBounds(segmentBounds(this.location, rejoin, reach + 420));
       const spaced = local
@@ -776,7 +809,10 @@ export class ShipSystems {
           return { ...target, radius: target.radius + Math.max(0, Math.min(10, gap - 1)) };
         });
       const detour = planFlight(this.location, '', hull, spaced, rejoin);
-      if (detour.length) return detour;
+      if (detour.length) {
+        this.courseStopsAtEnd = !!course.waypoint && distance <= lookAhead;
+        return detour;
+      }
     }
     return [];
   }
@@ -1250,7 +1286,7 @@ export class ShipSystems {
         this.manualRequested ||
         !validCruise(course, boost ? boostedSpeed : maximumSpeed) ||
         typeof saved?.cruiseStop !== 'boolean' ||
-        (saved.cruiseStop && course.obstacles !== 'stop'))
+        (saved.cruiseStop && course.obstacles !== 'stop' && !course.waypoint))
     )
       throw new Error('Invalid cruise course');
     if (!course && saved?.cruiseStop !== undefined) throw new Error('Invalid cruise stop state');
@@ -1279,6 +1315,12 @@ export class ShipSystems {
       if (length(difference(end, point)) > 1e-6) valid = false;
       previous = point;
     }
+    if (
+      course?.waypoint &&
+      this.courseStopsAtEnd &&
+      length(difference(route.at(-1) ?? this.location, course.waypoint)) > epsilon
+    )
+      valid = false;
     if (course && !valid) {
       this.autoRoute = [];
       this.courseStopsAtEnd = false;

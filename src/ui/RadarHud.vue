@@ -106,6 +106,9 @@ function step(direction: number): void {
           Collector
         </button>
       </div>
+      <slot
+        name="survey"
+      />
       <small
         v-if="svaleNotice"
       >{{ svaleNotice }} · Svale</small>
@@ -250,6 +253,21 @@ button {
 }
 button:hover {
   background: #4b4337;
+}
+:slotted(button) {
+  width: 100%;
+  min-height: 29px;
+  margin-block: 4px;
+  padding: 3px 5px;
+  border: 1px solid #789287;
+  color: #e3efce;
+  background: #253638;
+  font: inherit;
+  cursor: pointer;
+}
+:slotted(button:hover),
+:slotted(button:focus-visible) {
+  background: #364c4a;
 }
 button:disabled {
   opacity: 0.4;

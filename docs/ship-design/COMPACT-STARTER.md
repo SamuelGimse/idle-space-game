@@ -101,6 +101,38 @@ Rare giant planets span several sectors. Distant wrecks range from small
 derelicts to large installations. Search an ice comet while stopped in range.
 A successful search stores frozen seeds in the Storage Coffin.
 
+## Deep Space Exploration
+
+Open **Radar**, then **Deep Space** on compact starter v4. The galactic map can
+show sectors, regions, stellar systems, galactic regions and deep space. Select a
+cell or enter signed sector coordinates and plot a course. The ship brakes at
+the waypoint. Visited space and recorded sites stay on the map after reload.
+
+**Survey contacts** lists radar signals and reachable structures. The first
+distress signal can be scanned from home. Some signals require multiple scans
+before decoding. Visible contacts can be observed, and the scan results
+show whether a survey probe or Callum's tethered EVA can investigate further.
+Exterior lights change how nearby animals react. Ellie watches her first
+sightings from the cockpit when her family schedule allows.
+
+Scan a megastructure before approaching its docking positions. After the ship
+holds a berth, order Callum to survey the first accessible chamber by EVA.
+Surveying a chamber can reveal the approach to the next one. Recovered artifacts,
+probe evidence and decoded messages appear in the **Discovery archive**. Higher
+survey ranks extend exploration radar range. Large complexes are rendered in
+local sections, with some berths hours apart at normal drive speed.
+
+On a known planet, use **Scan atmosphere** in the target panel. A restored probe
+can return ecology samples while the ship holds orbit. This is a separate
+sortie from mineral extraction and can run after the local ore is depleted.
+Supervised scans and probe surveys cover all eight planet environments.
+
+The twelve biomes alter the local view, material distribution and wildlife.
+The cockpit receiver keeps its existing sound switch and stays quiet when
+muted, hidden or viewed from outside. Deep Space uses the existing compact v4
+save slot. Earlier v4 saves acquire an empty discoveries archive on first load
+and keep the ship and resources.
+
 ## Verification
 
 Run the normal project checks and the compact browser check after a Vite build.

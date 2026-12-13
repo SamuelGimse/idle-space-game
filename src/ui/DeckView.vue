@@ -41,6 +41,9 @@ import {
   default as CruiseControl,
 } from './CruiseControl.vue';
 import {
+  default as DeepSpacePanel,
+} from './DeepSpacePanel.vue';
+import {
   default as DroneControl,
 } from './DroneControl.vue';
 import {
@@ -99,6 +102,7 @@ import {
 } from './WorkQueuePanel.vue';
 
 const props = defineProps<{ sprites: SpriteSet }>();
+const deepSpaceOpen = ref(false);
 const {
   stationFor,
   workPcAvailable,
@@ -116,6 +120,11 @@ const {
   builderAssignment,
   roomRecipes,
   starterDeck,
+  surveySession,
+  surveyRevision,
+  planetSurvey,
+  scanPlanet,
+  launchPlanetSurvey,
   legacyLayout,
   upgradeOptions,
   craftPowerSummary,
@@ -239,6 +248,7 @@ const {
   selectedBow,
   select,
   ellieStatus,
+  wildlifeReaction,
   active,
   cancel,
   hasHint,
@@ -457,7 +467,9 @@ function changeTransportPolicy(event: Event): void {
               :src="sprites.ellie"
               alt=""
             >
-            <span><strong>Ellie</strong><small>{{ ellieStatus }}</small></span>
+            <span><strong>Ellie</strong><small
+              :title="wildlifeReaction ?? undefined"
+            >{{ ellieStatus }}</small></span>
           </button>
           <ShipClock
             :minute="minute"
@@ -554,12 +566,29 @@ function changeTransportPolicy(event: Event): void {
         @course="setRadarCourse"
         @exit-manual="exitManualFlight"
       >
+        <template
+          #survey
+        >
+          <button
+            v-if="starterDeck"
+            type="button"
+            @click="deepSpaceOpen = true"
+          >
+            Deep Space
+          </button>
+        </template>
         <DroneControl
           v-if="droneReadout?.active || droneReadout?.queued"
           :drone="droneReadout"
           @recall="recallMiningDrone"
         />
       </RadarHud>
+      <DeepSpacePanel
+        v-if="deepSpaceOpen"
+        :session="surveySession"
+        :revision="surveyRevision"
+        @close="deepSpaceOpen = false"
+      />
       <PowerHud
         v-if="powerMode"
         :power="solar"
@@ -1305,6 +1334,13 @@ function changeTransportPolicy(event: Event): void {
               <small>Radar L{{ radar.level }} · {{ radar.range }} px ·
                 {{ radar.discoveries }} discoveries</small>
               <button
+                v-if="starterDeck"
+                type="button"
+                @click="deepSpaceOpen = true"
+              >
+                Deep Space
+              </button>
+              <button
                 v-if="legacyLayout"
                 type="button"
                 :disabled="radar.level >= 3"
@@ -1447,6 +1483,47 @@ function changeTransportPolicy(event: Event): void {
                   }}</strong>
                 </template>
               </div>
+              <section
+                v-if="planetSurvey"
+                aria-label="Planet survey"
+              >
+                <button
+                  v-if="!planetSurvey.scanned"
+                  type="button"
+                  :disabled="!planetSurvey.canScan"
+                  @click="scanPlanet(targetView.id)"
+                >
+                  Scan atmosphere
+                </button>
+                <template
+                  v-else
+                >
+                  <strong>{{ planetSurvey.environment.name }} world</strong>
+                  <p>{{ planetSurvey.environment.description }}</p>
+                  <template
+                    v-if="planetSurvey.sampled"
+                  >
+                    <p>{{ planetSurvey.environment.ecosystem }}</p>
+                    <p>{{ planetSurvey.environment.samples.join(' · ') }}</p>
+                  </template>
+                  <template
+                    v-else
+                  >
+                    <button
+                      type="button"
+                      :disabled="!!planetSurvey.probeRequirement"
+                      @click="launchPlanetSurvey(targetView.id)"
+                    >
+                      Launch ecology probe
+                    </button>
+                    <small
+                      v-if="planetSurvey.probeRequirement"
+                    >{{
+                      planetSurvey.probeRequirement
+                    }}</small>
+                  </template>
+                </template>
+              </section>
               <section
                 v-if="targetView.svaleLog"
                 aria-label="Svale log"

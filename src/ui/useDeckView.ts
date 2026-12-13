@@ -183,6 +183,10 @@ export function useDeckView(sprites: SpriteSet) {
         state: door.open ? 'Open' : 'Shut',
       }));
   });
+  const wildlifeReaction = computed(() => {
+    void queueRevision.value;
+    return ellie.wildlifeReaction;
+  });
   const ellieStatus = computed(() => {
     void minute.value;
     void queueRevision.value;
@@ -499,6 +503,28 @@ export function useDeckView(sprites: SpriteSet) {
   });
   const selectedSpaceTarget = ref<SpaceTargetId | null>(null);
   const radarSelection = ref<SpaceTargetId | null>(null);
+  const planetSurvey = computed(() => {
+    void queueRevision.value;
+    const id = selectedSpaceTarget.value;
+    if (!id || !session.deepSpace) return undefined;
+    const planet = session.deepSpace.planet(id);
+    return planet
+      ? {
+        ...planet,
+        probeRequirement:
+          planet.scanned && !planet.sampled ? session.surveyProbeRequirement(id) : null,
+      }
+      : undefined;
+  });
+  function scanPlanet(id: SpaceTargetId): void {
+    if (!session.deepSpace?.recordPlanet(id, 'scan')) inform('Move within survey range to scan.');
+    queueRevision.value++;
+  }
+  function launchPlanetSurvey(id: SpaceTargetId): void {
+    if (!session.launchSurveyProbe(id))
+      inform('Check orbit, the probe cradle and crew availability.');
+    queueRevision.value++;
+  }
   const selectedFurniture = ref('');
   const targetView = computed(() => {
     void queueRevision.value;
@@ -635,6 +661,7 @@ export function useDeckView(sprites: SpriteSet) {
       flightOrbit: session.systems.orbitPath,
       flightThrust: session.systems.thrust,
       universe: session.systems.universe,
+      ...(session.deepSpace ? { deepSpace: session.deepSpace } : {}),
       ...(session.miningVisuals
         ? { mining: session.miningVisuals, collectorBlocked: session.collectorBlocked }
         : {}),
@@ -1489,6 +1516,11 @@ export function useDeckView(sprites: SpriteSet) {
     craftingRecipes,
     roomRecipes,
     starterDeck: session.starterDeck,
+    surveySession: session,
+    surveyRevision: queueRevision,
+    planetSurvey,
+    scanPlanet,
+    launchPlanetSurvey,
     legacyLayout,
     upgradeOptions,
     craftPowerSummary,
@@ -1643,6 +1675,7 @@ export function useDeckView(sprites: SpriteSet) {
     selectedBow,
     select,
     ellieStatus,
+    wildlifeReaction,
     active,
     cancel,
     hasHint,

@@ -5,6 +5,9 @@ import {
 import {
   ShipAudio,
 } from '../platform/shipAudio.ts';
+import type {
+  DeepSpaceExpedition,
+} from '../sim/deepSpaceExpedition.ts';
 import {
   droneDockExterior,
 } from '../sim/droneDock.ts';
@@ -43,6 +46,9 @@ import {
   sternOffsetFor,
   tilePosition,
 } from '../sim/shipGeometry.ts';
+import {
+  biomeAt,
+} from '../sim/spaceBiomes.ts';
 import type {
   PipPose,
 } from '../sim/transportBot.ts';
@@ -88,6 +94,11 @@ import {
   position,
   tile,
 } from './deck.ts';
+import {
+  paintDeepSpace,
+  paintDeepSpaceAttachedFauna,
+  paintDeepSpaceBackground,
+} from './deepSpaceArt.ts';
 import {
   depthOrder,
   type DrawItem,
@@ -248,6 +259,7 @@ export type SceneOptions = {
   restorationWeld?: { progress: number };
   solarEnabled?: boolean;
   flightPosition?: FloorTile;
+  deepSpace?: DeepSpaceExpedition;
   flightRoute?: readonly FloorTile[];
   shipHeading?: ShipTurn;
   flightThrust?: FloorTile;
@@ -1211,8 +1223,15 @@ export function startScene(
           ));
       composite.restore();
     }
+    const display = flightView.frame(now, {
+      position: state.flightPosition ?? { x: 0, y: 0 },
+      time: state.universe?.time ?? time,
+    });
+    const flight = display.position;
+    const biome = state.deepSpace ? biomeAt(flight) : undefined;
     audio.update(
       {
+        ...(biome ? { deepSpaceBiome: biome } : {}),
         interior: !camera.exteriorView,
         helmet: camera.exteriorView && !!state.eva?.outside,
         listener: rotateAround(camera.toWorld(camera.center), shipAnchor, -displayedHeading),
@@ -1224,17 +1243,30 @@ export function startScene(
       },
       time,
     );
-    const display = flightView.frame(now, {
-      position: state.flightPosition ?? { x: 0, y: 0 },
-      time: state.universe?.time ?? time,
-    });
-    const flight = display.position;
     renderedFlight = state.flightPosition ? flight : undefined;
     renderedAt = display.time;
     const origin = camera.toWorld({ x: 0, y: 0 });
+    const edge = camera.toWorld({ x: canvas.width, y: canvas.height });
+    const bounds = {
+      x: flight.x + origin.x - shipAnchor.x,
+      y: flight.y + origin.y - shipAnchor.y,
+      width: edge.x - origin.x,
+      height: edge.y - origin.y,
+    };
     const mining = state.mining?.visuals;
     const relativePoint = (point: FloorTile) =>
       camera.toViewport({ x: shipAnchor.x + point.x, y: shipAnchor.y + point.y });
+    const deepView = state.deepSpace
+      ? {
+        bounds,
+        toViewport: (point: FloorTile) =>
+          relativePoint({ x: point.x - flight.x, y: point.y - flight.y }),
+        zoom: camera.zoom,
+        time: display.time,
+        reduced: !!state.reducedEffects,
+        contacts: state.deepSpace.contacts(bounds, display.time),
+      }
+      : undefined;
     drawStarfield(
       screen,
       canvas.width,
@@ -1244,7 +1276,9 @@ export function startScene(
         y: flight.y + origin.y,
       },
       world.starterDeck === true,
+      biome ? { biome, time: display.time, reduced: !!state.reducedEffects } : undefined,
     );
+    if (deepView) paintDeepSpaceBackground(screen, deepView);
     if (camera.exteriorView && state.flightRoute?.length) {
       screen.save();
       screen.strokeStyle = '#73bacab0';
@@ -1301,15 +1335,14 @@ export function startScene(
       }
     });
     {
-      const edge = camera.toWorld({ x: canvas.width, y: canvas.height });
       const margin = spaceObjectPadding(camera.zoom);
       const targets =
         state.universe?.inBounds(
           {
-            x: flight.x + origin.x - shipAnchor.x - margin,
-            y: flight.y + origin.y - shipAnchor.y - margin,
-            width: edge.x - origin.x + 2 * margin,
-            height: edge.y - origin.y + 2 * margin,
+            x: bounds.x - margin,
+            y: bounds.y - margin,
+            width: bounds.width + 2 * margin,
+            height: bounds.height + 2 * margin,
           },
           display.time,
         ) ?? spaceTargets;
@@ -1339,7 +1372,7 @@ export function startScene(
           (state.universe?.remaining(target.id) === 0 ||
             (target.id === 'wreck' && !!state.wreckSalvaged));
         if (target.kind === 'planet') {
-          paintPlanet(screen, target, point, radius);
+          paintPlanet(screen, target, point, radius, !!state.deepSpace);
         } else {
           paintSpaceObject(screen, target, point, radius, time, !!state.reducedEffects, salvaged);
         }
@@ -1377,6 +1410,33 @@ export function startScene(
       }
       screen.restore();
     }
+    if (deepView) paintDeepSpace(screen, deepView);
+    if (deepView && camera.exteriorView && state.deepSpace?.lights) {
+      const cockpit = world.rooms.find((room) => room.id === 'cockpit');
+      if (cockpit) {
+        const bow = {
+          x: (cockpit.x + cockpit.width) * tile,
+          y: (cockpit.y + cockpit.height / 2) * tile,
+        };
+        const project = (x: number, y: number) =>
+          camera.toViewport(rotateAround({ x, y }, shipAnchor, displayedHeading));
+        const start = project(bow.x, bow.y);
+        const end = project(bow.x + 290, bow.y);
+        const upper = project(bow.x + 290, bow.y - 94);
+        const lower = project(bow.x + 290, bow.y + 94);
+        const beam = screen.createLinearGradient(start.x, start.y, end.x, end.y);
+        beam.addColorStop(0, '#a7dfc24a');
+        beam.addColorStop(0.38, '#a7dfc21c');
+        beam.addColorStop(1, '#a7dfc200');
+        screen.fillStyle = beam;
+        screen.beginPath();
+        screen.moveTo(start.x, start.y);
+        screen.lineTo(upper.x, upper.y);
+        screen.lineTo(lower.x, lower.y);
+        screen.closePath();
+        screen.fill();
+      }
+    }
     paintOriented(() => {
       if (shipVisible) {
         const destination = camera.toViewport({ x: left, y: top });
@@ -1393,6 +1453,7 @@ export function startScene(
         );
       }
     });
+    if (deepView && camera.exteriorView) paintDeepSpaceAttachedFauna(screen, deepView);
     if (state.probePosition) {
       const point = relativePoint({
         x: state.probePosition.x - flight.x,

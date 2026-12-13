@@ -17,6 +17,7 @@ const phases = ['outbound', 'work', 'inbound', 'returned'] as const;
 
 export type EvaWork =
   | { readonly kind: 'salvage'; readonly targetId: string; readonly unitId: string }
+  | { readonly kind: 'survey'; readonly targetId: string }
   | { readonly kind: 'repair'; readonly targetId: string; readonly damageVersion: number };
 
 export type EvaExcursionPlan = {
@@ -57,7 +58,8 @@ function validWork(work: EvaWork): boolean {
   return (
     typeof work?.targetId === 'string' &&
     !!work.targetId &&
-    ((work.kind === 'salvage' && typeof work.unitId === 'string' && !!work.unitId) ||
+    (work.kind === 'survey' ||
+      (work.kind === 'salvage' && typeof work.unitId === 'string' && !!work.unitId) ||
       (work.kind === 'repair' &&
         Number.isSafeInteger(work.damageVersion) &&
         work.damageVersion >= 0))
@@ -120,7 +122,7 @@ function shipSafe(plan: EvaExcursionPlan, environment: EvaEnvironment): boolean 
 
 function workReady(plan: EvaExcursionPlan, environment: EvaEnvironment): boolean {
   if (!environment.workAvailable) return false;
-  if (plan.work.kind === 'repair') return true;
+  if (plan.work.kind !== 'salvage') return true;
   const target = environment.targets.find(
     (entry) => entry.id === plan.work.targetId && entry.kind === 'wreck',
   );

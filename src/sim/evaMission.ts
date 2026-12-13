@@ -126,6 +126,7 @@ type WorkOwner = {
   deliver(work: EvaWork): boolean;
   /** Repair anchor relative to the ship before applying its heading. */
   repairPoint?(targetId: string): FloorTile | undefined;
+  surveySite?(targetId: string): { position: FloorTile; seconds: number } | undefined;
 };
 
 function same(first: FloorTile, second: FloorTile): boolean {
@@ -290,12 +291,13 @@ export class EvaMission {
     const door = this.ship.doors.find((entry) => entry.id === hatch.innerDoorId);
     if (!exit || !door?.open || !this.travel.canReach(destination('suit', hatch.locker)))
       return false;
-    const repair =
-      work.kind === 'repair' ? this.repairPoint(work.targetId, space.shipPosition) : undefined;
+    const site = work.kind === 'survey' ? this.owner.surveySite?.(work.targetId) : undefined;
+    const point =
+      work.kind === 'repair' ? this.repairPoint(work.targetId, space.shipPosition) : site?.position;
     const route =
       work.kind === 'salvage'
         ? planWreckEvaRoute(space, hatch.guide, work.targetId, clearance)
-        : repair && planEvaRoute(space, hatch.guide, repair, clearance);
+        : point && planEvaRoute(space, hatch.guide, point, clearance);
     if (
       !route ||
       route.some(
@@ -318,7 +320,7 @@ export class EvaMission {
         shipPosition: space.shipPosition,
         clearance,
         speed,
-        workSeconds,
+        workSeconds: site?.seconds ?? workSeconds,
         ...(this.ship.starterDeck ? { drifting: true } : {}),
       },
       hatch,
@@ -358,6 +360,14 @@ export class EvaMission {
     return this.begin(
       { kind: 'repair', targetId, damageVersion: targetId === 'solar' ? this.faultVersion : 0 },
       prepare,
+    );
+  }
+
+  requestSurvey(targetId: string, prepare: () => void): boolean {
+    return (
+      this.ship.starterDeck === true &&
+      this.systems.canHoldForEva() &&
+      this.begin({ kind: 'survey', targetId }, prepare)
     );
   }
 
@@ -552,12 +562,18 @@ export class EvaMission {
           this.finish();
           return;
         }
-        if (work.kind === 'repair') {
-          if (!this.available(work)) return;
-          if (work.targetId === 'solar') {
+        if (work.kind !== 'salvage') {
+          if (!this.available(work)) {
+            if (work.kind === 'survey') this.finish();
+            return;
+          }
+          if (work.kind === 'repair' && work.targetId === 'solar') {
             this.solarDamaged = false;
             this.systems.setEvaSolarDamage(false);
-          } else if (!this.owner.deliver(work)) return;
+          } else if (!this.owner.deliver(work)) {
+            if (work.kind === 'survey') this.finish();
+            return;
+          }
           this.completed++;
           this.finish();
           return;
@@ -630,7 +646,9 @@ export class EvaMission {
         ? repair
           ? { x: repair.x + toolOffset.x, y: repair.y + toolOffset.y }
           : null
-        : (this.systems.target(work.targetId)?.position ?? null);
+        : work.kind === 'survey'
+          ? (this.owner.surveySite?.(work.targetId)?.position ?? null)
+          : (this.systems.target(work.targetId)?.position ?? null);
     const working =
       mission.excursion?.phase === 'work' &&
       this.available(work) &&
@@ -719,6 +737,8 @@ export class EvaMission {
       const canonical = evaAirlockCandidate(space, clearance);
       const door = this.ship.doors.find((entry) => entry.id === hatch?.innerDoorId);
       const work = plan?.work;
+      const surveySite =
+        work?.kind === 'survey' ? this.owner.surveySite?.(work.targetId) : undefined;
       const expectedExit = canonical ? this.exitTile(canonical) : null;
       if (
         !canonical ||
@@ -729,7 +749,7 @@ export class EvaMission {
         plan.orderId !== 'eva:' + (saved.nextId - 1) ||
         plan.clearance !== clearance ||
         plan.speed !== speed ||
-        plan.workSeconds !== workSeconds ||
+        plan.workSeconds !== (surveySite?.seconds ?? workSeconds) ||
         (plan.drifting !== undefined && (plan.drifting !== true || !this.ship.starterDeck)) ||
         (mission.shipRelative !== undefined &&
           (mission.shipRelative !== true || work?.kind !== 'repair')) ||
@@ -752,10 +772,12 @@ export class EvaMission {
         (work.kind === 'salvage'
           ? !this.owner.available(work) ||
             work.unitId !== work.targetId + ':' + this.systems.universe.remaining(work.targetId)
-          : work.kind !== 'repair' ||
-            (work.targetId === 'solar'
-              ? !saved.solarDamaged || work.damageVersion !== saved.faultVersion
-              : !this.owner.available(work))) ||
+          : work.kind === 'survey'
+            ? !surveySite || !this.owner.available(work)
+            : work.kind !== 'repair' ||
+              (work.targetId === 'solar'
+                ? !saved.solarDamaged || work.damageVersion !== saved.faultVersion
+                : !this.owner.available(work))) ||
         (excursion !== null &&
           (!validEvaExcursion(excursion) ||
             JSON.stringify(excursion.plan) !== JSON.stringify(plan)))
@@ -806,7 +828,8 @@ export class EvaMission {
           (!target ||
             target.kind !== 'wreck' ||
             Math.abs(evaDistance(goal, target.position) - target.radius - clearance - 1) > 1e-7)) ||
-        (work.kind === 'repair' && (!repair || (!same(goal, repair) && !recallLegacyRepair)))
+        (work.kind === 'repair' && (!repair || (!same(goal, repair) && !recallLegacyRepair))) ||
+        (work.kind === 'survey' && (!surveySite || !same(goal, surveySite.position)))
       )
         throw new Error('Invalid EVA work anchor');
     } else if (!pending) this.systems.unlockEva();
