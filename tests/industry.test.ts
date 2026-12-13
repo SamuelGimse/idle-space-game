@@ -281,6 +281,154 @@ test('a second physical furnace runs a different metal recipe alongside the orig
   transport(orders, 'coffin');
   expect(stock.view('ironBar').total).toBe(7);
   expect(stock.view('copperBar').total).toBe(9);
+  expect(industry.setAutomatic('furnace', 'R08')).toBe(true);
+  expect(industry.setAutomatic(build.stationId, 'R07')).toBe(true);
+  const preferences = industry.snapshot();
+  industry.restore(preferences);
+  expect(industry.machine('furnace')?.autoRecipeId).toBe('R08');
+  expect(industry.machine(build.stationId)?.autoRecipeId).toBe('R07');
+  orders.receiveMaterial('silicates', 1);
+  industry.automate(true);
+  expect(orders.pending.map((order) => order.recipeId)).toEqual(['R08', 'R07']);
+  expect(orders.manualPendingCount).toBe(0);
+});
+
+test('idle machine automation releases uncollected reservations for a new manual order', () => {
+  const orders = new ProductionOrders({ ironOre: 0, ironBar: 2, copperBar: 1 });
+  orders.submit('auto-machine-1', 'R09', { stationId: 'craftBench' });
+  expect(orders.manualPendingCount).toBe(0);
+  expect(orders.stock('ironBar').reserved).toBe(2);
+  orders.submit('manual-frame', 'R09', { stationId: 'craftBench' });
+  expect(orders.get('auto-machine-1')?.status).toBe('cancelled');
+  expect(orders.get('manual-frame')?.status).toBe('reserved');
+  expect(orders.manualPendingCount).toBe(1);
+});
+
+test('a workbench automatic component waits for idle crew before active crafting', () => {
+  const orders = new ProductionOrders({ ironOre: 0, ironBar: 2, copperBar: 1 });
+  let idle = true;
+  orders.canServiceBackground = () => idle;
+  orders.submit('auto-machine-1', 'R09', { stationId: 'craftBench' });
+  transport(orders, 'coffin');
+  transport(orders, 'craftBench');
+  idle = false;
+  expect(orders.craftingOrder).toBeUndefined();
+  expect(orders.workCraft('auto-machine-1', 100)).toBe(false);
+  expect(orders.get('auto-machine-1')?.progressSeconds).toBe(0);
+  idle = true;
+  expect(orders.craftingOrder?.id).toBe('auto-machine-1');
+  expect(orders.workCraft('auto-machine-1', 100)).toBe(true);
+  transport(orders, 'craftBench');
+  transport(orders, 'coffin');
+  expect(orders.stock('frame').total).toBe(1);
+});
+
+test('an automatic carried load survives a busy queue and reload; its output waits for idle service', () => {
+  const orders = new ProductionOrders({ ironOre: 0, ironBar: 0, silicates: 1 });
+  let idle = true;
+  orders.canServiceBackground = () => idle;
+  orders.submit('auto-machine-1', 'R08', { stationId: 'furnace' });
+  transport(orders, 'coffin');
+  const saved = orders.snapshot();
+  idle = false;
+  orders.restore(saved);
+  transport(orders, 'furnace');
+  orders.tick(100);
+  expect(orders.get('auto-machine-1')?.status).toBe('ready-output');
+  expect(orders.nextTransport(() => true)).toBeNull();
+  expect(orders.stock('glass').total).toBe(0);
+  idle = true;
+  transport(orders, 'furnace');
+  transport(orders, 'coffin');
+  expect(orders.stock('glass').total).toBe(1);
+});
+
+test('a waiting manual component can collect glass from an already paid automatic batch', () => {
+  const orders = new ProductionOrders({ ironOre: 0, ironBar: 0, copperBar: 2, silicates: 1 });
+  orders.canServiceBackground = () => orders.manualPendingCount === 0;
+  orders.submit('auto-machine-1', 'R08', { stationId: 'furnace' });
+  transport(orders, 'coffin');
+  transport(orders, 'furnace');
+  orders.tick(100);
+  orders.submit('manual-circuit', 'R10', { stationId: 'craftBench' });
+  expect(orders.get('manual-circuit')?.status).toBe('waiting-materials');
+  transport(orders, 'furnace');
+  transport(orders, 'coffin');
+  expect(orders.get('manual-circuit')?.status).toBe('reserved');
+  expect(orders.stock('glass').reserved).toBe(1);
+  expect(orders.manualPendingCount).toBe(1);
+});
+
+test('Auto can be configured with a full Work queue and makes glass without occupying a slot', () => {
+  let session = new CrewSession(createStarterHome(false));
+  const initial = session.snapshot();
+  initial.production.stock = { ironOre: 0, ironBar: 2, silicates: 3 };
+  session.restore(initial);
+  session.director.setClock(420);
+  for (let index = 0; index < session.director.capacity; index++)
+    expect(session.director.enqueue('coffee')).toBe(true);
+  expect(session.canOrder).toBe(false);
+  expect(session.setIndustryAutomatic('furnace', 'R08')).toBe(true);
+  session.tick(0.1);
+  expect(session.snapshot().production.orders).toHaveLength(0);
+  for (const order of session.director.queue) session.director.cancel(order.id);
+  until(session, () =>
+    session.snapshot().production.orders.some((order) => order.status === 'carrying-ore'));
+  expect(session.usedCapacity).toBe(0);
+  expect(session.productionRows).toHaveLength(0);
+  const carrying = session.snapshot();
+  session = new CrewSession(createStarterHome(false));
+  session.restore(carrying);
+  expect(session.industry.machine('furnace')?.autoRecipeId).toBe('R08');
+  expect(session.setIndustryAutomatic('furnace', null)).toBe(true);
+  until(session, () => session.materialStock.glass.total === 1);
+  for (let step = 0; step < 300; step++) session.tick(0.1);
+  expect(session.materialStock.glass.total).toBe(1);
+  expect(session.usedCapacity).toBe(0);
+  expect(session.industry.machine('furnace')?.autoRecipeId).toBeUndefined();
+});
+
+test('idle machine production does not wake Callum for a new load at night', () => {
+  const session = new CrewSession(createStarterHome(false));
+  const initial = session.snapshot();
+  initial.production.stock = { ironOre: 0, ironBar: 0, silicates: 2 };
+  session.restore(initial);
+  session.director.setClock(0);
+  expect(session.setIndustryAutomatic('furnace', 'R08')).toBe(true);
+  session.tick(0.1);
+  expect(session.director.phase).toBe('sleep');
+  expect(session.snapshot().production.orders[0]?.status).toBe('reserved');
+  expect(session.usedCapacity).toBe(0);
+});
+
+test('a damaged automatic machine can receive physical repair service without discarding its batch', () => {
+  const world = createStarterHome(false);
+  const stock = new Inventory({ ironOre: 0, ironBar: 0, silicates: 1, serviceKit: 1 });
+  const orders = new ProductionOrders(undefined, stock);
+  const industry = new Industry(world, stock, orders);
+  industry.sync();
+  orders.poweredFor = (order) => industry.operational(order);
+  orders.canServiceBackground = () => orders.manualPendingCount === 0;
+  industry.setAutomatic('furnace', 'R08');
+  industry.automate(true);
+  transport(orders, 'coffin');
+  transport(orders, 'furnace');
+  industry.damage('furnace', 1);
+  expect(industry.repair('furnace')).toBe(true);
+  const repair = orders.pending.find((order) => order.recipeId === 'Z1');
+  if (!repair) throw new Error('Missing service job');
+  transport(orders, 'coffin');
+  transport(orders, 'furnace');
+  const checkpoint = orders.snapshot();
+  orders.restore(checkpoint);
+  expect(orders.snapshot()).toEqual(checkpoint);
+  orders.workCraft(repair.id, 1000, true, (id, order) => industry.complete(id, order));
+  expect(industry.machine('furnace')?.health).toBe(1);
+  orders.tick(100);
+  transport(orders, 'furnace');
+  transport(orders, 'coffin');
+  expect(stock.view('glass').total).toBe(1);
+  expect(stock.view('serviceKit').total).toBe(0);
 });
 
 test('an order short of a known ingredient waits without partially reserving other ingredients', () => {

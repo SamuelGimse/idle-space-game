@@ -5,6 +5,7 @@ This fixture supplies materials through the public save importer, never app inte
 """
 
 import json
+import re
 import runpy
 import subprocess
 from functools import partial
@@ -18,6 +19,7 @@ from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 BASE = runpy.run_path(str(Path(__file__).with_name('browser-restoration.py')))
+PROGRESSION = runpy.run_path(str(Path(__file__).with_name('browser-starter-progression.py')))
 button, close = BASE['button'], BASE['close']
 export_save, import_save, until = BASE['export_save'], BASE['import_save'], BASE['until']
 
@@ -44,7 +46,7 @@ def industry(page, view='recipes'):
     button(page, 'Work PC').click()
     button(page, 'Industry').click()
     panel = page.get_by_role('region', name='Industry and research')
-    panel.get_by_role('button', name={'recipes': 'Crafting', 'machines': 'Machines', 'research': 'Research'}[view], exact=True).click()
+    panel.get_by_role('button', name={'recipes': 'Crafting', 'machines': 'Machines', 'research': 'Research', 'materials': 'Materials'}[view], exact=True).click()
     return panel
 
 
@@ -110,9 +112,34 @@ def run(page, origin, output):
     import_save(page, researched)
     panel = industry(page, 'research')
     expect(panel.get_by_role('button', name='Research Solar Engineering', exact=True)).to_be_disabled()
+    close(page)
+    PROGRESSION['open_station'](page, 13.5, 23.5, 'Smelter')
+    button(page, 'Automatic smelting').click()
+    page.get_by_label('Automatic furnace product', exact=True).select_option('R08')
+    expect(button(page, 'Automatic smelting')).to_have_attribute('aria-pressed', 'true')
+    close(page)
+    automatic = export_save(page)
+    assert next(machine for machine in automatic['industry']['machines'] if machine['id'] == 'furnace')['autoRecipeId'] == 'R08'
+    import_save(page, automatic)
+    button(page, 'Work PC').click()
+    button(page, 'Production').click()
+    expect(page.get_by_text('No jobs in this queue', exact=True)).to_be_visible()
+    expect(page.get_by_role('region', name='Work PC').get_by_text('0/3 slots', exact=True)).to_be_visible()
+    close(page)
+    panel = industry(page, 'materials')
+    glass = panel.get_by_role('button', name=re.compile(r'^Glass · '))
+    until(page, lambda: int(glass.get_attribute('aria-label').split(' · ')[1].split()[0]) > 4, seconds=400)
+    panel.get_by_role('button', name='Machines', exact=True).click()
+    panel.get_by_role('button', name='Inspect Furnace furnace', exact=True).click()
+    expect(panel.get_by_label('Automatic product', exact=True)).to_have_value('R08')
+    page.screenshot(path=output / 'industry-auto.png')
+    panel.get_by_label('Automatic product', exact=True).select_option('')
+    close(page)
+    stopped = export_save(page)
+    assert 'autoRecipeId' not in next(machine for machine in stopped['industry']['machines'] if machine['id'] == 'furnace')
     assert not errors, errors
-    (output / 'industry-ledger.json').write_text(json.dumps(researched, indent=2), encoding='utf-8')
-    print('PASS seeded Industry UI: multi-material costs, physical craft, queued save/import and research')
+    (output / 'industry-ledger.json').write_text(json.dumps(stopped, indent=2), encoding='utf-8')
+    print('PASS seeded Industry UI: graphics, craft, research, portable saves and idle Auto glass without Work slots')
 
 
 def main():

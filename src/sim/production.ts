@@ -45,12 +45,18 @@ export type MachinePriority = (typeof machinePriorities)[number];
 
 const ironOrderPrefix = 'auto-iron-';
 const smeltingOrderPrefix = 'auto-smelt-';
+const machineOrderPrefix = 'auto-machine-';
+
+export function isMachineAutomaticOrder(id: string): boolean {
+  return id.startsWith(machineOrderPrefix);
+}
 
 export function isAutomaticOrder(id: string): boolean {
   return (
     id.startsWith(ironOrderPrefix) ||
     id.startsWith(smeltingOrderPrefix) ||
-    id.startsWith('auto-extract-')
+    id.startsWith('auto-extract-') ||
+    isMachineAutomaticOrder(id)
   );
 }
 
@@ -59,6 +65,7 @@ export function automaticOrderId(recipe: RecipeId, sequence: number): string {
 }
 
 function acceptsRecipe(id: string, recipeId: RecipeId): boolean {
+  if (isMachineAutomaticOrder(id)) return !!recipeFor(recipeId).output;
   if (id.startsWith('auto-extract-')) return recipeFor(recipeId).machine === 'Extraction';
   if (id.startsWith(ironOrderPrefix)) return recipeId === smeltIron.id;
   return !isAutomaticOrder(id) || isAutomaticSmeltingRecipe(recipeId);
@@ -88,6 +95,9 @@ export type ProductionOrder = {
   readonly priority?: OrderPriority;
 };
 type RecipeSelection = Pick<ProductionOrder, 'recipeId' | 'batch' | 'equipmentLevel'>;
+function stationQueueKey(order: Pick<ProductionOrder, 'stationId' | 'recipeId'>): string {
+  return order.stationId + (order.recipeId === 'Z1' ? ':repair-service' : '');
+}
 
 export function productionRecipe(order: RecipeSelection): Recipe {
   const equipment = equipmentForRecipe(order.recipeId);
@@ -281,6 +291,7 @@ export class ProductionOrders {
   poweredFor: ((order: ProductionOrder) => boolean) | null = null;
   canReceive: ((order: ProductionOrder) => boolean) | null = null;
   canFeed: ((order: ProductionOrder) => boolean) | null = null;
+  canServiceBackground: (() => boolean) | null = null;
   onDelivery: ((units: number, workerId: string) => void) | null = null;
 
   constructor(
@@ -305,7 +316,7 @@ export class ProductionOrders {
       (order) => !terminal(order.status) && !canCancelProduction(order),
     );
     if (
-      new Set(active.map((order) => order.stationId)).size !== active.length ||
+      new Set(active.map(stationQueueKey)).size !== active.length ||
       new Set(
         active
           .filter((order) => order.status === 'carrying-ore' || order.status === 'carrying-bar')
@@ -379,7 +390,15 @@ export class ProductionOrders {
   }
 
   get pending(): readonly ProductionOrder[] {
-    return prioritizedOrders([...this.orders.values()].filter((order) => !terminal(order.status)));
+    const orders = prioritizedOrders(
+      [...this.orders.values()].filter((order) => !terminal(order.status)),
+    );
+    return orders.some((order) => isMachineAutomaticOrder(order.id))
+      ? [
+        ...orders.filter((order) => !isMachineAutomaticOrder(order.id)),
+        ...orders.filter((order) => isMachineAutomaticOrder(order.id)),
+      ]
+      : orders;
   }
 
   get pendingCount(): number {
@@ -473,6 +492,7 @@ export class ProductionOrders {
       (order) =>
         order.status === 'smelting' &&
         !isAutonomousRecipe(order.recipeId) &&
+        this.backgroundServiceAllowed(order) &&
         !order.paused &&
         (!this.workClaims.has(order.id) || this.workClaims.get(order.id) === 'primary'),
     );
@@ -524,6 +544,7 @@ export class ProductionOrders {
     const recipe = recipeFor(recipeId);
     if (!acceptsRecipe(id, recipeId))
       throw new Error('Automatic order requires a matching ore smelting recipe');
+    if (!isAutomaticOrder(id)) this.suspendMachineAutomation();
     const order: ProductionOrder = {
       id,
       ...selection,
@@ -597,6 +618,7 @@ export class ProductionOrders {
   transportPriority(task: TransportTask): OrderPriority {
     const order = this.get(task.orderId);
     if (!order) return 'normal';
+    if (isMachineAutomaticOrder(order.id)) return 'low';
     if (isAutomaticOrder(order.id))
       return this.automaticPriority === 'off' ? 'normal' : this.automaticPriority;
     return priorityOf(order);
@@ -621,6 +643,39 @@ export class ProductionOrders {
     this.transition(order, 'cancelled');
     this.allocateWaiting();
     return true;
+  }
+  backgroundServiceAllowed(order: ProductionOrder): boolean {
+    if (!isMachineAutomaticOrder(order.id) || (this.canServiceBackground?.() ?? true)) return true;
+    // Finish an already paid batch when its product is needed by a waiting Work job.
+    // Starting another automatic batch still requires an empty queue.
+    if (canCancelProduction(order)) return false;
+    const output = productionRecipe(order).output;
+    return (
+      !!output &&
+      this.pending.some(
+        (manual) =>
+          !isAutomaticOrder(manual.id) &&
+          !manual.paused &&
+          manual.status === 'waiting-materials' &&
+          recipeInputs(productionRecipe(manual)).some(
+            (input) =>
+              input.material === output.material &&
+              this.inventory.view(input.material).available < input.quantity,
+          ),
+      )
+    );
+  }
+  suspendMachineAutomation(stationId?: string): void {
+    for (const order of this.pending) {
+      if (
+        !isMachineAutomaticOrder(order.id) ||
+        (stationId && order.stationId !== stationId) ||
+        !canCancelProduction(order)
+      )
+        continue;
+      this.inventory.release('production:' + order.id);
+      this.transition(order, 'cancelled');
+    }
   }
 
   nextTransport(
@@ -647,6 +702,7 @@ export class ProductionOrders {
     const claimed = new Set([...this.transportClaims.values()].map((task) => task.orderId));
     const candidates = this.pending.filter((order) => {
       if (claimed.has(order.id)) return false;
+      if (!this.backgroundServiceAllowed(order)) return false;
       if (order.paused) return false;
       if (order.status === 'ready-output') return this.canReceive?.(order) ?? true;
       return (
@@ -654,14 +710,20 @@ export class ProductionOrders {
         recipeInputs(productionRecipe(order)).some(
           (input) => !fluidMaterials.includes(input.material),
         ) &&
-        !this.activeOrders.some((active) => active.stationId === order.stationId)
+        !this.activeOrders.some((active) => stationQueueKey(active) === stationQueueKey(order))
       );
     });
-    const automatic = candidates.filter((order) => isAutomaticOrder(order.id));
+    const background = candidates.filter((order) => isMachineAutomaticOrder(order.id));
+    const automatic = candidates.filter(
+      (order) => isAutomaticOrder(order.id) && !isMachineAutomaticOrder(order.id),
+    );
     const manual = candidates.filter((order) => !isAutomaticOrder(order.id));
-    for (const order of this.automaticPriority === 'high'
-      ? [...automatic, ...manual]
-      : [...manual, ...automatic]) {
+    for (const order of [
+      ...(this.automaticPriority === 'high'
+        ? [...automatic, ...manual]
+        : [...manual, ...automatic]),
+      ...background,
+    ]) {
       const task = transportFor(order, workerId);
       if (
         !task ||
@@ -762,9 +824,10 @@ export class ProductionOrders {
       const inputs = recipeInputs(productionRecipe(order));
       if (
         order.status === 'reserved' &&
+        this.backgroundServiceAllowed(order) &&
         !order.paused &&
         inputs.every((input) => fluidMaterials.includes(input.material)) &&
-        !this.activeOrders.some((active) => active.stationId === order.stationId) &&
+        !this.activeOrders.some((active) => stationQueueKey(active) === stationQueueKey(order)) &&
         (this.canFeed?.(order) ?? true)
       ) {
         if (inputs.length && !this.inventory.withdrawMany('production:' + order.id, inputs))
@@ -817,6 +880,7 @@ export class ProductionOrders {
     if (
       !powered ||
       !order ||
+      !this.backgroundServiceAllowed(order) ||
       order.status !== 'smelting' ||
       order.paused ||
       isAutonomousRecipe(order.recipeId) ||
@@ -890,10 +954,17 @@ export class ProductionOrders {
 
   private allocateWaiting(): void {
     const pending = this.pending;
-    const automatic = pending.filter((order) => isAutomaticOrder(order.id));
+    const background = pending.filter((order) => isMachineAutomaticOrder(order.id));
+    const automatic = pending.filter(
+      (order) => isAutomaticOrder(order.id) && !isMachineAutomaticOrder(order.id),
+    );
     const manual = pending.filter((order) => !isAutomaticOrder(order.id));
-    const queue =
-      this.automaticPriority === 'high' ? [...automatic, ...manual] : [...manual, ...automatic];
+    const queue = [
+      ...(this.automaticPriority === 'high'
+        ? [...automatic, ...manual]
+        : [...manual, ...automatic]),
+      ...background,
+    ];
     for (const order of queue) {
       if (order.paused || order.status !== 'waiting-materials') continue;
       const inputs = recipeInputs(productionRecipe(order));

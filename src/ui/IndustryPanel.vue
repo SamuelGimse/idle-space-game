@@ -77,6 +77,17 @@ const machines = computed(() =>
 const machine = computed(
   () => machines.value.find((entry) => entry.id === selectedMachine.value) ?? machines.value[0],
 );
+const automaticRecipes = computed(() => {
+  void model.value;
+  return machine.value ? props.session.industry.automaticRecipesFor(machine.value.id) : [];
+});
+function changeAutomatic(event: Event): void {
+  if (!(event.target instanceof HTMLSelectElement) || !machine.value) return;
+  const id = machine.value.id;
+  const recipe = event.target.value;
+  if (!recipe) action(() => props.session.setIndustryAutomatic(id, null));
+  else if (isIndustryRecipe(recipe)) action(() => props.session.setIndustryAutomatic(id, recipe));
+}
 const finds = computed(() => model.value.finds);
 const find = computed(
   () => finds.value.find((entry) => entry.id === selectedFind.value) ?? finds.value[0],
@@ -453,6 +464,30 @@ function assignFluid(id: string, event: Event): void {
             min="0"
             max="1"
           />{{ Math.floor(machine.health * 100) }}%</label>
+        <div
+          v-if="automaticRecipes.length"
+          class="auto-production"
+        >
+          <label><PixelIcon
+            name="tasks"
+          />Auto<select
+            :value="machine.autoRecipeId ?? ''"
+            aria-label="Automatic product"
+            @change="changeAutomatic"
+          >
+            <option
+              value=""
+            >Off</option>
+            <option
+              v-for="entry in automaticRecipes"
+              :key="entry.id"
+              :value="entry.id"
+            >
+              {{ entry.label }}
+            </option>
+          </select></label>
+          <small>{{ session.industry.automaticStatus(machine.id) }} · no Work slot</small>
+        </div>
         <div
           class="actions"
         >

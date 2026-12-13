@@ -105,6 +105,9 @@ export class IndustryRobots {
   get active(): boolean {
     return this.robots.size > 0;
   }
+  refresh(): void {
+    for (const robot of this.robots.values()) robot.bot.refresh();
+  }
   get readout() {
     return [...this.robots].map(([id, { bot, role, workId }]) => ({
       id,
@@ -146,7 +149,13 @@ export class IndustryRobots {
         continue;
       }
       let work = robot.workId ? this.production.get(robot.workId) : undefined;
-      if (!work || work.status !== 'smelting' || work.paused || !this.accepts(role, work)) {
+      if (
+        !work ||
+        work.status !== 'smelting' ||
+        work.paused ||
+        !this.accepts(role, work) ||
+        !this.production.backgroundServiceAllowed(work)
+      ) {
         this.production.releaseWork(id);
         robot.workId = null;
         work = undefined;
@@ -156,6 +165,7 @@ export class IndustryRobots {
           (order) =>
             order.status === 'smelting' &&
             !order.paused &&
+            this.production.backgroundServiceAllowed(order) &&
             this.accepts(role, order) &&
             !this.production.workOwner(order.id) &&
             (this.production.poweredFor?.(order) ?? true),

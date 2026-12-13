@@ -30,9 +30,10 @@ import type {
 import {
   priorityRank,
 } from './orderPriority.ts';
-import type {
-  ProductionOrders,
-  TransportTask,
+import {
+  isMachineAutomaticOrder,
+  type ProductionOrders,
+  type TransportTask,
 } from './production.ts';
 
 export type CrewPhase = 'sleep' | 'work' | FamilyEventId;
@@ -333,12 +334,15 @@ export class CrewDirector {
       const garden = stationFor('garden', this.travel.ship);
       if (garden && this.travel.canReach(garden)) return true;
     }
-    return !!(
-      this.handlesTransport() &&
-      this.production?.nextTransport((id) => {
+    const transport = this.handlesTransport()
+      ? this.production?.nextTransport((id) => {
         const station = stationFor(id, this.travel.ship);
         return !!station && this.travel.canReach(station);
       })
+      : null;
+    return (
+      !!transport &&
+      (!isMachineAutomaticOrder(transport.orderId) || !!this.production?.carriedMaterial)
     );
   }
 

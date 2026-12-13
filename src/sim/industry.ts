@@ -3,6 +3,7 @@ import {
 } from '../content/home.ts';
 import {
   extractionFamilies,
+  industryRecipes,
   industryUpgrades,
   isIndustryRecipe,
   technologies,
@@ -29,9 +30,10 @@ import type {
 import {
   shortestRoute,
 } from './path.ts';
-import type {
-  ProductionOrder,
-  ProductionOrders,
+import {
+  isMachineAutomaticOrder,
+  type ProductionOrder,
+  type ProductionOrders,
 } from './production.ts';
 import {
   contains,
@@ -80,6 +82,7 @@ export type Machine = {
   workTargetId?: string;
   originalFindId?: string;
   mount?: NonNullable<Ship['exteriorEquipment']>[number];
+  autoRecipeId?: RecipeId;
 };
 export type UniqueFind = {
   id: string;
@@ -392,6 +395,75 @@ export class Industry {
     if (recipe.machine?.startsWith('Furnace'))
       return (furnaceRank[machine.kind] ?? 0) >= (furnaceRank[recipe.machine] ?? 0);
     return machine.kind === recipe.machine;
+  }
+  automaticRecipesFor(id: string) {
+    const machine = this.machine(id);
+    if (!machine?.installed) return [];
+    const available = { ...machine, enabled: true, health: 1 };
+    return industryRecipes.filter(
+      (recipe) =>
+        recipe.output &&
+        (!recipe.technology || this.hasTechnology(recipe.technology)) &&
+        this.compatible(available, recipe.id as RecipeId),
+    );
+  }
+  setAutomatic(id: string, recipeId: RecipeId | null): boolean {
+    const machine = this.machine(id);
+    if (
+      !machine?.installed ||
+      (recipeId && !this.automaticRecipesFor(id).some((recipe) => recipe.id === recipeId))
+    )
+      return false;
+    if ((machine.autoRecipeId ?? null) === recipeId) return true;
+    this.production.suspendMachineAutomation(id);
+    if (recipeId) machine.autoRecipeId = recipeId;
+    else delete machine.autoRecipeId;
+    return true;
+  }
+  automaticStatus(id: string): string {
+    const machine = this.machine(id);
+    if (!machine?.autoRecipeId) return 'Off';
+    const order = this.production.pending.find(
+      (entry) => entry.stationId === id && isMachineAutomaticOrder(entry.id),
+    );
+    if (order?.status === 'smelting') return 'Producing';
+    if (order?.status === 'carrying-ore' || order?.status === 'carrying-bar') return 'Delivering';
+    if (!machine.enabled || machine.health <= 0) return 'Machine offline';
+    if (!(this.production.canServiceBackground?.() ?? true)) return 'Waiting for Work queue';
+    return order?.status === 'ready-output' ? 'Output ready' : 'Auto · when idle';
+  }
+  automate(idle: boolean): void {
+    if (!idle) {
+      this.production.suspendMachineAutomation();
+      return;
+    }
+    for (const machine of this.installed) {
+      const id = machine.autoRecipeId;
+      if (
+        !id ||
+        !this.compatible(machine, id) ||
+        this.production.pending.some((order) => order.stationId === machine.id)
+      )
+        continue;
+      const recipe = recipeFor(id);
+      const stationId = machine.id as ProductionOrder['stationId'];
+      const planned: ProductionOrder = {
+        recipeId: id,
+        stationId,
+        id: '',
+        status: 'reserved',
+        progressSeconds: 0,
+      };
+      if (
+        recipeInputs(recipe).some(
+          (input) => this.inventory.view(input.material).available < input.quantity,
+        ) ||
+        !this.feedAvailable(planned) ||
+        !this.canReceive(planned)
+      )
+        continue;
+      this.production.submit('auto-machine-' + this.nextId++, id, { stationId });
+    }
   }
 
   requirement(recipeId: RecipeId, machineId?: string): string | null {
@@ -1380,6 +1452,15 @@ export class Industry {
         typeof machine.installed !== 'boolean' ||
         typeof machine.enabled !== 'boolean' ||
         !Array.isArray(machine.links) ||
+        (machine.autoRecipeId !== undefined &&
+          (!isIndustryRecipe(machine.autoRecipeId) ||
+            !recipeFor(machine.autoRecipeId).output ||
+            !this.compatible(
+              { ...machine, installed: true, enabled: true, health: 1 },
+              machine.autoRecipeId,
+            ) ||
+            (recipeFor(machine.autoRecipeId).technology &&
+              !saved.technologies.includes(recipeFor(machine.autoRecipeId).technology ?? '')))) ||
         new Set(machine.links).size !== machine.links.length ||
         machine.links.some(
           (id) =>

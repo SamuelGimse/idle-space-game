@@ -24,6 +24,8 @@ import {
 import {
   type AutomaticSmeltingMaterial,
   isAutomaticSmeltingRecipe,
+  isRecipeId,
+  type RecipeId,
   type SmeltingRecipeId,
 } from '../content/recipes.ts';
 import {
@@ -37,6 +39,9 @@ import type {
 import {
   default as EquipmentProgress,
 } from './EquipmentProgress.vue';
+import {
+  default as MaterialIcon,
+} from './MaterialIcon.vue';
 import {
   default as PixelIcon,
 } from './PixelIcon.vue';
@@ -57,6 +62,7 @@ const emit = defineEmits<{
   order: [id: SmeltingRecipeId];
   priority: [value: MachinePriority];
   automaticMaterial: [value: AutomaticSmeltingMaterial];
+  machineAuto: [value: RecipeId | null];
   inspect: [];
   work: [];
   upgrade: [id: UpgradeKind];
@@ -64,7 +70,13 @@ const emit = defineEmits<{
 const recipe = computed(
   () => props.furnace.recipes.find((entry) => entry.id === feed.value) ?? props.furnace.recipes[0],
 );
-const automatic = computed(() => props.machinePriority !== 'off');
+const automatic = computed(
+  () => !!props.furnace.idleAutomatic?.recipeId || props.machinePriority !== 'off',
+);
+const autoProduct = computed(() =>
+  props.furnace.idleAutomatic?.choices.find(
+    (entry) => entry.id === props.furnace.idleAutomatic?.recipeId,
+  ));
 const automaticChoices = computed(() =>
   props.furnace.recipes.filter((entry) => isAutomaticSmeltingRecipe(entry.id)));
 const hot = computed(() => props.furnace.state === 'Smelting' && props.furnace.supplied > 0);
@@ -77,10 +89,18 @@ const trayRecipe = computed(() =>
     ? automaticChoices.value.find((entry) => entry.id === props.furnace.automaticMaterial)
     : recipe.value);
 const chargeName = computed(
-  () => props.furnace.charge?.input ?? trayRecipe.value?.inputMaterial ?? 'ironOre',
+  () =>
+    props.furnace.charge?.input ??
+    autoProduct.value?.input.material ??
+    trayRecipe.value?.inputMaterial ??
+    'ironOre',
 );
 const outputName = computed(
-  () => props.furnace.charge?.output ?? trayRecipe.value?.outputMaterial ?? 'ironBar',
+  () =>
+    props.furnace.charge?.output ??
+    autoProduct.value?.output?.material ??
+    trayRecipe.value?.outputMaterial ??
+    'ironBar',
 );
 const cells = 12;
 
@@ -106,6 +126,17 @@ function changePriority(event: Event): void {
 
 function startBatch(): void {
   if (recipe.value?.canOrder) emit('order', recipe.value.id);
+}
+function toggleAutomatic(): void {
+  if (props.furnace.idleAutomatic) {
+    const id = props.furnace.idleAutomatic.choices[0]?.id;
+    if (automatic.value) emit('machineAuto', null);
+    else if (id && isRecipeId(id)) emit('machineAuto', id);
+  } else emit('priority', automatic.value ? 'off' : 'normal');
+}
+function chooseMachineAuto(event: Event): void {
+  if (event.target instanceof HTMLSelectElement && isRecipeId(event.target.value))
+    emit('machineAuto', event.target.value);
 }
 </script>
 
@@ -138,12 +169,27 @@ function startBatch(): void {
           aria-label="Automatic smelting"
           :aria-pressed="automatic"
           :disabled="offline"
-          @click="emit('priority', automatic ? 'off' : 'normal')"
+          @click="toggleAutomatic"
         >
           Auto
         </button>
         <select
-          v-if="automatic"
+          v-if="automatic && furnace.idleAutomatic"
+          :value="furnace.idleAutomatic.recipeId ?? furnace.idleAutomatic.choices[0]?.id"
+          aria-label="Automatic furnace product"
+          title="Serviced when the Work queue is empty"
+          @change="chooseMachineAuto"
+        >
+          <option
+            v-for="entry in furnace.idleAutomatic.choices"
+            :key="entry.id"
+            :value="entry.id"
+          >
+            {{ entry.label }}
+          </option>
+        </select>
+        <select
+          v-else-if="automatic"
           :value="furnace.automaticMaterial"
           aria-label="Automatic smelting material"
           @change="chooseAutomaticMaterial"
@@ -173,10 +219,9 @@ function startBatch(): void {
         :aria-label="`Furnace input ${furnace.ore} ${chargeName === 'scrap' ? 'scrap' : 'ore'}`"
         role="img"
       >
-        <img
-          :src="oreIcon"
-          alt=""
-        >
+        <MaterialIcon
+          :material="chargeName"
+        />
         <strong>{{ furnace.ore }}</strong>
       </div>
       <span
@@ -208,10 +253,9 @@ function startBatch(): void {
         :aria-label="`Furnace output ${furnace.bars} bars`"
         role="img"
       >
-        <img
-          :src="ingotIcon"
-          alt=""
-        >
+        <MaterialIcon
+          :material="outputName"
+        />
         <strong>{{ furnace.bars }}</strong>
       </div>
     </div>
@@ -308,7 +352,9 @@ function startBatch(): void {
       <div
         class="option-tools"
       >
-        <label>
+        <label
+          v-if="!furnace.idleAutomatic"
+        >
           Auto priority
           <select
             :value="machinePriority"
@@ -324,6 +370,9 @@ function startBatch(): void {
             </option>
           </select>
         </label>
+        <small
+          v-else
+        >Auto is serviced when Work is empty.</small>
         <button
           type="button"
           :disabled="!canInspect"

@@ -1200,6 +1200,7 @@ function changeTransportPolicy(event: Event): void {
               :can-order="canOrder"
               @priority="setMachinePriority"
               @automatic-material="setAutomaticSmeltingMaterial"
+              @machine-auto="surveySession.setIndustryAutomatic('furnace', $event)"
               @order="orderSmelt"
               @upgrade="requestUpgrade"
               @cancel="cancelProduction"

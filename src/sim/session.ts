@@ -45,6 +45,7 @@ import {
   isSmeltingRecipe,
   recipeFor,
   type RecipeId,
+  recipeInputs,
   type SmeltingRecipeId,
   smeltingRecipes,
   smeltIron,
@@ -96,6 +97,7 @@ import {
 } from './constructionLayout.ts';
 import {
   CrewDirector,
+  crewPhase,
   type OrderPriority,
 } from './crewDirector.ts';
 import {
@@ -188,6 +190,7 @@ import {
   automaticOrderId,
   canCancelProduction,
   isAutomaticOrder,
+  isMachineAutomaticOrder,
   machinePriorities,
   type MachinePriority,
   type ProductionOrder,
@@ -387,6 +390,7 @@ export class CrewSession {
       ));
     this.industry = new Industry(world, this.inventory, this.production);
     this.industry.sync();
+    this.production.canServiceBackground = () => this.usedCapacity === 0;
     this.production.poweredFor = (order) => this.poweredProductionIds.has(order.id);
     this.production.canReceive = (order) => this.industry.canReceive(order);
     this.production.canFeed = (order) => this.industry.feedAvailable(order);
@@ -950,6 +954,8 @@ export class CrewSession {
       this.production.pending.some(
         (order) =>
           isAutomaticOrder(order.id) &&
+          !isMachineAutomaticOrder(order.id) &&
+          !order.id.startsWith('auto-extract-') &&
           !this.automaticRecipes.some((recipe) => recipe.id === order.recipeId),
       )
     )
@@ -1793,14 +1799,26 @@ export class CrewSession {
 
   get furnaceReadout() {
     const order = this.production.pending.find(
-      (entry) => isSmeltingRecipe(entry.recipeId) && entry.status === 'smelting',
+      (entry) =>
+        entry.stationId === 'furnace' &&
+        isAutonomousRecipe(entry.recipeId) &&
+        entry.status === 'smelting',
     );
     const chamber =
       order ??
       this.production.pending.find(
-        (entry) => isSmeltingRecipe(entry.recipeId) && entry.status === 'ready-output',
+        (entry) =>
+          entry.stationId === 'furnace' &&
+          isAutonomousRecipe(entry.recipeId) &&
+          entry.status === 'ready-output',
       );
     const recipe = chamber ? productionRecipe(chamber) : null;
+    const ore = order
+      ? recipeInputs(productionRecipe(order)).reduce((sum, input) => sum + input.quantity, 0)
+      : 0;
+    const bars = chamber?.status === 'ready-output' ? (recipe?.output?.quantity ?? 0) : 0;
+    const supplied =
+      order && this.poweredProductionIds.has(order.id) ? (recipe?.powerWatts ?? 0) : 0;
     const condition = !this.furnaceRestored
       ? 'Unrestored'
       : this.systems.furnaceDamaged
@@ -1809,12 +1827,18 @@ export class CrewSession {
     let state = 'Idle';
     if (order?.paused) state = 'Paused by player';
     else if (this.systems.furnaceDamaged) state = 'Waiting for repair';
-    else if (order) state = this.furnaceHasPower ? 'Smelting' : 'Waiting for power';
-    else if (this.production.furnaceBars) state = 'Output ready';
+    else if (order) state = supplied > 0 ? 'Smelting' : 'Waiting for power';
+    else if (bars) state = 'Output ready';
     return {
       condition,
       state,
       automaticMaterial: this.automaticSmeltingMaterial,
+      idleAutomatic: this.starterDeck
+        ? {
+          recipeId: this.industry.machine('furnace')?.autoRecipeId ?? null,
+          choices: this.industry.automaticRecipesFor('furnace'),
+        }
+        : null,
       orderRequirement: this.smeltIronRequirement,
       level: this.equipmentLevels.smelter,
       batch: equipmentBatch(this.equipmentLevels.smelter),
@@ -1822,13 +1846,13 @@ export class CrewSession {
       charge: recipe ? { input: recipe.input.material, output: recipe.output?.material } : null,
       progress: order
         ? order.progressSeconds / productionRecipe(order).durationSeconds
-        : this.production.furnaceBars
+        : bars
           ? 1
           : 0,
-      ore: this.production.furnaceOre,
-      bars: this.production.furnaceBars,
-      demand: this.production.furnaceWorking ? 60 : 0,
-      supplied: this.furnaceWorking ? 60 : 0,
+      ore,
+      bars,
+      demand: order && !order.paused ? (recipe?.powerWatts ?? 0) : 0,
+      supplied,
       repair: this.systems.repairProgress,
     };
   }
@@ -1981,6 +2005,7 @@ export class CrewSession {
       if (
         order.recipeId !== except &&
         isAutomaticOrder(order.id) &&
+        !isMachineAutomaticOrder(order.id) &&
         this.production.cancel(order.id)
       )
         this.assignments.delete(order.id);
@@ -1988,13 +2013,17 @@ export class CrewSession {
   }
 
   private automaticProduction(): void {
+    if (this.starterDeck) this.industry.automate(this.usedCapacity === 0 && this.storageReady);
+    if (this.industry.machine('furnace')?.autoRecipeId) return;
     if (
       this.machinePriority === 'off' ||
       !this.furnaceRestored ||
       !this.cargoRestored ||
       !this.storageReady ||
       !this.furnaceHasPower ||
-      this.production.pending.some((order) => isAutomaticOrder(order.id))
+      this.production.pending.some(
+        (order) => isAutomaticOrder(order.id) && !isMachineAutomaticOrder(order.id),
+      )
     )
       return;
     if (
@@ -3036,6 +3065,7 @@ export class CrewSession {
     const craft = this.production.craftingOrder;
     if (
       craft &&
+      (!isMachineAutomaticOrder(craft.id) || crewPhase(this.director.minute) === 'work') &&
       this.craftPowered &&
       !this.callumConstructionCargo &&
       (!this.requiresWorkshop(craft) || this.workshopRestored)
@@ -3542,6 +3572,12 @@ export class CrewSession {
   refitIndustryMount(id: string): boolean {
     return this.canOrder && this.industry.refitMount(id);
   }
+  setIndustryAutomatic(id: string, recipe: RecipeId | null): boolean {
+    if (!this.starterDeck || !this.industry.setAutomatic(id, recipe)) return false;
+    if (id === 'furnace') this.setMachinePriority('off');
+    this.refreshProductionDispatch();
+    return true;
+  }
 
   requestWarp(id: string): boolean {
     if (
@@ -3670,51 +3706,53 @@ export class CrewSession {
   get productionRows(): readonly ProductionRow[] {
     if (!this.production.pending.length) return [];
     const context = workCapabilityContext(this);
-    return this.production.pending.map((order) => {
-      const recipe = productionRecipe(order);
-      const crafting = !isAutonomousRecipe(order.recipeId);
-      const state =
-        !order.paused && order.status === 'smelting'
-          ? crafting && !this.craftPowered
-            ? 'Waiting for solar power'
-            : !crafting && !this.furnaceHasPower
-              ? this.systems.furnaceDamaged
-                ? 'Waiting for repair'
-                : 'Waiting for solar power'
-              : productionStatusLabel(order)
-          : productionStatusLabel(order);
-      const worker =
-        order.status === 'smelting'
-          ? crafting
-            ? 'Callum'
-            : 'Furnace'
-          : this.production.nextTransport(() => true)?.orderId === order.id
-            ? this.transportWorker
-            : transportModeLabels[this.assignments.get(order.id) ?? this.policy];
-      return {
-        id: order.id,
-        capabilities: workCapabilities({ kind: 'production', id: order.id }, context),
-        label:
-          recipe.label +
-          (isAutomaticOrder(order.id) ? ' · Automatic' : '') +
-          ((order.batch ?? 1) > 1 ? ` ×${order.batch}` : ''),
-        status:
+    return this.production.pending
+      .filter((order) => !isMachineAutomaticOrder(order.id))
+      .map((order) => {
+        const recipe = productionRecipe(order);
+        const crafting = !isAutonomousRecipe(order.recipeId);
+        const state =
+          !order.paused && order.status === 'smelting'
+            ? crafting && !this.craftPowered
+              ? 'Waiting for solar power'
+              : !crafting && !this.furnaceHasPower
+                ? this.systems.furnaceDamaged
+                  ? 'Waiting for repair'
+                  : 'Waiting for solar power'
+                : productionStatusLabel(order)
+            : productionStatusLabel(order);
+        const worker =
           order.status === 'smelting'
-            ? `${state} · ${Math.min(99, Math.floor((order.progressSeconds / recipe.durationSeconds) * 100))}%`
-            : state,
-        canCancel: canCancelProduction(order),
-        progress:
-          order.status === 'smelting'
-            ? order.progressSeconds / recipe.durationSeconds
-            : order.status === 'ready-output' || order.status === 'carrying-bar'
-              ? 1
-              : null,
-        assignment: this.assignments.get(order.id) ?? 'default',
-        priority: priorityOf(order),
-        worker: order.paused ? 'None' : worker,
-        locked: order.status === 'carrying-ore' || order.status === 'carrying-bar',
-      };
-    });
+            ? crafting
+              ? 'Callum'
+              : 'Furnace'
+            : this.production.nextTransport(() => true)?.orderId === order.id
+              ? this.transportWorker
+              : transportModeLabels[this.assignments.get(order.id) ?? this.policy];
+        return {
+          id: order.id,
+          capabilities: workCapabilities({ kind: 'production', id: order.id }, context),
+          label:
+            recipe.label +
+            (isAutomaticOrder(order.id) ? ' · Automatic' : '') +
+            ((order.batch ?? 1) > 1 ? ` ×${order.batch}` : ''),
+          status:
+            order.status === 'smelting'
+              ? `${state} · ${Math.min(99, Math.floor((order.progressSeconds / recipe.durationSeconds) * 100))}%`
+              : state,
+          canCancel: canCancelProduction(order),
+          progress:
+            order.status === 'smelting'
+              ? order.progressSeconds / recipe.durationSeconds
+              : order.status === 'ready-output' || order.status === 'carrying-bar'
+                ? 1
+                : null,
+          assignment: this.assignments.get(order.id) ?? 'default',
+          priority: priorityOf(order),
+          worker: order.paused ? 'None' : worker,
+          locked: order.status === 'carrying-ore' || order.status === 'carrying-bar',
+        };
+      });
   }
 
   requestSmeltIron(id?: string): boolean {
@@ -3794,6 +3832,7 @@ export class CrewSession {
     this.dispatchTransport();
     this.director.refreshProduction();
     this.bot.refresh();
+    this.industryRobots?.refresh();
   }
 
   setProductionPaused(id: string, paused: boolean): boolean {
