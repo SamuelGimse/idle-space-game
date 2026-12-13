@@ -110,8 +110,9 @@ Open **Radar**, then **Deep Space** on compact starter v4. The galactic map can
 show sectors, regions, stellar systems, galactic regions and deep space. Select a
 cell or enter signed sector coordinates and plot a course. The ship brakes at
 the waypoint. Visited space and recorded sites stay on the map after reload.
-Farther from Svale, empty sectors separate ore fields, wrecks and signals. The
-regular planet pattern spans twice the previous distance. Uncharted outer worlds
+Farther from Svale, empty sectors separate ore fields, wrecks and signals.
+Drifting scrap is sparse between planets, with separate scrap rings around the
+worlds themselves. The regular planet pattern spans twice the previous distance. Uncharted outer worlds
 have larger silhouettes, with the largest giants up to 65% wider. Charted worlds
 keep their positions, radii and remaining resources when older saves resume.
 
