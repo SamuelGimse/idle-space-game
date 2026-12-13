@@ -158,6 +158,7 @@ import {
 } from './flightView.ts';
 import {
   GpuSky,
+  type SkyPainter,
 } from './gpuSky.ts';
 import {
   actorFeet,
@@ -1535,26 +1536,21 @@ export function startScene(
       : undefined;
     renderedContacts = deepView?.contacts ?? [];
     const skyLocation = { x: flight.x + origin.x, y: flight.y + origin.y };
-    const sky = biome
-      ? { biome, time: display.time, reduced: !!state.reducedEffects }
-      : undefined;
-    if (
-      gpuSky &&
-      !gpuSky.paint(screen, (painter) =>
-        drawStarfield(
-          painter,
-          canvas.width,
-          canvas.height,
-          skyLocation,
-          world.starterDeck === true,
-          sky,
-        ))
-    ) {
+    const sky = biome ? { biome, time: display.time, reduced: !!state.reducedEffects } : undefined;
+    const paintSky = (painter: SkyPainter) =>
+      drawStarfield(
+        painter,
+        canvas.width,
+        canvas.height,
+        skyLocation,
+        world.starterDeck === true,
+        sky,
+      );
+    if (gpuSky && !gpuSky.paint(screen, paintSky)) {
       gpuSky.dispose();
       gpuSky = undefined;
     }
-    if (!gpuSky)
-      drawStarfield(screen, canvas.width, canvas.height, skyLocation, world.starterDeck === true, sky);
+    if (!gpuSky) paintSky(screen);
     if (deepView) paintDeepSpaceBackground(screen, deepView);
     if (camera.exteriorView && state.flightRoute?.length) {
       screen.save();

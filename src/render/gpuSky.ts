@@ -217,38 +217,12 @@ export class GpuSky implements SkyPainter {
     }
     const right = x + width;
     const bottom = y + height;
-    this.vertices.push(
-      x,
-      y,
-      0,
-      0,
-      ...color,
-      right,
-      y,
-      1,
-      0,
-      ...color,
-      x,
-      bottom,
-      0,
-      1,
-      ...color,
-      x,
-      bottom,
-      0,
-      1,
-      ...color,
-      right,
-      y,
-      1,
-      0,
-      ...color,
-      right,
-      bottom,
-      1,
-      1,
-      ...color,
-    );
+    this.vertices.push(x, y, 0, 0, ...color);
+    this.vertices.push(right, y, 1, 0, ...color);
+    this.vertices.push(x, bottom, 0, 1, ...color);
+    this.vertices.push(x, bottom, 0, 1, ...color);
+    this.vertices.push(right, y, 1, 0, ...color);
+    this.vertices.push(right, bottom, 1, 1, ...color);
   }
 
   fillRect(x: number, y: number, width: number, height: number): void {
