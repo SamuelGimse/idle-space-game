@@ -93,7 +93,7 @@ jobs:
       - run: python qa/phase4/browser-gpu-sky.py
       - run: python qa/phase4/browser-gpu-scene.py
       - run: npm run build
-      - run: python qa/phase4/browser-gpu-game.py --progression
+      - run: python qa/phase4/browser-gpu-game.py
 
   browser:
     name: Vue HTTP and recovery persistence

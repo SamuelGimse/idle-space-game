@@ -52,7 +52,20 @@ requires integration and a separately accepted publication.
   flight and magnetic-fragment fixtures. Headless SwiftShader timings are
   software-renderer evidence, not physical-GPU FPS acceptance.
 
-Physical GPU/mobile visual and performance acceptance remains a release gate.
+Desktop D3D11 validation on an NVIDIA GeForce RTX 3070 passed the complete
+WebGL gameplay scenarios. At 1920×1080, matched five-second samples measured:
+
+| Scenario | Canvas mean render CPU | WebGL mean render CPU | Canvas / WebGL FPS |
+| --- | ---: | ---: | ---: |
+| Flight | 9.11 ms | 1.97 ms | 60 / 60 |
+| Magnet, 512 fragments | 10.63 ms | 2.83 ms | 60 / 60 |
+| Magnet, 4096 fragments | 31.96 ms | 9.84 ms | 27 / 60 |
+
+These are local seeded render fixtures, with the same source/viewport/hardware,
+not a universal FPS guarantee. CPU time measures the scene RAF callback, not GPU
+timer queries. The browser's 60 Hz limit caps the first two cases. The game keeps
+its existing 4096-fragment save limit. Physical mobile GPU acceptance and large
+factory visual/performance review remain release gates.
 
 ## Owner-activated compact publication
 

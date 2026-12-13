@@ -67,12 +67,18 @@ INSTRUMENT = """() => {
         if (this.canvas.matches('canvas.deck')) window.renderCounts.images++;
         return draw.apply(this, args);
     };
+    window.frameCpuMs = [];
+    const request = window.requestAnimationFrame;
+    window.requestAnimationFrame = (callback) => request.call(window, (now) => {
+        const start = performance.now(); callback(now);
+        if (callback.name === 'frame') window.frameCpuMs.push(performance.now() - start);
+    });
     window.frameTimes = []; let previous = performance.now();
-    function frame(now) {
+    function monitor(now) {
         window.frameTimes.push(now - previous); previous = now;
-        window.perfRaf = requestAnimationFrame(frame);
+        window.perfRaf = requestAnimationFrame(monitor);
     }
-    window.perfRaf = requestAnimationFrame(frame);
+    window.perfRaf = requestAnimationFrame(monitor);
 }"""
 
 CHECK_FIELD = """async () => {
@@ -114,12 +120,15 @@ def main():
     parser.add_argument('--renderer', choices=['canvas2d', 'webgl2'], default='canvas2d')
     parser.add_argument('--modes', nargs='+', choices=['idle', 'flight', 'magnet', 'offscreen'], default=['idle', 'flight', 'magnet', 'offscreen'])
     parser.add_argument('--fragments', type=int, default=512)
+    parser.add_argument('--angle', choices=['swiftshader', 'd3d11'], default='swiftshader')
     args = parser.parse_args()
+    if not 1 <= args.fragments <= 4096:
+        parser.error('--fragments must respect the game save limit of 1–4096')
     output = Path(__file__).resolve().parents[2] / 'qa-output'
     output.mkdir(exist_ok=True)
     results = {}
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(headless=True, args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+        browser = playwright.chromium.launch(headless=True, args=['--use-angle=' + args.angle] + (['--enable-unsafe-swiftshader'] if args.angle == 'swiftshader' else []))
         for mode, count in [('idle', 0), ('flight', 0), ('magnet', args.fragments), ('offscreen', 4096)]:
             if mode not in args.modes:
                 continue
@@ -139,7 +148,11 @@ def main():
                 cancelAnimationFrame(window.perfRaf);
                 const times = window.frameTimes.slice(2).sort((a, b) => a - b);
                 const readout = window.perfSession.mining.readout;
-                return {frames: times.length, fps: times.length * 1000 / times.reduce((a,b)=>a+b,0),
+                const cpu = window.frameCpuMs.slice(2).sort((a,b)=>a-b);
+                return {cpuMedianMs: cpu[Math.floor(cpu.length * .5)],
+                    cpuP95Ms: cpu[Math.floor(cpu.length * .95)],
+                    cpuMeanMs: cpu.reduce((a,b)=>a+b,0) / cpu.length,
+                    frames: times.length, fps: times.length * 1000 / times.reduce((a,b)=>a+b,0),
                     medianMs: times[Math.floor(times.length * .5)],
                     p95Ms: times[Math.floor(times.length * .95)], maxMs: times.at(-1),
                     ...window.renderCounts, incoming: readout.incoming, buffered: readout.buffered};

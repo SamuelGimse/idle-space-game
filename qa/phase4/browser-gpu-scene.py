@@ -55,6 +55,13 @@ CHECK = r"""async () => {
   else{c.fillStyle='#c06020';c.fillRect(0,0,128,48);c.fillStyle='#2050c0';c.fillRect(0,48,128,48);}
  });
  const target=renderer.gpu.targets.get(raw.canvas);assert(target.pixelWidth===128&&target.pixelHeight===96,'World-sized framebuffer allocated');
+ renderer.viewport(raw,{x:512,y:256,width:1024,height:768},.125);
+ compare('overview framebuffer follows display pixels',c=>{
+  if(c===actual){raw.fillStyle='#c06020';raw.fillRect(512,256,1024,384);raw.fillStyle='#2050c0';raw.fillRect(512,640,1024,384);c.drawImage(raw.canvas,512,256,1024,768,0,0,128,96);}
+  else{c.fillStyle='#c06020';c.fillRect(0,0,128,48);c.fillStyle='#2050c0';c.fillRect(0,48,128,48);}
+ });
+ assert(target.pixelWidth===128&&target.pixelHeight===96,'Overview framebuffer exceeded display resolution');
+ renderer.viewport(raw,{x:512,y:256,width:128,height:96});
  const definition={width:32768,height:2048,sources:[{x:555,y:290,radius:70,rgb:[1.2,.8,.4],driftPhase:1},{x:600,y:310,radius:55,rgb:[.2,.5,.8],pulse:true}],blockers:[{x:573,y:260,width:6,height:65}]};
  const cpu=buildRegionLighting(definition.width,definition.height,definition.sources,definition.blockers);
  const lights=new GpuLighting(renderer.gpu,definition);

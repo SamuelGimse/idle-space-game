@@ -14,7 +14,7 @@ import {
   surface,
 } from './pixels.ts';
 
-type Route = { gpu: GpuCanvas; native: CanvasRenderingContext2D | null };
+type Route = { gpu: GpuCanvas; native: CanvasRenderingContext2D | null; readFrequently: boolean };
 
 /** One WebGL context owns the scene and its intermediate framebuffers. */
 export class SceneRenderer {
@@ -80,8 +80,8 @@ export class SceneRenderer {
     this.overlay = canvas;
     return canvas;
   }
-  private route(gpu: GpuCanvas): Surface {
-    const route: Route = { gpu, native: null };
+  private route(gpu: GpuCanvas, readFrequently = false): Surface {
+    const route: Route = { gpu, native: null, readFrequently };
     const methods = new Map<PropertyKey, unknown>();
     const proxy = new Proxy(gpu, {
       get: (_target, property) => {
@@ -109,15 +109,25 @@ export class SceneRenderer {
     this.routes.push(route);
     return proxy;
   }
-  layer(width: number, height: number): Surface {
-    return this.device
-      ? this.route(new GpuCanvas(this.device, this.device.createTarget(width, height)))
-      : layer(width, height);
+  layer(width: number, height: number, readFrequently = false): Surface {
+    if (this.device)
+      return this.route(
+        new GpuCanvas(this.device, this.device.createTarget(width, height)),
+        readFrequently,
+      );
+    if (!readFrequently) return layer(width, height);
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) throw new Error('Canvas fallback unavailable');
+    context.imageSmoothingEnabled = false;
+    return context;
   }
-  viewport(context: Surface, bounds: Rectangle): void {
+  viewport(context: Surface, bounds: Rectangle, scale = 1): void {
     if (!this.device) return;
     const target = this.device.targets.get(context.canvas);
-    if (target) target.setView(bounds);
+    if (target) target.setView(bounds, scale);
   }
   invalidate(source: CanvasImageSource): void {
     this.device?.invalidate(source);
@@ -152,7 +162,7 @@ export class SceneRenderer {
     this.device = null;
     for (const route of this.routes) {
       const canvas = route.gpu.target.screen ? this.fallbackCanvas() : route.gpu.canvas;
-      route.native = canvas.getContext('2d', { willReadFrequently: !route.gpu.target.screen });
+      route.native = canvas.getContext('2d', { willReadFrequently: route.readFrequently });
       if (!route.native) throw new Error('Canvas fallback unavailable');
       route.native.imageSmoothingEnabled = false;
     }

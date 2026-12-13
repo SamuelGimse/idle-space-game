@@ -88,12 +88,12 @@ def run(browser, origin, output, progression):
 
 
 def main():
-    parser=ArgumentParser();parser.add_argument('--root',type=Path,default=ROOT/'dist');parser.add_argument('--progression',action='store_true');args=parser.parse_args()
+    parser=ArgumentParser();parser.add_argument('--root',type=Path,default=ROOT/'dist');parser.add_argument('--progression',action='store_true');parser.add_argument('--angle',choices=['swiftshader','d3d11'],default='swiftshader');args=parser.parse_args()
     output=ROOT/'qa-output/gpu-game';output.mkdir(parents=True,exist_ok=True)
     server=ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory=args.root));worker=Thread(target=server.serve_forever,daemon=True);worker.start()
     try:
         with sync_playwright() as p:
-            browser=p.chromium.launch(args=['--use-angle=swiftshader','--enable-unsafe-swiftshader'])
+            browser=p.chromium.launch(args=['--use-angle='+args.angle]+(['--enable-unsafe-swiftshader'] if args.angle=='swiftshader' else []))
             try:run(browser,f'http://127.0.0.1:{server.server_port}',output,args.progression)
             finally:browser.close()
     finally:server.shutdown();server.server_close();worker.join()

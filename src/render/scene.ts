@@ -1058,7 +1058,7 @@ export function startScene(
   viewportObserver.observe(canvas);
   notifyCamera();
   const base = layer(width, height);
-  const c = renderer.layer(width, height);
+  const c = renderer.layer(width, height, true);
   const raw = c.canvas;
   const evaMode = read().evaMode === true;
   let parts = placeParts(world, art.equipment);
@@ -1253,8 +1253,9 @@ export function startScene(
         width: Math.ceil((left + viewWidth) * resolution) - Math.floor(left * resolution),
         height: Math.ceil((top + viewHeight) * resolution) - Math.floor(top * resolution),
       };
-      renderer.viewport(c, rasterView);
-      renderer.viewport(composite, rasterView);
+      const targetScale = Math.min(1, camera.zoom / resolution);
+      renderer.viewport(c, rasterView, targetScale);
+      renderer.viewport(composite, rasterView, targetScale);
       c.save();
       c.scale(resolution, resolution);
       c.beginPath();
