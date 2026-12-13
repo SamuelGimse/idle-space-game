@@ -1365,7 +1365,9 @@ export class CrewSession {
       (saved.production.orders.some((order) => this.requiresWorkshop(order)) ||
         this.components.metalPlate.total ||
         this.components.metalRod.total ||
-        this.components.mechanicalPart.total)
+        this.components.mechanicalPart.total ||
+        this.components.servoMotor.total ||
+        this.components.controlCore.total)
     )
       throw new Error('Workshop not restored');
     if (this.food.active) {
@@ -1380,6 +1382,8 @@ export class CrewSession {
         this.components.metalRod.total ||
         this.components.mechanicalPart.total ||
         saved.production.orders.length ||
+        this.components.servoMotor.total ||
+        this.components.controlCore.total ||
         saved.construction.orders.length)
     )
       throw new Error('Storage not recovered');
@@ -4209,6 +4213,8 @@ export class CrewSession {
       metalPlate: this.production.stock('metalPlate'),
       mechanicalPart: this.production.stock('mechanicalPart'),
       metalRod: this.production.stock('metalRod'),
+      servoMotor: this.production.stock('servoMotor'),
+      controlCore: this.production.stock('controlCore'),
     };
   }
 
@@ -4220,7 +4226,11 @@ export class CrewSession {
       ]
       : craftRecipes;
     return availableRecipes.map((recipe) => {
-      const batch = this.batchFor(recipe.input.material, 'workshop');
+      const preferred = this.batchFor(recipe.input.material, 'workshop');
+      const batch =
+        this.production.stock(recipe.input.material).available >= recipe.input.quantity * preferred
+          ? preferred
+          : 1;
       return {
         id: recipe.id,
         label: recipe.label,

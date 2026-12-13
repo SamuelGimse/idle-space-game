@@ -22,3 +22,14 @@ These are manual fitting operations; existing electrical systems are not expande
 No component is required for initial room restoration. Existing restoration costs and building recipes are unchanged. Components count toward temporary storage capacity. Optional component stock fields default to zero; existing save IDs and stage names remain compatible. New 16-pixel component assets use the existing palette and renderer; no approved master art is replaced.
 
 No separate crafting inventory, route scheduler, or reservation ledger is introduced.
+
+## Advanced robot parts
+
+The Advanced Workshop's existing workbench can assemble a servo motor from two
+mechanical parts (25 s, 35 W) or a control core from three copper bars (40 s, 30 W).
+These use the ordinary production queue, power allocation, physical input/output
+transport and save state. Batch size accounts for the input quantity per item.
+
+The humanoid repair in Engine Bay consumes four titanium bars, two servos and
+one core. Each reserved material is delivered before welding. The repair core
+is a component; the Robot Bay Processor still provides the shared robot slots.

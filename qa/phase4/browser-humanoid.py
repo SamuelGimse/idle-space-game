@@ -55,7 +55,9 @@ def run(page, origin, output, width, old_save):
     panel = page.get_by_role('region', name='Humanoid service robot')
     repair = button(page, 'Repair humanoid bot')
     expect(repair).to_be_disabled()
-    HELPER['check_cost'](repair, 'titaniumBar', 3)
+    HELPER['check_cost'](repair, 'titaniumBar', 4)
+    HELPER['check_cost'](repair, 'servoMotor', 2)
+    HELPER['check_cost'](repair, 'controlCore', 1)
     expect(panel.locator('.robot-chamber img')).to_have_js_property('naturalWidth', 32)
     page.screenshot(path=output / f'humanoid-damaged-menu-{width}.png')
     close(page)
@@ -68,11 +70,11 @@ def run(page, origin, output, width, old_save):
     funded['restoration']['locked'] = []
     for door in funded['doors']:
         door['open'] = True
-    funded['production']['stock'] = {'ironOre': 0, 'ironBar': 3, 'titaniumBar': 2}
+    funded['production']['stock'] = {'ironOre': 0, 'ironBar': 0, 'titaniumBar': 3, 'servoMotor': 2, 'controlCore': 1}
     import_save(page, funded)
     open_robot(page)
     expect(repair).to_be_disabled()
-    funded['production']['stock']['titaniumBar'] = 3
+    funded['production']['stock']['titaniumBar'] = 4
     import_save(page, funded)
     work_shift(page)
     open_robot(page)
@@ -93,6 +95,8 @@ def run(page, origin, output, width, old_save):
     assert completed['restoration']['humanoidCommissioned']
     assert not completed['restoration']['pipCommissioned']
     assert not completed['production']['stock'].get('titaniumBar', 0)
+    assert not completed['production']['stock'].get('servoMotor', 0)
+    assert not completed['production']['stock'].get('controlCore', 0)
     assert abs(completed['crewXp']['robotics'] - 120) < 1e-6
     assert completed['robotProcessor']['requests'] == [{'id': 'humanoid', 'role': 'repairBot'}]
     import_save(page, completed)
@@ -136,10 +140,51 @@ def run(page, origin, output, width, old_save):
     print(f'PASS {width}: separate damaged robot, titanium gate, physical welding, reload, activation and maintenance', flush=True)
 
 
+def run_factory(page, origin, output, fixture):
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.clock.install()
+    page.goto(origin + '/?starter=1')
+    expect(page.locator('canvas.deck')).to_be_visible()
+    snapshot = json.loads(fixture.read_text(encoding='utf-8'))
+    workshop = next(part for part in snapshot['construction']['completed'] if part['kind'] == 'advancedWorkshop')
+    import_save(page, snapshot)
+    work_shift(page)
+    open_robot(page)
+    expect(button(page, 'Repair humanoid bot')).to_be_disabled()
+    close(page)
+    HELPER['open_station'](page, workshop['x'] + 2.5, workshop['y'] + 3.5, 'Advanced Workshop')
+    servo = button(page, 'Assemble servo motor')
+    core = button(page, 'Assemble control core')
+    HELPER['check_cost'](servo, 'mechanicalPart', 2)
+    HELPER['check_cost'](core, 'copperBar', 3)
+    page.screenshot(path=output / 'advanced-workshop-parts.png')
+    servo.click()
+    servo.click()
+    core.click()
+    HELPER['finish_production'](page)
+    crafted = export_save(page)
+    assert crafted['production']['stock']['servoMotor'] == 2
+    assert crafted['production']['stock']['controlCore'] == 1
+    assert not crafted['production']['stock'].get('mechanicalPart', 0)
+    assert not crafted['production']['stock'].get('copperBar', 0)
+    open_robot(page)
+    button(page, 'Repair humanoid bot').click()
+    panel = page.get_by_role('region', name='Humanoid service robot')
+    until(page, lambda: panel.get_by_text('Automatic smelter maintenance', exact=True).is_visible(), seconds=260)
+    repaired = export_save(page)
+    assert repaired['restoration']['humanoidCommissioned']
+    assert all(not repaired['production']['stock'].get(key, 0) for key in ('titaniumBar', 'servoMotor', 'controlCore'))
+    assert not errors, errors
+    (output / 'advanced-workshop-repaired.json').write_text(json.dumps(repaired, indent=2), encoding='utf-8')
+    print('PASS factory: craft two servos and a core at the actual advanced workbench, deliver all three material types and weld the robot', flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--output', type=Path, default=Path(gettempdir()) / 'idle-space-humanoid-qa')
     parser.add_argument('--old-save', type=Path)
+    parser.add_argument('--factory-save', type=Path)
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     server = ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory=ROOT / 'dist'))
@@ -148,6 +193,12 @@ def main():
     try:
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
+            if args.factory_save:
+                context = browser.new_context(viewport={'width': 1440, 'height': 900}, accept_downloads=True)
+                try:
+                    run_factory(context.new_page(), f'http://127.0.0.1:{server.server_port}', args.output, args.factory_save)
+                finally:
+                    context.close()
             for width, height in [(1440, 900), (390, 844)]:
                 context = browser.new_context(viewport={'width': width, 'height': height}, accept_downloads=True)
                 try:

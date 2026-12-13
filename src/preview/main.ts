@@ -1,4 +1,10 @@
 import {
+  default as controlCoreIcon,
+} from '../assets/items/stockControlCore.svg';
+import {
+  default as servoMotorIcon,
+} from '../assets/items/stockServoMotor.svg';
+import {
   createSelectedHome,
   roomNames,
   type Station,
@@ -206,6 +212,8 @@ async function start(): Promise<void> {
     mechanicalPart: art.equipment.stockMechanicalPart?.toDataURL() ?? '',
     metalRod: art.equipment.stockMetalRod?.toDataURL() ?? '',
     frozenSeeds: art.equipment.stockFrozenSeeds?.toDataURL() ?? '',
+    servoMotor: servoMotorIcon,
+    controlCore: controlCoreIcon,
   };
   function materialImage(material: MaterialCost['material']): HTMLImageElement {
     const image = document.createElement('img');

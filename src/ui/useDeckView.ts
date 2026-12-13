@@ -12,6 +12,7 @@ import {
 
 import {
   createSelectedHome,
+  createStarterHome,
   roomNameFor,
   type Station,
   stationFor as findStation,
@@ -109,7 +110,9 @@ import type {
 export type DeckPanel = Panel | 'skills' | 'alienLab' | 'industryMachine' | 'humanoid';
 
 export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => void) {
-  const home = createSelectedHome();
+  const editions = new URLSearchParams(window.location.search);
+  const humanoidPreview = editions.get('humanoidPreview') === '1';
+  const home = humanoidPreview ? createStarterHome(false) : createSelectedHome();
   const world = {
     ...home,
     astronaut: shallowReactive(home.astronaut),
@@ -118,13 +121,21 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
   const travel = shallowReactive(new Journey(world));
   const stations = stationsFor(world);
   const stationFor = (id: Station['id']) => findStation(id, world);
-  const editions = new URLSearchParams(window.location.search);
   const mealsEnabled = world.starterDeck === true || editions.get('meals') === '1';
   const miningEnabled = world.starterDeck === true || editions.get('mining') === '1';
   const evaEnabled = world.starterDeck === true || editions.get('eva') === '1';
   const session = new CrewSession(world, travel, 20, mealsEnabled, miningEnabled, evaEnabled);
+  if (humanoidPreview) {
+    const saved = session.snapshot();
+    if (saved.restoration && saved.humanoid)
+      session.restore({
+        ...saved,
+        restoration: { ...saved.restoration, humanoidCommissioned: true },
+        humanoid: { ...saved.humanoid, idleSeconds: 8 },
+      });
+  }
   session.setTransportPolicy('auto');
-  const persistence = new SessionPersistence(session);
+  const persistence = new SessionPersistence(session, !humanoidPreview);
   const editor = new BlueprintEditor(session);
   const flightPosition = shallowRef(session.systems.position);
   const { director, ellie } = session;
@@ -316,7 +327,7 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
     return craftingRecipes.value.filter((recipe) => {
       if (room === 'sheetPress') return recipe.id === 'pressSheet';
       if (room === 'rodMachine') return recipe.id === 'formRod';
-      if (room === 'advancedWorkshop') return recipe.id === 'craftAdvancedPart';
+      if (room === 'advancedWorkshop') return recipe.stationId === 'advancedWorkbench';
       return room === 'makerLab' && (recipe.id === 'craftPlate' || recipe.id === 'craftPart');
     });
   });
@@ -1568,11 +1579,13 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
     if (resumed) update();
     if (canvas.value)
       scene = startScene(canvas.value, world, sprites, travel, () => options.value, syncCamera);
+    if (humanoidPreview) scene?.focusRoom('engine');
     stopSimulation = session.start(update);
     window.addEventListener('keydown', keyboard);
     window.addEventListener('keyup', releaseFlightKey);
     window.addEventListener('blur', releaseFlightKeys);
-    if (resumed) inform('Saved game resumed');
+    if (humanoidPreview) inform('Humanoid walking test · autosave off');
+    else if (resumed) inform('Saved game resumed');
     else if (!persistence.writable)
       inform('Local saves unavailable or another tab owns this slot.');
   });
@@ -1705,6 +1718,7 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
     requestEvaRepair,
     requestEvaCannonRepair,
     testEvaSolarFault,
+    previewHumanoid: () => window.location.assign('?starter=1&humanoidPreview=1'),
     toggleCannon,
     toggleMagnet,
     upgradeCannon,

@@ -10,6 +10,7 @@ import {
   type Checkpoint,
   nextCheckpoint,
   restoreCheckpoint,
+  SessionPersistence,
 } from '../src/sim/saveSlot.ts';
 import {
   CrewSession,
@@ -18,6 +19,16 @@ import {
 function sessionWithOre(ore: number): CrewSession {
   return new CrewSession(createHome(), undefined, ore);
 }
+
+test('an in-memory walking preview never opens persistence or adopts the normal checkpoint', async () => {
+  const preview = sessionWithOre(0);
+  const store = new SessionPersistence(preview, false);
+  expect(await store.open()).toBe(false);
+  expect(await store.load()).toBe(false);
+  expect(store.writable).toBe(false);
+  await expect(store.save()).rejects.toThrow('Local save is locked');
+  expect(preview.ironOre.total).toBe(0);
+});
 
 function checkpoint(revision: number, ore: number, backup: number | null = null): Checkpoint {
   return {

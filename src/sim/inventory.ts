@@ -5,7 +5,8 @@ import {
   materialIds,
 } from '../content/materials.ts';
 export type { MaterialAmount, MaterialId } from '../content/materials.ts';
-export type ComponentId = 'metalPlate' | 'mechanicalPart' | 'metalRod';
+export type ComponentId =
+  'metalPlate' | 'mechanicalPart' | 'metalRod' | 'servoMotor' | 'controlCore';
 export type OreId = 'ironOre' | 'copperOre' | 'titaniumOre';
 export type AdvancedMetalId = 'copperOre' | 'copperBar' | 'titaniumOre' | 'titaniumBar';
 export type MaterialStock = Readonly<

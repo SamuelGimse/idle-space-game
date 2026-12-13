@@ -11,6 +11,8 @@ export const materialNames = {
   titaniumOre: 'Titanium ore',
   titaniumBar: 'Titanium bar',
   frozenSeeds: 'Frozen seeds',
+  servoMotor: 'Servo motor',
+  controlCore: 'Control core',
   silicates: 'Silicates',
   brokenBoard: 'Broken board',
   waterIce: 'Water ice',

@@ -1,66 +1,76 @@
-# Industry audit implementation — coding handoff
+# Industry audit — implementation and verification handoff
 
-The supplied [audit](design/INDUSTRY-AUDIT-2026-12-13.md) described missing production chains, machine instances, fleet behavior and expansion. This branch connects that content to the existing simulation and replaces the wide Industry action lists with a compact graphical catalogue. Each compatible machine can keep one product on Auto: glass, for example, is serviced only when Work is empty and occupies no Work slot.
+Physical tanks now own their saved contents. Two coolant tanks can hold different quantities, disconnect independently and supply only their own reserved draws. The remaining skill methods affect quality, finite carrying capacity, mining yield, navigation, charging, routing and research. Forty-one archived robots now have individual overhead images; approved Pip remains separate.
 
-This is implementation evidence for the planning owner, not a replacement for `Arbeidsplan.md`. The branch integrates main through `e8dad14` (the revision-5 expansion passages). Existing approved artwork, stable HTML, release manifests, original catalogue JSON and the save namespace remain intact relative to that main. The owner's later implementation requests authorize the audit work; they do not make every historical design proposal a release requirement or grant human art acceptance.
+This records the owner's implementation request, not a replacement for `Arbeidsplan.md`, human art approval or a stable release. The branch incorporates main through `39e63bd`, including the humanoid walking preview and crafted servo/control-core repairs. Stable HTML, release manifests, approved artwork, original catalogue JSON and save namespaces are unchanged relative to that main.
 
-## Implemented behavior
+## Implemented systems
 
-- The original 30-material catalogue maps to 35 stable stock IDs. All 79 R recipes, 29 T technologies and 19 U refits use the shared inventory, real station work and saved prerequisites. Original ingredient quantities and times are retained. Catalogue power is converted at 15 W/P, preserving the original 4 P / 60 W furnace.
-- Atomic multi-material reservations, per-worker solid custody, fluid reservations at connected inlets and independent machine queues prevent duplicate consumption. Auto has one saved product per compatible machine, no Work slot and no belt row. Manual work reclaims uncollected Auto reservations; already carried loads finish safely. Paid output can supply a waiting manual dependency. The native furnace console also offers the selector.
-- Forty-two additional room shells have fitting recommendations and dedicated overhead catalogue images. Footprints, access, rotation, paid relocation, collisions and service points use the existing topology. Capacity grows with research (12/24/48/96); the geometry ceiling is 256. Compact ships can grow farther east and south, while the fixed render origin still bounds negative placement.
-- Mounted panels, batteries, engines, fueled generation, radar range and computer capacity have real effects. Drive reactors hold an independently saved thrust reserve. Boost engines require connected fuel and consume it during useful thrust. Mounted installation/refit/repair finishes through physical EVA after internal preparation. Additional paid airlock chambers use the same suit, pressure-cycle, tether and return machinery.
-- Continuous mining beams deal fractional damage without projectiles; pulse weapons and beams use saved heat, passive cooling and optional connected coolant. Mounts have individual targets and material filters. Selective collectors retain physical fragment custody and shared receiver delivery.
-- Planetary rigs consume finite source stock, Deep Rig requires geological survey, gas scoops require giant planets, and stellar collection needs proximity, heat protection and a tank. Separate sources gate core/prism research. Physical pipe routes survive reload and stop flow when disconnected or disabled. Fission cells arrive as physical cargo before generation starts; fusion uses fluid feed.
-- Manufactured haulers, builders, repair/research/universal operators and restored originals have independent actors, charge, processor slots and work claims. Additional Mining, Salvage, Combined and Survey Drones have separate missions, docks, cargo, target claims and checkpoints. Recall does not grant unfinished survey data. Original Pip and the starter drone retain their existing behavior.
-- Forty-two archived robot identities preserve their serial, name, origin and role. Restoring a selected robot commissions that exact original; it cannot also become a museum object, duplicate body or Echo source. Unique finds retain source, rarity, quality, age, history, appearance, drawback, restoration and refits. Museum cases show their individual contents. Echo binding reserves one original effect, rejects duplicate use and chains, survives reload and can be reversed.
-- Existing Engineering progression is preserved. Eight other original skill domains have saved branch choices at levels 3/8/15, with implemented job/target preferences, partial-repair restart, calibration, charger selection, quality and discovery bonuses. Farming, Piloting and Alien Research from main remain integrated. This is not a claim of exact implementation of every advanced perk in the original proposal: ordinary component quality, mining yield multiplication, carry-capacity bonuses and alternate navigation route comparison still need separate design/implementation acceptance.
-- Paid growing beds have independent saved growth and physical harvest/fridge delivery. Furniture gives Callum leisure destinations and Ellie safe home visits with her own walking route. Her whitelist excludes industrial stations and she never accepts production cargo or work orders.
+- All 30 original materials retain their stable stock IDs; the seven retained prototype/humanoid additions bring the shared catalogue to 37. The 79 R recipes, 29 T technologies and 19 U refits retain original ingredient quantities, durations and prerequisites. Power uses 15 W/P, preserving the original 4 P / 60 W furnace. Prototype materials remain usable.
+- Atomic reservations support multiple ingredients, precision stock and independent carriers. Inputs/output require capacity-limited physical trips; paid station cargo and partial deliveries survive reload. Restoring a dispatched pickup preserves its owner instead of choosing a different job again.
+- Independent machines have footprints, access points, levels, damage, queues, targets and power state. Paid refits work while equipment is switched off and preserve that choice. One product per machine can use Auto without a Work slot or belt row. Manual work reclaims uncollected Auto reservations; carried loads remain safe.
+- Forty-two room shells share construction, corridor, rotation and relocation systems. Research expands ordinary-room capacity through 12/24/48/96; geometry is bounded at 256. New fittings preserve furniture, service points, the humanoid berth and walking routes.
+- Each tank has a substance, 40-unit capacity, quantity and reserved quantity. Reservations record source tank IDs. Fluid output fills connected free capacity; coolant, warp, boost and fusion use connected unreserved contents. Disconnected/disabled pipes stop flow. Legacy totals are distributed into existing tanks once; excess remains unallocated. Invalid compartment totals are rejected atomically.
+- Mounted panels, batteries, engines, reactors, radar and computers have individual effects. Thrust reserves and warp charge persist. Fuel cells arrive physically before generation. Exterior construction/refits use paid preparation, EVA, tether and return; extra airlocks reuse pressure-cycle machinery.
+- Mounts have independent targets and filters. Beams, pulse weapons, heat, coolant, collectors and fragments use physical custody. Planetary, deep, gas and stellar sources have distinct requirements. Geological analysis allows Deep Rig to access finite deep planetary stock independently of the native magnet level; that access is validated and saved.
+- Manufactured haulers/operators and Mining, Salvage, Combined and Survey Drones have independent actors/missions, charge, processor claims, cargo and checkpoints. The humanoid remains a separate service robot. Older industry saves with machinery on its newly introduced berth retain that machinery and assign the newcomer a saved safe floor position.
+- Finds retain identity, source, rarity, quality, history, drawbacks, restoration and refits. One original robot cannot also become a duplicate body, museum item or Echo donor. Museum contents are physical; Echo is unique, reversible and rejects chains. Unique finds cannot enter bulk recycling.
+- Growing beds have independent saved growth and physical harvest/fridge delivery. Furniture supplies leisure and safe Ellie visits. Ellie never accepts industrial work or cargo.
 
-## Graphics and the perspective correction
+## Skills
 
-The owner rejected frontal room art. Runtime now uses replacement `v2` room, machine, computer and robot atlases viewed from above, with dominant floors/top surfaces and narrow visible fronts. Square floor axes match the existing deck. New materials use raster icons. World fixtures and the Vue catalogue share typed cropping descriptors and nearest-neighbor rendering; incomplete, off and damaged states are applied at runtime. Old rejected room/equipment studies are not runtime assets. Approved Callum, Ellie, Pip and ship artwork are preserved.
+Engineering is retained; eight other domains have saved, freely changeable branches at levels 3/8/15. Suitable robots inherit methods, without another copy of Callum's numerical bonuses. Component precision is part of shared stock and is rolled once by the actual manufacturer. A robot delivering ingredients does not remove the human crafter's bonus; autonomous processing does not receive it.
 
-The new art contains 42 room views, 64 equipment/tier images, 24 new material icons, five computer levels, furniture, equipment/relics and twelve robot/drone silhouettes. Robot identities share role art. These are candidate assets, not approved native-size pixel exports. Exact generation prompts and dimensions are in [the asset README](../src/assets/industry/README.md). Image loading and sprite coverage tests do not certify every edge pixel or human visual acceptance. The single-file Vite build is about 34.2 MB (24.7 MB gzip), so browser startup and asset sizing remain release concerns.
-
-## Acceptance against the audit
-
-“Implemented” describes the automated evidence below; it does not certify late-game balance or all release gates.
-
-| Area | Implemented evidence | Acceptance still open |
+| Domain | Base bonus limit | Implemented methods |
 | --- | --- | --- |
-| A01 ingredients | Atomic bundle, two cargo owners, shortages, reload, UI costs and physical craft. | Long mixed production queues and balance. |
-| A02 machine instances | Concurrent independent furnace recipes, levels, targets, Auto and reload. | Human interaction review of a large factory. |
-| A03 expansion | Forty-two shells, repeat rooms, rotated/relocated fittings, access/collision validation, tech capacity and 48-room model benchmark. | Full browser frame-time measurements on large ships. |
-| A04 basic chain | Source IDs and original costs for iron/copper/silicate/wreck components; old plate/rod/part retained. | Fresh economy through all new components. |
-| A05 research | Physical lab work, prerequisite/discovery graph and mid-research portable saves. | Fresh reachability of every late discovery trigger. |
-| A06 power/mounts | Individual generation, batteries, fuel, reactor reserve, thrust, damage, high-speed saves and exterior EVA construction. | Thermal tuning and long flight balance. |
-| A07 extraction | Independent targets, beam/pulse damage, heat/coolant, selective collectors and physical fragments. | Human combat/mining tuning; original cannons keep existing shared level controls. |
-| A08 recycler | Original scrap/board/parts recipes, advanced components and unique-find protection. | Full fresh recycler economy. |
-| A09 advanced sources | Furnace II/III, geological survey, finite planetary stock and actual prism chain. | Source-hunting balance. |
-| A10 fluids | Two typed tanks, physical routes, inlet/output reservations, disconnected/off behavior and reload. | Same-substance tanks share one projected fluid ledger; per-tank quantities are not simulated. |
-| A11 fleet | Concurrent independent haulers, mine/salvage missions, charge, processor claims, physical cargo and checkpoints. | Long multi-role factories and mission tuning. |
-| A12 deep power | Core/prism sources, source-specific gates, giant-planet gas, protected stellar harvesting and physical reactor fuel. | Fresh late-source playthrough. |
-| A13 XP/finds | Once-per-source loot/data, productive XP, preserved original robots, physical museum and reversible unique Echo tests. | Exact full original skill-tree parity and human item-balance review. |
-| A14 late systems | Tested Furnace III → Prism Glass → Phase Lens → Warp Drive costs; charged safe mapped warp consumes coolant atomically; Echo has reload/exclusivity coverage. | One continuous fresh game reaching these systems. |
-| A15 home | Paid furniture, independent gardens, physical food delivery, Callum leisure and safe Ellie home visits. | Human family animation and daily-life review. |
-| A16 QA/art/economy | Verification and browser results below, isolated saves, mobile layout, touch events and repeatable 48-room model fixture. | Long-run economy, physical touch hardware, full art review and release promotion. |
+| Engineering | 30% build speed | Hull/passages versus equipment; matching jobs and staged sign-off. |
+| Mechanics | 35% repair speed | Stalled equipment first, 50%/75% partial-repair operation; worn and nearby service work. |
+| Crafting | 20 percentage points of precision chance | Best suitable stock, quality-preserving refits and precision reservations; recovered parts and approved recycler substitutions. |
+| Piloting | 20% turn speed, 15% energy saving | Scan-side approach, mass-sensitive braking and drifting-target stand-off; alternate routes, charging stops and sunlight. |
+| Mining | 25% yield | Needed layers/larger deposits versus rare traces. Fractional yield persists; raw extracted units remain the XP basis. |
+| Exploration | 40% relative discovery chance | Weak signals, independent-source/echo classification and cross-correlation; data-first wrecks, equipment traces and original links. |
+| Robotics | 25% calibrated consumption saving | Charger travel/waiting, staggered charging and charged replacements; matching tools, grouped work and handover. |
+| Logistics | 50% carrying capacity, 20% loaded speed | Same-room loads, return output and nearby cargo exchange; reachable routes, related destinations and traffic/door distribution. |
+| Research | 30% research speed | Known related fields, reused measurements and separate labs; unknown originals, common origins and open questions. |
 
-## Validation and delivery
+The methods adapt the proposal to the existing rooms, queues, flight and surveys. This is not a literal port of the old 9×9 prototype. Proposed player studies and optional lore experiments are not automated acceptance evidence.
 
-Source candidate and actual final command results are recorded below after verification. Browser Industry uses a material-seeded fixture through the public importer; it proves integration, not fresh balance. The fresh compact browser test separately starts with no stock. Generated HTML, screenshots, ledgers and traces are ignored outputs, not stable publications.
+## Graphics and scale
 
-- Runtime source candidate: `842e02119012948471fc9329777c20d12ca4f41d`; the handoff commit also extends the room-image browser assertion.
-- Draft PR: [#107](https://github.com/SamuelGimse/idle-space-game/pull/107).
-- `npm run verify`: PASS: Node 24 formatting, zero-warning lint, Vue/TypeScript, 400/400 tests in 63 files, Vite build and all 13 smoke suites (88/88 assertions).
-- `qa/phase4/browser-industry.py`: PASS on this candidate: all 42 distinct room crops decoded from the replacement overhead atlas, images, bounded desktop console, 390 px without horizontal overflow, craft/research, portable saves, native Auto Glass, physical output, 0/3 Work slots and switching Auto off.
-- `qa/phase4/browser-starter-progression.py`: PASS: zero-stock start through Svale, EVA checkpoint, physical mining, smelting, Workshop, Pip and a completed hull room.
-- `npm run build:offline` and `qa/phase4/browser-mining.py --offline`: PASS; generated standalone performs restoration, autopilot, cannon extraction, physical ore delivery, save/reload and isolated persistence.
-- `tests/browser-42c.py`: PASS with the generated file and networking disabled: modular start, locked Build PC, cargo/scrap, Smelter and Work PC.
-- `qa/phase4/browser-touch.py`: PASS in Chromium: two-finger pinch, no accidental selection and the following tap. This uses browser touch events, not physical hardware.
-- `qa/phase4/browser-vue.py`: PASS: HTTP/IndexedDB recovery, reopening a day later, aborted backup, single writer, clean-profile portable save, atomic rejection and equal full state after 30 minutes in foreground/background.
-- `node --experimental-strip-types qa/phase4/benchmark-industry.mjs`: PASS locally: 48 ordinary rooms, 44 corridors, 2,328 floor tiles; placement 912 ms and 60 simulated seconds in 1,602 ms. This is a Node model measurement without browser rendering. Timing varies by host and load.
+Rejected frontal illustrations are not runtime assets. Replacement views show dominant floors/top surfaces, narrow fronts and square deck axes. Coverage includes 42 rooms, 64 equipment/tier images, 24 material icons, five computer levels, furniture/relics, twelve robot roles and 41 distinct archived originals. World actors and thumbnails share typed crop metadata. Empty assembly berths prevent duplicate stationary robots.
 
-Changed areas include `src/content` catalogues/art/room fittings/robot identities/skills; shared inventory, production, construction, migration, industry/fleet/drone, universe, flight, EVA and family simulation; renderers; graphical Industry/build/skills/cost UI; candidate PNGs with prompts; simulation/browser regressions and the standalone bundler. The PR diff is the authoritative exact file list. No lint or test assertion was weakened. Four Vitest workers avoid oversubscribing the 12-CPU host; the original five-second timeout remains.
+All six industry PNGs contain alpha transparency. Approved Callum, Ellie and Pip artwork is preserved. The integrated images are candidates; decoding, coverage and alpha checks do not certify human acceptance of every pixel. Exact prompts/dimensions are in [the asset README](../src/assets/industry/README.md).
 
-Planning handoff: review the implementation evidence and the explicit remaining acceptance column in the single existing worklist. The branch is not full A01–A16 human acceptance, a complete original skill-tree port, a fresh late-game economy certification or a stable release. GitHub received runtime commit `842e02119012948471fc9329777c20d12ca4f41d`; `git ls-remote` confirmed the exact branch head. [CI run 49105165937](https://github.com/SamuelGimse/idle-space-game/actions/runs/49105165937) started for that source. The final handoff commit and its separate CI status belong to the delivery report. Any release promotion remains a separate planning decision.
+The renderer shades occupied regions and renders distant large-ship overviews at displayed resolution. Close views retain native resolution. Sharing identical atlas imports between Vue and the renderer reduced the single-file build from about 41.7 MB to 23.8 MB without changing image pixels.
+
+## Verification evidence
+
+Core implementation: `cf606ee59eee2e2c223694164ad9297dd6446a2e`; late save/debris repairs: `c5d8a732035e3690311de058d08183f93fecd786`. QA follow-up `aaf92715f9798354acafa0adf019759586c0b394` creates the benchmark output directory and avoids redundant full-save polling in the unchanged five-second propulsion test. These were pushed and exact remote SHAs verified. The final candidate also integrates main through `39e63bd`. [Draft PR #107](https://github.com/SamuelGimse/idle-space-game/pull/107) contains the full diff.
+
+| Check | Actual local result |
+| --- | --- |
+| Node 24 `npm run verify` | PASS: format, zero-warning lint, Vue/TypeScript, 440 tests / 65 files after integrating the latest humanoid source, Vite and 13 smoke suites / 88 assertions. Repeated successfully after the QA follow-up and after the final humanoid integration. |
+| Industry browser | PASS: all 42 overhead room crops, distinct original robots, individual tank contents, craft/research, portable saves, 390 px layout and native Auto Glass at 0/3 Work slots. |
+| Fresh compact browser | PASS: zero-stock Svale, EVA checkpoint, mining, smelting, Workshop, Pip, corridor and hull room. |
+| Campaign `--mid` | PASS from that genuine browser checkpoint: physical lab and T01/T03/T04/T06/T07/T09/T08, solar EVA installation, planetary travel, Mining Rig, Furnace II, Titanium Alloy and Heat Ceramic. |
+| Campaign `--deep` | PASS: T15, paid Deep Rig refit, geological analysis, physical Core Mineral and T16. |
+| Campaign `--fluids` | PASS: real Refinery, two tanks, paid pipe routing and three coolant batches; individual contents 2/4 and shared stock 6, including reload. No injected stock, XP, technology or discovery. Phase reports retain input SHA-256 and checkpoints. |
+| Factory day | PASS: 48 ordinary rooms, 44 corridors, 2,328 floor tiles, 58 machines, five robots and 820 W generation. Full 1,440-second game day with eleven reloads completes repair/analysis alongside Auto. Latest local run was about 278 s under concurrent QA. |
+| Clean-directory benchmark | PASS from a separate empty temporary working directory; creates its own output/fixture directory. |
+| Browser factory scale | PASS: 180-frame measurements, real portable import and touch catalogue. Desktop overview p50 16.7 / p95 33.3 ms; detail p95 16.8 ms; 390 px overview/catalogue p95 about 16.8 ms. Cold load about 2.5 s. These are headless host measurements, not physical-phone guarantees. |
+| Humanoid browser | PASS again on the integrated build at 1440/390 px: damaged chassis, titanium gate, crafted servo motors/control core, physical welding, reload, processor activation, maintenance and old-save import. |
+| HTTP persistence browser | PASS: IndexedDB recovery, day-later reopen, aborted backup, single writer, clean-profile portable save, atomic rejection and equal state after 30 minutes foreground/background. |
+| Offline build/mining and 42c | PASS with the freshly generated standalone: restoration, flight, extraction, physical delivery, persistence and networking-disabled modular startup. |
+| Touch | PASS: Chromium two-finger events, no accidental selection and the next tap. |
+
+The added GitHub Industry job repeats factory/day, rendered scale, Industry UI, fresh browser, orbital/deep/fluid progression and humanoid checks, retaining evidence as artifacts. All ten jobs passed in [run 49119655771](https://github.com/SamuelGimse/idle-space-game/actions/runs/49119655771); the final integration is checked again on the PR head.
+
+A guided continuation of that genuine fresh save reached physical gas/plasma collection, fission fueling, Prism Optics/Furnace III, two decoded independent pulse origins, Warp Navigation, a paid Warp Drive and an actual mapped jump consuming exactly two coolant. Physical EVA then recovered an original robot, a second original and a Legendary tool. Paid Machine Memory/Echo Transfer research and Echo Cradle construction led to restored originals, saved binding and saved reversal. No stock, XP, technology or discovery was injected. The guide uses generated map coordinates and deterministic loot-source selection; this is not a blind exploration or balance study. Repeatable commands are in `qa/phase4/campaign-industry-guided.mjs` (`--stellar`, `--warp`, `--echo`), with input hashes and separate phase checkpoints/reports.
+
+This longer playthrough found and repaired three real defects: completed physical reactor-cell delivery recorded invalid save progress; a closed door invalidated a pipe routed through its threshold; and returning to a scattered depleted field could leave the last fragments outside magnet range. Regression tests cover refuel migration without duplicate fuel, closed-door pipe reload and debris-course reload. Industry UI/mining browser checks passed again after these fixes.
+
+## Planning handoff
+
+Changes cover content, shared inventory/production/tanks, industry/fleets/drones, flight/universe/migration, rendering, Vue catalogue/skills/inventory, new PNGs/prompts, regressions and repeatable QA/CI. The PR diff is the exact file list. `Arbeidsplan.md` remains the sole worklist; the planning owner should reconcile this evidence there and decide release promotion.
+
+Human art/interaction acceptance, physical touch-device checks and extended balance play remain separate release gates. This branch has not published a new stable build. The PR remains a draft.

@@ -126,9 +126,11 @@ export class SessionPersistence {
   private readonly journal: string;
   private readonly lock: string;
   private readonly database: string;
+  private readonly persistent: boolean;
 
-  constructor(session: CrewSession) {
+  constructor(session: CrewSession, persistent = true) {
     this.session = session;
+    this.persistent = persistent;
     const suffix =
       (session.mealsEnabled ? ':42e-meals' : '') +
       (session.miningEnabled ? ':phase5-mining' : '') +
@@ -154,7 +156,7 @@ export class SessionPersistence {
   }
 
   async open(): Promise<boolean> {
-    if (this.disposed) return false;
+    if (this.disposed || !this.persistent) return false;
     if (navigator.locks) {
       await new Promise<void>((resolve) => {
         this.lockTask = navigator.locks
@@ -198,6 +200,7 @@ export class SessionPersistence {
   };
 
   async load(): Promise<boolean> {
+    if (!this.persistent) return false;
     const candidates: Checkpoint[] = [];
     try {
       const raw = localStorage.getItem(this.journal);

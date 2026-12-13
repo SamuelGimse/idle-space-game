@@ -66,7 +66,7 @@ function until(session: CrewSession, done: () => boolean): void {
 }
 
 test('all original recipes and technologies retain exact costs, times and dependencies', () => {
-  expect(materialIds).toHaveLength(35);
+  expect(materialIds).toHaveLength(37);
   expect(Object.keys(industryRooms)).toHaveLength(42);
   expect(industryRecipes).toHaveLength(79);
   expect(technologies).toHaveLength(29);

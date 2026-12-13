@@ -2109,6 +2109,21 @@ export function startScene(
       camera.reset();
       notifyCamera();
     },
+    focusRoom: (id: string) => {
+      const room = world.rooms.find((room) => room.id === id);
+      if (!room) return;
+      const scale = Math.min(
+        3,
+        canvas.width / ((room.width + 4) * tile),
+        (canvas.height - 120) / ((room.height + 4) * tile),
+      );
+      while (camera.zoom < Math.max(1, scale)) camera.zoomBy(1);
+      const focus = camera.toViewport(
+        position({ x: room.x + room.width / 2, y: room.y + room.height / 2 - 1 }),
+      );
+      camera.pan(camera.center.x - focus.x, camera.center.y - focus.y);
+      notifyCamera();
+    },
     stop: () => {
       cancelAnimationFrame(request);
       disconnectCamera();

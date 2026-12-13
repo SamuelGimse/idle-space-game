@@ -7,6 +7,9 @@ import {
   default as atlas,
 } from '../assets/industry/items-robots-v1.png?inline';
 import {
+  default as controlCore,
+} from '../assets/items/stockControlCore.svg';
+import {
   default as frozenSeeds,
 } from '../assets/items/stockFrozenSeeds.png';
 import {
@@ -24,6 +27,9 @@ import {
 import {
   default as metalRod,
 } from '../assets/items/stockMetalRod.png';
+import {
+  default as servoMotor,
+} from '../assets/items/stockServoMotor.svg';
 import {
   itemAtlasColumns,
   itemAtlasSize,
@@ -45,6 +51,8 @@ const icons: Partial<Record<MaterialId, string>> = {
   mechanicalPart,
   metalRod,
   frozenSeeds,
+  servoMotor,
+  controlCore,
 };
 
 const props = defineProps<{ material: MaterialId }>();
