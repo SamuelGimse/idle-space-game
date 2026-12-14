@@ -128,6 +128,17 @@ const industryStarterTargets: readonly SpaceTarget[] = [
   },
 ];
 
+// Fresh compact expeditions have a clear 3,000-world-unit approach around the ship.
+// Stable IDs keep their stock and recipes; older saves retain their original positions.
+const quietStarterPositions: Readonly<Record<string, FloorTile>> = {
+  wreck: { x: 6200, y: -120 },
+  asteroid: { x: 4200, y: 700 },
+  'industry:starter:iron-field': { x: -5600, y: -2700 },
+  'industry:starter:silicates': { x: 5000, y: -2800 },
+  'industry:starter:ice': { x: 6900, y: -4300 },
+  'industry:starter:copper': { x: 6500, y: 2600 },
+};
+
 function validSector(value: number): boolean {
   return Number.isSafeInteger(value) && Math.abs(value) <= sectorCoordinateLimit;
 }
@@ -576,6 +587,7 @@ export type UniverseSave = {
   readonly retainedTargets?: readonly SpaceTargetId[];
   readonly retainedDenseTargets?: readonly SpaceTargetId[];
   readonly outerPlanetLayout?: true;
+  readonly quietStart?: true;
   readonly extractionClaims?: readonly ExtractionClaim[];
   readonly deepLayers?: readonly SpaceTargetId[];
 };
@@ -599,9 +611,17 @@ export class Universe {
   private lastScan: FloorTile | null = null;
 
   private readonly advancedOres: boolean;
+  private initialQuietStart = false;
+  private quietStart = false;
 
   constructor(advancedOres = false) {
     this.advancedOres = advancedOres;
+  }
+
+  beginQuietStart(): void {
+    if (!this.advancedOres) throw new Error('Quiet start requires the compact universe');
+    this.initialQuietStart = true;
+    this.restore();
   }
 
   get time(): number {
@@ -631,11 +651,17 @@ export class Universe {
     return result;
   }
 
-  private generatedTarget(id: SpaceTargetId): SpaceTarget | undefined {
+  private generatedTarget(
+    id: SpaceTargetId,
+    quietStart = this.quietStart,
+  ): SpaceTarget | undefined {
     const fixed = [...spaceTargets, ...(this.advancedOres ? industryStarterTargets : [])].find(
       (target) => target.id === id,
     );
-    if (fixed) return fixed;
+    if (fixed) {
+      const position = quietStart ? quietStarterPositions[id] : undefined;
+      return position ? { ...fixed, position } : fixed;
+    }
     const address = sectorAddress(id);
     return address ? this.sector(...address).find((target) => target.id === id) : undefined;
   }
@@ -887,6 +913,7 @@ export class Universe {
       ...(this.deepLayers.size ? { deepLayers: [...this.deepLayers].sort() } : {}),
       retainedTargets: [...this.retainedLegacy],
       ...(this.advancedOres ? { outerPlanetLayout: true as const } : {}),
+      ...(this.quietStart ? { quietStart: true as const } : {}),
       ...(this.retainedDense.length ? { retainedDenseTargets: [...this.retainedDense] } : {}),
       ...(this.claims.size
         ? {
@@ -903,6 +930,7 @@ export class Universe {
     referenced: readonly SpaceTargetId[] = [],
     shipPosition?: FloorTile,
   ): void {
+    const quietStart = saved ? saved.quietStart === true : this.initialQuietStart;
     const retained = new Map<SpaceTargetId, SpaceTarget>();
     const retainedLegacy: SpaceTargetId[] = [];
     const retainedDense: SpaceTargetId[] = [];
@@ -913,6 +941,7 @@ export class Universe {
       if (
         saved.version !== 1 ||
         saved.seed !== universeSeed ||
+        (saved.quietStart !== undefined && (saved.quietStart !== true || !this.advancedOres)) ||
         !Number.isFinite(saved.elapsed) ||
         saved.elapsed < 0 ||
         !Number.isInteger(saved.radarLevel) ||
@@ -954,7 +983,7 @@ export class Universe {
       }
       const previousTargets = new Map<SpaceTargetId, SpaceTarget | undefined>();
       const previouslyGenerated = (id: SpaceTargetId): SpaceTarget | undefined => {
-        const current = this.generatedTarget(id);
+        const current = this.generatedTarget(id, quietStart);
         if (current || !this.advancedOres) return current;
         if (!previousTargets.has(id)) {
           const address = sectorAddress(id);
@@ -994,7 +1023,7 @@ export class Universe {
         // Wider gaps apply to uncharted space. Dropped bodies still exist for saves that
         // charted them or have an active course, shot, damage record or wildlife survey.
         for (const id of new Set([...recorded, ...referenced])) {
-          if (retained.has(id) || this.generatedTarget(id)) continue;
+          if (retained.has(id) || this.generatedTarget(id, quietStart)) continue;
           const body = previouslyGenerated(id);
           if (body) retained.set(id, body);
         }
@@ -1011,7 +1040,8 @@ export class Universe {
           if (!recorded.has(planet)) blockedPlanets.add(planet);
         }
       }
-      const resolve = (id: SpaceTargetId) => retained.get(id) ?? this.generatedTarget(id);
+      const resolve = (id: SpaceTargetId) =>
+        retained.get(id) ?? this.generatedTarget(id, quietStart);
       const depletion = new Map<SpaceTargetId, number>();
       for (const [id, count] of saved.extracted) {
         const target = resolve(id);
@@ -1081,7 +1111,8 @@ export class Universe {
     this.claims.clear();
     for (const [owner, claim] of claims) this.claims.set(owner, claim);
     this.discoveries.clear();
-    for (const id of saved?.discovered ?? ['wreck', 'asteroid']) this.discoveries.add(id);
+    for (const id of saved?.discovered ?? (quietStart ? ['asteroid'] : ['wreck', 'asteroid']))
+      this.discoveries.add(id);
     for (const id of nearbyChart) this.discoveries.add(id);
     this.retained = retained;
     this.retainedLegacy = retainedLegacy.sort();
@@ -1097,6 +1128,7 @@ export class Universe {
       this.retainedSectors.set(key, sector);
     }
     this.nextScan = 0;
+    this.quietStart = quietStart;
     this.lastScan = null;
   }
 }

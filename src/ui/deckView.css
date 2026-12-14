@@ -323,9 +323,6 @@ label output {
   }
 }
 @media (max-width: 670px) {
-  .deck {
-    width: 99vw;
-  }
   nav button {
     padding: 0 6px;
     gap: 3px;
@@ -378,9 +375,6 @@ label output {
 @media (max-height: 520px) {
   .crew {
     top: 6px;
-  }
-  .deck {
-    width: min(99vw, 165dvh);
   }
   .current {
     top: 6px;
@@ -1113,6 +1107,22 @@ select {
 }
 .edge-hud .dock {
   bottom: var(--toolbar-overlay-height);
+}
+.edge-hud.work-queue-pinned {
+  --edge-top: calc(max(8px, env(safe-area-inset-top)) + 52px);
+}
+.edge-hud.work-queue-pinned .edge-panel .close,
+.edge-hud.work-queue-pinned .edge-station .close-bed {
+  right: var(--edge-right);
+}
+.edge-hud.work-queue-pinned :deep(.conveyor) {
+  padding-inline-end: var(--edge-right);
+}
+@media (orientation: landscape) {
+  .edge-hud.work-queue-pinned {
+    --edge-top: max(8px, env(safe-area-inset-top));
+    --edge-right: calc(max(8px, env(safe-area-inset-right)) + min(180px, 24vw) + 8px);
+  }
 }
 .edge-hud :deep(.ship-menu) .top-hud {
   position: static;

@@ -145,6 +145,8 @@ jobs:
         run: python qa/phase4/browser-minimal-hud.py
       - name: Minimal target actions and manual flight
         run: python qa/phase4/browser-minimal-flight.py
+      - name: Quiet starter and persistent work queue
+        run: python qa/phase4/browser-work-strip.py
       - name: Clickable restoration and finished-output signals
         run: python qa/phase4/browser-deck-signals.py
       - name: Live Vue radar navigation

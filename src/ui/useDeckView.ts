@@ -36,7 +36,9 @@ import type {
 } from '../content/svaleLog.ts';
 import {
   loadAdvancedLighting,
+  loadWorkQueueHud,
   saveAdvancedLighting,
+  saveWorkQueueHud,
 } from '../platform/displayPreferences.ts';
 import type {
   ShipCamera,
@@ -176,6 +178,7 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
   const ambient = ref(world.starterDeck ? 15 : 44);
   const reducedEffects = ref(window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const advancedLighting = ref(loadAdvancedLighting());
+  const workQueueHud = ref(loadWorkQueueHud());
   const soundEnabled = ref(false);
   const rewardQueue = shallowRef<RewardBundle[]>([]);
   const rewardOpened = ref(false);
@@ -1786,6 +1789,11 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
     toggleSound,
     reducedEffects,
     advancedLighting,
+    workQueueHud,
+    toggleWorkQueueHud: () => {
+      workQueueHud.value = !workQueueHud.value;
+      saveWorkQueueHud(workQueueHud.value);
+    },
     toggleAdvancedLighting: () => {
       advancedLighting.value = !advancedLighting.value;
       saveAdvancedLighting(advancedLighting.value);

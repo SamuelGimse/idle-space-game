@@ -650,7 +650,10 @@ export class CrewSession {
       this.deepSpace.archive.signalHunter = () => this.skillBranch('exploration', 'a');
       this.deepSpace.archive.wreckReader = () => this.skillBranch('exploration', 'b');
     }
-    if (world.layoutId === 'home-v4' && world.lockedRooms?.size) this.exploration.begin();
+    if (world.layoutId === 'home-v4' && world.lockedRooms?.size) {
+      if (world.starterDeck) this.systems.universe.beginQuietStart();
+      this.exploration.begin(world.starterDeck === true);
+    }
     this.actors = new ActorGroup(world);
     this.travel = travel;
     travel.speedMultiplier = () => (this.callumCargo ? workSpeed(this.crewXp.logistics, 0.2) : 1);
@@ -827,6 +830,8 @@ export class CrewSession {
               );
             },
             surveySite: (id) => this.deepSpace?.evaSite(id),
+            salvageCargo: (id) =>
+              id === 'wreck' && !this.exploration.coffinFound ? 'coffin' : 'ore',
             sampleSite: (work) => this.deepSpace?.sampleSite(work),
             repairPoint: (id) =>
               isBowCannonId(id)
@@ -1893,8 +1898,7 @@ export class CrewSession {
   private evaWreckAvailable(id: SpaceTargetId): boolean {
     return (
       this.systems.universe.isKnown(id) &&
-      this.exploration.canSalvage(this.systems.position, id, this.systems.hull, evaSalvageRange) &&
-      (id !== 'wreck' || !this.exploration.coffinFound)
+      this.exploration.canSalvage(this.systems.position, id, this.systems.hull, evaSalvageRange)
     );
   }
 

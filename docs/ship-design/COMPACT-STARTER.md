@@ -24,6 +24,27 @@ visible, with graphics and local saves folded away. The saved Advanced lighting
 switch remains available under Graphics. Developer controls and the detailed
 legacy panels require `?starter=1&debug=1`.
 
+Settings → **Work queue** optionally pins the live queue to one row at the top
+in portrait, or a scrolling strip on the right in landscape. It is off by default
+and remembers the device's choice. It shows real repair, production, building and
+work progress, including early restoration while Work PC is offline. Tap it to
+open the existing Work PC controls. The canvas fills the viewport in both orientations.
+
+## Quiet new expeditions
+
+New compact expeditions start with the **Black Hole Storage Coffin** already aboard
+and an empty exterior near the ship. The starter wreck and mineral deposits are
+farther away, outside a 3,000-world-unit clear area. The first iron signal remains
+charted so early production has a reachable destination. Cargo restoration,
+terminal locks, repair costs and starting resources retain their existing rules.
+Svale is optional and gives ordinary salvage when the coffin is already owned.
+
+Old checkpoints keep their original object positions, courses and coffin progression.
+The new layout and starter-coffin markers survive save/load without consuming Svale.
+Uncharted alien wildlife and mysteries now occur in only one in eight otherwise
+eligible habitat sectors, with no introductory contacts near the starting ship.
+Recorded discoveries, attachments and active sampling routes remain usable.
+
 ## Rooms and access
 
 Locked rooms carry a clickable spanner without a caption. Blue indicates an

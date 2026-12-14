@@ -118,7 +118,9 @@ def run(page, origin, output):
     expect(page.locator('canvas.deck')).to_be_visible()
     initial = export_save(page)
     assert initial['bridgeRevision'] == 5
-    assert not initial['exploration']['coffinFound'] and not initial['restoration']['pipCommissioned']
+    assert initial['exploration']['coffinFound'] and initial['exploration']['starterCoffin']
+    assert initial['systems']['universe']['quietStart']
+    assert not initial['restoration']['pipCommissioned']
     assert all(initial['production']['stock'].get(key, 0) == 0
                for key in ('scrap', 'ironOre', 'ironBar', 'metalPlate'))
     work_shift(page)
@@ -147,27 +149,7 @@ def run(page, origin, output):
     until(page, lambda: port.get_by_text('Ready · Aft', exact=True).is_visible())
     close(page)
 
-    open_target(page, 'Svale wreck')
-    control(page, 'Set course').click()
-    until(page, lambda: page.get_by_text('wreck · In range', exact=True).is_visible(), seconds=300)
-    close(page)
-    work_shift(page)
-    open_target(page, 'Svale wreck')
-    salvage = control(page, 'Order EVA salvage')
-    until(page, salvage.is_enabled)
-    salvage.click()
-    until(page, lambda: page.locator('.activity-status').text_content() == 'EVA · inbound')
-    close(page)
-    carried = export_save(page)
-    assert not carried['exploration']['coffinFound'] and carried['eva']['mission'] is not None
-    import_save(page, carried)
-    open_target(page, 'Svale wreck')
-    until(page, lambda: page.get_by_text('wreck · Exhausted', exact=True).is_visible(), seconds=300)
-    close(page)
-    recovered = export_save(page)
-    assert recovered['exploration']['coffinFound'] and recovered['eva']['mission'] is None
-    assert dict(recovered['systems']['universe']['extracted'])['wreck'] == 1
-
+    # The good coffin is already aboard; no mandatory tutorial wreck detour.
     work_shift(page)
     open_target(page, 'Iron asteroid')
     control(page, 'Set course').click()
@@ -268,7 +250,7 @@ def run(page, origin, output):
     assert not errors, errors
     (output / 'compact-progression-ledger.json').write_text(json.dumps(final, indent=2), encoding='utf-8')
     page.screenshot(path=output / 'compact-progression.png')
-    print('PASS compact v5: Svale EVA save/load, physical mining, smelting, Workshop, Pip and hull room')
+    print('PASS quiet compact v5: starter coffin, distant mining, smelting, Workshop, Pip and hull room')
 
 
 def main():
