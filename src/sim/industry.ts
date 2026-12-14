@@ -481,7 +481,11 @@ export class Industry {
   automaticRecipesFor(id: string) {
     const machine = this.machine(id);
     if (!machine?.installed) return [];
-    return this.automaticChoices(machine);
+    const choices = this.automaticChoices(machine);
+    const selected = machine.autoRecipeId;
+    if (selected === 'smeltCopper' || selected === 'smeltTitanium')
+      return [...choices, recipeFor(selected)];
+    return choices;
   }
   private automaticChoices(machine: Machine, unlocked: ReadonlySet<string> = this.unlocked) {
     const available = { ...machine, enabled: true, health: 1 };

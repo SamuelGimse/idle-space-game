@@ -13,6 +13,11 @@ tuning and compatibility with the earlier faster checkpoints.
 Main `f4f90f1` was then integrated by `a97beaa`, retaining the published compact
 panels, stacked radar contacts and moving-ship magnet correction. The new panel
 margins also replace the older special close-button offset for pinned queues.
+Main `50dfea7` (PR #119) subsequently incorporated checkpoint `31bce94` together
+with the resource balance. Merge `3484fd6` retains that complete economy and its
+updated progression fixtures. The remaining PR #120 diff is available-material
+Auto, reachable Industry controls, pinned-card alignment, stronger canvas checks
+and this acceptance handoff. The earlier quiet-start/queue work is already in main.
 The final branch head is recorded in Git and the PR handoff. Published HTML is
 unchanged by this task; publication requires its separate acceptance step.
 
@@ -56,6 +61,9 @@ unchanged by this task; publication requires its separate acceptance step.
 
 ## Changed areas
 
+These areas describe the cumulative task, including the checkpoint incorporated
+by PR #119. The remaining PR scope is summarized above.
+
 Simulation: `universe.ts`, `exploration.ts`, `session.ts`, `deepSpace.ts`,
 `deepSpaceExpedition.ts`, `evaMission.ts`, `industry.ts`.
 
@@ -96,6 +104,22 @@ multi-input crafting, manual priority and physical saved custody; the new
   `qa-output/quiet-start-panels-final-verify.log`,
   `qa-output/quiet-start-panels-final-tests-rerun.log` and
   `qa-output/quiet-start-panels-final-build.log`.
+- After incorporating resource main `50dfea7`, format/lint/type checks passed.
+  The parallel unit invocation hit 16 unchanged wall-clock limits (483 passed).
+  The complete suite passed **499 tests in 73 files** with `--maxWorkers=1` and
+  the same 5,000 ms timeout, in 136.75 s. This matches the one-worker verification
+  used for resource main. Vite/offline builds and all 13 smoke suites (88 tests)
+  passed. Logs: `qa-output/available-auto-resource-base-verify.log`,
+  `qa-output/available-auto-resource-base-tests-one-worker.log` and
+  `qa-output/available-auto-resource-base-build.log`.
+- The final legacy-choice display guard passed all five targeted automation
+  cases, lint, full type checking and both builds. Existing pinned legacy copper
+  and titanium recipes remain representable, while Available uses canonical,
+  researched recipes. The browser covers the saved legacy iron display and the
+  saved copper selection as well as switching to Available.
+- On the resource-integrated build, Auto passed all four viewports including
+  both legacy display cases, the work strip passed all three, and compact panels
+  passed all six. The existing resource-balanced progression fixture is retained.
 - After the final viewport-scroll fix and shorter Available label, formatting,
   targeted Vue lint, full type checking and Vite build passed again. These final
   changes affect layout and text; the simulation tested above is unchanged.

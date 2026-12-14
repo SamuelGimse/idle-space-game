@@ -179,7 +179,7 @@ function chooseMachineAuto(event: Event): void {
         </button>
         <select
           v-if="automatic && furnace.idleAutomatic"
-          :value="furnace.idleAutomatic.recipeId ?? 'available'"
+          :value="furnace.idleAutomatic.recipeId ?? furnace.idleAutomatic.choices[0]?.id"
           aria-label="Automatic furnace product"
           title="Serviced when the Work queue is empty"
           @change="chooseMachineAuto"

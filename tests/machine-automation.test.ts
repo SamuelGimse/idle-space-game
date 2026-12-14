@@ -40,7 +40,18 @@ function factory(materials: Partial<Record<MaterialId, number>>) {
 
 test('available Auto skips missing iron and locked titanium, reserving only copper', () => {
   const { industry, orders, stock, finish } = factory({ copperOre: 1, titaniumOre: 2 });
+  const legacy = industry.snapshot();
+  const furnace = legacy.machines.find((machine) => machine.id === 'furnace');
+  if (!furnace) throw new Error('Missing furnace');
+  furnace.autoRecipeId = 'smeltTitanium';
+  industry.restore(legacy);
+  expect(industry.automaticRecipesFor('furnace').map((recipe) => recipe.id)).toContain(
+    'smeltTitanium',
+  );
   expect(industry.setAutomatic('furnace', 'available')).toBe(true);
+  expect(industry.automaticRecipesFor('furnace').map((recipe) => recipe.id)).not.toContain(
+    'smeltTitanium',
+  );
   industry.automate(true);
   expect(orders.pending.map((order) => order.recipeId)).toEqual(['R07']);
   expect(stock.view('copperOre').reserved).toBe(1);
