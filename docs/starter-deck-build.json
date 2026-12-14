@@ -1,13 +1,13 @@
 {
-  "sourceCommit": "6d267876b68d2aa12b480f6196389139d68a9069",
+  "sourceCommit": "a0dc81d762957a1fcf73b282c3421a3e991cdd24",
   "buildRun": null,
   "nodeVersion": "v24.18.1",
-  "artifactGitBlob": "36b3c0f34617a15413d1cf09582a27ee0585ba7a",
-  "artifactSha256": "bc8737de843f1bf30fc3365352f20ed6e62363b4337883c6fd6886821a7c9580",
+  "artifactGitBlob": "ea85a856b2d5848b070bd19156c34455343484aa",
+  "artifactSha256": "2318352d6127831ea962d306004b0394391bc053ca5a656634d608e7ad08f088",
   "browserSmoke": "passed",
   "sourceCiRun": null,
   "sourceCiCommit": null,
-  "sourceTree": "05a420ba711ce2715e1c49ce03116f3aedc64faa",
+  "sourceTree": "70d7649c3b1788e53c418302411e0d181a33e8b8",
   "defaultRenderer": "auto",
   "gpuScope": "complete main scene, ship/interior/characters, planets/objects/fauna, shader lighting, engines, cannon/mining/magnet and effects",
   "robotBatteryEnduranceMultiplier": 5,
@@ -16,12 +16,9 @@
     "Select renderer=auto unless specified; preserve URL hash"
   ],
   "browserChecks": [
-    "Integrated build and exact compact runtime at 390x844 and 1440x900: fresh 12 m/s cap, coasting and brake to zero",
-    "Integrated build and exact compact runtime: old 24 m/s manual and cruise checkpoints retain stock, adopt installed drive limits, brake and write flightTuning 2",
-    "All six scenarios also passed continuous clock steps; final QA covers elapsed-time catch-up and subsequent autosave",
-    "Deep Space browser with actual previous 24 m/s release: old-build export/new-build resume, stock/discoveries, anomaly/orbit courses, desktop/touch, ruin/sampling EVA and Ellie bunk"
+    "Exact artifact at 390x844 and 1440x900: resume a moving, turned manual flight during magnetic capture; collect all eight asteroid fragments at 12 m/s; reload preserves buffer custody without duplicate fragments"
   ],
-  "integratedCommit": "6d267876b68d2aa12b480f6196389139d68a9069",
+  "integratedCommit": "a0dc81d762957a1fcf73b282c3421a3e991cdd24",
   "publicationAuthorized": "2026-12-14",
   "advancedLightingPreference": true,
   "upgradeAndBuildPreviews": true,
@@ -32,14 +29,14 @@
     "lint": "passed",
     "typecheck": "passed",
     "build": "passed",
-    "tests": "472 tests passed in 69 files",
-    "testCommand": "npx vitest run --maxWorkers=1 --testTimeout=30000",
-    "smoke": "All thirteen configured smoke suites passed",
-    "additionalSmoke": "The prior publication documented four existing optional construction failures; not repeated for this flight balance follow-up"
+    "fullTests": "473 passed in 69 files before the 12 m/s base merge",
+    "focusedTests": "50 passed in 5 files after the base merge, including 192 and 384 world-pixels/s capture",
+    "testCommand": "npx vitest run --maxWorkers=1",
+    "smokeSuites": "all 13 passed before the speed-base merge"
   },
   "compactMenuIntegrated": "832cd57",
-  "browserScope": "12 m/s starter balance and legacy 24 m/s manual/course migration, inventory, coast/braking and new checkpoints",
-  "sourceCiStatusAtPublication": "Applicable local checks passed; full publication-head CI runs separately",
+  "browserScope": "Manual magnetic capture while moving and turning, including saved in-progress pulls; latest flight tuning, reward emblems and transparent controls retained.",
+  "sourceCiStatusAtPublication": "Publication-head CI runs separately; applicable local checks passed.",
   "acceptedUiSourceCommit": "35730a9db208bce3eaa0bf137454ac98f3b44e6a",
   "acceptedUiSourceCiRun": 49339813167,
   "acceptedUiSourceCiStatus": "all eleven jobs passed",
@@ -56,34 +53,36 @@
   "mobileLayout": "Nedre dock",
   "speedUnit": "m/s",
   "worldPixelsPerMetre": 16,
-  "artifactBytes": 23952620,
+  "artifactBytes": 23952945,
   "roomRestorationSignals": true,
   "outputReadySignals": true,
   "simplifiedMagnetControls": true,
   "iconCaptions": false,
   "radarOpensOnlyOnRequest": true,
-  "priorPublishedSource": "1b454cf45ed5ebd0b17de4ef615fc953f9b85336",
+  "priorPublishedSource": "6d267876b68d2aa12b480f6196389139d68a9069",
   "priorBrowserChecks": [
-    "All 30 read-only auditions preserve the saved game",
-    "All reward-modal types have their matching pixel emblem, including a separate evolution design",
-    "28 original designs rendered in the modal and preview catalogue; focus, Escape and no page errors",
-    "320x568, 390x844, 844x390 and 1440x900 modal layouts, with static artwork retained under reduced effects"
+    "Integrated build and exact compact runtime at 390x844 and 1440x900: fresh 12 m/s cap, coasting and brake to zero",
+    "Integrated build and exact compact runtime: old 24 m/s manual and cruise checkpoints retain stock, adopt installed drive limits, brake and write flightTuning 2",
+    "All six scenarios also passed continuous clock steps; final QA covers elapsed-time catch-up and subsequent autosave",
+    "Deep Space browser with actual previous 24 m/s release: old-build export/new-build resume, stock/discoveries, anomaly/orbit courses, desktop/touch, ruin/sampling EVA and Ellie bunk"
   ],
   "mobileFlightControls": true,
   "rewardIconDesigns": 28,
   "originalRewardIconSource": "src/ui/feedbackIconArt.ts",
   "priorPublicationChecks": {
-    "format": "changed icon sources, metadata and artifact pin passed",
+    "format": "passed",
     "lint": "passed",
     "typecheck": "passed",
     "build": "passed",
-    "tests": "9 gameFeedback tests passed",
-    "testCommand": "npx vitest run tests/gameFeedback.test.ts",
-    "scope": "Presentation-only icon follow-up; the earlier full simulation suite was not repeated"
+    "tests": "472 tests passed in 69 files",
+    "testCommand": "npx vitest run --maxWorkers=1 --testTimeout=30000",
+    "smoke": "All thirteen configured smoke suites passed",
+    "additionalSmoke": "The prior publication documented four existing optional construction failures; not repeated for this flight balance follow-up"
   },
   "transparentFlightControls": true,
   "touchFlightFootprint": "132x132px; no panel background or border; individual translucent controls retain 44px targets",
   "compactFlightMultiplier": 2,
   "compactBaseSpeedMetresPerSecond": 12,
-  "compactFlightSaveTuning": 2
+  "compactFlightSaveTuning": 2,
+  "movingMagnetCapture": true
 }
