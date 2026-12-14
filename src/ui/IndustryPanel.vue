@@ -755,7 +755,7 @@ function assignFluid(id: string, event: Event): void {
             >Off</option>
             <option
               value="available"
-            >Auto: available</option>
+            >Available</option>
             <option
               v-for="entry in automaticRecipes"
               :key="entry.id"

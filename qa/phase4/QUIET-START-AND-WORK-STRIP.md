@@ -8,6 +8,8 @@ crafting. This is a bounded implementation/QA handoff;
 
 Implementation checkpoint: `31bce94`. Main through `815263a` was integrated by
 `3a929fc`, retaining the published touch controls, reward emblems and faster flight.
+The later main `1418a6e` was integrated by `2684352`, retaining its 12 m/s flight
+tuning and compatibility with the earlier faster checkpoints.
 The final branch head is recorded in Git and the PR handoff. Published HTML is
 unchanged by this task; publication requires its separate acceptance step.
 
@@ -40,12 +42,14 @@ unchanged by this task; publication requires its separate acceptance step.
   `165dvh` width limits were removed. The HTML enables `viewport-fit=cover`; HUD
   safe-area insets are retained. Rotation does not crop or resize to a partial
   landscape width. Touch controls and close targets avoid the pinned strip.
-- Machine Auto offers **Auto: available** as well as a fixed recipe and Off. It
+- Machine Auto offers **Auto → Available** as well as a fixed recipe and Off. It
   rotates compatible researched recipes, skips unavailable or reserved inputs and
   blocked fluid connections, and submits ordinary background production. The
   choice and rotation cursor persist; physical custody and manual priority remain
   with the existing dispatcher. The furnace Auto toggle defaults to this mode.
   Legacy furnace aliases remain loadable, while new choices use canonical recipes.
+- The Industry view in Work PC now scrolls its body within the usable viewport.
+  Its header and close button stay on screen in short landscape viewports.
 
 ## Changed areas
 
@@ -54,7 +58,7 @@ Simulation: `universe.ts`, `exploration.ts`, `session.ts`, `deepSpace.ts`,
 
 UI: `WorkQueueStrip.vue`, `CompactSettings.vue`, `DeckView.vue`, `deckView.css`,
 `useDeckView.ts`, `displayPreferences.ts`, `index.html`, `FurnaceConsole.vue`,
-`IndustryPanel.vue`, `ProductionPanel.vue`.
+`IndustryPanel.vue`, `ProductionPanel.vue`, `WorkBelt.vue`.
 
 QA: seven targeted tests in `tests/quiet-start.test.ts`, a new
 `browser-work-strip.py` CI step, updated fresh progression and target-menu
@@ -78,22 +82,33 @@ multi-input crafting, manual priority and physical saved custody; the new
   lint, type check, all 477 tests in 70 files, build and all 13 smoke suites.
 - After the Auto addition, 60 targeted industry/furnace tests passed, including
   the five new available-material cases.
+- After integrating main `1418a6e`, full `npm run verify` passed formatting,
+  lint, type checking, 484 tests in 71 files, build and all 13 smoke suites.
+  Log: `qa-output/quiet-start-integrated-final-verify.log`.
+- After the final viewport-scroll fix and shorter Available label, formatting,
+  targeted Vue lint, full type checking and Vite build passed again. These final
+  changes affect layout and text; the simulation tested above is unchanged.
+- `npm run build:offline` passed.
 - `browser-work-strip.py` passed 320×568, 390×844 and 844×390: empty new-game
   survey, coffin, pre-PC repair visibility, nine-job fixture, live progress, scrolling,
   persistence on/off, rotation, exact full viewport bounds, Radar and touch-pad
   clearance, and real Work PC opening. Screenshots: `qa-output/work-strip`.
 - Minimal object/settings/flight browser passed 320×568, 390×844, 844×390 and
-  1440×900 before the final main integration.
+  1440×900 on the final layout build.
+- Available furnace/crafting Auto browser passed the same four viewports:
+  real pointer/selector actions, fixed-product switching, saved preference,
+  physical copper and circuit output with exact input accounting, Off, and the
+  on-screen Work PC close button. Screenshots: `qa-output/machine-auto`.
 - The exploration browser passed desktop/touch, recorded mysteries, biological
   sampling, save/load, orbital/manual handoff, and archive return courses before
   final main integration. New uncharted contacts stay absent from the real start.
 - Existing touch-flight regression passed 320×568, 390×844, 844×390 and 768×1024
   on the integrated source.
 - The fresh progression browser passed the new coffin → distant mining →
-  smelting → Workshop → Pip → completed hull-room path on the integrated source.
+  smelting → Workshop → Pip → completed hull-room path after integrating the
+  current 12 m/s flight tuning.
 
-Final verification and fresh progression results are recorded when their last
-runs complete. Physical phones, iOS Safari and human balance acceptance remain
-separate; automated touch emulation is not physical-device verification.
+Physical phones, iOS Safari and human balance acceptance remain separate;
+automated touch emulation is not physical-device verification.
 
 Next step: review the bounded source PR and CI, then the agreed publication step.

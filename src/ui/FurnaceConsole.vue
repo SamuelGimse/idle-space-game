@@ -187,7 +187,7 @@ function chooseMachineAuto(event: Event): void {
           <option
             value="available"
           >
-            Auto: available
+            Available
           </option>
           <option
             v-for="entry in furnace.idleAutomatic.choices"

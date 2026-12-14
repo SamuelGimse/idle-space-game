@@ -26,7 +26,7 @@ No separate crafting inventory, route scheduler, or reservation ledger is introd
 ## Available-material Auto
 
 The compact furnace and each installed crafting/processing machine with Auto now
-offer **Auto: available** beside the existing fixed-product choices and Off.
+offer **Auto → Available** beside the existing fixed-product choices and Off.
 Enabling Auto in the furnace starts in this mode. It selects a compatible,
 researched recipe only when all inputs are available and its connected fluid
 feed/output storage can accept the batch. It rotates through eligible recipes
