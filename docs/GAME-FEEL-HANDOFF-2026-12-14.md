@@ -176,7 +176,7 @@ check the radar stack, exploration disclosures and compact shared panels.
 ## Reward payoffs for the robot roster — 14 December 2026
 
 Runtime source `3e31695554b1e10b972836e5e0d983a7e0596ecd` incorporates the
-latest starter resource balance and 35% ambient-light default. The owner
+latest starter resource balance and 25% ambient-light default. The owner
 requested all seven payoff ideas, then clarified that Pip is one of many robots.
 
 - `gameFeedback.ts`, `HaulReceipt.vue`: aggregate real collector captures before
@@ -311,3 +311,20 @@ the final checks.
 No physical iPhone result is claimed. Planning owner: record the source and
 publication SHA in the sole worklist. Next owner acceptance: reload on the phone
 and inspect Piloting and Farming, including both specialization paths.
+
+Last concurrent integration: preserved main's readable skill trees and its
+specialization readout cache key. Combined runtime source is `d22a99c6337dc772dba1fe87a1efcc9749c398c5`;
+exact artifact SHA-256 is `dccb22624fa83b7c7a4cf090c1a6f1fc4d3fbd3dca9d7fe9b1574a712d483961`. After this merge, 44 focused tests in
+four files (reward payoffs, feedback, crew progression and Industry), strict Vue
+types and the production build passed. The full 502/88 simulation acceptance
+above remains separately identified. The final artifact repeats feedback,
+read-only salvage reveal, audio/mobile/save behavior and the skill-tree layout
+suite; their actual results are recorded in build metadata. The 35% lighting
+default remains included. The new UI work's documentation is retained in this handoff.
+
+Publication lighting follow-up: source `47d423e07142cad2413b3daf439be96cb4775b2a` includes the latest main
+lighting constant (55%). This is the sole runtime change after the combined
+reward/skill-tree acceptance above. Final artifact SHA-256: `c3f0fedb0e57e6a0e1a447fccd6fbe188da080ce1d9c2afb29353770505c7462`.
+The final display smoke and live hash check are separate from the preceding
+full-feature browser acceptance. All 19 skill-tree scenarios, all 30 feedback
+auditions and the old-save/audio/catch-up suite passed on `d22a99c`.

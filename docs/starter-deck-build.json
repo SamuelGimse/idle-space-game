@@ -1,13 +1,13 @@
 {
-  "sourceCommit": "e45b842dda26fad67c2a06491000752e8a19990a",
+  "sourceCommit": "47d423e07142cad2413b3daf439be96cb4775b2a",
   "buildRun": null,
   "nodeVersion": "v24.18.1",
-  "artifactGitBlob": "9b81b5ef9b70d5215b617086e23f8b7008b34fdf",
-  "artifactSha256": "b7adfcebecec8cb40595eae4b93f6efa0a3d1e69f5d1e590cb80dc18918f871b",
+  "artifactGitBlob": "be79c9ac13d3d8db3f72c6693a1f59d6e4d2f206",
+  "artifactSha256": "c3f0fedb0e57e6a0e1a447fccd6fbe188da080ce1d9c2afb29353770505c7462",
   "browserSmoke": "passed",
   "sourceCiRun": null,
   "sourceCiCommit": null,
-  "sourceTree": "f589e6bcbfe6c72a59daebc3de1d879787743214",
+  "sourceTree": "2e0e348af47c7bcfd38522e3a59353e4ef9fa07c",
   "defaultRenderer": "auto",
   "gpuScope": "complete main scene, ship/interior/characters, planets/objects/fauna, shader lighting, engines, cannon/mining/magnet and effects",
   "robotBatteryEnduranceMultiplier": 5,
@@ -16,11 +16,9 @@
     "Select renderer=auto unless specified; preserve URL hash"
   ],
   "browserChecks": [
-    "Exact final 35-percent-lighting artifact, normal save namespace, Canvas: all 30 read-only auditions including actual salvage reveal; audio/mute/hidden; reduced-motion mobile; physical old-save progression; reload and catch-up",
-    "Exact final 35-percent-lighting artifact: minimal Settings/flight/save passed at 320x568, 390x844, 844x390 and 1440x900",
-    "Exact final 35-percent-lighting artifact: automatic WebGL direct-scene drawing and resize, explicit Canvas, unavailable WebGL fallback and context-loss fallback passed"
+    "Exact final lighting-only build: automatic renderer, startup, reward goals and readable skill trees passed at 390x844 and 1440x900 without page errors or horizontal overflow; complete all-feature acceptance recorded separately"
   ],
-  "integratedCommit": "e45b842dda26fad67c2a06491000752e8a19990a",
+  "integratedCommit": "47d423e07142cad2413b3daf439be96cb4775b2a",
   "publicationAuthorized": "2026-12-14: owner requested Push after PR #119 handoff",
   "advancedLightingPreference": true,
   "upgradeAndBuildPreviews": true,
@@ -33,7 +31,8 @@
     "build": "passed",
     "tests": "502 passed in 73 files on 391ffa2; subsequent runtime changes only preserve main starter ambient-light defaults, ending at 35 percent",
     "testCommand": "npx vitest run --maxWorkers=1 --testTimeout=30000",
-    "smoke": "88 passed across all 13 verify smoke suites"
+    "smoke": "88 passed across all 13 verify smoke suites",
+    "integratedTests": "44 passed in 4 files after merging readable skill trees; strict types and production build passed"
   },
   "compactMenuIntegrated": "832cd57",
   "browserScope": "All seven reward payoff features; headless desktop and touch emulation. Physical phones and long-term balance remain owner playtest scope.",
@@ -54,13 +53,13 @@
   "mobileLayout": "Nedre dock",
   "speedUnit": "m/s",
   "worldPixelsPerMetre": 16,
-  "artifactBytes": 23990551,
+  "artifactBytes": 23995646,
   "roomRestorationSignals": true,
   "outputReadySignals": true,
   "simplifiedMagnetControls": true,
   "iconCaptions": false,
   "radarOpensOnlyOnRequest": true,
-  "priorPublishedSource": "ed64bff39bda7614463504e102d242a151aa30c0",
+  "priorPublishedSource": "0b944b9c16e726bea8e056962b97abfb8861666b",
   "priorBrowserChecks": [
     "Exact starter artifact with normal saves and Canvas renderer: Ambient light input is 25%"
   ],
@@ -87,20 +86,20 @@
   "compactPanels": true,
   "compactRewardLayout": true,
   "deepSpaceDisclosures": true,
-  "sourceBranch": "codex/starter-resource-balance",
+  "sourceBranch": "codex/reward-payoffs",
   "packageLockSha256": "a4fb07dc660c1aca007ef85898d42019846f7dba7351c255e512303aa667b291",
   "previousPublication": {
-    "sourceCommit": "f037b1cc00680749d3036323434110555680372b",
-    "artifactGitBlob": "2ec425fff6d0224792dc04b904cccd283d9cd22d",
-    "artifactSha256": "18aa11bbfe782c92f24673154cf05bf5bbdc1add4c490dd300b9ef4d8b1bdcff"
+    "sourceCommit": "0b944b9c16e726bea8e056962b97abfb8861666b",
+    "artifactGitBlob": "f4056a63bc4eb5998cf7bfdf310a481d864b86e6",
+    "artifactSha256": "797fab1e3a4473e5df5db56b479620472b26772a848127c6e8849a719d85915a"
   },
   "balancedStarterMaterials": true,
   "distantRichDeposits": true,
   "mineableComets": true,
   "quietStart": true,
   "workQueueHud": true,
-  "publicationAuthorization": "Owner requested light intensity 25% and push",
-  "ambientLightPercent": 35,
+  "publicationAuthorization": "Owner requested all seven reward payoffs and push; earlier explicit main/publication authorization retained",
+  "ambientLightPercent": 55,
   "priorLocalChecks": {
     "lint": "passed for changed source",
     "typecheck": "passed",
@@ -121,5 +120,25 @@
       "Actual Vue components at 320x568, 390x844, 844x390 and 1440x900: real pre-rolled salvage reveal leaves saved state unchanged, reduced motion, two independent robot identities and click targets, bounded non-intercepting haul totals"
     ]
   },
-  "priorPublishedArtifactSha256": "e2a99afcc25c0381395ab169e5eb54692c40d2503e67358bb7fe9e227911e473"
+  "priorPublishedArtifactSha256": "797fab1e3a4473e5df5db56b479620472b26772a848127c6e8849a719d85915a",
+  "rewardAcceptanceBeforeSkillTreeMerge": {
+    "sourceCommit": "e45b842dda26fad67c2a06491000752e8a19990a",
+    "artifactSha256": "b7adfcebecec8cb40595eae4b93f6efa0a3d1e69f5d1e590cb80dc18918f871b",
+    "checks": [
+      "Exact final 35-percent-lighting artifact, normal save namespace, Canvas: all 30 read-only auditions including actual salvage reveal; audio/mute/hidden; reduced-motion mobile; physical old-save progression; reload and catch-up",
+      "Exact final 35-percent-lighting artifact: minimal Settings/flight/save passed at 320x568, 390x844, 844x390 and 1440x900",
+      "Exact final 35-percent-lighting artifact: automatic WebGL direct-scene drawing and resize, explicit Canvas, unavailable WebGL fallback and context-loss fallback passed"
+    ]
+  },
+  "readableCrewSkillTrees": true,
+  "specializationPreviews": true,
+  "immediateSpecializationReadout": true,
+  "rewardAcceptanceBeforeFinalLighting": {
+    "sourceCommit": "d22a99c6337dc772dba1fe87a1efcc9749c398c5",
+    "artifactSha256": "dccb22624fa83b7c7a4cf090c1a6f1fc4d3fbd3dca9d7fe9b1574a712d483961",
+    "checks": [
+      "Exact final combined artifact, normal save namespace, Canvas: all 30 read-only auditions, actual salvage reveal, audio/mute/hidden, reduced-motion mobile, physical old-save progression, reload and catch-up",
+      "Exact final combined artifact: all 11 skill trees in fresh/trained/master states at six viewport sizes, locked engineering, specialization choices and save/reload passed"
+    ]
+  }
 }

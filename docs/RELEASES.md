@@ -6,7 +6,7 @@ The normal compact game adds real haul summaries, salvage find reveals,
 persistent cosmetic machine upgrades, one next-reward goal, first-delivery
 journeys for every robot, a saved keepsake display/gallery and brief safe
 character reactions. Presentation never grants duplicate rewards. The latest
-resource balance, 35% starter lighting, mobile controls and moving magnet are
+resource balance, 55% starter lighting, mobile controls and moving magnet are
 included. Sound and reduced-motion preferences remain supported.
 
 Source and exact build provenance are in `starter-deck-build.json`; implementation,
