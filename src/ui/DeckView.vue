@@ -1808,7 +1808,9 @@ function changeTransportPolicy(event: Event): void {
                 minimal &&
                   panel === 'target' &&
                   targetView &&
-                  (targetView.kind === 'wreck' || targetView.kind === 'asteroid')
+                  (targetView.kind === 'wreck' ||
+                    targetView.kind === 'asteroid' ||
+                    targetView.kind === 'comet')
               "
               :target="targetView"
               @course="setCourse"
@@ -2145,7 +2147,8 @@ function changeTransportPolicy(event: Event): void {
                 >Crafting workshop · Workbench and Fabricator</small>
                 <small
                   v-if="restoreRoom.roomId === 'makerLab'"
-                >Iron bars available: {{ ironBars.available }}</small>
+                >Scrap available: {{ scrap.available }} · Iron bars available:
+                  {{ ironBars.available }}</small>
                 <small>{{ craftPowerSummary }}</small>
                 <div
                   v-for="recipe in roomRecipes"

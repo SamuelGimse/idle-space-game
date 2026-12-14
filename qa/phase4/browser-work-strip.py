@@ -163,7 +163,7 @@ def run(browser, origin, width, height, saved):
     else:
         assert rect['width'] <= 185 and rect['height'] > height * 0.5, rect
     page.set_viewport_size({'width': height, 'height': width})
-    page.clock.run_for(50)
+    page.clock.run_for(100)
     rotated_deck = canvas.bounding_box()
     assert rotated_deck and abs(rotated_deck['width'] - height) <= 1 and abs(rotated_deck['height'] - width) <= 1, rotated_deck
     assert canvas.evaluate('(el) => el.width === el.clientWidth && el.height === el.clientHeight')

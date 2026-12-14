@@ -265,7 +265,7 @@ export class PhysicalMining {
     return target?.kind === 'wreck'
       ? 'scrap'
       : target?.kind === 'comet'
-        ? 'frozenSeeds'
+        ? this.cannon.cometFragmentMaterial(id)
         : (target?.mineral ?? target?.ore ?? 'ironOre');
   }
 

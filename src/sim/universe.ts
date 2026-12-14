@@ -139,6 +139,25 @@ const quietStarterPositions: Readonly<Record<string, FloorTile>> = {
   'industry:starter:copper': { x: 6500, y: 2600 },
 };
 
+const distantStarterPositions: Readonly<Record<string, FloorTile>> = {
+  'industry:starter:iron-field': { x: -20000, y: -6500 },
+  'industry:starter:copper': { x: 18000, y: 9000 },
+  'industry:starter:silicates': { x: 5000, y: -700 },
+};
+
+export const richDepositClearance = 3 * sectorSize;
+
+export function isRichAsteroid(target: SpaceTarget): boolean {
+  return (
+    target.kind === 'asteroid' &&
+    (target.stock >= 20 ||
+      target.ore === 'copperOre' ||
+      target.ore === 'titaniumOre' ||
+      target.mineral === 'coreMineral' ||
+      target.mineral === 'prismDust')
+  );
+}
+
 function validSector(value: number): boolean {
   return Number.isSafeInteger(value) && Math.abs(value) <= sectorCoordinateLimit;
 }
@@ -491,7 +510,12 @@ export function generateSector(x: number, y: number, advancedOres = false): read
         name: materialNames[mineral] + ' deposit',
         mineral,
       };
-    });
+    })
+    .filter(
+      (body) =>
+        !isRichAsteroid(body) ||
+        Math.hypot(body.position.x, body.position.y) - body.radius >= richDepositClearance,
+    );
 }
 
 function sectorAddress(id: SpaceTargetId): readonly [number, number] | null {
@@ -588,6 +612,7 @@ export type UniverseSave = {
   readonly retainedDenseTargets?: readonly SpaceTargetId[];
   readonly outerPlanetLayout?: true;
   readonly quietStart?: true;
+  readonly distantRichDeposits?: true;
   readonly extractionClaims?: readonly ExtractionClaim[];
   readonly deepLayers?: readonly SpaceTargetId[];
 };
@@ -613,6 +638,7 @@ export class Universe {
   private readonly advancedOres: boolean;
   private initialQuietStart = false;
   private quietStart = false;
+  private distantRichDeposits = false;
 
   constructor(advancedOres = false) {
     this.advancedOres = advancedOres;
@@ -654,12 +680,16 @@ export class Universe {
   private generatedTarget(
     id: SpaceTargetId,
     quietStart = this.quietStart,
+    distantRichDeposits = this.distantRichDeposits,
   ): SpaceTarget | undefined {
     const fixed = [...spaceTargets, ...(this.advancedOres ? industryStarterTargets : [])].find(
       (target) => target.id === id,
     );
     if (fixed) {
-      const position = quietStart ? quietStarterPositions[id] : undefined;
+      const position = quietStart
+        ? ((distantRichDeposits ? distantStarterPositions[id] : undefined) ??
+          quietStarterPositions[id])
+        : undefined;
       return position ? { ...fixed, position } : fixed;
     }
     const address = sectorAddress(id);
@@ -696,7 +726,11 @@ export class Universe {
 
   private depleted(id: SpaceTargetId): boolean {
     const target = this.base(id);
-    return !!target && target.kind === 'asteroid' && this.remaining(id) === 0;
+    return (
+      !!target &&
+      (target.kind === 'asteroid' || (this.advancedOres && target.kind === 'comet')) &&
+      this.remaining(id) === 0
+    );
   }
 
   hasExtractionReservation(id: SpaceTargetId): boolean {
@@ -914,6 +948,7 @@ export class Universe {
       retainedTargets: [...this.retainedLegacy],
       ...(this.advancedOres ? { outerPlanetLayout: true as const } : {}),
       ...(this.quietStart ? { quietStart: true as const } : {}),
+      ...(this.distantRichDeposits ? { distantRichDeposits: true as const } : {}),
       ...(this.retainedDense.length ? { retainedDenseTargets: [...this.retainedDense] } : {}),
       ...(this.claims.size
         ? {
@@ -931,6 +966,7 @@ export class Universe {
     shipPosition?: FloorTile,
   ): void {
     const quietStart = saved ? saved.quietStart === true : this.initialQuietStart;
+    const distantRichDeposits = saved ? saved.distantRichDeposits === true : quietStart;
     const retained = new Map<SpaceTargetId, SpaceTarget>();
     const retainedLegacy: SpaceTargetId[] = [];
     const retainedDense: SpaceTargetId[] = [];
@@ -942,6 +978,8 @@ export class Universe {
         saved.version !== 1 ||
         saved.seed !== universeSeed ||
         (saved.quietStart !== undefined && (saved.quietStart !== true || !this.advancedOres)) ||
+        (saved.distantRichDeposits !== undefined &&
+          (saved.distantRichDeposits !== true || !quietStart)) ||
         !Number.isFinite(saved.elapsed) ||
         saved.elapsed < 0 ||
         !Number.isInteger(saved.radarLevel) ||
@@ -983,7 +1021,7 @@ export class Universe {
       }
       const previousTargets = new Map<SpaceTargetId, SpaceTarget | undefined>();
       const previouslyGenerated = (id: SpaceTargetId): SpaceTarget | undefined => {
-        const current = this.generatedTarget(id, quietStart);
+        const current = this.generatedTarget(id, quietStart, distantRichDeposits);
         if (current || !this.advancedOres) return current;
         if (!previousTargets.has(id)) {
           const address = sectorAddress(id);
@@ -1023,7 +1061,8 @@ export class Universe {
         // Wider gaps apply to uncharted space. Dropped bodies still exist for saves that
         // charted them or have an active course, shot, damage record or wildlife survey.
         for (const id of new Set([...recorded, ...referenced])) {
-          if (retained.has(id) || this.generatedTarget(id, quietStart)) continue;
+          if (retained.has(id) || this.generatedTarget(id, quietStart, distantRichDeposits))
+            continue;
           const body = previouslyGenerated(id);
           if (body) retained.set(id, body);
         }
@@ -1041,7 +1080,7 @@ export class Universe {
         }
       }
       const resolve = (id: SpaceTargetId) =>
-        retained.get(id) ?? this.generatedTarget(id, quietStart);
+        retained.get(id) ?? this.generatedTarget(id, quietStart, distantRichDeposits);
       const depletion = new Map<SpaceTargetId, number>();
       for (const [id, count] of saved.extracted) {
         const target = resolve(id);
@@ -1129,6 +1168,7 @@ export class Universe {
     }
     this.nextScan = 0;
     this.quietStart = quietStart;
+    this.distantRichDeposits = distantRichDeposits;
     this.lastScan = null;
   }
 }

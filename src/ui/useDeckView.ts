@@ -175,7 +175,7 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
   const controls = ref(true);
   const grid = ref(false);
   const routeMode = ref(false);
-  const ambient = ref(world.starterDeck ? 15 : 44);
+  const ambient = ref(world.starterDeck ? 25 : 44);
   const reducedEffects = ref(window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const advancedLighting = ref(loadAdvancedLighting());
   const workQueueHud = ref(loadWorkQueueHud());
@@ -362,7 +362,10 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
       if (room === 'sheetPress') return recipe.id === 'pressSheet';
       if (room === 'rodMachine') return recipe.id === 'formRod';
       if (room === 'advancedWorkshop') return recipe.stationId === 'advancedWorkbench';
-      return room === 'makerLab' && (recipe.id === 'craftPlate' || recipe.id === 'craftPart');
+      return (
+        room === 'makerLab' &&
+        ['craftPlate', 'craftPart', 'salvagePlate', 'salvagePart'].includes(recipe.id)
+      );
     });
   });
   const canOrder = computed(() => {

@@ -239,8 +239,8 @@ test('fresh compact flight preserves Svale and iron and adds predictable industr
     'industry:starter:copper',
   ]);
   expect(fresh.target('asteroid')?.name).toBe('Iron asteroid');
-  expect(fresh.target('sector:-2:2:mineral')?.ore).toBe('copperOre');
-  expect(fresh.target('sector:0:2:mineral')?.ore).toBe('titaniumOre');
+  expect(fresh.target('sector:6:4:mineral')?.ore).toBe('copperOre');
+  expect(fresh.target('sector:4:6:mineral')?.ore).toBe('titaniumOre');
   expect(fresh.target('sector:3:-4:outerPlanet')?.kind).toBe('planet');
   const seedComet = fresh.target('sector:-4:-2:biomeComet');
   ok(seedComet);

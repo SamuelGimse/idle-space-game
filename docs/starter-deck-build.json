@@ -1,13 +1,13 @@
 {
-  "sourceCommit": "e4f394baaad2181fd5cfc70d17b766452db253b6",
+  "sourceCommit": "e58713733e333f604befa745ca98914e1dd012c6",
   "buildRun": null,
   "nodeVersion": "v24.18.1",
-  "artifactGitBlob": "d8ae1ee183b2d268513754b5e205baf00ee47ed8",
-  "artifactSha256": "7f5d9eae385fe6839c5601103b822c988a0f585e8e7b09ca9c8946681ba79933",
+  "artifactGitBlob": "1a54d69e6a44e5a0e70275fbdcd664fe0c1b9a6b",
+  "artifactSha256": "3d53a082f2cdd40fcad63726d50daf0b2433a6be6d90da5e096f22c9762ed415",
   "browserSmoke": "passed",
   "sourceCiRun": null,
   "sourceCiCommit": null,
-  "sourceTree": "7071ba91e24b411f75514d78e0fe8016a01f8d90",
+  "sourceTree": "810926943aa0479ce44d20a366ab5a595807bc43",
   "defaultRenderer": "auto",
   "gpuScope": "complete main scene, ship/interior/characters, planets/objects/fauna, shader lighting, engines, cannon/mining/magnet and effects",
   "robotBatteryEnduranceMultiplier": 5,
@@ -16,29 +16,23 @@
     "Select renderer=auto unless specified; preserve URL hash"
   ],
   "browserChecks": [
-    "Exact Canvas artifact at 320x568, 390x650, 390x844, 844x390, 768x1024, 1440x900: contact below radar, full names, Inspect, Settings, touch targets and viewport bounds",
-    "Exact Canvas artifact: Map/Contacts/Archive, collapsed coordinates/details, coordinate input, short-landscape destination and Escape without horizontal overflow",
-    "Exact Canvas artifact: all 30 read-only reward auditions, all 28 designs, every modal type, compact header artwork, focus/Escape and reduced effects across four layouts",
-    "Integrated build: all minimal HUD/menu/target/Settings/flight/save checks across four sizes, plus Deep Space courses, desktop/touch, ruin/sampling EVA and save migration"
+    "Exact starter artifact with normal saves and Canvas renderer: Ambient light input is 25%"
   ],
-  "integratedCommit": "e4f394baaad2181fd5cfc70d17b766452db253b6",
-  "publicationAuthorized": "2026-12-14",
+  "integratedCommit": "e58713733e333f604befa745ca98914e1dd012c6",
+  "publicationAuthorized": "2026-12-14: owner requested Push after PR #119 handoff",
   "advancedLightingPreference": true,
   "upgradeAndBuildPreviews": true,
   "gameFeedback": true,
   "saveNamespace": "idle-space-game",
   "localChecks": {
-    "format": "passed; final metadata/artifact pin checked separately",
-    "lint": "passed",
+    "lint": "passed for changed source",
     "typecheck": "passed",
     "build": "passed",
-    "tests": "37 passed in 3 files",
-    "testCommand": "npx vitest run tests/radar-map.test.ts tests/gameFeedback.test.ts tests/physicalMining.test.ts --maxWorkers=1 --testTimeout=30000",
-    "scope": "UI follow-up with integrated physical-mining coverage; full simulation/smoke suites were not repeated"
+    "browser": "Exact release Ambient light input verified as 25%"
   },
   "compactMenuIntegrated": "832cd57",
-  "browserScope": "Compact radar, shared panels, reward dialogs and Deep Space disclosures; current flight/magnet behavior retained",
-  "sourceCiStatusAtPublication": "Applicable local checks passed; full publication-head CI runs separately",
+  "browserScope": "Default ambient-light adjustment; previous broader checks remain recorded in Git history",
+  "sourceCiStatusAtPublication": "Publication candidate checks are recorded after exact-artifact verification",
   "acceptedUiSourceCommit": "35730a9db208bce3eaa0bf137454ac98f3b44e6a",
   "acceptedUiSourceCiRun": 49339813167,
   "acceptedUiSourceCiStatus": "all eleven jobs passed",
@@ -55,13 +49,13 @@
   "mobileLayout": "Nedre dock",
   "speedUnit": "m/s",
   "worldPixelsPerMetre": 16,
-  "artifactBytes": 23963790,
+  "artifactBytes": 23972206,
   "roomRestorationSignals": true,
   "outputReadySignals": true,
   "simplifiedMagnetControls": true,
   "iconCaptions": false,
   "radarOpensOnlyOnRequest": true,
-  "priorPublishedSource": "a0dc81d762957a1fcf73b282c3421a3e991cdd24",
+  "priorPublishedSource": "f037b1cc00680749d3036323434110555680372b",
   "priorBrowserChecks": [
     "Integrated build and exact compact runtime at 390x844 and 1440x900: fresh 12 m/s cap, coasting and brake to zero",
     "Integrated build and exact compact runtime: old 24 m/s manual and cruise checkpoints retain stock, adopt installed drive limits, brake and write flightTuning 2",
@@ -90,5 +84,19 @@
   "radarContactPlacement": "below radar",
   "compactPanels": true,
   "compactRewardLayout": true,
-  "deepSpaceDisclosures": true
+  "deepSpaceDisclosures": true,
+  "sourceBranch": "codex/starter-resource-balance",
+  "packageLockSha256": "a4fb07dc660c1aca007ef85898d42019846f7dba7351c255e512303aa667b291",
+  "previousPublication": {
+    "sourceCommit": "f037b1cc00680749d3036323434110555680372b",
+    "artifactGitBlob": "2ec425fff6d0224792dc04b904cccd283d9cd22d",
+    "artifactSha256": "18aa11bbfe782c92f24673154cf05bf5bbdc1add4c490dd300b9ef4d8b1bdcff"
+  },
+  "balancedStarterMaterials": true,
+  "distantRichDeposits": true,
+  "mineableComets": true,
+  "quietStart": true,
+  "workQueueHud": true,
+  "publicationAuthorization": "Owner requested light intensity 25% and push",
+  "ambientLightPercent": 25
 }
