@@ -336,6 +336,21 @@ retain 44-pixel touch areas even where their visible icons are small. Verify wit
 `python qa/phase4/browser-compact-panels.py`; it checks six viewport sizes,
 stacked radar geometry, disclosures, input, panel bounds and touch controls.
 
+## Crew skill trees
+
+Open Menu → Callum skills and choose a skill from the Skill tree selector. One
+skill is shown at a time, with connected perk nodes and readable descriptions.
+Preview either specialization, then choose it once its requirements are met.
+The existing perks unlock automatically at levels 3, 8 and 15; the chosen path
+and each node's active/available/required state are shown explicitly. Engineering
+also requires the Build PC online and retains its Queue order option.
+
+Farming shows its automatic crop-growth progression. Alien Research shows its
+specimen-slot progression and a link to the lab. The screen initially selects
+the most advanced skill. Existing XP, skill effects and saved branches are kept.
+`python qa/phase4/browser-skill-trees.py` checks all eleven skills, locked and
+unlocked states, selections, save/reload and six viewport sizes.
+
 ## Mobile manual flight
 
 An engaged magnetic pull now follows ship movement, including asteroid fragments collected while Callum pilots and after a saved game resumes. Power, range and buffer limits still apply; materials enter storage only through the existing unloading workflow.

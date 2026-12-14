@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import {
+  computed,
   ref,
+  watch,
 } from 'vue';
 
 import {
@@ -8,6 +10,7 @@ import {
   type SpecializedSkill,
 } from '../content/skillTrees.ts';
 import {
+  type CrewSkill,
   type EngineeringBranch,
   engineeringBranches,
 } from '../sim/crewProgression.ts';
@@ -21,13 +24,12 @@ import {
   default as ReadoutGauge,
 } from './ReadoutGauge.vue';
 
-defineProps<{ progress: CrewSession['crewProgress'] }>();
+const props = defineProps<{ progress: CrewSession['crewProgress'] }>();
 const emit = defineEmits<{
   engineeringBranch: [branch: EngineeringBranch | null];
   alienLab: [];
   specialization: [skill: SpecializedSkill, branch: 'a' | 'b' | null];
 }>();
-const treeOpen = ref(false);
 const branchCards = {
   shipwright: {
     name: 'Shipwright',
@@ -111,263 +113,429 @@ const skills = {
   },
 } as const;
 
-function chooseSpecialization(skill: string, index: number): void {
-  if (isSpecializedSkill(skill)) emit('specialization', skill, index === 0 ? 'a' : 'b');
+type BranchId = 'a' | 'b' | EngineeringBranch;
+type Milestone = { level: number; label: string; detail: string };
+type Branch = { id: BranchId; name: string; effects: readonly Milestone[] };
+const startingSkill =
+  [...props.progress.skills].sort((a, b) => b.level - a.level || b.earned - a.earned)[0]?.skill ??
+  'mechanics';
+const selectedSkill = ref<CrewSkill>(startingSkill);
+const current = computed(() =>
+  props.progress.skills.find((entry) => entry.skill === selectedSkill.value));
+const info = computed(() => skills[selectedSkill.value]);
+const activeBranch = computed(() =>
+  selectedSkill.value === 'engineering'
+    ? props.progress.engineering.branch
+    : (current.value?.branch ?? null));
+const branches = computed<readonly Branch[]>(() => {
+  if (selectedSkill.value === 'engineering')
+    return engineeringBranches.map((id) => ({
+      id,
+      name: branchCards[id].name,
+      effects: branchCards[id].effects,
+    }));
+  return (
+    current.value?.choices?.map((choice, index) => ({
+      id: index === 0 ? 'a' : 'b',
+      name: choice.name,
+      effects: choice.effects.map((detail, tier) => ({
+        level: [3, 8, 15][tier] ?? 15,
+        label: ['Specialization', 'Advanced practice', 'Mastery'][tier] ?? 'Mastery',
+        detail,
+      })),
+    })) ?? []
+  );
+});
+const previewId = ref<BranchId>('a');
+watch(
+  selectedSkill,
+  () => {
+    previewId.value = activeBranch.value ?? branches.value[0]?.id ?? 'a';
+  },
+  { immediate: true },
+);
+const preview = computed(
+  () => branches.value.find((branch) => branch.id === previewId.value) ?? branches.value[0],
+);
+const chosen = computed(() => !!preview.value && activeBranch.value === preview.value.id);
+const canChoose = computed(() =>
+  selectedSkill.value === 'engineering'
+    ? props.progress.engineering.unlocked
+    : (current.value?.level ?? 1) >= 3);
+const requirement = computed(() => {
+  if ((current.value?.level ?? 1) < 3) return info.value.name + ' L3 required';
+  return selectedSkill.value === 'engineering' && !props.progress.engineering.unlocked
+    ? 'Bring the Build PC online'
+    : '';
+});
+const actionLabel = computed(() =>
+  chosen.value
+    ? 'Selected specialization'
+    : requirement.value || 'Choose ' + (preview.value?.name ?? 'specialization'));
+const milestones = computed<readonly Milestone[]>(() => {
+  if (preview.value) return preview.value.effects;
+  if (selectedSkill.value === 'alienResearch') {
+    const levels = [1, 8, 15];
+    const next = (1 + Math.floor(((current.value?.level ?? 1) - 1) / 7)) * 7 + 1;
+    if (next > 15) levels.push(next);
+    return levels.map((level) => ({
+      level,
+      label: 1 + Math.floor((level - 1) / 7) + ' specimen slot' + (level === 1 ? '' : 's'),
+      detail: 'Capacity for active specimen bonuses in the Alien Research Lab.',
+    }));
+  }
+  const next = (current.value?.level ?? 1) + 1;
+  const remaining = Math.ceil(
+    Math.max(0, (current.value?.required ?? 0) - (current.value?.earned ?? 0)),
+  );
+  return [
+    {
+      level: 1,
+      label: 'Harvest and cultivate',
+      detail: 'Growing food and harvesting crops earns Farming XP.',
+    },
+    {
+      level: next,
+      label: 'Next farming level',
+      detail:
+        'Earn ' + remaining + ' more XP. Crop growth improves automatically as Farming levels up.',
+    },
+  ];
+});
+function choose(): void {
+  const branch = preview.value;
+  if (!branch || !canChoose.value || chosen.value) return;
+  if (
+    selectedSkill.value === 'engineering' &&
+    (branch.id === 'shipwright' || branch.id === 'installer')
+  )
+    emit('engineeringBranch', branch.id);
+  else if (isSpecializedSkill(selectedSkill.value) && (branch.id === 'a' || branch.id === 'b'))
+    emit('specialization', selectedSkill.value, branch.id);
+}
+function state(level: number): 'active' | 'ready' | 'locked' {
+  if ((current.value?.level ?? 1) < level) return 'locked';
+  return !branches.value.length || chosen.value ? 'active' : 'ready';
+}
+function stateLabel(level: number): string {
+  if (state(level) === 'locked') return 'L' + level + ' required';
+  if (!branches.value.length) return 'Unlocked';
+  if (selectedSkill.value === 'engineering' && !canChoose.value && !chosen.value)
+    return 'Build PC required';
+  return chosen.value ? 'Active' : 'Available';
 }
 function experienceText(earned: number, required: number): string {
-  return `${Math.floor(earned + 1e-8)} / ${required} XP`;
+  return Math.floor(earned + 1e-8) + ' / ' + required + ' XP';
 }
 </script>
 
 <template>
   <section
     class="skills"
+    :class="selectedSkill"
     aria-label="Callum skills"
   >
     <ReadoutGauge
       class="overall"
-      :label="`Callum · L${progress.overall.level}`"
+      :label="'Callum · L' + progress.overall.level"
       :value="progress.overall.earned"
       :maximum="progress.overall.required"
       :description="experienceText(progress.overall.earned, progress.overall.required)"
     />
-    <ul>
-      <li
-        v-for="entry in progress.skills"
-        :key="entry.skill"
-        class="skill"
-        :class="entry.skill"
-        :title="skills[entry.skill].source"
+    <label
+      class="skill-selector"
+    >
+      <span>Skill tree</span>
+      <select
+        v-model="selectedSkill"
+        aria-label="Skill tree"
+      >
+        <option
+          v-for="entry in progress.skills"
+          :key="entry.skill"
+          :value="entry.skill"
+        >
+          {{ skills[entry.skill].name }}
+        </option>
+      </select>
+    </label>
+    <template
+      v-if="current"
+    >
+      <article
+        class="skill-root"
+        :aria-label="info.name + ' progress'"
       >
         <header>
           <PixelIcon
-            :name="skills[entry.skill].icon"
+            :name="info.icon"
           />
-          <button
-            v-if="entry.skill === 'engineering'"
-            class="tree-toggle"
-            type="button"
-            aria-controls="engineering-branches"
-            :aria-expanded="treeOpen"
-            @click="treeOpen = !treeOpen"
-          >
-            Engineering
-            <span
-              aria-hidden="true"
-            >{{ treeOpen ? '▴' : '▾' }}</span>
-          </button>
-          <button
-            v-else-if="entry.skill === 'alienResearch'"
-            class="tree-toggle"
-            type="button"
-            @click="emit('alienLab')"
-          >
-            Alien Research
-          </button>
-          <strong
-            v-else
-          >{{ skills[entry.skill].name }}</strong>
-          <b>L{{ entry.level }}</b>
+          <h3>{{ info.name }}</h3>
+          <b
+            class="level-badge"
+          >L{{ current.level }}</b>
         </header>
+        <div
+          class="xp-copy"
+        >
+          <span>{{ experienceText(current.earned, current.required) }}</span><span>Next · L{{ current.level + 1 }}</span>
+        </div>
         <progress
-          :value="entry.earned"
-          :max="entry.required"
-          :aria-label="`${skills[entry.skill].name} XP`"
+          :value="current.earned"
+          :max="current.required"
+          :aria-label="info.name + ' XP'"
+        />
+        <p
+          v-if="current.bonus || current.speed > 1"
+          class="skill-bonus"
+        >
+          <span
+            v-if="current.bonus"
+          >{{ current.bonus }}</span><span
+            v-if="current.speed > 1"
+          >+{{ ((current.speed - 1) * 100).toFixed(1) }}% speed</span>
+        </p>
+      </article>
+      <template
+        v-if="branches.length"
+      >
+        <div
+          class="tree-stem"
+          aria-hidden="true"
         />
         <div
-          class="skill-readout"
+          class="branch-heading"
         >
-          <small>{{ experienceText(entry.earned, entry.required) }}</small>
-          <small
-            v-if="entry.bonus"
-            class="bonus"
-          >{{ entry.bonus }}</small>
-          <small
-            v-if="entry.speed > 1"
-            class="bonus"
-          >+{{ ((entry.speed - 1) * 100).toFixed(1) }}% speed</small>
+          <h4>Specialization</h4>
+          <small>Unlocks at L3</small>
         </div>
-        <details
-          v-if="entry.choices"
-          class="specialization"
+        <div
+          class="branch-picker"
+          role="group"
+          :aria-label="info.name + ' specializations'"
         >
-          <summary>
-            {{
-              entry.branch
-                ? entry.choices[entry.branch === 'a' ? 0 : 1].name
-                : 'Specialization · L3'
-            }}
-          </summary>
-          <div
-            class="branch-choices"
+          <button
+            v-for="branch in branches"
+            :key="branch.id"
+            type="button"
+            class="branch-option"
+            :aria-label="'Preview ' + branch.name"
+            :aria-pressed="preview?.id === branch.id"
+            @click="previewId = branch.id"
           >
-            <button
-              v-for="(choice, index) in entry.choices"
-              :key="choice.name"
-              class="branch"
-              type="button"
-              :disabled="entry.level < 3"
-              :aria-pressed="entry.branch === (index === 0 ? 'a' : 'b')"
-              @click="chooseSpecialization(entry.skill, index)"
-            >
-              <PixelIcon
-                :name="skills[entry.skill].icon"
-              /><span><strong>{{ choice.name }}</strong><span
-                v-for="(effect, tier) in choice.effects"
-                :key="effect"
-                class="branch-effect"
-                :class="{
-                  available: entry.tier > tier,
-                  active: entry.tier > tier && entry.branch === (index === 0 ? 'a' : 'b'),
-                }"
-              ><b>L{{ [3, 8, 15][tier] }}</b><small>{{ effect }}</small></span></span>
-            </button>
-          </div>
-        </details>
-      </li>
-    </ul>
-    <section
-      v-if="treeOpen"
-      id="engineering-branches"
-      class="engineering-tree"
-      aria-label="Engineering branches"
-    >
-      <header>
-        <span
-          v-if="!progress.engineering.unlocked"
-        >Unlock at Engineering L{{ progress.engineering.requiredLevel }} with Build PC
-          online</span>
-        <button
-          v-else
-          class="default-branch"
-          type="button"
-          :aria-pressed="progress.engineering.branch === null"
-          @click="emit('engineeringBranch', null)"
-        >
-          Queue order
-        </button>
-      </header>
-      <div
-        class="branch-choices"
-      >
-        <button
-          v-for="branch in engineeringBranches"
-          :key="branch"
-          class="branch"
-          type="button"
-          :aria-pressed="progress.engineering.branch === branch"
-          :disabled="!progress.engineering.unlocked"
-          @click="emit('engineeringBranch', branch)"
-        >
-          <PixelIcon
-            :name="branchCards[branch].icon"
-          />
-          <span>
-            <strong>{{ branchCards[branch].name }}</strong>
             <span
-              v-for="effect in branchCards[branch].effects"
-              :key="effect.level"
-              class="branch-effect"
-              :class="{
-                available: progress.engineering.level >= effect.level,
-                active:
-                  progress.engineering.branch === branch &&
-                  progress.engineering.level >= effect.level,
-              }"
-              :title="effect.detail"
+              class="branch-name"
+            >{{ branch.name }}</span><small
+              v-if="activeBranch === branch.id"
+            >Chosen path</small>
+          </button>
+        </div>
+        <div
+          class="branch-action"
+        >
+          <button
+            class="choose-branch"
+            type="button"
+            :disabled="!canChoose || chosen"
+            @click="choose"
+          >
+            {{ actionLabel }}
+          </button>
+          <button
+            v-if="selectedSkill === 'engineering' && progress.engineering.unlocked && activeBranch"
+            class="queue-order"
+            type="button"
+            @click="emit('engineeringBranch', null)"
+          >
+            Use queue order
+          </button>
+        </div>
+      </template>
+      <section
+        class="tree-detail"
+        :aria-label="info.name + ' skill tree'"
+      >
+        <header
+          class="path-heading"
+        >
+          <h4>
+            {{
+              preview?.name ?? (selectedSkill === 'farming' ? 'Crop growth' : 'Specimen capacity')
+            }}
+          </h4>
+          <small
+            v-if="preview"
+          >L3 → L8 → L15</small>
+        </header>
+        <ol
+          class="skill-path"
+        >
+          <li
+            v-for="node in milestones"
+            :key="node.level"
+            :class="state(node.level)"
+          >
+            <article
+              class="perk-node"
             >
-              <b>L{{ effect.level }}</b>
-              <PixelIcon
-                :name="effect.icon"
-              />
-              <small>{{ effect.label }}</small>
-            </span>
-          </span>
+              <header>
+                <b>L{{ node.level }} · {{ node.label }}</b><small
+                  class="node-state"
+                >{{ stateLabel(node.level) }}</small>
+              </header>
+              <p>{{ node.detail }}</p>
+            </article>
+          </li>
+        </ol>
+        <p
+          v-if="preview"
+          class="tree-note"
+        >
+          Chosen-path perks unlock automatically as this skill reaches L3, L8 and L15.
+        </p>
+        <div
+          v-if="selectedSkill !== 'farming'"
+          class="training-note"
+        >
+          <strong>Training</strong>
+          <p
+            class="skill-source"
+          >
+            {{ info.source }}
+          </p>
+        </div>
+        <button
+          v-if="selectedSkill === 'alienResearch'"
+          class="lab-link"
+          type="button"
+          @click="emit('alienLab')"
+        >
+          Open Alien Research Lab
         </button>
-      </div>
-    </section>
+      </section>
+    </template>
   </section>
 </template>
 
 <style scoped>
-.specialization {
-  grid-column: 1 / -1;
-}
-.specialization summary {
-  cursor: pointer;
-  font-size: 11px;
-  color: #a4c3bc;
-}
 .skills {
+  --accent: #a7cbb5;
   display: grid;
-  gap: 7px;
-  padding: 4px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+  padding: 2px;
+  color: var(--ui-text, #dce6dc);
+  overflow-wrap: normal;
 }
-.overall {
-  padding: 6px 8px;
-  border: 1px solid #876744;
-  background: linear-gradient(110deg, #33291e, #1e2023);
-}
-ul {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
-  gap: 6px;
-  padding: 0;
-  margin: 0;
-  list-style: none;
-}
-.skill {
-  --accent: #e4b374;
-  display: grid;
-  gap: 5px;
-  padding: 6px;
-  border: 1px solid #3c454d;
-  border-top: 2px solid var(--accent);
-  background: #191e24;
-}
-.skill.mechanics {
+.skills.mechanics {
   --accent: #83c8b6;
 }
-.skill.crafting {
-  --accent: #ed9569;
+.skills.engineering,
+.skills.piloting {
+  --accent: #e2b77b;
 }
-.skill.robotics {
-  --accent: #8fbde6;
+.skills.crafting,
+.skills.mining {
+  --accent: #e4a47e;
 }
-header,
-.skill-readout {
+.skills.robotics,
+.skills.alienResearch {
+  --accent: #97bde0;
+}
+.skills > * {
+  min-width: 0;
+}
+.overall {
+  padding: 0 2px;
+}
+.overall :deep(.label) {
+  font-size: 10px;
+}
+.skill-selector {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-block: 6px;
+  background: var(--ui-surface, #101a20);
+  font-size: 11px;
+  color: var(--ui-muted, #a1b7b1);
+}
+.skill-selector select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 7px 10px;
+  border: 1px solid #557166;
+  border-radius: 5px;
+  background: #182a2e;
+  color: #e1eadd;
+  font:
+    500 16px/1.3 'Fira Code',
+    monospace;
+}
+.skill-root {
+  padding: 10px;
+  border: 1px solid var(--ui-border, #395157);
+  border-top: 2px solid var(--accent);
+  border-radius: 6px;
+  background: #16252a;
+}
+.skill-root > header,
+.xp-copy,
+.branch-heading,
+.path-heading,
+.perk-node header {
   display: flex;
   align-items: center;
-  gap: 5px;
-}
-header strong {
-  color: #efd8b9;
-  font-size: 13px;
-  margin-right: auto;
-}
-header b {
-  color: var(--accent);
-  font-size: 12px;
-}
-.skill-readout {
-  color: #bcb3ae;
-  font-size: 12px;
-  flex-wrap: wrap;
   justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
 }
-.bonus {
+h3,
+h4,
+p {
+  margin: 0;
+}
+h3 {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 600;
+  color: #e4eadc;
+}
+h4 {
+  font-size: 12px;
+  font-weight: 600;
+}
+.level-badge {
+  padding: 2px 7px;
+  border: 1px solid #5d6f66;
+  border-radius: 4px;
   color: var(--accent);
+  font-size: 12px;
 }
-progress {
+.xp-copy {
+  margin-block: 8px 4px;
+  color: var(--ui-muted, #a1b7b1);
+  font-size: 11px;
+}
+.skill-root progress {
+  display: block;
   width: 100%;
   height: 6px;
   border: 0;
-  background: #343941;
+  border-radius: 2px;
+  background: #2b3d42;
   appearance: none;
   accent-color: var(--accent);
 }
 progress::-webkit-progress-bar {
-  background: #343941;
+  background: #2b3d42;
 }
 progress::-webkit-progress-value {
   background: var(--accent);
@@ -375,114 +543,217 @@ progress::-webkit-progress-value {
 progress::-moz-progress-bar {
   background: var(--accent);
 }
-.tree-toggle,
-.default-branch,
-.branch {
-  display: inline-flex;
-  align-items: center;
-  border: 1px solid #5f5145;
-  background: #25242a;
-  color: #efd8b9;
-  font-family: inherit;
-  cursor: pointer;
+.skill-source,
+.skill-bonus {
+  margin-top: 9px;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: break-word;
 }
-.tree-toggle:hover,
-.default-branch:hover,
-.branch:hover,
-.tree-toggle[aria-expanded='true'],
-.default-branch[aria-pressed='true'],
-.branch[aria-pressed='true'] {
-  border-color: #ba864e;
-  background: #493222;
-  color: #ffe1a6;
+.skill-source {
+  color: #b6c7bf;
 }
-.branch:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.tree-toggle {
-  height: auto;
-  padding: 0 3px;
-  margin-right: auto;
-  gap: 4px;
-  font-size: 13px;
-}
-.engineering-tree {
+.skill-bonus {
   display: grid;
-  gap: 10px;
-  padding: 6px;
-  border: 1px solid #554639;
-  background: #15191f;
+  gap: 3px;
+  color: var(--accent);
 }
-.engineering-tree > header {
-  justify-content: center;
-  min-height: 24px;
-  color: #c5b39c;
-  font-size: 12px;
-  text-align: center;
+.tree-stem {
+  justify-self: center;
+  width: 1px;
+  height: 12px;
+  margin-block: -10px;
+  background: #547165;
 }
-.default-branch {
-  height: 24px;
-  padding: 2px 8px;
-  font-size: 12px;
+.branch-heading {
+  color: #cadbd0;
 }
-.branch-choices {
+.branch-heading small,
+.path-heading small {
+  flex-shrink: 0;
+  color: var(--ui-muted, #a1b7b1);
+  font-size: 10px;
+}
+.branch-picker {
   position: relative;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  gap: 8px;
+  padding-top: 12px;
 }
-.branch-choices::before {
+.branch-picker::before {
   position: absolute;
-  inset: -6px 25% auto;
-  height: 5px;
-  border: solid #876744;
-  border-width: 1px 1px 0;
+  inset: 0 25% auto;
+  height: 1px;
+  background: #547165;
   content: '';
-  pointer-events: none;
 }
-.branch {
-  justify-content: flex-start;
-  min-height: 44px;
-  height: auto;
-  gap: 6px;
-  padding: 4px 6px;
+.skills .branch-option {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  align-items: start;
+  justify-items: start;
+  gap: 4px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 9px 10px;
   text-align: left;
   white-space: normal;
+  overflow-wrap: normal;
+  word-break: normal;
+  font-size: 12px;
 }
-.branch > span {
-  display: grid;
-  gap: 5px;
-  width: 100%;
-}
-.branch-effect {
-  display: flex;
-  gap: 5px;
-  align-items: center;
-  opacity: 0.4;
-}
-.branch-effect.available {
-  opacity: 1;
-}
-.branch-effect.active b {
-  color: #97d4bd;
-}
-.branch-effect b {
-  font-size: 10px;
-  min-width: 18px;
-}
-.branch-effect svg {
-  width: 12px;
+.branch-option::before {
+  position: absolute;
+  inset: auto auto 100% 50%;
+  width: 1px;
   height: 12px;
+  background: #547165;
+  content: '';
 }
-.branch-effect small {
-  font-size: 11px;
-}
-.branch strong {
+.branch-name {
+  display: block;
+  width: 100%;
+  max-width: 100%;
   font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: break-word;
 }
-.branch small {
-  color: #c5b39c;
+.branch-option small {
+  display: block;
+  color: #9fd0b2;
+  font-size: 10px;
+}
+.branch-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.skills .choose-branch {
+  min-height: 44px;
+  padding: 8px 12px;
+  border-color: #6c927c;
+  background: #2a4337;
+  color: #dfebd8;
+  white-space: normal;
+  overflow-wrap: normal;
+}
+.skills .choose-branch:disabled {
+  opacity: 1;
+  border-color: #3b5051;
+  background: #162428;
+  color: #a7b9b1;
+  cursor: default;
+}
+.skills .queue-order {
+  min-height: 44px;
+  background: transparent;
+  border-color: transparent;
+}
+.tree-detail {
+  display: grid;
+  gap: 10px;
+}
+.path-heading {
+  color: #d2e0d4;
+}
+.skill-path {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.skill-path li {
+  position: relative;
+  min-width: 0;
+  padding-left: 26px;
+}
+.skill-path li::before {
+  position: absolute;
+  top: 19px;
+  left: 8px;
+  width: 9px;
+  height: 9px;
+  border: 1px solid #62766f;
+  border-radius: 50%;
+  background: #142126;
+  content: '';
+}
+.skill-path li:not(:last-child)::after {
+  position: absolute;
+  inset: 29px auto -20px 12px;
+  width: 1px;
+  background: #3b5350;
+  content: '';
+}
+.skill-path li.active::before {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.perk-node {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid #344b4e;
+  border-radius: 5px;
+  background: #142126;
+}
+.perk-node header {
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.perk-node b {
+  color: #d2dfd4;
   font-size: 11px;
+  font-weight: 600;
+}
+.node-state {
+  color: #a6b7b3;
+  font-size: 10px;
+}
+.active .perk-node {
+  border-color: #607e6b;
+  background: #1c302b;
+}
+.active .node-state {
+  color: #b3d8b9;
+}
+.perk-node p {
+  margin-top: 6px;
+  color: #c4d1ca;
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+.tree-note {
+  color: var(--ui-muted, #a1b7b1);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.training-note strong {
+  color: var(--ui-muted, #a1b7b1);
+  font-size: 11px;
+  font-weight: 500;
+}
+.skills .lab-link {
+  justify-self: start;
+  min-height: 44px;
+}
+@media (min-width: 640px) {
+  .skill-selector {
+    grid-template-columns: auto minmax(180px, 1fr);
+    align-items: center;
+    gap: 12px;
+  }
+  .branch-name {
+    font-size: 14px;
+  }
 }
 </style>

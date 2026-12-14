@@ -1239,6 +1239,7 @@ function changeTransportPolicy(event: Event): void {
             'edge-panel': docked,
             'smelter-panel': docked && panel === 'production',
             'service-panel': panel === 'humanoid' || (minimal && panel === 'collector'),
+            'skills-panel': panel === 'skills',
           }"
         >
           <div

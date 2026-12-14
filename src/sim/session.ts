@@ -4803,6 +4803,7 @@ export class CrewSession {
       this.starterDeck ? this.equipmentLevels : null,
       this.starterDeck ? crewSkills.map((skill) => Math.floor(this.crewXp[skill] + 1e-8)) : null,
       this.engineeringBranch,
+      this.industry.skillBranches,
       this.alienResearch.snapshot(),
       this.craftPowerSummary,
       this.botAvailable,
