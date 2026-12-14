@@ -62,7 +62,11 @@ def open_game(context, origin, errors, path='/'):
 
 def settings(page):
     button(page, 'Settings').click()
-    button(page, 'Game').click()
+    game = button(page, 'Game')
+    if game.is_visible():
+        game.click()
+    else:
+        page.get_by_text('Local saves', exact=True).click()
 
 
 def close_panel(page):
