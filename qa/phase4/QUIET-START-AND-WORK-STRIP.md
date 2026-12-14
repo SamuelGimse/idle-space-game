@@ -151,3 +151,30 @@ Physical phones, iOS Safari and human balance acceptance remain separate;
 automated touch emulation is not physical-device verification.
 
 Next step: review the bounded source PR and CI, then the agreed publication step.
+
+## Authorized publication follow-up
+
+The owner requested publication on 14 December 2026. Work continues in the
+isolated `space-auto-available-publish` checkout; the original checkout and its
+untracked audit remain untouched. Main through `bf9481f` is integrated, retaining
+the accepted ship roof, 55% ambient light, rewards and readable skill trees.
+
+The earlier source CI passed full verification, the unit matrix, formatting,
+lint, types, build, GPU/offline checks and the Auto browser. Its long campaign
+mistook comet ice and wreck scrap for iron when inspecting a parent's missing ore
+tag. The campaign now uses the existing public `PhysicalMining.fragmentMaterial`
+resolver. A genuine browser checkpoint (SHA-256
+`fdc4f89e96b1ffe92dbc03a78a0baa4a3ba45c5ef325528137624f2dd16bd34b`)
+completed orbital, deep and fluid industry with normal paid production,
+geological analysis and separate 2/4-unit coolant tanks; no stock was injected.
+
+The same CI's shared browser job reached its 20-minute aggregate limit during
+the feedback stage after all preceding UI checks passed. Its aggregate budget is
+now 35 minutes; individual UI assertions and test timeouts are retained.
+
+On the combined publication source, `npm run verify` passed all **513 tests in
+75 files**, all **88 smoke tests in 13 suites**, formatting, lint, types and build.
+The Auto browser now accepts an exact artifact path or live URL, allowing the
+same physical production/save checks to be repeated against the delivered bytes.
+Publication hashes, deployment and live checks are recorded in the build manifest
+and the final handoff.

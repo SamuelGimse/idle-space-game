@@ -3,10 +3,12 @@
 import json
 import runpy
 import subprocess
+from argparse import ArgumentParser
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -30,17 +32,22 @@ def fixture(stock):
     return json.loads(result.stdout)
 
 
-def run(browser, origin, width, height):
+def run(browser, url, width, height):
     context = browser.new_context(
         viewport={'width': width, 'height': height}, has_touch=True,
         is_mobile=width < 1000, accept_downloads=True,
     )
     page = context.new_page()
+    if url.startswith('https://'):
+        context.set_default_navigation_timeout(60_000)
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.clock.install(time=0)
     page.clock.pause_at(0)
-    page.goto(origin + '/?starter=1&debug=1&renderer=canvas2d')
+    parts = urlsplit(url)
+    query = dict(parse_qsl(parts.query))
+    query.update(starter='1', debug='1', renderer='canvas2d')
+    page.goto(urlunsplit(parts._replace(query=urlencode(query))))
     expect(page.locator('canvas.deck')).to_be_visible()
     legacy = fixture({'ironOre': 0, 'ironBar': 0, 'copperOre': 1})
     legacy['machinePriority'] = 'normal'
@@ -109,20 +116,36 @@ def run(browser, origin, width, height):
 
 
 def main():
+    global OUTPUT
+    parser = ArgumentParser()
+    target = parser.add_mutually_exclusive_group()
+    target.add_argument('--artifact', type=Path)
+    target.add_argument('--url')
+    parser.add_argument('--output', type=Path, default=OUTPUT)
+    args = parser.parse_args()
+    OUTPUT = args.output
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    server = ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory=ROOT / 'dist'))
-    worker = Thread(target=server.serve_forever, daemon=True)
-    worker.start()
+    server = None
+    if args.url:
+        url = args.url
+    else:
+        directory = args.artifact.resolve().parent if args.artifact else ROOT / 'dist'
+        entry = '/' + args.artifact.name if args.artifact else '/'
+        server = ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory=directory))
+        worker = Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        url = f'http://127.0.0.1:{server.server_port}' + entry
     try:
         with sync_playwright() as pw:
             browser = pw.chromium.launch(headless=True)
             for width, height in [(320, 568), (390, 844), (844, 390), (1440, 900)]:
-                run(browser, f'http://127.0.0.1:{server.server_port}', width, height)
+                run(browser, url, width, height)
             browser.close()
     finally:
-        server.shutdown()
-        server.server_close()
-        worker.join()
+        if server:
+            server.shutdown()
+            server.server_close()
+            worker.join()
 
 
 if __name__ == '__main__':
