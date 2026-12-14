@@ -6,6 +6,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
 import json
+import math
 import subprocess
 
 from playwright.sync_api import expect, sync_playwright
@@ -58,6 +59,9 @@ def run(browser, url, width, height, mode):
     def speed():
         return float(page.locator('.flight-instrument.compact .speed strong').inner_text())
 
+    def checkpoint():
+        return page.evaluate('(key)=>JSON.parse(localStorage.getItem(key)).current', JOURNAL)
+
     if mode == 'fresh':
         page.keyboard.down('w')
         page.clock.run_for(4100)
@@ -65,20 +69,30 @@ def run(browser, url, width, height, mode):
         page.keyboard.up('w')
         page.clock.run_for(1000)
         assert speed() == 12, speed()
-    else:
+    elif mode == 'previous-manual':
         assert speed() == 12, speed()
         page.clock.run_for(6100)
+    else:
+        # The ordinary autopilot view intentionally has no manual-flight gauge.
+        page.clock.run_for(6100)
 
-    saved = page.evaluate('(key)=>JSON.parse(localStorage.getItem(key)).current', JOURNAL)
+    saved = checkpoint()
     assert saved['systems']['flightTuning'] == 2
     assert saved['production']['stock'] == seed['current']['production']['stock']
     assert abs(saved['systems']['velocity']['y']) <= 192
     if mode == 'previous-course':
         assert saved['systems']['cruiseCourse']['speed'] == 192
+        assert math.hypot(*saved['systems']['velocity'].values()) == 192
 
     page.keyboard.press('Space')
-    page.clock.run_for(2100)
-    assert speed() == 0, speed()
+    if mode == 'previous-course':
+        page.clock.run_for(4100)
+        stopped = checkpoint()['systems']
+        assert math.hypot(*stopped['velocity'].values()) == 0
+        assert 'cruiseCourse' not in stopped
+    else:
+        page.clock.run_for(2100)
+        assert speed() == 0, speed()
     assert not errors, errors
     context.close()
     print(f'PASS starter 12 m/s, coast/brake/save: {mode} {width}x{height}', flush=True)
