@@ -99,6 +99,7 @@ export class DeepSpaceExpedition {
     const sample = this.activeSample();
     return {
       position,
+      rareLife: true,
       ...(sample ? { sample } : {}),
       velocity: this.ship.velocity,
       heading: (this.ship.heading * Math.PI) / 2,

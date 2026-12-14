@@ -46,8 +46,8 @@ test('starter action costs come from the actual construction and restoration rec
     expect(cost.quantity).toBe(buildQuantity(kind));
   }
   expect(session.roomReadout('storage').cost.quantity).toBe(0);
-  expect(session.roomReadout('pip').cost).toMatchObject({ material: 'ironBar', quantity: 3 });
-  expect(session.roomReadout('makerLab').cost).toMatchObject({ material: 'ironBar', quantity: 2 });
+  expect(session.roomReadout('pip').cost).toMatchObject({ material: 'scrap', quantity: 3 });
+  expect(session.roomReadout('makerLab').cost).toMatchObject({ material: 'scrap', quantity: 2 });
   expect(session.buildCosts.hullRoom).toMatchObject({ material: 'metalPlate', quantity: 3 });
   expect(session.buildCosts.droneDock).toMatchObject({ material: 'mechanicalPart', quantity: 2 });
 });

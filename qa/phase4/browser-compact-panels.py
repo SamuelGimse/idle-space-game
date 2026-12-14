@@ -1,6 +1,8 @@
 """Check compact radar stacking, panel density and exploration disclosures."""
 
 from argparse import ArgumentParser
+import json
+import subprocess
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -30,7 +32,22 @@ def inside(page, item, touch=False):
     return box
 
 
-def run(browser, url, width, height, output):
+def charted_fixture():
+    # Navigation needs two known contacts. Quiet starts intentionally chart only
+    # iron; add an observed wreck to this UI fixture without granting resources.
+    code = """
+      import {CrewSession} from './src/sim/session.ts';
+      import {createStarterHome} from './src/content/home.ts';
+      const session = new CrewSession(createStarterHome());
+      session.systems.universe.observe('wreck');
+      process.stdout.write(JSON.stringify(session.snapshot()));
+    """
+    result = subprocess.run(['node', '--experimental-strip-types', '--input-type=module'],
+                            input=code, text=True, capture_output=True, check=True, cwd=ROOT)
+    return json.loads(result.stdout)
+
+
+def run(browser, url, width, height, output, saved):
     context = browser.new_context(
         viewport={'width': width, 'height': height}, has_touch=True, is_mobile=width < 1000,
     )
@@ -42,6 +59,15 @@ def run(browser, url, width, height, output):
     page.goto(url)
     expect(page.locator('canvas.deck')).to_be_visible()
     page.clock.run_for(100)
+    button(page, 'Menu').click()
+    button(page, 'Settings').click()
+    page.locator('input[type=file]').set_input_files({
+        'name': 'charted-radar-ui.json', 'mimeType': 'application/json',
+        'buffer': json.dumps(saved).encode(),
+    })
+    expect(page.get_by_text('Save file loaded', exact=True)).to_be_visible()
+    if button(page, 'Close panel').is_visible():
+        button(page, 'Close panel').click()
     button(page, 'Radar').click()
     radar = page.get_by_role('region', name='Radar display')
     telemetry = page.get_by_role('complementary', name='Radar telemetry')
@@ -118,6 +144,7 @@ def main():
     parser.add_argument('--artifact', default='dist/index.html')
     parser.add_argument('--output', default='qa-output/compact-panels')
     args = parser.parse_args()
+    saved = charted_fixture()
     output = ROOT / args.output
     output.mkdir(parents=True, exist_ok=True)
     server = ThreadingHTTPServer(
@@ -129,7 +156,7 @@ def main():
             browser = playwright.chromium.launch()
             url = f'http://127.0.0.1:{server.server_port}/{args.artifact}?starter=1&renderer=canvas2d'
             for width, height in VIEWPORTS:
-                run(browser, url, width, height, output)
+                run(browser, url, width, height, output, saved)
             browser.close()
     finally:
         server.shutdown()

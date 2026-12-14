@@ -95,7 +95,8 @@ function fly(point) {
   until(() => session.systems.stopped, 'waypoint');
 }
 function gather(material, quantity) {
-  for (let attempt = 0; stock(material) < quantity && attempt < 30; attempt++) {
+  const surveyDirections = 16;
+  for (let attempt = 0; stock(material) < quantity && attempt < 256; attempt++) {
     // The public receiver exposes debris left after an exhausted source; collect it first.
     const fragments =
       session.snapshot().mining?.cannon.fragments.filter((fragment) => {
@@ -131,8 +132,10 @@ function gather(material, quantity) {
       );
     const target = candidates[0];
     if (!target) {
-      const radius = attempt === 0 ? 0 : Math.ceil(attempt / 8) * 2500;
-      const angle = ((attempt % 8) * Math.PI) / 4;
+      // Rich deposits now lie beyond the starting neighbourhood. Survey with the
+      // normal receiver instead of assuming copper exists inside 10,000 world units.
+      const radius = attempt === 0 ? 0 : Math.ceil(attempt / surveyDirections) * 2500;
+      const angle = ((attempt % surveyDirections) * Math.PI * 2) / surveyDirections;
       fly({ x: Math.cos(angle) * radius, y: Math.sin(angle) * radius });
       continue;
     }
