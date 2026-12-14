@@ -37,55 +37,58 @@
   "specializationPreviews": true,
   "immediateSpecializationReadout": true,
   "status": "accepted-for-publication",
-  "sourceCommit": "9df125a1e1ff7da187736f4365afa96878d5f58b",
-  "sourceTree": "80322e495d47488f1c0566a2f91d5f1812f56c2c",
-  "sourceBranch": "codex/ship-roof",
+  "sourceCommit": "1a4a6d7869a2b0eb531cb2740a2dc982bc913797",
+  "sourceTree": "70855b8d85ff67ae7fabcdf968922024f7e68232",
+  "sourceBranch": "codex/publish-ship-steering",
   "artifact": "starter-deck.html",
-  "artifactGitBlob": "48c7ab624239bc9c844030ff6a80b762a535b381",
-  "artifactSha256": "a15416c8319163cd330139665a493c225cb4c6882e120db21b61040903e86638",
-  "artifactBytes": 23999812,
+  "artifactGitBlob": "e87e01546e7fe0e14117aefd86b6e5be9d635060",
+  "artifactSha256": "a805b2337f7d9dbd9cdd980739cb4c1dfe47b9aa45be41fb2a2a66cf6add5eed",
+  "artifactBytes": 24002788,
   "packageLockSha256": "a4fb07dc660c1aca007ef85898d42019846f7dba7351c255e512303aa667b291",
   "nodeVersion": "v24.18.1",
-  "generatedAt": "2026-12-14T21:44:47.517Z",
+  "generatedAt": "2026-12-14T22:03:32.108Z",
   "saveNamespace": "idle-space-game",
   "defaultRenderer": "auto",
   "shipRoof": true,
   "automaticCloseRoofCutaway": true,
   "roofPreferenceKey": "idle-space-game:ship-roof",
-  "publicationAuthorized": "2026-12-14: owner requested Push after roof design and draft PR #121 handoff",
+  "publicationAuthorized": "2026-12-14: owner requested \"Publiser så jeg kan prøve\"",
   "publicationTransforms": [
     "Compact starter layout and live feedback; existing compact saves",
     "Select renderer=auto unless specified; preserve URL hash",
-    "Pin feedback-source and ship-roof-source metadata to the committed source"
+    "Pin feedback, roof and steering source metadata to the committed integrated source"
   ],
   "localChecks": {
-    "verifiedRuntimeCommit": "39b9a54ddb597c8099c29b487c00a8ba27ceffca",
-    "command": "npm run verify",
-    "format": "passed",
-    "lint": "passed",
-    "typecheck": "passed",
-    "tests": "508 passed in 74 files",
-    "smoke": "88 passed across all 13 verify smoke suites",
-    "build": "passed on the pinned publication source; application source unchanged since full verification",
-    "fullSceneGpuHarness": "passed: automatic WebGL, explicit Canvas, unavailable GPU and context loss"
+    "format": "passed on integrated source",
+    "lint": "passed on integrated source",
+    "typecheck": "passed on integrated source",
+    "build": "passed on integrated source",
+    "tests": "516 passed in 75 files",
+    "testCommand": "npx vitest run --maxWorkers=1",
+    "smoke": "88 passed across all 13 configured verify smoke suites",
+    "browser": "Exact publication touch, keyboard, roof and full-scene GPU checks passed"
   },
   "browserSmoke": "passed",
   "browserChecks": [
-    "Exact compact artifact: roof toggling, automatic close cutaway, remembered preference/reload, hidden-room picking and viewport rotation passed at 1440x900 and 390x844 in WebGL2 and Canvas",
-    "Exact compact artifact: source marker and normal live-feedback save namespace verified; blocked browser storage preserves the session roof choice",
-    "Exact compact artifact: automatic WebGL direct-scene rendering with zero readbacks, URL hash preservation, resize and context-loss fallback passed",
-    "Exact compact artifact: explicit Canvas and unavailable-WebGL fallback passed without page errors"
+    "Exact starter artifact at 390x844: held two-finger thrust and continuous steering, brake, capture/cancel, hidden/blur/menu release, fractional heading and reload passed",
+    "Exact starter artifact at 1440x900: keyboard curved travel, settled steering, explicit save-file exports and brake passed",
+    "Exact starter artifact at 390x844 and 1440x900: ship roof preference, close-view cutaway and blocked-storage behavior passed with WebGL2 and Canvas",
+    "Byte-identical artifact copy: automatic full-scene WebGL2, drawing without readbacks, URL hash, resize, explicit Canvas, unavailable-GPU and context-loss fallback passed"
   ],
   "browserScope": "Headless desktop Chromium and mobile/touch emulation; physical devices untested",
   "sourceCiRun": null,
-  "sourceCiStatusAtPublication": "Final publication-head checks run separately; earlier source full-verification job passed",
+  "sourceCiStatusAtPublication": "Publication-head CI runs after push",
   "previousPublication": {
-    "sourceCommit": "47d423e07142cad2413b3daf439be96cb4775b2a",
-    "artifactGitBlob": "be79c9ac13d3d8db3f72c6693a1f59d6e4d2f206",
-    "artifactSha256": "c3f0fedb0e57e6a0e1a447fccd6fbe188da080ce1d9c2afb29353770505c7462"
+    "sourceCommit": "9df125a1e1ff7da187736f4365afa96878d5f58b",
+    "artifactGitBlob": "48c7ab624239bc9c844030ff6a80b762a535b381",
+    "artifactSha256": "a15416c8319163cd330139665a493c225cb4c6882e120db21b61040903e86638"
   },
   "browserCommands": [
-    "python qa/phase4/browser-ship-roof.py --artifact docs/starter-deck.html --source 9df125a1e1ff7da187736f4365afa96878d5f58b --angle d3d11 --output qa-output/ship-roof-release",
-    "python qa/phase4/browser-gpu-release.py --root qa-output/ship-roof-release-web --scope scene --angle d3d11 --output qa-output/ship-roof-release-gpu (byte-identical index.html copy)"
-  ]
+    "Selected run(390,844) and run_keyboard from qa/phase4/browser-touch-flight.py against docs/starter-deck.html, Chromium D3D11",
+    "python qa/phase4/browser-ship-roof.py --artifact docs/starter-deck.html --source 1a4a6d7869a2b0eb531cb2740a2dc982bc913797 --angle d3d11 --output qa-output/steering-publication/roof",
+    "python qa/phase4/browser-gpu-release.py --root qa-output/steering-publication/web --scope scene --angle d3d11 --output qa-output/steering-publication/gpu"
+  ],
+  "continuousManualSteering": true,
+  "shipRelativeManualThrust": true,
+  "steeringSaveCompatibility": "Earlier quarter-turn headings and current fractional headings"
 }

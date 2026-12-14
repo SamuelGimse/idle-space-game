@@ -1,5 +1,20 @@
 # Published builds
 
+## Continuous manual ship steering — 14 December 2026
+
+Manual flight now turns the bow gradually while thrust bends the course through
+existing momentum. W/S apply forward/reverse thrust; hold A/D or Q/E to steer;
+Space brakes. Touch controls support steering and thrust together. Cargo mass
+slows turning. Earlier quarter-turn saves remain compatible with fractional
+headings and saved turn commands.
+
+Source `1a4a6d7869a2b0eb531cb2740a2dc982bc913797` combines steering with current
+main, retaining the roof, reward payoffs, readable skill trees and 55% default
+ambient light. All 516 tests and 88 standard smoke checks passed. Exact-release
+mobile/desktop steering, roof, GPU and fallback checks passed. [Build metadata](starter-deck-build.json)
+pins the published bytes; the [steering handoff](SHIP-STEERING-HANDOFF-2026-12-14.md)
+records source, checks and owner playtest scope.
+
 ## Compact starter: ship roof and automatic cutaway — 14 December 2026
 
 The compact ship has a metal-panel roof with service hatches, engine grilles and

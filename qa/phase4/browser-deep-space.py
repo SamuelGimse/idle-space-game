@@ -380,7 +380,7 @@ def manual_flight(browser, origin, path):
         control(page, 'Radar').click()
         hud = page.locator('.flight-hud')
         wait_for(page, lambda: hud.get_by_text('Manual', exact=True).is_visible(), seconds=64)
-        page.keyboard.down('d')
+        page.keyboard.down('w')
         page.clock.run_for(400)
         assert float(hud.get_by_role('img', name='Speed', exact=False).get_attribute('aria-label').split()[1]) > 0
         return hud
@@ -392,7 +392,7 @@ def manual_flight(browser, origin, path):
         button(page, 'Next radar target').click()
     button(page, 'Inspect Svale wreck').click()
     control(page, 'Set course').click()
-    page.keyboard.up('d')
+    page.keyboard.up('w')
     expect(hud.get_by_text('Autopilot', exact=True)).to_be_visible()
     assert button(hud, 'Exit manual mode').count() == 0
 
@@ -407,7 +407,7 @@ def manual_flight(browser, origin, path):
     hud = start()
     expect(button(page, 'Inspect Giant planet -12:-4')).to_be_visible()
     control(page, 'Enter orbit').click()
-    page.keyboard.up('d')
+    page.keyboard.up('w')
     expect(hud.get_by_text('Orbit mode', exact=True)).to_be_visible()
     expect(button(page, 'Exit orbit')).to_be_visible()
     end = export_save(page)
