@@ -12,6 +12,12 @@
 
 42e applies the existing meal patch to the actual 42d HTML rather than the older 42c TypeScript source. The patch introduces physical portion collection, scheduled meals, food reservation and return, and temporary food bonuses as documented in [the experiment](../experiments/42e-meals/README.md). The experimental IndexedDB database, local storage journal and writer lock have separate names. Export a stable save before testing. Do not import an experimental save back into the stable build.
 
+## Nedre dock — 14 December 2026
+
+The selected bottom dock places Radar, one fixed Enter/Exit manual button and Menu in one row, with the m/s speedometer above. Wrecks offer Set course and Salvage; asteroids offer only Set course. All thirty feedback previews are now inside Menu, so their control cannot cover Settings or flight. The ordinary feedback, rewards, sound, lighting and existing saves are retained.
+
+[PR #114](https://github.com/SamuelGimse/idle-space-game/pull/114) is integrated at `832cd57834bb4b69949f814a3b1a23ccda773f05`; [UI CI 49339813167](https://github.com/SamuelGimse/idle-space-game/actions/runs/49339813167) passed all eleven jobs on accepted head `35730a9`. The combined publication exposed a real pointer overlap on mobile Settings. Source `75ded697f8ba0126214059469cbf138a7b81d358` fixes it without simulation changes. The exact final artifact passed dock/target/save and actual Graphics-click checks at 320/390/844/1440 widths, all thirty feedback auditions and their audio/mobile/old-save cases, and GPU/fallback checks. [Build metadata](starter-deck-build.json) records the exact SHA-256 and validation scope; the [handoff](../qa/phase4/MINIMAL-HUD.md) distinguishes accepted UI checks from newer development-tree timeouts. Physical devices and final publication-head CI remain separate from these local browser results.
+
 ## Upgrade previews and advanced lighting — 14 December 2026
 
 Equipment and local machine upgrades now show current → next effects, graphical costs, work duration and unlocks before ordering. Blueprints and machine menus explain their supported products and research gates; materials show downstream recipes, construction use and repairs. Settings → Display adds a saved Advanced lighting On/Off preference. Off skips the dynamic Canvas pixel pass and the WebGL lighting shader while retaining the ordinary scene, animations and indicators. Full-scene GPU rendering, fivefold robot endurance and existing saves are preserved.

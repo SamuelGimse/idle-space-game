@@ -560,7 +560,7 @@ function changeTransportPolicy(event: Event): void {
       @inspect="inspectReward"
     />
     <FeedbackShowcase
-      v-if="feedbackPlaytest"
+      v-if="feedbackPlaytest && controls && !docked"
       @preview="previewFeedback"
     />
     <button
@@ -808,6 +808,11 @@ function changeTransportPolicy(event: Event): void {
             :workspace="workspace"
             :panel="panel"
             @navigate="navigate"
+          />
+          <FeedbackShowcase
+            v-if="feedbackPlaytest"
+            embedded
+            @preview="previewFeedback"
           />
         </template>
       </ShipMenu>

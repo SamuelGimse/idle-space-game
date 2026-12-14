@@ -30,7 +30,8 @@ def run(browser, origin, width, height, ready, artifact):
     page = context.new_page()
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
-    page.clock.install()
+    page.clock.install(time=0)
+    page.clock.pause_at(0)
     page.add_init_script("""(() => {
         window.signalLabels = [];
         const original = CanvasRenderingContext2D.prototype.fillText;
