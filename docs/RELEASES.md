@@ -2,7 +2,7 @@
 
 | Build | Entry point | Status |
 | --- | --- | --- |
-| Compact starter v5 | [Play Deep Space Exploration](starter-deck.html) | Full-scene WebGL2, fivefold Pip/robot battery endurance, Industry and Deep Space; existing compact v4/v5 saves retained |
+| Compact starter v5 | [Play Deep Space Exploration](starter-deck.html) | Upgrade previews, saved advanced lighting, full-scene WebGL2, fivefold robot endurance and Industry/Deep Space; existing compact v4/v5 saves retained |
 | Compact starter v3 | [Open compact v3 saves](starter-deck-v3.html) | Earlier ship layout with its original saves |
 | 42d | [Play](index.html) | Existing stable offline HTML, unchanged |
 | 42d legacy | [Play legacy](legacy.html) | Archived legacy layout |
@@ -10,6 +10,12 @@
 | Phase 4 Vue candidate | [Play test build](candidate.html) | Node 24 build and browser persistence smoke passed; separate saves, not stable |
 
 42e applies the existing meal patch to the actual 42d HTML rather than the older 42c TypeScript source. The patch introduces physical portion collection, scheduled meals, food reservation and return, and temporary food bonuses as documented in [the experiment](../experiments/42e-meals/README.md). The experimental IndexedDB database, local storage journal and writer lock have separate names. Export a stable save before testing. Do not import an experimental save back into the stable build.
+
+## Upgrade previews and advanced lighting — 14 December 2026
+
+Equipment and local machine upgrades now show current → next effects, graphical costs, work duration and unlocks before ordering. Blueprints and machine menus explain their supported products and research gates; materials show downstream recipes, construction use and repairs. Settings → Display adds a saved Advanced lighting On/Off preference. Off skips the dynamic Canvas pixel pass and the WebGL lighting shader while retaining the ordinary scene, animations and indicators. Full-scene GPU rendering, fivefold robot endurance and existing saves are preserved.
+
+[PR #112](https://github.com/SamuelGimse/idle-space-game/pull/112) is integrated at `166ac4cf1aab6e894eb50f9545a22423fc2882a4`. Its source tree matches accepted head `8e6081a793ae74cccf0a51595c64b9dbbcb47719`; all eleven jobs passed in [CI 49322366857](https://github.com/SamuelGimse/idle-space-game/actions/runs/49322366857), including 455 tests. The exact compact HTML passed lighting/preferences, upgrade/build/material previews, GPU ownership and fallback, previous-active-save continuity and robot endurance, fresh progression, Industry and manual flight. Standalone live control stability and humanoid patrol/maintenance also passed. [Build metadata](starter-deck-build.json) pins the tested bytes and source; the [lighting handoff](ADVANCED-LIGHTING-HANDOFF-2026-12-14.md) and [upgrade handoff](UPGRADE-BENEFITS-HANDOFF-2026-12-13.md) record scope. Physical-device performance remains separate from these automated checks.
 
 ## Active full-scene WebGL and robot batteries — 14 December 2026
 

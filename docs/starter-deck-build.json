@@ -1,13 +1,13 @@
 {
-  "sourceCommit": "2ad7a3a31553368c2215f894c76f2d7f64f6dd9b",
+  "sourceCommit": "166ac4cf1aab6e894eb50f9545a22423fc2882a4",
   "buildRun": null,
   "nodeVersion": "v24.18.1",
-  "artifactGitBlob": "b3f79753f55cf18ae7a8c2dc5b52e50a8c1bb134",
-  "artifactSha256": "63186f86c5a0a8fb2aca3e90040a012177590d95839219a77a45bbeb160198e5",
+  "artifactGitBlob": "5a1557b92302292a3d4a50a0731d82eb162a324e",
+  "artifactSha256": "c5022d543d11792560a9b80d2456132b35c3803607534ae77e051b1d06b4f908",
   "browserSmoke": "passed",
-  "sourceCiRun": 49163309494,
-  "sourceCiCommit": "2ad7a3a31553368c2215f894c76f2d7f64f6dd9b",
-  "sourceTree": "d748608cffa5bffa5d0e78ac206a2b319d8c9d4b",
+  "sourceCiRun": 49322366857,
+  "sourceCiCommit": "8e6081a793ae74cccf0a51595c64b9dbbcb47719",
+  "sourceTree": "67d817c358b9c3df615f5e33518a7865ea856605",
   "defaultRenderer": "auto",
   "gpuScope": "complete main scene, ship/interior/characters, planets/objects/fauna, shader lighting, engines, cannon/mining/magnet and effects",
   "robotBatteryEnduranceMultiplier": 5,
@@ -16,10 +16,15 @@
     "Select renderer=auto before boot when renderer is unspecified; preserve explicit choices and URL hash"
   ],
   "browserChecks": [
-    "Exact publication: direct WebGL2 ownership of deck canvas, zero Canvas scene readbacks and zero GPU-to-Canvas copies; resize, explicit Canvas, missing WebGL and context-loss fallback",
-    "Exact publication: previous active compact save resumes identically; Pip walks ten tiles using two charge instead of ten; exact save round trip",
-    "Exact publication: fresh Svale/EVA/mining/smelting/Pip/hull-room progression, Industry and portable saves, manual flight on NVIDIA RTX 3070 D3D11"
+    "Exact artifact: saved Advanced lighting Off/On skips native pixel lighting and GPU lighting shader; scene continues; reload, separate Effects, mobile width and blocked preference storage",
+    "Exact artifact: upgrade deltas, milestone products, blueprint equipment, material uses, visible costs and research locks",
+    "Exact artifact: direct GPU ownership, zero Canvas scene readbacks/copies, resize, explicit Canvas, unavailable WebGL and context-loss fallback",
+    "Exact artifact: previous active compact save unchanged; Pip walks ten tiles using two charge; save round trip",
+    "Exact artifact: fresh Svale/EVA/mining/smelting/Pip/hull-room progression, Industry/portable saves and manual flight with full WebGL",
+    "Standalone: stable radar/Close controls during updates and full physical EVA/salvage/import/repair; humanoid repair, observed patrol and maintenance at desktop/mobile widths"
   ],
-  "integratedCommit": "a18f2df5dd108d51179cf05ded3caadf7f5d2f6f",
-  "publicationAuthorized": "2026-12-14"
+  "integratedCommit": "166ac4cf1aab6e894eb50f9545a22423fc2882a4",
+  "publicationAuthorized": "2026-12-14",
+  "advancedLightingPreference": true,
+  "upgradeAndBuildPreviews": true
 }
