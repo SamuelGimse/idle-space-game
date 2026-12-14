@@ -147,6 +147,8 @@ jobs:
         run: python qa/phase4/browser-minimal-flight.py
       - name: Quiet starter and persistent work queue
         run: python qa/phase4/browser-work-strip.py
+      - name: Starter scrap economy and comet mining controls
+        run: python qa/phase4/browser-resource-balance.py
       - name: Multi-touch manual ship controls
         run: python qa/phase4/browser-touch-flight.py
       - name: Clickable restoration and finished-output signals

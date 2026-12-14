@@ -142,6 +142,7 @@ const quietStarterPositions: Readonly<Record<string, FloorTile>> = {
 const distantStarterPositions: Readonly<Record<string, FloorTile>> = {
   'industry:starter:iron-field': { x: -20000, y: -6500 },
   'industry:starter:copper': { x: 18000, y: 9000 },
+  'industry:starter:silicates': { x: 5000, y: -700 },
 };
 
 export const richDepositClearance = 3 * sectorSize;

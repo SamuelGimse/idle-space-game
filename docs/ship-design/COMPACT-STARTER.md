@@ -149,7 +149,7 @@ Repeated analysis of a completed specimen is rejected.
    A worker must reach the intake and unload it. Each item transfers to storage
    after two seconds of unloading.
 4. Restore Workshop for two scrap after Cargo to unlock the Build PC. The furnace
-   remains a separate three-scrap repair for smelting ore.
+   uses two silicates to restore its lining before smelting ore.
 5. Install the sheet press and rod machine after restoring the basic Workshop.
    The manual workbench and fabricator continue to support initial crafting.
 6. Pip starts damaged in Cargo. Restore the Workshop and order the repair
@@ -159,8 +159,8 @@ Repeated analysis of a completed specimen is rejected.
    hatch as materials allow.
 
 Workshop and Pip together use the five scrap recovered from Cargo, without
-mining iron first. Players can instead spend three scrap on the furnace and
-recover more scrap outside. Workshop can recover one metal plate or mechanical
+mining iron first. The nearby silicate outcrop is within radar reach from the
+first iron asteroid, and supplies the furnace lining. Workshop can recover one metal plate or mechanical
 part from two scrap, alongside the existing iron recipes. Sheet press and rod
 machine restoration each use two scrap. Greenhouse restoration uses two silicates
 after Cargo. Iron remains useful for rods, smelting, construction and upgrades.
@@ -263,7 +263,7 @@ New expeditions place rich deposits outside a 12,288-world-unit neighbourhood
 around the starting point. The large iron field and copper outcrop are distant
 destinations; the small first iron asteroid, silicates and ice stay accessible.
 Copper, titanium, core minerals, prism dust and deposits with at least 20 units
-have two health per unit of stock, four times the previous durability. Ordinary
+have two health per unit of stock, roughly four times the previous durability. Ordinary
 small asteroids retain their earlier health. Existing expeditions keep fixed
 deposit positions, and recorded procedural contacts and active routes remain valid.
 Drifting scrap is sparse between planets, with separate scrap rings around the

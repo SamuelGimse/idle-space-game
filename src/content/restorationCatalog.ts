@@ -167,6 +167,12 @@ const starterRecipes: Partial<Record<RestorationId, RestorationRecipe>> = {
     name: 'Cargo + Collection',
     service: 'Start the magnetic collector, recover scrap and activate the Work PC.',
   },
+  smelter: {
+    ...restorationRecipes.smelter,
+    material: 'silicates',
+    quantity: 2,
+    service: 'Restore the furnace lining and start smelting ore.',
+  },
   makerLab: {
     ...restorationRecipes.makerLab,
     material: 'scrap',
@@ -227,7 +233,7 @@ export function restorationOrderRecipe(
   // Orders already reserved or carried keep their original material and prerequisites.
   if (starterDeck && !order.salvageRecipe) {
     if (order.roomId === 'pip') return starterPipWeldingRecipe;
-    if (['makerLab', 'greenhouse', 'sheetPress', 'rodMachine'].includes(order.roomId))
+    if (['smelter', 'makerLab', 'greenhouse', 'sheetPress', 'rodMachine'].includes(order.roomId))
       return restorationRecipes[order.roomId];
   }
   return (

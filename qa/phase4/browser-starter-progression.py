@@ -83,8 +83,14 @@ def check_cost(action, material, quantity):
     badge = action.locator(f'.resource-cost[data-material="{material}"][data-quantity="{quantity}"]')
     expect(badge).to_be_visible()
     expect(badge.locator('b')).to_have_text(str(quantity))
-    expect(badge.locator('img')).to_be_visible()
-    assert badge.locator('img').evaluate('(image) => image.complete && image.naturalWidth > 0')
+    icon = badge.locator('.material-icon')
+    expect(icon).to_be_visible()
+    assert icon.evaluate('''async (icon) => {
+        const source = icon.localName === 'img' ? icon.currentSrc
+            : icon.querySelector('image').getAttribute('href');
+        const image = new Image(); image.src = source;
+        await image.decode(); return image.naturalWidth > 0;
+    }''')
 
 
 def place_build(page, category, action, material, quantity):
@@ -107,6 +113,22 @@ def finish_production(page):
     belt = page.get_by_role('region', name='Work PC')
     belt.get_by_role('button', name='Production', exact=True).click()
     until(page, lambda: belt.get_by_text('No jobs in this queue', exact=True).is_visible(), seconds=240)
+    close(page)
+
+
+def mine_source(page, name, delivered_total):
+    work_shift(page)
+    open_target(page, name)
+    control(page, 'Set course').click()
+    close(page)
+    button(page, 'Radar').click()
+    button(page, 'Collector').click()
+    debris = page.get_by_role('button', name='Return to ' + name + ' ·', include_hidden=True)
+    until(page, lambda: bool(debris.count()), seconds=1080)
+    control(page, 'Return to ' + name + ' ·', exact=False).click()
+    delivered = page.locator('.popover .readout').get_by_text('Delivered', exact=True)
+    delivered = delivered.locator('xpath=following-sibling::strong[1]')
+    until(page, lambda: int(delivered.inner_text()) >= delivered_total, seconds=1080, increment=4)
     close(page)
 
 
@@ -133,11 +155,26 @@ def run(page, origin, output):
     close(page)
     work_shift(page)
 
-    open_station(page, 16.5, 23.5, 'Smelter')
+    open_station(page, 24.5, 21.5, 'Workshop')
+    check_cost(control(page, 'Restore Room'), 'scrap', 2)
     control(page, 'Restore Room').click()
     until(page, lambda: BASE['operational'](page))
-    check_cost(control(page, 'Upgrade smelter'), 'ironBar', 1)
+    check_cost(control(page, 'Upgrade workshop'), 'ironBar', 1)
     close(page)
+
+    button(page, 'Pip').click()
+    repair = control(page, 'Repair Pip')
+    check_cost(repair, 'scrap', 3)
+    repair.click()
+    until(page, lambda: page.get_by_text('Default transport worker', exact=False).is_visible())
+    close(page)
+    commissioned = export_save(page)
+    assert commissioned['restoration']['pipCommissioned'] and commissioned['pip']['enabled']
+    assert commissioned['production']['stock'].get('ironBar', 0) == 0
+    assert commissioned['production']['stock'].get('scrap', 0) == 0
+    assert 'smelter' in commissioned['restoration']['locked']
+    print('PASS Workshop and Pip commissioned using the five recovered scrap, zero iron', flush=True)
+    work_shift(page)
 
     button(page, 'Radar').click()
     button(page, 'Cannons').click()
@@ -150,26 +187,21 @@ def run(page, origin, output):
     close(page)
 
     # The good coffin is already aboard; no mandatory tutorial wreck detour.
-    work_shift(page)
-    open_target(page, 'Iron asteroid')
-    control(page, 'Set course').click()
-    close(page)
-    button(page, 'Radar').click()
-    button(page, 'Collector').click()
-    debris = page.get_by_role('button', name='Return to Iron asteroid ·', include_hidden=True)
-    until(page, lambda: bool(debris.count()), seconds=1080)
-    control(page, 'Return to Iron asteroid ·', exact=False).click()
-    delivered = page.locator('.popover .readout').get_by_text('Delivered', exact=True)
-    delivered = delivered.locator('xpath=following-sibling::strong[1]')
-    until(page, lambda: int(delivered.inner_text()) >= 8, seconds=1080, increment=4)
-    close(page)
+    mine_source(page, 'Iron asteroid', 8)
+    mine_source(page, 'Silicate outcrop', 16)
 
-    # Two bars restore the Workshop, three repair Pip, one builds a
-    # corridor, and three become hull plates. Reclaim the spare scrap for the ninth bar.
+    # Scrap commissions Workshop/Pip; silicates repair the furnace lining.
+    # Only the corridor and its three hull plates need iron bars.
     mined = export_save(page)
     assert mined['production']['stock']['ironOre'] >= 8
+    assert mined['production']['stock']['silicates'] >= 8
+    print('PASS first iron and silicate outcrops physically mined and unloaded', flush=True)
     work_shift(page)
     open_station(page, 16.5, 23.5, 'Smelter')
+    check_cost(control(page, 'Restore Room'), 'silicates', 2)
+    control(page, 'Restore Room').click()
+    until(page, lambda: BASE['operational'](page))
+    check_cost(control(page, 'Upgrade smelter'), 'ironBar', 1)
     oven = page.get_by_role('region', name='Furnace chamber')
     load = oven.get_by_role('form', name='Load furnace')
     feed = load.get_by_role('combobox', name='Furnace material')
@@ -180,36 +212,12 @@ def run(page, origin, output):
     expect(load.get_by_role('button', name='Reclaim scrap', exact=True)).to_be_visible()
     feed.select_option('R06')
     expect(oven.get_by_role('combobox', name='Automatic machine priority')).to_be_hidden()
-    for index in range(8):
+    for index in range(4):
         if index:
             open_station(page, 16.5, 23.5, 'Smelter')
         control(page, 'Smelt iron').click()
         finish_production(page)
-    open_station(page, 16.5, 23.5, 'Smelter')
-    feed.select_option('reclaimScrap')
-    control(page, 'Reclaim scrap').click()
-    finish_production(page)
-    assert export_save(page)['production']['stock']['ironBar'] == 9
-
-    work_shift(page)
-    open_station(page, 24.5, 21.5, 'Workshop')
-    control(page, 'Restore Room').click()
-    until(page, lambda: BASE['operational'](page))
-    check_cost(control(page, 'Upgrade workshop'), 'ironBar', 1)
-    close(page)
-    workshop = export_save(page)
-    assert 'makerLab' not in workshop['restoration']['locked']
-    assert workshop['production']['stock']['ironBar'] == 7
-
-    button(page, 'Pip').click()
-    repair = control(page, 'Repair Pip')
-    check_cost(repair, 'ironBar', 3)
-    repair.click()
-    until(page, lambda: page.get_by_text('Default transport worker', exact=False).is_visible())
-    close(page)
-    commissioned = export_save(page)
-    assert commissioned['restoration']['pipCommissioned'] and commissioned['pip']['enabled']
-    assert commissioned['production']['stock']['ironBar'] == 4
+    assert export_save(page)['production']['stock']['ironBar'] == 4
 
     work_shift(page)
     open_station(page, 24.5, 21.5, 'Workshop')
