@@ -1,7 +1,7 @@
 # Full WebGL and starting robot endurance handoff — 13 December 2026
 
-PR: [#111](https://github.com/SamuelGimse/idle-space-game/pull/111), draft.
-Base/active publication: `d5401ce9345f07f70bdc80a3f16e4c455f7daf19`.
+PR: [#111](https://github.com/SamuelGimse/idle-space-game/pull/111), merged as `a18f2df5dd108d51179cf05ded3caadf7f5d2f6f`.
+Previous publication: `d5401ce9345f07f70bdc80a3f16e4c455f7daf19`.
 Battery implementation: `79f6892`.
 Full-scene implementation: `db49410165746e61f6171433edea6eb45b4f5d7a`;
 subsequent commits refine display-sized overview buffers, native fallback
@@ -70,9 +70,20 @@ JSON/screenshot evidence is generated under ignored `qa-output/`.
 
 ## Acceptance and next step for planning owner
 
-Source delivery and desktop functional/performance checks pass. PR remains a
-review candidate. Physical mobile GPU and large-factory visual/performance
-acceptance remain open. The currently active sky-only publication and all stable
-HTML artifacts/saves are preserved byte-for-byte. Record the PR head and exact CI
-result in the sole worklist; review/integrate this candidate before preparing a
-separately accepted full-scene publication.
+The owner authorized publication on 14 December 2026. All eleven source jobs
+passed in CI `49163309494` at accepted head `2ad7a3a31553368c2215f894c76f2d7f64f6dd9b`;
+merge `a18f2df5dd108d51179cf05ded3caadf7f5d2f6f` has the same tree. The compact
+artifact activates the full scene by default through `renderer=auto`.
+
+Exact-artifact checks passed direct WebGL ownership, zero scene readbacks and
+copies, native/mobile resize and loss fallback, explicit Canvas and missing GL;
+a save exported by the previous active build resumed with identical snapshot data.
+Pip walked ten tiles from charge 100 to 98 and round-tripped the save exactly.
+Fresh Svale/EVA/mining/smelting/Pip/hull, Industry and manual flight passed on the
+publication file. `qa/phase4/browser-full-webgl-save.py` and the scene mode of
+`browser-gpu-release.py` reproduce these checks. `starter-deck-build.json`,
+`RELEASES.md` and the artifact pin in `scripts/format.mjs` record publication.
+
+Physical mobile GPUs remain unverified. Record the integrated/publication
+commits and exact CI/live outcome in the sole worklist; no additional roadmap
+was created. Other stable editions and all save namespaces are preserved.

@@ -1,6 +1,6 @@
 # GPU rendering
 
-## Full scene candidate
+## Full scene renderer
 
 `?renderer=webgl2` and `?renderer=auto` now select a single WebGL 2 context on
 `canvas.deck`. The complete main scene uses it: starfield, planets, objects,
@@ -34,8 +34,8 @@ layers on the following frame. Input stays on the original deck canvas. The
 fallback overlay and GPU resources are disposed when the scene stops.
 
 The shared source still defaults to Canvas without a renderer parameter. The
-active sky-only publication below remains byte-identical; this source candidate
-requires integration and a separately accepted publication.
+owner-authorized compact publication selects `renderer=auto` before startup,
+activating the complete GPU scene. Other published editions remain unchanged.
 
 ## Validation
 
@@ -64,11 +64,21 @@ WebGL gameplay scenarios. At 1920×1080, matched five-second samples measured:
 These are local seeded render fixtures, with the same source/viewport/hardware,
 not a universal FPS guarantee. CPU time measures the scene RAF callback, not GPU
 timer queries. The browser's 60 Hz limit caps the first two cases. The game keeps
-its existing 4096-fragment save limit. Physical mobile GPU acceptance and large
-factory visual/performance review remain release gates.
+its existing 4096-fragment save limit. Physical mobile GPU behavior remains unverified; large
+factory desktop simulation/browser coverage is included in source CI.
 
-## Owner-activated compact publication
+## Full-scene compact publication — 14 December 2026
+
+Owner authorization, accepted source `2ad7a3a`, integration `a18f2df5`, green
+11-job CI `49163309494` and the exact artifact hashes are recorded in
+`starter-deck-build.json` and `RELEASES.md`. The artifact passed direct-GPU,
+Canvas/unavailable/loss fallback, prior-save continuity and exact fivefold Pip
+range checks, plus complete fresh progression and Industry/manual flight.
+`browser-gpu-release.py --scope scene` verifies direct ownership; `--scope sky`
+retains the previous publication's compositor checks.
+
+## Previous GPU sky publication — 13 December 2026
 
 The owner requested activation of merge `925037d20d29cb01a89b0418416131879da7a579` on 13 December 2026. The published compact HTML selects the existing `renderer=auto` option before boot when the URL has no renderer choice; explicit choices, other parameters, hash and save namespace remain intact. This is a release configuration transform, recorded in `starter-deck-build.json`, rather than a change to the shared source's renderer default. Other published editions are preserved.
 
-All eleven source jobs passed in CI `49153949844`. The exact compact artifact is verified by `qa/phase4/browser-gpu-release.py`: actual WebGL draws/composition, resize, explicit Canvas, missing WebGL and context loss. Automated GPU tests use SwiftShader and do not establish physical-GPU speed. Furnace/Industry, previous-v5 migration, Deep Space and fresh Svale/Pip/hull-room browsers cover the same file. Planning handoff: record this active publication in the sole worklist; full-scene WebGL and fivefold starting robot batteries are the owner's subsequent requests, not completed by this sky-only release.
+All eleven source jobs passed in CI `49153949844`. The exact compact artifact is verified by `qa/phase4/browser-gpu-release.py`: actual WebGL draws/composition, resize, explicit Canvas, missing WebGL and context loss. Automated GPU tests use SwiftShader and do not establish physical-GPU speed. Furnace/Industry, previous-v5 migration, Deep Space and fresh Svale/Pip/hull-room browsers cover the same file. This historical sky-only release preceded the full-scene and battery publication above.
