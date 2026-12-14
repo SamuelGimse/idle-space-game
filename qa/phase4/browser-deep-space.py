@@ -230,6 +230,12 @@ def check_wildlife_sample(page, screenshots):
 
 def desktop(browser, origin, path, previous, screenshots):
     page = browser.new_page(viewport={'width': 1440, 'height': 900}, reduced_motion='reduce')
+    # The live previous release can show queued restoration/discovery rewards
+    # between actions. Dismiss them through the real control, like a player.
+    page.add_locator_handler(
+        page.get_by_role('button', name='Close reward', exact=True),
+        lambda close_reward: close_reward.click(),
+    )
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.clock.install()
@@ -239,10 +245,6 @@ def desktop(browser, origin, path, previous, screenshots):
     expect(page.locator('canvas.deck')).to_be_visible()
     if previous:
         restore_cargo(page)
-        # The live release displays a legitimate cargo-restoration reward.
-        # Dismiss it before opening Settings to export the legacy checkpoint.
-        while page.get_by_role('button', name='Close reward', exact=True).is_visible():
-            page.get_by_role('button', name='Close reward', exact=True).click()
         original = export_save(page)
         if 'deepSpace' in original:
             old_survey = open_survey(page)
