@@ -12,6 +12,19 @@
 
 42e applies the existing meal patch to the actual 42d HTML rather than the older 42c TypeScript source. The patch introduces physical portion collection, scheduled meals, food reservation and return, and temporary food bonuses as documented in [the experiment](../experiments/42e-meals/README.md). The experimental IndexedDB database, local storage journal and writer lock have separate names. Export a stable save before testing. Do not import an experimental save back into the stable build.
 
+## Faster compact flight — 14 December 2026
+
+The compact ship's base top speed is now 24 m/s instead of 6 m/s. Acceleration,
+braking, boost, engine upgrades, orbit and newly plotted courses use the same
+fourfold increase. Cargo still affects acceleration. Existing saved momentum
+and explicit cruise speeds retain their values.
+
+Source `1b454cf45ed5ebd0b17de4ef615fc953f9b85336` passed 470 tests in 69 files and
+all thirteen configured smoke suites. The [flight handoff](FLIGHT-PERFORMANCE-HANDOFF-2026-12-13.md)
+records the measured travel change, affected files, current browser acceptance
+and the four unchanged failures in an older optional construction smoke suite.
+[Build metadata](starter-deck-build.json) pins the published source and bytes.
+
 ## Reward window emblems — 14 December 2026
 
 Level-up, salvage and other result windows now have original, distinct pixel
