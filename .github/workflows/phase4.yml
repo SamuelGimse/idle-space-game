@@ -73,9 +73,9 @@ jobs:
           exit "$result"
 
   gpu:
-    name: WebGL2 sky rendering and context loss
+    name: WebGL2 scene, lighting and context loss
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -91,6 +91,9 @@ jobs:
       - run: python -m pip install playwright==1.55.0
       - run: python -m playwright install --with-deps chromium
       - run: python qa/phase4/browser-gpu-sky.py
+      - run: python qa/phase4/browser-gpu-scene.py
+      - run: npm run build
+      - run: python qa/phase4/browser-gpu-game.py
 
   browser:
     name: Vue HTTP and recovery persistence

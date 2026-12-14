@@ -1,38 +1,71 @@
-# GPU rendering migration
+# GPU rendering
 
-## Implemented in the initial candidate
+## Full scene candidate
 
-The shared scene can render the deterministic starfield, biome background, cached
-nebula textures and dust as WebGL 2 textured quads. The existing Canvas 2D painter
-is retained. The GPU path is opt-in with `?renderer=webgl2` or `?renderer=auto`.
-Canvas 2D remains the default until comparative benchmarks and visual review pass.
-The game uses the same simulation, coordinates, art, seed and save format on both
-paths. A failed or lost WebGL context falls back to Canvas 2D in the same frame.
-The backend caps cached GPU textures and releases resources on scene shutdown.
+`?renderer=webgl2` and `?renderer=auto` now select a single WebGL 2 context on
+`canvas.deck`. The complete main scene uses it: starfield, planets, objects,
+fauna, ship, fixtures, characters, lighting, engines, mining, magnetic field and
+other effects. The simulation, input coordinates, Vue interface, approved art
+and save namespaces are shared with the Canvas fallback. Radar/map UI widgets
+retain their existing painters.
 
-This first pass intentionally uses native WebGL 2 rather than introducing PixiJS
-and a new package lock before profiling. It batches sky quads in source order
-and uploads immutable nebula textures once per cache residence. The output is
-composited into the existing 2D scene; this extra copy may offset any speedup.
-Cloud generation and draw command generation still run on the CPU.
+`SceneRenderer` supplies the existing painting helpers with a typed `Surface`.
+`GpuCanvas` tessellates paths/strokes and maintains transforms, gradients and
+clips. `GpuDevice` batches premultiplied textured triangles in drawing order.
+Nonzero/evenodd clip intersections use stencil winding masks. Cached image tiles
+are limited to 1024 pixels per edge and 64 MiB in total.
 
-## Remaining migration and gates
+Ship layers are GPU framebuffers covering the visible region at the existing
+render resolution. A 32768-pixel logical layer can therefore use a 128×96
+framebuffer when only that region is visible. No world-sized GPU framebuffer is
+allocated. Native Canvas is still used to prepare/cache static art and text;
+these assets are uploaded to textures. Updating cached deck art invalidates its
+GPU tiles.
 
-- Establish baseline CPU frame time, GPU time where available, p50/p95 frame
-  intervals, memory, and identical fixed-camera screenshots at several zooms.
-- Compare native WebGL 2 and PixiJS before selecting the full renderer.
-- Move planets, space objects, fauna and structures to a GPU sprite atlas.
-- Move ship geometry, fixtures and characters to batched GPU sprites.
-- Replace CPU pixel readback and lighting with GPU light-field/shadow passes.
-- Move engines, cannon shots, mining and other particles to GPU batches.
-- Implement direct GPU composition, removing the intermediate Canvas 2D copy.
-- Add automatic capability selection, graphics settings, resolution and FPS limits.
-- Evaluate WebGPU separately and retain Canvas 2D fallback.
-- Stress-test 500 rooms and 10,000 visible objects; measure rather than promise FPS.
+Static light fields and shadows reuse the original light definitions/baking
+math and a 1,048,576-pixel cache. The moving torch uploads only its 85×85 local
+field when it changes. A fragment pass applies ambient, pulse, drift and torch
+lighting directly between GPU framebuffers. It does not read scene pixels back
+to the CPU or composite a GPU sky through a 2D canvas.
 
-No published artifact should be replaced before source CI, actual browser
-fallback, visual parity and performance evidence pass. GPU support alone is not
-a measured speed improvement.
+Unavailable WebGL initializes Canvas directly. Runtime resource failure or
+context loss switches to an input-transparent native canvas and repaints the
+layers on the following frame. Input stays on the original deck canvas. The
+fallback overlay and GPU resources are disposed when the scene stops.
+
+The shared source still defaults to Canvas without a renderer parameter. The
+active sky-only publication below remains byte-identical; this source candidate
+requires integration and a separately accepted publication.
+
+## Validation
+
+- `browser-gpu-scene.py`: real SwiftShader WebGL, image orientation/crops and
+  tile boundaries, alpha/blends, gradients, curves, dashed strokes, text,
+  nonzero/evenodd and twelve nested clips, bounded framebuffers, GPU/CPU light
+  parity including pulse/drift/torch/wall shadows, and context-loss fallback.
+- `browser-gpu-game.py`: built game, actual draws on the deck's own WebGL
+  context, zero warmed scene readbacks or GPU-to-Canvas copies, camera/picking,
+  resize/mobile context loss, explicit Canvas and missing WebGL. `--progression`
+  also runs fresh Svale/EVA/mining/Pip/hull progression, seeded Industry saves
+  and manual flight through the existing browser scenarios.
+- `benchmark-flight.py --renderer canvas2d|webgl2` compares the same deterministic
+  flight and magnetic-fragment fixtures. Headless SwiftShader timings are
+  software-renderer evidence, not physical-GPU FPS acceptance.
+
+Desktop D3D11 validation on an NVIDIA GeForce RTX 3070 passed the complete
+WebGL gameplay scenarios. At 1920×1080, matched five-second samples measured:
+
+| Scenario | Canvas mean render CPU | WebGL mean render CPU | Canvas / WebGL FPS |
+| --- | ---: | ---: | ---: |
+| Flight | 9.11 ms | 1.97 ms | 60 / 60 |
+| Magnet, 512 fragments | 10.63 ms | 2.83 ms | 60 / 60 |
+| Magnet, 4096 fragments | 31.96 ms | 9.84 ms | 27 / 60 |
+
+These are local seeded render fixtures, with the same source/viewport/hardware,
+not a universal FPS guarantee. CPU time measures the scene RAF callback, not GPU
+timer queries. The browser's 60 Hz limit caps the first two cases. The game keeps
+its existing 4096-fragment save limit. Physical mobile GPU acceptance and large
+factory visual/performance review remain release gates.
 
 ## Owner-activated compact publication
 
