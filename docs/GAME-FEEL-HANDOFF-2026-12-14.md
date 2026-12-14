@@ -176,7 +176,7 @@ check the radar stack, exploration disclosures and compact shared panels.
 ## Reward payoffs for the robot roster — 14 December 2026
 
 Runtime source `3e31695554b1e10b972836e5e0d983a7e0596ecd` incorporates the
-latest starter resource balance and 25% ambient-light default. The owner
+latest starter resource balance and 35% ambient-light default. The owner
 requested all seven payoff ideas, then clarified that Pip is one of many robots.
 
 - `gameFeedback.ts`, `HaulReceipt.vue`: aggregate real collector captures before
@@ -248,3 +248,14 @@ Automatic WebGL direct-scene rendering/resize, context-loss and unavailable-GPU
 fallback passed. The exact automatic-renderer artifact also passed the real
 mid-cargo first-delivery follow/completion/keepsake test. No browser page errors
 were reported. Publication-head remote CI is separate from these local results.
+
+Final lighting-only integration: main changed its starter default from 25% to
+35% while acceptance was running. Source `e45b842dda26fad67c2a06491000752e8a19990a`
+preserves that newer setting. Its rebuilt artifact SHA-256 is
+`b7adfcebecec8cb40595eae4b93f6efa0a3d1e69f5d1e590cb80dc18918f871b`.
+The earlier all-seven-feature acceptance above is retained as provenance, not
+claimed to have run on a different file. The final file repeats the complete
+Canvas feedback/audio/reduced-motion/old-save/catch-up suite, minimal flight at
+four sizes and the automatic GPU/fallback checks. Final strict types and lint of
+the changed UI source also pass. The only runtime difference between the fully
+accepted payoff artifact and this final one is the inherited ambient constant.

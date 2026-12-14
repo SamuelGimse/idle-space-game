@@ -58,7 +58,7 @@ async function checkSource(path) {
 // rewriting them with Prettier. Updating a release requires explicit review.
 const immutableArtifacts = {
   'docs/game-feel-playtest.html': '2dc456be5f06c0a1875e410e59bbd6cdbdb106d6',
-  'docs/starter-deck.html': '46eb2cfbdc9f4c1726e8c428a8e8a0af58a008cd',
+  'docs/starter-deck.html': '9b81b5ef9b70d5215b617086e23f8b7008b34fdf',
   'docs/starter-deck-v3.html': 'e8402abff73c7670213c9d9e1b87442ee0378c45',
   'docs/candidate.html': 'e955a1037c11e5dc06675f1a43b3bec5ca7a47aa',
   'docs/42e-meals.html': '8950cc33948829828f2340b1f20aad94e44506e0',

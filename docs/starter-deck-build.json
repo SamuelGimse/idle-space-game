@@ -1,13 +1,13 @@
 {
-  "sourceCommit": "3e31695554b1e10b972836e5e0d983a7e0596ecd",
+  "sourceCommit": "e45b842dda26fad67c2a06491000752e8a19990a",
   "buildRun": null,
   "nodeVersion": "v24.18.1",
-  "artifactGitBlob": "46eb2cfbdc9f4c1726e8c428a8e8a0af58a008cd",
-  "artifactSha256": "ec24459f2de00ae50a18f4c77f0d55ef8d2e5f89ce5723504583b9a039c614d3",
+  "artifactGitBlob": "9b81b5ef9b70d5215b617086e23f8b7008b34fdf",
+  "artifactSha256": "b7adfcebecec8cb40595eae4b93f6efa0a3d1e69f5d1e590cb80dc18918f871b",
   "browserSmoke": "passed",
   "sourceCiRun": null,
   "sourceCiCommit": null,
-  "sourceTree": "73b4ad913ea02459ea82e2f21e8b68e625326d10",
+  "sourceTree": "f589e6bcbfe6c72a59daebc3de1d879787743214",
   "defaultRenderer": "auto",
   "gpuScope": "complete main scene, ship/interior/characters, planets/objects/fauna, shader lighting, engines, cannon/mining/magnet and effects",
   "robotBatteryEnduranceMultiplier": 5,
@@ -16,24 +16,22 @@
     "Select renderer=auto unless specified; preserve URL hash"
   ],
   "browserChecks": [
-    "Exact final artifact, Canvas, normal save namespace: all 30 read-only feedback auditions, salvage reveal, audio/mute/hidden, 390px reduced motion, physical old-journal progression, reload and catch-up",
-    "Exact final artifact: minimal target/Settings/flight/save at 320x568, 390x844, 844x390 and 1440x900; compact panels/radar/Deep Space at six sizes",
-    "Exact final artifact: automatic WebGL direct-scene draw and resize, context-loss fallback, explicit Canvas and unavailable-WebGL fallback",
-    "Exact final artifact, automatic renderer, normal save namespace: real mid-cargo robot journey, follow, first physical delivery, stop tracking and earned keepsake",
-    "Actual Vue components at 320x568, 390x844, 844x390 and 1440x900: real pre-rolled salvage reveal leaves saved state unchanged, reduced motion, two independent robot identities and click targets, bounded non-intercepting haul totals"
+    "Exact final 35-percent-lighting artifact, normal save namespace, Canvas: all 30 read-only auditions including actual salvage reveal; audio/mute/hidden; reduced-motion mobile; physical old-save progression; reload and catch-up",
+    "Exact final 35-percent-lighting artifact: minimal Settings/flight/save passed at 320x568, 390x844, 844x390 and 1440x900",
+    "Exact final 35-percent-lighting artifact: automatic WebGL direct-scene drawing and resize, explicit Canvas, unavailable WebGL fallback and context-loss fallback passed"
   ],
-  "integratedCommit": "3e31695554b1e10b972836e5e0d983a7e0596ecd",
+  "integratedCommit": "e45b842dda26fad67c2a06491000752e8a19990a",
   "publicationAuthorized": "2026-12-14: owner requested Push after PR #119 handoff",
   "advancedLightingPreference": true,
   "upgradeAndBuildPreviews": true,
   "gameFeedback": true,
   "saveNamespace": "idle-space-game",
   "localChecks": {
-    "format": "passed; final metadata formatted and checked separately",
+    "format": "Full formatting check passed before the lighting-only merge; final changed metadata, documentation and artifact pin formatted and checked separately",
     "lint": "passed",
     "typecheck": "passed",
     "build": "passed",
-    "tests": "502 passed in 73 files on 391ffa2; subsequent runtime change is the preserved 25 percent UI lighting default",
+    "tests": "502 passed in 73 files on 391ffa2; subsequent runtime changes only preserve main starter ambient-light defaults, ending at 35 percent",
     "testCommand": "npx vitest run --maxWorkers=1 --testTimeout=30000",
     "smoke": "88 passed across all 13 verify smoke suites"
   },
@@ -62,7 +60,7 @@
   "simplifiedMagnetControls": true,
   "iconCaptions": false,
   "radarOpensOnlyOnRequest": true,
-  "priorPublishedSource": "e58713733e333f604befa745ca98914e1dd012c6",
+  "priorPublishedSource": "ed64bff39bda7614463504e102d242a151aa30c0",
   "priorBrowserChecks": [
     "Exact starter artifact with normal saves and Canvas renderer: Ambient light input is 25%"
   ],
@@ -102,7 +100,7 @@
   "quietStart": true,
   "workQueueHud": true,
   "publicationAuthorization": "Owner requested light intensity 25% and push",
-  "ambientLightPercent": 25,
+  "ambientLightPercent": 35,
   "priorLocalChecks": {
     "lint": "passed for changed source",
     "typecheck": "passed",
@@ -111,5 +109,17 @@
   },
   "rewardPayoffs": true,
   "perRobotDeliveryRewards": true,
-  "simulationCheckedCommit": "391ffa2043644805281832266036956f2629fad1"
+  "simulationCheckedCommit": "391ffa2043644805281832266036956f2629fad1",
+  "rewardAcceptanceBeforeLightingChange": {
+    "sourceCommit": "3e31695554b1e10b972836e5e0d983a7e0596ecd",
+    "artifactSha256": "ec24459f2de00ae50a18f4c77f0d55ef8d2e5f89ce5723504583b9a039c614d3",
+    "checks": [
+      "Exact final artifact, Canvas, normal save namespace: all 30 read-only feedback auditions, salvage reveal, audio/mute/hidden, 390px reduced motion, physical old-journal progression, reload and catch-up",
+      "Exact final artifact: minimal target/Settings/flight/save at 320x568, 390x844, 844x390 and 1440x900; compact panels/radar/Deep Space at six sizes",
+      "Exact final artifact: automatic WebGL direct-scene draw and resize, context-loss fallback, explicit Canvas and unavailable-WebGL fallback",
+      "Exact final artifact, automatic renderer, normal save namespace: real mid-cargo robot journey, follow, first physical delivery, stop tracking and earned keepsake",
+      "Actual Vue components at 320x568, 390x844, 844x390 and 1440x900: real pre-rolled salvage reveal leaves saved state unchanged, reduced motion, two independent robot identities and click targets, bounded non-intercepting haul totals"
+    ]
+  },
+  "priorPublishedArtifactSha256": "e2a99afcc25c0381395ab169e5eb54692c40d2503e67358bb7fe9e227911e473"
 }
