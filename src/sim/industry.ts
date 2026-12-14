@@ -8,6 +8,18 @@ import {
   technologies,
 } from '../content/industryCatalog.ts';
 import {
+  installedMachineLevels,
+  machineCannon,
+  machineCollector,
+  machineEngineSpeed,
+  machineGeneration,
+  machineRadarRange,
+  machineReactorCapacity,
+  machineReactorRate,
+  machineTracks,
+  upgradedKinds,
+} from '../content/machinePerformance.ts';
+import {
   fluidMaterials,
   materialIds,
 } from '../content/materials.ts';
@@ -160,13 +172,6 @@ const furnaceRank: Readonly<Record<string, number>> = {
   'Furnace III': 3,
 };
 const extractionKinds = new Set<string>(extractionFamilies.map(([name]) => name));
-const upgradedKinds: Readonly<Record<string, string>> = {
-  'Furnace II': 'Furnace',
-  'Furnace III': 'Furnace II',
-  'Survey Radar': 'Ship Scanner',
-  'Deep Radar': 'Survey Radar',
-  'Deep Rig': 'Mining Rig',
-};
 function hash(value: string): number {
   let seed = 2166136261;
   for (const character of value) seed = Math.imul(seed ^ character.charCodeAt(0), 16777619) >>> 0;
@@ -561,18 +566,10 @@ export class Industry {
     if (recipeId.startsWith('U')) {
       const upgrade = industryUpgrades.find((entry) => entry.id === recipeId);
       const machine = machineId ? this.machine(machineId) : undefined;
-      const tracks: Readonly<Record<string, readonly string[]>> = {
-        solarPanel: ['Solar Panel', 'Solar Array', 'Prism Array'],
-        battery: ['Battery Bank'],
-        engine: ['Electric Engine', 'Boost Engine'],
-        driveReactor: ['Drive Reactor'],
-        radar: ['Ship Scanner', 'Survey Radar', 'Deep Radar'],
-        shipComputer: ['Ship Computer'],
-      };
       if (
         !upgrade ||
         !machine ||
-        !tracks[upgrade.track]?.includes(machine.kind) ||
+        !machineTracks[upgrade.track]?.includes(machine.kind) ||
         machine.level >= upgrade.level ||
         machine.level < upgrade.level - 1
       )
@@ -1065,16 +1062,7 @@ export class Industry {
       target.level = upgrade.level;
     } else {
       target.kind = recipe.installs;
-      const ranks: Readonly<Record<string, number>> = {
-        'Solar Array': 3,
-        'Prism Array': 5,
-        'Boost Engine': 3,
-        'Survey Radar': 2,
-        'Deep Radar': 4,
-        'Furnace II': 2,
-        'Furnace III': 3,
-      };
-      target.level = ranks[recipe.installs] ?? target.level;
+      target.level = installedMachineLevels[recipe.installs] ?? target.level;
       target.installed = true;
       if (target.originalFindId) {
         const original = this.finds.find((find) => find.id === target.originalFindId);
@@ -1259,58 +1247,9 @@ export class Industry {
     tuning: Partial<CannonTuning>;
     level: number;
   }[] {
-    const profiles: Readonly<
-      Record<
-        string,
-        {
-          range: number;
-          damage: number;
-          cooldownSeconds: number;
-          watts: number;
-          spreadDegrees: number;
-        }
-      >
-    > = {
-      'Salvage Cutter': { range: 180, damage: 1, cooldownSeconds: 1, watts: 30, spreadDegrees: 0 },
-      'Scrap Mining Cannon': {
-        range: 250,
-        damage: 1,
-        cooldownSeconds: 3,
-        watts: 30,
-        spreadDegrees: 16,
-      },
-      'Light Mining Turret': {
-        range: 220,
-        damage: 0.6,
-        cooldownSeconds: 1.5,
-        watts: 30,
-        spreadDegrees: 12,
-      },
-      'Heavy Mining Cannon': {
-        range: 360,
-        damage: 4,
-        cooldownSeconds: 6,
-        watts: 90,
-        spreadDegrees: 20,
-      },
-      'Precision Mining Laser': {
-        range: 400,
-        damage: 1,
-        cooldownSeconds: 2,
-        watts: 60,
-        spreadDegrees: 0,
-      },
-      'Pulse Mining Laser': {
-        range: 450,
-        damage: 3,
-        cooldownSeconds: 4,
-        watts: 120,
-        spreadDegrees: 1,
-      },
-    };
     const anchor = shipAnchorFor(this.world);
     return this.installed.flatMap((machine) => {
-      const profile = profiles[machine.kind];
+      const profile = machineCannon(machine.kind, machine.level);
       const mount = machine.mount;
       if (
         !profile ||
@@ -1341,8 +1280,6 @@ export class Industry {
               ? { beam: true }
               : {}),
             ...(machine.kind === 'Salvage Cutter' ? { wreck: true } : {}),
-            range: profile.range + (machine.level - 1) * 30,
-            damage: profile.damage * (1 + (machine.level - 1) * 0.2),
           },
         },
       ];
@@ -1382,10 +1319,10 @@ export class Industry {
       )
       .reduce(
         (speed, machine) => ({
-          electric: Math.max(speed.electric, [1, 1.2, 1.4, 1.65, 1.9][machine.level - 1] ?? 1),
+          electric: Math.max(speed.electric, machineEngineSpeed(machine.level)),
           boost: Math.max(
             speed.boost,
-            machine.kind === 'Boost Engine' ? ([1, 1.2, 2.1, 2.5, 3][machine.level - 1] ?? 1) : 1,
+            machine.kind === 'Boost Engine' ? machineEngineSpeed(machine.level, true) : 1,
           ),
         }),
         { electric: 1, boost: 1 },
@@ -1442,9 +1379,7 @@ export class Industry {
               x: machine.mount.x + machine.mount.width / 2 - anchor.x,
               y: machine.mount.y + machine.mount.height / 2 - anchor.y,
             },
-            range: (machine.kind === 'Precision Collector' ? 480 : 320) + machine.level * 30,
-            speed: machine.kind === 'Precision Collector' ? 100 : 60,
-            watts: machine.kind === 'Precision Collector' ? 45 : 30,
+            ...machineCollector(machine.kind, machine.level),
             ...(machine.targetMaterial ? { material: machine.targetMaterial } : {}),
           },
         ]
@@ -1466,20 +1401,16 @@ export class Industry {
           ['Ship Scanner', 'Survey Radar', 'Deep Radar'].includes(machine.kind) &&
           this.operatingEfficiency(machine) > 0,
       )
-      .reduce(
-        (range, machine) =>
-          Math.max(range, [1800, 2700, 3600, 5040, 6480][machine.level - 1] ?? 1800),
-        1800,
-      );
+      .reduce((range, machine) => Math.max(range, machineRadarRange(machine.level)), 1800);
   }
   get solarGeneration(): number {
     return this.installed.reduce(
       (sum, machine) =>
         sum +
         (this.operatingEfficiency(machine) > 0
-          ? ({ 'Solar Panel': 90, 'Solar Array': 180, 'Prism Array': 600 }[machine.kind] ?? 0) *
-            (1 + (machine.level - 1) * 0.5) *
-            this.operatingEfficiency(machine)
+          ? (['Solar Panel', 'Solar Array', 'Prism Array'].includes(machine.kind)
+            ? machineGeneration(machine.kind, machine.level)
+            : 0) * this.operatingEfficiency(machine)
           : 0),
       0,
     );
@@ -1487,23 +1418,13 @@ export class Industry {
   get generation(): number {
     return this.installed.reduce((sum, machine) => {
       if (this.operatingEfficiency(machine) <= 0) return sum;
-      const watts: Readonly<Record<string, number>> = {
-        'Solar Panel': 90,
-        'Solar Array': 180,
-        'Prism Array': 600,
-        'Fission Plant': 600,
-        'Fusion Plant': 1500,
-      };
       if (
         (machine.kind === 'Fission Plant' || machine.kind === 'Fusion Plant') &&
         machine.fuelSeconds <= 0
       )
         return sum;
       return (
-        sum +
-        (watts[machine.kind] ?? 0) *
-          (1 + (machine.level - 1) * 0.5) *
-          this.operatingEfficiency(machine)
+        sum + machineGeneration(machine.kind, machine.level) * this.operatingEfficiency(machine)
       );
     }, 0);
   }
@@ -1547,8 +1468,8 @@ export class Industry {
     for (const machine of this.installed.filter(
       (entry) => entry.kind === 'Drive Reactor' && this.operatingEfficiency(entry) > 0,
     )) {
-      const limit = [1800, 2700, 3600, 5400, 7200][machine.level - 1] ?? 1800;
-      const rate = [45, 60, 75, 105, 135][machine.level - 1] ?? 45;
+      const limit = machineReactorCapacity(machine.level);
+      const rate = machineReactorRate(machine.level);
       const delta = Math.min(limit - machine.charge, Math.max(0, Math.min(rate, net)) * seconds);
       machine.charge += delta;
       net -= delta / seconds;

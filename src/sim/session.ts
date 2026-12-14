@@ -69,6 +69,13 @@ import type {
   SvaleLogEntry,
 } from '../content/svaleLog.ts';
 import {
+  cannonBenefits,
+  change,
+  collectorBenefits,
+  equipmentBenefits,
+  type UpgradeEffect,
+} from '../content/upgradeBenefits.ts';
+import {
   workDefinition,
 } from '../content/workCatalog.ts';
 import {
@@ -138,6 +145,7 @@ import {
 } from './ellieRoutine.ts';
 import {
   computer,
+  computerCapacity,
   terminalAvailable,
 } from './equipment.ts';
 import {
@@ -251,6 +259,7 @@ import {
 } from './transportPolicy.ts';
 import {
   cometContainsSeeds,
+  radarRanges,
 } from './universe.ts';
 import {
   type WorkCapabilities,
@@ -278,6 +287,7 @@ type UpgradeOption = {
   readonly detail: string;
   readonly cost: MaterialCost | null;
   readonly canOrder: boolean;
+  readonly effects: readonly UpgradeEffect[];
 };
 
 type EquipmentOption = UpgradeOption & {
@@ -2790,6 +2800,14 @@ export class CrewSession {
       level,
       maximum: equipmentMaxLevel,
       benefit,
+      effects: equipmentBenefits(
+        kind,
+        level,
+        this.farmingSpeed,
+        this.world.rooms.some(
+          (room) => room.moduleKind === 'probeBay' && !this.world.lockedRooms?.has(room.id),
+        ),
+      ),
       nextEvolution: evolution,
       cost:
         level === equipmentMaxLevel
@@ -3004,6 +3022,46 @@ export class CrewSession {
     return this.collectorAvailable && this.systems.universe.upgradeCollector();
   }
 
+  private installationBenefits(kind: InstallationKind, level: number): readonly UpgradeEffect[] {
+    switch (kind) {
+      case 'computer':
+        return [change('Queued work slots', computerCapacity(level), computerCapacity(level + 1))];
+      case 'radar':
+        return [
+          change(
+            'Scan radius',
+            this.systems.universe.radarRange,
+            Math.max(
+              this.systems.universe.radarRange,
+              radarRanges[level] ?? this.systems.universe.radarRange,
+            ),
+            ' px',
+          ),
+        ];
+      case 'processor':
+        return [change('Active robots', this.robotProcessor.capacity, 4)];
+      case 'builderTool':
+        return [{ label: 'Unlocks', after: 'Pip construction work' }];
+      case 'electricDrive':
+        return [change('Electric drives', 1, 2)];
+      case 'boostDrive':
+        return [{ label: 'Unlocks', after: 'Fuel-powered boost' }];
+      case 'driveTank':
+        return [{ label: 'Unlocks', after: 'Drive fuel storage and refining' }];
+      case 'drivePipe':
+        return [{ label: 'Connects', after: 'Fuel tank → boost drive' }];
+      case 'basicFuel':
+        return [{ label: 'Produces', after: '1 drive fuel' }];
+      case 'collector':
+        return [
+          {
+            label: 'Extraction',
+            after: level === 1 ? 'Deep resource layers' : 'Same resource layers',
+          },
+        ];
+    }
+  }
+
   private installationOption(kind: InstallationKind): UpgradeOption {
     const recipe = installationRecipes[kind];
     const pending = this.production.pending.find((order) => order.recipeId === recipe.id);
@@ -3032,6 +3090,7 @@ export class CrewSession {
       maximum: max,
       cost: resources,
       canOrder: this.canInstall(kind),
+      effects: level >= max ? [] : this.installationBenefits(kind, level),
     };
     if (kind === 'processor' || kind === 'builderTool') {
       const benefit =
@@ -3076,6 +3135,7 @@ export class CrewSession {
           detail: mining.next ? `${mining.next.upgradeSeconds} s active work` : 'Maximum level',
           cost: mining.cannonCost,
           canOrder: mining.canUpgradeCannon,
+          effects: cannonBenefits(mining.cannon, mining.next),
         },
         {
           id: 'collector',
@@ -3087,6 +3147,7 @@ export class CrewSession {
             : 'Maximum level',
           cost: mining.collectorCost,
           canOrder: mining.canUpgradeCollector,
+          effects: collectorBenefits(mining.collector, mining.collectorNext),
         },
       );
     } else options.push(this.installationOption('collector'));

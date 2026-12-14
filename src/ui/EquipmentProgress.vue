@@ -9,6 +9,9 @@ import {
 import {
   default as ResourceAction,
 } from './ResourceAction.vue';
+import {
+  default as UpgradePreview,
+} from './UpgradePreview.vue';
 
 defineProps<{ option: CrewSession['equipmentOptions'][number] }>();
 const emit = defineEmits<{ upgrade: [id: UpgradeKind] }>();
@@ -28,6 +31,9 @@ const emit = defineEmits<{ upgrade: [id: UpgradeKind] }>();
       >Next evolution L{{ option.nextEvolution }}</small>
     </header>
     <small>{{ option.benefit }}</small>
+    <UpgradePreview
+      :effects="option.effects"
+    />
     <small>{{ option.requirement }}</small>
     <ResourceAction
       :label="option.label"
