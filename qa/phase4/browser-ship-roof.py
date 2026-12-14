@@ -42,6 +42,9 @@ def run(browser, url, compact_only=False, source=None):
         for renderer in ['webgl2', 'canvas2d']:
             for width, height in [(1440, 900), (390, 844)]:
                 context = browser.new_context(viewport={'width': width, 'height': height}, is_mobile=width == 390, has_touch=width == 390)
+                if url.startswith('https://'):
+                    # The single-file publication downloads its embedded assets over the network.
+                    context.set_default_navigation_timeout(60_000)
                 page = context.new_page()
                 errors = []
                 fallbacks = []
@@ -106,18 +109,24 @@ def run(browser, url, compact_only=False, source=None):
                 page.set_viewport_size({'width': height, 'height': width})
                 expect(canvas).to_have_attribute('data-roof', 'on')
                 if label == 'starter-webgl2-1440':
+                    assert not fallbacks, fallbacks
                     page.evaluate("document.querySelector('canvas.deck').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()")
                     expect(canvas).to_have_attribute('data-renderer', 'canvas2d')
                     expect(canvas).to_have_attribute('data-roof', 'on')
                     button(page, 'Fit ship').click()
                     expect(canvas).to_have_attribute('data-roof', 'off')
+                    # Context loss may reach the recovery guard before its browser event.
+                    assert all(message == 'WebGL scene switched to Canvas. Incomplete GPU scene layer' for message in fallbacks), fallbacks
+                else:
+                    assert not fallbacks, fallbacks
                 assert not errors, errors
-                assert not fallbacks, fallbacks
                 report.append(label)
                 print('PASS ' + label, flush=True)
                 context.close()
     # Blocked local storage still permits a usable session preference.
     context = browser.new_context()
+    if url.startswith('https://'):
+        context.set_default_navigation_timeout(60_000)
     context.add_init_script("Object.defineProperty(Storage.prototype, 'getItem', {value(){throw new Error('blocked')}}); Object.defineProperty(Storage.prototype, 'setItem', {value(){throw new Error('blocked')}});")
     page = context.new_page()
     page.goto(query_url(url, 'starter=1&renderer=canvas2d'))

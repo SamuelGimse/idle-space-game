@@ -33,7 +33,16 @@ jobs:
           cache: npm
       - run: node --version && npm --version && git rev-parse HEAD
       - run: npm ci
-      - run: npm run ${{ matrix.check }}
+      - name: Run configured check
+        shell: bash
+        env:
+          CHECK: ${{ matrix.check }}
+        run: |
+          if [ "$CHECK" = test ]; then
+            npm run test -- --maxWorkers=1
+          else
+            npm run "$CHECK"
+          fi
 
   verify:
     name: Full verification and smoke
