@@ -6,6 +6,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -27,9 +28,17 @@ def close_menu(page):
         close.click()
 
 
-def run(browser, origin):
+def query_url(url, query):
+    parts = urlsplit(url)
+    values = dict(parse_qsl(parts.query))
+    values.update(parse_qsl(query))
+    return urlunsplit(parts._replace(query=urlencode(values)))
+
+
+def run(browser, url, compact_only=False, source=None):
     report = []
-    for edition in ['starter=1', 'modular=1']:
+    editions = ['starter=1'] if compact_only else ['starter=1', 'modular=1']
+    for edition in editions:
         for renderer in ['webgl2', 'canvas2d']:
             for width, height in [(1440, 900), (390, 844)]:
                 context = browser.new_context(viewport={'width': width, 'height': height}, is_mobile=width == 390, has_touch=width == 390)
@@ -38,9 +47,12 @@ def run(browser, origin):
                 fallbacks = []
                 page.on('pageerror', lambda error: errors.append(str(error)))
                 page.on('console', lambda message: fallbacks.append(message.text) if 'WebGL scene switched' in message.text else None)
-                url = origin + '/?' + edition + '&renderer=' + renderer
-                page.goto(url)
+                page.goto(query_url(url, edition + '&renderer=' + renderer))
                 canvas = page.locator('canvas.deck')
+                page.wait_for_function("document.querySelector('canvas.deck')?.dataset.renderer")
+                if source:
+                    expect(page.locator('meta[name="ship-roof-source"]')).to_have_attribute('content', source)
+                    assert page.locator('html').get_attribute('data-feedback-build') == 'live'
                 expect(canvas).to_have_attribute('data-renderer', renderer)
                 expect(canvas).to_have_attribute('data-roof', 'off')
                 expect(roof_button(page)).to_have_attribute('aria-pressed', 'true')
@@ -108,7 +120,7 @@ def run(browser, origin):
     context = browser.new_context()
     context.add_init_script("Object.defineProperty(Storage.prototype, 'getItem', {value(){throw new Error('blocked')}}); Object.defineProperty(Storage.prototype, 'setItem', {value(){throw new Error('blocked')}});")
     page = context.new_page()
-    page.goto(origin + '/?starter=1&renderer=canvas2d')
+    page.goto(query_url(url, 'starter=1&renderer=canvas2d'))
     expect(roof_button(page)).to_have_attribute('aria-pressed', 'true')
     roof_button(page).click()
     button(page, 'Zoom out').click()
@@ -119,24 +131,39 @@ def run(browser, origin):
 
 
 def main():
+    global OUTPUT
     parser = ArgumentParser()
     parser.add_argument('--angle', choices=['d3d11', 'swiftshader'], default='swiftshader')
+    target = parser.add_mutually_exclusive_group()
+    target.add_argument('--artifact', type=Path)
+    target.add_argument('--url')
+    parser.add_argument('--source')
+    parser.add_argument('--output', type=Path, default=OUTPUT)
     args = parser.parse_args()
+    OUTPUT = args.output
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    server = ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory=ROOT / 'dist'))
-    worker = Thread(target=server.serve_forever, daemon=True)
-    worker.start()
+    server = None
+    if args.url:
+        url = args.url
+    else:
+        directory = args.artifact.resolve().parent if args.artifact else ROOT / 'dist'
+        entry = '/' + args.artifact.name if args.artifact else '/'
+        server = ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory=directory))
+        worker = Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        url = f'http://127.0.0.1:{server.server_port}' + entry
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch(args=['--use-angle=' + args.angle] + (['--enable-unsafe-swiftshader'] if args.angle == 'swiftshader' else []))
             try:
-                run(browser, f'http://127.0.0.1:{server.server_port}')
+                run(browser, url, bool(args.artifact or args.url), args.source)
             finally:
                 browser.close()
     finally:
-        server.shutdown()
-        server.server_close()
-        worker.join()
+        if server:
+            server.shutdown()
+            server.server_close()
+            worker.join()
 
 
 if __name__ == '__main__':
