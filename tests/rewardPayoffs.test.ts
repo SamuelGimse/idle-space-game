@@ -161,9 +161,26 @@ test('keepsake visits are finite, interrupted by family routines, and never repl
   const restored = new CrewSession(createStarterHome(false));
   restored.restore(session.snapshot());
   expect(restored.ellie.watchingKeepsake).toBe(false);
-  session.ellie.setActivity('bunk');
+  session.director.setClock(22 * 60);
+  session.tick(1 / 30);
+  expect(session.ellie.goal).toBe('bunk');
   expect(session.ellie.watchingKeepsake).toBe(false);
   expect(session.ellie.admireKeepsake('Moon fern')).toBe(true);
   for (let step = 0; step < 1000; step++) session.ellie.tick(1 / 30);
   expect(session.ellie.watchingKeepsake).toBe(false);
+});
+
+test('delivery completed with presentation disabled stays earned without a later first-delivery replay', () => {
+  const session = new CrewSession(createStarterHome(false));
+  const delivery = (
+    session as unknown as { production: { onDelivery: (units: number, workerId: string) => void } }
+  ).production.onDelivery;
+  delivery(1, 'offline-hauler');
+  session.enableFeedback();
+  delivery(1, 'offline-hauler');
+  expect(session.feedback.since(0).filter((event) => event.kind === 'automation')).toEqual([]);
+  expect(session.industry.deliveryKeepsakes).toContainEqual({
+    id: 'offline-hauler',
+    name: 'offline-hauler',
+  });
 });

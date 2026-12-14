@@ -606,7 +606,7 @@ function changeTransportPolicy(event: Event): void {
       @inspect="inspectReward"
     />
     <HaulReceipt
-      v-if="haulReceipt && !reward"
+      v-if="haulReceipt && !reward && !menuOpen && !panel && !stationPanel && !deepSpaceOpen"
       :key="haulReceipt.id"
       :event="haulReceipt"
       :reduced="reducedEffects"

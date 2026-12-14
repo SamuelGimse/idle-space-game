@@ -190,6 +190,11 @@ def run(browser, url, output, icons_only=False):
             if number in (7, 8):
                 expect(dialog.locator('.confetti i')).to_have_count(32 if number == 8 else 16)
             expect(dialog.get_by_role('button', name='Continue', exact=True)).to_be_focused()
+            if number == 22:
+                expect(dialog.locator('.find-details')).to_have_count(0)
+                dialog.get_by_role('button', name='Reveal recovered find').click()
+                expect(dialog.locator('.find-details')).to_be_visible()
+                dialog.get_by_role('button', name='Continue', exact=True).focus()
             if icons_only:
                 # Finish the existing entry animation without advancing the simulation.
                 dialog.locator('.emblem').evaluate('(element) => element.getAnimations().forEach(animation => animation.finish())')
