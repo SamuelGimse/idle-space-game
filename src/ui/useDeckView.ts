@@ -45,6 +45,9 @@ import {
   type SpriteSet,
 } from '../render/crew.ts';
 import {
+  readDeckSignals,
+} from '../render/deckSignals.ts';
+import {
   type Circuit,
   type Hotspot,
   lightControls,
@@ -745,6 +748,10 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
         : {}),
       furnaceWorking: session.furnaceWorking,
       workingFurnaces: session.workingFurnaces,
+      deckSignals:
+        controls.value && !editor.active
+          ? readDeckSignals(world, (id) => session.roomReadout(id), session.outputReadyOrders)
+          : [],
       televisionActive: session.televisionActive,
       ...(buildingProgress !== null ? { buildingProgress } : {}),
       ...(restorationWeld ? { restorationWeld } : {}),
@@ -1130,6 +1137,14 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
     if (mining) mining.collectorEnabled = !mining.collectorEnabled;
     update();
   }
+  function transferCollector(): void {
+    if (session.requestCollectorTransfer()) inform('Transfer to storage requested');
+    update();
+  }
+  const canTransferCollector = computed(() => {
+    void queueRevision.value;
+    return session.canTransferCollector;
+  });
   function moveCannon(id: BowCannonId): void {
     if (!session.moveCannon(id)) inform('Stop the ship before moving a cannon');
     queueRevision.value++;
@@ -1818,6 +1833,8 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
     previewHumanoid: () => window.location.assign('?starter=1&humanoidPreview=1'),
     toggleCannon,
     toggleMagnet,
+    transferCollector,
+    canTransferCollector,
     upgradeCannon,
     moveCannon,
     cancelMiningUpgrade,

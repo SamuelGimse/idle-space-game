@@ -1219,6 +1219,7 @@ select {
   white-space: normal;
 }
 .edge-hud .edge-panel :deep(.settings button),
+.edge-hud .edge-panel :deep(.magnet-console button),
 .edge-hud .edge-panel :deep(.target-actions button) {
   min-height: 44px;
   padding: 8px 12px;

@@ -105,6 +105,9 @@ import {
   default as MachineStatus,
 } from './MachineStatus.vue';
 import {
+  default as MagnetConsole,
+} from './MagnetConsole.vue';
+import {
   default as MaterialIcon,
 } from './MaterialIcon.vue';
 import {
@@ -282,6 +285,8 @@ const {
   upgradeCannon,
   moveCannon,
   toggleMagnet,
+  transferCollector,
+  canTransferCollector,
   cancelMiningUpgrade,
   flight,
   furnace,
@@ -592,7 +597,8 @@ function changeTransportPolicy(event: Event): void {
       ref="canvas"
       class="deck"
       :class="{ active: hovered }"
-      aria-label="Ship. Click equipment to manage it. Scroll to zoom. Right-drag to pan."
+      :title="hovered?.label"
+      aria-label="Ship. Click a wrench to restore a room or a green check for ready output. Click equipment to manage it. Scroll to zoom. Right-drag to pan."
       @mousemove="point"
       @mouseleave="hovered = undefined"
       @click="interact"
@@ -1148,7 +1154,7 @@ function changeTransportPolicy(event: Event): void {
           :class="{
             'edge-panel': docked,
             'smelter-panel': docked && panel === 'production',
-            'service-panel': panel === 'humanoid',
+            'service-panel': panel === 'humanoid' || (minimal && panel === 'collector'),
           }"
         >
           <div
@@ -2325,6 +2331,14 @@ function changeTransportPolicy(event: Event): void {
                 </button>
               </template>
             </template>
+            <MagnetConsole
+              v-else-if="minimal && panel === 'collector' && miningReadout"
+              :mining="miningReadout"
+              :can-transfer="canTransferCollector"
+              @transfer="transferCollector"
+              @upgrade="requestUpgrade('collector')"
+              @cancel-upgrade="cancelMiningUpgrade('collector')"
+            />
             <template
               v-else-if="panel === 'collector' && miningReadout"
             >

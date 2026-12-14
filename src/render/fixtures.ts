@@ -65,8 +65,7 @@ export const lightControls = [
 ] as const;
 export type Circuit = (typeof lightControls)[number]['id'];
 export type Power = Record<Circuit, boolean>;
-export type Hotspot = Rectangle &
-  (
+export type Hotspot = Rectangle & { label?: string } & (
     | { action: Circuit }
     | { action: 'solar' }
     | { action: 'cannon'; cannonId?: BowCannonId }

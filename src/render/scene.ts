@@ -105,6 +105,11 @@ import {
   tile,
 } from './deck.ts';
 import {
+  type DeckSignal,
+  deckSignalAreas,
+  paintDeckSignals,
+} from './deckSignals.ts';
+import {
   paintDeepSpace,
   paintDeepSpaceAttachedFauna,
   paintDeepSpaceBackground,
@@ -281,6 +286,7 @@ export type SceneOptions = {
   carriedFood?: boolean;
   furnaceWorking?: boolean;
   workingFurnaces?: readonly string[];
+  deckSignals?: readonly DeckSignal[];
   robots?: readonly {
     identity?: string | undefined;
     id: string;
@@ -2021,6 +2027,7 @@ export function startScene(
         screen.restore();
       }
     });
+    paintDeckSignals(screen, signalAreas(state), time, !!state.reducedEffects);
     const workProgress = state.restorationWeld?.progress ?? state.buildingProgress;
     if (workProgress !== undefined && !state.eva?.outside && !camera.exteriorView) {
       const head = camera.toViewport(
@@ -2046,6 +2053,11 @@ export function startScene(
       },
       camera.zoom,
     );
+  }
+  function signalAreas(state: SceneOptions) {
+    if (camera.exteriorView) return [];
+    return deckSignalAreas(world, state.deckSignals ?? [], (point) =>
+      camera.toViewport(rotateAround(position(point), shipAnchor, displayedHeading)));
   }
   function frame(now: number): void {
     request = requestAnimationFrame(frame);
@@ -2074,6 +2086,9 @@ export function startScene(
     const local = rotateAround(spacePoint, shipAnchor, -displayedHeading);
     const area = areas.find((entry) => contains(entry, local));
     const state = read();
+    const signal = signalAreas(state).find((entry) =>
+      contains(entry, screenPoint({ x: event.clientX, y: event.clientY }, bounds, canvas)));
+    if (signal) return signal;
     const mining = state.mining?.visuals;
     if (mining) {
       const controls = miningRoomControls(world);
