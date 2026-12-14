@@ -232,3 +232,11 @@ The final follow-up changes this handoff only. The original shared checkout and
 its untracked audit remain untouched. Next: the owner tries Auto → Available on
 the physical phone; publication-head CI remains separate from these observed
 live results.
+
+The earlier source CI's industry job subsequently passed, including the corrected
+deep/fluid campaign. Its Vue job stopped in the minimal-HUD harness because it
+expected every button in a scrollable short-landscape menu to be on screen at
+once. That harness now scrolls each menu button into view before retaining the
+same viewport, 44 px touch-target and canvas/scroll-containment assertions.
+All four viewports passed against the byte-identical downloaded live HTML.
+This final correction affects QA only; the delivered game bytes remain unchanged.

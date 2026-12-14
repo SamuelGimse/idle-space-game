@@ -65,6 +65,7 @@ def run(browser, origin, width, height):
     expect(menu.locator('.ship-clock')).to_be_visible()
     page.screenshot(path=OUTPUT / f'menu-{width}x{height}.png')
     for item in menu.get_by_role('button').all():
+        item.scroll_into_view_if_needed()
         inside(page, item, touch=True)
     assert canvas.bounding_box() == deck
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
