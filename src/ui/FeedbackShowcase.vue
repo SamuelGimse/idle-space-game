@@ -7,6 +7,7 @@ import {
   feedbackExamples,
 } from '../content/feedbackShowcase.ts';
 
+defineProps<{ embedded?: boolean }>();
 const emit = defineEmits<{ preview: [id: string] }>();
 const tray = useTemplateRef<InstanceType<typeof window.HTMLDetailsElement>>('tray');
 function preview(id: string): void {
@@ -18,6 +19,7 @@ function preview(id: string): void {
   <details
     ref="tray"
     class="feedback-showcase"
+    :class="{ embedded }"
   >
     <summary>Effects preview <span>TEST BUILD</span></summary>
     <div
@@ -53,7 +55,15 @@ function preview(id: string): void {
   font-size: 11px;
   box-shadow: 0 8px 30px #0008;
 }
+.feedback-showcase.embedded {
+  position: static;
+  z-index: auto;
+  width: 100%;
+  box-shadow: none;
+}
 summary {
+  min-height: 44px;
+  align-content: center;
   padding: 11px 13px;
   cursor: pointer;
 }
@@ -84,7 +94,7 @@ button {
   gap: 7px;
   text-align: left;
   font: inherit;
-  min-height: 38px;
+  min-height: 44px;
   color: #e2dec9;
   background: #223438;
   border: 1px solid #485c5b;

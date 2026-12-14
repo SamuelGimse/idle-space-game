@@ -62,6 +62,8 @@ def dismiss(page):
 def preview(page, number):
     dismiss(page)
     summary = page.locator('.feedback-showcase > summary')
+    if not summary.is_visible():
+        page.get_by_role('button', name='Menu', exact=True).click()
     action = page.get_by_role('button', name=re.compile(f'^F{number:02} '))
     if number in (5, 7, 22):
         summary.click()
@@ -98,7 +100,7 @@ def run(browser, url, output):
     page.clock.pause_at(0)
     page.goto(url)
     expect(page.locator('canvas.deck')).to_be_visible()
-    expect(page.locator('.feedback-showcase')).to_be_visible()
+    expect(page.locator('.feedback-showcase')).to_have_count(1)
     expect(page.locator('canvas.deck')).to_have_attribute('data-renderer', re.compile('canvas2d|webgl2'))
     page.clock.run_for(500)
     initial = save(page)['current']
@@ -272,7 +274,8 @@ def main():
     if not url:
         server = ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory=ROOT))
         Thread(target=server.serve_forever, daemon=True).start()
-        url = f'http://127.0.0.1:{server.server_port}/{args.artifact}?starter=1&feedbackPreview=1&renderer=auto'
+        preview_query = '' if args.live_saves else '&feedbackPreview=1'
+        url = f'http://127.0.0.1:{server.server_port}/{args.artifact}?starter=1{preview_query}&renderer=auto'
     try:
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
