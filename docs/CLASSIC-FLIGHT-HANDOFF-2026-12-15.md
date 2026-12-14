@@ -38,8 +38,46 @@ or reset is used.
 532 tests in 77 files, Vite build and all 13 configured smoke suites. The full
 suite includes the played-save regression with a paid production order.
 
-Source browser checks and the exact publication checks are recorded below in
-the publication follow-up. Physical phones and iOS require owner playtesting.
+Source browser checks passed: real multi-touch at 320×568, 390×844, 844×390 and
+768×1024, plus desktop keyboard, exported fractional-save migration and brake.
+Touch cancellation, capture, hidden/blur/menu release, once-per-press turning
+and heading reload passed. Deep Space courses, orbit, EVA and save migration
+also passed.
 
-Next step: finish touch/keyboard and course/EVA browser checks, then publish the
-verified current-source compact artifact for the owner's requested rollback.
+The exact compact artifact passed minimal target/Settings/flight and real
+available-material furnace/crafting Auto at 320×568, 390×844, 844×390 and
+1440×900. Roof preference, automatic cutaway, reload and blocked storage passed
+in WebGL2 and Canvas at 390×844 and 1440×900. A byte-identical artifact copy
+passed automatic full-scene WebGL2 drawing, resize, explicit Canvas,
+unavailable-GPU and context-loss fallback. Commands and scope are recorded in
+`docs/starter-deck-build.json`; local logs are in `qa-output/classic-flight-*`.
+
+PR [#123](https://github.com/SamuelGimse/idle-space-game/pull/123) merged source
+`c5f61478cf00f103672d5917e38856c063c59459` as
+`a3bed9c19cafa5995c44f9a108fc43f22162b9e8`. CI run
+[49420229811](https://github.com/SamuelGimse/idle-space-game/actions/runs/49420229811)
+passed the standalone single-worker test matrix, format, lint, typecheck, build
+and smoke jobs. Its parallel full verify hit the unchanged 5000 ms limits in
+`basic-propulsion` and `humanoidBot`, with no assertion failure. The publication
+therefore makes `vitest.config.ts` use one worker in CI, matching the existing
+test matrix; development parallelism, workload and timeouts remain unchanged.
+The repeated `CI=true npm run verify` then passed all 532 tests, 88 smoke tests,
+format, lint, typecheck and build with default timeouts. Applying the documented
+publication transforms to that repeated build reproduces the exact artifact
+bytes below.
+
+## Publication and next step
+
+The compact artifact is rebuilt from the source above, with only starter/live
+layout flags, source meta tags and renderer-auto URL bootstrap added. The normal
+`idle-space-game` save namespace is preserved. Other published HTML editions
+and approved assets are untouched. Publication files are
+`docs/starter-deck.html`, `docs/starter-deck-build.json`, and its Git blob pin in
+`scripts/format.mjs`.
+
+- Artifact SHA-256: `a9433224567a8f7307d8c6282d6e0e250c9d955158ebbc5c98c063eeb7bf7e1a`.
+- Git blob: `2f5d47fcd4e5d7a3dfd891b71c29946977518dc6`; 24,015,122 bytes.
+- Acceptance: source regression and exact-artifact checks above pass. Remote
+  publication and live results are reported in the owner's chat after push;
+  publication CI runs separately and must not be assumed green from local checks.
+- Next owner step: physical phone/iOS playtest of the restored flight feel.

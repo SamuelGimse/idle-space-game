@@ -37,78 +37,69 @@
   "specializationPreviews": true,
   "immediateSpecializationReadout": true,
   "status": "accepted-for-publication",
-  "sourceCommit": "c1680b90266156bc0d28825d98fc24da2b63caab",
-  "sourceTree": "b263a4ad82b9ec21535adfa1de70c25058c75c9e",
-  "sourceBranch": "codex/clear-station-actions",
+  "sourceCommit": "c5f61478cf00f103672d5917e38856c063c59459",
+  "sourceTree": "b7c40a848462d55af9c016b3e2250ecd443eb811",
+  "sourceBranch": "codex/restore-classic-flight",
   "artifact": "starter-deck.html",
-  "artifactGitBlob": "bdd2b5ab3d635474c04a61539f5c8dbf11a6d5eb",
-  "artifactSha256": "5aadeae5fef7a12aa5c01d9423769accf984d5918d92d1c5edb575acfe5f42c8",
-  "artifactBytes": 24016656,
+  "artifactGitBlob": "2f5d47fcd4e5d7a3dfd891b71c29946977518dc6",
+  "artifactSha256": "a9433224567a8f7307d8c6282d6e0e250c9d955158ebbc5c98c063eeb7bf7e1a",
+  "artifactBytes": 24015122,
   "packageLockSha256": "a4fb07dc660c1aca007ef85898d42019846f7dba7351c255e512303aa667b291",
   "nodeVersion": "v24.18.1",
-  "generatedAt": "2026-12-14T22:21:53.758492+00:00",
+  "generatedAt": "2026-12-14T23:36:59.083302+00:00",
   "saveNamespace": "idle-space-game",
   "defaultRenderer": "auto",
   "shipRoof": true,
   "automaticCloseRoofCutaway": true,
   "roofPreferenceKey": "idle-space-game:ship-roof",
-  "publicationAuthorized": "2026-12-14: owner requested \"Publiser så jeg kan prøve\"",
+  "publicationAuthorized": "2026-12-15: owner requested restoration of the previous flight controls",
   "publicationTransforms": [
     "Compact starter layout and live feedback; existing compact saves",
     "Select renderer=auto unless specified; preserve URL hash",
     "Pin feedback, roof and steering source metadata to the committed integrated source"
   ],
   "localChecks": {
-    "format": "passed full check including final source and artifact pin; final result metadata formatted separately",
+    "format": "passed",
     "lint": "passed",
     "typecheck": "passed",
     "build": "passed",
-    "tests": "45 passed in 5 files",
-    "testCommand": "npx vitest run tests/stationWork.test.ts tests/workshop.test.ts tests/industry.test.ts tests/machine-automation.test.ts tests/ship-steering.test.ts --maxWorkers=1 --testTimeout=30000",
-    "scope": "Station UI and order readout; current Auto and steering integration. Full simulation and smoke suites were not repeated."
+    "tests": "532 passed in 77 files",
+    "testCommand": "npm run verify",
+    "smoke": "88 passed across all 13 configured verify smoke suites",
+    "scope": "Current-source classic-flight rollback, played-save compatibility and full configured simulation suite; no relaxed timeouts",
+    "ciVerify": "CI=true npm run verify passed: 532 tests/77 files, 88 smoke tests/13 suites, unchanged default timeouts"
   },
   "browserSmoke": "passed",
   "browserChecks": [
-    "Exact artifact, normal compact save namespace, Canvas: physical Workbench, Fabricator and Research station entry; visible primary action, material inputs, actual manual/research orders at 320x568, 390x844, 844x390 and 1440x900",
-    "Exact artifact: Workshop upgrade view, Auto Available selection, zero-resource old-save shortage and disabled action, Workshop room shortcuts; selected task and newly queued work are brought into view; no page errors or horizontal overflow",
-    "Pre-focus DOM adjustment artifact a9de18db: minimal target/Settings/flight/save regression passed at four viewport sizes; subsequent runtime change only focuses and scrolls station task details and orders"
+    "Source: actual multi-touch classic thrust, immediate once-per-press quarter turns, capture/cancel, focus/menu release, coast/brake and heading reload at 320x568, 390x844, 844x390 and 768x1024",
+    "Source: desktop keyboard world-axis thrust, quarter turn, brake and fractional continuous-steering save migration through real save-file export",
+    "Source: Deep Space course, orbit, EVA and save migration regression",
+    "Exact artifact: minimal target actions, Settings, saved manual flight, fixed dock toggle and m/s at 320x568, 390x844, 844x390 and 1440x900",
+    "Exact artifact: available-material furnace/crafting Auto, physical output, save/load and Off at all four compact UI viewport sizes",
+    "Exact artifact: ship roof preference and automatic cutaway on 390x844 and 1440x900, WebGL2 and Canvas, reload and blocked-storage behavior",
+    "Byte-identical artifact copy: automatic full-scene WebGL2 drawing, resize, explicit Canvas, unavailable-GPU and context-loss fallback"
   ],
   "browserScope": "Headless desktop Chromium and mobile/touch emulation; physical devices untested",
-  "sourceCiRun": null,
-  "sourceCiStatusAtPublication": "Publication-head CI runs after push",
+  "sourceCiRun": 49420229811,
+  "sourceCiStatusAtPublication": "Standalone one-worker test matrix passed. Parallel full verify hit 5000ms wall-clock limits in basic-propulsion and humanoidBot, with no assertion failures. Publication aligns CI full verify with the existing one-worker matrix; complete publication CI runs after push.",
   "previousPublication": {
-    "sourceCommit": "1a4a6d7869a2b0eb531cb2740a2dc982bc913797",
-    "artifactGitBlob": "e87e01546e7fe0e14117aefd86b6e5be9d635060",
-    "artifactSha256": "a805b2337f7d9dbd9cdd980739cb4c1dfe47b9aa45be41fb2a2a66cf6add5eed"
+    "sourceCommit": "c1680b90266156bc0d28825d98fc24da2b63caab",
+    "artifactGitBlob": "bdd2b5ab3d635474c04a61539f5c8dbf11a6d5eb",
+    "artifactSha256": "5aadeae5fef7a12aa5c01d9423769accf984d5918d92d1c5edb575acfe5f42c8"
   },
   "browserCommands": [
-    "python qa/phase4/browser-station-work.py --artifact docs/starter-deck.html",
-    "python qa/phase4/browser-minimal-flight.py --artifact docs/starter-deck.html (pre-focus DOM adjustment artifact)"
+    "python qa/phase4/browser-touch-flight.py (source dist, four touch viewports and keyboard)",
+    "python qa/phase4/browser-deep-space.py (source dist)",
+    "python qa/phase4/browser-minimal-flight.py --artifact docs/starter-deck.html",
+    "python qa/phase4/browser-machine-auto.py --artifact docs/starter-deck.html --output qa-output/classic-flight-publication/auto",
+    "python qa/phase4/browser-ship-roof.py --artifact docs/starter-deck.html --source c5f61478cf00f103672d5917e38856c063c59459 --angle d3d11 --output qa-output/classic-flight-publication/roof",
+    "python qa/phase4/browser-gpu-release.py --root qa-output/classic-flight-publication/web --scope scene --angle d3d11 --output qa-output/classic-flight-publication/gpu"
   ],
-  "continuousManualSteering": true,
-  "shipRelativeManualThrust": true,
-  "steeringSaveCompatibility": "Earlier quarter-turn headings and current fractional headings",
-  "priorLocalChecks": {
-    "format": "passed on integrated source",
-    "lint": "passed on integrated source",
-    "typecheck": "passed on integrated source",
-    "build": "passed on integrated source",
-    "tests": "516 passed in 75 files",
-    "testCommand": "npx vitest run --maxWorkers=1",
-    "smoke": "88 passed across all 13 configured verify smoke suites",
-    "browser": "Exact publication touch, keyboard, roof and full-scene GPU checks passed"
-  },
-  "priorBrowserChecks": [
-    "Exact starter artifact at 390x844: held two-finger thrust and continuous steering, brake, capture/cancel, hidden/blur/menu release, fractional heading and reload passed",
-    "Exact starter artifact at 1440x900: keyboard curved travel, settled steering, explicit save-file exports and brake passed",
-    "Exact starter artifact at 390x844 and 1440x900: ship roof preference, close-view cutaway and blocked-storage behavior passed with WebGL2 and Canvas",
-    "Byte-identical artifact copy: automatic full-scene WebGL2, drawing without readbacks, URL hash, resize, explicit Canvas, unavailable-GPU and context-loss fallback passed"
-  ],
+  "continuousManualSteering": false,
+  "shipRelativeManualThrust": false,
+  "steeringSaveCompatibility": "Fractional pose, velocity, inventory and paid work preserved; validated retired angular input released on load",
   "clearStationTasks": true,
   "visibleStationAutomation": true,
-  "priorBrowserCommands": [
-    "Selected run(390,844) and run_keyboard from qa/phase4/browser-touch-flight.py against docs/starter-deck.html, Chromium D3D11",
-    "python qa/phase4/browser-ship-roof.py --artifact docs/starter-deck.html --source 1a4a6d7869a2b0eb531cb2740a2dc982bc913797 --angle d3d11 --output qa-output/steering-publication/roof",
-    "python qa/phase4/browser-gpu-release.py --root qa-output/steering-publication/web --scope scene --angle d3d11 --output qa-output/steering-publication/gpu"
-  ]
+  "integratedCommit": "a3bed9c19cafa5995c44f9a108fc43f22162b9e8",
+  "classicManualFlight": true
 }

@@ -1,6 +1,9 @@
 import {
   availableParallelism,
 } from 'node:os';
+import {
+  env,
+} from 'node:process';
 
 import {
   defineConfig,
@@ -17,7 +20,8 @@ export default mergeConfig(
     test: {
       // Physical simulation tests compete for CPU when every host core spawns a worker.
       // Keep the same workload reproducible on development machines and smaller CI runners.
-      maxWorkers: Math.min(4, availableParallelism()),
+      // Match the single-worker CI matrix in the full verify command too.
+      maxWorkers: env.CI ? 1 : Math.min(4, availableParallelism()),
     },
   }),
 );
