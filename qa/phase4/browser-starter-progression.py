@@ -156,11 +156,12 @@ def mine_source(page, name, delivered_total):
     close(page)
 
 
-def run(page, origin, output, artifact):
+def run(page, origin, output, artifact, renderer=None):
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.clock.install()
-    page.goto(origin + '/' + artifact + '?starter=1&debug=1')
+    rendering = '&renderer=' + renderer if renderer else ''
+    page.goto(origin + '/' + artifact + '?starter=1&debug=1' + rendering)
     expect(page.locator('canvas.deck')).to_be_visible()
     initial = export_save(page)
     assert initial['bridgeRevision'] == 5
@@ -291,6 +292,7 @@ def run(page, origin, output, artifact):
 def main():
     parser = ArgumentParser()
     parser.add_argument('--artifact', default='dist/index.html')
+    parser.add_argument('--renderer', choices=['auto', 'canvas'])
     args = parser.parse_args()
     output = ROOT / 'qa-output'
     output.mkdir(exist_ok=True)
@@ -306,7 +308,7 @@ def main():
             )
             context.tracing.start(screenshots=True, snapshots=True, sources=True)
             try:
-                run(context.new_page(), f'http://127.0.0.1:{server.server_port}', output, args.artifact)
+                run(context.new_page(), f'http://127.0.0.1:{server.server_port}', output, args.artifact, args.renderer)
             finally:
                 context.tracing.stop(path=str(output / 'compact-progression-trace.zip'))
                 context.close()

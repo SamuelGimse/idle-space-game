@@ -1,11 +1,11 @@
 # Starter resource balance and comet mining
 
-Runtime candidate: `8c66f41236ea0c7a208eca39f3d3472ed921f1eb`, branch
+Initial runtime candidate: `8c66f41236ea0c7a208eca39f3d3472ed921f1eb`, branch
 `codex/starter-resource-balance`. Feature commits: `7257fdc` and `41ebafc`.
 The candidate includes the quiet-start/work-strip prerequisite `31bce94` and
 merges GitHub main `1418a6e` through `e2e304c`, then the published manual-magnet
 fix from main `c276b06` through `8c66f4`. Review these dependencies before integration.
-Review: [draft PR #119](https://github.com/SamuelGimse/idle-space-game/pull/119).
+Review: [PR #119](https://github.com/SamuelGimse/idle-space-game/pull/119).
 
 ## Accepted implementation scope
 
@@ -86,7 +86,48 @@ the serial build passed. No test limits or project rules were relaxed.
 Technical acceptance: passed. Review, integration, publication and physical-device
 acceptance remain separate planning-owner steps.
 
-No published release HTML or approved artwork was changed by this task.
+No published release HTML or approved artwork was changed before the initial handoff.
 Browser mobile coverage is viewport/touch emulation; physical-device QA is not claimed.
 The planning owner should record this handoff in `Arbeidsplan.md`, review the
 candidate and coordinate integration/publication with the quiet-start prerequisite.
+
+## Owner-authorized publication
+
+After the owner requested **Push**, source `f037b1c` merged main `f4f90f1`,
+retaining the latest compact panels and radar. Publication updates
+`docs/starter-deck.html`, `docs/starter-deck-build.json`, `docs/RELEASES.md`
+and the exact artifact pin in `scripts/format.mjs`. Other release entry points
+and approved artwork are preserved.
+
+The previous PR-head CI passed nine of eleven jobs. Its two failures were traced
+to a campaign survey confined to the old nearby copper radius, and a landscape
+room tap hidden behind the current-task HUD. The campaign now surveys farther
+through normal flight and radar; the layout test taps a visible Cargo tile.
+Both corrected checks passed locally, including genuine progression through
+orbital mining, Furnace II, titanium alloy and heat ceramics.
+
+Additional harness changes retain all assertions: compact radar cycling uses a
+clearly synthetic two-contact chart without free resources, the work-strip test
+uses the current touch-control label and waits for resize, and release checks
+accept an explicit artifact path. The long gameplay replay can select Canvas;
+automatic WebGL is exercised separately on the exact artifact.
+
+Post-integration checks: format, lint, strict Vue/TypeScript and Vite build passed.
+All 494 tests passed with one worker and the unchanged 5-second timeout after a
+concurrent default-worker attempt timed out in one simulation test. All 88
+configured smoke tests passed. Mobile HUD passed three viewports, quiet
+start/work strip passed three, and compact panels passed six. The exact release
+passed automatic-renderer resource/comet UI checks at desktop and phone sizes,
+plus WebGL drawing/resize, explicit Canvas, unavailable WebGL and context-loss
+fallback. Physical-device acceptance remains unclaimed.
+
+The exact staged HTML also passed the full fresh campaign with
+`--artifact docs/starter-deck.html --renderer canvas`, with live feedback and
+normal saves. An automatic-renderer replay was stopped because software WebGL
+made the long replay costly; the automatic-renderer UI and the separate full
+GPU ownership/fallback checks passed. This does not claim a complete GPU
+gameplay replay or physical-device acceptance.
+
+Artifact source: `f037b1cc00680749d3036323434110555680372b`.
+The publication and main merge SHAs are recorded in the PR and final handoff.
+Next planning step: record the publication/main SHAs in `Arbeidsplan.md`.
