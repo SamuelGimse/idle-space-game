@@ -178,6 +178,8 @@ button:focus-visible {
 }
 @media (max-height: 430px) {
   .touch-flight {
+    left: auto;
+    right: max(10px, env(safe-area-inset-right));
     bottom: calc(120px + env(safe-area-inset-bottom));
   }
 }
