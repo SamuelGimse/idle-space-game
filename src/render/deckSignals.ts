@@ -98,12 +98,10 @@ export function paintDeckSignals(
   reducedEffects: boolean,
 ): void {
   c.save();
-  c.textAlign = 'center';
-  c.textBaseline = 'middle';
   for (const area of areas) {
     const { signal } = area;
     const x = area.x + 22;
-    const y = area.y + 16;
+    const y = area.y + 22;
     const ready = signal.state === 'ready';
     const color = ready ? '#83f7b4' : signal.state === 'blocked' ? '#f1bf78' : '#93d9ef';
     if (ready) {
@@ -136,16 +134,22 @@ export function paintDeckSignals(
       c.lineTo(x + 7, y - 1);
     }
     c.stroke();
-    const text = ready
-      ? 'Ready'
-      : signal.state === 'queued'
-        ? `${Math.floor((signal.progress ?? 0) * 100)}%`
-        : 'Restore';
-    c.font = 'bold 10px sans-serif';
-    c.fillStyle = '#10212bf2';
-    c.fillRect(x - 23, area.y + 32, 46, 13);
-    c.fillStyle = color;
-    c.fillText(text, x, area.y + 39);
+    if (signal.state === 'queued') {
+      c.strokeStyle = '#35525f';
+      c.beginPath();
+      c.arc(x, y, 17, 0, Math.PI * 2);
+      c.stroke();
+      c.strokeStyle = color;
+      c.beginPath();
+      c.arc(
+        x,
+        y,
+        17,
+        -Math.PI / 2,
+        -Math.PI / 2 + Math.max(0, Math.min(1, signal.progress ?? 0)) * Math.PI * 2,
+      );
+      c.stroke();
+    }
   }
   c.restore();
 }

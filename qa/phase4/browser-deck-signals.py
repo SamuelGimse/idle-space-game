@@ -18,10 +18,11 @@ def button(page, name):
     return page.get_by_role('button', name=name, exact=True)
 
 
-def labels(page):
-    page.evaluate('window.signalLabels = []')
+def markers(page):
+    page.evaluate('window.signalMarkers = []; window.signalLabels = []')
     page.clock.run_for(100)
-    return page.evaluate('window.signalLabels')
+    assert page.evaluate('window.signalLabels.length') == 0, 'Symbols have captions'
+    return page.evaluate('window.signalMarkers')
 
 
 def run(browser, origin, width, height, ready, artifact):
@@ -34,6 +35,19 @@ def run(browser, origin, width, height, ready, artifact):
     page.clock.pause_at(0)
     page.add_init_script("""(() => {
         window.signalLabels = [];
+        window.signalMarkers = [];
+        const arc = CanvasRenderingContext2D.prototype.arc;
+        CanvasRenderingContext2D.prototype.arc = function (x, y, radius, start, end, ...args) {
+            const colors = ['#93d9ef', '#f1bf78', '#83f7b4'];
+            if (this.canvas.matches('canvas.deck') && radius === 13 && start === 0 &&
+                end === Math.PI * 2 && colors.includes(this.strokeStyle)) {
+                const point = new DOMPoint(x, y).matrixTransform(this.getTransform());
+                if (!window.signalMarkers.some(p => p.x === point.x && p.y === point.y))
+                    window.signalMarkers.push({x: point.x, y: point.y,
+                        ready: this.strokeStyle === '#83f7b4'});
+            }
+            return arc.call(this, x, y, radius, start, end, ...args);
+        };
         const original = CanvasRenderingContext2D.prototype.fillText;
         CanvasRenderingContext2D.prototype.fillText = function (text, x, y, ...args) {
             if (this.canvas.matches('canvas.deck') && /^(Restore|Ready|[0-9]+%)$/.test(text)) {
@@ -47,15 +61,15 @@ def run(browser, origin, width, height, ready, artifact):
     page.goto(origin + '/' + artifact + '?starter=1&renderer=canvas2d')
     canvas = page.locator('canvas.deck')
     expect(canvas).to_be_visible()
-    repair = labels(page)
+    repair = markers(page)
     assert len(repair) == 3, repair
-    assert all(item['text'] == 'Restore' for item in repair)
+    assert not any(item['ready'] for item in repair)
     storage = min(repair, key=lambda item: item['x'])
     south = sorted([item for item in repair if item != storage], key=lambda item: item['x'])
     scale = (south[1]['x'] - south[0]['x']) / (9 * 16)
     page.screenshot(path=OUTPUT / f'restore-{width}x{height}.png')
     for item, name in zip([storage] + south, ['Cargo + Collection', 'Smelter', 'Workshop']):
-        point = {'x': item['x'], 'y': item['y'] - 17}
+        point = {'x': item['x'], 'y': item['y']}
         canvas.hover(position=point)
         expect(canvas).to_have_attribute('title', 'Restore ' + name)
         canvas.tap(position=point)
@@ -68,16 +82,18 @@ def run(browser, origin, width, height, ready, artifact):
         else:
             expect(button(page, 'Restore Room')).to_be_disabled()
         button(page, 'Close panel').tap()
-    assert any(item['text'].endswith('%') for item in labels(page))
+    assert len(markers(page)) == 3
+    canvas.hover(position={'x': storage['x'], 'y': storage['y']})
+    expect(canvas).to_have_attribute('title', 'Restoring Cargo + Collection')
 
     page.locator('input[type=file]').set_input_files({
         'name': 'ready-output.json', 'mimeType': 'application/json',
         'buffer': json.dumps(ready).encode(),
     })
     expect(page.get_by_text('Save file loaded', exact=True)).to_be_visible()
-    output = labels(page)
-    assert len(output) == 1 and output[0]['text'] == 'Ready', output
-    point = {'x': output[0]['x'], 'y': output[0]['y'] - 17}
+    output = markers(page)
+    assert len(output) == 1 and output[0]['ready'], output
+    point = {'x': output[0]['x'], 'y': output[0]['y']}
     canvas.hover(position=point)
     expect(canvas).to_have_attribute('title', 'Smelter: output ready')
     page.screenshot(path=OUTPUT / f'ready-{width}x{height}.png')
@@ -86,7 +102,7 @@ def run(browser, origin, width, height, ready, artifact):
     button(page, 'Close panel').tap()
 
     intake = {'x': storage['x'] + 1.5 * 16 * scale,
-              'y': storage['y'] - 17 - 2 * 16 * scale}
+              'y': storage['y'] - 2 * 16 * scale}
     canvas.tap(position=intake)
     magnet = page.get_by_role('region', name='Magnet controls')
     expect(magnet).to_be_visible()
