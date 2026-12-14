@@ -239,6 +239,10 @@ def desktop(browser, origin, path, previous, screenshots):
     expect(page.locator('canvas.deck')).to_be_visible()
     if previous:
         restore_cargo(page)
+        # The live release displays a legitimate cargo-restoration reward.
+        # Dismiss it before opening Settings to export the legacy checkpoint.
+        while page.get_by_role('button', name='Close reward', exact=True).is_visible():
+            page.get_by_role('button', name='Close reward', exact=True).click()
         original = export_save(page)
         if 'deepSpace' in original:
             old_survey = open_survey(page)

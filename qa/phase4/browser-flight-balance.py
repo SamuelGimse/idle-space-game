@@ -62,19 +62,25 @@ def run(browser, url, width, height, mode):
     def checkpoint():
         return page.evaluate('(key)=>JSON.parse(localStorage.getItem(key)).current', JOURNAL)
 
+    def advance(milliseconds):
+        # Exercise elapsed-time simulation and drain its bounded catch-up batches.
+        # Continuous multitouch/rendering is covered by browser-touch-flight.py.
+        page.clock.fast_forward(milliseconds)
+        page.clock.run_for(100)
+
     if mode == 'fresh':
         page.keyboard.down('w')
-        page.clock.run_for(4100)
+        advance(4100)
         assert speed() == 12, speed()
         page.keyboard.up('w')
-        page.clock.run_for(1000)
+        advance(1000)
         assert speed() == 12, speed()
     elif mode == 'previous-manual':
         assert speed() == 12, speed()
-        page.clock.run_for(6100)
+        advance(6100)
     else:
         # The ordinary autopilot view intentionally has no manual-flight gauge.
-        page.clock.run_for(6100)
+        advance(6100)
 
     saved = checkpoint()
     assert saved['systems']['flightTuning'] == 2
@@ -86,12 +92,15 @@ def run(browser, url, width, height, mode):
 
     page.keyboard.press('Space')
     if mode == 'previous-course':
-        page.clock.run_for(4100)
+        advance(4100)
+        # A skipped timer may save before the same pump finishes braking.
+        # Let the following autosave capture the already stopped ship.
+        advance(5100)
         stopped = checkpoint()['systems']
         assert math.hypot(*stopped['velocity'].values()) == 0
         assert 'cruiseCourse' not in stopped
     else:
-        page.clock.run_for(2100)
+        advance(2100)
         assert speed() == 0, speed()
     assert not errors, errors
     context.close()
