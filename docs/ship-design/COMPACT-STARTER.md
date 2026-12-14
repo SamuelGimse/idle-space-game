@@ -279,6 +279,8 @@ python qa/phase4/browser-starter.py
 
 ## Mobile manual flight
 
+An engaged magnetic pull now follows ship movement, including asteroid fragments collected while Callum pilots and after a saved game resumes. Power, range and buffer limits still apply; materials enter storage only through the existing unloading workflow.
+
 Compact flight uses a base top speed of 24 m/s (384 world pixels/s), with
 8 m/s² acceleration before cargo mass and 12 m/s² braking. This is four times
 the previous drive tuning; an unloaded ship still takes three seconds to reach

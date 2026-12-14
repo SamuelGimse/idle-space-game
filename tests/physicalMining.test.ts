@@ -24,6 +24,9 @@ import {
   Inventory,
 } from '../src/sim/inventory.ts';
 import {
+  MiningCannon,
+} from '../src/sim/miningCannon.ts';
+import {
   PhysicalMining,
 } from '../src/sim/physicalMining.ts';
 import {
@@ -855,4 +858,111 @@ test('compact magnet detects all directions from ship center and pulls into the 
     equal(restored.cannon.fragments.length, 1);
     deepStrictEqual(restored.cannon.fragments[0]?.position, outside);
   }
+});
+
+for (const speed of [0, 86]) {
+  test('collector completes asteroid-fragment pulls at ship speed ' + speed, () => {
+    const world = createStarterHome(false);
+    const universe = new Universe();
+    const inventory = new Inventory({ ironOre: 0, ironBar: 0 });
+    const cannon = new MiningCannon(universe, inventory);
+    for (let step = 0; step < 3600; step++)
+      cannon.tick(simulationStep, {
+        muzzle: { x: 1754, y: 700 },
+        operational: true,
+        grantedWatts: 30,
+      });
+    cannon.setAutomatic(false);
+    const fragments = cannon.fragments;
+    const first = fragments[0];
+    const mounts = miningMounts(world);
+    ok(first && mounts && fragments.length > 0);
+    const mining = new PhysicalMining(world, universe, inventory);
+    mining.restore({ ...mining.snapshot(), cannon: cannon.snapshot() });
+    const position = {
+      x: first.position.x - mounts.collector.x + 60,
+      y: first.position.y - mounts.collector.y,
+    };
+    let resumed: PhysicalMining | null = null;
+    const receipts: string[] = [];
+    mining.onCapture = (id) => receipts.push(id);
+    for (let step = 0; step < 450; step++) {
+      position.x += speed * simulationStep;
+      mining.tick(simulationStep, position, { cannon: false, collector: true }, 100);
+      resumed?.tick(simulationStep, position, { cannon: false, collector: true }, 100);
+      if (step === 20) {
+        resumed = new PhysicalMining(world, universe, inventory);
+        const checkpoint = mining.snapshot();
+        resumed.restore(checkpoint);
+        const engaged = checkpoint.cannon.fragments.find((fragment) => fragment.captureAnchor);
+        ok(engaged?.captureAnchor);
+        const broken = structuredClone(checkpoint);
+        const invalid = broken.cannon.fragments.find((fragment) => fragment.captureAnchor);
+        ok(invalid?.captureAnchor);
+        Object.assign(invalid.captureAnchor, { x: NaN });
+        throws(() => new PhysicalMining(world, universe, inventory).restore(broken), /fragment/);
+        const interrupted = new PhysicalMining(world, universe, inventory);
+        interrupted.restore(checkpoint);
+        interrupted.tick(simulationStep, position, { cannon: false, collector: true }, 0);
+        ok(interrupted.cannon.fragments.every((fragment) => fragment.captureAnchor === undefined));
+        deepStrictEqual(mining.snapshot(), checkpoint);
+      }
+    }
+    equal(mining.readout.buffered, fragments.length);
+    equal(mining.cannon.fragments.length, 0);
+    equal(receipts.length, fragments.length);
+    equal(new Set(receipts).size, receipts.length);
+    equal(inventory.view('ironOre').total, 0);
+    deepStrictEqual(resumed?.snapshot(), mining.snapshot());
+  });
+}
+
+test('manual piloting collects asteroid fragments while moving and turning', () => {
+  const world = createStarterHome(false);
+  world.lockedRooms?.delete('storage');
+  const session = new CrewSession(world, undefined, 0, false, true, true);
+  session.director.setClock(420);
+  session.toggleManualFlight();
+  until(session, () => session.manualFlightReady, 8);
+  const mining = session.mining;
+  const mounts = miningMounts(world);
+  ok(mining && mounts);
+  const universe = session.systems.universe;
+  const cannon = new MiningCannon(universe, new Inventory({ ironOre: 0, ironBar: 0 }));
+  for (let step = 0; step < 3600; step++)
+    cannon.tick(simulationStep, {
+      muzzle: { x: 1754, y: 700 },
+      operational: true,
+      grantedWatts: 30,
+    });
+  cannon.setAutomatic(false);
+  const position = { x: 10000, y: 10000 };
+  equal(universe.around(position, 1000).length, 0);
+  const saved = cannon.snapshot();
+  const fragments = saved.fragments.map((fragment, index) => ({
+    ...fragment,
+    position: {
+      x: position.x + mounts.collector.x - 60 - index,
+      y: position.y + mounts.collector.y,
+    },
+    velocity: { x: 0, y: 0 },
+  }));
+  ok(fragments.length > 0);
+  mining.restore({ ...mining.snapshot(), cannon: { ...saved, fragments } });
+  session.systems.restore({ ...session.systems.snapshot(), position, velocity: { x: 86, y: 0 } });
+  for (let step = 0; step < 450; step++) {
+    session.tick(simulationStep);
+    if (step === 20) ok(session.turnShip(1));
+  }
+  equal(session.manualFlightReady, true);
+  equal(session.systems.collisions, 0);
+  ok(session.systems.position.x > position.x + 1000);
+  deepStrictEqual(
+    mining
+      .snapshot()
+      .buffer.filter((id) => id.startsWith('fragment:'))
+      .sort(),
+    fragments.map(({ id }) => id).sort(),
+  );
+  equal(mining.cannon.fragments.length, 0);
 });
