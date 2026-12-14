@@ -12,6 +12,33 @@
 
 42e applies the existing meal patch to the actual 42d HTML rather than the older 42c TypeScript source. The patch introduces physical portion collection, scheduled meals, food reservation and return, and temporary food bonuses as documented in [the experiment](../experiments/42e-meals/README.md). The experimental IndexedDB database, local storage journal and writer lock have separate names. Export a stable save before testing. Do not import an experimental save back into the stable build.
 
+## Faster compact flight — 14 December 2026
+
+The compact ship's base top speed is now 24 m/s instead of 6 m/s. Acceleration,
+braking, boost, engine upgrades, orbit and newly plotted courses use the same
+fourfold increase. Cargo still affects acceleration. Existing saved momentum
+and explicit cruise speeds retain their values.
+
+Source `1b454cf45ed5ebd0b17de4ef615fc953f9b85336` passed 470 tests in 69 files and
+all thirteen configured smoke suites. The [flight handoff](FLIGHT-PERFORMANCE-HANDOFF-2026-12-13.md)
+records the measured travel change, affected files, current browser acceptance
+and the four unchanged failures in an older optional construction smoke suite.
+[Build metadata](starter-deck-build.json) pins the published source and bytes.
+
+## Reward window emblems — 14 December 2026
+
+Level-up, salvage and other result windows now have original, distinct pixel
+emblems with metal frames and shaded surfaces. The 28 designs cover all feedback
+types plus equipment evolution. Result cards and the 30 preview choices use the
+same artwork; material sprites and the existing reward/save behavior are retained.
+
+Source `f6e4eed68acd44741ef0552c266dbb1c49140891` passed source formatting, full lint,
+Vue types, the Vite build and nine feedback tests. The exact compact HTML passed
+all 30 read-only previews and all result-window icon checks at 320×568, 390×844,
+844×390 and 1440×900, including focus/Escape and reduced effects. [Build metadata](starter-deck-build.json)
+pins this visual follow-up and the tested bytes. Full simulation and audio-suite
+results from earlier publications remain a separate baseline.
+
 ## Icon-only markers and explicit radar — 14 December 2026
 
 Room repair and finished-output symbols no longer have captions beneath them.
@@ -27,6 +54,12 @@ manual-flight save/reload and toggle/close behavior. Automatic WebGL and Canvas
 fallback checks passed. [Build metadata](starter-deck-build.json) records the
 current source and tested bytes; the preceding publication's full simulation
 suite remains a separate baseline.
+
+## Mobile manual flight
+
+The touch controls now use a compact 132 × 132 px arrangement with translucent buttons and no enclosing panel. All seven controls retain 44 px touch targets; empty gaps allow interaction with the ship behind them.
+
+Choose Menu → Navigation → Enter manual mode. Hold the arrow pad to thrust, use two fingers to combine directions or turn while thrusting, and touch Brake to stop. Inputs release on cancellation, menus, focus loss and hidden tabs. Existing saves and flight physics are retained. In short landscape screens the pad sits on the right, clear of radar.
 
 ## Room restoration and finished output — 14 December 2026
 

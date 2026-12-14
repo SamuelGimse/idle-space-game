@@ -141,6 +141,17 @@ def run(browser, origin, width, height, saved):
             radar_box['y'] >= strip_box['y'] + strip_box['height']), (radar_box, strip_box)
     button(page, 'Close panel').tap()
 
+    button(page, 'Menu').tap()
+    button(page, 'Navigation').tap()
+    button(page, 'Enter manual mode').tap()
+    controls = page.get_by_role('region', name='Manual flight touch controls')
+    controls_box = inside(page, controls)
+    strip_box = inside(page, strip)
+    assert (controls_box['x'] + controls_box['width'] <= strip_box['x'] or
+            controls_box['y'] >= strip_box['y'] + strip_box['height']), (controls_box, strip_box)
+    button(page, 'Exit manual mode').tap()
+    button(page, 'Close panel').tap()
+
     portrait = width < height
     rect = inside(page, strip)
     if portrait:

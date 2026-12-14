@@ -47,6 +47,12 @@ Recorded discoveries, attachments and active sampling routes remain usable.
 
 ## Rooms and access
 
+Result windows use matching metal-framed pixel emblems for each event type:
+a gold star for levels, recovered cargo for salvage, and distinct research,
+upgrade, robot, discovery and specimen designs. Equipment evolution has its own
+violet emblem. The same symbols appear in result cards and all 30 read-only
+feedback previews. Reduced effects retains the static artwork.
+
 Locked rooms carry a clickable spanner without a caption. Blue indicates an
 available restoration; amber opens the room's unmet requirements. After ordering,
 an outer ring shows work progress and disappears when the room becomes operational.
@@ -291,3 +297,21 @@ Run the normal project checks and the compact browser check after a Vite build.
 npm run verify
 python qa/phase4/browser-starter.py
 ```
+
+## Mobile manual flight
+
+Compact flight uses a base top speed of 24 m/s (384 world pixels/s), with
+8 m/s² acceleration before cargo mass and 12 m/s² braking. This is four times
+the previous drive tuning; an unloaded ship still takes three seconds to reach
+full speed and two seconds to brake. Cargo mass and additional drives retain
+their existing effects. Boost, engine upgrades, orbit and newly plotted courses
+use the same multiplier. Existing saved velocities and explicit cruise speed
+settings retain their values. The 16-world-pixels-per-metre display conversion,
+simulation clock, fuel consumption per second of thrust and collision rules are
+unchanged. The original bridge and legacy editions keep their earlier tuning.
+
+Open Menu → Navigation and choose Enter manual mode. On touch devices and narrow screens, a thrust pad appears above the lower dock. Hold an arrow to thrust, combine two arrows for diagonal thrust, tap the curved arrows to turn, and tap Brake to stop. Callum still has to reach the pilot seat. Existing turning clearance, fuel, speed and EVA locks apply.
+
+The pad releases its inputs when a finger lifts or is cancelled, when its panel closes, or when the app loses focus or becomes hidden. Camera gestures remain available outside the pad. Use Exit manual mode in the dock to return control. Verify with `python qa/phase4/browser-touch-flight.py` after `npm run build`; it exercises real Chromium multi-touch at phone, landscape and tablet sizes.
+
+Mobile flight handoff: source `26ff36235941d03f22307c0ac65dee006a0db2b9` integrates the current icon-only markers and explicit radar behavior. Format, lint, strict typecheck and build passed, as did 32 flight-related tests. Touch input passed four phone/tablet sizes; the final merged artifact repeated portrait/landscape checks, including held-thrust braking, second-finger turning, release/cancel/hidden/blur/menu transitions and saved headings. Existing navigation, Settings and flight UI checks passed at four sizes. Physical device owner testing is the next acceptance step; save formats and flight physics are unchanged.

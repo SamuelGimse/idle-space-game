@@ -6,6 +6,9 @@ import {
 import {
   feedbackExamples,
 } from '../content/feedbackShowcase.ts';
+import {
+  default as FeedbackIcon,
+} from './FeedbackIcon.vue';
 
 defineProps<{ embedded?: boolean }>();
 const emit = defineEmits<{ preview: [id: string] }>();
@@ -36,6 +39,10 @@ function preview(id: string): void {
         type="button"
         @click="preview(example.id)"
       >
+        <FeedbackIcon
+          :kind="example.event.kind"
+          :evolved="example.event.celebration === 'large'"
+        />
         <small>{{ example.id }}</small> {{ example.label }}
       </button>
     </div>

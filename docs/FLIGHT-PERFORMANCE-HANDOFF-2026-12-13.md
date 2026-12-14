@@ -49,3 +49,73 @@ The optional previous-release browser probe now accepts the supported v4/v5 inpu
 The integrated code passed local `npm run verify` with 448 tests in 66 files and all thirteen smoke suites. One combined CI attempt hit the default 5-second timeout in unchanged `basic-propulsion.test.ts`; its separate 448-test job passed. The subsequent accepted CI run passed with unchanged assertions and timeout configuration.
 
 Publication: owner-authorized compact promotion from merged source `2331023b998b88a23145ad779290135a4633f759`, Git tree `70a98bf2311dd5e52634c579696fa52ef076d405`. All ten jobs passed on accepted head `488a690cac4950a213387e4c8cb83207c3b14ef1` in [CI 49148882882](https://github.com/SamuelGimse/idle-space-game/actions/runs/49148882882), with 448 tests. The exact compact HTML passed furnace, Industry, previous-v5 migration, Deep Space/manual flight and fresh Svale/Pip/hull-room browsers. Artifact SHA-256: `f788288eb712733a5ae0f7de12f77879017aa6e48165564fe974ee87d927ab00`. Publication changes only this handoff, release notes, compact HTML/provenance and its immutable-artifact hash. Existing saves, other editions and the planning worklist are preserved.
+
+## Compact flight speed — 14 December 2026
+
+Source `1b454cf45ed5ebd0b17de4ef615fc953f9b85336` includes the latest
+`e5138cc` main and its compact translucent touch controls. The owner's slow-ship
+report is addressed as physical travel speed; this change does not establish an
+improvement in rendering frame rate or performance on the owner's device.
+
+- `src/sim/flight.ts`: multiply compact acceleration, speed limits, boost,
+  upgrades, braking, orbit and new waypoint courses by four. The base is now
+  384 world pixels/s (24 m/s), acceleration 128 pixels/s² before cargo mass,
+  and braking 192 pixels/s². Keep the 30 Hz flight step and swept contacts.
+- `src/sim/session.ts`, `src/ui/CruiseControl.vue`: use the actual brake rate in
+  the thrust gauge and half the current maximum as a new cruise's initial speed.
+- `tests/propulsion.test.ts`, `tests/basic-propulsion.test.ts`,
+  `tests/industry-expansion.test.ts`: cover loaded thrust, boost fuel and cap
+  changes, saved momentum, explicit older cruise settings, new waypoint arrival,
+  braking distance, legacy limits, faster swept impacts and upgraded save limits.
+- `docs/ship-design/COMPACT-STARTER.md`: document the tuning. Publication uses
+  `docs/starter-deck.html`, its build metadata and the artifact pin in
+  `scripts/format.mjs`; approved art, other editions and the worklist are retained.
+
+Same ten-second manual-flight probe, starting at rest with one electric drive,
+on an unobstructed starter route. Cargo counts include reserved units.
+
+| Cargo units | Old speed at 10 s | New speed at 10 s | Old distance | New distance |
+| --- | ---: | ---: | ---: | ---: |
+| 0 | 6 m/s | 24 m/s | 51 m | 204 m |
+| 500 | 6 m/s | 24 m/s | 39.69 m | 158.77 m |
+| 2,000 | 3.32 m/s | 13.28 m/s | 16.60 m | 66.39 m |
+
+All probes recorded zero collisions. Unloaded acceleration to the cap remains
+three seconds; braking from the cap remains two seconds. Existing explicit
+cruise speeds and saved velocities keep their values; no save schema or resource
+conversion changes. The fixed 16-pixels-per-metre scale is unchanged.
+
+Validation: full source formatting, lint, strict Vue types and the integrated
+production build passed. The final full
+Vitest run passed 470 tests in 69 files with one worker and a 30-second CLI
+timeout; repository timeout settings are unchanged. All thirteen configured
+smoke suites passed.
+
+Browser acceptance passed:
+
+- Real Chromium touch at 320×568, 390×844, 844×390 and 768×1024: combined
+  directions, coasting, braking while held, turning, saved headings and input
+  release/cancel/hidden/blur/menu transitions.
+- Integrated production build: Deep Space desktop/touch, anomaly and orbital
+  courses, ruin/sampling EVA, save migration and the fresh Svale/mining/smelting/
+  Workshop/Pip/hull-room progression.
+- Exact compact runtime: minimal targets, Settings, speed units, explicit radar,
+  manual flight and portable save/reload checks at 320×568, 390×844, 844×390
+  and 1440×900. Only its source-provenance meta tag was subsequently refreshed
+  to include the adjusted upgraded-engine test; runtime bytes were unchanged.
+- Final source-tagged compact HTML with automatic WebGL at 390×844 and 1440×900: keyboard
+  thrust reaches 24 m/s, releasing thrust coasts at 24 m/s, and braking returns
+  the displayed speed to zero. Both completed without page errors. Desktop
+  Canvas checks above also pass.
+
+The additional older `smoke-starter-industry.mjs` passed nine tests and failed
+four construction/persistence assertions. The same four failures reproduce on
+unmodified `e5138cc` main: fabrication checkpoints, three expansions, Robot Bay
+checkpoint equality and the obsolete 12-room limit (current limit is 24).
+Its flight/cruise/contact checks pass. These are existing acceptance gaps,
+not changes made or hidden by the speed tuning.
+
+Planning owner: record this bounded delivery in the sole worklist. The next
+owner acceptance step is checking travel feel on the actual device, including
+the player's loaded ship. Rendering stutter, if that was the intended report,
+still requires a device-specific reproduction.

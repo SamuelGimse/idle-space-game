@@ -20,7 +20,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{ engage: [course: CruiseCourse] }>();
 const heading = ref(props.course?.heading ?? 90);
-const speed = ref(metresPerSecond(props.course?.speed ?? 48));
+const speed = ref(metresPerSecond(props.course?.speed ?? props.maximumSpeed / 2));
 const maximumSpeed = computed(() => metresPerSecond(props.maximumSpeed));
 const obstacles = ref<CruiseCourse['obstacles']>(props.course?.obstacles ?? 'avoid');
 const valid = computed(

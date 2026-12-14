@@ -1124,6 +1124,11 @@ select {
     --edge-right: calc(max(8px, env(safe-area-inset-right)) + min(180px, 24vw) + 8px);
   }
 }
+@media (orientation: landscape) and (max-height: 430px) {
+  .edge-hud.work-queue-pinned :deep(.touch-flight) {
+    right: var(--edge-right);
+  }
+}
 .edge-hud :deep(.ship-menu) .top-hud {
   position: static;
   display: grid;

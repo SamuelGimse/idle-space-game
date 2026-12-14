@@ -7,6 +7,9 @@ import {
   watch,
 } from 'vue';
 
+import {
+  default as FeedbackIcon,
+} from './FeedbackIcon.vue';
 import type {
   RewardBundle,
 } from './feedbackQueue.ts';
@@ -28,8 +31,9 @@ let previousFocus: InstanceType<typeof window.HTMLElement> | null = null;
 const events = computed(() => props.reward?.events ?? []);
 const isLevel = computed(() => events.value.some((event) => event.kind === 'level'));
 const isSalvage = computed(() => events.value.some((event) => event.kind === 'salvage'));
-const icon = computed(() =>
-  isLevel.value ? ('helm' as const) : isSalvage.value ? ('cargo' as const) : ('build' as const));
+const primaryEvent = computed(
+  () => events.value.find((event) => event.title === props.reward?.title) ?? events.value[0],
+);
 const isEquipment = computed(() =>
   events.value.some((event) =>
     ['upgrade', 'installation', 'research', 'computer'].includes(event.kind)));
@@ -134,8 +138,9 @@ onBeforeUnmount(() => {
       <header>
         <span
           class="emblem"
-        ><PixelIcon
-          :name="icon"
+        ><FeedbackIcon
+          :kind="primaryEvent?.kind ?? 'order'"
+          :evolved="primaryEvent?.celebration === 'large'"
         /></span>
         <span
           class="eyebrow"
@@ -170,7 +175,15 @@ onBeforeUnmount(() => {
           class="result-card"
           :class="{ 'level-card': event.kind === 'level' }"
         >
-          <h3>{{ event.title }}</h3>
+          <div
+            class="result-heading"
+          >
+            <FeedbackIcon
+              :kind="event.kind"
+              :evolved="event.celebration === 'large'"
+            />
+            <h3>{{ event.title }}</h3>
+          </div>
           <p
             v-if="!event.source.includes(':') && !event.source.startsWith('sector')"
             class="source"
@@ -187,9 +200,11 @@ onBeforeUnmount(() => {
               v-if="line.material"
               :material="line.material"
             />
-            <PixelIcon
+            <FeedbackIcon
               v-else
-              :name="event.kind === 'level' ? 'helm' : line.rarity ? 'eye' : 'build'"
+              class="line-icon"
+              :kind="line.rarity ? 'discovery' : event.kind"
+              :evolved="event.celebration === 'large'"
             />
             <div
               class="line-copy"
@@ -248,14 +263,14 @@ onBeforeUnmount(() => {
 }
 header {
   position: relative;
-  padding: 27px 24px 19px;
+  padding: 22px 24px 19px;
   text-align: center;
   border-bottom: 1px solid #465052;
   background: radial-gradient(ellipse at top, #374644, #182329 75%);
 }
 .eyebrow {
   display: block;
-  margin: 12px 0 7px;
+  margin: 8px 0 7px;
   font-size: 10px;
   letter-spacing: 0.2em;
   color: #a3bcad;
@@ -263,16 +278,13 @@ header {
 .emblem {
   display: inline-grid;
   place-items: center;
-  width: 52px;
-  height: 52px;
-  border: 1px solid #bc9e6c;
-  background: #151d22;
-  box-shadow: 0 0 24px #cc9b3330;
-  transform: rotate(-4deg);
+  width: 88px;
+  height: 88px;
+  background: radial-gradient(ellipse, #b4cfa31c, transparent 72%);
 }
 .emblem :deep(svg) {
-  width: 30px;
-  height: 30px;
+  width: 80px;
+  height: 80px;
 }
 h2 {
   margin: 0;
@@ -303,8 +315,18 @@ header p {
   border: 1px solid #3c5054;
   background: #18262b;
 }
+.result-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 8px;
+}
+.result-heading :deep(svg) {
+  width: 26px;
+  height: 26px;
+}
 .result-card h3 {
-  margin: 0 0 6px;
+  margin: 0;
   font-size: 12px;
   color: #a3d6b7;
 }
@@ -320,6 +342,10 @@ header p {
   align-items: center;
   padding: 10px 0;
   border-top: 1px solid #334348;
+}
+.line-icon {
+  width: 26px;
+  height: 26px;
 }
 .line-copy {
   display: grid;
@@ -470,10 +496,12 @@ button:focus-visible {
 }
 @keyframes reward-emblem {
   from {
-    transform: scale(0.6) rotate(-20deg);
+    transform: scale(0.8);
+    opacity: 0;
   }
   to {
-    transform: scale(1) rotate(-4deg);
+    transform: scale(1);
+    opacity: 1;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -487,6 +515,14 @@ button:focus-visible {
 @media (max-width: 480px) {
   header {
     padding: 20px 15px 15px;
+  }
+  .emblem {
+    width: 76px;
+    height: 76px;
+  }
+  .emblem :deep(svg) {
+    width: 72px;
+    height: 72px;
   }
   .results {
     padding: 10px;
