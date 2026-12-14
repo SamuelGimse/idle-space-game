@@ -376,3 +376,16 @@ filter is preserved. The old crafting campaign now clicks free Workshop floor
 when it specifically needs the room menu, since clicking the Fabricator correctly
 opens its own console. Existing Build PC workshop-upgrade shortcuts retain their
 room destination.
+
+Final runtime source: `c1680b90266156bc0d28825d98fc24da2b63caab`. Selecting a catalogue row brings its
+result and action into view and focuses that card; queuing a task brings its
+actual order into view. Final artifact SHA-256: `5aadeae5fef7a12aa5c01d9423769accf984d5918d92d1c5edb575acfe5f42c8`.
+
+Final source/artifact acceptance passed: full formatting (including the immutable
+artifact pin), zero-warning lint, strict Vue types, production build and 45
+focused tests. Exact final HTML passed all twelve station/viewport combinations
+plus the shortage/room-shortcut scenario; the browser also checked Workshop
+upgrade access and Available automation. The preceding exact artifact passed
+four-size minimal Settings/flight/save regression; only station focus/scroll
+changed afterward. Default automatic rendering is checked separately on the
+published site. No page errors or horizontal overflow were reported.
