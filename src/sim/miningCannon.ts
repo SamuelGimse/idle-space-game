@@ -50,6 +50,7 @@ type Fragment = {
   readonly parentId: SpaceTargetId;
   readonly ordinal: number;
   readonly quantity: 1;
+  readonly captureAnchor?: FloorTile;
   readonly position: FloorTile;
   readonly velocity: FloorTile;
 };
@@ -104,6 +105,7 @@ export type CannonContext = {
   readonly capture?: {
     ids: readonly string[];
     intake: FloorTile;
+    anchor?: FloorTile;
     speed: number;
     routes?: Readonly<Record<string, { intake: FloorTile; speed: number }>>;
   };
@@ -147,8 +149,15 @@ function reservationId(level: number): string {
   return 'cannon-upgrade-' + level;
 }
 
-function copyMotion<T extends { position: FloorTile; velocity: FloorTile }>(item: T): T {
-  return { ...item, position: { ...item.position }, velocity: { ...item.velocity } };
+function copyMotion<
+  T extends { position: FloorTile; velocity: FloorTile; captureAnchor?: FloorTile },
+>(item: T): T {
+  return {
+    ...item,
+    position: { ...item.position },
+    velocity: { ...item.velocity },
+    ...(item.captureAnchor ? { captureAnchor: { ...item.captureAnchor } } : {}),
+  };
 }
 
 /** Earliest swept-circle contact, including grazing and initial overlap. */
@@ -584,10 +593,19 @@ export class MiningCannon {
     const captured: string[] = [];
     const selected = new Set(capture?.ids);
     this.debris = this.debris.flatMap((fragment) => {
+      const { captureAnchor, ...freeFragment } = fragment;
       if (capture && selected.has(fragment.id)) {
         const receiver = capture.routes?.[fragment.id] ?? capture;
-        const dx = receiver.intake.x - fragment.position.x;
-        const dy = receiver.intake.y - fragment.position.y;
+        // Keep an engaged pull in the ship's moving frame, as ambient scrap does.
+        const position =
+          capture.anchor && captureAnchor
+            ? {
+              x: fragment.position.x + capture.anchor.x - captureAnchor.x,
+              y: fragment.position.y + capture.anchor.y - captureAnchor.y,
+            }
+            : fragment.position;
+        const dx = receiver.intake.x - position.x;
+        const dy = receiver.intake.y - position.y;
         const distance = Math.hypot(dx, dy);
         const current = Math.hypot(fragment.velocity.x, fragment.velocity.y);
         const speed = Math.min(receiver.speed, current + dt * 24);
@@ -599,10 +617,11 @@ export class MiningCannon {
         const velocity = { x: (dx / distance) * speed, y: (dy / distance) * speed };
         return [
           {
-            ...fragment,
+            ...freeFragment,
+            ...(capture.anchor ? { captureAnchor: { ...capture.anchor } } : {}),
             position: {
-              x: fragment.position.x + velocity.x * dt,
-              y: fragment.position.y + velocity.y * dt,
+              x: position.x + velocity.x * dt,
+              y: position.y + velocity.y * dt,
             },
             velocity,
           },
@@ -610,7 +629,7 @@ export class MiningCannon {
       }
       return [
         {
-          ...fragment,
+          ...freeFragment,
           position: {
             x: fragment.position.x + fragment.velocity.x * travel,
             y: fragment.position.y + fragment.velocity.y * travel,
@@ -849,6 +868,7 @@ export class MiningCannon {
         fragment.id !== fragmentId(fragment.parentId, fragment.ordinal) ||
         fragmentIds.has(fragment.id) ||
         !validPoint(fragment.position) ||
+        (fragment.captureAnchor !== undefined && !validPoint(fragment.captureAnchor)) ||
         !validPoint(fragment.velocity) ||
         Math.hypot(fragment.velocity.x, fragment.velocity.y) > 90 + epsilon
       )
