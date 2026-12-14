@@ -6,6 +6,7 @@ import subprocess
 import time
 from argparse import ArgumentParser
 from functools import partial
+from html import escape
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
@@ -16,6 +17,12 @@ ROOT = Path(__file__).resolve().parents[2]
 JOURNAL = 'idle-space-game-feedback-test:home-checkpoint-v1:42e-meals:phase5-mining:eva:starter-deck-v4'
 FORBIDDEN_JOURNAL = JOURNAL.replace('idle-space-game-feedback-test:', 'idle-space-game:')
 MAJOR = {5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 17, 20, 22, 23, 24, 25}
+MODAL_ICONS = {
+    5: 'level', 6: 'level', 7: 'upgrade', 8: 'evolution', 9: 'room',
+    10: 'computer', 11: 'material', 13: 'installation', 14: 'installation',
+    15: 'research', 17: 'robot', 20: 'expedition', 22: 'salvage',
+    23: 'history', 24: 'sample', 25: 'analysis',
+}
 AUDIO_PROBE = """(() => {
   window.feedbackAudioProbe = { starts: 0, live: 0, maximum: 0 };
   const create = AudioContext.prototype.createOscillator;
@@ -89,7 +96,76 @@ def save(page):
     return record
 
 
-def run(browser, url, output):
+def check_icon(page, number):
+    dialog = page.get_by_role('dialog')
+    icon = dialog.locator('.emblem > svg.feedback-icon')
+    expect(icon).to_have_class(re.compile(r'\bdesign-' + MODAL_ICONS[number] + r'\b'))
+    expect(icon).to_have_attribute('aria-hidden', 'true')
+    expect(icon.locator('path')).not_to_have_count(0)
+    assert not icon.locator('text, image').count()
+    rect = icon.bounding_box()
+    size = page.viewport_size
+    assert rect and rect['width'] >= 64 and rect['height'] >= 64, rect
+    assert rect['y'] >= 0 and rect['y'] + rect['height'] <= size['height'], rect
+    assert rect['x'] >= 0 and rect['x'] + rect['width'] <= size['width'], rect
+    expect(dialog.get_by_role('button', name='Continue', exact=True)).to_be_visible()
+    expect(dialog.locator('.result-heading > svg.feedback-icon')).not_to_have_count(0)
+
+
+def icon_gallery(browser, page, output):
+    styles = page.locator('style').all_text_contents()
+    entries = page.locator('.preview-list button').evaluate_all("""buttons => buttons.map(button => ({
+        label: button.textContent.trim(),
+        design: [...button.querySelector('svg').classList].find(value => value.startsWith('design-')),
+        svg: button.querySelector('svg').outerHTML,
+    }))""")
+    distinct = {item['design']: item for item in entries}
+    assert len(distinct) == 28, distinct.keys()
+    cards = ''.join('<article>' + item['svg'] + '<p>' + escape(item['label']) + '</p></article>'
+                    for item in distinct.values())
+    gallery = browser.new_page(viewport={'width': 1180, 'height': 880}, device_scale_factor=1)
+    gallery.set_content('<html><head><style>' + '\n'.join(styles) + """
+        body {margin: 28px; background: #0e171e; color: #dce8e2; font: 13px monospace;}
+        h1 {margin: 0 0 8px; font: 22px monospace; color: #f1d49b;}
+        .intro {color: #9cbbb9; margin-bottom: 24px;}
+        .sheet {display: grid; grid-template-columns: repeat(7, 1fr); gap: 12px;}
+        .sheet article {display: grid; justify-items: center; align-content: start; gap: 8px;
+            padding: 14px 7px 10px; border: 1px solid #344953; border-radius: 6px; background: #17252c;}
+        .sheet svg.feedback-icon {width: 96px; height: 96px;}
+        .sheet p {margin: 0; min-height: 34px; text-align: center; font-size: 11px; line-height: 1.5;}
+        </style></head><body><h1>EXPEDITION EMBLEMS</h1>
+        <p class="intro">28 original icons · levels, salvage, research and life aboard</p>
+        <main class="sheet">""" + cards + '</main></body></html>')
+    gallery.screenshot(path=output / 'icon-sheet.png', full_page=True)
+    gallery.close()
+
+
+def icon_mobile_checks(browser, url, output):
+    for width, height in [(320, 568), (390, 844), (844, 390)]:
+        context = browser.new_context(viewport={'width': width, 'height': height},
+                                      has_touch=True, reduced_motion='reduce')
+        page = context.new_page()
+        errors = []
+        page.on('pageerror', lambda error: errors.append(str(error)))
+        page.clock.install(time=0)
+        page.clock.pause_at(0)
+        page.goto(url)
+        expect(page.locator('canvas.deck')).to_be_visible()
+        for number in sorted(MAJOR):
+            preview(page, number)
+            check_icon(page, number)
+            dialog = page.get_by_role('dialog')
+            assert dialog.evaluate('(element) => element.scrollWidth <= element.clientWidth')
+            if number in (5, 8, 22):
+                page.screenshot(path=output / f'icon-F{number:02}-{width}x{height}.png')
+            page.keyboard.press('Escape')
+            expect(dialog).not_to_be_visible()
+        assert not errors, errors
+        context.close()
+        print(f'PASS reward icons {width}x{height}', flush=True)
+
+
+def run(browser, url, output, icons_only=False):
     report = {}
     context = browser.new_context(viewport={'width': 1440, 'height': 900})
     context.add_init_script(AUDIO_PROBE)
@@ -113,6 +189,10 @@ def run(browser, url, output):
             if number in (7, 8):
                 expect(dialog.locator('.confetti i')).to_have_count(32 if number == 8 else 16)
             expect(dialog.get_by_role('button', name='Continue', exact=True)).to_be_focused()
+            if icons_only:
+                # Finish the existing entry animation without advancing the simulation.
+                dialog.locator('.emblem').evaluate('(element) => element.getAnimations().forEach(animation => animation.finish())')
+                check_icon(page, number)
             if number in (5, 7, 22):
                 page.keyboard.press('Tab')
                 assert dialog.evaluate('(element) => element.contains(document.activeElement)')
@@ -129,6 +209,14 @@ def run(browser, url, output):
     assert after == initial, 'Auditions changed a saved game'
     print('all 30 auditions passed', flush=True)
     report['allThirtyAuditions'] = 'passed; no changes to saved state'
+
+    if icons_only:
+        icon_gallery(browser, page, output)
+        assert not errors, errors
+        context.close()
+        icon_mobile_checks(browser, url, output)
+        print('PASS all 28 icon designs, every modal, focus/Escape and read-only previews', flush=True)
+        return
 
     if not page.get_by_role('button', name='Settings', exact=True).is_visible():
         page.get_by_role('button', name='Menu', exact=True).click()
@@ -264,6 +352,7 @@ def main():
     parser.add_argument('--live-saves', action='store_true')
     parser.add_argument('--artifact', default='dist/index.html')
     parser.add_argument('--output', default='qa-output/game-feedback')
+    parser.add_argument('--icons-only', action='store_true')
     args = parser.parse_args()
     if args.live_saves:
         JOURNAL, FORBIDDEN_JOURNAL = FORBIDDEN_JOURNAL, JOURNAL
@@ -275,11 +364,12 @@ def main():
         server = ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory=ROOT))
         Thread(target=server.serve_forever, daemon=True).start()
         preview_query = '' if args.live_saves else '&feedbackPreview=1'
-        url = f'http://127.0.0.1:{server.server_port}/{args.artifact}?starter=1{preview_query}&renderer=auto'
+        renderer = 'canvas2d' if args.icons_only else 'auto'
+        url = f'http://127.0.0.1:{server.server_port}/{args.artifact}?starter=1{preview_query}&renderer={renderer}'
     try:
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
-            run(browser, url, output)
+            run(browser, url, output, args.icons_only)
             browser.close()
     finally:
         if server:

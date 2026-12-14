@@ -87,3 +87,35 @@ Owner explicitly requested merge and publication on main. PR #115 was merged as 
 Reproduce the exact starter check with `python qa/phase4/browser-game-feedback.py --url http://localhost:PORT/docs/starter-deck.html --live-saves`. The live artifact is the Vite single-file output with compact layout, live feedback flag, source metadata and the existing automatic renderer bootstrap. No gameplay or balance values change.
 
 Publication checks passed: format, lint, strict typecheck, Vite build and the full exact-artifact feedback browser suite with existing normal saves. All 465 tests in 68 files passed using one worker and a 30-second command-line timeout. Default 5-second runs hit varying simulation timeouts without assertion failures; repository test configuration is unchanged. The complete pre-promotion CI passed with the default configuration.
+
+## Reward icon follow-up — 14 December 2026
+
+The owner requested better icons for level-up, salvage and the other result
+windows. Twenty-eight original SVG pixel emblems cover all 27 feedback kinds and
+an additional equipment-evolution variant. Each has a distinct silhouette,
+metal frame, shaded surfaces and a gold/copper/green/cyan/blue/violet palette.
+SVG paths are the editable masters in `src/ui/feedbackIconArt.ts`; no approved
+character, material or ship sprite was replaced.
+
+`FeedbackIcon.vue` renders the shared artwork. `RewardModal.vue` uses the event
+matching the result title for its larger header emblem, and uses the same artwork
+for each result card and non-material row. `FeedbackShowcase.vue` shows all thirty
+preview choices with matching icons. Existing material sprites, reward data,
+actions, focus handling, save namespaces and audio remain as before. Reduced
+effects retains the static emblem. The entry animation is a short scale/fade.
+
+Validation: scoped source formatting/lint, full Vue typecheck, Vite build and all
+nine `gameFeedback.test.ts` tests passed. The focused real-browser mode
+`python qa/phase4/browser-game-feedback.py --icons-only --output qa-output/reward-icons`
+checks all 30 read-only auditions, all modal emblems, distinct evolution artwork,
+focus/Escape and 320×568, 390×844, 844×390 and 1440×900 layouts. Its atlas export
+contains all 28 designs in `qa-output/reward-icons/icon-sheet.png`. The standard
+audio/progression harness remains available without the flag. A matching CI step
+runs the focused visual regression. Physical-device results and full source CI
+remain separate from these local checks.
+
+Changed sources: the four UI files above, the existing feedback browser harness,
+its workflow step and compact documentation. Publication adds the tested compact
+HTML, metadata, exact artifact pin and release notes. Source/publication hashes
+are recorded in artifact metadata and the final task handoff. The planning owner
+records acceptance in the single `Arbeidsplan.md` worklist.

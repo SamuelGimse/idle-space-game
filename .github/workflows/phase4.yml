@@ -186,6 +186,8 @@ jobs:
         run: python qa/phase4/browser-audio.py
       - name: Game feedback rewards, audio and mobile playtest
         run: python qa/phase4/browser-game-feedback.py
+      - name: Reward icon catalogue and mobile modal layouts
+        run: python qa/phase4/browser-game-feedback.py --icons-only --output qa-output/reward-icons
       - name: Actual ship renderer visual review
         run: python qa/phase4/browser-visual-review.py
       - uses: actions/upload-artifact@v4

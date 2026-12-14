@@ -26,6 +26,12 @@ legacy panels require `?starter=1&debug=1`.
 
 ## Rooms and access
 
+Result windows use matching metal-framed pixel emblems for each event type:
+a gold star for levels, recovered cargo for salvage, and distinct research,
+upgrade, robot, discovery and specimen designs. Equipment evolution has its own
+violet emblem. The same symbols appear in result cards and all 30 read-only
+feedback previews. Reduced effects retains the static artwork.
+
 Locked rooms carry a clickable spanner without a caption. Blue indicates an
 available restoration; amber opens the room's unmet requirements. After ordering,
 an outer ring shows work progress and disappears when the room becomes operational.
