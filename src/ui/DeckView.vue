@@ -150,6 +150,9 @@ import {
   default as ShipShortcuts,
 } from './ShipShortcuts.vue';
 import {
+  default as TouchFlightControls,
+} from './TouchFlightControls.vue';
+import {
   default as UpgradeActions,
 } from './UpgradeActions.vue';
 import {
@@ -263,6 +266,8 @@ const {
   toggleDrivePipe,
   toggleDriveBoost,
   manualFlight,
+  touchFlightKey,
+  turnFlight,
   exitManualFlight,
   machinePriority,
   setMachinePriority,
@@ -609,6 +614,16 @@ function changeTransportPolicy(event: Event): void {
       @mousemove="point"
       @mouseleave="hovered = undefined"
       @click="interact"
+    />
+    <TouchFlightControls
+      v-if="
+        manualControls &&
+          manualFlight &&
+          !reward &&
+          (!panel || panel === 'cockpit' || panel === 'radar')
+      "
+      @flight-key="touchFlightKey"
+      @turn="turnFlight"
     />
     <input
       ref="loadFile"

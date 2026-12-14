@@ -28,6 +28,10 @@ fallback checks passed. [Build metadata](starter-deck-build.json) records the
 current source and tested bytes; the preceding publication's full simulation
 suite remains a separate baseline.
 
+## Mobile manual flight
+
+Choose Menu → Navigation → Enter manual mode. Hold the arrow pad to thrust, use two fingers to combine directions or turn while thrusting, and touch Brake to stop. Inputs release on cancellation, menus, focus loss and hidden tabs. Existing saves and flight physics are retained. In short landscape screens the pad sits on the right, clear of radar.
+
 ## Room restoration and finished output — 14 December 2026
 
 The compact starter shows clickable spanners on rooms awaiting restoration, with

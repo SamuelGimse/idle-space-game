@@ -1229,6 +1229,18 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
     close();
     update();
   }
+  function turnFlight(direction: -1 | 1): void {
+    if (!session.turnShip(direction))
+      inform(
+        session.manualFlightReady
+          ? 'Move clear of nearby objects to turn.'
+          : 'Callum is heading to the pilot seat.',
+      );
+    update();
+  }
+  function touchFlightKey(code: string, down: boolean): void {
+    session.setFlightKey(code, down);
+  }
   function releaseFlightKey(event: KeyboardEvent): void {
     session.setFlightKey(event.code, false);
   }
@@ -1588,13 +1600,7 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
       (event.code === 'KeyQ' || event.code === 'KeyE')
     ) {
       event.preventDefault();
-      if (!event.repeat && !session.turnShip(event.code === 'KeyQ' ? -1 : 1))
-        inform(
-          session.manualFlightReady
-            ? 'Move clear of nearby objects to turn.'
-            : 'Callum is heading to the pilot seat.',
-        );
-      update();
+      if (!event.repeat) turnFlight(event.code === 'KeyQ' ? -1 : 1);
       return;
     }
     if (session.setFlightKey(event.code, true)) {
@@ -1813,6 +1819,8 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
     toggleDrivePipe,
     toggleDriveBoost,
     manualFlight,
+    touchFlightKey,
+    turnFlight,
     exitManualFlight,
     machinePriority,
     setMachinePriority,
