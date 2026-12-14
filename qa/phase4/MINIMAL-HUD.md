@@ -2,7 +2,7 @@
 
 Branch: `codex/minimal-mobile-ui`, reconciled with GitHub `main` at
 `a44812d` through merge `e4fd41c`. This is a source candidate;
-published HTML, save namespaces, simulation and approved assets are unchanged.
+published HTML, save namespaces, physics and approved assets are unchanged.
 The owner selected **Nedre dock** on 14 December 2026. The existing
 `Arbeidsplan.md` remains the only planning worklist. Publication is a later step.
 
@@ -75,3 +75,46 @@ These are desktop Chromium and emulated touch results; no physical-phone or
 iOS Safari result is claimed. Layout selection and reconciliation with PR #112 are
 complete. Reviewer acceptance, integration and publication remain pending.
 No new stable build was generated or published.
+
+## Restoration, output and magnet follow-up
+
+Source baseline: `35730a9db208bce3eaa0bf137454ac98f3b44e6a` on the same branch.
+This bounded owner request adds clickable room repair markers, finished-output
+signals and the ordinary compact magnet menu. It does not change the worklist.
+
+- Locked supported rooms show a spanner and **Restore**, blue when available and
+  amber when requirements remain. Queued work shows its percentage; restored rooms
+  lose the marker. Clicking opens the existing room menu with actual requirements.
+- Finished machine output shows a green check and **Ready** until collection.
+  The pulse becomes steady under reduced effects. Signals use 44-pixel hit areas,
+  follow pan/zoom/ship heading, and hide in exterior and construction placement views.
+- Magnet controls contain current stats, paid upgrades and **Transfer to storage**.
+  Repeated requests share the physical Callum/Pip unloading workflow. No inventory
+  moves on click. Cargo capacity, route access, carried goods, exterior missions,
+  manual flight and pending equipment work remain guarded. Automatic unloading remains.
+  Its actions have 44-pixel minimum height and appear first on short landscape screens.
+
+Changed runtime files: `src/render/deckSignals.ts`, `fixtures.ts`, `scene.ts`,
+`src/sim/session.ts`, `src/ui/DeckView.vue`, `useDeckView.ts`, `deckView.css` and
+`MagnetConsole.vue`. Tests: `tests/deckSignals.test.ts`, `physicalMining.test.ts`,
+`qa/phase4/browser-deck-signals.py` and its `.github/workflows/phase4.yml` step.
+Documentation: this handoff and `docs/ship-design/COMPACT-STARTER.md`.
+
+Observed checks on this follow-up:
+
+- Targeted repair/output/mining checks: 21 tests passed. Full formatting, lint and
+  types passed; changed sources were formatted and checked again after UI adjustments.
+- Default `npm run verify` reached 451 passed and six five-second test timeouts.
+  The serial full-suite rerun reached 456 passed and one timeout in basic propulsion.
+  That last test then passed alone with the default timeout (2.51 seconds).
+  All 457 test cases passed across these runs; the original full verify command
+  itself did not finish green. Test assertions and repository timeout settings are unchanged.
+- All 13 smoke suites passed. The final Vite build passed.
+- The new browser regression covers the three repair markers, correct room menus,
+  queued state, a saved physical furnace output, opening its console and the two
+  magnet actions. It and the existing minimal HUD regression passed 320×568,
+  390×844, 844×390 and 1440×900. Screenshots are under `qa-output/deck-signals/`.
+
+Acceptance: source candidate for PR #114. Planning owner receives the final source
+SHA in the task handoff. Next: review the candidate and confirm CI before integration;
+stable publication remains a separate step. Physical mobile devices are unverified.

@@ -362,6 +362,7 @@ const idleElectricalDraw = {
 };
 
 export class CrewSession {
+  private collectorTransferRequested = false;
   readonly travel: Journey;
   readonly director: CrewDirector;
   readonly ellie: EllieRoutine;
@@ -3662,6 +3663,14 @@ export class CrewSession {
       if (seat && this.travel.canReach(seat)) return { ...seat, id: 'manual-flight' };
     }
     if (!this.travel.active?.id.startsWith('craft:')) this.production.releaseWork('primary');
+    if (!this.mining?.bufferedCount) this.collectorTransferRequested = false;
+    if (
+      this.collectorTransferRequested &&
+      this.canTransferCollector &&
+      this.miningOreWorker === 'callum' &&
+      !this.callumCargo
+    )
+      return this.mining?.destination(this.travel, this.miningStorageSpace) ?? null;
     const craft = this.production.craftingOrder;
     if (
       craft &&
@@ -4363,6 +4372,33 @@ export class CrewSession {
 
   get furnaceWorking(): boolean {
     return this.workingFurnaces.includes('furnace');
+  }
+
+  get outputReadyOrders(): readonly ProductionOrder[] {
+    return this.production.pending.filter((order) => order.status === 'ready-output');
+  }
+
+  get canTransferCollector(): boolean {
+    return (
+      !!this.mining?.bufferedCount &&
+      this.collectorAvailable &&
+      this.storageReady &&
+      this.miningStorageSpace &&
+      !this.systems.manualRequested &&
+      !this.exclusiveExteriorWork &&
+      !this.mining.pendingCount &&
+      !!this.mining.destination(
+        this.miningOreWorker === 'pip' ? this.bot.travel : this.travel,
+        true,
+        this.miningOreWorker,
+      )
+    );
+  }
+
+  requestCollectorTransfer(): boolean {
+    if (!this.canTransferCollector) return false;
+    this.collectorTransferRequested = true;
+    return true;
   }
 
   get productionSummary(): string {

@@ -97,6 +97,7 @@ test('compact mining resumes EVA repairs and timed unloading through a checkpoin
   }
 
   let session = starter();
+  equal(session.requestCollectorTransfer(), false, 'An empty or locked collector cannot transfer');
   restoreRoom(session, 'storage');
   deepStrictEqual(
     session.miningReadout?.bowCannons.map((mount) => mount.damaged),
@@ -129,6 +130,13 @@ test('compact mining resumes EVA repairs and timed unloading through a checkpoin
   equal(session.mining?.cannon.healthBar(asteroid), 0);
   session.setCourse('asteroid');
   until(session, () => session.systems.stopped && session.systems.withinRange('asteroid'), 240);
+  until(session, () => session.canTransferCollector, 180);
+  const buffered = session.miningReadout?.buffered;
+  const oreBefore = session.ironOre.total;
+  ok(session.requestCollectorTransfer());
+  ok(session.requestCollectorTransfer(), 'Repeated requests share the existing physical transfer');
+  equal(session.ironOre.total, oreBefore, 'Requesting transfer does not teleport cargo');
+  equal(session.miningReadout?.buffered, buffered);
   until(session, () => (session.miningReadout?.unloadSecondsRemaining ?? Infinity) < 1.3, 180);
   equal(session.travel.state, 'arrived');
   equal(session.travel.active?.id, 'mining:ore-pickup');

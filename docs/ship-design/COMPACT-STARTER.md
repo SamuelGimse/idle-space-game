@@ -23,6 +23,13 @@ legacy panels require `?starter=1&debug=1`.
 
 ## Rooms and access
 
+Locked rooms carry a clickable spanner marked **Restore**. Blue indicates an
+available restoration; amber opens the room's unmet requirements. After ordering,
+the marker shows work progress and disappears when the room becomes operational.
+Machines with finished output show a green check marked **Ready**; selecting it
+opens that machine. The soft pulse becomes a steady light with reduced effects.
+These markers retain a 44-pixel click target as the interior zoom changes.
+
 | Side  | Aft                  | Middle            | Forward               |
 | ----- | -------------------- | ----------------- | --------------------- |
 | North | Cargo and Collection | Greenhouse Galley | Living Quarters       |
@@ -130,6 +137,12 @@ the inner three quarters.
 
 The magnet's buffer has no capacity limit. It blinks red when there is cargo
 waiting in the buffer and the hold has no space to unload it.
+
+The ordinary magnet menu contains live statistics, its paid upgrade and
+**Transfer to storage**. Transfer requests use Callum or Pip and the existing
+timed unloading, without moving inventory immediately. The button is unavailable
+when the buffer is empty, Cargo is full, a route is blocked or exterior work or
+manual piloting prevents transfer. Automatic unloading remains active.
 
 The compact layout starts with a solar panel and a small chargeable battery.
 
