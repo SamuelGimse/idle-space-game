@@ -612,7 +612,8 @@ export class CrewSession {
       : null;
     if (this.mining) {
       this.mining.cannon.targetPreference = (target) => {
-        const material = target.mineral ?? target.ore ?? 'ironOre';
+        const material =
+          target.kind === 'comet' ? 'waterIce' : (target.mineral ?? target.ore ?? 'ironOre');
         if (this.skillBranch('mining', 'b'))
           return -[
             'ironOre',
@@ -2609,7 +2610,11 @@ export class CrewSession {
           this.exploration.canSalvage(this.systems.position, id),
       canMine,
       miningRequirement:
-        target.kind === 'asteroid' || target.kind === 'planet' ? this.miningRequirement(id) : null,
+        target.kind === 'asteroid' ||
+        target.kind === 'planet' ||
+        (this.starterDeck && target.kind === 'comet')
+          ? this.miningRequirement(id)
+          : null,
       cometSearch:
         target.kind === 'comet'
           ? {
@@ -2742,7 +2747,11 @@ export class CrewSession {
 
   private miningRequirement(id: SpaceTargetId): string | null {
     if (!this.cargoRestored) return 'Restore the Cargo Hold first';
-    if (this.mining && this.systems.target(id)?.kind === 'asteroid') {
+    if (
+      this.mining &&
+      (this.systems.target(id)?.kind === 'asteroid' ||
+        (this.starterDeck && this.systems.target(id)?.kind === 'comet'))
+    ) {
       if (!this.collectorAvailable) return 'Restore the Collection Room first';
       if (!this.mining.canOperateCannon) return 'Repair either bow cannon by EVA first';
       if (this.starterDeck) return 'Automatic cannon · fly in range or set a course';

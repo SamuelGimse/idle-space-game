@@ -13,6 +13,7 @@ import type {
 import {
   cometContainsSeeds,
   hashCoordinates,
+  isRichAsteroid,
   type SpaceTarget,
   type SpaceTargetId,
   type Universe,
@@ -23,6 +24,7 @@ const fragmentDrag = 0.8;
 const maxFragments = 4096;
 const maxProjectiles = 32;
 const firstComet = 'sector:0:0:comet';
+export const cometIceYield = 8;
 const fixedStep = 1 / 30;
 const epsilon = 1e-8;
 export const miningImpactLifetime = 0.55;
@@ -131,8 +133,20 @@ function validPoint(point: FloorTile): boolean {
   );
 }
 
-function maximumHealth(target: SpaceTarget): number {
-  return target.kind === 'comet' ? 2 : Math.ceil(target.stock / 2);
+function maximumHealth(target: SpaceTarget, expanded = false): number {
+  return target.kind === 'comet'
+    ? 2
+    : expanded && isRichAsteroid(target)
+      ? target.stock * 2
+      : Math.ceil(target.stock / 2);
+}
+
+function seedComet(id: SpaceTargetId): boolean {
+  return id === firstComet || cometContainsSeeds(id);
+}
+
+function fragmentYield(target: SpaceTarget): number {
+  return target.kind === 'comet' ? cometIceYield + Number(seedComet(target.id)) : target.stock;
 }
 
 function fragmentId(parentId: string, ordinal: number): string {
@@ -267,43 +281,44 @@ export class MiningCannon {
   private yieldsFragments(target: SpaceTarget): boolean {
     return (
       target.kind === 'asteroid' ||
-      (this.expanded && target.kind === 'wreck') ||
-      (this.expanded &&
-        target.kind === 'comet' &&
-        (target.id === firstComet || cometContainsSeeds(target.id)))
+      (this.expanded && (target.kind === 'wreck' || target.kind === 'comet'))
     );
   }
 
   hasReleasedSeed(id: SpaceTargetId): boolean {
-    return this.emitted.has(id) || this.retired.has(id);
+    return seedComet(id) && (this.emitted.has(id) || this.retired.has(id));
+  }
+
+  cometFragmentMaterial(id: string): 'frozenSeeds' | 'waterIce' {
+    const source = fragmentSource(id);
+    return source && seedComet(source) && id === fragmentId(source, 0) ? 'frozenSeeds' : 'waterIce';
   }
 
   breakComet(id: SpaceTargetId, source: FloorTile): boolean {
     const comet = this.universe.target(id);
     if (!this.expanded || comet?.kind !== 'comet' || !validPoint(source)) return false;
-    const releasesSeed = this.yieldsFragments(comet);
-    if (releasesSeed && this.activeFragments >= maxFragments) return false;
+    const quantity = fragmentYield(comet);
+    if (this.activeFragments + quantity > maxFragments) return false;
     if (!this.universe.consume(id)) return false;
     this.damage.delete(id);
-    if (releasesSeed) {
-      const dx = source.x - comet.position.x;
-      const dy = source.y - comet.position.y;
-      const distance = Math.hypot(dx, dy);
-      const direction =
-        distance > epsilon ? { x: dx / distance, y: dy / distance } : { x: -1, y: 0 };
-      const position = {
-        x: comet.position.x + direction.x * (comet.radius + 4),
-        y: comet.position.y + direction.y * (comet.radius + 4),
-      };
-      this.emitFragment(id, 0, position, { x: direction.x * 30, y: direction.y * 30 });
-      this.emitted.set(id, 1);
+    const dx = source.x - comet.position.x;
+    const dy = source.y - comet.position.y;
+    const distance = Math.hypot(dx, dy);
+    const direction = distance > epsilon ? { x: dx / distance, y: dy / distance } : { x: -1, y: 0 };
+    const position = {
+      x: comet.position.x + direction.x * (comet.radius + 4),
+      y: comet.position.y + direction.y * (comet.radius + 4),
+    };
+    for (let ordinal = 0; ordinal < quantity; ordinal++) {
+      this.emitFragment(id, ordinal, position, { x: direction.x * 30, y: direction.y * 30 });
     }
+    this.emitted.set(id, quantity);
     return true;
   }
 
   private targetHealth(target: SpaceTarget): number {
     return this.universe.remaining(target.id)
-      ? (this.damage.get(target.id) ?? maximumHealth(target))
+      ? (this.damage.get(target.id) ?? maximumHealth(target, this.expanded))
       : 0;
   }
 
@@ -315,7 +330,7 @@ export class MiningCannon {
   healthBar(target: SpaceTarget): number | undefined {
     const health = this.damage.get(target.id);
     if (health !== undefined && this.universe.remaining(target.id))
-      return health / maximumHealth(target);
+      return health / maximumHealth(target, this.expanded);
     if (this.visibleImpacts.some((impact) => impact.shattered && impact.targetId === target.id))
       return 0;
     return undefined;
@@ -404,7 +419,8 @@ export class MiningCannon {
           (selection?.wreck ? target.kind === 'wreck' : target.kind !== 'wreck') &&
           (!selection?.targetId || target.id === selection.targetId) &&
           (!selection?.mineral ||
-            (target.mineral ?? target.ore ?? 'ironOre') === selection.mineral) &&
+            (target.kind === 'comet' ? 'waterIce' : (target.mineral ?? target.ore ?? 'ironOre')) ===
+              selection.mineral) &&
           this.extractionAllowed(target) &&
           this.targetHealth(target) > 0 &&
           !this.universe.hasExtractionReservation(target.id) &&
@@ -415,7 +431,11 @@ export class MiningCannon {
           ) >= 0 &&
           gap(muzzle, target) <= range &&
           (!this.yieldsFragments(target) ||
-            this.activeFragments + this.universe.remaining(target.id) <= maxFragments) &&
+            this.activeFragments +
+              (target.kind === 'comet'
+                ? fragmentYield(target)
+                : this.universe.remaining(target.id)) <=
+              maxFragments) &&
           (!clearShot || clearShot(this.shotEnd(muzzle, target.position, target))),
       )
       .sort(
@@ -802,7 +822,7 @@ export class MiningCannon {
         cannon.damage.has(id) ||
         !Number.isFinite(health) ||
         health <= 0 ||
-        health >= maximumHealth(target)
+        health >= maximumHealth(target, expanded)
       )
         throw new Error('Invalid mining target health');
       cannon.damage.set(id, health);
@@ -816,7 +836,7 @@ export class MiningCannon {
         cannon.retired.has(id) ||
         !Number.isSafeInteger(quantity) ||
         quantity <= 0 ||
-        quantity > target.stock
+        quantity > fragmentYield(target)
       )
         throw new Error('Invalid retired fragments');
       cannon.retired.set(id, quantity);
@@ -833,7 +853,7 @@ export class MiningCannon {
         cannon.retired.has(id) ||
         !Number.isSafeInteger(quantity) ||
         quantity <= 0 ||
-        quantity > target.stock
+        quantity > fragmentYield(target)
       )
         throw new Error('Invalid emitted ore');
       cannon.emitted.set(id, quantity);

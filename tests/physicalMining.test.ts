@@ -205,7 +205,7 @@ test('a compact turret tracks a copper asteroid aft, uses the clear mount, and r
   const world = createStarterHome(false);
   const session = new CrewSession(world);
   const mining = session.mining;
-  const copper = session.systems.target('sector:-2:2:mineral');
+  const copper = session.systems.target('sector:6:4:mineral');
   const [port, starboard] = miningMounts(world)?.bow ?? [];
   ok(mining && copper && copper.ore === 'copperOre' && port && starboard);
   const relative = rotateShipPoint(
@@ -264,7 +264,7 @@ for (const [cannonId, forward] of [
   });
 }
 
-test('a moving comet releases one frozen seed that survives reload and reaches storage by magnet', () => {
+test('a moving comet releases water ice and one frozen seed that survive reload and reach storage by magnet', () => {
   const make = () => new CrewSession(createStarterHome(false), undefined, 0);
   let session = make();
   const cometId = 'sector:0:0:comet';
@@ -305,7 +305,7 @@ test('a moving comet releases one frozen seed that survives reload and reaches s
   equal(session.mining?.cannon.healthBar(comet), 0);
   equal(session.systems.universe.remaining(cometId), 0);
   equal(session.frozenSeeds.total, 0);
-  equal(session.mining?.cannon.fragmentCount, 1);
+  equal(session.mining?.cannon.fragmentCount, 9);
   ok(session.mining?.cannon.impacts.some((impact) => impact.ice && impact.shattered));
   const cracked = session.snapshot();
   session = make();
@@ -324,12 +324,16 @@ test('a moving comet releases one frozen seed that survives reload and reaches s
     heading: 2,
     position: { x: fragment.position.x - reach.x, y: fragment.position.y - reach.y - 46 },
   });
-  until(session, () => mining.bufferedCount === 1, 20);
+  until(session, () => mining.bufferedCount >= 1, 20);
   equal(session.frozenSeeds.total, 0);
   const captured = session.snapshot();
   session = make();
   session.restore(captured);
-  until(session, () => session.frozenSeeds.total === 1, 80);
+  until(
+    session,
+    () => session.frozenSeeds.total === 1 && session.materialStock.waterIce?.total === 8,
+    100,
+  );
   equal(session.mining?.cannon.fragmentCount, 0);
   equal(session.ironOre.total, 0);
   equal(session.searchComet(cometId), null);

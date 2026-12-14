@@ -36,7 +36,8 @@ New compact expeditions start with the **Black Hole Storage Coffin** already abo
 and an empty exterior near the ship. The starter wreck and mineral deposits are
 farther away, outside a 3,000-world-unit clear area. The first iron signal remains
 charted so early production has a reachable destination. Cargo restoration,
-terminal locks, repair costs and starting resources retain their existing rules.
+terminal locks and starting resources retain their existing rules.
+The resource balance below updates newly ordered repairs; existing orders keep their paid costs.
 Svale is optional and gives ordinary salvage when the coffin is already owned.
 
 Old checkpoints keep their original object positions, courses and coffin progression.
@@ -147,15 +148,23 @@ Repeated analysis of a completed specimen is rejected.
 3. Bring ore into the collector. A green pulse indicates a buffered fragment.
    A worker must reach the intake and unload it. Each item transfers to storage
    after two seconds of unloading.
-4. Restore the furnace and smelt ore into iron bars. Unlock Workshop and the
-   Build PC with the existing bar-based restoration.
+4. Restore Workshop for two scrap after Cargo to unlock the Build PC. The furnace
+   remains a separate three-scrap repair for smelting ore.
 5. Install the sheet press and rod machine after restoring the basic Workshop.
    The manual workbench and fabricator continue to support initial crafting.
 6. Pip starts damaged in Cargo. Restore the Workshop and order the repair
-   for three iron bars. Callum carries Pip to the Workshop and welds for
+   for three scrap. Callum carries Pip to the Workshop and welds for
    one minute of active work. Pip blinks blue while charging.
 7. Build a dedicated Robot Bay, Advanced Workshop or Probe Bay at an expansion
    hatch as materials allow.
+
+Workshop and Pip together use the five scrap recovered from Cargo, without
+mining iron first. Players can instead spend three scrap on the furnace and
+recover more scrap outside. Workshop can recover one metal plate or mechanical
+part from two scrap, alongside the existing iron recipes. Sheet press and rod
+machine restoration each use two scrap. Greenhouse restoration uses two silicates
+after Cargo. Iron remains useful for rods, smelting, construction and upgrades.
+Old queued repairs retain their original materials, reservations and progress.
 
 The starter magnet reaches 320 source pixels from the ship center in every direction.
 Its visible field shares that center. Captured material travels to the physical
@@ -232,8 +241,12 @@ transports recovered ore from the cradle to the Storage Coffin.
 Compact starter also has sparse ambient salvage: mostly scrap, with occasional iron ore in deep space. Planet rings contain two to five scrap fragments travelling opposite the ship's orbital direction. The powered magnet captures them into its normal buffer, and Callum or Pip unloads them through the usual storage workflow. A recovered source returns after 30 minutes of simulation time; uncollected drift and in-progress capture survive save/load. The initial scripted recovery routes are kept clear of free-floating salvage. Orbit clearance beyond the enclosing hull radius is 70 source pixels (formerly 46).
 
 Rare giant planets span several sectors. Distant wrecks range from small
-derelicts to large installations. Search an ice comet while stopped in range.
-A successful search stores frozen seeds in the Storage Coffin.
+derelicts to large installations. Set a course for an ice comet or fly within
+cannon range. Mining releases eight water-ice fragments, with one additional
+frozen seed when present. The magnet captures them and Callum or Pip unloads
+them into storage. Comets without seeds still supply ice. Damage, drifting
+fragments, captured cargo and depletion survive save/load. Previously depleted
+comets stay depleted; old seed-only fragments retain their original contents.
 
 ## Deep Space Exploration
 
@@ -246,6 +259,13 @@ Fresh games start in a quiet three-by-three block of sectors with the Svale
 wreck and an iron asteroid. Planets, copper, titanium and the first alien
 ruin are farther out. Iron is the most common asteroid resource. Farther from
 Svale, empty sectors separate ore fields, wrecks and signals.
+New expeditions place rich deposits outside a 12,288-world-unit neighbourhood
+around the starting point. The large iron field and copper outcrop are distant
+destinations; the small first iron asteroid, silicates and ice stay accessible.
+Copper, titanium, core minerals, prism dust and deposits with at least 20 units
+have two health per unit of stock, four times the previous durability. Ordinary
+small asteroids retain their earlier health. Existing expeditions keep fixed
+deposit positions, and recorded procedural contacts and active routes remain valid.
 Drifting scrap is sparse between planets, with separate scrap rings around the
 worlds themselves. The regular planet pattern spans twice the previous distance. Uncharted outer worlds
 have larger silhouettes, with the largest giants up to 65% wider. Charted worlds

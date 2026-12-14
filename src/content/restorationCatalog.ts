@@ -153,11 +153,37 @@ const previousStarterPipRecipe: RestorationRecipe = {
   service: 'Commission Pip at the first charger in Cargo + Collection.',
 };
 
+const starterPipWeldingRecipe: RestorationRecipe = {
+  ...restorationRecipes.pip,
+  quantity: 3,
+  seconds: 60,
+  prerequisites: ['storage', 'makerLab'],
+  service: 'Bring the damaged Pip from Cargo to the Workshop for welding.',
+};
+
 const starterRecipes: Partial<Record<RestorationId, RestorationRecipe>> = {
   storage: {
     ...restorationRecipes.storage,
     name: 'Cargo + Collection',
     service: 'Start the magnetic collector, recover scrap and activate the Work PC.',
+  },
+  makerLab: {
+    ...restorationRecipes.makerLab,
+    material: 'scrap',
+    prerequisites: ['storage'],
+  },
+  greenhouse: {
+    ...restorationRecipes.greenhouse,
+    material: 'silicates',
+    prerequisites: ['storage'],
+  },
+  sheetPress: {
+    ...restorationRecipes.sheetPress,
+    material: 'scrap',
+  },
+  rodMachine: {
+    ...restorationRecipes.rodMachine,
+    material: 'scrap',
   },
   researchLab: {
     ...restorationRecipes.researchLab,
@@ -170,11 +196,8 @@ const starterRecipes: Partial<Record<RestorationId, RestorationRecipe>> = {
     service: 'Restore the launch cradle above the Airlock floor hatch.',
   },
   pip: {
-    ...restorationRecipes.pip,
-    quantity: 3,
-    seconds: 60,
-    prerequisites: ['storage', 'makerLab'],
-    service: 'Bring the damaged Pip from Cargo to the Workshop for welding.',
+    ...starterPipWeldingRecipe,
+    material: 'scrap',
   },
 };
 
@@ -189,13 +212,24 @@ export function restorationRecipe(id: string, starterDeck = false): RestorationR
 }
 
 export function restorationOrderRecipe(
-  order: { roomId: RestorationId; pipRepair?: string; humanoidRepair?: string },
+  order: {
+    roomId: RestorationId;
+    pipRepair?: string;
+    humanoidRepair?: string;
+    salvageRecipe?: true;
+  },
   starterDeck: boolean,
 ): RestorationRecipe {
   if (starterDeck && order.roomId === 'pip' && order.pipRepair === undefined)
     return previousStarterPipRecipe;
   if (starterDeck && order.roomId === 'humanoid' && order.humanoidRepair === undefined)
     return { ...restorationRecipes.humanoid, quantity: 3 };
+  // Orders already reserved or carried keep their original material and prerequisites.
+  if (starterDeck && !order.salvageRecipe) {
+    if (order.roomId === 'pip') return starterPipWeldingRecipe;
+    if (['makerLab', 'greenhouse', 'sheetPress', 'rodMachine'].includes(order.roomId))
+      return restorationRecipes[order.roomId];
+  }
   return (
     (starterDeck ? starterRecipes[order.roomId] : undefined) ?? restorationRecipes[order.roomId]
   );

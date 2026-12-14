@@ -362,7 +362,10 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
       if (room === 'sheetPress') return recipe.id === 'pressSheet';
       if (room === 'rodMachine') return recipe.id === 'formRod';
       if (room === 'advancedWorkshop') return recipe.stationId === 'advancedWorkbench';
-      return room === 'makerLab' && (recipe.id === 'craftPlate' || recipe.id === 'craftPart');
+      return (
+        room === 'makerLab' &&
+        ['craftPlate', 'craftPart', 'salvagePlate', 'salvagePart'].includes(recipe.id)
+      );
     });
   });
   const canOrder = computed(() => {
