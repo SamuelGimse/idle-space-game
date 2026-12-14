@@ -158,7 +158,6 @@ import {
   wreckOre,
 } from './exploration.ts';
 import {
-  brakingAcceleration,
   type CruiseCourse,
   ShipSystems,
 } from './flight.ts';
@@ -2416,7 +2415,7 @@ export class CrewSession {
       maxSpeed: propulsion.maximumSpeed,
       velocity,
       thrust: Math.hypot(thrust.x, thrust.y),
-      maxThrust: Math.max(propulsion.acceleration, brakingAcceleration),
+      maxThrust: Math.max(propulsion.acceleration, propulsion.brakingAcceleration),
       propulsion: this.starterDeck ? propulsion : null,
       driveEquipment: this.starterDeck ? systems.basicPropulsion : null,
       enginesOn: systems.enginesOn,

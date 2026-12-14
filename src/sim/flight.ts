@@ -48,6 +48,7 @@ const flightKeys = ['KeyW', 'KeyA', 'KeyS', 'KeyD'] as const;
 export const acceleration = 32;
 export const maximumSpeed = 96;
 export const brakingAcceleration = 48;
+const compactFlightMultiplier = 4;
 const epsilon = 1e-7;
 const solarArrayWatts = 100;
 const starterBatteryCapacity = 2400;
@@ -267,6 +268,15 @@ export class ShipSystems {
   get speed(): number {
     return length(this.motion);
   }
+  private get flightScale(): number {
+    return this.ship.starterDeck ? compactFlightMultiplier : 1;
+  }
+  private get baseMaximumSpeed(): number {
+    return maximumSpeed * this.flightScale;
+  }
+  private get brakingRate(): number {
+    return brakingAcceleration * this.flightScale;
+  }
   get enginesOn(): boolean {
     return length(this.force) > epsilon;
   }
@@ -339,6 +349,7 @@ export class ShipSystems {
       mass,
       acceleration: drive.acceleration,
       maximumSpeed: drive.maximumSpeed,
+      brakingAcceleration: this.brakingRate,
     };
   }
 
@@ -404,7 +415,8 @@ export class ShipSystems {
   }
 
   private driveStep(dt: number, mass = this.mass): DriveStep {
-    const engineAcceleration = (acceleration * this.referenceHullMass) / mass;
+    const engineAcceleration = (acceleration * this.flightScale * this.referenceHullMass) / mass;
+    const baseSpeed = this.baseMaximumSpeed;
     const electricAcceleration =
       engineAcceleration * (this.electricDrives + this.extraBoostDrives() * boostThrustBonus);
     const requestedFuel = dt * boostFuelPerSecond * this.pilotEfficiency();
@@ -416,17 +428,17 @@ export class ShipSystems {
         acceleration: electricAcceleration,
         maximumSpeed:
           this.extraBoostDrives() > 0
-            ? Math.max(boostedSpeed, maximumSpeed * this.engineSpeed().boost)
+            ? Math.max(boostedSpeed * this.flightScale, baseSpeed * this.engineSpeed().boost)
             : this.boostFuel
-              ? boostElectricSpeed
-              : Math.max(maximumSpeed, maximumSpeed * this.engineSpeed().electric),
+              ? boostElectricSpeed * this.flightScale
+              : Math.max(baseSpeed, baseSpeed * this.engineSpeed().electric),
         fuel: 0,
       };
     }
     return {
       acceleration:
         electricAcceleration + (engineAcceleration * boostThrustBonus * fuel) / requestedFuel,
-      maximumSpeed: Math.max(boostedSpeed, maximumSpeed * this.engineSpeed().boost),
+      maximumSpeed: Math.max(boostedSpeed * this.flightScale, baseSpeed * this.engineSpeed().boost),
       fuel,
     };
   }
@@ -859,14 +871,17 @@ export class ShipSystems {
         if (unit.kind === 'Boost Engine')
           return Math.max(
             limit,
-            maximumSpeed * ([1, 1.2, 2.1, 2.5, 3][level - 1] ?? 1),
-            boostedSpeed,
+            this.baseMaximumSpeed * ([1, 1.2, 2.1, 2.5, 3][level - 1] ?? 1),
+            boostedSpeed * this.flightScale,
           );
         if (unit.kind === 'Electric Engine')
-          return Math.max(limit, maximumSpeed * ([1, 1.2, 1.4, 1.65, 1.9][level - 1] ?? 1));
+          return Math.max(
+            limit,
+            this.baseMaximumSpeed * ([1, 1.2, 1.4, 1.65, 1.9][level - 1] ?? 1),
+          );
         return limit;
       },
-      legacyBoost ? boostedSpeed : maximumSpeed,
+      legacyBoost ? boostedSpeed * this.flightScale : this.baseMaximumSpeed,
     );
   }
 
@@ -917,7 +932,12 @@ export class ShipSystems {
     if (!canOccupy(point, hull, nearby)) return false;
     const { x, y } = difference(point, this.location);
     const heading = ((Math.atan2(x, -y) * 180) / Math.PI + 360) % 360;
-    return this.setCruise({ heading, speed: maximumSpeed, obstacles: 'avoid', waypoint: point });
+    return this.setCruise({
+      heading,
+      speed: this.baseMaximumSpeed,
+      obstacles: 'avoid',
+      waypoint: point,
+    });
   }
 
   private planCruise(course: CruiseCourse): FloorTile[] {
@@ -1001,14 +1021,11 @@ export class ShipSystems {
     const before = this.speed;
     const courseSpeed = Math.min(course.speed, drive.maximumSpeed);
     const desired = halt
-      ? Math.min(courseSpeed, Math.sqrt(2 * brakingAcceleration * distance))
+      ? Math.min(courseSpeed, Math.sqrt(2 * this.brakingRate * distance))
       : courseSpeed;
     const speed = Math.max(
       0,
-      Math.min(
-        before + drive.acceleration * dt,
-        Math.max(before - brakingAcceleration * dt, desired),
-      ),
+      Math.min(before + drive.acceleration * dt, Math.max(before - this.brakingRate * dt, desired)),
     );
     const travel = ((before + speed) * dt) / 2;
     this.burnFuel(drive, speed - before, dt);
@@ -1104,15 +1121,12 @@ export class ShipSystems {
       this.move(this.location, dt);
       return;
     }
-    const active = Math.min(dt, speed / brakingAcceleration);
+    const active = Math.min(dt, speed / this.brakingRate);
     const direction = scaled(before, 1 / speed);
-    this.force = scaled(direction, -brakingAcceleration);
-    this.motion = scaled(direction, Math.max(0, speed - brakingAcceleration * active));
+    this.force = scaled(direction, -this.brakingRate);
+    this.motion = scaled(direction, Math.max(0, speed - this.brakingRate * active));
     this.move(
-      plus(
-        this.location,
-        scaled(direction, speed * active - 0.5 * brakingAcceleration * active ** 2),
-      ),
+      plus(this.location, scaled(direction, speed * active - 0.5 * this.brakingRate * active ** 2)),
       dt,
     );
     if (this.speed <= epsilon) {
@@ -1161,7 +1175,7 @@ export class ShipSystems {
     const before = this.speed;
     if (this.ship.starterDeck && this.universe.time >= this.nextCourseCheck) {
       this.nextCourseCheck = this.universe.time + 0.75;
-      const horizon = Math.min(distance, before ** 2 / (2 * brakingAcceleration) + 115);
+      const horizon = Math.min(distance, before ** 2 / (2 * this.brakingRate) + 115);
       const ahead = plus(this.location, scaled(direction, horizon));
       const hull = this.hull;
       const hazards = this.universe.inBounds(
@@ -1185,17 +1199,16 @@ export class ShipSystems {
       }
     }
     const approachBrake =
-      brakingAcceleration * (precision >= 2 ? Math.min(1, this.referenceHullMass / this.mass) : 1);
+      this.brakingRate * (precision >= 2 ? Math.min(1, this.referenceHullMass / this.mass) : 1);
     const cruiseLimit = economy ? drive.maximumSpeed * 0.85 : drive.maximumSpeed;
     const precisionLimit =
-      precision && distance < 400 ? maximumSpeed * (precision >= 3 ? 0.45 : 0.6) : Infinity;
+      precision && distance < 400
+        ? this.baseMaximumSpeed * (precision >= 3 ? 0.45 : 0.6)
+        : Infinity;
     const desired = Math.min(cruiseLimit, precisionLimit, Math.sqrt(2 * approachBrake * distance));
     const speed = Math.max(
       0,
-      Math.min(
-        before + drive.acceleration * dt,
-        Math.max(before - brakingAcceleration * dt, desired),
-      ),
+      Math.min(before + drive.acceleration * dt, Math.max(before - this.brakingRate * dt, desired)),
     );
     const travel = ((before + speed) * dt) / 2;
     this.burnFuel(drive, speed - before, dt);
@@ -1233,8 +1246,9 @@ export class ShipSystems {
     const offset = difference(this.location, planet.position);
     const radius = length(offset);
     const electricAcceleration =
-      (acceleration * this.electricDrives * this.referenceHullMass) / this.mass;
-    const speed = Math.min(orbitSpeed, this.speed + electricAcceleration * dt);
+      (acceleration * this.flightScale * this.electricDrives * this.referenceHullMass) / this.mass;
+    const orbitalLimit = orbitSpeed * this.flightScale;
+    const speed = Math.min(orbitalLimit, this.speed + electricAcceleration * dt);
     const travel = speed * dt;
     const radiusChange = Math.max(-travel, Math.min(travel, this.orbitRadius(planet) - radius));
     const nextRadius = radius + radiusChange;
@@ -1246,7 +1260,7 @@ export class ShipSystems {
     });
     const motion = scaled(difference(next, this.location), 1 / dt);
     if (!this.move(next, dt)) return;
-    if (speed < orbitSpeed) this.force = scaled(difference(motion, this.motion), 1 / dt);
+    if (speed < orbitalLimit) this.force = scaled(difference(motion, this.motion), 1 / dt);
     this.motion = motion;
   }
 
@@ -1289,7 +1303,7 @@ export class ShipSystems {
     } else {
       const before = this.motion;
       const drive = this.driveStep(dt);
-      const limit = Math.max(drive.maximumSpeed, length(before) - brakingAcceleration * dt);
+      const limit = Math.max(drive.maximumSpeed, length(before) - this.brakingRate * dt);
       if (this.manualRequested && atPilot) {
         const x = Number(this.pressed.has('KeyD')) - Number(this.pressed.has('KeyA'));
         const y = Number(this.pressed.has('KeyS')) - Number(this.pressed.has('KeyW'));

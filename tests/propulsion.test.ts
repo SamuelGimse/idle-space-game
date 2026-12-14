@@ -9,12 +9,14 @@ import {
 } from '../src/content/home.ts';
 import {
   acceleration,
-  maximumSpeed,
   ShipSystems,
 } from '../src/sim/flight.ts';
 import {
   Inventory,
 } from '../src/sim/inventory.ts';
+
+const compactAcceleration = 128;
+const compactMaximumSpeed = 384;
 
 function fly(systems: ShipSystems, seconds: number): number {
   systems.manualRequested = true;
@@ -22,6 +24,70 @@ function fly(systems: ShipSystems, seconds: number): number {
   systems.tick(seconds, true);
   return systems.speed;
 }
+
+test('compact flight reaches 24 metres per second, coasts, and brakes to rest in two seconds', () => {
+  const systems = new ShipSystems(createStarterHome());
+  expect(systems.propulsion.brakingAcceleration).toBe(192);
+  expect(fly(systems, 3)).toBeCloseTo(compactMaximumSpeed);
+  expect(systems.position.y).toBeCloseTo(-576);
+  systems.setKey('KeyW', false);
+  systems.tick(1, true);
+  expect(systems.speed).toBeCloseTo(compactMaximumSpeed);
+  expect(systems.enginesOn).toBe(false);
+  systems.brake();
+  systems.tick(2, true);
+  expect(systems.speed).toBeCloseTo(0);
+  expect(systems.position.y).toBeCloseTo(-1344);
+  expect(systems.collisions).toBe(0);
+
+  const legacy = new ShipSystems(createHome());
+  expect(legacy.propulsion.maximumSpeed).toBe(96);
+  expect(legacy.propulsion.brakingAcceleration).toBe(48);
+  expect(fly(legacy, 3)).toBeCloseTo(96);
+});
+
+test('older compact momentum and explicit cruise speeds survive while new waypoints use the faster drive', () => {
+  const systems = new ShipSystems(createStarterHome());
+  systems.restore({ ...systems.snapshot(), velocity: { x: 0, y: -96 } });
+  expect(systems.speed).toBe(96);
+  expect(fly(systems, 1)).toBeCloseTo(224);
+  systems.brake();
+  systems.tick(2, true);
+  systems.manualRequested = false;
+  expect(systems.setCruise({ heading: 0, speed: 48, obstacles: 'avoid' })).toBe(true);
+  const checkpoint = systems.snapshot();
+  const restored = new ShipSystems(createStarterHome());
+  restored.restore(checkpoint);
+  expect(restored.cruiseCourse?.speed).toBe(48);
+  expect(restored.snapshot()).toEqual(checkpoint);
+  expect(restored.setWaypoint({ x: 0, y: -2000 })).toBe(true);
+  expect(restored.cruiseCourse?.speed).toBe(compactMaximumSpeed);
+  restored.tick(30, false);
+  expect(restored.position).toEqual({ x: 0, y: -2000 });
+  expect(restored.stopped).toBe(true);
+  expect(restored.collisions).toBe(0);
+});
+
+test('swept contact stops the compact hull at its faster electric and boost limits', () => {
+  for (const speed of [compactMaximumSpeed, compactMaximumSpeed * 2.1]) {
+    const systems = new ShipSystems(createStarterHome(false), true);
+    if (speed > compactMaximumSpeed) expect(systems.installAuxiliaryBoostDrive()).toBe(true);
+    const asteroid = systems.target('asteroid');
+    if (!asteroid) throw new Error('Missing starter asteroid');
+    const right = Math.max(...systems.hull.map((part) => part.x + part.width));
+    const contactX = asteroid.position.x - asteroid.radius - right;
+    systems.restore({
+      ...systems.snapshot(),
+      position: { x: contactX - 2, y: asteroid.position.y },
+      velocity: { x: speed, y: 0 },
+    });
+    systems.tick(1, false);
+    expect(systems.collisions).toBe(1);
+    expect(systems.position.x).toBeLessThanOrEqual(contactX);
+    expect(systems.speed).toBe(0);
+    expect(systems.furnaceDamaged).toBe(true);
+  }
+});
 
 test('doubling compact ship mass with cargo halves acceleration until a second drive is added', () => {
   const empty = new ShipSystems(createStarterHome());
@@ -31,19 +97,19 @@ test('doubling compact ship mass with cargo halves acceleration until a second d
   expect(twoDrives.installAuxiliaryElectricDrive()).toBe(true);
   expect(twoDrives.installAuxiliaryElectricDrive()).toBe(false);
   expect(loaded.propulsion.mass).toBe(empty.propulsion.mass * 2);
-  expect(empty.propulsion.acceleration).toBe(acceleration);
-  expect(twoDrives.propulsion.acceleration).toBe(acceleration);
+  expect(empty.propulsion.acceleration).toBe(compactAcceleration);
+  expect(twoDrives.propulsion.acceleration).toBe(compactAcceleration);
   const unloadedSpeed = fly(empty, 0.5);
   expect(empty.installAuxiliaryElectricDrive()).toBe(false);
   expect(fly(loaded, 0.5)).toBeCloseTo(unloadedSpeed / 2);
   expect(fly(twoDrives, 0.5)).toBeCloseTo(unloadedSpeed);
-  expect(twoDrives.propulsion.maximumSpeed).toBe(maximumSpeed);
+  expect(twoDrives.propulsion.maximumSpeed).toBe(compactMaximumSpeed);
 
   const material = 'ironOre';
   expect(cargo.reserve('move-load', material, cargo.totalUnits)).toBe(true);
-  expect(loaded.propulsion.acceleration).toBe(acceleration / 2);
+  expect(loaded.propulsion.acceleration).toBe(compactAcceleration / 2);
   expect(cargo.withdraw('move-load', material, cargo.totalUnits)).toBe(true);
-  expect(loaded.propulsion.acceleration).toBe(acceleration);
+  expect(loaded.propulsion.acceleration).toBe(compactAcceleration);
 });
 
 test('keeps the compact auxiliary electric drive across reload and rejects it on legacy hulls', () => {
@@ -90,12 +156,12 @@ test('thirty seconds of additional thrust spend one connected Drive Fuel across 
   if (!feed) throw new Error('Missing boost fuel feed');
   expect(feed.fill('driveFuel', 1)).toBe(1);
   expect(systems.requestBoost(true)).toBe(true);
-  expect(systems.propulsion.maximumSpeed).toBeCloseTo(maximumSpeed * 1.4);
+  expect(systems.propulsion.maximumSpeed).toBeCloseTo(compactMaximumSpeed * 1.4);
 
   feed.setConnected(true);
   systems.tick(1, false);
   expect(remainingFuel(systems)).toBeCloseTo(1);
-  expect(fly(systems, 10)).toBeCloseTo(40);
+  expect(fly(systems, 10)).toBeCloseTo(160);
   const checkpoint = systems.snapshot();
   expect(remainingFuel(systems)).toBeCloseTo(2 / 3, 6);
 
@@ -103,9 +169,9 @@ test('thirty seconds of additional thrust spend one connected Drive Fuel across 
   resumed.restore(checkpoint);
   expect(resumed.snapshot()).toEqual(checkpoint);
   expect(remainingFuel(resumed)).toBeCloseTo(2 / 3, 6);
-  expect(fly(resumed, 20)).toBeCloseTo(120, 3);
+  expect(fly(resumed, 20)).toBeCloseTo(480, 3);
   expect(remainingFuel(resumed)).toBeCloseTo(0, 6);
-  expect(resumed.propulsion.maximumSpeed).toBeCloseTo(maximumSpeed * 1.4);
+  expect(resumed.propulsion.maximumSpeed).toBeCloseTo(compactMaximumSpeed * 1.4);
 });
 
 test('a fueled boost drive raises top speed and loss of its pipe returns gradually to electric speed', () => {
@@ -117,7 +183,7 @@ test('a fueled boost drive raises top speed and loss of its pipe returns gradual
   expect(feed.fill('driveFuel', 1)).toBe(1);
   feed.setConnected(true);
   expect(systems.requestBoost(true)).toBe(true);
-  expect(fly(systems, 3)).toBeCloseTo(maximumSpeed * 2.1);
+  expect(fly(systems, 3)).toBeCloseTo(compactMaximumSpeed * 2.1);
   expect(remainingFuel(systems)).toBeGreaterThan(0);
 
   expect(systems.setKey('KeyW', false)).toBe(true);
@@ -126,12 +192,12 @@ test('a fueled boost drive raises top speed and loss of its pipe returns gradual
   const remaining = remainingFuel(systems);
   systems.tick(0.25, true);
   expect(systems.speed).toBeLessThan(lastSpeed);
-  expect(systems.speed).toBeGreaterThan(maximumSpeed * 1.4);
+  expect(systems.speed).toBeGreaterThan(compactMaximumSpeed * 1.4);
   expect(remainingFuel(systems)).toBe(remaining);
 
   const resumed = new ShipSystems(createStarterHome());
   resumed.restore(systems.snapshot());
   resumed.tick(1.5, true);
-  expect(resumed.speed).toBeCloseTo(maximumSpeed * 1.4);
+  expect(resumed.speed).toBeCloseTo(compactMaximumSpeed * 1.4);
   expect(remainingFuel(resumed)).toBe(remaining);
 });
