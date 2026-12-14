@@ -100,3 +100,23 @@ The normal compact save namespace is retained. Publication files are
 artifact pin in `scripts/format.mjs`, and this handoff. Physical-device handling
 and final play-feel acceptance remain the owner's next step. Deployment and live
 byte verification are reported with the publication commit in the final handoff.
+
+## Live verification
+
+Publication commit: `7399a9095ed6966ff39c1bf9774c2caa00c4e85e`, verified on
+remote main. [Pages deployment 49404727456](https://github.com/SamuelGimse/idle-space-game/actions/runs/49404727456)
+succeeded. The actual Pages path includes `docs/`:
+[Play the published ship steering](https://samuelgimse.github.io/idle-space-game/docs/starter-deck.html?v=7399a90).
+
+The live 24,002,788-byte HTML matches the accepted SHA-256 exactly. Both the
+390×844 touch and 1440×900 keyboard scenarios passed against that HTTPS URL.
+The remote format, lint, types, unit tests, build, full verification and independent
+smoke jobs passed; the longer browser/industry jobs were still running when
+checked. No full-CI completion is claimed here.
+
+The existing Deep Space moving-flight fixture now holds W for thrust, matching
+the new controls. Its speed, manual-to-autopilot handoff and moving orbit-capture
+assertions are unchanged and passed locally. This QA/documentation follow-up
+does not change the published application bytes. The planning owner can now
+record the publication SHA and automated acceptance in `Arbeidsplan.md`; the
+owner's next step is trying the steering in the live game.
