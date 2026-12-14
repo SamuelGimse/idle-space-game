@@ -1,13 +1,13 @@
 {
-  "sourceCommit": "a0dc81d762957a1fcf73b282c3421a3e991cdd24",
+  "sourceCommit": "e4f394baaad2181fd5cfc70d17b766452db253b6",
   "buildRun": null,
   "nodeVersion": "v24.18.1",
-  "artifactGitBlob": "ea85a856b2d5848b070bd19156c34455343484aa",
-  "artifactSha256": "2318352d6127831ea962d306004b0394391bc053ca5a656634d608e7ad08f088",
+  "artifactGitBlob": "d8ae1ee183b2d268513754b5e205baf00ee47ed8",
+  "artifactSha256": "7f5d9eae385fe6839c5601103b822c988a0f585e8e7b09ca9c8946681ba79933",
   "browserSmoke": "passed",
   "sourceCiRun": null,
   "sourceCiCommit": null,
-  "sourceTree": "70d7649c3b1788e53c418302411e0d181a33e8b8",
+  "sourceTree": "7071ba91e24b411f75514d78e0fe8016a01f8d90",
   "defaultRenderer": "auto",
   "gpuScope": "complete main scene, ship/interior/characters, planets/objects/fauna, shader lighting, engines, cannon/mining/magnet and effects",
   "robotBatteryEnduranceMultiplier": 5,
@@ -16,27 +16,29 @@
     "Select renderer=auto unless specified; preserve URL hash"
   ],
   "browserChecks": [
-    "Exact artifact at 390x844 and 1440x900: resume a moving, turned manual flight during magnetic capture; collect all eight asteroid fragments at 12 m/s; reload preserves buffer custody without duplicate fragments"
+    "Exact Canvas artifact at 320x568, 390x650, 390x844, 844x390, 768x1024, 1440x900: contact below radar, full names, Inspect, Settings, touch targets and viewport bounds",
+    "Exact Canvas artifact: Map/Contacts/Archive, collapsed coordinates/details, coordinate input, short-landscape destination and Escape without horizontal overflow",
+    "Exact Canvas artifact: all 30 read-only reward auditions, all 28 designs, every modal type, compact header artwork, focus/Escape and reduced effects across four layouts",
+    "Integrated build: all minimal HUD/menu/target/Settings/flight/save checks across four sizes, plus Deep Space courses, desktop/touch, ruin/sampling EVA and save migration"
   ],
-  "integratedCommit": "a0dc81d762957a1fcf73b282c3421a3e991cdd24",
+  "integratedCommit": "e4f394baaad2181fd5cfc70d17b766452db253b6",
   "publicationAuthorized": "2026-12-14",
   "advancedLightingPreference": true,
   "upgradeAndBuildPreviews": true,
   "gameFeedback": true,
   "saveNamespace": "idle-space-game",
   "localChecks": {
-    "format": "passed",
+    "format": "passed; final metadata/artifact pin checked separately",
     "lint": "passed",
     "typecheck": "passed",
     "build": "passed",
-    "fullTests": "473 passed in 69 files before the 12 m/s base merge",
-    "focusedTests": "50 passed in 5 files after the base merge, including 192 and 384 world-pixels/s capture",
-    "testCommand": "npx vitest run --maxWorkers=1",
-    "smokeSuites": "all 13 passed before the speed-base merge"
+    "tests": "37 passed in 3 files",
+    "testCommand": "npx vitest run tests/radar-map.test.ts tests/gameFeedback.test.ts tests/physicalMining.test.ts --maxWorkers=1 --testTimeout=30000",
+    "scope": "UI follow-up with integrated physical-mining coverage; full simulation/smoke suites were not repeated"
   },
   "compactMenuIntegrated": "832cd57",
-  "browserScope": "Manual magnetic capture while moving and turning, including saved in-progress pulls; latest flight tuning, reward emblems and transparent controls retained.",
-  "sourceCiStatusAtPublication": "Publication-head CI runs separately; applicable local checks passed.",
+  "browserScope": "Compact radar, shared panels, reward dialogs and Deep Space disclosures; current flight/magnet behavior retained",
+  "sourceCiStatusAtPublication": "Applicable local checks passed; full publication-head CI runs separately",
   "acceptedUiSourceCommit": "35730a9db208bce3eaa0bf137454ac98f3b44e6a",
   "acceptedUiSourceCiRun": 49339813167,
   "acceptedUiSourceCiStatus": "all eleven jobs passed",
@@ -53,13 +55,13 @@
   "mobileLayout": "Nedre dock",
   "speedUnit": "m/s",
   "worldPixelsPerMetre": 16,
-  "artifactBytes": 23952945,
+  "artifactBytes": 23963790,
   "roomRestorationSignals": true,
   "outputReadySignals": true,
   "simplifiedMagnetControls": true,
   "iconCaptions": false,
   "radarOpensOnlyOnRequest": true,
-  "priorPublishedSource": "6d267876b68d2aa12b480f6196389139d68a9069",
+  "priorPublishedSource": "a0dc81d762957a1fcf73b282c3421a3e991cdd24",
   "priorBrowserChecks": [
     "Integrated build and exact compact runtime at 390x844 and 1440x900: fresh 12 m/s cap, coasting and brake to zero",
     "Integrated build and exact compact runtime: old 24 m/s manual and cruise checkpoints retain stock, adopt installed drive limits, brake and write flightTuning 2",
@@ -84,5 +86,9 @@
   "compactFlightMultiplier": 2,
   "compactBaseSpeedMetresPerSecond": 12,
   "compactFlightSaveTuning": 2,
-  "movingMagnetCapture": true
+  "movingMagnetCapture": true,
+  "radarContactPlacement": "below radar",
+  "compactPanels": true,
+  "compactRewardLayout": true,
+  "deepSpaceDisclosures": true
 }

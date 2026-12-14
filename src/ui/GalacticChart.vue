@@ -20,6 +20,9 @@ import {
   biomeAt,
   regionAddress,
 } from '../sim/spaceBiomes.ts';
+import {
+  default as PixelIcon,
+} from './PixelIcon.vue';
 
 const props = defineProps<{
   markers: ChartMarkers;
@@ -200,9 +203,14 @@ watchEffect(() => {
       </div>
       <button
         type="button"
+        class="center-ship"
+        aria-label="Center on ship"
+        title="Center on ship"
         @click="centerOnShip"
       >
-        Center on ship
+        <PixelIcon
+          name="helm"
+        />
       </button>
     </div>
     <div
@@ -228,20 +236,6 @@ watchEffect(() => {
         />
       </div>
     </div>
-    <div
-      class="legend"
-    >
-      <span><b>▲</b> Ship</span>
-      <span><b
-        class="signal"
-      >■</b> Contact</span>
-      <span><b
-        class="landmark"
-      >■</b> Landmark</span>
-      <span><b
-        class="survey"
-      >■</b> Surveyed sector</span>
-    </div>
     <section
       class="selection"
     >
@@ -249,10 +243,6 @@ watchEffect(() => {
         <strong>{{ area.name }}</strong>
         <small>Sector {{ address.sector.x }}, {{ address.sector.y }} ·
           {{ visited ? 'Surveyed' : 'Unsurveyed' }}</small>
-        <small>Region {{ address.region.x }}, {{ address.region.y }} · Stellar {{ address.stellar.x }},
-          {{ address.stellar.y }} · Galactic {{ address.galactic.x }}, {{ address.galactic.y }} ·
-          Deep {{ address.deep.x }}, {{ address.deep.y }}</small>
-        <p>{{ area.description }}</p>
         <div
           v-if="selectedAnomalies.length"
           class="chart-anomalies"
@@ -270,43 +260,79 @@ watchEffect(() => {
       <form
         @submit.prevent="setCourse"
       >
-        <label>
-          <span>Sector X</span>
-          <input
-            v-model.number="selection.x"
-            type="number"
-            step="1"
-            min="-976560"
-            max="976560"
-            required
-          >
-        </label>
-        <label>
-          <span>Sector Y</span>
-          <input
-            v-model.number="selection.y"
-            type="number"
-            step="1"
-            min="-976560"
-            max="976560"
-            required
-          >
-        </label>
         <button
           type="submit"
+          class="plot-course"
+          aria-label="Plot sector course"
           :disabled="!courseAllowed"
         >
-          Plot sector course
+          <PixelIcon
+            name="route"
+          />Set course
         </button>
+        <details
+          class="coordinates"
+        >
+          <summary>Coordinates</summary>
+          <div
+            class="coordinate-fields"
+          >
+            <label>
+              <span>Sector X</span>
+              <input
+                v-model.number="selection.x"
+                type="number"
+                step="1"
+                min="-976560"
+                max="976560"
+                required
+              >
+            </label>
+            <label>
+              <span>Sector Y</span>
+              <input
+                v-model.number="selection.y"
+                type="number"
+                step="1"
+                min="-976560"
+                max="976560"
+                required
+              >
+            </label>
+          </div>
+        </details>
       </form>
     </section>
+    <details
+      class="map-details"
+    >
+      <summary>Map details</summary>
+      <div
+        class="legend"
+      >
+        <span><b>▲</b> Ship</span>
+        <span><b
+          class="signal"
+        >■</b> Contact</span>
+        <span><b
+          class="landmark"
+        >■</b> Landmark</span>
+        <span><b
+          class="survey"
+        >■</b> Surveyed</span>
+      </div>
+      <p>{{ area.description }}</p>
+      <small>Region {{ address.region.x }}, {{ address.region.y }} · Stellar {{ address.stellar.x }},
+        {{ address.stellar.y }} · Galactic {{ address.galactic.x }}, {{ address.galactic.y }} · Deep
+        {{ address.deep.x }}, {{ address.deep.y }}</small>
+    </details>
   </div>
 </template>
 
 <style scoped>
 .chart {
   display: grid;
-  gap: 0.65rem;
+  gap: 10px;
 }
 .map-tools,
 .map-pan,
@@ -323,6 +349,38 @@ watchEffect(() => {
   gap: 0.22rem;
   font-size: 0.8rem;
 }
+.map-tools {
+  display: grid;
+  grid-template-columns: minmax(88px, 160px) auto auto;
+  align-items: end;
+  justify-content: start;
+  gap: 6px;
+}
+.map-tools label {
+  color: var(--ui-muted, #a1b7b1);
+  font-size: 10px;
+}
+.map-tools select {
+  width: 100%;
+}
+.map-pan {
+  flex-wrap: nowrap;
+  gap: 0;
+}
+.map-pan button,
+.map-tools .center-ship {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+.center-ship :deep(svg) {
+  width: 15px;
+  height: 15px;
+  fill: #a9d0c2;
+}
 .chart-anomalies {
   display: flex;
   flex-wrap: wrap;
@@ -330,10 +388,14 @@ watchEffect(() => {
 }
 .map-display {
   position: relative;
+  width: 100%;
+  max-width: 100%;
   min-height: 176px;
   min-width: 0;
   aspect-ratio: 55 / 28;
-  border: 1px solid #38505b;
+  border: 1px solid var(--ui-border, #395157);
+  border-radius: 5px;
+  overflow: hidden;
 }
 .map-display canvas,
 .map-grid {
@@ -380,8 +442,56 @@ watchEffect(() => {
 }
 .selection {
   display: grid;
-  gap: 0.6rem;
-  align-items: end;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+  padding: 10px;
+  border: 1px solid var(--ui-border, #395157);
+  border-radius: 5px;
+  background: #b3d7cb05;
+}
+.selection strong {
+  font-size: 12px;
+  color: #d0e2d4;
+}
+.selection form {
+  justify-content: flex-end;
+  gap: 4px 10px;
+}
+.selection .plot-course {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-color: #658d7f;
+  background: #263f37;
+  color: #d7eee0;
+}
+.plot-course :deep(svg) {
+  width: 13px;
+  height: 13px;
+  fill: currentcolor;
+}
+.coordinates summary,
+.map-details summary {
+  min-height: 32px;
+  align-content: center;
+  color: var(--ui-muted, #a1b7b1);
+  cursor: pointer;
+  font-size: 11px;
+}
+.coordinate-fields {
+  display: flex;
+  gap: 8px;
+  padding-block: 5px;
+}
+.coordinates[open] {
+  flex-basis: 100%;
+  order: 1;
+}
+.coordinate-fields label {
+  flex: 1;
+  min-width: 0;
 }
 .selection small {
   display: block;
@@ -392,6 +502,67 @@ watchEffect(() => {
   margin: 0.35rem 0 0;
 }
 .selection input {
-  inline-size: 6.4rem;
+  inline-size: 100%;
+  max-width: 7rem;
+}
+.map-details .legend {
+  margin-block: 8px;
+}
+.map-details p,
+.map-details small {
+  color: var(--ui-muted, #a1b7b1);
+  font-size: 11px;
+}
+@media (pointer: coarse) {
+  .map-pan button,
+  .map-tools .center-ship {
+    width: 44px;
+  }
+  .coordinates summary,
+  .map-details summary {
+    min-height: 44px;
+  }
+}
+@media (max-width: 570px) {
+  .selection {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .selection form {
+    justify-content: space-between;
+  }
+}
+@media (max-width: 360px) {
+  .map-tools {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .map-pan {
+    grid-area: 2 / 1 / 3 / -1;
+    justify-content: center;
+  }
+}
+@media (max-height: 500px) and (min-width: 640px) {
+  .chart {
+    grid-template-columns: minmax(0, 1fr) 180px;
+    grid-template-areas: 'tools tools' 'map selection' 'details details';
+  }
+  .map-tools {
+    grid-area: tools;
+  }
+  .map-display {
+    grid-area: map;
+    min-height: 136px;
+    height: clamp(136px, 43dvh, 176px);
+    aspect-ratio: auto;
+  }
+  .selection {
+    grid-area: selection;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .selection form {
+    justify-content: flex-start;
+  }
+  .map-details {
+    grid-area: details;
+  }
 }
 </style>

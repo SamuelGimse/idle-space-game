@@ -119,3 +119,56 @@ its workflow step and compact documentation. Publication adds the tested compact
 HTML, metadata, exact artifact pin and release notes. Source/publication hashes
 are recorded in artifact metadata and the final task handoff. The planning owner
 records acceptance in the single `Arbeidsplan.md` worklist.
+
+## Compact panels, exploration and radar — 14 December 2026
+
+Source `e4f394baaad2181fd5cfc70d17b766452db253b6`, branch
+`codex/compact-radar-modal-ui`, includes current main `c276b06` and the
+published moving-magnet fix. The owner's phone screenshot showed a separate
+right-hand radar selection, oversized boxed controls and an exploration screen
+with too much information open at once.
+
+- `RadarHud.vue`, `DeckView.vue`: place the selected contact directly below the
+  map in one compact instrument. Keep full wrapping contact names, previous/next
+  and Inspect, followed by a small Deep Space action. Inspection and course
+  commands remain separate. Radar still opens only when explicitly requested.
+- `DeepSpacePanel.vue`, `GalacticChart.vue`: compact Map/Contacts/Archive tabs,
+  header light switch, fixed header with scrollable content, understated map
+  controls and a prominent selected sector/course action. Coordinates, legend,
+  biome description and full addresses are disclosed on request. Landscape
+  places the destination beside the map. A small-screen aspect-ratio overflow
+  found by the browser check is fixed by bounding map width.
+- `deckView.css`, `RewardModal.vue`: shared opaque dark surfaces, thin borders,
+  compact typography, contained equipment/Settings panels and small unboxed
+  close icons. Reward headers use the original 28 designs at 48–56 px with one
+  action row. Ordinary controls retain 44 px touch areas, including the tablet close button
+  found during testing. Approved artwork, simulations and persistence are kept.
+- `qa/phase4/browser-compact-panels.py`, the existing Deep Space/reward harnesses,
+  `.github/workflows/phase4.yml`: check stacking and all six viewport sizes,
+  open Coordinates before entering a course, verify the compact icon size, and
+  run the new layout acceptance in CI. Compact documentation and publication
+  provenance describe the resulting UI, not a second planning worklist.
+
+Validation passed: full source formatting, zero-warning lint, strict Vue types,
+production build and 37 tests in the radar, feedback and integrated physical
+mining suites. The final map-tool width adjustment was formatted separately.
+The earlier full simulation/smoke results are separate; this source change is UI.
+
+Browser acceptance passed for the integrated build:
+
+- Radar stacking, full contact names, Inspect, Settings, tab navigation,
+  coordinate disclosure/input, Contacts/Archive, Escape, touch sizes and no
+  horizontal overflow at 320×568, 390×650, 390×844, 844×390, 768×1024 and 1440×900.
+- Minimal HUD/menu and target/Settings/manual-flight/save behavior at four sizes.
+- Deep Space desktop/touch, plotted courses, archive, orbital approaches,
+  ruin/sampling EVA and save migration.
+- All 30 read-only reward auditions, all 28 emblems, every reward kind, focus/
+  Escape, reduced effects and four modal layouts. The 48 px minimum reflects
+  the new compact header; artwork-content assertions remain.
+
+The exact compact HTML passed the six-size panel suite and all thirty reward
+previews/modal artwork checks in Canvas mode. These repeated the final map-tool
+width adjustment; no browser page errors were reported. Hashes are in build metadata.
+Planning owner: record the source/publication SHA and acceptance in the sole
+worklist. Next owner acceptance: reload the public game on the actual phone and
+check the radar stack, exploration disclosures and compact shared panels.
