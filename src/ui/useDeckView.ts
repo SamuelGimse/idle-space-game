@@ -128,6 +128,7 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
   const editions = new URLSearchParams(window.location.search);
   const feedbackPlaytest =
     document.documentElement.dataset.feedbackBuild === '1' ||
+    document.documentElement.dataset.feedbackBuild === 'live' ||
     editions.get('feedbackPreview') === '1';
   const humanoidPreview = editions.get('humanoidPreview') === '1';
   const home = humanoidPreview ? createStarterHome(false) : createSelectedHome();

@@ -14,6 +14,7 @@ from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 JOURNAL = 'idle-space-game-feedback-test:home-checkpoint-v1:42e-meals:phase5-mining:eva:starter-deck-v4'
+FORBIDDEN_JOURNAL = JOURNAL.replace('idle-space-game-feedback-test:', 'idle-space-game:')
 MAJOR = {5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 17, 20, 22, 23, 24, 25}
 AUDIO_PROBE = """(() => {
   window.feedbackAudioProbe = { starts: 0, live: 0, maximum: 0 };
@@ -211,7 +212,7 @@ def run(browser, url, output):
     assert 'Room restored' in titles, titles
     final = save(page)
     assert final['current']['crewXp']['mechanics'] >= 120
-    assert not page.evaluate("localStorage.getItem('idle-space-game:home-checkpoint-v1:42e-meals:phase5-mining:eva:starter-deck-v4')")
+    assert not page.evaluate('(key) => localStorage.getItem(key)', FORBIDDEN_JOURNAL)
     context.clear_cookies()
     print('physical progression complete', flush=True)
     page.reload()
@@ -244,11 +245,15 @@ def run(browser, url, output):
 
 
 def main():
+    global JOURNAL, FORBIDDEN_JOURNAL
     parser = ArgumentParser()
     parser.add_argument('--url')
+    parser.add_argument('--live-saves', action='store_true')
     parser.add_argument('--artifact', default='dist/index.html')
     parser.add_argument('--output', default='qa-output/game-feedback')
     args = parser.parse_args()
+    if args.live_saves:
+        JOURNAL, FORBIDDEN_JOURNAL = FORBIDDEN_JOURNAL, JOURNAL
     output = ROOT / args.output
     output.mkdir(parents=True, exist_ok=True)
     server = None
