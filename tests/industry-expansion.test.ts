@@ -707,14 +707,14 @@ test('a high-level engine can cruise and reload above the original speed limit',
   });
   systems.extraBoostDrives = () => 1;
   systems.engineSpeed = () => ({ electric: 1.9, boost: 3 });
-  expect(systems.setCruise({ heading: 0, speed: 1152, obstacles: 'avoid' })).toBe(true);
+  expect(systems.setCruise({ heading: 0, speed: 576, obstacles: 'avoid' })).toBe(true);
   const state = systems.snapshot();
-  state.velocity = { x: 1000, y: 0 };
+  state.velocity = { x: 500, y: 0 };
   systems.restore(state);
-  expect(systems.speed).toBe(1000);
-  expect(systems.snapshot().cruiseCourse?.speed).toBe(1152);
+  expect(systems.speed).toBe(500);
+  expect(systems.snapshot().cruiseCourse?.speed).toBe(576);
   const corrupt = systems.snapshot();
-  corrupt.velocity = { x: 1153, y: 0 };
+  corrupt.velocity = { x: 577, y: 0 };
   expect(() => systems.restore(corrupt)).toThrow('Invalid velocity');
 });
 

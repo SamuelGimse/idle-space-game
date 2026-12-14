@@ -48,7 +48,7 @@ const flightKeys = ['KeyW', 'KeyA', 'KeyS', 'KeyD'] as const;
 export const acceleration = 32;
 export const maximumSpeed = 96;
 export const brakingAcceleration = 48;
-const compactFlightMultiplier = 4;
+const compactFlightMultiplier = 2;
 const epsilon = 1e-7;
 const solarArrayWatts = 100;
 const starterBatteryCapacity = 2400;
@@ -1363,6 +1363,7 @@ export class ShipSystems {
         ? { auxiliaryElectricDrive: true }
         : undefined;
     return {
+      ...(this.ship.starterDeck ? { flightTuning: compactFlightMultiplier } : {}),
       ...(this.stationKeepTarget ? { stationKeepTarget: this.stationKeepTarget } : {}),
       ...(this.chargingStop ? { chargingStop: true as const } : {}),
       ...(this.nextTurn > this.universe.time
@@ -1465,8 +1466,18 @@ export class ShipSystems {
     )
       throw new Error('Invalid battery charge');
     if (
+      saved?.flightTuning !== undefined &&
+      (!this.ship.starterDeck || saved.flightTuning !== compactFlightMultiplier)
+    )
+      throw new Error('Invalid flight tuning');
+    const speedLimit = this.configuredSpeedLimit(boost !== null);
+    // The short-lived 24 m/s release had no tuning marker. Accept its bounded
+    // velocities/courses, then bring them within the current installed drive cap.
+    const savedSpeedLimit =
+      this.ship.starterDeck && saved?.flightTuning === undefined ? speedLimit * 2 : speedLimit;
+    if (
       !pointValid(velocity) ||
-      length(velocity) > this.configuredSpeedLimit(boost !== null) + epsilon ||
+      length(velocity) > savedSpeedLimit + epsilon ||
       (saved?.braking !== undefined && typeof saved.braking !== 'boolean') ||
       (damage &&
         (typeof damage.furnace !== 'boolean' ||
@@ -1515,7 +1526,8 @@ export class ShipSystems {
       this.hull,
       this.universe.around(position, hullRadius(this.hull) + 350),
     );
-    this.motion = velocity;
+    const savedSpeed = length(velocity);
+    this.motion = savedSpeed > speedLimit ? scaled(velocity, speedLimit / savedSpeed) : velocity;
     this.force = zero();
     this.braking = saved?.braking ?? false;
     this.damaged = damage?.furnace ?? false;
@@ -1546,13 +1558,13 @@ export class ShipSystems {
         target ||
         orbit !== undefined ||
         this.manualRequested ||
-        !validCruise(course, this.configuredSpeedLimit(boost !== null)) ||
+        !validCruise(course, savedSpeedLimit) ||
         typeof saved?.cruiseStop !== 'boolean' ||
         (saved.cruiseStop && course.obstacles !== 'stop' && !course.waypoint))
     )
       throw new Error('Invalid cruise course');
     if (!course && saved?.cruiseStop !== undefined) throw new Error('Invalid cruise stop state');
-    this.course = course ? { ...course } : null;
+    this.course = course ? { ...course, speed: Math.min(course.speed, speedLimit) } : null;
     this.courseStopsAtEnd = course ? (saved?.cruiseStop ?? false) : false;
     const route = saved?.autoRoute ?? [];
     if (

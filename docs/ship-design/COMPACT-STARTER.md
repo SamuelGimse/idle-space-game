@@ -320,15 +320,27 @@ python qa/phase4/browser-starter.py
 
 ## Mobile manual flight
 
-Compact flight uses a base top speed of 24 m/s (384 world pixels/s), with
-8 m/s² acceleration before cargo mass and 12 m/s² braking. This is four times
-the previous drive tuning; an unloaded ship still takes three seconds to reach
+Compact flight uses a base top speed of 12 m/s (192 world pixels/s), with
+4 m/s² acceleration before cargo mass and 6 m/s² braking. This is twice
+the original drive tuning; an unloaded ship still takes three seconds to reach
 full speed and two seconds to brake. Cargo mass and additional drives retain
 their existing effects. Boost, engine upgrades, orbit and newly plotted courses
-use the same multiplier. Existing saved velocities and explicit cruise speed
-settings retain their values. The 16-world-pixels-per-metre display conversion,
+use the same multiplier. Earlier 24 m/s saves retain position, resources and
+course destinations; speeds above the current installed drive limit are reduced
+to that limit when loaded. Lower explicit cruise speeds keep their values.
+New compact saves record the tuning so current velocity limits stay strict.
+The 16-world-pixels-per-metre display conversion,
 simulation clock, fuel consumption per second of thrust and collision rules are
 unchanged. The original bridge and legacy editions keep their earlier tuning.
+
+After restoring Workshop, the basic auxiliary electric drive improves
+acceleration under load. Its boost refit adds a higher speed limit using a
+connected tank, pipe and Drive Fuel. Buildable Electric Engines and Boost
+Engines remain part of Industry progression; reactor energy, research,
+materials and physical installation still apply. Additional engines add thrust,
+while engine upgrades raise the speed limit: Electric I–V gives 12, 14.4, 16.8,
+19.8 and 22.8 m/s; fueled boost can reach 25.2 m/s with the basic refit and
+36 m/s at the highest Boost Engine level.
 
 Open Menu → Navigation and choose Enter manual mode. On touch devices and narrow screens, a thrust pad appears above the lower dock. Hold an arrow to thrust, combine two arrows for diagonal thrust, tap the curved arrows to turn, and tap Brake to stop. Callum still has to reach the pilot seat. Existing turning clearance, fuel, speed and EVA locks apply.
 
