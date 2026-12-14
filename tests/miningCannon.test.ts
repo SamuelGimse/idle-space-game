@@ -41,6 +41,22 @@ function create(bars = 0) {
   return { universe, inventory, cannon: new MiningCannon(universe, inventory) };
 }
 
+test('feedback reports confirmed impacts and final shatter once, without crediting storage', () => {
+  const { cannon, universe, inventory } = create();
+  const hits: { id: number; shattered: boolean }[] = [];
+  cannon.onImpact = (impact) => hits.push({ id: impact.id, shattered: impact.shattered });
+  advance(cannon, 120);
+  ok(hits.length > 0);
+  equal(new Set(hits.map((hit) => hit.id)).size, hits.length);
+  equal(hits.filter((hit) => hit.shattered).length, 1);
+  equal(inventory.view('ironOre').total, 0);
+  const restored = MiningCannon.fromSnapshot(universe, inventory, cannon.snapshot());
+  const replay: number[] = [];
+  restored.onImpact = (impact) => replay.push(impact.id);
+  advance(restored, 1, { ...ready, grantedWatts: 0 });
+  equal(replay.length, 0);
+});
+
 test('starter is automatic, slow, short ranged and has large deterministic spread', () => {
   const { cannon } = create();
   equal(cannon.level, 1);

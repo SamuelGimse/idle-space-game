@@ -138,6 +138,7 @@ function segmentDistance(point: FloorTile, start: FloorTile, end: FloorTile): nu
 }
 
 export class ShipSystems {
+  onArrival: ((name: string) => void) | null = null;
   solarEnabled = true;
   private manualControl = false;
   private autoDestination: SpaceTargetId | null = null;
@@ -1145,6 +1146,7 @@ export class ShipSystems {
       this.force = zero();
       if (!this.autoRoute.length && (debrisTarget || this.withinRange(destination))) {
         this.autoTarget = null;
+        this.onArrival?.(this.target(destination)?.name ?? 'Destination');
         const moving = this.target(destination);
         if (
           this.precisionPilot() >= 3 &&
@@ -1207,6 +1209,7 @@ export class ShipSystems {
         // Moving destinations are replanned if they have drifted out of range.
         if (!this.autoRoute.length && (debrisTarget || this.withinRange(destination))) {
           this.autoTarget = null;
+          this.onArrival?.(this.target(destination)?.name ?? 'Destination');
           const moving = this.target(destination);
           if (
             this.precisionPilot() >= 3 &&

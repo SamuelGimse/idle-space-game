@@ -172,6 +172,8 @@ jobs:
         run: python qa/phase4/browser-eva.py
       - name: Native Vue audio playback and exterior silence
         run: python qa/phase4/browser-audio.py
+      - name: Game feedback rewards, audio and mobile playtest
+        run: python qa/phase4/browser-game-feedback.py
       - name: Actual ship renderer visual review
         run: python qa/phase4/browser-visual-review.py
       - uses: actions/upload-artifact@v4

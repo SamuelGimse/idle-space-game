@@ -2,6 +2,10 @@ import {
   position,
 } from '../render/deck.ts';
 import type {
+  FeedbackEvent,
+  GameFeedback,
+} from '../sim/gameFeedback.ts';
+import type {
   FloorTile,
   Ship,
 } from '../sim/ship.ts';
@@ -11,6 +15,9 @@ import type {
 import {
   DeepSpaceAudio,
 } from './deepSpaceAudio.ts';
+import {
+  FeedbackAudio,
+} from './feedbackAudio.ts';
 
 const urls = import.meta.glob<string>(
   '../assets/audio/{amb_cabin_24s,amb_cockpit_24s,amb_engine_room_24s,amb_eva_inside_suit_24s,furnace_work_loop_8s,robot_roll_loop_4s,door_slide_open,door_slide_close,furnace_ignite,coffee_brew,step_metal_a,step_metal_b,step_metal_c,step_metal_d}.ogg',
@@ -22,6 +29,8 @@ const urls = import.meta.glob<string>(
 );
 
 export type AudioState = {
+  readonly feedback?: GameFeedback;
+  readonly feedbackVisible?: (event: FeedbackEvent) => boolean;
   readonly interior: boolean;
   readonly helmet?: boolean;
   readonly listener: FloorTile;
@@ -77,6 +86,7 @@ function clip(id: string, loop = false): HTMLAudioElement {
 
 /** A presentation-only audio manager. Never advances simulation or replays saved events. */
 export class ShipAudio {
+  private readonly feedback = new FeedbackAudio();
   private readonly ship: Ship;
   private readonly deepSpace = new DeepSpaceAudio();
   private readonly loops = new Map<LoopName, Loop>();
@@ -125,6 +135,7 @@ export class ShipAudio {
   }
 
   reset(): void {
+    this.feedback.stop();
     this.deepSpace.reset();
     for (const [name, loop] of this.loops) this.stopLoop(name, loop);
     this.loopRetries.clear();
@@ -164,7 +175,7 @@ export class ShipAudio {
     interval: number,
     seconds: number,
   ): void {
-    if (volume < 0.025 || this.voices.size >= 2) return;
+    if (volume < 0.025 || this.voices.size + this.feedback.count >= 2) return;
     if (seconds < (this.cooldowns.get(source) ?? -Infinity)) return;
     const audio = clip(id);
     const disconnect = this.connect(audio);
@@ -226,6 +237,26 @@ export class ShipAudio {
     void audio.play().catch(failed);
   }
 
+  private updateFeedback(
+    state: AudioState,
+    seconds: number,
+    mix: { context: AudioContext; input: GainNode } | null,
+  ): void {
+    if (mix && this.feedback.hasMajor(state.feedback)) {
+      for (const [voice, release] of this.voices) {
+        voice.pause();
+        release();
+      }
+    }
+    this.feedback.update(
+      mix,
+      state.feedback,
+      seconds,
+      2 - this.voices.size,
+      state.feedbackVisible ?? (() => true),
+    );
+  }
+
   update(state: AudioState, seconds: number): void {
     if (this.disposed || !Number.isFinite(seconds)) return;
     if (seconds < this.previousTime) {
@@ -239,9 +270,11 @@ export class ShipAudio {
     }
     if (!this.active || document.hidden || (!state.interior && !state.helmet)) {
       if (this.loops.size || this.voices.size || this.baseline) this.reset();
+      this.updateFeedback(state, seconds, this.active && !document.hidden ? this.mix : null);
       return;
     }
     if (!!state.helmet !== !!this.baseline?.helmet) this.reset();
+    this.updateFeedback(state, seconds, this.mix);
     const previous = this.baseline;
     this.baseline = { ...state, callum: { ...state.callum } };
     if (state.helmet) {

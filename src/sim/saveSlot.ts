@@ -9,11 +9,16 @@ export type Checkpoint = {
   current: SavedSession;
   previous: SavedSession | null;
 };
-const databaseName = 'idle-space-game';
+const feedbackEdition =
+  typeof document !== 'undefined' &&
+  (document.documentElement.dataset.feedbackBuild === '1' ||
+    new URLSearchParams(window.location.search).get('feedbackPreview') === '1');
+const savePrefix = feedbackEdition ? 'idle-space-game-feedback-test' : 'idle-space-game';
+const databaseName = savePrefix;
 const storeName = 'sessions';
 const slotName = 'home-checkpoint-v1';
-const journalKey = 'idle-space-game:home-checkpoint-v1';
-const writerLock = 'idle-space-game:home-writer';
+const journalKey = savePrefix + ':home-checkpoint-v1';
+const writerLock = savePrefix + ':home-writer';
 const autosaveInterval = 5000;
 const maxFileSize = 5_000_000;
 

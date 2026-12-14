@@ -36,6 +36,7 @@ type DomesticFoodSnapshot = {
 };
 
 export class DomesticFood {
+  onHarvest: ((quantity: number, delivered: boolean) => void) | null = null;
   private tomatoes = 0;
   private cultured = 2;
   private harvestCargo = 0;
@@ -98,6 +99,7 @@ export class DomesticFood {
         equipmentBatch(this.level()),
         this.fridgeSlots - this.tomatoes - this.held('tomato'),
       );
+    if (this.harvestCargo > 0) this.onHarvest?.(this.harvestCargo, false);
     return true;
   }
 
@@ -120,6 +122,7 @@ export class DomesticFood {
       return false;
     }
     this.tomatoes += this.harvestCargo;
+    this.onHarvest?.(this.harvestCargo, true);
     this.harvestCargo = 0;
     travel.cancel();
     return true;

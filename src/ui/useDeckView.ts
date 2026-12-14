@@ -11,6 +11,9 @@ import {
 } from 'vue';
 
 import {
+  feedbackExamples,
+} from '../content/feedbackShowcase.ts';
+import {
   createSelectedHome,
   createStarterHome,
   roomNameFor,
@@ -59,6 +62,9 @@ import {
 import type {
   CruiseCourse,
 } from '../sim/flight.ts';
+import type {
+  FeedbackEvent,
+} from '../sim/gameFeedback.ts';
 import {
   Journey,
 } from '../sim/journey.ts';
@@ -103,6 +109,11 @@ import type {
 import type {
   WorkAction,
 } from '../sim/workCapabilities.ts';
+import {
+  bundleRewards,
+  enqueueRewards,
+  type RewardBundle,
+} from './feedbackQueue.ts';
 import type {
   BeltRow,
 } from './workBelt.ts';
@@ -111,6 +122,9 @@ export type DeckPanel = Panel | 'skills' | 'alienLab' | 'industryMachine' | 'hum
 
 export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => void) {
   const editions = new URLSearchParams(window.location.search);
+  const feedbackPlaytest =
+    document.documentElement.dataset.feedbackBuild === '1' ||
+    editions.get('feedbackPreview') === '1';
   const humanoidPreview = editions.get('humanoidPreview') === '1';
   const home = humanoidPreview ? createStarterHome(false) : createSelectedHome();
   const world = {
@@ -154,6 +168,14 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
   const ambient = ref(world.starterDeck ? 15 : 44);
   const reducedEffects = ref(window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const soundEnabled = ref(false);
+  const rewardQueue = shallowRef<RewardBundle[]>([]);
+  const rewardOpened = ref(false);
+  const reward = computed(() => (rewardOpened.value ? (rewardQueue.value[0] ?? null) : null));
+  const pendingRewards = computed(() => rewardQueue.value.length);
+  const feedbackToast = shallowRef<FeedbackEvent | null>(null);
+  let feedbackCursor = session.feedback.latestId;
+  let feedbackGeneration = session.feedback.generation;
+  let feedbackTimer: number | undefined;
   const power = reactive<Power>({
     ceiling: true,
     torch: true,
@@ -674,6 +696,7 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
       battery: session.systems.batteryGauges,
       ambient: ambient.value / 100,
       reducedEffects: reducedEffects.value,
+      feedback: session.feedback,
       route: route.value,
       showRoute: controls.value && activeRoute.value,
       grid:
@@ -770,6 +793,44 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
   let lastQueue = '';
   let stopSimulation: (() => void) | undefined;
   function update() {
+    if (
+      feedbackGeneration !== session.feedback.generation ||
+      document.hidden ||
+      !session.feedback.presenting
+    ) {
+      feedbackGeneration = session.feedback.generation;
+      feedbackCursor = session.feedback.latestId;
+      rewardQueue.value = [];
+      rewardOpened.value = false;
+      feedbackToast.value = null;
+    } else {
+      const events = session.feedback.since(feedbackCursor);
+      feedbackCursor = session.feedback.latestId;
+      const bundle = bundleRewards(events);
+      if (bundle) {
+        const deferred = !rewardOpened.value && rewardQueue.value.length;
+        const combined = deferred
+          ? bundleRewards([...rewardQueue.value.flatMap((item) => item.events), ...bundle.events])
+          : null;
+        rewardQueue.value = combined ? [combined] : enqueueRewards(rewardQueue.value, bundle);
+      }
+      if (
+        rewardQueue.value.length &&
+        !session.systems.manualRequested &&
+        !session.evaReadout?.active
+      )
+        rewardOpened.value = true;
+      const toast = events.findLast(
+        (event) => !event.major && !['hit', 'shatter', 'capture'].includes(event.kind),
+      );
+      if (toast) {
+        feedbackToast.value = toast;
+        window.clearTimeout(feedbackTimer);
+        feedbackTimer = window.setTimeout(() => {
+          feedbackToast.value = null;
+        }, 2800);
+      }
+    }
     const key = session.queueRevision;
     if (lastQueue !== key) {
       lastQueue = key;
@@ -1481,6 +1542,7 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
     toggleLight(hit.action);
   }
   function keyboard(event: KeyboardEvent) {
+    if (reward.value) return;
     if (
       event.code === 'Space' &&
       event.target instanceof HTMLButtonElement &&
@@ -1577,6 +1639,7 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
   }
   onMounted(async () => {
     const resumed = await persistence.open();
+    if (feedbackPlaytest) session.enableFeedback();
     if (resumed) update();
     if (canvas.value)
       scene = startScene(canvas.value, world, sprites, travel, () => options.value, syncCamera);
@@ -1595,6 +1658,7 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
     stopSimulation?.();
     persistence.dispose();
     window.clearTimeout(messageTimer);
+    window.clearTimeout(feedbackTimer);
     window.removeEventListener('keydown', keyboard);
     window.removeEventListener('keyup', releaseFlightKey);
     window.removeEventListener('blur', releaseFlightKeys);
@@ -1602,6 +1666,24 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
   });
 
   return {
+    feedbackPlaytest,
+    previewFeedback: (id: string) => {
+      const example = feedbackExamples.find((entry) => entry.id === id);
+      if (!example || !feedbackPlaytest) return;
+      session.feedback.emit({ ...example.event, position: session.travel.feet });
+      update();
+    },
+    reward,
+    pendingRewards,
+    feedbackToast,
+    openReward: () => {
+      releaseFlightKeys();
+      rewardOpened.value = true;
+    },
+    dismissReward: () => {
+      rewardQueue.value = rewardQueue.value.slice(1);
+      rewardOpened.value = !session.systems.manualRequested && !session.evaReadout?.active;
+    },
     canvas,
     stationFor,
     workPcAvailable,

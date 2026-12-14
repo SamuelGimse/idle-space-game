@@ -47,6 +47,7 @@ function same(a: readonly MaterialAmount[], b: readonly MaterialAmount[]): boole
   );
 }
 export class Inventory {
+  onDeposit: ((material: MaterialId, quantity: number, precision: number) => void) | null = null;
   private stock: Record<MaterialId, number>;
   private stockRevision = 0;
   private units = 0;
@@ -250,6 +251,7 @@ export class Inventory {
     if (precision > 0) this.precision[material] = (this.precision[material] ?? 0) + precision;
     this.units += quantity;
     this.stockRevision++;
+    this.onDeposit?.(material, quantity, precision);
   }
   release(id: string): boolean {
     this.precisionClaims.delete(id);

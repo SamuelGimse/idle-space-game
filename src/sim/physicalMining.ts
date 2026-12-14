@@ -126,6 +126,7 @@ function arrived(travel: Journey, destination: Destination): boolean {
 export type CollectedMaterial = MaterialId;
 
 export class PhysicalMining {
+  onCapture: ((id: string, point: FloorTile) => void) | null = null;
   cannon: MiningCannon;
   collectorEnabled = true;
   private level = 1;
@@ -455,6 +456,8 @@ export class PhysicalMining {
     if (captured.length) {
       this.buffer.push(...captured);
       this.inbound = this.inbound.filter((id) => !captured.includes(id));
+      for (const id of captured)
+        this.onCapture?.(id, this.collectorRoutes[id]?.intake ?? mounts.collector);
     }
   }
 
