@@ -157,6 +157,8 @@ async function start(): Promise<void> {
   let selected: Station | undefined;
   let selectedSpaceTarget: string | null = null;
   let radarSelection: string | null = null;
+  const radarButtons = new Map<string, { inspect: HTMLButtonElement; course: HTMLButtonElement }>();
+  const closePanelButton = button('Close', close);
   let selectedFurniture = '';
   let selectedRoomId = '';
   let selectedPort = '';
@@ -1329,6 +1331,8 @@ async function start(): Promise<void> {
     );
     const list = block('div', '', 'queue-list');
     list.dataset.scrollKey = 'radar';
+    const listedTargets = new Set(map.targets.map((target) => target.id));
+    for (const id of radarButtons.keys()) if (!listedTargets.has(id)) radarButtons.delete(id);
     for (const [index, target] of map.targets.entries()) {
       const readout = session.targetReadout(target.id);
       if (!readout) continue;
@@ -1347,14 +1351,21 @@ async function start(): Promise<void> {
         ),
         block('small', readout.distance + ' px from hull · ' + availability),
       );
-      const open = button('Inspect', () => inspect(target.id));
+      let controlsForTarget = radarButtons.get(target.id);
+      if (!controlsForTarget) {
+        controlsForTarget = {
+          inspect: button('Inspect', () => inspect(target.id)),
+          course: button('Course', () => {
+            const current = session.targetReadout(target.id);
+            if (current?.canSetCourse) session.setCourse(target.id);
+            renderPanel();
+          }),
+        };
+        radarButtons.set(target.id, controlsForTarget);
+      }
+      const { inspect: open, course } = controlsForTarget;
       open.setAttribute('aria-label', `Inspect ${target.name}`);
       open.setAttribute('aria-pressed', String(target.selected));
-      const course = button('Course', () => {
-        const current = session.targetReadout(target.id);
-        if (current?.canSetCourse) session.setCourse(target.id);
-        renderPanel();
-      });
       course.disabled = !readout.canSetCourse;
       course.setAttribute('aria-label', `Course to ${target.name}`);
       const controls = block('div', '', 'row-controls');
@@ -1591,7 +1602,7 @@ async function start(): Promise<void> {
       panel === 'computer'
         ? `${titles.computer} · Lv. ${director.level} · ${director.capacity} slots`
         : titles[panel];
-    heading.append(block('strong', title), button('Close', close));
+    heading.append(block('strong', title), closePanelButton);
     details.append(heading);
     const content = block('div', '', 'stack');
     blueprintControls(content);
