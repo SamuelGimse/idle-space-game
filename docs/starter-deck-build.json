@@ -1,13 +1,13 @@
 {
-  "sourceCommit": "f037b1cc00680749d3036323434110555680372b",
+  "sourceCommit": "e58713733e333f604befa745ca98914e1dd012c6",
   "buildRun": null,
   "nodeVersion": "v24.18.1",
-  "artifactGitBlob": "2ec425fff6d0224792dc04b904cccd283d9cd22d",
-  "artifactSha256": "18aa11bbfe782c92f24673154cf05bf5bbdc1add4c490dd300b9ef4d8b1bdcff",
+  "artifactGitBlob": "1a54d69e6a44e5a0e70275fbdcd664fe0c1b9a6b",
+  "artifactSha256": "3d53a082f2cdd40fcad63726d50daf0b2433a6be6d90da5e096f22c9762ed415",
   "browserSmoke": "passed",
   "sourceCiRun": null,
   "sourceCiCommit": null,
-  "sourceTree": "a0ac467c8a7250671633ae56e09c8305c28c4a29",
+  "sourceTree": "810926943aa0479ce44d20a366ab5a595807bc43",
   "defaultRenderer": "auto",
   "gpuScope": "complete main scene, ship/interior/characters, planets/objects/fauna, shader lighting, engines, cannon/mining/magnet and effects",
   "robotBatteryEnduranceMultiplier": 5,
@@ -16,32 +16,23 @@
     "Select renderer=auto unless specified; preserve URL hash"
   ],
   "browserChecks": [
-    "Exact artifact, automatic renderer, 1440x900 and 390x844: scrap repair cost, mineable comet guidance, saved autopilot course, no page errors or horizontal overflow",
-    "Exact artifact: automatic WebGL direct-scene drawing/resize/context-loss fallback, explicit Canvas and unavailable-WebGL fallback",
-    "Exact artifact, explicit Canvas with live rewards: fresh empty-inventory campaign to Workshop/Pip, EVA cannon repair, iron/silicate mining, smelting and completed corridor/hull expansion",
-    "Integrated Vite output: quiet start/work strip at three viewports, compact panels/radar/map at six, and mobile HUD/rooms/inventory/queue/resize at three plus desktop"
+    "Exact starter artifact with normal saves and Canvas renderer: Ambient light input is 25%"
   ],
-  "integratedCommit": "f037b1cc00680749d3036323434110555680372b",
-  "publicationAuthorized": "2026-12-14",
+  "integratedCommit": "e58713733e333f604befa745ca98914e1dd012c6",
+  "publicationAuthorized": "2026-12-14: owner requested Push after PR #119 handoff",
   "advancedLightingPreference": true,
   "upgradeAndBuildPreviews": true,
   "gameFeedback": true,
   "saveNamespace": "idle-space-game",
   "localChecks": {
-    "format": "passed including final metadata and exact artifact pin",
-    "lint": "passed",
+    "lint": "passed for changed source",
     "typecheck": "passed",
     "build": "passed",
-    "tests": "494 passed in 72 files",
-    "testCommand": "npm test -- --maxWorkers=1",
-    "testTimeout": "Unchanged project default of 5000 ms",
-    "defaultWorkerAttempt": "493 passed; one simulation exceeded 5000 ms while browser checks ran concurrently; complete serial retry passed",
-    "smokeSuites": "88 passed across all 13 configured smoke suites",
-    "industryCampaign": "Genuine fresh-browser checkpoint continued through orbital mining, Furnace II, titanium alloy and heat ceramics; no injected resources or discoveries"
+    "browser": "Exact release Ambient light input verified as 25%"
   },
   "compactMenuIntegrated": "832cd57",
-  "browserScope": "Exact release UI with automatic rendering and separate GPU ownership/fallback checks; complete Canvas gameplay campaign with live feedback; physical phones/iOS not tested",
-  "sourceCiStatusAtPublication": "Previous PR head passed 9/11 jobs; its mineral-survey and landscape hit-test harness failures were corrected and passed locally. Publication-head CI runs separately.",
+  "browserScope": "Default ambient-light adjustment; previous broader checks remain recorded in Git history",
+  "sourceCiStatusAtPublication": "Publication candidate checks are recorded after exact-artifact verification",
   "acceptedUiSourceCommit": "35730a9db208bce3eaa0bf137454ac98f3b44e6a",
   "acceptedUiSourceCiRun": 49339813167,
   "acceptedUiSourceCiStatus": "all eleven jobs passed",
@@ -64,7 +55,7 @@
   "simplifiedMagnetControls": true,
   "iconCaptions": false,
   "radarOpensOnlyOnRequest": true,
-  "priorPublishedSource": "e4f394baaad2181fd5cfc70d17b766452db253b6",
+  "priorPublishedSource": "f037b1cc00680749d3036323434110555680372b",
   "priorBrowserChecks": [
     "Integrated build and exact compact runtime at 390x844 and 1440x900: fresh 12 m/s cap, coasting and brake to zero",
     "Integrated build and exact compact runtime: old 24 m/s manual and cruise checkpoints retain stock, adopt installed drive limits, brake and write flightTuning 2",
@@ -97,14 +88,15 @@
   "sourceBranch": "codex/starter-resource-balance",
   "packageLockSha256": "a4fb07dc660c1aca007ef85898d42019846f7dba7351c255e512303aa667b291",
   "previousPublication": {
-    "sourceCommit": "e4f394baaad2181fd5cfc70d17b766452db253b6",
-    "artifactGitBlob": "d8ae1ee183b2d268513754b5e205baf00ee47ed8",
-    "artifactSha256": "7f5d9eae385fe6839c5601103b822c988a0f585e8e7b09ca9c8946681ba79933"
+    "sourceCommit": "f037b1cc00680749d3036323434110555680372b",
+    "artifactGitBlob": "2ec425fff6d0224792dc04b904cccd283d9cd22d",
+    "artifactSha256": "18aa11bbfe782c92f24673154cf05bf5bbdc1add4c490dd300b9ef4d8b1bdcff"
   },
   "balancedStarterMaterials": true,
   "distantRichDeposits": true,
   "mineableComets": true,
   "quietStart": true,
   "workQueueHud": true,
-  "publicationAuthorization": "Owner requested Push after PR #119 implementation handoff"
+  "publicationAuthorization": "Owner requested light intensity 25% and push",
+  "ambientLightPercent": 25
 }
