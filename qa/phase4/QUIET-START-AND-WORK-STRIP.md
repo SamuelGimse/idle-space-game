@@ -10,6 +10,9 @@ Implementation checkpoint: `31bce94`. Main through `815263a` was integrated by
 `3a929fc`, retaining the published touch controls, reward emblems and faster flight.
 The later main `1418a6e` was integrated by `2684352`, retaining its 12 m/s flight
 tuning and compatibility with the earlier faster checkpoints.
+Main `f4f90f1` was then integrated by `a97beaa`, retaining the published compact
+panels, stacked radar contacts and moving-ship magnet correction. The new panel
+margins also replace the older special close-button offset for pinned queues.
 The final branch head is recorded in Git and the PR handoff. Published HTML is
 unchanged by this task; publication requires its separate acceptance step.
 
@@ -85,6 +88,14 @@ multi-input crafting, manual priority and physical saved custody; the new
 - After integrating main `1418a6e`, full `npm run verify` passed formatting,
   lint, type checking, 484 tests in 71 files, build and all 13 smoke suites.
   Log: `qa-output/quiet-start-integrated-final-verify.log`.
+- On the final `f4f90f1` integration, formatting, lint and type checks passed.
+  The first full suite passed 488/489; the advanced humanoid-parts test reached its
+  unchanged 5,000 ms wall-clock limit. A complete default `npm test` rerun passed
+  all 489 tests in 71 files in 47.20 s. No timeout or assertions were changed.
+  Final Vite build and all 13 smoke suites then passed. Logs:
+  `qa-output/quiet-start-panels-final-verify.log`,
+  `qa-output/quiet-start-panels-final-tests-rerun.log` and
+  `qa-output/quiet-start-panels-final-build.log`.
 - After the final viewport-scroll fix and shorter Available label, formatting,
   targeted Vue lint, full type checking and Vite build passed again. These final
   changes affect layout and text; the simulation tested above is unchanged.
@@ -99,11 +110,15 @@ multi-input crafting, manual priority and physical saved custody; the new
   real pointer/selector actions, fixed-product switching, saved preference,
   physical copper and circuit output with exact input accounting, Off, and the
   on-screen Work PC close button. Screenshots: `qa-output/machine-auto`.
+- The merged compact-panel browser passed 320×568, 390×650, 390×844, 844×390,
+  768×1024 and 1440×900, including stacked radar telemetry, target cards,
+  Settings, collapsed map details, contacts and archive navigation. Its explicit
+  historical Svale chart fixture exercises cycling without populating real starts.
 - The exploration browser passed desktop/touch, recorded mysteries, biological
-  sampling, save/load, orbital/manual handoff, and archive return courses before
-  final main integration. New uncharted contacts stay absent from the real start.
+  sampling, save/load, orbital/manual handoff, and archive return courses on the
+  final merged build. New uncharted contacts stay absent from the real start.
 - Existing touch-flight regression passed 320×568, 390×844, 844×390 and 768×1024
-  on the integrated source.
+  on the earlier `815263a` integration.
 - The fresh progression browser passed the new coffin → distant mining →
   smelting → Workshop → Pip → completed hull-room path after integrating the
   current 12 m/s flight tuning.
