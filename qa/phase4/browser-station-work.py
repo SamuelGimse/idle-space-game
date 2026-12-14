@@ -17,13 +17,13 @@ def fixture(stock):
 
 def button(page,name): return page.get_by_role('button',name=name,exact=True)
 
-def open_station(page,point):
+def open_station(page,point,expect_work=True):
     button(page,'Menu').click();button(page,'Fit ship').click()
     if button(page,'Close menu').is_visible():button(page,'Close menu').click()
     page.clock.run_for(100)
     canvas=page.locator('canvas.deck');box=canvas.bounding_box();scale=min(box['width']/712,box['height']/544,4)
     canvas.click(position={'x':(box['width']-712*scale)/2+(88+point['x']*16)*scale,'y':(box['height']-544*scale)/2+(48+point['y']*16)*scale})
-    expect(page.locator('.station-work')).to_be_visible()
+    expect(page.locator('.station-work' if expect_work else '.workshop-stations')).to_be_visible()
 
 def main():
     parser=ArgumentParser();parser.add_argument('--artifact',default='dist/index.html');args=parser.parse_args();OUT.mkdir(parents=True,exist_ok=True)
@@ -43,6 +43,8 @@ def main():
                 expect(page.locator('.inputs')).to_be_visible();assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
                 assert page.locator('.station-work').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
                 assert page.locator('.start-task').bounding_box()['height']>=44
+                if station=='craftBench' and width==390:
+                    button(page,'Upgrades & settings').click();expect(button(page,'Upgrade workshop')).to_be_visible();page.locator('.station-work > nav').get_by_role('button',name='Crafting',exact=True).click()
                 if station=='labBench':
                     page.locator('.task-list button').filter(has_text=data['tech']).first.click()
                     expect(page.locator('.selected-task')).to_contain_text('Unlocks')
@@ -58,6 +60,6 @@ def main():
         # A resource-poor old save must explain exactly why the primary action is blocked.
         context=browser.new_context(viewport={'width':390,'height':844});context.add_init_script('localStorage.setItem('+json.dumps(KEY)+','+json.dumps(json.dumps(empty['journal']))+');')
         page=context.new_page();page.clock.install(time=0);page.clock.pause_at(0);page.goto(f'http://127.0.0.1:{server.server_port}/{args.artifact}?starter=1&renderer=canvas2d')
-        open_station(page,next(point for point in empty['fixtures'] if point['id']=='craftBench'));page.locator('.task-list button').filter(has_text='Craft metal plate').click();expect(page.locator('.start-task')).to_be_disabled();expect(page.locator('.blocker')).to_have_text('Need 1 Iron bar');expect(page.locator('.inputs')).to_contain_text('0 / 1');context.close();browser.close();print('PASS explicit shortage and disabled action',flush=True)
+        open_station(page,next(point for point in empty['fixtures'] if point['id']=='craftBench'));page.locator('.task-list button').filter(has_text='Craft metal plate').click();expect(page.locator('.start-task')).to_be_disabled();expect(page.locator('.blocker')).to_have_text('Need 1 Iron bar');expect(page.locator('.inputs')).to_contain_text('0 / 1');button(page,'Close panel').click();open_station(page,{'x':27.5,'y':24.5},False);expect(page.locator('.workshop-stations button')).to_have_count(3);button(page,'Workbench · Make metal plates').click();expect(page.locator('.station-work')).to_be_visible();context.close();browser.close();print('PASS explicit shortage and disabled action',flush=True)
     server.shutdown()
 if __name__=='__main__':main()

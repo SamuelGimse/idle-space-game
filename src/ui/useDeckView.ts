@@ -996,6 +996,10 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
     void nextTick(() => actionButton.value?.focus({ preventScroll: true }));
   }
   function openEquipment(id: UpgradeKind): void {
+    if (world.starterDeck && id === 'workshop') {
+      openRoom('makerLab');
+      return;
+    }
     if (id === 'radar' || id === 'cannon') {
       show(id);
       return;

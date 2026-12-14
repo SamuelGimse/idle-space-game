@@ -248,7 +248,8 @@ def run(page, origin, output, artifact, renderer=None):
     assert export_save(page)['production']['stock']['ironBar'] == 4
 
     work_shift(page)
-    open_station(page, 24.5, 21.5, 'Workshop')
+    # Click free Workshop floor; the Fabricator now opens its own crafting console.
+    open_station(page, 27.5, 24.5, 'Workshop')
     for _ in range(3):
         craft = control(page, 'Craft metal plate')
         check_cost(craft, 'ironBar', 1)

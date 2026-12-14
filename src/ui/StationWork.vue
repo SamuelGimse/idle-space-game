@@ -11,6 +11,9 @@ import type {
   CrewSession,
 } from '../sim/session.ts';
 import {
+  default as EquipmentProgress,
+} from './EquipmentProgress.vue';
+import {
   default as IndustryPanel,
 } from './IndustryPanel.vue';
 import {
@@ -34,6 +37,17 @@ const readout = computed(() => {
 const task = computed(
   () => readout.value.tasks.find((item) => item.id === selected.value) ?? readout.value.tasks[0],
 );
+const workshopUpgrade = computed(() => {
+  void props.revision;
+  void changed.value;
+  return ['craftBench', 'makerBench'].includes(props.machineId)
+    ? props.session.equipmentOptions.find((option) => option.id === 'workshop')
+    : undefined;
+});
+function upgrade(): void {
+  props.session.requestUpgrade('workshop');
+  changed.value++;
+}
 const actionLabel = computed(() => {
   const item = task.value;
   if (!item) return '';
@@ -217,13 +231,22 @@ function cancel(id: string): void {
         </section>
       </div>
     </template>
-    <IndustryPanel
+    <section
       v-else
-      :session="session"
-      :revision="changed + props.revision"
-      :rooms="session.shipRooms"
-      :machine-id="machineId"
-    />
+      aria-label="Station upgrades and settings"
+    >
+      <EquipmentProgress
+        v-if="workshopUpgrade"
+        :option="workshopUpgrade"
+        @upgrade="upgrade"
+      />
+      <IndustryPanel
+        :session="session"
+        :revision="changed + props.revision"
+        :rooms="session.shipRooms"
+        :machine-id="machineId"
+      />
+    </section>
   </section>
 </template>
 <style scoped>
