@@ -328,3 +328,42 @@ reward/skill-tree acceptance above. Final artifact SHA-256: `c3f0fedb0e57e6a0e1a
 The final display smoke and live hash check are separate from the preceding
 full-feature browser acceptance. All 19 skill-tree scenarios, all 30 feedback
 auditions and the old-save/audio/catch-up suite passed on `d22a99c`.
+
+## Clear research and workshop station actions — 14 December 2026
+
+Owner feedback: the research station and workshop bench were difficult to
+understand, and essential actions were hidden. Core benches opened the room
+menu, research could open generic crew work, and the catalogue squeezed labels
+and controls into narrow independently scrolling columns on phones.
+
+`useDeckView.ts` now opens operational compact Workbench, Fabricator and Research
+station fixtures directly on their station console. Locked stations keep the
+existing restoration entry. Legacy crafting entry points remain supported.
+`DeckView.vue` also exposes three named station actions in the Workshop room
+menu. Generic industry settings retain their existing access.
+
+`StationWork.vue` and `stationWork.ts` present the selected task first: output or
+unlocks, available/required materials by name, exact shortages/prerequisites,
+base time and power, and a named action. The catalogue uses readable rows with
+plain-language blockers. Active orders, worker, actual progress and permitted
+cancellation are visible at the station. Research completed/queued states stay
+visible and disabled. A separate Upgrades & settings view retains all existing
+machine controls. The small-screen console has one main scroll area, a fixed
+header and 44px actions; station-only sizing leaves unrelated panels intact.
+
+The model reuses actual recipes, reservation-aware stock, research prerequisites,
+queue eligibility and the existing order APIs. `session.ts` adds only a read-only
+station-filtered production view. No new save fields, research unlock rules,
+resource grants, recipes or simulation balance are introduced.
+
+Acceptance: five new tests cover read-only shortage explanations, local queue and
+reservation cancellation, real research queuing, completed technologies and a
+full queue. The 31 tests across station, workshop and Industry suites passed.
+Browser acceptance clicks the actual physical Workbench, Fabricator and Research
+station at 320x568, 390x844, 844x390 and 1440x900; verifies main actions are in the
+viewport, costs/unlocks and actual queued orders; checks a zero-resource old
+save's disabled action and exact shortage. The harness runs in the existing Vue
+HTTP CI job. Source/artifact provenance and final results are in build metadata.
+
+Planning owner: record the published commit and acceptance in the existing
+worklist. Next: owner test the updated station menus on a physical phone.

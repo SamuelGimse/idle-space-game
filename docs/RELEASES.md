@@ -1,5 +1,13 @@
 # Published builds
 
+## Compact starter: understandable research and crafting — 14 December 2026
+
+Workbench, Fabricator and Research station now open their actual tasks directly.
+The selected action, output/unlocks, named material costs, exact blockers and real
+order progress are visible. Phone layouts use readable rows and one main scroll
+area. Workshop also has direct links to all three stations. Existing upgrades,
+settings, saves and production/research rules remain supported.
+
 ## Continuous manual ship steering — 14 December 2026
 
 Manual flight now turns the bow gradually while thrust bends the course through
