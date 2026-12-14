@@ -178,3 +178,57 @@ The Auto browser now accepts an exact artifact path or live URL, allowing the
 same physical production/save checks to be repeated against the delivered bytes.
 Publication hashes, deployment and live checks are recorded in the build manifest
 and the final handoff.
+
+## Superseded candidate acceptance
+
+PR #120 merged as `60f8986279bada4253b642a892683cd4a0c1bc45`. The merge also
+retains the newly published ship-relative steering. The final merged runtime
+passed the configured `npm run verify`: **521 tests in 76 files**, **88 smoke
+tests in all 13 suites**, formatting, lint, type checking and Vite build.
+
+The initial staged compact HTML is built from that committed source and retains the normal
+save namespace, live feedback, automatic renderer bootstrap and both source
+markers. Accepted bytes: **24,003,853**; Git blob
+`c9a24e7e1af2ebe93105558eae90d3fc49354716`; SHA-256
+`6d5e6e1643ac62614d0f9a2876301c86117d722a4b816ffce698f47b991c9519`.
+
+The exact file passed Auto production, legacy preferences, save/load and Off at
+320×568, 390×844, 844×390 and 1440×900. It also passed minimal object/settings/
+flight controls at those sizes and persistent queue/full-viewport/rotation at
+the three phone sizes. Roof preference/cutaway, picking, reload, rotation and
+blocked storage passed desktop/phone × WebGL2/Canvas. A byte-identical index copy
+passed automatic direct-scene GPU rendering with zero readbacks, resize, URL
+hash preservation, explicit Canvas, unavailable GPU and context-loss fallback.
+
+Source CI run `49405894830` passed its nine completed jobs, including full
+verification and GPU/offline suites, while the shared browser and industry jobs
+continued. Publication-head CI is separate. The manifest distinguishes this
+scope from local exact-artifact acceptance. Physical devices remain untested.
+
+This candidate was deliberately not pushed. During acceptance, main gained the
+newer station-console publication below, which already contains PR #120. Its
+published HTML, manifest, artifact pin and release notes were retained instead.
+
+## Final delivered version and live verification
+
+Main publication `a56312ff501dcbe24f98afe76bea73f8848d9b86` delivers source
+`c1680b90266156bc0d28825d98fc24da2b63caab`, a descendant of the Auto merge
+`60f8986`. It retains the new research/workshop consoles, Auto selection and
+actual automatic-station progress. No newer published interface was replaced.
+
+The live metadata and downloaded HTML match the committed publication exactly:
+**24,016,656 bytes**, Git blob `bdd2b5ab3d635474c04a61539f5c8dbf11a6d5eb`,
+SHA-256 `5aadeae5fef7a12aa5c01d9423769accf984d5918d92d1c5edb575acfe5f42c8`.
+
+`browser-machine-auto.py --url
+https://samuelgimse.github.io/idle-space-game/docs/starter-deck.html` passed all
+four live viewports: **320×568, 390×844, 844×390, 1440×900**. It exercised real
+selectors and pointer actions, physical copper/circuit production with exact
+input/output accounting, save/load, the legacy fixed choices, Off and reachable
+controls, with no page errors. Evidence: `qa-output/auto-live-final`,
+`qa-output/live-auto-current-meta.json` and `qa-output/live-auto-current.html`.
+
+The final follow-up changes this handoff only. The original shared checkout and
+its untracked audit remain untouched. Next: the owner tries Auto → Available on
+the physical phone; publication-head CI remains separate from these observed
+live results.
