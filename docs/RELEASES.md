@@ -12,7 +12,21 @@
 
 42e applies the existing meal patch to the actual 42d HTML rather than the older 42c TypeScript source. The patch introduces physical portion collection, scheduled meals, food reservation and return, and temporary food bonuses as documented in [the experiment](../experiments/42e-meals/README.md). The experimental IndexedDB database, local storage journal and writer lock have separate names. Export a stable save before testing. Do not import an experimental save back into the stable build.
 
-## Faster compact flight — 14 December 2026
+## Balanced starter flight — 14 December 2026
+
+The compact starter now begins at 12 m/s, following owner feedback on the
+short-lived 24 m/s tuning below. Cargo still affects acceleration. Additional
+electric drives improve thrust; buildable engines, engine upgrades and fueled
+boost retain their progression beyond the starting speed.
+
+Source `6d267876b68d2aa12b480f6196389139d68a9069` retains older saves. A 24 m/s
+checkpoint keeps its position, stock, fuel and course destination while excess
+speed is reduced to the current installed drive limit. New saves identify their
+tuning and validate the current limits strictly. All 472 tests and thirteen
+configured smoke suites passed. [Flight handoff](FLIGHT-PERFORMANCE-HANDOFF-2026-12-13.md)
+and [build metadata](starter-deck-build.json) record browser acceptance and scope.
+
+## Earlier faster compact flight — 14 December 2026
 
 The compact ship's base top speed is now 24 m/s instead of 6 m/s. Acceleration,
 braking, boost, engine upgrades, orbit and newly plotted courses use the same
