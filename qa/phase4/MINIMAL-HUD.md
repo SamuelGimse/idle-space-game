@@ -183,3 +183,31 @@ the source tree and exact HTML hashes; the final publication SHA is in Git histo
 Existing normal save namespaces and other published editions are preserved.
 Planning owner: record the verified main/publication SHA in `Arbeidsplan.md`.
 Publication-head CI and physical phones/iOS remain unverified by these local checks.
+
+## Icon-only markers and explicit radar follow-up
+
+Owner corrected the permanent captions and unwanted radar opening. Source
+`bd8d4428aeddbc9141e13bd62803d0b0443c2b94` removes all marker captions and percentages,
+centres each symbol in its 44-pixel hit area and uses a progress ring for queued
+repairs. Hover descriptions and the room/machine menus retain their information.
+The normal compact radar now depends on explicit selection. Closing it while
+manually flying returns to the existing cockpit controls and keeps the map closed.
+
+Runtime changes: `src/render/deckSignals.ts` and `src/ui/DeckView.vue`. The two
+browser harnesses and compact specification were updated. Publication updates the
+compact HTML/metadata, exact artifact pin, release notes and this handoff.
+
+Checks actually run: scoped source formatting and lint, full Vue typecheck, Vite
+build, two existing deck-signal tests, and both updated browser regressions on the
+exact publication at 320×568, 390×844, 844×390 and 1440×900. The symbol check rejects
+painted captions and still clicks the correct repair/ready menus. Flight checks
+cover fresh startup, Navigation, coasting/autopilot, manual flight, both ways to
+close radar, unchanged manual toggle geometry and reloading/importing an active
+manual-flight save. GPU ownership, explicit Canvas, unavailable WebGL and
+context-loss fallback passed on the same artifact bytes.
+
+The full 467-test/13-smoke result belongs to the preceding publication; this UI
+follow-up did not repeat that simulation suite. Main publication is authorized by
+the continuing owner request. Metadata pins the source and final tested artifact;
+the task handoff provides the verified publication SHA. Physical devices and
+publication-head CI remain separate from these local browser results.

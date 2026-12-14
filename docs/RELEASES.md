@@ -12,6 +12,22 @@
 
 42e applies the existing meal patch to the actual 42d HTML rather than the older 42c TypeScript source. The patch introduces physical portion collection, scheduled meals, food reservation and return, and temporary food bonuses as documented in [the experiment](../experiments/42e-meals/README.md). The experimental IndexedDB database, local storage journal and writer lock have separate names. Export a stable save before testing. Do not import an experimental save back into the stable build.
 
+## Icon-only markers and explicit radar — 14 December 2026
+
+Room repair and finished-output symbols no longer have captions beneath them.
+Queued repairs use a progress ring. In the ordinary compact view, radar opens
+only through an explicit selection; Navigation, manual flight and loading an
+active flight save keep it closed. The Radar toggle and close button both hide
+the map while preserving active manual controls.
+
+Source `bd8d4428aeddbc9141e13bd62803d0b0443c2b94` passed scoped formatting/lint,
+full Vue types, the Vite build and two signal-model tests. Exact-artifact symbol
+and radar regressions passed 320×568, 390×844, 844×390 and 1440×900, including
+manual-flight save/reload and toggle/close behavior. Automatic WebGL and Canvas
+fallback checks passed. [Build metadata](starter-deck-build.json) records the
+current source and tested bytes; the preceding publication's full simulation
+suite remains a separate baseline.
+
 ## Room restoration and finished output — 14 December 2026
 
 The compact starter shows clickable spanners on rooms awaiting restoration, with
