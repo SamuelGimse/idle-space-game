@@ -2,6 +2,7 @@
 
 import json
 import runpy
+from argparse import ArgumentParser
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -13,13 +14,36 @@ from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 BASE = runpy.run_path(str(Path(__file__).with_name('browser-restoration.py')))
-button = BASE['button']
-close = BASE['close']
 import_save = BASE['import_save']
-until = BASE['until']
+
+
+def dismiss_results(page):
+    for _ in range(12):
+        modal = page.locator('dialog.reward-modal[open]')
+        if not modal.count():
+            return
+        modal.get_by_role('button', name='Continue', exact=True).click()
+    raise AssertionError('Reward queue did not drain')
+
+
+def button(page, name):
+    dismiss_results(page)
+    return BASE['button'](page, name)
+
+
+def close(page):
+    button(page, 'Close panel').click()
+
+
+def until(page, predicate, seconds=180, increment=4):
+    def observed():
+        dismiss_results(page)
+        return predicate()
+    BASE['until'](page, observed, seconds, increment)
 
 
 def control(page, name, exact=True):
+    dismiss_results(page)
     item = button(page, name) if exact else page.get_by_role('button', name=name, exact=False)
     expect(item).to_be_visible()
     return item
@@ -132,11 +156,11 @@ def mine_source(page, name, delivered_total):
     close(page)
 
 
-def run(page, origin, output):
+def run(page, origin, output, artifact):
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.clock.install()
-    page.goto(origin + '/?starter=1&debug=1')
+    page.goto(origin + '/' + artifact + '?starter=1&debug=1')
     expect(page.locator('canvas.deck')).to_be_visible()
     initial = export_save(page)
     assert initial['bridgeRevision'] == 5
@@ -265,10 +289,13 @@ def run(page, origin, output):
 
 
 def main():
+    parser = ArgumentParser()
+    parser.add_argument('--artifact', default='dist/index.html')
+    args = parser.parse_args()
     output = ROOT / 'qa-output'
     output.mkdir(exist_ok=True)
     server = ThreadingHTTPServer(
-        ('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory=ROOT / 'dist'),
+        ('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory=ROOT),
     )
     worker = Thread(target=server.serve_forever, daemon=True)
     worker.start()
@@ -279,7 +306,7 @@ def main():
             )
             context.tracing.start(screenshots=True, snapshots=True, sources=True)
             try:
-                run(context.new_page(), f'http://127.0.0.1:{server.server_port}', output)
+                run(context.new_page(), f'http://127.0.0.1:{server.server_port}', output, args.artifact)
             finally:
                 context.tracing.stop(path=str(output / 'compact-progression-trace.zip'))
                 context.close()

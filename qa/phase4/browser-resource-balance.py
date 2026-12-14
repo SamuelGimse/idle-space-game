@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+from argparse import ArgumentParser
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -38,7 +39,7 @@ def fixture():
     return json.loads(result.stdout)
 
 
-def run(browser, origin, width, height, data):
+def run(browser, origin, width, height, data, artifact):
     context = browser.new_context(
         viewport={'width': width, 'height': height}, has_touch=True,
         is_mobile=width < 600, accept_downloads=True,
@@ -47,7 +48,7 @@ def run(browser, origin, width, height, data):
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.clock.install()
-    page.goto(origin + '/?starter=1')
+    page.goto(origin + '/' + artifact + '?starter=1')
     expect(page.locator('canvas.deck')).to_be_visible()
     button(page, 'Menu').click()
     button(page, 'Settings').click()
@@ -89,10 +90,13 @@ def run(browser, origin, width, height, data):
 
 
 def main():
+    parser = ArgumentParser()
+    parser.add_argument('--artifact', default='dist/index.html')
+    args = parser.parse_args()
     OUTPUT.mkdir(parents=True, exist_ok=True)
     data = fixture()
     server = ThreadingHTTPServer(
-        ('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory=ROOT / 'dist'),
+        ('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory=ROOT),
     )
     worker = Thread(target=server.serve_forever, daemon=True)
     worker.start()
@@ -101,7 +105,7 @@ def main():
             browser = playwright.chromium.launch()
             try:
                 for width, height in [(1440, 900), (390, 844)]:
-                    run(browser, f'http://127.0.0.1:{server.server_port}', width, height, data)
+                    run(browser, f'http://127.0.0.1:{server.server_port}', width, height, data, args.artifact)
             finally:
                 browser.close()
     finally:

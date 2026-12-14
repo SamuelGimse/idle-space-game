@@ -73,9 +73,16 @@ def open_cargo(page):
     button(page, 'Fit ship').tap()
     canvas = box(page.locator('canvas.deck'))
     scale = min(canvas['width'] / 1240, canvas['height'] / 480, 4)
-    x = canvas['x'] + (canvas['width'] - 1240 * scale) / 2 + (88 + 9.5 * 16) * scale
-    y = canvas['y'] + (canvas['height'] - 480 * scale) / 2 + (48 + 7.5 * 16) * scale
-    page.touchscreen.tap(x, y)
+    # In short landscape the current-task HUD covers the Cargo centre. Tap a
+    # visible interior tile so this room test never taps through an overlay.
+    for column, row in [(9.5, 7.5), (12, 7.5), (9.5, 10), (7, 10), (7, 5)]:
+        x = canvas['x'] + (canvas['width'] - 1240 * scale) / 2 + (88 + column * 16) * scale
+        y = canvas['y'] + (canvas['height'] - 480 * scale) / 2 + (48 + row * 16) * scale
+        if page.evaluate('(point) => document.elementFromPoint(point.x, point.y)?.matches("canvas.deck")', {'x': x, 'y': y}):
+            page.touchscreen.tap(x, y)
+            break
+    else:
+        raise AssertionError('No visible Cargo interior tile at this viewport')
     expect(page.locator('.popover .heading strong')).to_have_text('Cargo hold')
 
 

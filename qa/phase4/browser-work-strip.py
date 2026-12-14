@@ -144,13 +144,14 @@ def run(browser, origin, width, height, saved):
     button(page, 'Menu').tap()
     button(page, 'Navigation').tap()
     button(page, 'Enter manual mode').tap()
-    controls = page.get_by_role('region', name='Manual flight touch controls')
+    controls = page.get_by_role('region', name='Touch flight controls')
     controls_box = inside(page, controls)
     strip_box = inside(page, strip)
     assert (controls_box['x'] + controls_box['width'] <= strip_box['x'] or
             controls_box['y'] >= strip_box['y'] + strip_box['height']), (controls_box, strip_box)
     button(page, 'Exit manual mode').tap()
-    button(page, 'Close panel').tap()
+    if button(page, 'Close panel').is_visible():
+        button(page, 'Close panel').tap()
 
     portrait = width < height
     rect = inside(page, strip)
@@ -159,6 +160,7 @@ def run(browser, origin, width, height, saved):
     else:
         assert rect['width'] <= 185 and rect['height'] > height * 0.5, rect
     page.set_viewport_size({'width': height, 'height': width})
+    page.clock.run_for(100)
     rotated_deck = canvas.bounding_box()
     assert rotated_deck and abs(rotated_deck['width'] - height) <= 1 and abs(rotated_deck['height'] - width) <= 1, rotated_deck
     rotated = inside(page, strip)
