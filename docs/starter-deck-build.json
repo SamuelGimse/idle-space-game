@@ -1,13 +1,13 @@
 {
-  "sourceCommit": "e58713733e333f604befa745ca98914e1dd012c6",
+  "sourceCommit": "ed64bff39bda7614463504e102d242a151aa30c0",
   "buildRun": null,
   "nodeVersion": "v24.18.1",
-  "artifactGitBlob": "1a54d69e6a44e5a0e70275fbdcd664fe0c1b9a6b",
-  "artifactSha256": "3d53a082f2cdd40fcad63726d50daf0b2433a6be6d90da5e096f22c9762ed415",
+  "artifactGitBlob": "81618ba6f85dd8d726d77d0bff971d46b8890f87",
+  "artifactSha256": "e2a99afcc25c0381395ab169e5eb54692c40d2503e67358bb7fe9e227911e473",
   "browserSmoke": "passed",
   "sourceCiRun": null,
   "sourceCiCommit": null,
-  "sourceTree": "810926943aa0479ce44d20a366ab5a595807bc43",
+  "sourceTree": "c0aafe5d3eaeabeb4807cadeb9c3e0758ca17b67",
   "defaultRenderer": "auto",
   "gpuScope": "complete main scene, ship/interior/characters, planets/objects/fauna, shader lighting, engines, cannon/mining/magnet and effects",
   "robotBatteryEnduranceMultiplier": 5,
@@ -16,9 +16,9 @@
     "Select renderer=auto unless specified; preserve URL hash"
   ],
   "browserChecks": [
-    "Exact starter artifact with normal saves and Canvas renderer: Ambient light input is 25%"
+    "Exact starter artifact with normal saves and Canvas renderer: Ambient light input is 35%"
   ],
-  "integratedCommit": "e58713733e333f604befa745ca98914e1dd012c6",
+  "integratedCommit": "ed64bff39bda7614463504e102d242a151aa30c0",
   "publicationAuthorized": "2026-12-14: owner requested Push after PR #119 handoff",
   "advancedLightingPreference": true,
   "upgradeAndBuildPreviews": true,
@@ -28,7 +28,7 @@
     "lint": "passed for changed source",
     "typecheck": "passed",
     "build": "passed",
-    "browser": "Exact release Ambient light input verified as 25%"
+    "browser": "Exact release Ambient light input verified as 35%"
   },
   "compactMenuIntegrated": "832cd57",
   "browserScope": "Default ambient-light adjustment; previous broader checks remain recorded in Git history",
@@ -55,7 +55,7 @@
   "simplifiedMagnetControls": true,
   "iconCaptions": false,
   "radarOpensOnlyOnRequest": true,
-  "priorPublishedSource": "f037b1cc00680749d3036323434110555680372b",
+  "priorPublishedSource": "e58713733e333f604befa745ca98914e1dd012c6",
   "priorBrowserChecks": [
     "Integrated build and exact compact runtime at 390x844 and 1440x900: fresh 12 m/s cap, coasting and brake to zero",
     "Integrated build and exact compact runtime: old 24 m/s manual and cruise checkpoints retain stock, adopt installed drive limits, brake and write flightTuning 2",
@@ -88,15 +88,15 @@
   "sourceBranch": "codex/starter-resource-balance",
   "packageLockSha256": "a4fb07dc660c1aca007ef85898d42019846f7dba7351c255e512303aa667b291",
   "previousPublication": {
-    "sourceCommit": "f037b1cc00680749d3036323434110555680372b",
-    "artifactGitBlob": "2ec425fff6d0224792dc04b904cccd283d9cd22d",
-    "artifactSha256": "18aa11bbfe782c92f24673154cf05bf5bbdc1add4c490dd300b9ef4d8b1bdcff"
+    "sourceCommit": "e58713733e333f604befa745ca98914e1dd012c6",
+    "artifactGitBlob": "1a54d69e6a44e5a0e70275fbdcd664fe0c1b9a6b",
+    "artifactSha256": "3d53a082f2cdd40fcad63726d50daf0b2433a6be6d90da5e096f22c9762ed415"
   },
   "balancedStarterMaterials": true,
   "distantRichDeposits": true,
   "mineableComets": true,
   "quietStart": true,
   "workQueueHud": true,
-  "publicationAuthorization": "Owner requested light intensity 25% and push",
-  "ambientLightPercent": 25
+  "publicationAuthorization": "Owner requested 35% light intensity and push",
+  "ambientLightPercent": 35
 }
