@@ -75,3 +75,40 @@ These are desktop Chromium and emulated touch results; no physical-phone or
 iOS Safari result is claimed. Layout selection and reconciliation with PR #112 are
 complete. Reviewer acceptance, integration and publication remain pending.
 No new stable build was generated or published.
+
+## Publication and live overlap correction — 14 December 2026
+
+The owner explicitly requested publication. PR #114 was merged at `832cd57` after
+all eleven UI source jobs passed in run `49339813167` on accepted head `35730a9`.
+A concurrent authorized publisher then released the combined dock and feedback
+artifact at `fb5cc30` from source `8e6e9d4`. The earlier prepared UI-only artifact
+was not pushed, preserving that newer publication and its game feedback.
+
+Live verification reproduced the feedback summary intercepting clicks on
+Settings → Graphics. Source `75ded697f8ba0126214059469cbf138a7b81d358` embeds FeedbackShowcase in the existing
+Ship Menu in the compact edition, keeping all thirty previews available and
+removing the floating obstruction. The source change touches DeckView,
+FeedbackShowcase and the two UI browser harnesses. The publication changes the
+compact HTML, metadata, artifact pin, release notes and this handoff. Other
+published editions, the independent playtest and all approved assets are preserved.
+
+Final artifact SHA-256: `fad0d7e01f9d361255866b91b497d617b467bb063eb5a3fd205ef44e228a352a`; Git blob: `efb920df4b1759d2b76d712bd8704a01dd30aac6`. Its exact bytes passed both
+default UI suites at 320×568, 390×844, 844×390 and 1440×900, including actual
+Graphics/Advanced-lighting pointer clicks, save round trips and fixed toggle
+geometry. All thirty auditions, audio/mute, focus/Escape, mobile/reduced motion,
+old normal-journal physical restoration and catch-up passed. Direct GPU ownership,
+resize and Canvas/context-loss fallback passed. Format, scoped lint, full Vue types
+and build passed. Final publication-head CI is not claimed complete here.
+
+Separate development-tree check: the newer combined main source hit 14 wall-time
+limits with the default parallel suite (451 passed), and nine with two workers
+(456 passed); no assertion failure was observed. The preceding combined publisher
+records 465 passing tests with one worker and an explicit 30-second budget.
+No timeouts, assertions or simulation behavior were changed in this overlay fix.
+The previous-artifact full-WebGL save probe also stopped at the known old floating
+summary blocking Close; final save coverage above uses the corrected default UI
+round trips and the existing physical old-journal feedback test.
+
+Planning owner: record the publication SHA and live outcome in the sole worklist.
+The remaining acceptance scope is physical-phone/iOS behavior and separate
+development performance/CI follow-up; no physical-device result is claimed.
