@@ -1,4 +1,21 @@
 const advancedLightingKey = 'idle-space-game:advanced-lighting';
+const workQueueHudKey = 'idle-space-game:work-queue-hud';
+
+export function loadWorkQueueHud(): boolean {
+  try {
+    return window.localStorage.getItem(workQueueHudKey) === 'on';
+  } catch {
+    return false;
+  }
+}
+
+export function saveWorkQueueHud(enabled: boolean): void {
+  try {
+    window.localStorage.setItem(workQueueHudKey, enabled ? 'on' : 'off');
+  } catch {
+    // Keep the chosen layout for this session when browser storage is unavailable.
+  }
+}
 
 export function loadAdvancedLighting(): boolean {
   try {

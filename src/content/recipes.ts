@@ -132,6 +132,20 @@ export const craftRecipes = [
 
 export const starterCraftRecipes = [
   {
+    ...craftRecipes[0],
+    id: 'salvagePlate',
+    label: 'Recover metal plate from scrap',
+    durationSeconds: 12,
+    input: { material: 'scrap', quantity: 2 },
+  },
+  {
+    ...craftRecipes[1],
+    id: 'salvagePart',
+    label: 'Recover mechanical part from scrap',
+    durationSeconds: 20,
+    input: { material: 'scrap', quantity: 2 },
+  },
+  {
     id: 'pressSheet',
     stationId: 'sheetPress',
     label: 'Press sheet metal',

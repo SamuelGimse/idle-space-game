@@ -3,6 +3,7 @@
 import json
 import math
 import runpy
+import subprocess
 from argparse import ArgumentParser
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -20,6 +21,31 @@ close = STARTER['close']
 export_save = STARTER['export_save']
 import_save = STARTER['import_save']
 work_shift = STARTER['work_shift']
+
+
+def recorded_intro(page):
+    """Historical chart fixture: route/sample mechanics must keep recorded contacts usable."""
+    code = """
+      import { encounterSite, encounterCatalog } from './src/sim/spaceEncounters.ts';
+      import { faunaSite, faunaCatalog } from './src/sim/spaceFauna.ts';
+      const entries = ['encounter:ghostSignal:0:-1', 'encounter:beacon:-2:-1',
+        'fauna:lanternSwarm:-1:-1'].map(id => {
+        const fauna = id.startsWith('fauna:');
+        const site = fauna ? faunaSite(id) : encounterSite(id);
+        const profile = fauna ? faunaCatalog[site.type] : encounterCatalog[site.type];
+        const method = fauna ? 'observe' : 'scan';
+        return { id, name: profile.name, kind: fauna ? 'fauna' : 'encounter',
+          position: site.anchor, findings: [{method, detail: profile.evidence[method]}] };
+      });
+      process.stdout.write(JSON.stringify(entries));
+    """
+    result = subprocess.run(['node', '--experimental-strip-types', '--input-type=module'],
+                            input=code, text=True, capture_output=True, check=True, cwd=ROOT)
+    saved = export_save(page)
+    known = {entry['id'] for entry in saved['deepSpace']['entries']}
+    saved['deepSpace']['entries'].extend(entry for entry in json.loads(result.stdout)
+                                       if entry['id'] not in known)
+    import_save(page, saved)
 
 
 def wait_for(page, predicate, seconds=200):
@@ -265,6 +291,7 @@ def desktop(browser, origin, path, previous, screenshots):
     else:
         restore_cargo(page)
 
+    recorded_intro(page)
     check_ellie_sleep(page, screenshots)
     check_exterior_lights(page)
     control(page, 'Radar').click()
@@ -340,6 +367,10 @@ def manual_flight(browser, origin, path):
     page.clock.install()
     page.goto(origin + path)
     expect(page.locator('canvas.deck')).to_be_visible()
+    saved = export_save(page)
+    if 'wreck' not in saved['systems']['universe']['discovered']:
+        saved['systems']['universe']['discovered'].append('wreck')
+    import_save(page, saved)
 
     def start():
         work_shift(page)
@@ -355,6 +386,10 @@ def manual_flight(browser, origin, path):
         return hud
 
     hud = start()
+    for _ in range(30):
+        if button(page, 'Inspect Svale wreck').is_visible():
+            break
+        button(page, 'Next radar target').click()
     button(page, 'Inspect Svale wreck').click()
     control(page, 'Set course').click()
     page.keyboard.up('d')
@@ -395,6 +430,7 @@ def anomaly_course(browser, origin, path):
         [...document.fonts].some(font => font.family.includes('Fira Code') && font.status === 'loaded');
     }""")
 
+    recorded_intro(page)
     survey = open_survey(page)
     chart = survey.locator('.map-display canvas').bounding_box()
     assert chart
@@ -404,7 +440,9 @@ def anomaly_course(browser, origin, path):
         chart['y'] + chart['height'] * (3.5 + (ghost_y - 2048) / 4096) / 7,
     )
     expect(survey.get_by_role('heading', name='Ghost Signal', exact=True)).to_be_visible()
-    button(survey, 'Scan contact').click()
+    scan = button(survey, 'Scan contact')
+    if scan.is_enabled():
+        scan.click()
     button(survey, 'Set course').click()
     expect(survey.get_by_text('Autopilot course set.', exact=True)).to_be_visible()
     close_survey(survey)

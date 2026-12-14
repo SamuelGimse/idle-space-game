@@ -130,6 +130,7 @@ type WorkOwner = {
   deliver(work: EvaWork): boolean;
   /** Repair anchor relative to the ship before applying its heading. */
   repairPoint?(targetId: string): FloorTile | undefined;
+  salvageCargo?(targetId: string): 'coffin' | 'ore';
   surveySite?(targetId: string): { position: FloorTile; seconds: number } | undefined;
   sampleSite?(
     work: FaunaSampleWork,
@@ -733,9 +734,8 @@ export class EvaMission {
       work.kind === 'sample' && excursion?.workComplete
         ? 'sample'
         : excursion?.holdingCargo
-          ? work.targetId === 'wreck'
-            ? 'coffin'
-            : 'ore'
+          ? (this.owner.salvageCargo?.(work.targetId) ??
+            (work.targetId === 'wreck' ? 'coffin' : 'ore'))
           : null;
     return {
       position: outside

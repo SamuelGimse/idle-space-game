@@ -168,6 +168,9 @@ import {
 import {
   default as WorkQueuePanel,
 } from './WorkQueuePanel.vue';
+import {
+  default as WorkQueueStrip,
+} from './WorkQueueStrip.vue';
 
 const props = defineProps<{ sprites: SpriteSet }>();
 const debugControls = new window.URLSearchParams(window.location.search).get('debug') === '1';
@@ -244,6 +247,8 @@ const {
   toggleSound,
   reducedEffects,
   advancedLighting,
+  workQueueHud,
+  toggleWorkQueueHud,
   toggleAdvancedLighting,
   toggleEffects,
   buildRows,
@@ -560,6 +565,7 @@ function changeTransportPolicy(event: Event): void {
     class="view"
     :class="{
       'edge-hud': docked,
+      'work-queue-pinned': docked && workQueueHud,
       'radar-open': flightRadar,
       [`mode-${workspace}`]: true,
     }"
@@ -635,6 +641,11 @@ function changeTransportPolicy(event: Event): void {
     <template
       v-if="controls"
     >
+      <WorkQueueStrip
+        v-if="docked && workQueueHud"
+        :rows="beltRows"
+        @open="navigate('computer')"
+      />
       <ShipMenu
         v-model="menuOpen"
         :compact="docked"
@@ -1798,7 +1809,9 @@ function changeTransportPolicy(event: Event): void {
                 minimal &&
                   panel === 'target' &&
                   targetView &&
-                  (targetView.kind === 'wreck' || targetView.kind === 'asteroid')
+                  (targetView.kind === 'wreck' ||
+                    targetView.kind === 'asteroid' ||
+                    targetView.kind === 'comet')
               "
               :target="targetView"
               @course="setCourse"
@@ -2135,7 +2148,8 @@ function changeTransportPolicy(event: Event): void {
                 >Crafting workshop · Workbench and Fabricator</small>
                 <small
                   v-if="restoreRoom.roomId === 'makerLab'"
-                >Iron bars available: {{ ironBars.available }}</small>
+                >Scrap available: {{ scrap.available }} · Iron bars available:
+                  {{ ironBars.available }}</small>
                 <small>{{ craftPowerSummary }}</small>
                 <div
                   v-for="recipe in roomRecipes"
@@ -2523,6 +2537,7 @@ function changeTransportPolicy(event: Event): void {
               :sound-enabled="soundEnabled"
               :reduced-effects="reducedEffects"
               :advanced-lighting="advancedLighting"
+              :work-queue-hud="workQueueHud"
               @save="storeCheckpoint"
               @load="loadCheckpoint"
               @export="exportSave"
@@ -2530,6 +2545,7 @@ function changeTransportPolicy(event: Event): void {
               @toggle-sound="toggleSound"
               @toggle-effects="toggleEffects"
               @toggle-advanced-lighting="toggleAdvancedLighting"
+              @toggle-work-queue-hud="toggleWorkQueueHud"
             />
             <template
               v-else-if="panel === 'settings'"

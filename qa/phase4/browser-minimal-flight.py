@@ -145,6 +145,15 @@ def run(browser, origin, width, height, artifact):
         'buffer': json.dumps(saved).encode(),
     })
 
+    # A charted distant wreck exercises its menu without repopulating the start area.
+    charted = json.loads(json.dumps(saved))
+    if 'wreck' not in charted['systems']['universe']['discovered']:
+        charted['systems']['universe']['discovered'].append('wreck')
+    page.locator('input[type=file]').set_input_files({
+        'name': 'charted-distant-wreck.json', 'mimeType': 'application/json',
+        'buffer': json.dumps(charted).encode(),
+    })
+
     for name, actions in [
         ('Svale wreck', ['Set course', 'Salvage']),
         ('Iron asteroid', ['Set course']),
