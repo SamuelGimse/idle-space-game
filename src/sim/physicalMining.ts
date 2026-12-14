@@ -329,26 +329,30 @@ export class PhysicalMining {
     };
   }
 
-  private captureCandidates(origin: FloorTile, intake: FloorTile): string[] {
+  private captureCandidates(origin: FloorTile, intake: FloorTile, anchor: FloorTile): string[] {
     const { range } = this.collector;
     const free = (this.bufferCapacity ?? Infinity) - this.buffer.length;
     if (!this.collectorEnabled || this.magnetUpgrade || free <= 0) return [];
     this.collectorRoutes = {};
-    const eligible = [...this.cannon.fragments, ...this.ambientFragments()].flatMap(
-      ({ id, position }) => {
-        if (!this.world.starterDeck && position.y < intake.y) return [];
-        const distance = Math.hypot(position.x - origin.x, position.y - origin.y);
-        const extra = this.poweredCollectorMounts.find(
-          (mount) =>
-            (!mount.material || mount.material === this.fragmentMaterial(id)) &&
-            Math.hypot(position.x - mount.position.x, position.y - mount.position.y) <= mount.range,
-        );
-        if (extra) this.collectorRoutes[id] = { intake: extra.position, speed: extra.speed };
-        return extra || distance <= range
-          ? [{ id, distance: extra?.material ? -1 : distance }]
-          : [];
-      },
-    );
+    const eligible = [...this.cannon.fragments, ...this.ambientFragments()].flatMap((fragment) => {
+      const { id } = fragment;
+      const previous = 'captureAnchor' in fragment ? fragment.captureAnchor : undefined;
+      const position = previous
+        ? {
+          x: fragment.position.x + anchor.x - previous.x,
+          y: fragment.position.y + anchor.y - previous.y,
+        }
+        : fragment.position;
+      if (!this.world.starterDeck && position.y < intake.y) return [];
+      const distance = Math.hypot(position.x - origin.x, position.y - origin.y);
+      const extra = this.poweredCollectorMounts.find(
+        (mount) =>
+          (!mount.material || mount.material === this.fragmentMaterial(id)) &&
+          Math.hypot(position.x - mount.position.x, position.y - mount.position.y) <= mount.range,
+      );
+      if (extra) this.collectorRoutes[id] = { intake: extra.position, speed: extra.speed };
+      return extra || distance <= range ? [{ id, distance: extra?.material ? -1 : distance }] : [];
+    });
     const inRange = new Set(eligible.map(({ id }) => id));
     const selected = this.inbound.filter((id) => inRange.has(id));
     if (selected.length === free) return selected;
@@ -389,7 +393,7 @@ export class PhysicalMining {
       ),
     );
     this.inbound = canCollect
-      ? this.captureCandidates(mounts.collectorRangeOrigin, mounts.collector)
+      ? this.captureCandidates(mounts.collectorRangeOrigin, mounts.collector, position)
       : [];
     const available = Math.max(0, watts);
     const collector =
@@ -440,6 +444,7 @@ export class PhysicalMining {
       ? {
         ids: this.inbound,
         intake: mounts.collector,
+        anchor: position,
         speed: this.collector.speed,
         routes: this.collectorRoutes,
       }

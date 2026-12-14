@@ -151,6 +151,8 @@ jobs:
         run: python qa/phase4/browser-resource-balance.py
       - name: Multi-touch manual ship controls
         run: python qa/phase4/browser-touch-flight.py
+      - name: Moving manual-flight magnet and saved custody
+        run: python qa/phase4/browser-manual-magnet.py
       - name: Clickable restoration and finished-output signals
         run: python qa/phase4/browser-deck-signals.py
       - name: Live Vue radar navigation
