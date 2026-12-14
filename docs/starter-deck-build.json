@@ -1,13 +1,13 @@
 {
-  "sourceCommit": "75ded697f8ba0126214059469cbf138a7b81d358",
+  "sourceCommit": "1094df3e0a0051c76cc2ab9c0f650244f5486dd0",
   "buildRun": null,
   "nodeVersion": "v24.18.1",
-  "artifactGitBlob": "efb920df4b1759d2b76d712bd8704a01dd30aac6",
-  "artifactSha256": "fad0d7e01f9d361255866b91b497d617b467bb063eb5a3fd205ef44e228a352a",
+  "artifactGitBlob": "e34a5920e95950a46e23c5f1c6854f2594997bd4",
+  "artifactSha256": "1de067c75b0fb0f196cf83adeab765c99305ac6be7706510d14205105b9368fc",
   "browserSmoke": "passed",
   "sourceCiRun": null,
   "sourceCiCommit": null,
-  "sourceTree": "4587e327fec6280ee19cd5fb8cba5ee32186575e",
+  "sourceTree": "ad3306c4a9ee004c351c640c23fa43b32677fa04",
   "defaultRenderer": "auto",
   "gpuScope": "complete main scene, ship/interior/characters, planets/objects/fauna, shader lighting, engines, cannon/mining/magnet and effects",
   "robotBatteryEnduranceMultiplier": 5,
@@ -16,13 +16,14 @@
     "Select renderer=auto unless specified; preserve URL hash"
   ],
   "browserChecks": [
-    "Exact artifact: Radar/manual/Menu bottom row, fixed Enter/Exit position and m/s, exact wreck/asteroid actions, file saves at all four viewports",
-    "Exact artifact: Graphics and Advanced lighting receive actual pointer clicks; feedback previews are inside Menu and hidden over Settings/flight",
-    "Exact artifact: all 30 feedback auditions remain read-only, audio/mute/visibility, native modal focus and Escape, mobile/reduced motion",
-    "Exact artifact: old normal journal physically finishes restoration and crosses a level threshold; reload and catch-up have no reward replay",
-    "Exact artifact: full WebGL ownership, zero scene readbacks/copies, resize and Canvas fallback"
+    "Exact Canvas artifact: clickable restoration, queued progress, saved ready output and visible magnet actions at 320x568, 390x844, 844x390 and 1440x900",
+    "Exact default WebGL artifact: all 30 read-only auditions, focus, Escape, synthesized audio/mute and visibility transitions",
+    "390px mobile and reduced effects",
+    "Existing normal compact journal: physical restoration and level-up, save/load without replay, independent playtest namespace untouched",
+    "Background catch-up preserves progress without duplicate result windows",
+    "Exact GPU bytes: direct scene ownership, resize, explicit Canvas, unavailable WebGL and context-loss fallback"
   ],
-  "integratedCommit": "75ded697f8ba0126214059469cbf138a7b81d358",
+  "integratedCommit": "1094df3e0a0051c76cc2ab9c0f650244f5486dd0",
   "publicationAuthorized": "2026-12-14",
   "advancedLightingPreference": true,
   "upgradeAndBuildPreviews": true,
@@ -33,13 +34,13 @@
     "lint": "passed",
     "typecheck": "passed",
     "build": "passed",
-    "unitScope": "No simulation changes in the overlay correction; source UI acceptance has 455 tests and all 13 smoke suites passed",
-    "defaultUi": "passed at 320x568, 390x844, 844x390 and 1440x900",
-    "feedback": "all 30 auditions; sound/mute, focus/Escape, reduced motion, mobile, old-journal physical progress and catch-up passed",
-    "gpu": "automatic direct scene, zero scene readbacks/copies, resize, explicit Canvas, unavailable WebGL and context loss passed"
+    "tests": "467 passed in 69 files",
+    "testCommand": "npx vitest run --maxWorkers=1 --testTimeout=30000",
+    "smokeSuites": "all 13 passed",
+    "timeoutScope": "30000ms applies only to the local command; repository timeout settings are unchanged"
   },
   "compactMenuIntegrated": "832cd57",
-  "browserScope": "Combined dock/feedback artifact with preview controls moved into Menu; existing game-feedback and save namespace preserved",
+  "browserScope": "Exact published HTML tested after reconciliation with main; existing compact save namespace and embedded feedback preview retained",
   "sourceCiStatusAtPublication": "pending publication-head CI; overlay source checked locally",
   "acceptedUiSourceCommit": "35730a9db208bce3eaa0bf137454ac98f3b44e6a",
   "acceptedUiSourceCiRun": 49339813167,
@@ -56,5 +57,9 @@
   },
   "mobileLayout": "Nedre dock",
   "speedUnit": "m/s",
-  "worldPixelsPerMetre": 16
+  "worldPixelsPerMetre": 16,
+  "artifactBytes": 23934392,
+  "roomRestorationSignals": true,
+  "outputReadySignals": true,
+  "simplifiedMagnetControls": true
 }

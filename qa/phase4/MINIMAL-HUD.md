@@ -115,9 +115,9 @@ Observed checks on this follow-up:
   magnet actions. It and the existing minimal HUD regression passed 320×568,
   390×844, 844×390 and 1440×900. Screenshots are under `qa-output/deck-signals/`.
 
-Acceptance: source candidate for PR #114. Planning owner receives the final source
-SHA in the task handoff. Next: review the candidate and confirm CI before integration;
-stable publication remains a separate step. Physical mobile devices are unverified.
+Initial candidate: `bb8cce4` on the UI branch. Publication and integration evidence
+are recorded below. Physical mobile devices remain unverified.
+
 ## Publication and live overlap correction — 14 December 2026
 
 The owner explicitly requested publication. PR #114 was merged at `832cd57` after
@@ -154,3 +154,32 @@ round trips and the existing physical old-journal feedback test.
 Planning owner: record the publication SHA and live outcome in the sole worklist.
 The remaining acceptance scope is physical-phone/iOS behavior and separate
 development performance/CI follow-up; no physical-device result is claimed.
+
+## Room signal publication — 14 December 2026
+
+The owner's Push request authorizes integration and publication of the room,
+finished-output and magnet follow-up. Source `1094df3e0a0051c76cc2ab9c0f650244f5486dd0`
+includes the follow-up, current game feedback and the latest embedded-preview
+correction from main. Both small integration conflicts retained the existing
+feedback fields/imports alongside the new controls. The browser harness now also
+accepts the exact published artifact and freezes simulation while selecting rooms.
+
+The final source passed 467 tests in 69 files using
+`npx vitest run --maxWorkers=1 --testTimeout=30000`; test assertions and repository
+configuration are unchanged. Formatting, lint, full Vue types, Vite build and all
+13 simulation smoke suites passed. The exact release HTML passed:
+
+- Clickable room repair, queued state, saved finished output, machine selection and
+  visible magnet actions at 320×568, 390×844, 844×390 and 1440×900 using Canvas.
+- All 30 feedback auditions, audio/mute, modal focus/Escape, mobile/reduced effects,
+  normal compact save history and catch-up without duplicate rewards.
+- Automatic direct-scene WebGL, resize, explicit Canvas, unavailable WebGL and
+  context-loss fallback.
+
+Runtime changes remain the eight files listed in the follow-up above. Publication
+also updates `docs/starter-deck.html`, `starter-deck-build.json`, `RELEASES.md`,
+this handoff and its exact artifact pin in `scripts/format.mjs`. Metadata records
+the source tree and exact HTML hashes; the final publication SHA is in Git history.
+Existing normal save namespaces and other published editions are preserved.
+Planning owner: record the verified main/publication SHA in `Arbeidsplan.md`.
+Publication-head CI and physical phones/iOS remain unverified by these local checks.

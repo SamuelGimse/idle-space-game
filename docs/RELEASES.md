@@ -12,6 +12,25 @@
 
 42e applies the existing meal patch to the actual 42d HTML rather than the older 42c TypeScript source. The patch introduces physical portion collection, scheduled meals, food reservation and return, and temporary food bonuses as documented in [the experiment](../experiments/42e-meals/README.md). The experimental IndexedDB database, local storage journal and writer lock have separate names. Export a stable save before testing. Do not import an experimental save back into the stable build.
 
+## Room restoration and finished output — 14 December 2026
+
+The compact starter shows clickable spanners on rooms awaiting restoration, with
+work progress after ordering. Machines with finished output show a green Ready
+check; reduced effects keeps its light steady. The magnet menu contains live
+statistics, a paid upgrade and Transfer to storage using the existing timed
+Callum/Pip workflow. Short landscape screens show the action buttons first.
+
+Source `1094df3e0a0051c76cc2ab9c0f650244f5486dd0` includes the latest lower dock and
+feedback-menu correction. Existing compact saves, live game feedback, graphics
+preferences and approved assets are retained. Local validation passed 467 tests
+in 69 files with one worker and a 30-second command-line budget, all thirteen
+smoke suites, formatting, lint, types and build; repository timeout settings are
+unchanged. The exact HTML passed room/machine/magnet checks at four viewport
+sizes, all thirty feedback auditions with normal-save continuity, and automatic
+WebGL, Canvas and context-loss fallback. [Build metadata](starter-deck-build.json)
+pins the tested artifact and its scope. Publication-head CI and physical mobile
+hardware are separate from these local checks.
+
 ## Nedre dock — 14 December 2026
 
 The selected bottom dock places Radar, one fixed Enter/Exit manual button and Menu in one row, with the m/s speedometer above. Wrecks offer Set course and Salvage; asteroids offer only Set course. All thirty feedback previews are now inside Menu, so their control cannot cover Settings or flight. The ordinary feedback, rewards, sound, lighting and existing saves are retained.
