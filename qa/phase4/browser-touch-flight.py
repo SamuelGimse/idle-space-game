@@ -11,7 +11,7 @@ from playwright.sync_api import expect, sync_playwright
 ROOT = Path(__file__).resolve().parents[2]
 JOURNAL = 'idle-space-game:home-checkpoint-v1:42e-meals:phase5-mining:eva:starter-deck-v4'
 
-def fixture():
+def fixture(legacy_steering=False):
     code = """
       import {createStarterHome} from './src/content/home.ts';
       import {CrewSession} from './src/sim/session.ts';
@@ -21,10 +21,15 @@ def fixture():
       const v=s.snapshot();v.systems.position={x:10000,y:10000};
       console.log(JSON.stringify({version:1,revision:1,current:v,previous:null}));
     """
-    return json.loads(subprocess.check_output(['node','--input-type=module','-e',code],cwd=ROOT,text=True))
+    saved=json.loads(subprocess.check_output(['node','--input-type=module','-e',code],cwd=ROOT,text=True))
+    if legacy_steering:
+        saved['current']['systems']['heading']=0.375
+        saved['current']['systems']['steering']={'velocity':0.45,'target':1.75}
+    return saved
 
 def run(browser, url, width, height):
     c=browser.new_context(viewport={'width':width,'height':height},has_touch=True,is_mobile=True)
+    c.set_default_navigation_timeout(60000)
     c.add_init_script(f'localStorage.setItem({json.dumps(JOURNAL)},{json.dumps(json.dumps(fixture()))})')
     page=c.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
     page.clock.install(time=0);page.clock.pause_at(0);page.goto(url)
@@ -43,7 +48,7 @@ def run(browser, url, width, height):
     def speed():return float(page.locator('.flight-instrument.compact .speed strong').inner_text())
     def stop():
         pad.get_by_role('button',name='Brake ship').tap();page.clock.run_for(4000);assert speed()==0,speed()
-    forward=point('Thrust forward',1);right=point('Steer right',2)
+    forward=point('Thrust up',1);right=point('Thrust right',2)
     touch('touchStart',[forward,right]);page.clock.run_for(1200);assert speed()>0
     touch('touchEnd',[right]);touch('touchEnd',[])
     coast=speed();page.clock.run_for(900);assert abs(speed()-coast)<0.2,(speed(),coast)
@@ -77,14 +82,16 @@ def run(browser, url, width, height):
     touch('touchEnd',[forward]);touch('touchEnd',[]);page.clock.run_for(6000)
     record=page.evaluate('(key)=>JSON.parse(localStorage.getItem(key))',JOURNAL)
     heading=record['current']['systems'].get('heading',0)
-    assert 0<heading<1,heading
-    # A held curved arrow steers continuously; release settles the turn.
+    assert heading==1,heading
+    assert record['current']['systems']['velocity']['y']<0
+    assert abs(record['current']['systems']['velocity']['x'])<0.01
+    # Holding a curved arrow issues one immediate quarter turn, without repeat.
     left=point('Turn ship left',1)
     touch('touchStart',[left]);page.clock.run_for(800);touch('touchEnd',[])
     page.clock.run_for(6000)
     record=page.evaluate('(key)=>JSON.parse(localStorage.getItem(key))',JOURNAL)
     changed=record['current']['systems'].get('heading',0)
-    assert changed!=heading and 0<=changed<4,(heading,changed)
+    assert changed==0,(heading,changed)
     assert 'steering' not in record['current']['systems']
     page.reload();expect(pad).to_be_visible();page.clock.run_for(6000)
     resumed=page.evaluate('(key)=>JSON.parse(localStorage.getItem(key))',JOURNAL)
@@ -96,7 +103,9 @@ def run(browser, url, width, height):
 
 def run_keyboard(browser,url):
     context=browser.new_context(viewport={'width':1440,'height':900})
-    context.add_init_script(f'localStorage.setItem({json.dumps(JOURNAL)},{json.dumps(json.dumps(fixture()))})')
+    context.set_default_navigation_timeout(60000)
+    played=fixture(legacy_steering=True)
+    context.add_init_script(f'localStorage.setItem({json.dumps(JOURNAL)},{json.dumps(json.dumps(played))})')
     page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
     page.clock.install(time=0);page.clock.pause_at(0);page.goto(url)
     expect(page.get_by_role('button',name='Exit manual mode',exact=True)).to_be_visible()
@@ -113,15 +122,19 @@ def run_keyboard(browser,url):
         page.get_by_role('button',name='Close panel',exact=True).click()
         return state
     saved=snapshot()
-    assert 0<saved['heading']<1,saved['heading']
-    assert saved['velocity']['x']>0 and saved['velocity']['y']>0,{'velocity':saved['velocity'],'position':saved['position'],'damage':saved['damage'],'heading':saved['heading']}
+    assert saved['heading']==0.375,saved['heading']
+    assert saved['velocity']['x']>0 and saved['velocity']['y']<0,{'velocity':saved['velocity'],'position':saved['position'],'damage':saved['damage'],'heading':saved['heading']}
     assert 'steering' not in saved
+    page.keyboard.press('e');page.clock.run_for(100)
+    turned=snapshot()
+    assert turned['heading']==1.375,turned['heading']
+    assert turned['velocity']==saved['velocity'],(turned['velocity'],saved['velocity'])
     page.keyboard.press('Space');page.clock.run_for(6000)
     stopped=snapshot()
     assert stopped['velocity']=={'x':0,'y':0},stopped['velocity']
-    assert stopped['heading']==saved['heading']
+    assert stopped['heading']==turned['heading']
     assert not errors,errors
-    context.close();print('Keyboard steering passed',flush=True)
+    context.close();print('Classic keyboard flight and continuous-save compatibility passed',flush=True)
 
 
 def main():

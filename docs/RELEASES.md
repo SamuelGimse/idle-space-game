@@ -1,5 +1,17 @@
 # Published builds
 
+## Classic manual flight restored — 15 December 2026
+
+WASD and the touch arrows move the ship up, left, down and right on the screen
+again. Q/E and the curved touch arrows immediately turn the ship by 90° once
+per press. Releasing thrust coasts; Space and the centre touch button brake.
+The current 12 m/s starter speed and all other current game features remain.
+
+Saves played with gradual steering keep their position, fractional heading,
+velocity, inventory and paid work. Loading releases the retired angular input.
+[Rollback handoff](CLASSIC-FLIGHT-HANDOFF-2026-12-15.md) records the source,
+publication and actual validation.
+
 ## Compact starter: understandable research and crafting — 14 December 2026
 
 Workbench, Fabricator and Research station now open their actual tasks directly.

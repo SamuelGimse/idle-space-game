@@ -1651,6 +1651,15 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
       event.target instanceof HTMLSelectElement
     )
       return;
+    if (
+      session.starterDeck &&
+      session.systems.manualRequested &&
+      (event.code === 'KeyQ' || event.code === 'KeyE')
+    ) {
+      event.preventDefault();
+      if (!event.repeat) turnFlight(event.code === 'KeyQ' ? -1 : 1);
+      return;
+    }
     if (session.setFlightKey(event.code, true)) {
       event.preventDefault();
       return;

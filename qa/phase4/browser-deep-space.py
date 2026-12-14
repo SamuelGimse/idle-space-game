@@ -380,7 +380,7 @@ def manual_flight(browser, origin, path):
         control(page, 'Radar').click()
         hud = page.locator('.flight-hud')
         wait_for(page, lambda: hud.get_by_text('Manual', exact=True).is_visible(), seconds=64)
-        page.keyboard.down('w')
+        page.keyboard.down('d')
         page.clock.run_for(400)
         assert float(hud.get_by_role('img', name='Speed', exact=False).get_attribute('aria-label').split()[1]) > 0
         return hud

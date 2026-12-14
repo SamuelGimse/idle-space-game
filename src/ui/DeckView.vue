@@ -678,7 +678,6 @@ function changeTransportPolicy(event: Event): void {
           !reward &&
           (!panel || panel === 'cockpit' || panel === 'radar')
       "
-      :ship-relative="starterDeck"
       @flight-key="touchFlightKey"
       @turn="turnFlight"
     />
@@ -1815,9 +1814,7 @@ function changeTransportPolicy(event: Event): void {
               <small
                 v-if="manualFlight"
               >{{
-                starterDeck
-                  ? 'W/S forward/reverse · A/D or Q/E steer · Space brakes'
-                  : 'WASD thrust · Space brakes'
+                starterDeck ? 'WASD thrust · Q/E turn · Space brakes' : 'WASD thrust · Space brakes'
               }}</small>
               <details
                 v-if="!docked"

@@ -8,37 +8,12 @@ const emit = defineEmits<{
   flightKey: [code: string, down: boolean];
   turn: [direction: -1 | 1];
 }>();
-const props = defineProps<{ shipRelative?: boolean }>();
 const pointers = new Map<number, string>();
 const thrust = [
-  {
-    code: 'KeyW',
-    label: 'Thrust up',
-    relativeLabel: 'Thrust forward',
-    symbol: '↑',
-    position: 'forward',
-  },
-  {
-    code: 'KeyA',
-    label: 'Thrust left',
-    relativeLabel: 'Steer left',
-    symbol: '←',
-    position: 'left',
-  },
-  {
-    code: 'KeyS',
-    label: 'Thrust down',
-    relativeLabel: 'Reverse thrust',
-    symbol: '↓',
-    position: 'backward',
-  },
-  {
-    code: 'KeyD',
-    label: 'Thrust right',
-    relativeLabel: 'Steer right',
-    symbol: '→',
-    position: 'right',
-  },
+  { code: 'KeyW', label: 'Thrust up', symbol: '↑', position: 'forward' },
+  { code: 'KeyA', label: 'Thrust left', symbol: '←', position: 'left' },
+  { code: 'KeyS', label: 'Thrust down', symbol: '↓', position: 'backward' },
+  { code: 'KeyD', label: 'Thrust right', symbol: '→', position: 'right' },
 ];
 function releaseAll(): void {
   for (const code of new Set(pointers.values())) emit('flightKey', code, false);
@@ -89,10 +64,7 @@ onUnmounted(() => {
       <button
         type="button"
         aria-label="Turn ship left"
-        @pointerdown="press($event, 'KeyQ')"
-        @pointerup="release"
-        @pointercancel="release"
-        @lostpointercapture="release"
+        @pointerdown.left.prevent="emit('turn', -1)"
         @click="turnClick($event, -1)"
       >
         ↶
@@ -100,10 +72,7 @@ onUnmounted(() => {
       <button
         type="button"
         aria-label="Turn ship right"
-        @pointerdown="press($event, 'KeyE')"
-        @pointerup="release"
-        @pointercancel="release"
-        @lostpointercapture="release"
+        @pointerdown.left.prevent="emit('turn', 1)"
         @click="turnClick($event, 1)"
       >
         ↷
@@ -117,7 +86,7 @@ onUnmounted(() => {
         :key="direction.code"
         type="button"
         :class="direction.position"
-        :aria-label="props.shipRelative ? direction.relativeLabel : direction.label"
+        :aria-label="direction.label"
         @pointerdown="press($event, direction.code)"
         @pointerup="release"
         @pointercancel="release"

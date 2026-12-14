@@ -1243,12 +1243,7 @@ async function start(): Promise<void> {
     );
     container.append(
       actions,
-      block(
-        'small',
-        session.starterDeck
-          ? 'W/S forward/reverse · A/D or Q/E steer · Space brakes · Escape releases control.'
-          : 'WASD thrust · Release to coast · Space brakes · Escape releases control.',
-      ),
+      block('small', 'WASD thrust · Release to coast · Space brakes · Escape releases control.'),
     );
   }
 
