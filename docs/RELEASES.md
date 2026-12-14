@@ -1,14 +1,14 @@
 # Published builds
 
-| Build | Entry point | Status |
-| --- | --- | --- |
-| Game feedback playtest | [Play test](game-feel-playtest.html) | Reward windows, all 30 auditions and separate test saves |
-| Compact starter v5 | [Play Deep Space Exploration](starter-deck.html) | Upgrade previews, saved advanced lighting, full-scene WebGL2, fivefold robot endurance and Industry/Deep Space; existing compact v4/v5 saves retained |
-| Compact starter v3 | [Open compact v3 saves](starter-deck-v3.html) | Earlier ship layout with its original saves |
-| 42d | [Play](index.html) | Existing stable offline HTML, unchanged |
-| 42d legacy | [Play legacy](legacy.html) | Archived legacy layout |
-| 42e meals | [Play experiment](42e-meals.html) | Experimental offline HTML; browser acceptance pending |
-| Phase 4 Vue candidate | [Play test build](candidate.html) | Node 24 build and browser persistence smoke passed; separate saves, not stable |
+| Build                  | Entry point                                      | Status                                                                                                                                                 |
+| ---------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Game feedback playtest | [Play test](game-feel-playtest.html)             | Reward windows, all 30 auditions and separate test saves                                                                                               |
+| Compact starter v5     | [Play Deep Space Exploration](starter-deck.html) | Reward dialogs, all 30 game feedback moments, upgrade previews, saved advanced lighting and Industry/Deep Space; existing compact v4/v5 saves retained |
+| Compact starter v3     | [Open compact v3 saves](starter-deck-v3.html)    | Earlier ship layout with its original saves                                                                                                            |
+| 42d                    | [Play](index.html)                               | Existing stable offline HTML, unchanged                                                                                                                |
+| 42d legacy             | [Play legacy](legacy.html)                       | Archived legacy layout                                                                                                                                 |
+| 42e meals              | [Play experiment](42e-meals.html)                | Experimental offline HTML; browser acceptance pending                                                                                                  |
+| Phase 4 Vue candidate  | [Play test build](candidate.html)                | Node 24 build and browser persistence smoke passed; separate saves, not stable                                                                         |
 
 42e applies the existing meal patch to the actual 42d HTML rather than the older 42c TypeScript source. The patch introduces physical portion collection, scheduled meals, food reservation and return, and temporary food bonuses as documented in [the experiment](../experiments/42e-meals/README.md). The experimental IndexedDB database, local storage journal and writer lock have separate names. Export a stable save before testing. Do not import an experimental save back into the stable build.
 
@@ -130,6 +130,10 @@ Callum can repair the cannons and solar array while the ship stays in orbit. Fli
 The smelter can process a selected ore automatically or pick from unlocked ores in stock. Manual flight has a dedicated exit control, and the ship can enter a nearby orbit while Callum leaves the pilot seat. Selecting the battery opens live meters for generation, charge, and power draw by system.
 
 EVA salvage can start from manual flight or autopilot within a provisional 240 px hull-to-wreck range. The ship brakes before suit-up, rechecks the route and locks flight until Callum returns. Callum and the tether use interpolated rendering between simulation steps. Existing compact v4 saves are preserved. The exact compact artifact passed its Chromium smoke test on attempt 2; core and standalone verification passed. The original full Vue suite stopped at an unrelated outdated mining level selector, corrected separately. Source: `ec4605ae0eefbdb1f79b161a5552e61d5919917b`; [verification](https://github.com/SamuelGimse/idle-space-game/actions/runs/49042473084).
+
+## Published game feedback
+
+The normal [compact game](starter-deck.html) now includes salvage receipts, level-up windows, upgrade confetti, local contact effects and synthesized sounds. Existing compact saves retain their original namespace. Enable Sound in Settings → Display; Effects preview auditions all thirty moments without awarding resources. The isolated test link remains available with its separate saves. Source and artifact checksums are in [build metadata](starter-deck-build.json).
 
 ## Game feedback playtest
 

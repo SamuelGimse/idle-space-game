@@ -79,3 +79,11 @@ publishing it. The generator does not replace another release entry point.
 Planning handoff: record the source and publication SHAs from the PR and artifact metadata.
 Owner playtesting is the next acceptance step, including subjective cue tuning and physical
 mobile hardware. This handoff is not an additional roadmap or an automatic stable promotion.
+
+## Main publication
+
+Owner explicitly requested merge and publication on main. PR #115 was merged as `b2c551ae3c572e4000a86879becb73eed02b9be6`; its complete CI run 49337481623 passed. The normal compact artifact uses `data-feedback-build="live"` to enable feedback while retaining the existing `idle-space-game` save database, journal and writer lock. The isolated test build keeps its own namespace. Source activation is `0b2c78e2bce9f2addfee75f0cfe34e08627d5ac5`. Final publication SHA is recorded in Git history.
+
+Reproduce the exact starter check with `python qa/phase4/browser-game-feedback.py --url http://localhost:PORT/docs/starter-deck.html --live-saves`. The live artifact is the Vite single-file output with compact layout, live feedback flag, source metadata and the existing automatic renderer bootstrap. No gameplay or balance values change.
+
+Publication checks passed: format, lint, strict typecheck, Vite build and the full exact-artifact feedback browser suite with existing normal saves. All 465 tests in 68 files passed using one worker and a 30-second command-line timeout. Default 5-second runs hit varying simulation timeouts without assertion failures; repository test configuration is unchanged. The complete pre-promotion CI passed with the default configuration.
