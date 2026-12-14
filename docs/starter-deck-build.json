@@ -1,13 +1,13 @@
 {
-  "sourceCommit": "ed64bff39bda7614463504e102d242a151aa30c0",
+  "sourceCommit": "cce5a4c28053820d04fc4c63c61d7aabf02cc2de",
   "buildRun": null,
   "nodeVersion": "v24.18.1",
-  "artifactGitBlob": "81618ba6f85dd8d726d77d0bff971d46b8890f87",
-  "artifactSha256": "e2a99afcc25c0381395ab169e5eb54692c40d2503e67358bb7fe9e227911e473",
+  "artifactGitBlob": "b458540196b931bd9ac10cf033373ea96feaa832",
+  "artifactSha256": "513e67ca7eb056f48a6d62f44738f264e1180c05e53664a97c8e9938945dd766",
   "browserSmoke": "passed",
   "sourceCiRun": null,
   "sourceCiCommit": null,
-  "sourceTree": "c0aafe5d3eaeabeb4807cadeb9c3e0758ca17b67",
+  "sourceTree": "963618fe66f4907a06de6f5b91416702f2440b93",
   "defaultRenderer": "auto",
   "gpuScope": "complete main scene, ship/interior/characters, planets/objects/fauna, shader lighting, engines, cannon/mining/magnet and effects",
   "robotBatteryEnduranceMultiplier": 5,
@@ -16,23 +16,28 @@
     "Select renderer=auto unless specified; preserve URL hash"
   ],
   "browserChecks": [
-    "Exact starter artifact with normal saves and Canvas renderer: Ambient light input is 35%"
+    "Exact Canvas artifact from 61e6a0be20a00155fa66ac261ada319da8121a16: all nineteen scenarios passed, all eleven skills at L1/L3/L15 across 320x568, 390x650, 390x844, 844x390, 768x1024 and 1440x900, plus locked Engineering",
+    "Readable text columns and touch controls; branch previews, choose/reset, immediate active state, unchanged XP/stock, saved choices after reload",
+    "Final exact Canvas artifact at 390x650: all eleven skills, fresh L1, trained L3, master L15 and locked Engineering passed; branch preview/choice/reset, immediate active state, XP/stock invariants and save/reload retained after 35% ambient integration"
   ],
-  "integratedCommit": "ed64bff39bda7614463504e102d242a151aa30c0",
-  "publicationAuthorized": "2026-12-14: owner requested Push after PR #119 handoff",
+  "integratedCommit": "cce5a4c28053820d04fc4c63c61d7aabf02cc2de",
+  "publicationAuthorized": "2026-12-14: owner requested implementation, push and publication",
   "advancedLightingPreference": true,
   "upgradeAndBuildPreviews": true,
   "gameFeedback": true,
   "saveNamespace": "idle-space-game",
   "localChecks": {
-    "lint": "passed for changed source",
+    "format": "Full repository passed at 61e6a0b; final metadata, pin and numeric ambient change checked separately",
+    "lint": "Full repository passed at 61e6a0b; final numeric ambient change checked separately",
     "typecheck": "passed",
     "build": "passed",
-    "browser": "Exact release Ambient light input verified as 35%"
+    "tests": "45 passed in 6 files",
+    "testCommand": "npx vitest run tests/crewProgression.test.ts tests/industry-skills.test.ts tests/farmingPiloting.test.ts tests/quiet-start.test.ts tests/starter-economy.test.ts tests/gameFeedback.test.ts --maxWorkers=1 --testTimeout=30000",
+    "scope": "Skill UI and revision-cache regression, with integrated starter/feedback coverage; full simulation/smoke suites were not repeated"
   },
   "compactMenuIntegrated": "832cd57",
-  "browserScope": "Default ambient-light adjustment; previous broader checks remain recorded in Git history",
-  "sourceCiStatusAtPublication": "Publication candidate checks are recorded after exact-artifact verification",
+  "browserScope": "Complete six-size skill-tree acceptance at 61e6a0b; final phone-size repeat after latest ambient-light integration; no physical iPhone test",
+  "sourceCiStatusAtPublication": "Applicable local checks recorded here; full publication-head CI runs separately",
   "acceptedUiSourceCommit": "35730a9db208bce3eaa0bf137454ac98f3b44e6a",
   "acceptedUiSourceCiRun": 49339813167,
   "acceptedUiSourceCiStatus": "all eleven jobs passed",
@@ -49,13 +54,13 @@
   "mobileLayout": "Nedre dock",
   "speedUnit": "m/s",
   "worldPixelsPerMetre": 16,
-  "artifactBytes": 23972206,
+  "artifactBytes": 23977303,
   "roomRestorationSignals": true,
   "outputReadySignals": true,
   "simplifiedMagnetControls": true,
   "iconCaptions": false,
   "radarOpensOnlyOnRequest": true,
-  "priorPublishedSource": "e58713733e333f604befa745ca98914e1dd012c6",
+  "priorPublishedSource": "ed64bff39bda7614463504e102d242a151aa30c0",
   "priorBrowserChecks": [
     "Integrated build and exact compact runtime at 390x844 and 1440x900: fresh 12 m/s cap, coasting and brake to zero",
     "Integrated build and exact compact runtime: old 24 m/s manual and cruise checkpoints retain stock, adopt installed drive limits, brake and write flightTuning 2",
@@ -85,18 +90,21 @@
   "compactPanels": true,
   "compactRewardLayout": true,
   "deepSpaceDisclosures": true,
-  "sourceBranch": "codex/starter-resource-balance",
+  "sourceBranch": "codex/readable-skill-trees",
   "packageLockSha256": "a4fb07dc660c1aca007ef85898d42019846f7dba7351c255e512303aa667b291",
   "previousPublication": {
-    "sourceCommit": "e58713733e333f604befa745ca98914e1dd012c6",
-    "artifactGitBlob": "1a54d69e6a44e5a0e70275fbdcd664fe0c1b9a6b",
-    "artifactSha256": "3d53a082f2cdd40fcad63726d50daf0b2433a6be6d90da5e096f22c9762ed415"
+    "sourceCommit": "ed64bff39bda7614463504e102d242a151aa30c0",
+    "artifactGitBlob": "81618ba6f85dd8d726d77d0bff971d46b8890f87",
+    "artifactSha256": "e2a99afcc25c0381395ab169e5eb54692c40d2503e67358bb7fe9e227911e473"
   },
   "balancedStarterMaterials": true,
   "distantRichDeposits": true,
   "mineableComets": true,
   "quietStart": true,
   "workQueueHud": true,
-  "publicationAuthorization": "Owner requested 35% light intensity and push",
-  "ambientLightPercent": 35
+  "publicationAuthorization": "Owner requested readable skill trees after authorizing implementation, push and publication",
+  "ambientLightPercent": 35,
+  "readableCrewSkillTrees": true,
+  "specializationPreviews": true,
+  "immediateSpecializationReadout": true
 }

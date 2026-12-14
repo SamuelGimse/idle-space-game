@@ -172,3 +172,55 @@ width adjustment; no browser page errors were reported. Hashes are in build meta
 Planning owner: record the source/publication SHA and acceptance in the sole
 worklist. Next owner acceptance: reload the public game on the actual phone and
 check the radar stack, exploration disclosures and compact shared panels.
+
+## Readable crew skill trees — 14 December 2026
+
+Source `cce5a4c28053820d04fc4c63c61d7aabf02cc2de`, branch
+`codex/readable-skill-trees`, includes published main `4c4036d` (35% ambient light) and its quiet
+starter/resource-balance changes. The phone screenshots exposed nested branch
+grids inside narrow skill cards: descriptions wrapped nearly one character per
+line, and grid row stretching left large blank cards beside them. Earlier panel
+checks opened Skills but did not expand and validate every specialization.
+
+- `CrewSkills.vue`: replace the eleven-card grid with a skill selector and one
+  connected progression tree. The most advanced skill opens initially. Branch
+  previews remain readable before unlock; a distinct choose button applies the
+  existing specialization. L3/L8/L15 nodes show actual effects and explicit
+  active/available/required states. Engineering retains Build PC gating and
+  Queue order. Farming and Alien Research show existing automatic growth/slot
+  progression; no new XP costs, perks or save format are invented.
+- `DeckView.vue`, `deckView.css`: give Skills a dedicated contained panel and
+  scroll area, with a sticky selector and bounded text columns. Ordinary touch
+  controls remain at least 44 px. Only the selected tree controls its height;
+  another skill can no longer stretch Farming into a blank tall card.
+- `session.ts`, `crewProgression.test.ts`: include specialization choices in
+  the existing UI revision key. The browser exposed a pre-existing refresh gap:
+  a choice could save correctly while its active highlight waited for another
+  simulation change. The new regression verifies immediate invalidation,
+  idempotent repeated selection and saved choices without spending XP/stock.
+- `qa/phase4/browser-skill-trees.py`, `.github/workflows/phase4.yml`: inspect all
+  eleven skills at levels 1, 3 and 15 across 320×568, 390×650, 390×844, 844×390,
+  768×1024 and 1440×900, plus an L3 Engineering/Build PC locked case. Check real
+  text-column widths/heights, one skill at a time, touch targets, branch preview,
+  choice/reset, immediate node state, unchanged XP/stock, and persisted choices
+  after reload. The isolated UI probe paints before the 33 ms gameplay timer;
+  automatic farming work otherwise legitimately adds fractional XP.
+
+Applicable local tests passed: 45 in the progression, industry skills, farming/
+piloting, quiet-start, starter-economy and feedback suites, with one worker and a
+30-second command-line budget. Repository timeout settings are unchanged. Strict
+Vue types and production build passed; the final formatting/lint and exact HTML
+checks are recorded in build metadata. Full simulation/smoke results from the
+resource release remain separate from this UI follow-up.
+
+The first integrated browser run passed all nineteen level/viewport/gating
+scenarios, including all eleven skills and saved branch choices in each. The
+final presentation moves training guidance below the path so the first perk is
+visible sooner. Complete nineteen-scenario acceptance also passed on the exact
+compact artifact at `61e6a0b`. After integrating main's numeric ambient-light
+default from 25% to 35%, the final exact artifact repeats all four level/gating
+states at the screenshot's 390×650 available viewport. Build metadata records
+the final checks.
+No physical iPhone result is claimed. Planning owner: record the source and
+publication SHA in the sole worklist. Next owner acceptance: reload on the phone
+and inspect Piloting and Farming, including both specialization paths.

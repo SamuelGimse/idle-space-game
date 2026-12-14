@@ -32,6 +32,19 @@ saves and the 12 m/s starting drive remain in use. [Build metadata](starter-deck
 pins the exact bytes and checks; the [resource handoff](../qa/phase4/RESOURCE-BALANCE-2026-12-14.md)
 records changed files and acceptance.
 
+## Readable crew skill trees — 14 December 2026
+
+Crew skills now shows one selected skill with connected perk nodes, full-width
+descriptions and separate specialization preview/choose actions. Existing level
+3/8/15 perks and saved choices remain; Farming and Alien Research show their
+actual automatic progression. Choosing a specialization updates its active
+state immediately.
+
+Source `cce5a4c28053820d04fc4c63c61d7aabf02cc2de` includes the latest quiet
+starter/resource-balance release. The [UI handoff](GAME-FEEL-HANDOFF-2026-12-14.md)
+records the changed files, regression coverage and next owner acceptance.
+[Build metadata](starter-deck-build.json) pins the tested publication.
+
 ## Manual-flight magnetic collection — 14 December 2026
 
 An engaged pull now carries asteroid fragments with the moving ship while drawing them into the magnet. This prevents the ship from outrunning its own collector during manual flight. In-progress pulls survive save/load; power loss releases the pull. Collection range, pull speed and physical unloading are unchanged.
