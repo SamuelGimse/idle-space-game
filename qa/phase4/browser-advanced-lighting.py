@@ -66,8 +66,15 @@ BLOCK_STORAGE = """(() => {
 
 
 def settings(page):
+    quick = page.get_by_role('navigation', name='Quick controls')
+    if quick.is_visible():
+        quick.get_by_role('button', name='Menu', exact=True).click()
     page.get_by_role('button', name='Settings', exact=True).click()
-    page.get_by_role('button', name='Display', exact=True).click()
+    display = page.get_by_role('button', name='Display', exact=True)
+    if display.is_visible():
+        display.click()
+    else:
+        page.get_by_text('Graphics', exact=True).click()
 
 
 def ready(page):

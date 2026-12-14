@@ -32,6 +32,14 @@ READ_IDB = """async (slot) => new Promise((resolve, reject) => {
 
 
 def button(page, name):
+    quick = page.get_by_role('navigation', name='Quick controls')
+    if quick.is_visible():
+        if name == 'Radar':
+            return quick.get_by_role('button', name=name, exact=True)
+        if name in ('Settings', 'Fit ship', 'Zoom in', 'Zoom out'):
+            trigger = quick.get_by_role('button', name='Menu', exact=True)
+            if trigger.get_attribute('aria-expanded') != 'true':
+                trigger.click()
     return page.get_by_role('button', name=name, exact=True)
 
 
@@ -54,7 +62,11 @@ def open_game(context, origin, errors, path='/'):
 
 def settings(page):
     button(page, 'Settings').click()
-    button(page, 'Game').click()
+    game = button(page, 'Game')
+    if game.is_visible():
+        game.click()
+    else:
+        page.get_by_text('Local saves', exact=True).click()
 
 
 def close_panel(page):

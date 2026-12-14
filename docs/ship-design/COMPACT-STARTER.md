@@ -4,6 +4,23 @@ Open the compact build from the Pages launcher. Add `?starter=1` to the developm
 URL to select the same deck. The compact deck runs the meals, physical mining and
 EVA systems together. It has its own save namespace and geometry revision.
 
+## Controls
+
+The owner selected **Nedre dock** on 14 December 2026. Radar and Menu sit in a
+centred bottom dock. Opening Navigation adds the speedometer above that row and
+one fixed Enter/Exit manual button between Radar and Menu. Opening Menu returns
+from the cockpit controls. The ship canvas keeps the same size as panels open.
+
+Speed uses metres per second: one 16-pixel deck tile represents one metre. This
+is a presentation conversion; physics and stored values keep their existing
+world units. Zoom does not change the displayed physical speed.
+
+Wreck selection offers only Set course and Salvage; asteroid selection offers
+only Set course. Settings keeps sound, light effects and portable save files
+visible, with graphics and local saves folded away. The saved Advanced lighting
+switch remains available under Graphics. Developer controls and the detailed
+legacy panels require `?starter=1&debug=1`.
+
 ## Rooms and access
 
 | Side  | Aft                  | Middle            | Forward               |

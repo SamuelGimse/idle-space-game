@@ -2,6 +2,7 @@
 import {
   computed,
   ref,
+  watch,
 } from 'vue';
 
 import {
@@ -50,6 +51,12 @@ import {
   default as CapabilityPreview,
 } from './CapabilityPreview.vue';
 import {
+  default as CompactSettings,
+} from './CompactSettings.vue';
+import {
+  default as CompactTarget,
+} from './CompactTarget.vue';
+import {
   default as CrewSkills,
 } from './CrewSkills.vue';
 import {
@@ -76,6 +83,9 @@ import {
 import {
   default as FlightInstrument,
 } from './FlightInstrument.vue';
+import {
+  metresPerSecond,
+} from './flightUnits.ts';
 import {
   default as GunRack,
 } from './GunRack.vue';
@@ -131,6 +141,12 @@ import {
   default as ShipClock,
 } from './ShipClock.vue';
 import {
+  default as ShipMenu,
+} from './ShipMenu.vue';
+import {
+  default as ShipShortcuts,
+} from './ShipShortcuts.vue';
+import {
   default as UpgradeActions,
 } from './UpgradeActions.vue';
 import {
@@ -148,6 +164,7 @@ import {
 } from './WorkQueuePanel.vue';
 
 const props = defineProps<{ sprites: SpriteSet }>();
+const debugControls = new window.URLSearchParams(window.location.search).get('debug') === '1';
 const deepSpaceOpen = ref(false);
 const shownWorkTabs = computed(() =>
   workTabs.filter((tab) => tab.id !== 'industry' || starterDeck));
@@ -432,6 +449,58 @@ const panelIcons = {
 } as const satisfies Record<Exclude<DeckPanel, ''>, string>;
 const panelIcon = computed(() => (panel.value ? panelIcons[panel.value] : 'tasks'));
 const docked = computed(() => starterDeck && controls.value);
+const minimal = computed(() => starterDeck && !debugControls);
+const menuOpen = ref(false);
+const manualControls = computed(
+  () =>
+    docked.value &&
+    minimal.value &&
+    !menuOpen.value &&
+    !deepSpaceOpen.value &&
+    (panel.value === 'cockpit' || manualFlight.value),
+);
+watch(
+  [panel, stationPanel, controls, deepSpaceOpen],
+  () => {
+    menuOpen.value = false;
+  },
+  { flush: 'sync' },
+);
+
+function prepareMenu(): void {
+  close();
+  deepSpaceOpen.value = false;
+}
+
+function navigate(destination: string): void {
+  menuOpen.value = false;
+  switch (destination) {
+    case 'computer':
+      select(stationFor('desk'));
+      break;
+    case 'build':
+      select(stationFor('constructionPc'));
+      break;
+    case 'robot':
+      show('robot');
+      break;
+    case 'inventory':
+      select(stationFor('coffin'));
+      break;
+    case 'flight':
+      select(stationFor('pilotSeat'));
+      break;
+    case 'radar':
+      show('radar');
+      break;
+    case 'settings':
+      show('settings');
+      break;
+    case 'hide':
+      toggleControls();
+      break;
+  }
+}
 const workspace = computed(() => {
   if (placementActive.value || panel.value === 'construction') return 'build';
   if (panel.value === 'cannon') return 'guns';
@@ -448,7 +517,17 @@ const workspace = computed(() => {
     return 'flight';
   return panel.value || 'ship';
 });
-const flightRadar = computed(() => docked.value && workspace.value === 'flight');
+const flightRadar = computed(
+  () =>
+    docked.value &&
+    (panel.value === 'radar' ||
+      panel.value === 'cockpit' ||
+      (!minimal.value && workspace.value === 'flight') ||
+      (!panel.value && !stationPanel.value && manualFlight.value)),
+);
+const flightSummary = computed(
+  () => docked.value && flight.value.mode !== 'Idle' && flight.value.mode !== 'EVA lock',
+);
 const powerMode = computed(() => docked.value && workspace.value === 'power');
 const gunMode = computed(() => docked.value && workspace.value === 'guns' && !!miningReadout.value);
 
@@ -528,164 +607,259 @@ function changeTransportPolicy(event: Event): void {
     <template
       v-if="controls"
     >
-      <div
-        class="top-hud"
+      <ShipMenu
+        v-model="menuOpen"
+        :compact="docked"
+        :radar-open="panel === 'radar'"
+        :attention="blocked"
+        :flight-active="manualControls"
+        @prepare="prepareMenu"
+        @radar="navigate('radar')"
       >
-        <nav
-          class="camera-controls panel"
-          aria-label="Camera controls"
+        <template
+          #instrument
         >
-          <button
-            type="button"
-            aria-label="Zoom out"
-            :disabled="!zoomOutEnabled"
-            @click="zoomCamera(-1)"
-          >
-            −
-          </button>
-          <button
-            type="button"
-            aria-label="Fit ship"
-            title="Fit ship (0)"
-            @click="resetCamera"
-          >
-            {{ zoomLabel }}
-          </button>
-          <button
-            type="button"
-            aria-label="Zoom in"
-            :disabled="!zoomInEnabled"
-            @click="zoomCamera(1)"
-          >
-            +
-          </button>
-        </nav>
-        <header
-          class="crew panel"
-        >
-          <button
-            class="person callum"
-            type="button"
-            :title="starterDeck ? 'Callum skills' : 'Callum · Automatic work schedule'"
-            :aria-label="starterDeck ? 'Callum skills' : undefined"
-            :aria-pressed="starterDeck ? panel === 'skills' : undefined"
-            @click="starterDeck ? show('skills') : select(stationFor('desk'))"
-          >
-            <img
-              :src="sprites.callum"
-              alt=""
-            >
-            <span>
-              <strong>Callum <b
-                v-if="starterDeck"
-              >L{{ crewProgress.overall.level }}</b></strong>
-              <small
-                class="activity-status"
-                :class="{ blocked }"
-              >{{ status }}</small>
-            </span>
-            <progress
-              v-if="starterDeck"
-              class="crew-xp"
-              aria-hidden="true"
-              :value="crewProgress.overall.earned"
-              :max="crewProgress.overall.required"
-            />
-          </button>
-          <button
-            class="person ellie"
-            type="button"
-            title="Join Ellie (J)"
-            @click="select(stationFor('ellie'))"
-          >
-            <img
-              :src="sprites.ellie"
-              alt=""
-            >
-            <span><strong>Ellie</strong><small
-              :title="wildlifeReaction ?? undefined"
-            >{{ ellieStatus }}</small></span>
-          </button>
-          <ShipClock
-            :minute="minute"
-            :time="timeText"
+          <FlightInstrument
+            v-if="manualControls"
+            compact
+            :flight="flight"
           />
-        </header>
+        </template>
+        <template
+          #flight
+        >
+          <button
+            v-if="manualControls"
+            class="manual-toggle"
+            type="button"
+            :aria-pressed="manualFlight"
+            :disabled="flight.driveLocked && !manualFlight"
+            @click="toggleManualFlight"
+          >
+            {{ manualFlight ? 'Exit manual mode' : 'Enter manual mode' }}
+          </button>
+        </template>
         <div
-          v-if="active || evaReadout?.active"
-          class="current panel"
+          class="top-hud"
         >
-          <span
-            class="pulse"
-            :class="{ blocked }"
-          />
-          <output
-            aria-live="polite"
-          >{{
-            evaReadout?.active
-              ? (evaReadout.kind === 'sample' ? 'Sampling EVA · ' : 'EVA · ') + evaReadout.phase
-              : active?.name
-          }}</output>
-          <button
-            v-if="blocked"
-            type="button"
-            class="unblock"
-            @click="show('doors')"
+          <nav
+            class="camera-controls panel"
+            aria-label="Camera controls"
           >
-            Doors
-          </button>
+            <button
+              type="button"
+              aria-label="Zoom out"
+              :disabled="!zoomOutEnabled"
+              @click="zoomCamera(-1)"
+            >
+              −
+            </button>
+            <button
+              type="button"
+              aria-label="Fit ship"
+              title="Fit ship (0)"
+              @click="resetCamera"
+            >
+              {{ zoomLabel }}
+            </button>
+            <button
+              type="button"
+              aria-label="Zoom in"
+              :disabled="!zoomInEnabled"
+              @click="zoomCamera(1)"
+            >
+              +
+            </button>
+          </nav>
+          <header
+            class="crew panel"
+          >
+            <button
+              class="person callum"
+              type="button"
+              :title="starterDeck ? 'Callum skills' : 'Callum · Automatic work schedule'"
+              :aria-label="starterDeck ? 'Callum skills' : undefined"
+              :aria-pressed="starterDeck ? panel === 'skills' : undefined"
+              @click="starterDeck ? show('skills') : select(stationFor('desk'))"
+            >
+              <img
+                :src="sprites.callum"
+                alt=""
+              >
+              <span>
+                <strong>Callum <b
+                  v-if="starterDeck"
+                >L{{ crewProgress.overall.level }}</b></strong>
+                <small
+                  class="activity-status"
+                  :class="{ blocked }"
+                >{{ status }}</small>
+              </span>
+              <progress
+                v-if="starterDeck"
+                class="crew-xp"
+                aria-hidden="true"
+                :value="crewProgress.overall.earned"
+                :max="crewProgress.overall.required"
+              />
+            </button>
+            <button
+              class="person ellie"
+              type="button"
+              title="Join Ellie (J)"
+              @click="select(stationFor('ellie'))"
+            >
+              <img
+                :src="sprites.ellie"
+                alt=""
+              >
+              <span><strong>Ellie</strong><small
+                :title="wildlifeReaction ?? undefined"
+              >{{ ellieStatus }}</small></span>
+            </button>
+            <ShipClock
+              :minute="minute"
+              :time="timeText"
+            />
+          </header>
+          <div
+            v-if="active || evaReadout?.active"
+            class="current panel"
+          >
+            <span
+              class="pulse"
+              :class="{ blocked }"
+            />
+            <output
+              aria-live="polite"
+            >{{
+              evaReadout?.active
+                ? (evaReadout.kind === 'sample' ? 'Sampling EVA · ' : 'EVA · ') + evaReadout.phase
+                : active?.name
+            }}</output>
+            <button
+              v-if="blocked"
+              type="button"
+              class="unblock"
+              @click="show('doors')"
+            >
+              Doors
+            </button>
+            <button
+              v-if="evaReadout?.active"
+              type="button"
+              :disabled="evaReadout.recalling"
+              @click="recallEva"
+            >
+              Recall EVA
+            </button>
+            <button
+              v-else
+              type="button"
+              class="cancel-rest"
+              aria-label="Cancel task"
+              @click="cancel"
+            >
+              <PixelIcon
+                name="close"
+              />
+            </button>
+          </div>
+          <aside
+            v-if="
+              !docked &&
+                (flight.mode !== 'Idle' ||
+                  panel === 'cockpit' ||
+                  droneReadout?.active ||
+                  droneReadout?.queued)
+            "
+            class="panel flight-hud"
+            aria-label="Flight telemetry"
+          >
+            <FlightInstrument
+              :flight="flight"
+              :manual-flight="manualFlight"
+              @exit-manual="exitManualFlight"
+            />
+            <DroneControl
+              v-if="droneReadout?.active || droneReadout?.queued"
+              :drone="droneReadout"
+              @recall="recallMiningDrone"
+            />
+            <ReadoutGauge
+              v-if="flight.probe"
+              label="Probe return"
+              :value="flight.probe.elapsed"
+              :maximum="flight.probe.duration"
+              :description="`${flight.probe.remaining} s remaining`"
+            />
+          </aside>
+        </div>
+        <template
+          #shortcuts
+        >
+          <ShipShortcuts
+            :workspace="workspace"
+            :panel="panel"
+            @navigate="navigate"
+          />
+        </template>
+      </ShipMenu>
+      <aside
+        v-if="
+          docked &&
+            !menuOpen &&
+            !deepSpaceOpen &&
+            !flightRadar &&
+            !powerMode &&
+            !gunMode &&
+            !manualControls &&
+            (flightSummary || evaReadout?.active || blocked)
+        "
+        class="quick-status"
+        aria-label="Active ship status"
+      >
+        <template
+          v-if="evaReadout?.active"
+        >
+          <small>EVA · {{ evaReadout.phase }}</small>
           <button
-            v-if="evaReadout?.active"
             type="button"
             :disabled="evaReadout.recalling"
             @click="recallEva"
           >
             Recall EVA
           </button>
-          <button
-            v-else
-            type="button"
-            class="cancel-rest"
-            aria-label="Cancel task"
-            @click="cancel"
-          >
-            <PixelIcon
-              name="close"
-            />
-          </button>
-        </div>
-        <aside
-          v-if="
-            !docked &&
-              (flight.mode !== 'Idle' ||
-                panel === 'cockpit' ||
-                droneReadout?.active ||
-                droneReadout?.queued)
-          "
-          class="panel flight-hud"
-          aria-label="Flight telemetry"
+        </template>
+        <template
+          v-else-if="flightSummary"
         >
-          <FlightInstrument
-            :flight="flight"
-            :manual-flight="manualFlight"
-            @exit-manual="exitManualFlight"
-          />
-          <DroneControl
-            v-if="droneReadout?.active || droneReadout?.queued"
-            :drone="droneReadout"
-            @recall="recallMiningDrone"
-          />
-          <ReadoutGauge
-            v-if="flight.probe"
-            label="Probe return"
-            :value="flight.probe.elapsed"
-            :maximum="flight.probe.duration"
-            :description="`${flight.probe.remaining} s remaining`"
-          />
-        </aside>
-      </div>
+          <small>{{ flight.mode }} · {{ metresPerSecond(flight.speed).toFixed(1) }} m/s</small>
+          <button
+            type="button"
+            @click="manualFlight ? exitManualFlight() : brakeFlight()"
+          >
+            {{
+              manualFlight
+                ? 'Exit manual mode'
+                : flight.mode === 'Orbit mode'
+                  ? 'Exit orbit'
+                  : 'Stop'
+            }}
+          </button>
+        </template>
+        <button
+          v-else
+          type="button"
+          @click="show('doors')"
+        >
+          Crew blocked · Doors
+        </button>
+      </aside>
       <RadarHud
         v-if="flightRadar"
+        :compact="minimal"
+        :flight-only="manualControls"
         :map="radarMap"
         :closable="panel === 'radar'"
         :flight="flight"
@@ -963,7 +1137,13 @@ function changeTransportPolicy(event: Event): void {
           />
         </WorkBelt>
         <div
-          v-else-if="panel && !gunMode && !powerMode && (!docked || panel !== 'radar')"
+          v-else-if="
+            panel &&
+              !gunMode &&
+              !powerMode &&
+              (!docked || panel !== 'radar') &&
+              !(minimal && panel === 'cockpit')
+          "
           class="panel popover"
           :class="{
             'edge-panel': docked,
@@ -1513,7 +1693,7 @@ function changeTransportPolicy(event: Event): void {
               >
                 <summary>Flight details</summary>
                 <small>{{ Math.round(flight.position.x) }}, {{ Math.round(flight.position.y) }} ·
-                  {{ flight.thrust.toFixed(1) }} px/s²</small>
+                  {{ metresPerSecond(flight.thrust).toFixed(1) }} m/s²</small>
               </details>
             </template>
             <template
@@ -1573,6 +1753,17 @@ function changeTransportPolicy(event: Event): void {
                 Open Mining Cannon
               </button>
             </template>
+            <CompactTarget
+              v-else-if="
+                minimal &&
+                  panel === 'target' &&
+                  targetView &&
+                  (targetView.kind === 'wreck' || targetView.kind === 'asteroid')
+              "
+              :target="targetView"
+              @course="setCourse"
+              @salvage="collectTarget($event, 'wreck')"
+            />
             <template
               v-else-if="panel === 'target' && targetView"
             >
@@ -2278,6 +2469,20 @@ function changeTransportPolicy(event: Event): void {
               />
               <small>Prototype upgrade. Physical collector and magnet are planned.</small>
             </template>
+            <CompactSettings
+              v-else-if="minimal && panel === 'settings'"
+              :saving="saving"
+              :sound-enabled="soundEnabled"
+              :reduced-effects="reducedEffects"
+              :advanced-lighting="advancedLighting"
+              @save="storeCheckpoint"
+              @load="loadCheckpoint"
+              @export="exportSave"
+              @import="selectSaveFile"
+              @toggle-sound="toggleSound"
+              @toggle-effects="toggleEffects"
+              @toggle-advanced-lighting="toggleAdvancedLighting"
+            />
             <template
               v-else-if="panel === 'settings'"
             >
@@ -2509,92 +2714,12 @@ function changeTransportPolicy(event: Event): void {
             class="notification"
           >{{ note }}</span>
         </div>
-        <nav
-          v-if="docked || (!panel && !stationPanel)"
-          class="panel ship-toolbar"
-          aria-label="Ship controls"
-        >
-          <button
-            type="button"
-            aria-label="Work PC"
-            :aria-pressed="workspace === 'computer'"
-            @click="select(stationFor('desk'))"
-          >
-            <PixelIcon
-              name="tasks"
-            /><span>Work</span>
-          </button>
-          <button
-            type="button"
-            aria-label="Construction PC"
-            :aria-pressed="workspace === 'build'"
-            @click="select(stationFor('constructionPc'))"
-          >
-            <PixelIcon
-              name="build"
-            /><span>Build</span>
-          </button>
-          <button
-            type="button"
-            aria-label="Pip"
-            :aria-pressed="workspace === 'robot'"
-            @click="show('robot')"
-          >
-            <PixelIcon
-              name="robot"
-            /><span>Pip</span>
-          </button>
-          <button
-            type="button"
-            aria-label="Inventory"
-            :aria-pressed="workspace === 'inventory'"
-            @click="select(stationFor('coffin'))"
-          >
-            <PixelIcon
-              name="cargo"
-            /><span>Cargo</span>
-          </button>
-          <button
-            type="button"
-            aria-label="Navigation"
-            :aria-pressed="workspace === 'flight'"
-            @click="select(stationFor('pilotSeat'))"
-          >
-            <PixelIcon
-              name="helm"
-            /><span>Flight</span>
-          </button>
-          <button
-            type="button"
-            aria-label="Radar"
-            :aria-pressed="panel === 'radar'"
-            @click="show('radar')"
-          >
-            <PixelIcon
-              name="radar"
-            /><span>Radar</span>
-          </button>
-          <button
-            type="button"
-            aria-label="Settings"
-            :aria-pressed="workspace === 'settings'"
-            @click="show('settings')"
-          >
-            <PixelIcon
-              name="settings"
-            /><span>Settings</span>
-          </button>
-          <button
-            type="button"
-            class="hide"
-            aria-label="Hide controls"
-            @click="toggleControls"
-          >
-            <PixelIcon
-              name="eye"
-            /><kbd>H</kbd>
-          </button>
-        </nav>
+        <ShipShortcuts
+          v-if="!docked && !panel && !stationPanel"
+          :workspace="workspace"
+          :panel="panel"
+          @navigate="navigate"
+        />
       </div>
     </template>
   </section>
