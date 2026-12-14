@@ -22,6 +22,7 @@ import type {
 } from './ship.ts';
 import {
   distanceToHull,
+  rotateShipPoint,
 } from './shipGeometry.ts';
 import {
   biomeAt,
@@ -115,17 +116,18 @@ export class DeepSpaceExpedition {
   }
 
   private get hullLightPoint(): FloorTile {
-    const hull = this.ship.hull;
-    switch (this.ship.heading) {
-      case 0:
-        return { x: Math.max(0, ...hull.map(({ x, width }) => x + width)) + 12, y: 0 };
-      case 1:
-        return { x: 0, y: Math.max(0, ...hull.map(({ y, height }) => y + height)) + 12 };
-      case 2:
-        return { x: Math.min(0, ...hull.map(({ x }) => x)) - 12, y: 0 };
-      case 3:
-        return { x: 0, y: Math.min(0, ...hull.map(({ y }) => y)) - 12 };
-    }
+    const direction = rotateShipPoint({ x: 1, y: 0 }, this.ship.heading);
+    const extent = Math.max(
+      0,
+      ...this.ship.hull.flatMap((part) =>
+        [
+          { x: part.x, y: part.y },
+          { x: part.x + part.width, y: part.y },
+          { x: part.x, y: part.y + part.height },
+          { x: part.x + part.width, y: part.y + part.height },
+        ].map((point) => point.x * direction.x + point.y * direction.y)),
+    );
+    return { x: direction.x * (extent + 12), y: direction.y * (extent + 12) };
   }
 
   private effectiveRadarRange(interference: boolean): number {

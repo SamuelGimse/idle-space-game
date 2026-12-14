@@ -111,12 +111,12 @@ const heading = computed(() =>
         v-if="showBow"
         class="bow"
         role="img"
-        :aria-label="'Bow ' + flight.heading + '°'"
-        :title="'Bow ' + flight.heading + '°'"
+        :aria-label="'Bow ' + Math.round(flight.heading) + '°'"
+        :title="'Bow ' + Math.round(flight.heading) + '°'"
       >
         <i
           class="pointer"
-          :class="'bearing-' + ((flight.heading / 45 + 2) % 8)"
+          :class="'bearing-' + ((Math.round(flight.heading / 45) + 2) % 8)"
           aria-hidden="true"
         />
       </span>

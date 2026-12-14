@@ -67,7 +67,7 @@ test.each([planetId, 'sector:-12:-4:outerPlanet'])(
     equal(session.enterOrbit('asteroid'), false);
     ok(session.pilotSeated);
 
-    ok(session.setFlightKey('KeyA', true));
+    ok(session.setFlightKey('KeyS', true));
     session.tick(0.3);
     ok(session.systems.speed > 0);
     equal(session.targetReadout(target)?.orbit?.requirement, null);
@@ -92,7 +92,7 @@ test('setting a target or survey waypoint hands off moving manual flight to the 
   session.director.setClock(540);
   session.toggleManualFlight();
   until(session, () => session.manualFlightReady);
-  ok(session.setFlightKey('KeyD', true));
+  ok(session.setFlightKey('KeyW', true));
   session.tick(0.4);
   ok(session.systems.speed > 0);
   equal(session.setCourse('unknown'), false);

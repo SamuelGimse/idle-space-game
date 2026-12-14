@@ -181,10 +181,11 @@ export function collisionParts(ship: Ship): readonly Rectangle[] {
   return parts;
 }
 
-export type ShipTurn = 0 | 1 | 2 | 3;
+/** Clockwise quarter-turns from the original east-facing bow, including fractional turns. */
+export type ShipTurn = number;
 
 export function isShipTurn(value: number): value is ShipTurn {
-  return Number.isInteger(value) && value >= 0 && value <= 3;
+  return Number.isFinite(value) && value >= 0 && value < 4;
 }
 
 export function rotateShipPoint(point: FloorTile, turn: ShipTurn): FloorTile {
@@ -195,12 +196,67 @@ export function rotateShipPoint(point: FloorTile, turn: ShipTurn): FloorTile {
       return { x: -point.x, y: -point.y };
     case 3:
       return { x: point.y, y: -point.x };
-    default:
+    case 0:
       return point;
+    default: {
+      const angle = (turn * Math.PI) / 2;
+      const cosine = Math.cos(angle);
+      const sine = Math.sin(angle);
+      return { x: point.x * cosine - point.y * sine, y: point.x * sine + point.y * cosine };
+    }
   }
 }
 
 const turnedShapes = new WeakMap<readonly Rectangle[], Map<ShipTurn, readonly Rectangle[]>>();
+
+/** Cover rotated pixels in one-pixel scanlines, preserving the gaps between modules. */
+function rotatedScanlines(base: readonly Rectangle[], turn: ShipTurn): readonly Rectangle[] {
+  const rows = new Map<number, Span[]>();
+  const angle = (turn * Math.PI) / 2;
+  const cosine = Math.cos(angle);
+  const sine = Math.sin(angle);
+  for (const part of base) {
+    const corners = [
+      part,
+      { x: part.x + part.width, y: part.y },
+      { x: part.x + part.width, y: part.y + part.height },
+      { x: part.x, y: part.y + part.height },
+    ].map(({ x, y }) => ({ x: x * cosine - y * sine, y: x * sine + y * cosine }));
+    const top = Math.floor(Math.min(...corners.map((point) => point.y)));
+    const bottom = Math.ceil(Math.max(...corners.map((point) => point.y)));
+    const left = new Float64Array(bottom - top).fill(Infinity);
+    const right = new Float64Array(bottom - top).fill(-Infinity);
+    for (const [index, first] of corners.entries()) {
+      const last = corners[(index + 1) % 4];
+      if (!last || first.y === last.y) continue;
+      const low = Math.min(first.y, last.y);
+      const high = Math.max(first.y, last.y);
+      const slope = (last.x - first.x) / (last.y - first.y);
+      for (let y = Math.floor(low); y < Math.ceil(high); y++) {
+        const start = first.x + (Math.max(y, low) - first.y) * slope;
+        const end = first.x + (Math.min(y + 1, high) - first.y) * slope;
+        const row = y - top;
+        left[row] = Math.min(left[row] ?? Infinity, start, end);
+        right[row] = Math.max(right[row] ?? -Infinity, start, end);
+      }
+    }
+    for (let y = top; y < bottom; y++) {
+      const start = left[y - top];
+      const end = right[y - top];
+      if (start === undefined || end === undefined || !Number.isFinite(start)) continue;
+      const spans = rows.get(y) ?? [];
+      spans.push({ start: Math.floor(start), end: Math.ceil(end) });
+      rows.set(y, spans);
+    }
+  }
+  return [...rows].flatMap(([y, spans]) =>
+    mergeSpans(spans).map((span) => ({
+      x: span.start,
+      y,
+      width: span.end - span.start,
+      height: 1,
+    })));
+}
 
 export function orientedHull(ship: Ship, turn: ShipTurn): readonly Rectangle[] {
   const base = collisionParts(ship);
@@ -208,16 +264,23 @@ export function orientedHull(ship: Ship, turn: ShipTurn): readonly Rectangle[] {
   const headings = turnedShapes.get(base) ?? new Map<ShipTurn, readonly Rectangle[]>();
   const cached = headings.get(turn);
   if (cached) return cached;
-  const shape = base.map((part) => {
-    const first = rotateShipPoint(part, turn);
-    const last = rotateShipPoint({ x: part.x + part.width, y: part.y + part.height }, turn);
-    return {
-      x: Math.min(first.x, last.x),
-      y: Math.min(first.y, last.y),
-      width: Math.abs(last.x - first.x),
-      height: Math.abs(last.y - first.y),
-    };
-  });
+  const shape = Number.isInteger(turn)
+    ? base.map((part) => {
+      const first = rotateShipPoint(part, turn);
+      const last = rotateShipPoint({ x: part.x + part.width, y: part.y + part.height }, turn);
+      return {
+        x: Math.min(first.x, last.x),
+        y: Math.min(first.y, last.y),
+        width: Math.abs(last.x - first.x),
+        height: Math.abs(last.y - first.y),
+      };
+    })
+    : rotatedScanlines(base, turn);
+  // Continuous steering must not retain a new hull for every simulation step.
+  if (headings.size >= 32) {
+    const oldest = headings.keys().next().value;
+    if (oldest !== undefined) headings.delete(oldest);
+  }
   headings.set(turn, shape);
   turnedShapes.set(base, headings);
   return shape;
