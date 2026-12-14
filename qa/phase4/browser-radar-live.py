@@ -47,6 +47,14 @@ def run(browser, origin, output, vue):
 
     # Native keyboard inspection and returning to the map cannot start a course.
     inspect = region.get_by_role('button', name='Inspect Svale wreck', exact=True)
+    if not vue:
+        inspect_node = inspect.element_handle()
+        close_node = button(page, 'Close').element_handle()
+        course_node = region.get_by_role('button', name='Course to Svale wreck', exact=True).element_handle()
+        page.clock.run_for(1000)
+        assert inspect_node.evaluate('(node) => node.isConnected'), 'Live refresh replaced the Inspect button'
+        assert course_node.evaluate('(node) => node.isConnected'), 'Live refresh replaced the Course button'
+        assert close_node.evaluate('(node) => node.isConnected'), 'Live refresh replaced the Close button'
     inspect.focus()
     page.keyboard.press('Enter')
     expect(button(page, 'Set course')).to_be_enabled()

@@ -238,7 +238,10 @@ export class PhysicalMining {
   }
 
   get collectorNext() {
-    return collectorLevel(this.level + 1, this.collectorNorth);
+    const next = collectorLevel(this.level + 1, this.collectorNorth);
+    if (!next) return null;
+    const extra = this.collectorMounts().length ? 0 : this.additionalCollectors();
+    return { ...next, range: next.range + extra * 40, speed: next.speed + extra * 15 };
   }
 
   get collectorUpgrade() {

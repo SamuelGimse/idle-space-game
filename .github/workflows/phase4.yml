@@ -94,6 +94,8 @@ jobs:
       - run: python qa/phase4/browser-gpu-scene.py
       - run: npm run build
       - run: python qa/phase4/browser-gpu-game.py
+      - run: npm run build:offline
+      - run: python qa/phase4/browser-advanced-lighting.py
 
   browser:
     name: Vue HTTP and recovery persistence
@@ -129,6 +131,8 @@ jobs:
         run: python qa/phase4/browser-starter-progression.py
       - name: Seeded industry multi-material production and research persistence
         run: python qa/phase4/browser-industry.py
+      - name: Upgrade effects and construction capabilities
+        run: python qa/phase4/browser-upgrade-benefits.py
       - name: Deep Space map, archive and tethered expedition
         run: python qa/phase4/browser-deep-space.py
       - name: Live corridor construction and portable save (Vue)
