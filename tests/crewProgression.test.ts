@@ -37,6 +37,29 @@ test('the v0.2 XP curve levels up at 120, 300 and beyond equipment levels', () =
   expect(workSpeed(300, 0.3)).toBeCloseTo(1.02727);
 });
 
+test('specialization choices refresh the skill readout immediately and survive reload', () => {
+  const session = new CrewSession(createStarterHome());
+  const saved = session.snapshot();
+  const initialXp = saved.crewXp;
+  if (!initialXp) throw new Error('Expected starter skill experience');
+  session.restore({ ...saved, crewXp: { ...initialXp, piloting: 300 } });
+  const before = session.queueRevision;
+  expect(session.chooseSkillBranch('piloting', 'b')).toBe(true);
+  expect(session.queueRevision).not.toBe(before);
+  expect(session.crewProgress.skills.find(({ skill }) => skill === 'piloting')?.branch).toBe('b');
+  const selected = session.queueRevision;
+  expect(session.chooseSkillBranch('piloting', 'b')).toBe(true);
+  expect(session.queueRevision).toBe(selected);
+  const checkpoint = session.snapshot();
+  expect(checkpoint.crewXp).toEqual({ ...initialXp, piloting: 300 });
+  expect(checkpoint.production.stock).toEqual(saved.production.stock);
+  const loaded = new CrewSession(createStarterHome());
+  loaded.restore(checkpoint);
+  expect(loaded.crewProgress.skills.find(({ skill }) => skill === 'piloting')?.branch).toBe('b');
+  expect(loaded.chooseSkillBranch('piloting', 'a')).toBe(true);
+  expect(loaded.queueRevision).not.toBe(selected);
+});
+
 test('welding credits only new work across pauses, reloads and old checkpoints', () => {
   const session = new CrewSession(createStarterHome());
   session.director.setClock(420);

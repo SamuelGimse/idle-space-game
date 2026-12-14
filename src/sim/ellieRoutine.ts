@@ -68,6 +68,7 @@ export class EllieRoutine {
   private homeStation: Fixture['id'] | null = null;
   private currentPlay: PlayState | null = null;
   private sighting: Sighting | null = null;
+  private keepsakeMoment: { name: string; elapsed: number; viewed: number } | null = null;
 
   constructor(world: GameState, actor?: Actor) {
     this.travel = new Journey(
@@ -134,12 +135,28 @@ export class EllieRoutine {
           )))
     )
       throw new Error('Invalid wildlife observation');
+    this.keepsakeMoment = null;
     this.goalId = saved.goalId;
     this.travel.restore(saved.travel);
     this.currentPlay = saved.play ? { ...saved.play, origin: { ...saved.play.origin } } : null;
     this.sighting = sighting ? { ...sighting } : null;
   }
 
+  get watchingKeepsake(): boolean {
+    return this.keepsakeMoment !== null;
+  }
+  admireKeepsake(name: string): boolean {
+    if (
+      !this.travel.ship.starterDeck ||
+      !this.canReach('garden') ||
+      this.currentPlay ||
+      this.sighting
+    )
+      return false;
+    this.setActivity('garden');
+    this.keepsakeMoment = { name: name.slice(0, 120), elapsed: 0, viewed: 0 };
+    return true;
+  }
   get feet(): FloorTile {
     return this.travel.feet;
   }
@@ -182,6 +199,8 @@ export class EllieRoutine {
 
   get activity(): string {
     if (this.travel.state === 'blocked') return 'Waiting for a clear path';
+    if (this.keepsakeMoment)
+      return (this.arrived ? 'Admiring ' : 'Coming to see ') + this.keepsakeMoment.name;
     if (this.currentPlay) {
       const label = ellieGames[this.currentPlay.id].label;
       return this.currentPlay.elapsed === null ? 'Walking · ' + label : label;
@@ -295,6 +314,7 @@ export class EllieRoutine {
   }
 
   setActivity(id: ChildActivity): void {
+    if (id !== 'garden') this.keepsakeMoment = null;
     if (this.goalId === id && !this.currentPlay) return;
     this.currentPlay = null;
     this.sighting = null;
@@ -321,6 +341,16 @@ export class EllieRoutine {
   }
 
   tick(seconds: number): void {
+    if (this.keepsakeMoment) {
+      this.keepsakeMoment.elapsed += seconds;
+      if (this.arrived) this.keepsakeMoment.viewed += seconds;
+      if (
+        this.travel.state === 'blocked' ||
+        this.keepsakeMoment.elapsed >= 30 ||
+        this.keepsakeMoment.viewed >= 8
+      )
+        this.keepsakeMoment = null;
+    }
     const play = this.currentPlay;
     const lapping = !!play && playsInLaps(play.id);
     this.travel.tick(lapping && play.elapsed !== null ? seconds * 1.65 : seconds);

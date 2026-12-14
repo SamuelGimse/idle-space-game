@@ -92,6 +92,7 @@ export class FeedbackAudio {
       'research',
       'installation',
       'computer',
+      'automation',
       'salvage',
       'history',
       'sample',
@@ -125,9 +126,11 @@ export class FeedbackAudio {
             ? 560
             : shatter
               ? 150
-              : kind === 'harvest'
-                ? 720
-                : 260) *
+              : kind === 'discovery'
+                ? 640
+                : kind === 'harvest'
+                  ? 720
+                  : 260) *
         ratio *
         variation;
       oscillator.type = index ? 'triangle' : 'sine';

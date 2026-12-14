@@ -190,6 +190,11 @@ def run(browser, url, output, icons_only=False):
             if number in (7, 8):
                 expect(dialog.locator('.confetti i')).to_have_count(32 if number == 8 else 16)
             expect(dialog.get_by_role('button', name='Continue', exact=True)).to_be_focused()
+            if number == 22:
+                expect(dialog.locator('.find-details')).to_have_count(0)
+                dialog.get_by_role('button', name='Reveal recovered find').click()
+                expect(dialog.locator('.find-details')).to_be_visible()
+                dialog.get_by_role('button', name='Continue', exact=True).focus()
             if icons_only:
                 # Finish the existing entry animation without advancing the simulation.
                 dialog.locator('.emblem').evaluate('(element) => element.getAnimations().forEach(animation => animation.finish())')
@@ -354,6 +359,7 @@ def main():
     parser.add_argument('--artifact', default='dist/index.html')
     parser.add_argument('--output', default='qa-output/game-feedback')
     parser.add_argument('--icons-only', action='store_true')
+    parser.add_argument('--renderer', choices=['auto', 'canvas2d'])
     args = parser.parse_args()
     if args.live_saves:
         JOURNAL, FORBIDDEN_JOURNAL = FORBIDDEN_JOURNAL, JOURNAL
@@ -365,7 +371,7 @@ def main():
         server = ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory=ROOT))
         Thread(target=server.serve_forever, daemon=True).start()
         preview_query = '' if args.live_saves else '&feedbackPreview=1'
-        renderer = 'canvas2d' if args.icons_only else 'auto'
+        renderer = args.renderer or ('canvas2d' if args.icons_only else 'auto')
         url = f'http://127.0.0.1:{server.server_port}/{args.artifact}?starter=1{preview_query}&renderer={renderer}'
     try:
         with sync_playwright() as playwright:

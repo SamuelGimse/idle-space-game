@@ -27,6 +27,9 @@ import {
   targetAction,
   workTabs,
 } from '../sim/panels.ts';
+import type {
+  RewardGoal,
+} from '../sim/rewardPayoffs.ts';
 import {
   demoTimes,
 } from '../sim/session.ts';
@@ -90,6 +93,9 @@ import {
   default as GunRack,
 } from './GunRack.vue';
 import {
+  default as HaulReceipt,
+} from './HaulReceipt.vue';
+import {
   default as HudBar,
 } from './HudBar.vue';
 import {
@@ -137,6 +143,9 @@ import {
 import {
   default as ResourceCost,
 } from './ResourceCost.vue';
+import {
+  default as RewardJourney,
+} from './RewardJourney.vue';
 import {
   default as RewardModal,
 } from './RewardModal.vue';
@@ -189,6 +198,10 @@ const {
   reward,
   pendingRewards,
   feedbackToast,
+  haulReceipt,
+  payoffReadout,
+  watchFirstDelivery,
+  revealFind,
   openReward,
   dismissReward,
   stationFor,
@@ -422,6 +435,20 @@ const {
   toggleGrid,
   toggleControls,
 } = useDeckView(props.sprites, openDeepSpace);
+function inspectGoal(goal: RewardGoal): void {
+  menuOpen.value = false;
+  if (goal.target === 'room') openRoom(goal.id);
+  else if (goal.target === 'collector') show('collector');
+  else show('construction');
+}
+function watchRobot(id: string): void {
+  menuOpen.value = false;
+  watchFirstDelivery(id);
+}
+function showKeepsakesArchive(): void {
+  menuOpen.value = false;
+  openDeepSpace();
+}
 function inspectReward(target: 'skills' | 'cargo' | 'discovery' | 'equipment' | 'ship'): void {
   dismissReward();
   if (target === 'skills') show('skills');
@@ -578,7 +605,14 @@ function changeTransportPolicy(event: Event): void {
       :reward="reward"
       :reduced="reducedEffects"
       @dismiss="dismissReward"
+      @reveal="revealFind"
       @inspect="inspectReward"
+    />
+    <HaulReceipt
+      v-if="haulReceipt && !reward && !menuOpen && !panel && !stationPanel && !deepSpaceOpen"
+      :key="haulReceipt.id"
+      :event="haulReceipt"
+      :reduced="reducedEffects"
     />
     <FeedbackShowcase
       v-if="feedbackPlaytest && controls && !docked"
@@ -681,6 +715,12 @@ function changeTransportPolicy(event: Event): void {
             {{ manualFlight ? 'Exit manual mode' : 'Enter manual mode' }}
           </button>
         </template>
+        <RewardJourney
+          :readout="payoffReadout"
+          @inspect="inspectGoal"
+          @watch-robot="watchRobot"
+          @archive="showKeepsakesArchive"
+        />
         <div
           class="top-hud"
         >
@@ -1212,6 +1252,7 @@ function changeTransportPolicy(event: Event): void {
             'edge-panel': docked,
             'smelter-panel': docked && panel === 'production',
             'service-panel': panel === 'humanoid' || (minimal && panel === 'collector'),
+            'skills-panel': panel === 'skills',
           }"
         >
           <div
