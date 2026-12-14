@@ -477,6 +477,11 @@ function prepareMenu(): void {
   deepSpaceOpen.value = false;
 }
 
+function closeRadar(): void {
+  if (minimal.value && manualFlight.value) show('cockpit');
+  else close();
+}
+
 function navigate(destination: string): void {
   menuOpen.value = false;
   switch (destination) {
@@ -496,7 +501,8 @@ function navigate(destination: string): void {
       select(stationFor('pilotSeat'));
       break;
     case 'radar':
-      show('radar');
+      if (panel.value === 'radar') closeRadar();
+      else show('radar');
       break;
     case 'settings':
       show('settings');
@@ -526,9 +532,10 @@ const flightRadar = computed(
   () =>
     docked.value &&
     (panel.value === 'radar' ||
-      panel.value === 'cockpit' ||
-      (!minimal.value && workspace.value === 'flight') ||
-      (!panel.value && !stationPanel.value && manualFlight.value)),
+      (!minimal.value &&
+        (panel.value === 'cockpit' ||
+          workspace.value === 'flight' ||
+          (!panel.value && !stationPanel.value && manualFlight.value)))),
 );
 const flightSummary = computed(
   () => docked.value && flight.value.mode !== 'Idle' && flight.value.mode !== 'EVA lock',
@@ -880,7 +887,7 @@ function changeTransportPolicy(event: Event): void {
         :targets="radarTargets"
         :svale-notice="radar.svaleNotice"
         :svale-log-available="!!radar.svaleLog"
-        @close="close"
+        @close="closeRadar"
         @select="selectRadarTarget"
         @cannon="show('cannon')"
         @collector="show('collector')"

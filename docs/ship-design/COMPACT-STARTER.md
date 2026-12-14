@@ -10,6 +10,9 @@ The owner selected **Nedre dock** on 14 December 2026. Radar and Menu sit in a
 centred bottom dock. Opening Navigation adds the speedometer above that row and
 one fixed Enter/Exit manual button between Radar and Menu. Opening Menu returns
 from the cockpit controls. The ship canvas keeps the same size as panels open.
+Radar opens only when selected explicitly. Navigation, manual flight, autopilot
+and loading an active flight save do not open it; closing radar keeps it closed
+while flight continues.
 
 Speed uses metres per second: one 16-pixel deck tile represents one metre. This
 is a presentation conversion; physics and stored values keep their existing
@@ -23,10 +26,10 @@ legacy panels require `?starter=1&debug=1`.
 
 ## Rooms and access
 
-Locked rooms carry a clickable spanner marked **Restore**. Blue indicates an
+Locked rooms carry a clickable spanner without a caption. Blue indicates an
 available restoration; amber opens the room's unmet requirements. After ordering,
-the marker shows work progress and disappears when the room becomes operational.
-Machines with finished output show a green check marked **Ready**; selecting it
+an outer ring shows work progress and disappears when the room becomes operational.
+Machines with finished output show a green check without a caption; selecting it
 opens that machine. The soft pulse becomes a steady light with reduced effects.
 These markers retain a 44-pixel click target as the interior zoom changes.
 

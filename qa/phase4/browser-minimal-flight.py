@@ -2,6 +2,7 @@
 
 import json
 import re
+from argparse import ArgumentParser
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -62,7 +63,7 @@ def inspect(page, name):
     return panel
 
 
-def run(browser, origin, width, height):
+def run(browser, origin, width, height, artifact):
     context = browser.new_context(
         viewport={'width': width, 'height': height},
         has_touch=True,
@@ -72,9 +73,12 @@ def run(browser, origin, width, height):
     page = context.new_page()
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
-    page.clock.install()
-    page.goto(origin + '/?starter=1')
+    page.clock.install(time=0)
+    page.clock.pause_at(0)
+    page.goto(origin + '/' + artifact + '?starter=1&renderer=canvas2d')
     expect(page.locator('canvas.deck')).to_be_visible()
+    radar = page.get_by_role('region', name='Radar display')
+    expect(radar).to_be_hidden()
 
     shortcut(page, 'Settings')
     panel = page.locator('.popover')
@@ -133,6 +137,7 @@ def run(browser, origin, width, height):
         'buffer': json.dumps(coasting).encode(),
     })
     expect(page.get_by_role('complementary', name='Active ship status')).to_contain_text('5.0 m/s')
+    expect(radar).to_be_hidden()
     assert 'px/s' not in page.locator('body').inner_text()
     page.locator('input[type=file]').set_input_files({
         'name': 'restore-original.json',
@@ -157,12 +162,15 @@ def run(browser, origin, width, height):
         if name == 'Iron asteroid':
             button(page, 'Set course').click()
         button(page, 'Close panel').click()
+        expect(radar).to_be_hidden()
 
     shortcut(page, 'Navigation')
+    expect(radar).to_be_hidden()
     enter = page.get_by_role('button', name=re.compile(r'^Enter manual'))
     before = inside(page, enter)
     dock = page.get_by_role('navigation', name='Quick controls')
     radar_button = dock.get_by_role('button', name='Radar', exact=True)
+    expect(radar_button).to_have_attribute('aria-pressed', 'false')
     menu_button = dock.get_by_role('button', name='Menu', exact=True)
     radar_box = inside(page, radar_button)
     menu_box = inside(page, menu_button)
@@ -187,7 +195,21 @@ def run(browser, origin, width, height):
     exit_manual = page.get_by_role('button', name=re.compile(r'^Exit manual'))
     during = inside(page, exit_manual)
     assert before == during, (before, during)
-    expect(page.get_by_role('region', name='Radar display')).to_be_visible()
+    expect(radar).to_be_hidden()
+    expect(radar_button).to_have_attribute('aria-pressed', 'false')
+    radar_button.click()
+    expect(radar).to_be_visible()
+    expect(radar_button).to_have_attribute('aria-pressed', 'true')
+    radar_button.click()
+    expect(radar).to_be_hidden()
+    expect(radar_button).to_have_attribute('aria-pressed', 'false')
+    page.clock.run_for(1000)
+    expect(radar).to_be_hidden()
+    radar_button.click()
+    expect(radar).to_be_visible()
+    button(page, 'Close panel').click()
+    expect(radar).to_be_hidden()
+    expect(radar_button).to_have_attribute('aria-pressed', 'false')
     expect(page.get_by_role('complementary', name='Radar telemetry')).to_be_hidden()
     expect(button(page, 'Start manual flight')).to_have_count(0)
     page.screenshot(path=OUTPUT / f'manual-{width}x{height}.png')
@@ -195,8 +217,22 @@ def run(browser, origin, width, height):
     after = inside(page, page.get_by_role('button', name=re.compile(r'^Enter manual')))
     assert before == after, (before, after)
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+
+    page.get_by_role('button', name=re.compile(r'^Enter manual')).click()
+    manual_save = export_save(page)
+    assert manual_save['systems']['manualRequested']
+    page.reload()
+    expect(page.locator('canvas.deck')).to_be_visible()
+    expect(radar).to_be_hidden()
+    page.locator('input[type=file]').set_input_files({
+        'name': 'resume-manual.json', 'mimeType': 'application/json',
+        'buffer': json.dumps(manual_save).encode(),
+    })
+    expect(page.get_by_text('Save file loaded', exact=True)).to_be_visible()
+    expect(page.get_by_role('button', name=re.compile(r'^Exit manual'))).to_be_visible()
+    expect(radar).to_be_hidden()
     if width == 1440:
-        page.goto(origin + '/?starter=1&debug=1')
+        page.goto(origin + '/' + artifact + '?starter=1&debug=1&renderer=canvas2d')
         expect(page.locator('canvas.deck')).to_be_visible()
         shortcut(page, 'Navigation')
         cruise = page.get_by_role('form', name='Cruise control')
@@ -211,9 +247,12 @@ def run(browser, origin, width, height):
 
 
 def main():
+    parser = ArgumentParser()
+    parser.add_argument('--artifact', default='dist/index.html')
+    args = parser.parse_args()
     OUTPUT.mkdir(parents=True, exist_ok=True)
     server = ThreadingHTTPServer(
-        ('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory=ROOT / 'dist'),
+        ('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory=ROOT),
     )
     worker = Thread(target=server.serve_forever, daemon=True)
     worker.start()
@@ -223,7 +262,7 @@ def main():
             try:
                 origin = f'http://127.0.0.1:{server.server_port}'
                 for width, height in VIEWPORTS:
-                    run(browser, origin, width, height)
+                    run(browser, origin, width, height, args.artifact)
             finally:
                 browser.close()
     finally:
