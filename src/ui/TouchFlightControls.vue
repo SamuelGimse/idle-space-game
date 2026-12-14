@@ -69,7 +69,6 @@ onUnmounted(() => {
       >
         ↶
       </button>
-      <span>Steer</span>
       <button
         type="button"
         aria-label="Turn ship right"
@@ -114,46 +113,45 @@ onUnmounted(() => {
   left: max(10px, env(safe-area-inset-left));
   bottom: calc(132px + env(safe-area-inset-bottom));
   z-index: 30;
-  width: 154px;
-  padding: 5px;
-  border: 1px solid #637d84;
-  border-radius: 8px;
-  background: #101d29ed;
-  color: #e1eeed;
+  width: 132px;
+  grid-template-columns: repeat(3, 44px);
+  grid-template-rows: repeat(3, 44px);
+  color: #e1eeedb8;
+  pointer-events: none;
   user-select: none;
-  touch-action: none;
 }
 button {
-  min-width: 44px;
-  min-height: 44px;
+  width: 44px;
+  height: 44px;
+  appearance: none;
   padding: 0;
-  border: 1px solid #617e8a;
-  border-radius: 5px;
-  background: #223943;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: none;
+  background: #14232c24;
   color: inherit;
-  font-size: 23px;
+  font-size: 22px;
+  text-shadow: 0 1px 3px #000b;
+  pointer-events: auto;
   touch-action: none;
 }
 button:active {
-  background: #476471;
+  background: #7eabb44d;
+  color: #f0fffc;
 }
 button:focus-visible {
   outline: 2px solid #e6cf8f;
+  outline-offset: -3px;
 }
-.turns {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 4px;
-}
-.turns span {
-  font-size: 11px;
-}
+.turns,
 .thrust-pad {
-  display: grid;
-  grid-template-columns: repeat(3, 48px);
-  grid-template-rows: repeat(3, 44px);
-  gap: 2px;
+  display: contents;
+}
+.turns button:first-child {
+  grid-area: 1 / 1;
+}
+.turns button:last-child {
+  grid-area: 1 / 3;
 }
 .forward {
   grid-area: 1 / 2;
@@ -169,11 +167,11 @@ button:focus-visible {
 }
 .brake {
   grid-area: 2 / 2;
-  font-size: 11px;
+  font-size: 10px;
 }
 @media (any-pointer: coarse), (max-width: 900px) {
   .touch-flight {
-    display: block;
+    display: grid;
   }
 }
 @media (max-height: 430px) {
