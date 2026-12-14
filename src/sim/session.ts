@@ -371,6 +371,7 @@ const idleElectricalDraw = {
 export class CrewSession {
   readonly feedback = new GameFeedback(false);
   private nextFeedbackSample = 0;
+  private pendingKeepsakeVisit: string | null = null;
   private collectorTransferRequested = false;
   readonly travel: Journey;
   readonly director: CrewDirector;
@@ -556,20 +557,34 @@ export class CrewSession {
     this.production.onDelivery = (units, workerId) => {
       const automated = workerId !== 'primary' || this.bot.enabled;
       this.creditCrewWork('logistics', units, automated);
-      if (automated) this.industry.discover('robot-delivery');
-      if (automated)
-        this.feedback.once('first-delivery:' + workerId, {
-          kind: 'automation',
-          title: 'First automated delivery',
-          source: workerId,
-          lines: [
-            {
-              label: 'Delivered cargo',
-              value: String(units),
-              detail: 'Your automation is working',
-            },
-          ],
-        });
+      if (automated) {
+        this.industry.discover('robot-delivery');
+        const robot = this.industryRobots.readout.find((unit) => unit.id === workerId);
+        const name = workerId === 'primary' ? 'Pip' : (robot?.name ?? workerId);
+        const firstDelivery =
+          !this.industry.hasDiscovery('automation-delivered:' + workerId) &&
+          !this.feedback.remembered('first-delivery:' + workerId);
+        if (!this.industry.hasDiscovery('automation-delivered:' + workerId)) {
+          this.industry.discover('automation-keepsake:' + JSON.stringify([workerId, name]));
+          this.industry.discover('automation-delivered:' + workerId);
+        }
+        const position = workerId === 'primary' ? this.bot.travel.feet : robot?.feet;
+        if (firstDelivery)
+          this.feedback.once('first-delivery:' + workerId, {
+            kind: 'automation',
+            title: name + ' · first delivery',
+            major: false,
+            ...(position ? { position } : {}),
+            source: workerId,
+            lines: [
+              {
+                label: name + ' delivered the first cargo',
+                value: String(units),
+                detail: 'Physically delivered · your automation is working',
+              },
+            ],
+          });
+      }
     };
     this.construction = new BuildQueue(
       this.inventory,
@@ -986,7 +1001,9 @@ export class CrewSession {
       };
     }
     if (this.deepSpace)
-      this.deepSpace.archive.onFinding = (entry, evidence) =>
+      this.deepSpace.archive.onFinding = (entry, evidence) => {
+        if (entry.kind === 'sample' && this.feedback.enabled && this.feedback.presenting)
+          this.pendingKeepsakeVisit = entry.name;
         this.feedback.emit({
           kind:
             entry.kind === 'sample' ? 'sample' : entry.kind === 'history' ? 'history' : 'discovery',
@@ -999,6 +1016,7 @@ export class CrewSession {
           source: entry.name,
           lines: [{ label: entry.name, value: evidence.method, detail: evidence.detail }],
         });
+      };
     this.food.onHarvest = (quantity, delivered) =>
       this.feedback.emit({
         kind: 'harvest',
@@ -1373,6 +1391,7 @@ export class CrewSession {
       Object.assign(this.world, { starterRevision: detached.bridgeRevision });
     }
     this.applySnapshot(detached);
+    this.pendingKeepsakeVisit = null;
     this.feedback.restore(detached.feedbackHistory);
     this.nextFeedbackSample = 0;
     if (this.feedback.enabled) this.baselineFeedback();
@@ -4785,6 +4804,7 @@ export class CrewSession {
       this.starterDeck ? this.equipmentLevels : null,
       this.starterDeck ? crewSkills.map((skill) => Math.floor(this.crewXp[skill] + 1e-8)) : null,
       this.engineeringBranch,
+      this.industry.skillBranches,
       this.alienResearch.snapshot(),
       this.craftPowerSummary,
       this.botAvailable,
@@ -4958,6 +4978,31 @@ export class CrewSession {
     ) {
       const sighting = deepSpace.archive.takeFaunaSighting();
       if (sighting) this.ellie.watchWildlife(sighting.name, sighting.reaction);
+    }
+    if (
+      this.pendingKeepsakeVisit &&
+      this.feedback.presenting &&
+      this.director.phase === 'work' &&
+      this.director.childPhase === 'play' &&
+      !this.food.meals?.active &&
+      !this.ellie.isPlaying &&
+      !this.ellie.watchingKeepsake &&
+      !this.ellie.watchingWildlife &&
+      this.director.current !== 'ellie' &&
+      this.director.current !== 'desk'
+    ) {
+      if (this.ellie.admireKeepsake(this.pendingKeepsakeVisit)) {
+        this.feedback.emit({
+          kind: 'family',
+          title: 'Come and see!',
+          source: 'Ellie',
+          position: this.ellie.feet,
+          lines: [
+            { label: 'Ellie is visiting the specimen display', value: this.pendingKeepsakeVisit },
+          ],
+        });
+        this.pendingKeepsakeVisit = null;
+      }
     }
     const exterior = this.industry.exteriorOrder;
     if (exterior && !this.exclusiveExteriorWork && this.director.canStartExclusiveWork) {

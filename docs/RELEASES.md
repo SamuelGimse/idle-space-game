@@ -1,5 +1,30 @@
 # Published builds
 
+## Compact starter: ship roof and automatic cutaway — 14 December 2026
+
+The compact ship has a metal-panel roof with service hatches, engine grilles and
+a curved panoramic cockpit canopy. **Menu → Roof** remembers whether the player
+wants it visible when zoomed out. Fit and closer zoom always reveal the interior;
+zooming back out restores that choice. The roof follows the physical hull and
+constructed rooms, and covered interior fixtures cannot be clicked through it.
+
+Owner authorized publication with “Push” after the roof preview. Existing compact
+saves, rewards, skill trees, 55% ambient lighting and the automatic graphics
+backend remain included. [Roof design and acceptance](ship-design/SHIP-ROOF.md)
+and [exact build metadata](starter-deck-build.json) record source and checks.
+
+## Compact starter: lasting reward payoffs — 14 December 2026
+
+The normal compact game adds real haul summaries, salvage find reveals,
+persistent cosmetic machine upgrades, one next-reward goal, first-delivery
+journeys for every robot, a saved keepsake display/gallery and brief safe
+character reactions. Presentation never grants duplicate rewards. The latest
+resource balance, 55% starter lighting, mobile controls and moving magnet are
+included. Sound and reduced-motion preferences remain supported.
+
+Source and exact build provenance are in `starter-deck-build.json`; implementation,
+checks and planning handoff are in `GAME-FEEL-HANDOFF-2026-12-14.md`.
+
 | Build                  | Entry point                                      | Status                                                                                                                                                 |
 | ---------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Game feedback playtest | [Play test](game-feel-playtest.html)             | Reward windows, all 30 auditions and separate test saves                                                                                               |
@@ -31,6 +56,19 @@ panels, moving magnet and quiet-start/work-queue prerequisite. Normal compact
 saves and the 12 m/s starting drive remain in use. [Build metadata](starter-deck-build.json)
 pins the exact bytes and checks; the [resource handoff](../qa/phase4/RESOURCE-BALANCE-2026-12-14.md)
 records changed files and acceptance.
+
+## Readable crew skill trees — 14 December 2026
+
+Crew skills now shows one selected skill with connected perk nodes, full-width
+descriptions and separate specialization preview/choose actions. Existing level
+3/8/15 perks and saved choices remain; Farming and Alien Research show their
+actual automatic progression. Choosing a specialization updates its active
+state immediately.
+
+Source `cce5a4c28053820d04fc4c63c61d7aabf02cc2de` includes the latest quiet
+starter/resource-balance release. The [UI handoff](GAME-FEEL-HANDOFF-2026-12-14.md)
+records the changed files, regression coverage and next owner acceptance.
+[Build metadata](starter-deck-build.json) pins the tested publication.
 
 ## Manual-flight magnetic collection — 14 December 2026
 

@@ -172,3 +172,159 @@ width adjustment; no browser page errors were reported. Hashes are in build meta
 Planning owner: record the source/publication SHA and acceptance in the sole
 worklist. Next owner acceptance: reload the public game on the actual phone and
 check the radar stack, exploration disclosures and compact shared panels.
+
+## Reward payoffs for the robot roster — 14 December 2026
+
+Runtime source `3e31695554b1e10b972836e5e0d983a7e0596ecd` incorporates the
+latest starter resource balance and 25% ambient-light default. The owner
+requested all seven payoff ideas, then clarified that Pip is one of many robots.
+
+- `gameFeedback.ts`, `HaulReceipt.vue`: aggregate real collector captures before
+  feed coalescing; show the material totals and a short count-up after 2.5 quiet
+  seconds or a 30-second haul. Preview auditions, hidden time and restored
+  sessions cannot accumulate a fake haul. Receipts show at most four material
+  rows, never receive pointer input, and yield to menus and panels. Materials
+  still require the existing physical unloading step.
+- `SalvageFind.vue`, `RewardModal.vue`, `industry.ts`: reveal the already rolled
+  recovered find, rarity, recorded quality/traits/history. Revealing and
+  dismissing grant nothing and do not reroll. Continue remains immediately
+  available; reduced motion uses a static reveal.
+- `rewardDetails.ts`, `miningEquipment.ts`, `scene.ts`, `feedbackEffects.ts`:
+  persistent cosmetic fittings follow saved machine, cannon, magnet and
+  computer levels. Real completions get a three-second startup strip. Existing
+  approved art and the shared Canvas/WebGL drawing architecture remain intact.
+- `rewardPayoffs.ts`, `RewardJourney.vue`: one next restoration/upgrade goal,
+  derived from actual costs and reservations. Inspect opens the existing action
+  panel; it never places an order. Keepsakes and first deliveries live inside
+  Ship Menu, with no new permanent screen-sized overlay.
+- `session.ts`, `industry.ts`: first deliveries use the actual worker ID, robot
+  name, position and real delivery callback. Every installed transport-capable
+  robot uses the same journey/follow/celebration path. A job assignment is not a
+  completed delivery. Durable presentation-only discovery records preserve the
+  earned plaque and its robot identity even after that robot is removed. Older
+  actual first-delivery records are recognized. Offline/disabled presentation
+  does not produce a later first-delivery replay.
+- Keepsakes derive from saved returned specimens, EVA-recovered artifacts, rare
+  salvage and actual milestones. The recent 48 are listed, with up to six tiny
+  physical display pieces above the galley garden fixture. Original records
+  remain saved. `ellieRoutine.ts` and `crewDirector.ts` permit a finite, safe
+  leisure visit; sleep/family/meal priorities retain control. Idle robot spins
+  are scoped to the completing robot. Callum gets a brief admiration gesture
+  when free after a real level/restoration completion.
+- `feedbackAudio.ts`: haul/delivery closing chords and a short reveal cue use the
+  existing bounded, muted-by-default mixer and visibility policy.
+
+Validation: formatting, zero-warning lint, strict Vue types and production build
+passed. On runtime `391ffa2`, all **502 tests in 73 files** and all **88 tests in
+13 smoke suites** passed, using one Vitest worker and a 30-second timeout on this
+shared Windows host. The only subsequent runtime change is the already published
+25% lighting default from main; final artifact checks cover that combined build.
+Eight new simulation tests cover real totals, hidden/reset behavior, read-only
+cost goals, actual delivery versus assignment, multiple named robot identities,
+removed-robot keepsake persistence, offline suppression and finite/sleep-safe
+Ellie visits. Browser coverage and the exact publication hash are recorded in
+`starter-deck-build.json` after completion.
+
+Browser harnesses: `qa/phase4/browser-reward-payoffs.py` exercises the actual Vue
+components at 320x568, 390x844, 844x390 and 1440x900, reduced motion and read-only
+reveal, then follows a real saved mid-cargo delivery. Use `--artifact
+ docs/starter-deck.html` for the normal save namespace and automatic renderer;
+its small component fixture uses a Vite server on port 5179. The existing
+feedback harness now also clicks the actual salvage reveal and checks that all
+30 previews still leave the save unchanged; `--renderer canvas2d` selects its
+explicit fallback path.
+
+Acceptance: all seven ideas implemented. Physical phones and long-term balance
+remain owner playtest scope. Planning owner: record source/publication commit
+and actual checks in the existing worklist. Next: test the published game on the
+owner's phone and review the visual strength/pacing of the new payoffs.
+
+Final exact artifact SHA-256:
+`ec24459f2de00ae50a18f4c77f0d55ef8d2e5f89ce5723504583b9a039c614d3`.
+Its normal-save Canvas feedback suite passed all 30 auditions plus real salvage
+reveal, sound/mute/hidden, reduced motion, physical old-save progression, reload
+and catch-up. Four-size minimal-flight and six-size compact-panel suites passed.
+Automatic WebGL direct-scene rendering/resize, context-loss and unavailable-GPU
+fallback passed. The exact automatic-renderer artifact also passed the real
+mid-cargo first-delivery follow/completion/keepsake test. No browser page errors
+were reported. Publication-head remote CI is separate from these local results.
+
+Final lighting-only integration: main changed its starter default from 25% to
+35% while acceptance was running. Source `e45b842dda26fad67c2a06491000752e8a19990a`
+preserves that newer setting. Its rebuilt artifact SHA-256 is
+`b7adfcebecec8cb40595eae4b93f6efa0a3d1e69f5d1e590cb80dc18918f871b`.
+The earlier all-seven-feature acceptance above is retained as provenance, not
+claimed to have run on a different file. The final file repeats the complete
+Canvas feedback/audio/reduced-motion/old-save/catch-up suite, minimal flight at
+four sizes and the automatic GPU/fallback checks. Final strict types and lint of
+the changed UI source also pass. The only runtime difference between the fully
+accepted payoff artifact and this final one is the inherited ambient constant.
+
+## Readable crew skill trees — 14 December 2026
+
+Source `cce5a4c28053820d04fc4c63c61d7aabf02cc2de`, branch
+`codex/readable-skill-trees`, includes published main `4c4036d` (35% ambient light) and its quiet
+starter/resource-balance changes. The phone screenshots exposed nested branch
+grids inside narrow skill cards: descriptions wrapped nearly one character per
+line, and grid row stretching left large blank cards beside them. Earlier panel
+checks opened Skills but did not expand and validate every specialization.
+
+- `CrewSkills.vue`: replace the eleven-card grid with a skill selector and one
+  connected progression tree. The most advanced skill opens initially. Branch
+  previews remain readable before unlock; a distinct choose button applies the
+  existing specialization. L3/L8/L15 nodes show actual effects and explicit
+  active/available/required states. Engineering retains Build PC gating and
+  Queue order. Farming and Alien Research show existing automatic growth/slot
+  progression; no new XP costs, perks or save format are invented.
+- `DeckView.vue`, `deckView.css`: give Skills a dedicated contained panel and
+  scroll area, with a sticky selector and bounded text columns. Ordinary touch
+  controls remain at least 44 px. Only the selected tree controls its height;
+  another skill can no longer stretch Farming into a blank tall card.
+- `session.ts`, `crewProgression.test.ts`: include specialization choices in
+  the existing UI revision key. The browser exposed a pre-existing refresh gap:
+  a choice could save correctly while its active highlight waited for another
+  simulation change. The new regression verifies immediate invalidation,
+  idempotent repeated selection and saved choices without spending XP/stock.
+- `qa/phase4/browser-skill-trees.py`, `.github/workflows/phase4.yml`: inspect all
+  eleven skills at levels 1, 3 and 15 across 320×568, 390×650, 390×844, 844×390,
+  768×1024 and 1440×900, plus an L3 Engineering/Build PC locked case. Check real
+  text-column widths/heights, one skill at a time, touch targets, branch preview,
+  choice/reset, immediate node state, unchanged XP/stock, and persisted choices
+  after reload. The isolated UI probe paints before the 33 ms gameplay timer;
+  automatic farming work otherwise legitimately adds fractional XP.
+
+Applicable local tests passed: 45 in the progression, industry skills, farming/
+piloting, quiet-start, starter-economy and feedback suites, with one worker and a
+30-second command-line budget. Repository timeout settings are unchanged. Strict
+Vue types and production build passed; the final formatting/lint and exact HTML
+checks are recorded in build metadata. Full simulation/smoke results from the
+resource release remain separate from this UI follow-up.
+
+The first integrated browser run passed all nineteen level/viewport/gating
+scenarios, including all eleven skills and saved branch choices in each. The
+final presentation moves training guidance below the path so the first perk is
+visible sooner. Complete nineteen-scenario acceptance also passed on the exact
+compact artifact at `61e6a0b`. After integrating main's numeric ambient-light
+default from 25% to 35%, the final exact artifact repeats all four level/gating
+states at the screenshot's 390×650 available viewport. Build metadata records
+the final checks.
+No physical iPhone result is claimed. Planning owner: record the source and
+publication SHA in the sole worklist. Next owner acceptance: reload on the phone
+and inspect Piloting and Farming, including both specialization paths.
+
+Last concurrent integration: preserved main's readable skill trees and its
+specialization readout cache key. Combined runtime source is `d22a99c6337dc772dba1fe87a1efcc9749c398c5`;
+exact artifact SHA-256 is `dccb22624fa83b7c7a4cf090c1a6f1fc4d3fbd3dca9d7fe9b1574a712d483961`. After this merge, 44 focused tests in
+four files (reward payoffs, feedback, crew progression and Industry), strict Vue
+types and the production build passed. The full 502/88 simulation acceptance
+above remains separately identified. The final artifact repeats feedback,
+read-only salvage reveal, audio/mobile/save behavior and the skill-tree layout
+suite; their actual results are recorded in build metadata. The 35% lighting
+default remains included. The new UI work's documentation is retained in this handoff.
+
+Publication lighting follow-up: source `47d423e07142cad2413b3daf439be96cb4775b2a` includes the latest main
+lighting constant (55%). This is the sole runtime change after the combined
+reward/skill-tree acceptance above. Final artifact SHA-256: `c3f0fedb0e57e6a0e1a447fccd6fbe188da080ce1d9c2afb29353770505c7462`.
+The final display smoke and live hash check are separate from the preceding
+full-feature browser acceptance. All 19 skill-tree scenarios, all 30 feedback
+auditions and the old-save/audio/catch-up suite passed on `d22a99c`.

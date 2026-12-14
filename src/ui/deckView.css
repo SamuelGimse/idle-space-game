@@ -1374,6 +1374,14 @@ select {
   justify-self: end;
   margin-right: var(--edge-right);
 }
+.edge-hud .edge-panel.skills-panel {
+  --hud-content-limit: calc(100dvh - var(--toolbar-overlay-height) - var(--edge-top) - 100px);
+  width: min(680px, calc(100vw - var(--edge-left) - var(--edge-right)));
+}
+.edge-hud .skills-panel :deep(.bar-content) {
+  overflow-wrap: normal;
+  scroll-padding-top: 72px;
+}
 
 .reward-pending {
   position: absolute;

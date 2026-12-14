@@ -377,6 +377,25 @@ export class Industry {
   get skillBranches(): Readonly<Record<string, 'a' | 'b'>> {
     return this.branches;
   }
+  get deliveryKeepsakes(): readonly { id: string; name: string }[] {
+    const result: { id: string; name: string }[] = [];
+    for (const key of this.discoveries) {
+      if (!key.startsWith('automation-keepsake:')) continue;
+      try {
+        const value: unknown = JSON.parse(key.slice('automation-keepsake:'.length));
+        if (Array.isArray(value) && typeof value[0] === 'string' && typeof value[1] === 'string')
+          result.push({ id: value[0], name: value[1] });
+      } catch {
+        /* Ignore malformed imported presentation metadata. */
+      }
+    }
+    return result;
+  }
+
+  hasDiscovery(id: string): boolean {
+    return this.discoveries.has(id);
+  }
+
   discover(id: string): boolean {
     const fresh = !this.discoveries.has(id);
     this.discoveries.add(id);
@@ -1823,7 +1842,7 @@ export class Industry {
               label: found.name,
               value: found.rarity,
               rarity: found.rarity,
-              detail: `${Math.round(found.quality * 100)}% quality · ${found.restored ? 'Restored' : 'Needs restoration'} · ${found.history}`,
+              detail: `${Math.round(found.quality * 100)}% quality · ${found.restored ? 'Restored' : 'Needs restoration'} · ${found.history} · Recorded efficiency ${Math.round((found.traits.efficiency - 1) * 100)}% · capacity ${found.traits.capacity} · drawback ×${found.drawback.toFixed(2)}`,
             },
           ]
           : []),

@@ -52,6 +52,7 @@ export type FeedbackInput = {
   position?: FloorTile;
   exterior?: boolean;
   celebration?: 'small' | 'large';
+  preview?: boolean;
 };
 
 export type FeedbackEvent = FeedbackInput & { id: number; time: number };
@@ -115,6 +116,12 @@ export class GameFeedback {
   private nextId = 1;
   private clock = 0;
   private epoch = 0;
+  private haul: {
+    started: number;
+    last: number;
+    count: number;
+    lines: Map<string, FeedbackLine>;
+  } | null = null;
 
   get generation(): number {
     return this.epoch;
@@ -129,10 +136,49 @@ export class GameFeedback {
   advance(seconds: number): void {
     if (!this.enabled) return;
     if (Number.isFinite(seconds) && seconds > 0) this.clock += seconds;
+    if (this.haul && (this.clock - this.haul.last >= 2.5 || this.clock - this.haul.started >= 30)) {
+      const haul = this.haul;
+      this.haul = null;
+      if (haul.count >= 2 && this.presenting)
+        this.emit({
+          kind: 'expedition',
+          title: 'Haul secured',
+          source: 'haul:' + this.nextId,
+          major: false,
+          lines: [
+            {
+              label: 'Fragments collected',
+              value: String(haul.count),
+              quantity: haul.count,
+              detail: 'Collected into the intake · storage follows physical unloading',
+            },
+            ...haul.lines.values(),
+          ],
+        });
+    }
   }
 
   emit(input: FeedbackInput): void {
     if (!this.enabled) return;
+    if (input.kind === 'capture' && !input.preview && this.presenting) {
+      const haul = this.haul ?? {
+        started: this.clock,
+        last: this.clock,
+        count: 0,
+        lines: new Map<string, FeedbackLine>(),
+      };
+      for (const line of input.lines) {
+        const quantity = line.quantity ?? 0;
+        if (!Number.isFinite(quantity) || quantity <= 0) continue;
+        haul.count += quantity;
+        const key = line.material ?? line.label;
+        const total = (haul.lines.get(key)?.quantity ?? 0) + quantity;
+        if (haul.lines.size < 32 || haul.lines.has(key))
+          haul.lines.set(key, { ...line, quantity: total, value: '+' + total });
+      }
+      haul.last = this.clock;
+      this.haul = haul;
+    }
     const last = this.events.at(-1);
     if (
       (input.kind === 'capture' || input.kind === 'delivery') &&
@@ -172,6 +218,10 @@ export class GameFeedback {
     if (this.firsts.has(key)) return;
     this.remember(key);
     this.emit(input);
+  }
+
+  remembered(key: string): boolean {
+    return this.firsts.has(key);
   }
 
   remember(key: string): void {
@@ -283,6 +333,7 @@ export class GameFeedback {
   setPresentation(active: boolean): void {
     this.presenting = active;
     if (!active) {
+      this.haul = null;
       this.events = [];
       this.epoch++;
     }
@@ -302,6 +353,7 @@ export class GameFeedback {
 
   reset(): void {
     this.presenting = true;
+    this.haul = null;
     this.events = [];
     this.facts = null;
     this.clock = 0;

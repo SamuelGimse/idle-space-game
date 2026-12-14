@@ -33,7 +33,16 @@ jobs:
           cache: npm
       - run: node --version && npm --version && git rev-parse HEAD
       - run: npm ci
-      - run: npm run ${{ matrix.check }}
+      - name: Run configured check
+        shell: bash
+        env:
+          CHECK: ${{ matrix.check }}
+        run: |
+          if [ "$CHECK" = test ]; then
+            npm run test -- --maxWorkers=1
+          else
+            npm run "$CHECK"
+          fi
 
   verify:
     name: Full verification and smoke
@@ -151,6 +160,8 @@ jobs:
         run: python qa/phase4/browser-resource-balance.py
       - name: Compact panels, radar stacking and exploration disclosures
         run: python qa/phase4/browser-compact-panels.py
+      - name: Readable skill trees and persistent specializations
+        run: python qa/phase4/browser-skill-trees.py
       - name: Multi-touch manual ship controls
         run: python qa/phase4/browser-touch-flight.py
       - name: Moving manual-flight magnet and saved custody
