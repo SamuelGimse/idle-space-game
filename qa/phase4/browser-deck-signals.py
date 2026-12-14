@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+from argparse import ArgumentParser
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -23,7 +24,7 @@ def labels(page):
     return page.evaluate('window.signalLabels')
 
 
-def run(browser, origin, width, height, ready):
+def run(browser, origin, width, height, ready, artifact):
     context = browser.new_context(viewport={'width': width, 'height': height},
                                   has_touch=True, is_mobile=width < 1000)
     page = context.new_page()
@@ -42,7 +43,7 @@ def run(browser, origin, width, height, ready):
             return original.call(this, text, x, y, ...args);
         };
     })();""")
-    page.goto(origin + '/?starter=1')
+    page.goto(origin + '/' + artifact + '?starter=1&renderer=canvas2d')
     canvas = page.locator('canvas.deck')
     expect(canvas).to_be_visible()
     repair = labels(page)
@@ -103,6 +104,9 @@ def run(browser, origin, width, height, ready):
 
 
 def main():
+    parser = ArgumentParser()
+    parser.add_argument('--artifact', default='dist/index.html')
+    args = parser.parse_args()
     OUTPUT.mkdir(parents=True, exist_ok=True)
     seed = subprocess.run(
         ['node', '--experimental-strip-types', '--input-type=module'], cwd=ROOT,
@@ -121,7 +125,7 @@ console.log(JSON.stringify(session.snapshot()));
     )
     ready = json.loads(seed.stdout)
     server = ThreadingHTTPServer(
-        ('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory=ROOT / 'dist'),
+        ('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory=ROOT),
     )
     worker = Thread(target=server.serve_forever, daemon=True)
     worker.start()
@@ -131,7 +135,7 @@ console.log(JSON.stringify(session.snapshot()));
             try:
                 origin = f'http://127.0.0.1:{server.server_port}'
                 for width, height in [(320, 568), (390, 844), (844, 390), (1440, 900)]:
-                    run(browser, origin, width, height, ready)
+                    run(browser, origin, width, height, ready, args.artifact)
             finally:
                 browser.close()
     finally:
