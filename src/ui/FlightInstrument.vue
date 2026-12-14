@@ -157,6 +157,26 @@ const heading = computed(() =>
   gap: 4px;
   color: #ddf7ed;
 }
+.compact .velocity {
+  display: flex;
+  justify-content: center;
+  padding: 3px;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  clip-path: none;
+}
+.compact .bank {
+  display: none;
+}
+.compact .speed {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.compact .speed strong {
+  font-size: 27px;
+}
 header,
 .signals {
   display: flex;

@@ -3,6 +3,7 @@ defineProps<{
   saving: boolean;
   soundEnabled: boolean;
   reducedEffects: boolean;
+  advancedLighting: boolean;
 }>();
 const emit = defineEmits<{
   save: [];
@@ -11,6 +12,7 @@ const emit = defineEmits<{
   import: [];
   toggleSound: [];
   toggleEffects: [];
+  toggleAdvancedLighting: [];
 }>();
 </script>
 
@@ -52,6 +54,16 @@ const emit = defineEmits<{
         Load file
       </button>
     </div>
+    <details>
+      <summary>Graphics</summary>
+      <button
+        type="button"
+        :aria-pressed="advancedLighting"
+        @click="emit('toggleAdvancedLighting')"
+      >
+        Advanced lighting: {{ advancedLighting ? 'On' : 'Off' }}
+      </button>
+    </details>
     <details>
       <summary>Local saves</summary>
       <div

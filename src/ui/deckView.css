@@ -1218,36 +1218,6 @@ select {
   font-size: 12px;
   white-space: normal;
 }
-.manual-controls {
-  position: absolute;
-  bottom: var(--toolbar-overlay-height);
-  left: var(--edge-left);
-  z-index: 2;
-  display: grid;
-  grid-template-columns: minmax(60px, 1fr) auto auto;
-  align-items: center;
-  gap: 6px;
-  max-width: calc(100% - var(--edge-left) - var(--edge-right));
-  padding: 5px;
-  background: #131c23f5;
-  border: 1px solid #68736b;
-  border-radius: 5px;
-  font-size: 12px;
-}
-.manual-controls button {
-  min-width: 44px;
-  min-height: 44px;
-  height: auto;
-  padding: 5px 8px;
-  font-size: 12px;
-  white-space: normal;
-}
-.manual-controls .close-flight {
-  padding: 5px;
-}
-.manual-controls .manual-toggle {
-  width: 154px;
-}
 .edge-hud .edge-panel :deep(.settings button),
 .edge-hud .edge-panel :deep(.target-actions button) {
   min-height: 44px;

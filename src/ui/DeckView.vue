@@ -549,9 +549,33 @@ function changeTransportPolicy(event: Event): void {
         :compact="docked"
         :radar-open="panel === 'radar'"
         :attention="blocked"
+        :flight-active="manualControls"
         @prepare="prepareMenu"
         @radar="navigate('radar')"
       >
+        <template
+          #instrument
+        >
+          <FlightInstrument
+            v-if="manualControls"
+            compact
+            :flight="flight"
+          />
+        </template>
+        <template
+          #flight
+        >
+          <button
+            v-if="manualControls"
+            class="manual-toggle"
+            type="button"
+            :aria-pressed="manualFlight"
+            :disabled="flight.driveLocked && !manualFlight"
+            @click="toggleManualFlight"
+          >
+            {{ manualFlight ? 'Exit manual mode' : 'Enter manual mode' }}
+          </button>
+        </template>
         <div
           class="top-hud"
         >
@@ -767,35 +791,6 @@ function changeTransportPolicy(event: Event): void {
           @click="show('doors')"
         >
           Crew blocked · Doors
-        </button>
-      </aside>
-      <aside
-        v-if="manualControls"
-        class="manual-controls"
-        aria-label="Manual flight controls"
-      >
-        <FlightInstrument
-          compact
-          :flight="flight"
-        />
-        <button
-          class="manual-toggle"
-          type="button"
-          :disabled="flight.driveLocked && !manualFlight"
-          @click="toggleManualFlight"
-        >
-          {{ manualFlight ? 'Exit manual mode' : 'Enter manual mode' }}
-        </button>
-        <button
-          v-if="panel === 'cockpit'"
-          class="close-flight"
-          type="button"
-          aria-label="Close panel"
-          @click="close"
-        >
-          <PixelIcon
-            name="close"
-          />
         </button>
       </aside>
       <RadarHud
@@ -2416,12 +2411,14 @@ function changeTransportPolicy(event: Event): void {
               :saving="saving"
               :sound-enabled="soundEnabled"
               :reduced-effects="reducedEffects"
+              :advanced-lighting="advancedLighting"
               @save="storeCheckpoint"
               @load="loadCheckpoint"
               @export="exportSave"
               @import="selectSaveFile"
               @toggle-sound="toggleSound"
               @toggle-effects="toggleEffects"
+              @toggle-advanced-lighting="toggleAdvancedLighting"
             />
             <template
               v-else-if="panel === 'settings'"

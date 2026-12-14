@@ -9,7 +9,12 @@ import {
   default as PixelIcon,
 } from './PixelIcon.vue';
 
-defineProps<{ compact: boolean; radarOpen: boolean; attention: boolean }>();
+defineProps<{
+  compact: boolean;
+  radarOpen: boolean;
+  attention: boolean;
+  flightActive?: boolean;
+}>();
 const emit = defineEmits<{ prepare: []; radar: [] }>();
 const open = defineModel<boolean>({ default: false });
 const trigger = ref<HTMLButtonElement>();
@@ -75,8 +80,12 @@ watch(open, async (visible) => {
     </div>
     <nav
       class="quick-controls"
+      :class="{ 'flight-active': flightActive }"
       aria-label="Quick controls"
     >
+      <slot
+        name="instrument"
+      />
       <button
         type="button"
         :aria-pressed="radarOpen"
@@ -86,6 +95,9 @@ watch(open, async (visible) => {
           name="radar"
         />Radar
       </button>
+      <slot
+        name="flight"
+      />
       <button
         ref="trigger"
         type="button"
@@ -98,7 +110,9 @@ watch(open, async (visible) => {
       >
         <span
           aria-hidden="true"
-        >☰</span>Menu
+        >☰</span><span
+          class="menu-label"
+        >Menu</span>
         <span
           v-if="attention"
           class="sr-only"
@@ -115,12 +129,26 @@ watch(open, async (visible) => {
 <style scoped>
 .quick-controls {
   position: absolute;
-  inset: auto var(--edge-right) max(8px, env(safe-area-inset-bottom)) auto;
+  inset: auto auto max(12px, env(safe-area-inset-bottom)) 50%;
+  transform: translateX(-50%);
   z-index: 5;
   display: flex;
-  gap: 6px;
+  align-items: center;
+  gap: 8px;
 }
-button {
+.quick-controls.flight-active {
+  display: grid;
+  grid-template-columns: minmax(72px, 1fr) 154px 44px;
+  width: min(390px, calc(100% - var(--edge-left) - var(--edge-right)));
+}
+.flight-active :slotted(.flight-instrument) {
+  grid-column: 1 / -1;
+}
+.flight-active .menu-label {
+  display: none;
+}
+button,
+:slotted(.manual-toggle) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -134,9 +162,18 @@ button {
   border-radius: 5px;
   font-size: 13px;
 }
+.flight-active > button:last-child {
+  padding-inline: 0;
+}
+:slotted(.manual-toggle) {
+  width: 154px;
+  font-size: 12px;
+}
 button:hover,
 button[aria-expanded='true'],
-button[aria-pressed='true'] {
+button[aria-pressed='true'],
+:slotted(.manual-toggle:hover),
+:slotted(.manual-toggle[aria-pressed='true']) {
   color: #dcffe9;
   border-color: #81bca7;
 }

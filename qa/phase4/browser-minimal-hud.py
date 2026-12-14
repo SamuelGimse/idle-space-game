@@ -89,8 +89,9 @@ def run(browser, origin, width, height):
         trigger.tap()
         button(page, shortcut).tap()
         expect(menu).to_be_hidden()
-        close = button(page, 'Close panel')
-        inside(page, close, touch=width < 1000)
+        if shortcut != 'Navigation':
+            close = button(page, 'Close panel')
+            inside(page, close, touch=width < 1000)
         assert canvas.bounding_box() == deck
         if shortcut == 'Settings':
             with page.expect_download() as download:
@@ -103,7 +104,10 @@ def run(browser, origin, width, height):
             exit_manual = button(page, 'Exit manual mode')
             inside(page, exit_manual, touch=True)
             exit_manual.tap()
-        close.tap()
+            trigger.tap()
+            button(page, 'Close menu').tap()
+        else:
+            close.tap()
 
     # Idle leaves the canvas clear after leaving the flight controls.
     expect(page.get_by_role('region', name='Radar display')).to_be_hidden()
