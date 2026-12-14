@@ -4,6 +4,7 @@ defineProps<{
   soundEnabled: boolean;
   reducedEffects: boolean;
   advancedLighting: boolean;
+  workQueueHud: boolean;
 }>();
 const emit = defineEmits<{
   save: [];
@@ -13,6 +14,7 @@ const emit = defineEmits<{
   toggleSound: [];
   toggleEffects: [];
   toggleAdvancedLighting: [];
+  toggleWorkQueueHud: [];
 }>();
 </script>
 
@@ -38,6 +40,14 @@ const emit = defineEmits<{
         Light effects: {{ reducedEffects ? 'Off' : 'On' }}
       </button>
     </div>
+    <button
+      type="button"
+      :aria-pressed="workQueueHud"
+      title="Top in portrait; side in landscape"
+      @click="emit('toggleWorkQueueHud')"
+    >
+      Work queue: {{ workQueueHud ? 'On' : 'Off' }}
+    </button>
     <div
       class="choices"
     >

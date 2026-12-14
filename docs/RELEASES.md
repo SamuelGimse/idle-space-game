@@ -12,6 +12,26 @@
 
 42e applies the existing meal patch to the actual 42d HTML rather than the older 42c TypeScript source. The patch introduces physical portion collection, scheduled meals, food reservation and return, and temporary food bonuses as documented in [the experiment](../experiments/42e-meals/README.md). The experimental IndexedDB database, local storage journal and writer lock have separate names. Export a stable save before testing. Do not import an experimental save back into the stable build.
 
+## Starter resources and comet mining — 14 December 2026
+
+Workshop and Pip now use the five scrap recovered from Cargo. Furnace lining
+and Greenhouse repairs use silicates, and Workshop can recover plates and
+mechanical parts from scrap. The first corridor and hull room need four iron
+bars on the tested fresh route, down from nine. Existing repair orders keep
+their original materials and progress.
+
+Fresh compact expeditions place rich asteroids beyond the starting neighbourhood,
+with substantially more health. Cannons mine comets into eight water-ice
+fragments and an optional frozen seed, collected through the normal magnet and
+worker unloading flow. Existing fixed deposit positions and old comet contents
+are retained when saves resume.
+
+Source `f037b1cc00680749d3036323434110555680372b` includes the latest compact
+panels, moving magnet and quiet-start/work-queue prerequisite. Normal compact
+saves and the 12 m/s starting drive remain in use. [Build metadata](starter-deck-build.json)
+pins the exact bytes and checks; the [resource handoff](../qa/phase4/RESOURCE-BALANCE-2026-12-14.md)
+records changed files and acceptance.
+
 ## Manual-flight magnetic collection — 14 December 2026
 
 An engaged pull now carries asteroid fragments with the moving ship while drawing them into the magnet. This prevents the ship from outrunning its own collector during manual flight. In-progress pulls survive save/load; power loss releases the pull. Collection range, pull speed and physical unloading are unchanged.

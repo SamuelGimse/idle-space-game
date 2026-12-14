@@ -217,6 +217,7 @@ export function nearestSafePosition(
 export type ExplorationSave = {
   readonly expedition: boolean;
   readonly coffinFound: boolean;
+  readonly starterCoffin?: true;
   readonly wreckSalvaged?: boolean;
   readonly asteroidOre: number;
   readonly mining: boolean;
@@ -229,6 +230,7 @@ export type ExplorationSave = {
 export class Exploration {
   private expeditionStarted = false;
   private recovered = true;
+  private starterCoffin = false;
   private activeTarget: SpaceTargetId | null = null;
   private orbitalProbe = false;
   private miningSeconds = 0;
@@ -272,9 +274,10 @@ export class Exploration {
     return this.expeditionStarted;
   }
 
-  begin(): void {
+  begin(withCoffin = false): void {
     this.expeditionStarted = true;
-    this.recovered = false;
+    this.recovered = withCoffin;
+    this.starterCoffin = withCoffin;
     this.svaleRead.clear();
     this.stopMining();
     this.universe.restore();
@@ -390,6 +393,7 @@ export class Exploration {
     return {
       expedition: this.expeditionStarted,
       coffinFound: this.recovered,
+      ...(this.starterCoffin ? { starterCoffin: true as const } : {}),
       wreckSalvaged: this.wreckSalvaged,
       asteroidOre: this.asteroidOre,
       mining: this.mining,
@@ -432,7 +436,12 @@ export class Exploration {
       (!saved.expedition && !saved.coffinFound) ||
       (saved.wreckSalvaged !== undefined && typeof saved.wreckSalvaged !== 'boolean') ||
       (salvaged && !saved.coffinFound) ||
-      (saved.expedition && saved.coffinFound && !salvaged)
+      (saved.starterCoffin !== undefined &&
+        (saved.starterCoffin !== true ||
+          !this.ship.starterDeck ||
+          !saved.expedition ||
+          !saved.coffinFound)) ||
+      (saved.expedition && saved.coffinFound && !salvaged && !saved.starterCoffin)
     )
       throw new Error('Invalid exploration save');
     if (migrate) this.universe.migrateStarter(salvaged, saved.asteroidOre);
@@ -443,6 +452,7 @@ export class Exploration {
     this.svaleRead = new Set(read);
     this.expeditionStarted = saved.expedition;
     this.recovered = saved.coffinFound;
+    this.starterCoffin = saved.starterCoffin === true;
     this.activeTarget = id;
     this.orbitalProbe = probing;
     this.miningSeconds = id ? saved.miningSeconds : 0;

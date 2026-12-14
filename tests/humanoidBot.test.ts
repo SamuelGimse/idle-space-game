@@ -280,7 +280,7 @@ test('commissioning Pip after the humanoid preserves a working starter hauling s
   const saved = session.snapshot();
   if (!saved.restoration) throw new Error('Missing restoration');
   saved.restoration = { ...saved.restoration, humanoidCommissioned: true };
-  saved.production.stock = { ...saved.production.stock, ironOre: 1 };
+  saved.production.stock = { ...saved.production.stock, ironOre: 1, scrap: 3 };
   session.restore(saved);
   expect(session.humanoidReadout.active).toBe(true);
   expect(session.requestRestoration('pip')).toBe(true);
@@ -297,7 +297,7 @@ test('commissioning Pip after the humanoid preserves a working starter hauling s
   const reloaded = funded();
   reloaded.restore(carrying);
   expect(reloaded.snapshot()).toEqual(carrying);
-  until(reloaded, () => reloaded.ironBars.total === 8);
+  until(reloaded, () => reloaded.ironBars.total === 11);
 });
 
 test('sprite sheet retains transparency and all eight native crop rectangles fit its source', () => {

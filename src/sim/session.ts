@@ -612,7 +612,8 @@ export class CrewSession {
       : null;
     if (this.mining) {
       this.mining.cannon.targetPreference = (target) => {
-        const material = target.mineral ?? target.ore ?? 'ironOre';
+        const material =
+          target.kind === 'comet' ? 'waterIce' : (target.mineral ?? target.ore ?? 'ironOre');
         if (this.skillBranch('mining', 'b'))
           return -[
             'ironOre',
@@ -649,7 +650,10 @@ export class CrewSession {
       this.deepSpace.archive.signalHunter = () => this.skillBranch('exploration', 'a');
       this.deepSpace.archive.wreckReader = () => this.skillBranch('exploration', 'b');
     }
-    if (world.layoutId === 'home-v4' && world.lockedRooms?.size) this.exploration.begin();
+    if (world.layoutId === 'home-v4' && world.lockedRooms?.size) {
+      if (world.starterDeck) this.systems.universe.beginQuietStart();
+      this.exploration.begin(world.starterDeck === true);
+    }
     this.actors = new ActorGroup(world);
     this.travel = travel;
     travel.speedMultiplier = () => (this.callumCargo ? workSpeed(this.crewXp.logistics, 0.2) : 1);
@@ -826,6 +830,8 @@ export class CrewSession {
               );
             },
             surveySite: (id) => this.deepSpace?.evaSite(id),
+            salvageCargo: (id) =>
+              id === 'wreck' && !this.exploration.coffinFound ? 'coffin' : 'ore',
             sampleSite: (work) => this.deepSpace?.sampleSite(work),
             repairPoint: (id) =>
               isBowCannonId(id)
@@ -1892,8 +1898,7 @@ export class CrewSession {
   private evaWreckAvailable(id: SpaceTargetId): boolean {
     return (
       this.systems.universe.isKnown(id) &&
-      this.exploration.canSalvage(this.systems.position, id, this.systems.hull, evaSalvageRange) &&
-      (id !== 'wreck' || !this.exploration.coffinFound)
+      this.exploration.canSalvage(this.systems.position, id, this.systems.hull, evaSalvageRange)
     );
   }
 
@@ -2605,7 +2610,11 @@ export class CrewSession {
           this.exploration.canSalvage(this.systems.position, id),
       canMine,
       miningRequirement:
-        target.kind === 'asteroid' || target.kind === 'planet' ? this.miningRequirement(id) : null,
+        target.kind === 'asteroid' ||
+        target.kind === 'planet' ||
+        (this.starterDeck && target.kind === 'comet')
+          ? this.miningRequirement(id)
+          : null,
       cometSearch:
         target.kind === 'comet'
           ? {
@@ -2738,7 +2747,11 @@ export class CrewSession {
 
   private miningRequirement(id: SpaceTargetId): string | null {
     if (!this.cargoRestored) return 'Restore the Cargo Hold first';
-    if (this.mining && this.systems.target(id)?.kind === 'asteroid') {
+    if (
+      this.mining &&
+      (this.systems.target(id)?.kind === 'asteroid' ||
+        (this.starterDeck && this.systems.target(id)?.kind === 'comet'))
+    ) {
       if (!this.collectorAvailable) return 'Restore the Collection Room first';
       if (!this.mining.canOperateCannon) return 'Repair either bow cannon by EVA first';
       if (this.starterDeck) return 'Automatic cannon · fly in range or set a course';

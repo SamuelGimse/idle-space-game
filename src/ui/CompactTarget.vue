@@ -19,6 +19,15 @@ const emit = defineEmits<{
   <div
     class="target-actions"
   >
+    <p
+      v-if="target.kind === 'comet'"
+    >
+      {{
+        target.health === 0
+          ? 'Ice depleted'
+          : 'Water ice · Mine with cannons and collect with the magnet.'
+      }}
+    </p>
     <button
       type="button"
       :disabled="!target.canSetCourse"
@@ -42,6 +51,11 @@ const emit = defineEmits<{
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+p {
+  flex-basis: 100%;
+  margin: 0;
+  color: #c7dce5;
 }
 button {
   flex: 1;

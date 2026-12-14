@@ -47,18 +47,19 @@ function installationOrder(session: CrewSession, kind: InstallationKind) {
 
 it('pays and installs each basic robot upgrade at a built Robot Bay exactly once', () => {
   const world = createStarterHome(false);
-  let session = new CrewSession(world, undefined, 8);
+  let session = new CrewSession(world, undefined, 5);
   session.director.setClock(420);
   expect(session.requestUpgrade('processor')).toBe(false);
   expect(session.requestUpgrade('builderTool')).toBe(false);
   expect(session.builderAssignment).toBeNull();
 
   // Start with ore and produce every component consumed by this installation sequence.
-  for (let index = 1; index <= 8; index++) {
+  for (let index = 1; index <= 5; index++) {
     expect(session.requestSmeltIron()).toBe(true);
     advanceUntil(session, () => session.ironBars.total === index);
   }
-  expect(session.snapshot().crewXp?.crafting).toBeCloseTo(8 * smeltIron.durationSeconds * 0.1);
+  expect(session.snapshot().crewXp?.crafting).toBeCloseTo(5 * smeltIron.durationSeconds * 0.1);
+  expect(session.recoverRoomScrap()).toBe(true);
   expect(session.requestRestoration('pip')).toBe(true);
   advanceUntil(session, () => session.botAvailable);
   expect(session.robotCapacity).toEqual({ active: 1, maximum: 1 });

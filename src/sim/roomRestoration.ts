@@ -58,6 +58,7 @@ type RestorationOrder = {
   priority?: OrderPriority;
   pipRepair?: 'cargo' | 'carried' | 'workshop';
   humanoidRepair?: 'advanced';
+  salvageRecipe?: true;
   part?: number;
 };
 
@@ -255,6 +256,7 @@ export class RoomRestoration {
       roomId,
       progress: 0,
       collected: false,
+      ...(this.starterDeck ? { salvageRecipe: true as const } : {}),
       ...(pipRepair ? { pipRepair } : {}),
       ...(roomId === 'humanoid' ? { humanoidRepair: 'advanced', part: 0 } : {}),
     };
@@ -632,6 +634,8 @@ export class RoomRestoration {
       if (!isRestorationId(order.roomId)) throw new Error('Invalid restoration order');
       const recipe = restorationOrderRecipe(order, this.starterDeck);
       if (
+        (order.salvageRecipe !== undefined &&
+          (order.salvageRecipe !== true || !this.starterDeck)) ||
         (order.humanoidRepair !== undefined &&
           (!this.starterDeck ||
             order.roomId !== 'humanoid' ||

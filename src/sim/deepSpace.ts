@@ -3,8 +3,10 @@ import type {
   Rectangle,
 } from './ship.ts';
 import {
+  hashCoordinates,
   sectorCoordinateLimit,
   sectorSize,
+  universeSeed,
   visibleSpaceCircle,
 } from './spaceCoordinates.ts';
 import {
@@ -29,6 +31,7 @@ import {
 
 export type DeepSpaceContact = EncounterContact | FaunaContact;
 export type SurveyContext = FaunaContext & {
+  readonly rareLife?: boolean;
   readonly radarRange: number;
   readonly evaGap?: (point: FloorTile, radius: number) => number;
 };
@@ -286,20 +289,45 @@ export class DeepSpace {
     return this.archive.get(id)?.findings.map(({ method }) => method) ?? [];
   }
 
-  private siteVisible(site: { readonly id: string; readonly chartedOnly?: true }): boolean {
-    return !site.chartedOnly || this.archive.has(site.id) || this.attachment?.id === site.id;
+  private siteVisible(
+    site: { readonly id: string; readonly anchor: FloorTile; readonly chartedOnly?: true },
+    context: SurveyContext,
+    discover = false,
+  ): boolean {
+    if (
+      this.archive.has(site.id) ||
+      this.attachment?.id === site.id ||
+      context.sample?.targetId === site.id
+    )
+      return true;
+    if (site.chartedOnly) return false;
+    // Directed lookups keep already selected routes and sampling work usable.
+    // Rarity controls which uncharted contacts the explorer can discover nearby.
+    if (!context.rareLife || !discover) return true;
+    const x = Math.floor(site.anchor.x / sectorSize);
+    const y = Math.floor(site.anchor.y / sectorSize);
+    // No introductory aliens or mysteries in the five-by-five starter neighbourhood.
+    // Only one in eight otherwise eligible habitat sectors contains an uncharted contact.
+    return (
+      (Math.abs(x) > 2 || Math.abs(y) > 2) &&
+      hashCoordinates(x, y, universeSeed + (site.id.startsWith('fauna:') ? 9601 : 9602)) % 8 === 0
+    );
   }
 
   contact(id: string, context: SurveyContext): DeepSpaceContact | undefined {
     if (id.startsWith('encounter:')) {
       const site = encounterSite(id);
       const departure = this.departures.get(id);
-      if (site && this.siteVisible(site) && (departure === undefined || context.time < departure))
+      if (
+        site &&
+        this.siteVisible(site, context) &&
+        (departure === undefined || context.time < departure)
+      )
         return encounterContact(site, context.time, context, this.encounterFindings(id), departure);
     }
     if (id.startsWith('fauna:')) {
       const site = faunaSite(id);
-      if (site && this.siteVisible(site)) {
+      if (site && this.siteVisible(site, context)) {
         const contact = faunaContact(site, context, this.attachment?.id === id);
         return contact.visible ? contact : undefined;
       }
@@ -320,7 +348,7 @@ export class DeepSpace {
     }
     const contacts: DeepSpaceContact[] = [];
     for (const site of encounterSites(bounds)) {
-      if (!this.siteVisible(site)) continue;
+      if (!this.siteVisible(site, context, true)) continue;
       const departure = this.departures.get(site.id);
       if (departure !== undefined && context.time >= departure) continue;
       const contact = encounterContact(
@@ -334,7 +362,7 @@ export class DeepSpace {
     }
     const nearby = faunaSites(bounds);
     for (const site of nearby) {
-      if (!this.siteVisible(site)) continue;
+      if (!this.siteVisible(site, context, true)) continue;
       const contact = faunaContact(site, context, this.attachment?.id === site.id);
       if (contact.visible && visibleSpaceCircle(bounds, contact.position, contact.radius))
         contacts.push(contact);
