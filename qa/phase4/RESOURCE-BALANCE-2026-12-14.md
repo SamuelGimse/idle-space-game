@@ -1,9 +1,11 @@
 # Starter resource balance and comet mining
 
-Runtime candidate: `41ebafc184ae8ed01268efda928ed2a53d1996c9`, branch
+Runtime candidate: `8c66f41236ea0c7a208eca39f3d3472ed921f1eb`, branch
 `codex/starter-resource-balance`. Feature commits: `7257fdc` and `41ebafc`.
 The candidate includes the quiet-start/work-strip prerequisite `31bce94` and
-merges GitHub main `1418a6e` through `e2e304c`. Review these dependencies before integration.
+merges GitHub main `1418a6e` through `e2e304c`, then the published manual-magnet
+fix from main `c276b06` through `8c66f4`. Review these dependencies before integration.
+Review: [draft PR #119](https://github.com/SamuelGimse/idle-space-game/pull/119).
 
 ## Accepted implementation scope
 
@@ -56,11 +58,18 @@ Existing repair orders retain their original reservations and carried materials.
 
 ## Verification
 
-- Node 24.18.1: `npm run verify` passed: format, lint, strict Vue/TypeScript,
+- Node 24.18.1, before the final upstream magnet merge: `npm run verify` passed:
+  format, lint, strict Vue/TypeScript,
   489 Vitest tests in 72 files, Vite build and all 88 simulation smoke tests.
+- After merging main `c276b06`: format check, lint, strict Vue/TypeScript,
+  Vite build and the complete 494-test Vitest suite passed.
 - `python qa/phase4/browser-resource-balance.py` passed at 1440×900 and 390×844:
   correct scrap repair cost, comet mining guidance and saved autopilot course,
   without page errors or horizontal overflow.
+  It also passed again after the final upstream magnet merge.
+- `python qa/phase4/browser-manual-magnet.py` passed after the merge at 390×844
+  and 1440×900, collecting eight fragments while moving and preserving custody
+  without duplication across reload.
 - `python qa/phase4/browser-starter-progression.py` passed from a fresh, empty
   inventory through Workshop/Pip, real EVA cannon repair, iron and silicate
   mining, furnace repair, four smelting jobs, three plates, a corridor and a
