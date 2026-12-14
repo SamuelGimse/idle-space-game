@@ -7,6 +7,10 @@ import {
 import type {
   CruiseCourse,
 } from '../sim/flight.ts';
+import {
+  metresPerSecond,
+  worldSpeed,
+} from './flightUnits.ts';
 
 const props = defineProps<{
   course: CruiseCourse | null;
@@ -16,7 +20,8 @@ const props = defineProps<{
 
 const emit = defineEmits<{ engage: [course: CruiseCourse] }>();
 const heading = ref(props.course?.heading ?? 90);
-const speed = ref(props.course?.speed ?? 48);
+const speed = ref(metresPerSecond(props.course?.speed ?? 48));
+const maximumSpeed = computed(() => metresPerSecond(props.maximumSpeed));
 const obstacles = ref<CruiseCourse['obstacles']>(props.course?.obstacles ?? 'avoid');
 const valid = computed(
   () =>
@@ -24,14 +29,18 @@ const valid = computed(
     heading.value >= 0 &&
     heading.value < 360 &&
     Number.isFinite(speed.value) &&
-    speed.value >= 1 &&
-    speed.value <= props.maximumSpeed,
+    speed.value >= 0.1 &&
+    speed.value <= maximumSpeed.value,
 );
 const buttonLabel = computed(() => (props.course ? 'Update cruise course' : 'Engage cruise'));
 
 function engage(): void {
   if (!valid.value || props.disabled) return;
-  emit('engage', { heading: heading.value, speed: speed.value, obstacles: obstacles.value });
+  emit('engage', {
+    heading: heading.value,
+    speed: worldSpeed(speed.value),
+    obstacles: obstacles.value,
+  });
 }
 </script>
 
@@ -54,13 +63,13 @@ function engage(): void {
       >
     </label>
     <label>
-      Speed (px/s)
+      Speed (m/s)
       <input
         v-model.number="speed"
         type="number"
-        min="1"
+        min="0.1"
         :max="maximumSpeed"
-        step="1"
+        step="any"
         required
       >
     </label>

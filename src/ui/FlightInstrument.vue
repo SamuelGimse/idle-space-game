@@ -6,6 +6,9 @@ import {
 import type {
   CrewSession,
 } from '../sim/session.ts';
+import {
+  metresPerSecond,
+} from './flightUnits.ts';
 
 const props = withDefaults(
   defineProps<{
@@ -19,6 +22,8 @@ const props = withDefaults(
 );
 
 const emit = defineEmits<{ exitManual: [] }>();
+const displayedSpeed = computed(() => metresPerSecond(props.flight.speed).toFixed(1));
+const displayedThrust = computed(() => metresPerSecond(props.flight.thrust).toFixed(1));
 
 const segments = 8;
 const speed = computed(() =>
@@ -55,7 +60,7 @@ const heading = computed(() =>
     <div
       class="velocity"
       role="img"
-      :aria-label="`Speed ${flight.speed.toFixed(1)} pixels per second`"
+      :aria-label="`Speed ${displayedSpeed} metres per second`"
     >
       <span
         class="bank port"
@@ -71,7 +76,7 @@ const heading = computed(() =>
         class="speed"
         aria-hidden="true"
       >
-        <strong>{{ Math.round(flight.speed) }}</strong><small>px/s</small>
+        <strong>{{ displayedSpeed }}</strong><small>m/s</small>
       </span>
       <span
         class="bank starboard"
@@ -118,8 +123,8 @@ const heading = computed(() =>
       <span
         class="thrust"
         role="img"
-        :aria-label="`Thrust ${flight.thrust.toFixed(1)} pixels per second squared`"
-        :title="'Thrust ' + flight.thrust.toFixed(1)"
+        :aria-label="`Thrust ${displayedThrust} metres per second squared`"
+        :title="'Thrust ' + displayedThrust + ' m/s²'"
       >
         <i
           v-for="segment in 4"

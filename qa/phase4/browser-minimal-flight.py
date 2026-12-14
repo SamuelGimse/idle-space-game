@@ -115,6 +115,22 @@ def run(browser, origin, width, height):
     assert restored['restoration'] == saved['restoration']
     assert restored['layout'] == saved['layout']
 
+    # A saved 80-world-pixel/s velocity is 5 m/s at one metre per 16 world pixels.
+    coasting = json.loads(json.dumps(saved))
+    coasting['systems']['velocity'] = {'x': 64, 'y': 48}
+    page.locator('input[type=file]').set_input_files({
+        'name': 'speed-units.json',
+        'mimeType': 'application/json',
+        'buffer': json.dumps(coasting).encode(),
+    })
+    expect(page.get_by_role('complementary', name='Active ship status')).to_contain_text('5.0 m/s')
+    assert 'px/s' not in page.locator('body').inner_text()
+    page.locator('input[type=file]').set_input_files({
+        'name': 'restore-original.json',
+        'mimeType': 'application/json',
+        'buffer': json.dumps(saved).encode(),
+    })
+
     for name, actions in [
         ('Svale wreck', ['Set course', 'Salvage']),
         ('Iron asteroid', ['Set course']),
@@ -137,6 +153,10 @@ def run(browser, origin, width, height):
     enter = page.get_by_role('button', name=re.compile(r'^Enter manual'))
     before = inside(page, enter)
     expect(page.locator('.flight-instrument.compact')).to_be_visible()
+    expect(page.locator('.flight-instrument.compact .velocity')).to_have_attribute(
+        'aria-label', re.compile(r'^Speed [0-9.]+ metres per second$'),
+    )
+    expect(page.locator('.flight-instrument.compact .speed small')).to_have_text('m/s')
     expect(page.locator('.flight-instrument.compact .signals')).to_have_count(0)
     expect(page.locator('.flight-instrument.compact header')).to_have_count(0)
     expect(page.locator('.flight-instrument.compact .target')).to_have_count(0)
@@ -152,6 +172,16 @@ def run(browser, origin, width, height):
     after = inside(page, page.get_by_role('button', name=re.compile(r'^Enter manual')))
     assert before == after, (before, after)
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+    if width == 1440:
+        page.goto(origin + '/?starter=1&debug=1')
+        expect(page.locator('canvas.deck')).to_be_visible()
+        shortcut(page, 'Navigation')
+        cruise = page.get_by_role('form', name='Cruise control')
+        cruise.get_by_label('Speed (m/s)', exact=True).fill('2')
+        cruise.get_by_label('Heading (°)', exact=True).fill('270')
+        button(page, 'Engage cruise').click()
+        snapshot = export_save(page)
+        assert snapshot['systems']['cruiseCourse']['speed'] == 32
     assert not errors, errors
     context.close()
     print(f'PASS minimal targets/settings/flight {width}x{height}', flush=True)

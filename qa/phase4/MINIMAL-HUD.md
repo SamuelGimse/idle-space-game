@@ -16,6 +16,10 @@ any publication. The existing `Arbeidsplan.md` remains the only planning worklis
 - Compact flight shows radar, speedometer and one fixed-size **Enter manual mode** /
   **Exit manual mode** button. The button stays in the same position on both labels.
   Autopilot/coasting retain a small stop control; EVA retains recall access.
+- Speed uses **m/s**, including accessible labels. The presentation scale is one
+  metre per 16 world pixels (one deck tile), independent of camera zoom. For example,
+  an internal speed of 80 becomes 5.0 m/s. Cruise inputs convert back to the same
+  internal world-pixel speeds. Acceleration uses the corresponding m/s² scale.
 - Settings exposes sound, lighting effects and save-file import/export. Local
   checkpoint controls are inside a closed disclosure. Development controls and the
   detailed target/flight panels remain available through `?starter=1&debug=1` for QA.
@@ -25,7 +29,8 @@ any publication. The existing `Arbeidsplan.md` remains the only planning worklis
 ## Changed runtime files
 
 `src/ui/DeckView.vue`, `deckView.css`, `ShipMenu.vue`, `ShipShortcuts.vue`,
-`CompactTarget.vue`, `CompactSettings.vue`, `FlightInstrument.vue`, `RadarHud.vue`.
+`CompactTarget.vue`, `CompactSettings.vue`, `FlightInstrument.vue`, `RadarHud.vue`,
+`CruiseControl.vue`, `flightUnits.ts`.
 
 QA includes two new default-UI browser regressions, CI steps and adjustments to
 existing navigation helpers so simulation tests explicitly open the ship menu.
@@ -43,7 +48,8 @@ avoiding status text changing height between measurements.
   quiet startup, menu/shortcuts, scroll containment, Escape/focus, rotation and reload.
 - `browser-minimal-flight.py`: passed the same four viewports; Settings toggles,
   save-file round trip, exact target actions, no target telemetry and fixed manual
-  toggle position/size.
+  toggle position/size. The unit correction also passed a saved 80-world-pixel/s
+  velocity displaying 5.0 m/s and a 2 m/s cruise input persisting as 32 world pixels/s.
 - `browser-mobile-hud.py`: passed the existing narrow, landscape and desktop
   legacy HUD checks, Settings, room selection, large inventory, queue scrolling
   and rotation.

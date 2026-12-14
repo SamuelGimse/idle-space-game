@@ -71,6 +71,9 @@ import {
   default as FlightInstrument,
 } from './FlightInstrument.vue';
 import {
+  metresPerSecond,
+} from './flightUnits.ts';
+import {
   default as GunRack,
 } from './GunRack.vue';
 import {
@@ -729,7 +732,7 @@ function changeTransportPolicy(event: Event): void {
         <template
           v-else-if="flightSummary"
         >
-          <small>{{ flight.mode }} · {{ Math.round(flight.speed) }} px/s</small>
+          <small>{{ flight.mode }} · {{ metresPerSecond(flight.speed).toFixed(1) }} m/s</small>
           <button
             type="button"
             @click="manualFlight ? exitManualFlight() : brakeFlight()"
@@ -1617,7 +1620,7 @@ function changeTransportPolicy(event: Event): void {
               >
                 <summary>Flight details</summary>
                 <small>{{ Math.round(flight.position.x) }}, {{ Math.round(flight.position.y) }} ·
-                  {{ flight.thrust.toFixed(1) }} px/s²</small>
+                  {{ metresPerSecond(flight.thrust).toFixed(1) }} m/s²</small>
               </details>
             </template>
             <template
