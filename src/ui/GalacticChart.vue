@@ -351,8 +351,9 @@ watchEffect(() => {
 }
 .map-tools {
   display: grid;
-  grid-template-columns: minmax(88px, 1fr) auto auto;
+  grid-template-columns: minmax(88px, 160px) auto auto;
   align-items: end;
+  justify-content: start;
   gap: 6px;
 }
 .map-tools label {
