@@ -426,6 +426,9 @@ def anomaly_course(browser, origin, path):
     control(page, 'Fit ship').click()
     control(page, 'Zoom out').click()
     control(page, 'Zoom out').click()
+    menu_close = page.get_by_role('button', name='Close menu', exact=True)
+    if menu_close.is_visible():
+        menu_close.click()
     deck = canvas.bounding_box()
     assert deck
     zoom = min(deck['width'] / 656, deck['height'] / 544, 4) / 2
@@ -466,7 +469,7 @@ def mobile(browser, origin, path):
 def main():
     parser = ArgumentParser()
     parser.add_argument('--root', type=Path, default=ROOT / 'dist')
-    parser.add_argument('--page', default='/?starter=1')
+    parser.add_argument('--page', default='/?starter=1&debug=1')
     parser.add_argument('--previous', type=Path)
     parser.add_argument('--screenshots', type=Path)
     args = parser.parse_args()

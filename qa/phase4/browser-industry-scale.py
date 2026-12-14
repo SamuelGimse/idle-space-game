@@ -42,7 +42,7 @@ def run(context, origin, output):
         print('PAGE ERROR: ' + str(error), flush=True)
     page.on('pageerror', error_seen)
     started = perf_counter()
-    page.goto(origin + '/?starter=1', wait_until='load')
+    page.goto(origin + '/?starter=1&debug=1', wait_until='load')
     expect(page.locator('canvas.deck')).to_be_visible()
     report = {'coldLoadMs': round((perf_counter() - started) * 1000)}
     print('Loaded browser', flush=True)
@@ -50,6 +50,7 @@ def run(context, origin, output):
     started = perf_counter()
     import_save(page, fixture)
     button(page, 'Fit ship').click()
+    button(page, 'Close menu').click()
     report['importMs'] = round((perf_counter() - started) * 1000)
     print('Imported factory', flush=True)
     report['desktopFit'] = frames(page)
@@ -57,6 +58,7 @@ def run(context, origin, output):
     page.screenshot(path=output / 'industry-scale-desktop.png')
     for _ in range(3):
         button(page, 'Zoom in').click()
+    button(page, 'Close menu').click()
     report['desktopDetail'] = frames(page)
     print('Desktop detail: ' + json.dumps(report['desktopDetail']), flush=True)
     page.screenshot(path=output / 'industry-scale-detail.png')
@@ -66,6 +68,7 @@ def run(context, origin, output):
     import_save(page, saved)
     page.set_viewport_size({'width': 390, 'height': 844})
     button(page, 'Fit ship').click()
+    button(page, 'Close menu').click()
     report['mobileFit'] = frames(page)
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     button(page, 'Work PC').tap()

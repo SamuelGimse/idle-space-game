@@ -34,7 +34,7 @@ def run(browser, origin, output, progression):
         context.add_init_script(PROBE.replace('UNSUPPORTED','true' if mode=='unavailable' else 'false'))
         page=context.new_page();errors=[]
         page.on('pageerror',lambda error: errors.append(str(error)))
-        page.goto(origin+'/?starter=1'+('&renderer=canvas2d' if mode=='canvas2d' else ''))
+        page.goto(origin+'/?starter=1&debug=1'+('&renderer=canvas2d' if mode=='canvas2d' else ''))
         canvas=page.locator('canvas.deck');expect(canvas).to_be_visible()
         expect(canvas).to_have_attribute('data-renderer','webgl2' if mode=='auto' else 'canvas2d')
         page.wait_for_timeout(500)
@@ -47,9 +47,11 @@ def run(browser, origin, output, progression):
             assert after['composites']==0,after
         else:
             assert after['draws']==0 and after['readbacks']>before['readbacks'],after
-        page.get_by_role('button',name='Zoom in',exact=True).click()
+        module('restoration')['button'](page,'Zoom in').click()
         expect(page.get_by_role('button',name='Fit ship',exact=True)).not_to_have_text('Fit')
         page.get_by_role('button',name='Fit ship',exact=True).click()
+        menu_close=page.get_by_role('button',name='Close menu',exact=True)
+        if menu_close.is_visible():menu_close.click()
         box=canvas.bounding_box();assert box
         scale=min(box['width']/712,box['height']/544,4)
         canvas.click(position={'x':(box['width']-712*scale)/2+(88+16.5*16)*scale,
@@ -65,7 +67,7 @@ def run(browser, origin, output, progression):
             expect(page.locator('.gpu-fallback')).to_be_visible()
             readbacks=page.evaluate('window.sceneProbe.readbacks')
             page.wait_for_function('(before)=>window.sceneProbe.readbacks>before',arg=readbacks)
-            page.get_by_role('button',name='Zoom in',exact=True).click()
+            module('restoration')['button'](page,'Zoom in').click()
             page.screenshot(path=str(output/'context-loss-mobile.png'))
         assert not errors,errors
         report[mode]=after;context.close();print('PASS full-scene '+mode,flush=True)
@@ -81,7 +83,7 @@ def run(browser, origin, output, progression):
             assert not fallback,fallback
             context.close();report[name]='passed with full WebGL'
         deep=module('deep-space')
-        deep['manual_flight'](browser,origin,'/?starter=1&renderer=webgl2')
+        deep['manual_flight'](browser,origin,'/?starter=1&debug=1&renderer=webgl2')
         report['manual-flight']='passed with WebGL requested'
     (output/'gpu-game-report.json').write_text(json.dumps(report,indent=2))
     print(json.dumps(report,indent=2),flush=True)

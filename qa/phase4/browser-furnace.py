@@ -55,10 +55,10 @@ def run(origin, output):
         browser=pw.chromium.launch(headless=True)
         context=browser.new_context(viewport={'width':1440,'height':900},accept_downloads=True)
         page=context.new_page();errors=[];page.on('pageerror',lambda error: errors.append(str(error)))
-        page.clock.install();page.goto(origin+'/?starter=1');expect(page.locator('canvas.deck')).to_be_visible()
+        page.clock.install();page.goto(origin+'/?starter=1&debug=1');expect(page.locator('canvas.deck')).to_be_visible()
         native={'point':{'x':15,'y':22},'width':3,'height':3}
         for label in ['nativeCold','nativeHot','noPower']:
-            BASE['import_save'](page,data[label]);BASE['button'](page,'Fit ship').click();page.clock.run_for(100)
+            BASE['import_save'](page,data[label]);BASE['button'](page,'Fit ship').click();BASE['button'](page,'Close menu').click();page.clock.run_for(100)
             readings[label]=sample(page,native)
             page.screenshot(path=output/(label+'.png'))
         assert readings['nativeHot']>readings['nativeCold']+2,readings
@@ -79,7 +79,7 @@ def run(origin, output):
                 state=json.loads(json.dumps(data['extraHot' if hot else 'extraCold']))
                 unit=next(m for m in state['industry']['machines'] if m['id']==data['unit']['id'])
                 unit['kind']=kind;unit['level']=tier
-                BASE['import_save'](page,state);BASE['button'](page,'Fit ship').click();page.clock.run_for(100)
+                BASE['import_save'](page,state);BASE['button'](page,'Fit ship').click();BASE['button'](page,'Close menu').click();page.clock.run_for(100)
                 readings[f'extra{tier}-{hot}']=sample(page,unit)
                 page.screenshot(path=output/f'extra{tier}-{hot}.png')
                 if tier==2:

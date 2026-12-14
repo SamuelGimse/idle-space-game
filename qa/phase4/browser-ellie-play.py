@@ -49,7 +49,7 @@ def capture(page, output, name, anchor):
 def run(context, origin, output):
     errors = []
     VUE['pause_clock'](context, VUE['DAY_ONE'])
-    page = VUE['open_game'](context, origin, errors, '/?starter=1')
+    page = VUE['open_game'](context, origin, errors, '/?starter=1&debug=1')
     page.clock.run_for(100)
     VUE['button'](page, 'Fit ship').click()
     first = STARTER['export_save'](page)

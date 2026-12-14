@@ -6,6 +6,9 @@ import {
 import type {
   CrewSession,
 } from '../sim/session.ts';
+import {
+  metresPerSecond,
+} from './flightUnits.ts';
 
 const props = withDefaults(
   defineProps<{
@@ -13,11 +16,14 @@ const props = withDefaults(
     showTarget?: boolean;
     showBow?: boolean;
     manualFlight?: boolean;
+    compact?: boolean;
   }>(),
   { showTarget: true },
 );
 
 const emit = defineEmits<{ exitManual: [] }>();
+const displayedSpeed = computed(() => metresPerSecond(props.flight.speed).toFixed(1));
+const displayedThrust = computed(() => metresPerSecond(props.flight.thrust).toFixed(1));
 
 const segments = 8;
 const speed = computed(() =>
@@ -39,8 +45,11 @@ const heading = computed(() =>
 <template>
   <div
     class="flight-instrument"
+    :class="{ compact }"
   >
-    <header>
+    <header
+      v-if="!compact"
+    >
       <span
         class="engine-lamp"
         :class="{ lit: flight.enginesOn }"
@@ -51,7 +60,7 @@ const heading = computed(() =>
     <div
       class="velocity"
       role="img"
-      :aria-label="`Speed ${flight.speed.toFixed(1)} pixels per second`"
+      :aria-label="`Speed ${displayedSpeed} metres per second`"
     >
       <span
         class="bank port"
@@ -67,7 +76,7 @@ const heading = computed(() =>
         class="speed"
         aria-hidden="true"
       >
-        <strong>{{ Math.round(flight.speed) }}</strong><small>px/s</small>
+        <strong>{{ displayedSpeed }}</strong><small>m/s</small>
       </span>
       <span
         class="bank starboard"
@@ -81,6 +90,7 @@ const heading = computed(() =>
       </span>
     </div>
     <div
+      v-if="!compact"
       class="signals"
     >
       <span
@@ -113,8 +123,8 @@ const heading = computed(() =>
       <span
         class="thrust"
         role="img"
-        :aria-label="`Thrust ${flight.thrust.toFixed(1)} pixels per second squared`"
-        :title="'Thrust ' + flight.thrust.toFixed(1)"
+        :aria-label="`Thrust ${displayedThrust} metres per second squared`"
+        :title="'Thrust ' + displayedThrust + ' m/s²'"
       >
         <i
           v-for="segment in 4"
@@ -125,12 +135,12 @@ const heading = computed(() =>
       </span>
     </div>
     <small
-      v-if="destination"
+      v-if="!compact && destination"
       class="target"
       :title="destination"
     >{{ destination }}</small>
     <button
-      v-if="manualFlight"
+      v-if="!compact && manualFlight"
       class="manual-exit"
       type="button"
       @click="emit('exitManual')"
@@ -146,6 +156,26 @@ const heading = computed(() =>
   min-inline-size: 0;
   gap: 4px;
   color: #ddf7ed;
+}
+.compact .velocity {
+  display: flex;
+  justify-content: center;
+  padding: 3px;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  clip-path: none;
+}
+.compact .bank {
+  display: none;
+}
+.compact .speed {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.compact .speed strong {
+  font-size: 27px;
 }
 header,
 .signals {

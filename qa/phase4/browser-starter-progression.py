@@ -20,7 +20,7 @@ until = BASE['until']
 
 
 def control(page, name, exact=True):
-    item = page.get_by_role('button', name=name, exact=exact)
+    item = button(page, name) if exact else page.get_by_role('button', name=name, exact=False)
     expect(item).to_be_visible()
     return item
 
@@ -44,6 +44,9 @@ def work_shift(page):
 
 def open_station(page, x, y, title):
     button(page, 'Fit ship').click()
+    menu_close = page.get_by_role('button', name='Close menu', exact=True)
+    if menu_close.is_visible():
+        menu_close.click()
     page.clock.run_for(100)
     canvas = page.locator('canvas.deck')
     box = canvas.bounding_box()
@@ -111,7 +114,7 @@ def run(page, origin, output):
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.clock.install()
-    page.goto(origin + '/?starter=1')
+    page.goto(origin + '/?starter=1&debug=1')
     expect(page.locator('canvas.deck')).to_be_visible()
     initial = export_save(page)
     assert initial['bridgeRevision'] == 5
@@ -153,7 +156,7 @@ def run(page, origin, output):
     salvage = control(page, 'Order EVA salvage')
     until(page, salvage.is_enabled)
     salvage.click()
-    until(page, lambda: page.locator('.activity-status').get_by_text('EVA · inbound', exact=True).is_visible())
+    until(page, lambda: page.locator('.activity-status').text_content() == 'EVA · inbound')
     close(page)
     carried = export_save(page)
     assert not carried['exploration']['coffinFound'] and carried['eva']['mission'] is not None

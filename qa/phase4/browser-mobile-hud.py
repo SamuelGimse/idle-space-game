@@ -117,9 +117,11 @@ def run(browser, origin, output, width, height, dpr, baseline=False):
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.set_default_timeout(7000)
+    page.clock.install()
     try:
         page.goto(origin)
         expect(page.locator('canvas.deck')).to_be_visible()
+        page.clock.run_for(1000)
         if baseline:
             page.screenshot(path=str(output / f'baseline-hud-{name}.png'))
             issues = []
