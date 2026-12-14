@@ -94,6 +94,7 @@ onUnmounted(() => {
         class="brake"
         type="button"
         aria-label="Brake ship"
+        @pointerdown.prevent="brake"
         @click="brake"
       >
         Brake
