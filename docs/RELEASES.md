@@ -2,7 +2,7 @@
 
 | Build | Entry point | Status |
 | --- | --- | --- |
-| Compact starter v5 | [Play Deep Space Exploration](starter-deck.html) | Industry, skill trees, individual tanks, idle Auto and overhead room/robot graphics; existing compact v4/v5 saves migrate |
+| Compact starter v5 | [Play Deep Space Exploration](starter-deck.html) | Full-scene WebGL2, fivefold Pip/robot battery endurance, Industry and Deep Space; existing compact v4/v5 saves retained |
 | Compact starter v3 | [Open compact v3 saves](starter-deck-v3.html) | Earlier ship layout with its original saves |
 | 42d | [Play](index.html) | Existing stable offline HTML, unchanged |
 | 42d legacy | [Play legacy](legacy.html) | Archived legacy layout |
@@ -11,7 +11,15 @@
 
 42e applies the existing meal patch to the actual 42d HTML rather than the older 42c TypeScript source. The patch introduces physical portion collection, scheduled meals, food reservation and return, and temporary food bonuses as documented in [the experiment](../experiments/42e-meals/README.md). The experimental IndexedDB database, local storage journal and writer lock have separate names. Export a stable save before testing. Do not import an experimental save back into the stable build.
 
-## Active GPU sky publication — 13 December 2026
+## Active full-scene WebGL and robot batteries — 14 December 2026
+
+The owner authorized publishing [PR #111](https://github.com/SamuelGimse/idle-space-game/pull/111). The compact launcher now uses WebGL2 for the entire main scene: ship/interior/characters, planets/objects/fauna, lighting, engines and mining/magnet effects. `renderer=auto` is selected before boot; explicit Canvas choices, unsupported WebGL and context loss retain the native fallback. Pip and battery-powered fleet robots have five times their former range per charge from the start, preserving charging time, upgrades and saved charge percentages.
+
+Accepted source `2ad7a3a31553368c2215f894c76f2d7f64f6dd9b` and merge `a18f2df5dd108d51179cf05ded3caadf7f5d2f6f` have identical Git trees. All eleven jobs passed in [CI 49163309494](https://github.com/SamuelGimse/idle-space-game/actions/runs/49163309494), including 450 tests and all 13 smoke suites. The exact publication passed direct GPU ownership with zero Canvas scene readbacks/copies; resize, explicit Canvas, unavailable WebGL and context loss; previous-active-save continuity; ten tiles of Pip travel using two charge instead of ten; save round trip; and fresh Svale/EVA/mining/smelting/Pip/hull-room, Industry and manual flight scenarios on RTX 3070 D3D11.
+
+The local 4096-fragment renderer fixture measured 27→60 FPS on RTX 3070; hardware and workload affect results. Physical mobile GPUs remain unverified. [Build metadata](starter-deck-build.json) pins the accepted/integrated source and exact artifact bytes. The [handoff](FULL-WEBGL-HANDOFF-2026-12-13.md) records implementation and acceptance evidence. Other stable editions and existing save namespaces are preserved.
+
+## Previous GPU sky publication — 13 December 2026
 
 The compact publication now requests `renderer=auto` before game startup. Supported browsers use WebGL2 for stars, nebula textures, biome haze and dust; unavailable or lost WebGL contexts use Canvas. An explicit `?renderer=canvas2d` choice is retained. Ship interiors, lighting, planets, objects and effects still use the existing Canvas renderer in this source version. This publication establishes backend activity and compatibility, not a hardware FPS improvement.
 

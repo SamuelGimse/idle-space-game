@@ -147,6 +147,7 @@ import {
   type Hotspot,
   illuminate,
   interactiveAreas,
+  lightingDefinition,
   type Part,
   placeParts,
   type Power,
@@ -157,9 +158,8 @@ import {
   rotateAround,
 } from './flightView.ts';
 import {
-  GpuSky,
-  type SkyPainter,
-} from './gpuSky.ts';
+  GpuLighting,
+} from './gpuLighting.ts';
 import {
   actorFeet,
   doorFrame,
@@ -199,7 +199,6 @@ import {
   block,
   layer,
   type Surface,
-  surface,
 } from './pixels.ts';
 import {
   paintRestorationFixture,
@@ -208,6 +207,9 @@ import {
   paintGrid,
   paintRoute,
 } from './route.ts';
+import {
+  SceneRenderer,
+} from './sceneRenderer.ts';
 import {
   paintSelection,
   paintSelectionCorners,
@@ -1031,10 +1033,10 @@ export function startScene(
       height: Math.max(1, canvas.clientHeight),
     },
   );
-  const screen = surface(canvas);
-  let gpuSky = GpuSky.create(window.location.search);
+  const renderer = new SceneRenderer(canvas);
+  const screen = renderer.screen;
   const audio = new ShipAudio(world);
-  const composite = layer(width, height);
+  const composite = renderer.layer(width, height);
   function resizeViewport(): void {
     const viewport = {
       width: Math.max(1, canvas.clientWidth),
@@ -1057,12 +1059,8 @@ export function startScene(
   viewportObserver.observe(canvas);
   notifyCamera();
   const base = layer(width, height);
-  const raw = document.createElement('canvas');
-  raw.width = width;
-  raw.height = height;
-  const c = raw.getContext('2d', { willReadFrequently: true });
-  if (!c) throw new Error('Missing 2D surface');
-  c.imageSmoothingEnabled = false;
+  const c = renderer.layer(width, height, true);
+  const raw = c.canvas;
   const evaMode = read().evaMode === true;
   let parts = placeParts(world, art.equipment);
   let partByFixture = new Map(parts.map((part) => [part.fixture, part]));
@@ -1080,6 +1078,7 @@ export function startScene(
   let locks = [...(world.lockedRooms ?? [])].join(',');
   let lightKey = '';
   let lighting: ReturnType<typeof illuminate> | undefined;
+  let gpuLighting: GpuLighting | undefined;
   const callumMotion = new CrewMotion(2, approvedWalkFrames, approvedWalkCycles.callum);
   let evaMotion = new EvaMotionView();
   let showedSample = false;
@@ -1117,7 +1116,10 @@ export function startScene(
       greenhouse = prepareGreenhouse(world);
     }
     paintDeck(base, world, art, evaMode, greenhouse);
+    renderer.invalidate(base.canvas);
     lighting = undefined;
+    gpuLighting?.dispose();
+    gpuLighting = undefined;
     camera.resizeWorld(size);
     notifyCamera();
   }
@@ -1169,8 +1171,7 @@ export function startScene(
     screen.restore();
   }
 
-  function frame(now: number) {
-    request = requestAnimationFrame(frame);
+  function paintFrame(now: number) {
     if (!c) return;
     const frameSeconds = previous ? Math.min(0.08, (now - previous) / 1000) : 0;
     if (camera.advanceZoom(frameSeconds)) notifyCamera();
@@ -1225,17 +1226,22 @@ export function startScene(
             ? 0.25
             : 0.5
           : 1;
-      if (state.advancedLighting === false) lighting = undefined;
-      else {
+      if (state.advancedLighting === false) {
+        lighting = undefined;
+        gpuLighting?.dispose();
+        gpuLighting = undefined;
+      } else {
         const key =
           Object.values(state.power).join() +
           world.doors.map((door) => door.open).join() +
           locks +
           ':' +
           resolution;
-        if (!lighting || key !== lightKey) {
+        if ((!lighting && !gpuLighting) || key !== lightKey) {
           lightKey = key;
-          lighting = illuminate(
+          gpuLighting?.dispose();
+          gpuLighting = undefined;
+          const args = [
             world,
             parts,
             state.power,
@@ -1243,9 +1249,21 @@ export function startScene(
             height,
             barriers(world),
             resolution,
-          );
+          ] as const;
+          if (renderer.gpu)
+            gpuLighting = new GpuLighting(renderer.gpu, lightingDefinition(...args));
+          else lighting = illuminate(...args);
         }
       }
+      const rasterView = {
+        x: Math.floor(left * resolution),
+        y: Math.floor(top * resolution),
+        width: Math.ceil((left + viewWidth) * resolution) - Math.floor(left * resolution),
+        height: Math.ceil((top + viewHeight) * resolution) - Math.floor(top * resolution),
+      };
+      const targetScale = Math.min(1, camera.zoom / resolution);
+      renderer.viewport(c, rasterView, targetScale);
+      renderer.viewport(composite, rasterView, targetScale);
       c.save();
       c.scale(resolution, resolution);
       c.beginPath();
@@ -1307,7 +1325,7 @@ export function startScene(
         botPose,
       );
       const asleep = travel.state === 'arrived' && travel.active?.id === 'bed';
-      if (lighting) {
+      if (lighting || gpuLighting) {
         const torch =
           state.power.torch && !asleep && !state.eva?.outside
             ? { x: feet.x, y: feet.y - 14 }
@@ -1324,7 +1342,26 @@ export function startScene(
           }),
           ...furniture.map((entry) => entry.bounds),
         ];
-        if (resolution < 1) {
+        if (gpuLighting && renderer.gpu) {
+          const target = renderer.gpu.targets.get(raw);
+          if (target)
+            gpuLighting.apply(
+              target,
+              lightingRegions(
+                rasterView,
+                occupied.map((bounds) => ({
+                  x: bounds.x * resolution,
+                  y: bounds.y * resolution,
+                  width: bounds.width * resolution,
+                  height: bounds.height * resolution,
+                })),
+              ),
+              time,
+              state.ambient,
+              torch ? { x: torch.x * resolution, y: torch.y * resolution } : undefined,
+              !!state.reducedEffects,
+            );
+        } else if (lighting && resolution < 1) {
           const x = Math.floor(left * resolution);
           const y = Math.floor(top * resolution);
           const rasterWidth = Math.ceil((left + viewWidth) * resolution) - x;
@@ -1339,7 +1376,7 @@ export function startScene(
             state.reducedEffects ?? false,
           );
           c.putImageData(pixels, x, y);
-        } else {
+        } else if (lighting) {
           for (const region of lightingRegions(visible, occupied)) {
             const pixels = c.getImageData(region.x, region.y, region.width, region.height);
             lighting(
@@ -1554,7 +1591,7 @@ export function startScene(
     renderedContacts = deepView?.contacts ?? [];
     const skyLocation = { x: flight.x + origin.x, y: flight.y + origin.y };
     const sky = biome ? { biome, time: display.time, reduced: !!state.reducedEffects } : undefined;
-    const paintSky = (painter: SkyPainter) =>
+    const paintSky = (painter: Surface) =>
       drawStarfield(
         painter,
         canvas.width,
@@ -1563,11 +1600,7 @@ export function startScene(
         world.starterDeck === true,
         sky,
       );
-    if (gpuSky && !gpuSky.paint(screen, paintSky)) {
-      gpuSky.dispose();
-      gpuSky = undefined;
-    }
-    if (!gpuSky) paintSky(screen);
+    paintSky(screen);
     if (deepView) paintDeepSpaceBackground(screen, deepView);
     if (camera.exteriorView && state.flightRoute?.length) {
       screen.save();
@@ -1687,7 +1720,7 @@ export function startScene(
         const label = salvaged
           ? 'Salvaged wreck'
           : target.id === 'wreck' && state.salvageReady
-            ? 'Svale wreck · Salvage ready'
+            ? 'Svale wreck Â· Salvage ready'
             : target.name;
         screen.fillText(label, point.x, point.y + radius + 14);
       }
@@ -1971,6 +2004,23 @@ export function startScene(
       paintWorkProgress(screen, head, camera.zoom, workProgress);
     }
   }
+  function frame(now: number): void {
+    request = requestAnimationFrame(frame);
+    try {
+      if (renderer.begin()) {
+        lighting = undefined;
+        gpuLighting?.dispose();
+        gpuLighting = undefined;
+        lastPaint = 0;
+        lastRegion = '';
+        lastEvaState = '';
+      }
+      paintFrame(now);
+      renderer.end();
+    } catch (error) {
+      if (!renderer.recover(error)) throw error;
+    }
+  }
   function hit(event: MouseEvent): Hotspot | undefined {
     const bounds = canvas.getBoundingClientRect();
     const { x, y } = actorFeet(travel.feet);
@@ -2163,7 +2213,8 @@ export function startScene(
       cancelAnimationFrame(request);
       viewportObserver.disconnect();
       disconnectCamera();
-      gpuSky?.dispose();
+      gpuLighting?.dispose();
+      renderer.dispose();
       audio.dispose();
     },
   };

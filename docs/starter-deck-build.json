@@ -1,22 +1,25 @@
 {
-  "sourceCommit": "925037d20d29cb01a89b0418416131879da7a579",
+  "sourceCommit": "2ad7a3a31553368c2215f894c76f2d7f64f6dd9b",
   "buildRun": null,
   "nodeVersion": "v24.18.1",
-  "artifactGitBlob": "4cc50238efb2f7412c4b8c8437261d488ace4531",
-  "artifactSha256": "491ec77b661392054efeafecd995d72207a19e8ab6f9c822deef71188129643b",
+  "artifactGitBlob": "b3f79753f55cf18ae7a8c2dc5b52e50a8c1bb134",
+  "artifactSha256": "63186f86c5a0a8fb2aca3e90040a012177590d95839219a77a45bbeb160198e5",
   "browserSmoke": "passed",
-  "sourceCiRun": 49153949844,
-  "sourceCiCommit": "925037d20d29cb01a89b0418416131879da7a579",
-  "sourceTree": "47f4c99169c1433b93d63c64f5b06e062fdcb8d5",
+  "sourceCiRun": 49163309494,
+  "sourceCiCommit": "2ad7a3a31553368c2215f894c76f2d7f64f6dd9b",
+  "sourceTree": "d748608cffa5bffa5d0e78ac206a2b319d8c9d4b",
   "defaultRenderer": "auto",
-  "gpuScope": "starfield, nebula, biome haze and dust",
+  "gpuScope": "complete main scene, ship/interior/characters, planets/objects/fauna, shader lighting, engines, cannon/mining/magnet and effects",
+  "robotBatteryEnduranceMultiplier": 5,
   "publicationTransforms": [
     "Compact starter data-layout",
     "Select renderer=auto before boot when renderer is unspecified; preserve explicit choices and URL hash"
   ],
   "browserChecks": [
-    "Exact artifact default WebGL2 draws and composition, resize, explicit Canvas, unavailable WebGL and context-loss fallback",
-    "Exact artifact furnace, Industry and previous-v5 migration",
-    "Exact artifact Deep Space/manual flight and fresh Svale/Pip/hull-room progression"
-  ]
+    "Exact publication: direct WebGL2 ownership of deck canvas, zero Canvas scene readbacks and zero GPU-to-Canvas copies; resize, explicit Canvas, missing WebGL and context-loss fallback",
+    "Exact publication: previous active compact save resumes identically; Pip walks ten tiles using two charge instead of ten; exact save round trip",
+    "Exact publication: fresh Svale/EVA/mining/smelting/Pip/hull-room progression, Industry and portable saves, manual flight on NVIDIA RTX 3070 D3D11"
+  ],
+  "integratedCommit": "a18f2df5dd108d51179cf05ded3caadf7f5d2f6f",
+  "publicationAuthorized": "2026-12-14"
 }

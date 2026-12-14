@@ -67,12 +67,18 @@ INSTRUMENT = """() => {
         if (this.canvas.matches('canvas.deck')) window.renderCounts.images++;
         return draw.apply(this, args);
     };
+    window.frameCpuMs = [];
+    const request = window.requestAnimationFrame;
+    window.requestAnimationFrame = (callback) => request.call(window, (now) => {
+        const start = performance.now(); callback(now);
+        if (callback.name === 'frame') window.frameCpuMs.push(performance.now() - start);
+    });
     window.frameTimes = []; let previous = performance.now();
-    function frame(now) {
+    function monitor(now) {
         window.frameTimes.push(now - previous); previous = now;
-        window.perfRaf = requestAnimationFrame(frame);
+        window.perfRaf = requestAnimationFrame(monitor);
     }
-    window.perfRaf = requestAnimationFrame(frame);
+    window.perfRaf = requestAnimationFrame(monitor);
 }"""
 
 CHECK_FIELD = """async () => {
@@ -111,34 +117,48 @@ def main():
     parser.add_argument('--label', default='flight-performance')
     parser.add_argument('--seconds', type=float, default=6)
     parser.add_argument('--check-field', action='store_true')
+    parser.add_argument('--renderer', choices=['canvas2d', 'webgl2'], default='canvas2d')
+    parser.add_argument('--modes', nargs='+', choices=['idle', 'flight', 'magnet', 'offscreen'], default=['idle', 'flight', 'magnet', 'offscreen'])
+    parser.add_argument('--fragments', type=int, default=512)
+    parser.add_argument('--angle', choices=['swiftshader', 'd3d11'], default='swiftshader')
     args = parser.parse_args()
+    if not 1 <= args.fragments <= 4096:
+        parser.error('--fragments must respect the game save limit of 1–4096')
     output = Path(__file__).resolve().parents[2] / 'qa-output'
     output.mkdir(exist_ok=True)
     results = {}
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(headless=True)
-        for mode, count in [('idle', 0), ('flight', 0), ('magnet', 512), ('offscreen', 4096)]:
+        browser = playwright.chromium.launch(headless=True, args=['--use-angle=' + args.angle] + (['--enable-unsafe-swiftshader'] if args.angle == 'swiftshader' else []))
+        for mode, count in [('idle', 0), ('flight', 0), ('magnet', args.fragments), ('offscreen', 4096)]:
+            if mode not in args.modes:
+                continue
             context = browser.new_context(viewport={'width': 1920, 'height': 1080})
             page = context.new_page()
             errors = []
             page.on('pageerror', lambda error: errors.append(str(error)))
-            page.goto(args.origin + '/?starter=1')
+            page.goto(args.origin + '/?starter=1&renderer=' + args.renderer)
             page.wait_for_selector('canvas.deck')
             page.wait_for_timeout(2500)
             page.evaluate(SEED, {'mode': mode, 'count': count})
             page.wait_for_timeout(500)
+            assert page.locator('canvas.deck').get_attribute('data-renderer') == args.renderer
             page.evaluate(INSTRUMENT)
             page.wait_for_timeout(args.seconds * 1000)
             result = page.evaluate("""() => {
                 cancelAnimationFrame(window.perfRaf);
                 const times = window.frameTimes.slice(2).sort((a, b) => a - b);
                 const readout = window.perfSession.mining.readout;
-                return {frames: times.length, fps: times.length * 1000 / times.reduce((a,b)=>a+b,0),
+                const cpu = window.frameCpuMs.slice(2).sort((a,b)=>a-b);
+                return {cpuMedianMs: cpu[Math.floor(cpu.length * .5)],
+                    cpuP95Ms: cpu[Math.floor(cpu.length * .95)],
+                    cpuMeanMs: cpu.reduce((a,b)=>a+b,0) / cpu.length,
+                    frames: times.length, fps: times.length * 1000 / times.reduce((a,b)=>a+b,0),
                     medianMs: times[Math.floor(times.length * .5)],
                     p95Ms: times[Math.floor(times.length * .95)], maxMs: times.at(-1),
                     ...window.renderCounts, incoming: readout.incoming, buffered: readout.buffered};
             }""")
             assert not errors, errors
+            result['renderer'] = args.renderer
             results[mode] = result
             print(mode + ': ' + json.dumps(result), flush=True)
             (output / (args.label + '.json')).write_text(json.dumps(results, indent=2))

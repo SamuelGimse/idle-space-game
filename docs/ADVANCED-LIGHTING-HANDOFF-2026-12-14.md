@@ -1,6 +1,6 @@
 # Advanced lighting preference
 
-Base: `e07dc0949ba3fcdaf7803d14e7f456415a8a1036` on `codex/performance-upgrade-previews`. Owner requested an independent Advanced lighting On/Off setting after the lag investigation. Publication remains paused.
+Base: `e07dc0949ba3fcdaf7803d14e7f456415a8a1036` on `codex/performance-upgrade-previews`. Owner requested an independent Advanced lighting On/Off setting after the lag investigation. The owner resumed publication on 14 December 2026.
 
 - Settings → Display has a labelled, keyboard/touch-accessible Advanced lighting switch. Default is On, retaining the existing appearance. Off renders the original sprite art without the dynamic pixel-lighting/shadow pass; inexpensive indicators, furnace emission and ordinary animations remain available independently of the existing Effects switch.
 - The device preference is saved immediately in local storage, independently of game checkpoints, and shared by Vue and the standalone adapter. Storage failure falls back to the existing On default and does not prevent toggling during the current session.
@@ -12,3 +12,9 @@ Validation: `npm run verify` covers formatting, lint, TypeScript/Vue, the 453-te
 During 45 frame callbacks, the isolated Vue sample counted 390 pixel reads / 390 writes with advanced lighting On and zero reads / zero writes when Off; rendering continued with 2,239 image draws. Re-enabling resumed pixel reads, and reloading with Off retained zero reads. These counters prove the expensive pixel pass is bypassed; they are not a device FPS benchmark. Screenshots and counter JSON are in ignored `qa-output/advanced-lighting-*`.
 
 Acceptance: implementation and automated browser behavior are verified; physical-device performance remains for the owner to assess. Game save formats, simulation, assets and published artifacts are unchanged. Planning owner: record the delivery commit in the single worklist; integrate this branch with the upgrade previews when the owner resumes publication, retaining the current compact release's automatic sky-backend selection.
+
+## Full-scene WebGL integration for publication
+
+Integrated current `main` at `1a107ba`, retaining PR #111's full-scene GPU renderer and fivefold Pip/fleet endurance. The switch now disposes and skips the GPU lighting field/shader as well as the Canvas pixel pass. Re-enabling reconstructs the current field; the complete scene continues using WebGL while advanced lighting is Off.
+
+The browser harness instruments the real lighting shader and verifies its draw calls stop while ordinary GPU scene draws continue, including reload with Off and live re-enabling. Native Canvas, standalone, preference-storage failure and mobile-width checks remain. CI now runs this combined regression and the upgrade-benefits browser. Source acceptance and exact-artifact publication are recorded in the release metadata after verification; the previous paused handoff above describes the initial delivery.

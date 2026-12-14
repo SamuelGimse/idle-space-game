@@ -21,6 +21,7 @@ import type {
 } from './world.ts';
 
 const batteryCapacity = 120;
+export const robotBatteryEnduranceMultiplier = 5;
 const lowBattery = 40;
 const rechargeWatts = 2;
 const rechargeDestination = 'pip-recharge';
@@ -289,7 +290,10 @@ export class TransportBot {
     if (this.batteryCharge === null) return;
     const after = this.travel.feet;
     const distance = Math.abs(after.x - before.x) + Math.abs(after.y - before.y);
-    this.batteryCharge = Math.max(0, this.batteryCharge - distance * this.efficiency());
+    this.batteryCharge = Math.max(
+      0,
+      this.batteryCharge - (distance * this.efficiency()) / robotBatteryEnduranceMultiplier,
+    );
   }
 
   private returnToCharger(delta: number): void {

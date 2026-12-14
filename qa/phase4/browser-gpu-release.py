@@ -14,7 +14,7 @@ from playwright.sync_api import expect, sync_playwright
 ROOT = Path(__file__).resolve().parents[2]
 PROBE = """(() => {
     const probe = window.gpuReleaseProbe = {
-        requests: 0, draws: 0, composites: 0, canvasSkies: 0, context: null,
+        requests: 0, draws: 0, composites: 0, canvasSkies: 0, readbacks: 0, context: null,
     };
     const original = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function(kind, ...args) {
@@ -39,14 +39,19 @@ PROBE = """(() => {
     };
     const fill = CanvasRenderingContext2D.prototype.fillRect;
     CanvasRenderingContext2D.prototype.fillRect = function(x, y, width, height) {
-        if (this.canvas.matches('canvas.deck') && x === 0 && y === 0 &&
+        if (this.canvas.matches('canvas.deck, canvas.gpu-fallback') && x === 0 && y === 0 &&
             width === this.canvas.width && height === this.canvas.height) probe.canvasSkies++;
         return fill.call(this, x, y, width, height);
+    };
+    const read = CanvasRenderingContext2D.prototype.getImageData;
+    CanvasRenderingContext2D.prototype.getImageData = function(...args) {
+        probe.readbacks++;
+        return read.apply(this, args);
     };
 })();"""
 
 
-def run(browser, url, output):
+def run(browser, url, output, scope='sky'):
     output.mkdir(parents=True, exist_ok=True)
     report = {}
     for mode in ['auto', 'canvas', 'unavailable']:
@@ -65,18 +70,27 @@ def run(browser, url, output):
         page.goto(urlunsplit(parts._replace(query=urlencode(query), fragment='gpu-release-probe')))
         expect(page.locator('canvas.deck')).to_be_visible()
         if mode == 'auto':
-            page.wait_for_function('window.gpuReleaseProbe.draws > 0 && window.gpuReleaseProbe.composites > 0')
+            if scope == 'scene':
+                page.wait_for_function('window.gpuReleaseProbe.draws > 0 && window.gpuReleaseProbe.context?.canvas.matches("canvas.deck")')
+                expect(page.locator('canvas.deck')).to_have_attribute('data-renderer', 'webgl2')
+                page.wait_for_timeout(400)
+            else:
+                page.wait_for_function('window.gpuReleaseProbe.draws > 0 && window.gpuReleaseProbe.composites > 0')
         else:
             page.wait_for_function('window.gpuReleaseProbe.canvasSkies > 0')
         selected = page.evaluate("new URL(location.href).searchParams.get('renderer')")
         assert selected == ('canvas2d' if mode == 'canvas' else 'auto'), page.url
         assert page.evaluate('location.hash') == '#gpu-release-probe'
         state = page.evaluate("""() => {
-            const {requests, draws, composites, canvasSkies} = window.gpuReleaseProbe;
-            return {requests, draws, composites, canvasSkies};
+            const {requests, draws, composites, canvasSkies, readbacks, context} = window.gpuReleaseProbe;
+            return {requests, draws, composites, canvasSkies, readbacks, directScene: context?.canvas.matches('canvas.deck') ?? false};
         }""")
         if mode == 'auto':
-            assert state['draws'] > 0 and state['composites'] > 0, state
+            assert state['draws'] > 0, state
+            if scope == 'scene':
+                assert state['directScene'] and state['composites'] == state['readbacks'] == 0, state
+            else:
+                assert state['composites'] > 0, state
             page.set_viewport_size({'width': 390, 'height': 844})
             page.wait_for_function("""() => {
                 const c = document.querySelector('canvas.deck');
@@ -108,6 +122,8 @@ def main():
     parser.add_argument('--root', type=Path, default=ROOT / 'dist')
     parser.add_argument('--url')
     parser.add_argument('--output', type=Path, default=ROOT / 'qa-output/gpu-release')
+    parser.add_argument('--scope', choices=['sky', 'scene'], default='sky')
+    parser.add_argument('--angle', choices=['swiftshader', 'd3d11'], default='swiftshader')
     args = parser.parse_args()
     server = None
     if args.url:
@@ -119,9 +135,9 @@ def main():
         url = f'http://127.0.0.1:{server.server_port}/'
     try:
         with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            browser = playwright.chromium.launch(args=['--use-angle=' + args.angle] + (['--enable-unsafe-swiftshader'] if args.angle == 'swiftshader' else []))
             try:
-                run(browser, url, args.output)
+                run(browser, url, args.output, args.scope)
             finally:
                 browser.close()
     finally:

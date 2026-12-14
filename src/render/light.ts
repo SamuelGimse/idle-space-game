@@ -111,8 +111,8 @@ function accumulate(
   }
 }
 
-// Build once per light or geometry change. Apply to fresh RGBA pixels each frame.
-export function buildLighting(
+/** Static fields are shared by CPU fallback and GPU lighting textures. */
+export function bakeLightFields(
   width: number,
   height: number,
   sources: readonly Light[],
@@ -152,6 +152,23 @@ export function buildLighting(
       );
     }
   }
+  return { steady, pulses, driftSine, driftCosine, drifting };
+}
+
+// Build once per light or geometry change. Apply to fresh RGBA pixels each frame.
+export function buildLighting(
+  width: number,
+  height: number,
+  sources: readonly Light[],
+  blockers: readonly Rectangle[],
+) {
+  const size = width * height * 3;
+  const { steady, pulses, driftSine, driftCosine, drifting } = bakeLightFields(
+    width,
+    height,
+    sources,
+    blockers,
+  );
   let local = new Float32Array(0);
   let lastX = -100;
   let lastY = -100;

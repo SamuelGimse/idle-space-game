@@ -17,6 +17,9 @@ import {
   Journey,
 } from '../src/sim/journey.ts';
 import {
+  ProductionOrders,
+} from '../src/sim/production.ts';
+import {
   CrewSession,
 } from '../src/sim/session.ts';
 import {
@@ -24,12 +27,68 @@ import {
   tileKey,
 } from '../src/sim/ship.ts';
 import {
+  TransportBot,
+} from '../src/sim/transportBot.ts';
+import {
   createWorld,
 } from '../src/sim/world.ts';
 
 function compactSession(ore = 0): CrewSession {
   return new CrewSession(createStarterHome(false), undefined, ore);
 }
+
+it('gives Pip and manufactured robots five times the starting range and preserves saved charge', () => {
+  for (const workerId of ['primary', 'machine:utility']) {
+    const world = {
+      ...createWorld(buildShip([{ id: 'main-corridor', x: 0, y: 0, width: 30, height: 3 }]), {
+        x: 2,
+        y: 1,
+      }),
+      starterDeck: true as const,
+    };
+    const production = new ProductionOrders();
+    const bot = new TransportBot(world, production, () => false, workerId);
+    const initial = bot.snapshot().batteryCharge;
+    const destination = {
+      id: 'battery-range-test',
+      tiles: [{ x: 22, y: 1 }],
+      facing: 'east' as const,
+    };
+    for (let step = 0; step < 600 && bot.travel.position.x !== 22; step++) {
+      bot.tick(simulationStep, { destination, holding: false, arrive: () => false });
+    }
+    expect(bot.travel.position).toEqual({ x: 22, y: 1 });
+    expect(initial).toBe(120);
+    expect(bot.snapshot().batteryCharge).toBeCloseTo(116, 6);
+    const saved = bot.snapshot();
+    const restored = new TransportBot(world, production, () => false, workerId);
+    restored.restore(saved);
+    expect(restored.snapshot()).toEqual(saved);
+    expect(restored.chargeRatio).toBeCloseTo(116 / 120, 6);
+  }
+});
+
+it('combines the new starting endurance with existing robot efficiency upgrades', () => {
+  const world = {
+    ...createWorld(buildShip([{ id: 'main-corridor', x: 0, y: 0, width: 30, height: 3 }]), {
+      x: 2,
+      y: 1,
+    }),
+    starterDeck: true as const,
+  };
+  const bot = new TransportBot(world, new ProductionOrders());
+  bot.efficiency = () => 0.5;
+  const destination = {
+    id: 'battery-upgrade-test',
+    tiles: [{ x: 22, y: 1 }],
+    facing: 'east' as const,
+  };
+  for (let step = 0; step < 600 && bot.travel.position.x !== 22; step++) {
+    bot.tick(simulationStep, { destination, holding: false, arrive: () => false });
+  }
+  expect(bot.travel.position).toEqual({ x: 22, y: 1 });
+  expect(bot.snapshot().batteryCharge).toBeCloseTo(118, 6);
+});
 
 function until(session: CrewSession, ready: () => boolean): void {
   for (let step = 0; step < 180 / simulationStep && !ready(); step++) {
