@@ -44,6 +44,8 @@ suite remains a separate baseline.
 
 ## Mobile manual flight
 
+The touch controls now use a compact 132 × 132 px arrangement with translucent buttons and no enclosing panel. All seven controls retain 44 px touch targets; empty gaps allow interaction with the ship behind them.
+
 Choose Menu → Navigation → Enter manual mode. Hold the arrow pad to thrust, use two fingers to combine directions or turn while thrusting, and touch Brake to stop. Inputs release on cancellation, menus, focus loss and hidden tabs. Existing saves and flight physics are retained. In short landscape screens the pad sits on the right, clear of radar.
 
 ## Room restoration and finished output — 14 December 2026
