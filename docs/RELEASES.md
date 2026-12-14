@@ -133,7 +133,7 @@ EVA salvage can start from manual flight or autopilot within a provisional 240 p
 
 ## Published game feedback
 
-The normal [compact game](starter-deck.html) now includes salvage receipts, level-up windows, upgrade confetti, local contact effects and synthesized sounds. Existing compact saves retain their original namespace. Enable Sound in Settings → Display; Effects preview auditions all thirty moments without awarding resources. The isolated test link remains available with its separate saves. Source and artifact checksums are in [build metadata](starter-deck-build.json).
+The normal [compact game](starter-deck.html) now includes salvage receipts, level-up windows, upgrade confetti, local contact effects and synthesized sounds. Existing compact saves retain their original namespace. Enable Sound in Settings; Effects preview auditions all thirty moments without awarding resources. The isolated test link remains available with its separate saves. Source and artifact checksums are in [build metadata](starter-deck-build.json).
 
 ## Game feedback playtest
 

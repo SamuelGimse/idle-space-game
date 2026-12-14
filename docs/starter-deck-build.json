@@ -1,13 +1,13 @@
 {
-  "sourceCommit": "0b2c78e2bce9f2addfee75f0cfe34e08627d5ac5",
+  "sourceCommit": "8e6e9d4ed48f2477756c518ad505ff00d6aac779",
   "buildRun": null,
   "nodeVersion": "v24.18.1",
-  "artifactGitBlob": "af8d516844208c2d231862ecdba9d706d2b3cd53",
-  "artifactSha256": "61d7c96e7b5705e2610b01995198493a9f326a2c76604d209eea8da736942f3f",
+  "artifactGitBlob": "94d58f74b62aad129a5a19ed7ec5317291b9cc83",
+  "artifactSha256": "8dbd6f185b35b8e674c7b6712f5e59117b0f878349d7440d3e8ac0e5eace90b4",
   "browserSmoke": "passed",
   "sourceCiRun": 49337481623,
   "sourceCiCommit": "2cd5d515e192999bd21dc13ae5333652ba2fc336",
-  "sourceTree": "5ae9e92b0de0d98fab9a5a6ad0eac276c93c0dcf",
+  "sourceTree": "e5c5ba1fbe9c260985fdd894e6f6963041d22577",
   "defaultRenderer": "auto",
   "gpuScope": "complete main scene, ship/interior/characters, planets/objects/fauna, shader lighting, engines, cannon/mining/magnet and effects",
   "robotBatteryEnduranceMultiplier": 5,
@@ -36,5 +36,7 @@
     "tests": "465 passed in 68 files",
     "testCommand": "npx vitest run --maxWorkers=1 --testTimeout=30000",
     "defaultTimeoutRetries": "Three then four varying simulation tests exceeded the unchanged 5000ms limit; no assertion failures."
-  }
+  },
+  "compactMenuIntegrated": "832cd57",
+  "browserScope": "Full feedback suite passed on merged menu and dock-position fix; final rebuild normalizes only Vue import/attribute layout; final artifact smoke checks all 30 auditions at desktop and mobile widths."
 }
