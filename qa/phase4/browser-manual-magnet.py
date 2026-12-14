@@ -31,7 +31,7 @@ def fixture():
       const mounts=miningMounts(world),position={x:10000,y:10000},saved=cannon.snapshot();
       const fragments=saved.fragments.map((f,i)=>({...f,position:{x:position.x+mounts.collector.x-60-i,y:position.y+mounts.collector.y},velocity:{x:0,y:0}}));
       session.mining.restore({...session.mining.snapshot(),cannon:{...saved,fragments}});
-      session.systems.restore({...session.systems.snapshot(),position,velocity:{x:86,y:0}});
+      session.systems.restore({...session.systems.snapshot(),position,velocity:{x:192,y:0}});
       for(let i=0;i<20;i++)session.tick(1/30);
       if(!session.turnShip(1))throw Error('Could not turn');
       session.tick(1/30);

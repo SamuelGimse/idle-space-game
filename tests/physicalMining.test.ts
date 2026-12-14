@@ -860,7 +860,7 @@ test('compact magnet detects all directions from ship center and pulls into the 
   }
 });
 
-for (const speed of [0, 86]) {
+for (const speed of [0, 86, 192, 384]) {
   test('collector completes asteroid-fragment pulls at ship speed ' + speed, () => {
     const world = createStarterHome(false);
     const universe = new Universe();
@@ -908,9 +908,15 @@ for (const speed of [0, 86]) {
         deepStrictEqual(mining.snapshot(), checkpoint);
       }
     }
-    equal(mining.readout.buffered, fragments.length);
+    deepStrictEqual(
+      mining
+        .snapshot()
+        .buffer.filter((id) => id.startsWith('fragment:'))
+        .sort(),
+      fragments.map(({ id }) => id).sort(),
+    );
     equal(mining.cannon.fragments.length, 0);
-    equal(receipts.length, fragments.length);
+    equal(receipts.filter((id) => id.startsWith('fragment:')).length, fragments.length);
     equal(new Set(receipts).size, receipts.length);
     equal(inventory.view('ironOre').total, 0);
     deepStrictEqual(resumed?.snapshot(), mining.snapshot());
@@ -949,7 +955,7 @@ test('manual piloting collects asteroid fragments while moving and turning', () 
   }));
   ok(fragments.length > 0);
   mining.restore({ ...mining.snapshot(), cannon: { ...saved, fragments } });
-  session.systems.restore({ ...session.systems.snapshot(), position, velocity: { x: 86, y: 0 } });
+  session.systems.restore({ ...session.systems.snapshot(), position, velocity: { x: 192, y: 0 } });
   for (let step = 0; step < 450; step++) {
     session.tick(simulationStep);
     if (step === 20) ok(session.turnShip(1));
