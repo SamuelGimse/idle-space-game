@@ -50,6 +50,11 @@ const confetti = computed(
     events.value.some((event) =>
       ['level', 'upgrade', 'installation', 'room', 'robot', 'research'].includes(event.kind)),
 );
+const confettiPieces = computed(() =>
+  Array.from(
+    { length: events.value.some((event) => event.celebration === 'large') ? 32 : 16 },
+    (_, id) => ({ id, echo: id >= 16 }),
+  ));
 const subtitle = computed(() =>
   isSalvage.value
     ? 'Recovered and recorded aboard your ship'
@@ -121,8 +126,9 @@ onBeforeUnmount(() => {
         aria-hidden="true"
       >
         <i
-          v-for="piece in 16"
-          :key="piece"
+          v-for="piece in confettiPieces"
+          :key="piece.id"
+          :class="{ echo: piece.echo }"
         />
       </div>
       <header>
@@ -418,6 +424,36 @@ button:focus-visible {
   width: 7px;
   height: 4px;
   animation-duration: 1.4s;
+}
+.confetti i:nth-child(8n + 1) {
+  left: 6%;
+}
+.confetti i:nth-child(8n + 2) {
+  left: 18%;
+}
+.confetti i:nth-child(8n + 3) {
+  left: 30%;
+}
+.confetti i:nth-child(8n + 4) {
+  left: 42%;
+}
+.confetti i:nth-child(8n + 5) {
+  left: 54%;
+}
+.confetti i:nth-child(8n + 6) {
+  left: 66%;
+}
+.confetti i:nth-child(8n + 7) {
+  left: 78%;
+}
+.confetti i:nth-child(8n) {
+  left: 90%;
+}
+.confetti i:nth-child(n + 9) {
+  animation-delay: 0.3s;
+}
+.confetti i.echo {
+  animation-delay: 0.6s;
 }
 @keyframes reward-confetti {
   from {

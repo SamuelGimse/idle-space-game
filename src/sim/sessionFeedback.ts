@@ -1,5 +1,7 @@
 import {
+  equipmentMaxLevel,
   equipmentSpeed,
+  stationEquipmentIds,
 } from '../content/equipmentProgression.ts';
 import {
   roomNameFor,
@@ -7,6 +9,12 @@ import {
 import {
   technologies,
 } from '../content/industryCatalog.ts';
+import {
+  machineBenefits,
+} from '../content/machinePerformance.ts';
+import {
+  equipmentBenefits,
+} from '../content/upgradeBenefits.ts';
 import type {
   FeedbackFact,
 } from './gameFeedback.ts';
@@ -93,6 +101,22 @@ export function sessionFeedbackFacts(session: CrewSession, world: Ship): Feedbac
       value: progress.engineering.branch,
     });
   for (const option of session.equipmentOptions) {
+    const kind = stationEquipmentIds.find((id) => id === option.id);
+    const effects = kind
+      ? equipmentBenefits(
+        kind,
+        Math.min(option.level, equipmentMaxLevel - 1),
+        progress.skills.find((skill) => skill.skill === 'farming')?.speed ?? 1,
+        world.fixtures.some((fixture) => fixture.id === 'advancedProbeCradle'),
+      )
+      : [];
+    const performance = effects
+      .filter((effect) => effect.before !== undefined)
+      .map(
+        (effect) =>
+          `${effect.label}: ${option.level === equipmentMaxLevel ? effect.after : effect.before}`,
+      )
+      .join(' · ');
     const point = feedbackPoint(
       world,
       option.id === 'smelter'
@@ -109,7 +133,7 @@ export function sessionFeedbackFacts(session: CrewSession, world: Ship): Feedbac
       label: feedbackName(option.id),
       value: option.level,
       detail:
-        `${equipmentSpeed(option.level).toFixed(2)}× speed · ${option.benefit}` +
+        `${performance || equipmentSpeed(option.level).toFixed(2) + '× speed'} · ${option.benefit}` +
         (option.id === 'smelter' && option.level >= 20
           ? ' · Titanium smelting available'
           : option.id === 'smelter' && option.level >= 10
@@ -120,6 +144,15 @@ export function sessionFeedbackFacts(session: CrewSession, world: Ship): Feedbac
   }
   for (const machine of session.industry.installed) {
     if (!machine.installed) continue;
+    const performance = machineBenefits(
+      machine.kind,
+      machine.level,
+      machine.level,
+      !machine.id.startsWith('machine:'),
+    )
+      .filter((effect) => effect.label !== 'Output')
+      .map((effect) => effect.label + ': ' + effect.after)
+      .join(' · ');
     if (machine.robotRole || /Bot|Drone|Droid/.test(machine.kind))
       facts.push({
         key: 'robot:' + machine.id,
@@ -133,7 +166,9 @@ export function sessionFeedbackFacts(session: CrewSession, world: Ship): Feedbac
       kind: machine.installed ? 'upgrade' : 'installation',
       label: machine.kind,
       value: machine.installed ? machine.level : 0,
-      detail: `${Math.round(session.industry.operatingEfficiency(machine) * 100)}% operating efficiency`,
+      detail:
+        performance ||
+        `${Math.round(session.industry.operatingEfficiency(machine) * 100)}% operating efficiency`,
       position: {
         x: (machine.point.x + machine.width / 2) * 16,
         y: (machine.point.y + machine.height / 2) * 16,

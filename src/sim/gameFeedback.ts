@@ -51,6 +51,7 @@ export type FeedbackInput = {
   major?: boolean;
   position?: FloorTile;
   exterior?: boolean;
+  celebration?: 'small' | 'large';
 };
 
 export type FeedbackEvent = FeedbackInput & { id: number; time: number };
@@ -265,6 +266,7 @@ export class GameFeedback {
         title,
         source: fact.key,
         lines: [line],
+        ...(evolved ? { celebration: 'large' as const } : {}),
         ...(fact.major !== undefined ? { major: fact.major } : {}),
         ...(fact.position ? { position: fact.position } : {}),
       };

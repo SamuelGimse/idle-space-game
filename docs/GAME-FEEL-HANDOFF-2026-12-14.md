@@ -4,7 +4,7 @@ Owner requested implementation of the complete 30-moment audit and a playable pu
 This is an isolated compact-starter test edition, with its own save database, journal and
 writer lock under `idle-space-game-feedback-test`. Normal published builds retain their
 existing behavior and saves. The original audit is in PR #113; `Arbeidsplan.md` remains the
-single planning worklist.
+single planning worklist. The playtest also integrates the upgrade previews and saved advanced-lighting baseline published at `a44812d`.
 
 ## What to try
 
@@ -21,24 +21,24 @@ modal. Reduced effects and silent playback retain the information.
 
 ## Coverage of the audit
 
-| Audit   | Live source and behavior                                                                                                                                                                                                                       |
-| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| F01–F02 | Confirmed `MiningCannon` impacts distinguish a hit and the final shatter. Existing impact art is retained, with short synthesized blob cues and a bounded particle overlay.                                                                    |
-| F03–F04 | Physical collector receipts, including ambient debris and extra mounts, produce local intake feedback. Actual inventory deposits produce material/quantity readouts; collector buffers are not labelled as stored cargo.                       |
-| F05–F06 | Real skill and overall level changes show old/new levels and actual bonus changes. Simultaneous levels share a result window.                                                                                                                  |
-| F07–F08 | Completed station, cannon, collector, computer and Industry upgrades show the committed new level. Applicable ten-level equipment evolutions get the larger treatment and actual capacity/material benefits.                                   |
-| F09–F10 | Operative rooms and newly online PCs show restored functions, with local celebration and a combined milestone result.                                                                                                                          |
-| F11–F12 | First delivered material types and actual precision output are derived from successful inventory deposits. First-material history is optional backward-compatible save metadata.                                                               |
-| F13–F14 | Installed Industry machines and completed construction sections generate installation results. Planned or partially assembled machines do not qualify. Existing assembly/rendering remains in use.                                             |
-| F15–F16 | Newly available technologies show their catalogued unlocks. Skill paths and active specialization tiers expose their actual effects; free branch changes remain small notices.                                                                 |
-| F17–F18 | Pip, Humanoid and installed robot readiness generate milestones. Actual automated production delivery gets its first-delivery acknowledgement. Charging and repeated routine hauling remain quiet.                                             |
-| F19–F20 | Primary and fleet drone departures, probe departures, and completed return counters generate launch notices and expedition results. Physical deposits retain their own cargo quantities.                                                       |
-| F21–F24 | New archive evidence drives discovery, decoded history and returned biological specimen feedback. Salvage uses the registered materials and generated item, not a new loot roll. Svale log entries receive a one-time archive acknowledgement. |
-| F25     | Completed specimen analysis and activation use the actual analyzed state, available slots and specimen bonus.                                                                                                                                  |
-| F26–F27 | Harvest and refrigerator delivery have separate receipts. Consumed meals and positive Ellie activity changes produce small family notices using existing approved animation.                                                                   |
-| F28     | Actual tank-feed consumption and available installed generation mark working connections. A planned pipe alone is not described as flowing.                                                                                                    |
-| F29     | Successful autopilot arrival callbacks and actual orbit selection produce navigation acknowledgement. Cancelled routes do not report arrival.                                                                                                  |
-| F30     | Validated production and restoration orders get positive queue acknowledgements. Construction retains its existing placement validation and button feedback.                                                                                   |
+| Audit   | Live source and behavior                                                                                                                                                                                                                                                                           |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F01–F02 | Confirmed `MiningCannon` impacts distinguish a hit and the final shatter. Existing impact art is retained, with short synthesized blob cues and a bounded particle overlay.                                                                                                                        |
+| F03–F04 | Physical collector receipts, including ambient debris and extra mounts, produce local intake feedback. Actual inventory deposits produce material/quantity readouts; collector buffers are not labelled as stored cargo.                                                                           |
+| F05–F06 | Real skill and overall level changes show old/new levels and actual bonus changes. Simultaneous levels share a result window.                                                                                                                                                                      |
+| F07–F08 | Completed station, cannon, collector, computer and Industry upgrades show the committed new level. Applicable ten-level equipment evolutions get the larger treatment and actual capacity/material benefits.                                                                                       |
+| F09–F10 | Operative rooms and newly online PCs show restored functions, with local celebration and a combined milestone result.                                                                                                                                                                              |
+| F11–F12 | First delivered material types and actual precision output are derived from successful inventory deposits. First-material history is optional backward-compatible save metadata.                                                                                                                   |
+| F13–F14 | Installed Industry machines and completed construction sections generate installation results. Planned or partially assembled machines do not qualify. Existing assembly/rendering remains in use.                                                                                                 |
+| F15–F16 | Newly available technologies show their catalogued unlocks. Skill paths and active specialization tiers expose their actual effects; free branch changes remain small notices.                                                                                                                     |
+| F17–F18 | Pip, Humanoid and installed robot readiness generate milestones. Actual automated production delivery gets its first-delivery acknowledgement. Charging and repeated routine hauling remain quiet.                                                                                                 |
+| F19–F20 | Primary and fleet drone departures, probe departures, and completed return counters generate launch notices and expedition results. Physical deposits retain their own cargo quantities.                                                                                                           |
+| F21–F24 | New archive evidence drives discovery, decoded history and returned biological specimen feedback. Coffin recovery receives its own result. Subsequent salvage uses the registered materials and generated item, not a new loot roll. Svale log entries receive a one-time archive acknowledgement. |
+| F25     | Completed specimen analysis and activation use the actual analyzed state, available slots and specimen bonus.                                                                                                                                                                                      |
+| F26–F27 | Harvest and refrigerator delivery have separate receipts. Consumed meals and positive Ellie activity changes produce small family notices using existing approved animation.                                                                                                                       |
+| F28     | Actual tank-feed consumption and available installed generation mark working connections. A planned pipe alone is not described as flowing.                                                                                                                                                        |
+| F29     | Successful autopilot arrival callbacks and actual orbit selection produce navigation acknowledgement. Cancelled routes do not report arrival.                                                                                                                                                      |
+| F30     | Validated production and restoration orders get positive queue acknowledgements. Construction retains its existing placement validation and button feedback.                                                                                                                                       |
 
 ## Implementation and invariants
 
@@ -60,8 +60,8 @@ and policy describe the opt-in cues, quiet routine notices and no-replay behavio
 
 ## Verification and publication
 
-The source passed `npm run verify`: formatting, lint, strict Vue/TypeScript, 460 tests in
-67 files, the Vite build and all thirteen smoke suites. The new tests cover actual salvage
+The source passed `npm run verify`: formatting, lint, strict Vue/TypeScript, 465 tests in
+68 files, the Vite build and all thirteen smoke suites. The new tests cover actual salvage
 receipts, collision callbacks, physical restoration and level-up, cancellation/load silence,
 bounded fragment bursts, result grouping and read-only auditions.
 

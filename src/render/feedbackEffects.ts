@@ -64,7 +64,7 @@ export class FeedbackEffects {
             event.kind,
           )
         ) {
-          const count = Math.min(particles, 16);
+          const count = Math.min(particles, event.celebration === 'large' ? 32 : 16);
           particles -= count;
           for (let index = 0; index < count; index++) {
             const angle = (index * 2.399 + event.id) % (Math.PI * 2);

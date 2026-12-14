@@ -102,6 +102,8 @@ def run(browser, url, output):
         if number in MAJOR:
             expect(dialog).to_be_visible()
             expect(dialog).to_contain_text('Preview only')
+            if number in (7, 8):
+                expect(dialog.locator('.confetti i')).to_have_count(32 if number == 8 else 16)
             expect(dialog.get_by_role('button', name='Continue', exact=True)).to_be_focused()
             if number in (5, 7, 22):
                 page.keyboard.press('Tab')
@@ -130,6 +132,13 @@ def run(browser, url, output):
         preview(page, number)
         page.clock.run_for(650)
         assert page.evaluate('feedbackAudioProbe.starts') > before, f'No synthesized cue for F{number:02}'
+        if number == 22:
+            page.evaluate("Object.defineProperty(document, 'hidden', {configurable: true, value: true}); document.dispatchEvent(new Event('visibilitychange'));")
+            page.clock.run_for(100)
+            expect(page.get_by_role('dialog')).to_be_visible()
+            page.evaluate("Object.defineProperty(document, 'hidden', {configurable: true, value: false}); document.dispatchEvent(new Event('visibilitychange'));")
+            page.clock.run_for(100)
+            expect(page.get_by_role('dialog')).to_be_visible()
         dismiss(page)
         time.sleep(0.65)
     page.get_by_role('button', name='Settings', exact=True).click()
@@ -214,6 +223,22 @@ def run(browser, url, output):
     report['physicalProgressAndOldSave'] = {'titles': titles, 'mechanicsXP': final['current']['crewXp']['mechanics']}
     assert not errors, errors
     context.close()
+    context = browser.new_context(viewport={'width': 1280, 'height': 900})
+    context.add_init_script(f'localStorage.setItem({json.dumps(JOURNAL)}, {json.dumps(json.dumps(seeded))});')
+    page = context.new_page()
+    page.clock.install(time=0)
+    page.clock.pause_at(0)
+    page.goto(url)
+    expect(page.locator('canvas.deck')).to_have_attribute('data-renderer', re.compile('canvas2d|webgl2'))
+    expect(page.get_by_role('dialog')).not_to_be_visible()
+    page.clock.fast_forward(10000)
+    page.clock.run_for(150)
+    expect(page.get_by_role('dialog')).not_to_be_visible()
+    caught_up = save(page)
+    assert 'storage' not in caught_up['current']['restoration']['locked']
+    assert caught_up['current']['crewXp']['mechanics'] >= 120
+    context.close()
+    report['catchup'] = 'progress preserved without old one-shot modals'
     (output / 'report.json').write_text(json.dumps(report, indent=2) + '\n')
     print(json.dumps(report))
 

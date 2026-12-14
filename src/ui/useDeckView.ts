@@ -806,8 +806,10 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
     ) {
       feedbackGeneration = session.feedback.generation;
       feedbackCursor = session.feedback.latestId;
-      rewardQueue.value = [];
-      rewardOpened.value = false;
+      if (!document.hidden && session.feedback.presenting) {
+        rewardQueue.value = [];
+        rewardOpened.value = false;
+      }
       feedbackToast.value = null;
     } else {
       const events = session.feedback.since(feedbackCursor);

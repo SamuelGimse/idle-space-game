@@ -42,6 +42,7 @@ export const feedbackExamples: readonly { id: string; label: string; event: Feed
     kind: kind as FeedbackKind,
     title: title ?? '',
     source: 'Preview only · no cargo or XP awarded',
+    ...(id === 'F08' ? { celebration: 'large' as const } : {}),
     lines:
       kind === 'salvage'
         ? [
