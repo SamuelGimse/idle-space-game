@@ -4,9 +4,16 @@ import {
   ref,
 } from 'vue';
 
+import {
+  buildCapabilities,
+} from '../content/buildBenefits.ts';
 import type {
   FurnaceRecipeId,
 } from '../content/recipes.ts';
+import {
+  cannonBenefits,
+  collectorBenefits,
+} from '../content/upgradeBenefits.ts';
 import type {
   SpriteSet,
 } from '../render/crew.ts';
@@ -39,6 +46,9 @@ import {
 import {
   default as BuildQueuePanel,
 } from './BuildQueuePanel.vue';
+import {
+  default as CapabilityPreview,
+} from './CapabilityPreview.vue';
 import {
   default as CrewSkills,
 } from './CrewSkills.vue';
@@ -124,6 +134,9 @@ import {
   default as UpgradeActions,
 } from './UpgradeActions.vue';
 import {
+  default as UpgradePreview,
+} from './UpgradePreview.vue';
+import {
   type DeckPanel,
   useDeckView,
 } from './useDeckView.ts';
@@ -207,6 +220,8 @@ const {
   soundEnabled,
   toggleSound,
   reducedEffects,
+  advancedLighting,
+  toggleAdvancedLighting,
   toggleEffects,
   buildRows,
   placementActive,
@@ -1789,6 +1804,10 @@ function changeTransportPolicy(event: Event): void {
             <template
               v-else-if="panel === 'room' && !placementActive"
             >
+              <CapabilityPreview
+                :capability="buildCapabilities(selectedBuiltSection?.kind ?? restoreRoom.roomId)"
+                compact
+              />
               <details
                 v-if="starterDeck && !restoreRoom.locked && constructionAvailable"
               >
@@ -2085,6 +2104,10 @@ function changeTransportPolicy(event: Event): void {
               >
                 {{ miningReadout.automatic ? 'Automatic: On' : 'Automatic: Off' }}
               </button>
+              <UpgradePreview
+                v-if="miningReadout.next && !miningReadout.upgrade"
+                :effects="cannonBenefits(miningReadout.cannon, miningReadout.next)"
+              />
               <ResourceAction
                 v-if="miningReadout.next && !miningReadout.upgrade"
                 label="Upgrade cannon"
@@ -2177,6 +2200,9 @@ function changeTransportPolicy(event: Event): void {
                 v-if="miningReadout.collectorNext && !miningReadout.collectorUpgrade"
               >
                 <small>Next level · {{ miningReadout.collectorNext.seconds }} s active work</small>
+                <UpgradePreview
+                  :effects="collectorBenefits(miningReadout.collector, miningReadout.collectorNext)"
+                />
                 <ResourceAction
                   label="Upgrade collector"
                   :cost="miningReadout.collectorCost"
@@ -2325,6 +2351,24 @@ function changeTransportPolicy(event: Event): void {
                   <PixelIcon
                     name="lamp"
                   />Effects<span
+                    class="toggle"
+                    aria-hidden="true"
+                  />
+                </button>
+                <button
+                  type="button"
+                  :aria-pressed="advancedLighting"
+                  :aria-label="
+                    advancedLighting ? 'Advanced lighting: On' : 'Advanced lighting: Off'
+                  "
+                  title="Dynamic lighting and shadows. Off uses simpler graphics."
+                  @click="toggleAdvancedLighting"
+                >
+                  <PixelIcon
+                    name="lamp"
+                  />Advanced lighting
+                  <span>{{ advancedLighting ? 'On' : 'Off' }}</span>
+                  <span
                     class="toggle"
                     aria-hidden="true"
                   />

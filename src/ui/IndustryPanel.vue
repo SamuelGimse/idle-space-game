@@ -5,6 +5,10 @@ import {
 } from 'vue';
 
 import {
+  deviceCapabilities,
+  materialCapabilities,
+} from '../content/buildBenefits.ts';
+import {
   extractionFamilies,
   extractionRecipes,
   fixtureRecipes,
@@ -18,15 +22,25 @@ import {
   roomFittings,
 } from '../content/industryRooms.ts';
 import {
+  installedMachineLevels,
+  machineBenefits,
+  machineTracks,
+  upgradedKinds,
+} from '../content/machinePerformance.ts';
+import {
   isMaterialId,
   type MaterialAmount,
   materialNames,
 } from '../content/materials.ts';
 import {
   isRecipeId,
+  recipeFor,
   type RecipeId,
   recipeInputs,
 } from '../content/recipes.ts';
+import {
+  change,
+} from '../content/upgradeBenefits.ts';
 import type {
   MaterialCost,
 } from '../sim/materialCost.ts';
@@ -36,6 +50,9 @@ import type {
 import type {
   Room,
 } from '../sim/ship.ts';
+import {
+  default as CapabilityPreview,
+} from './CapabilityPreview.vue';
 import {
   default as IndustryArt,
 } from './IndustryArt.vue';
@@ -48,6 +65,9 @@ import {
 import {
   default as ResourceCost,
 } from './ResourceCost.vue';
+import {
+  default as UpgradePreview,
+} from './UpgradePreview.vue';
 
 const props = defineProps<{
   session: CrewSession;
@@ -169,6 +189,28 @@ function costFor(inputs: readonly MaterialAmount[]): MaterialCost {
     })),
   };
 }
+function installationEffects(kind: string) {
+  const previous = upgradedKinds[kind];
+  const target = model.value.machines.find(
+    (unit) =>
+      unit.kind === previous &&
+      unit.installed &&
+      (!selectedMachine.value || unit.id === selectedMachine.value),
+  );
+  const level = installedMachineLevels[kind] ?? target?.level ?? 1;
+  const effects = machineBenefits(kind, target?.level ?? level, level)
+    .filter((effect) => effect.label !== 'Output')
+    .map((effect) => (target ? effect : { label: effect.label, after: effect.after }));
+  if (previous) {
+    const oldProducts = new Set(
+      deviceCapabilities(previous).products.map((product) => product.name),
+    );
+    for (const product of deviceCapabilities(kind).products)
+      if (!oldProducts.has(product.name)) effects.push({ label: 'Unlocks', after: product.name });
+    effects.unshift({ label: 'Replaces', after: previous });
+  }
+  return effects;
+}
 const recipes = computed(() =>
   [...industryRecipes, ...extractionRecipes, ...fixtureRecipes]
     .filter((entry) => entry.label.toLowerCase().includes(query.value.toLowerCase()))
@@ -198,6 +240,10 @@ const recipes = computed(() =>
             ? 'Waiting for materials'
             : ''),
         disabled: !!requirement || !props.session.canOrder || !props.session.workshopRestored,
+        effects: entry.installs ? installationEffects(entry.installs) : [],
+        capability: entry.output
+          ? materialCapabilities(entry.output.material)
+          : deviceCapabilities(entry.installs ?? entry.label),
       };
     }));
 const recipe = computed(
@@ -218,9 +264,57 @@ const tech = computed(
 );
 const upgrades = computed(() => {
   void model.value;
-  return industryUpgrades.filter(
-    (entry) => !props.session.industry.requirement(entry.id as RecipeId, machine.value?.id),
-  );
+  const unit = machine.value;
+  if (!unit) return [];
+  const levels = industryUpgrades
+    .filter(
+      (entry) => machineTracks[entry.track]?.includes(unit.kind) && entry.level === unit.level + 1,
+    )
+    .map((entry) => ({
+      id: entry.id,
+      name: entry.name,
+      time: entry.time,
+      effects: machineBenefits(unit.kind, unit.level, entry.level, !unit.id.startsWith('machine:')),
+    }));
+  const replacements = industryRecipes
+    .filter((entry) => entry.installs && upgradedKinds[entry.installs] === unit.kind)
+    .map((entry) => ({
+      id: entry.id,
+      name: entry.label,
+      time: entry.durationSeconds,
+      effects: installationEffects(entry.installs ?? entry.label),
+    }));
+  return [...levels, ...replacements].map((entry) => ({
+    ...entry,
+    cost: costFor(recipeInputs(recipeFor(entry.id as RecipeId))),
+    requirement: props.session.industry.requirement(entry.id as RecipeId, unit.id),
+  }));
+});
+const refitEffects = computed(() =>
+  machine.value && machine.value.level < 5
+    ? machineBenefits(
+      machine.value.kind,
+      machine.value.level,
+      machine.value.level + 1,
+      !machine.value.id.startsWith('machine:'),
+    )
+    : []);
+const findEffects = computed(() => {
+  const item = find.value;
+  if (!item || item.level >= 5) return [];
+  const source = item.echoSourceId
+    ? model.value.finds.find((entry) => entry.id === item.echoSourceId)
+    : item;
+  if (!source) return [];
+  const bonus = Math.max(0, source.traits.efficiency / source.drawback - 1) * 100;
+  return [
+    change(
+      'Equipped work bonus',
+      bonus * (1 + (source.level - 1) * 0.1),
+      bonus * (1 + (source.level - 1 + (item.echoSourceId ? 0 : 1)) * 0.1),
+      '%',
+    ),
+  ];
 });
 const droneTarget = ref('');
 const drones = computed(() => {
@@ -411,6 +505,12 @@ function assignFluid(id: string, event: Event): void {
         </div>
         <ResourceCost
           :cost="recipe.cost"
+        />
+        <UpgradePreview
+          :effects="recipe.effects"
+        />
+        <CapabilityPreview
+          :capability="recipe.capability"
         />
         <label
           v-if="recipe.installs"
@@ -698,16 +798,37 @@ function assignFluid(id: string, event: Event): void {
               name="build"
             />Refit L{{ machine.level + 1 }}
           </button>
-          <button
+          <UpgradePreview
+            v-if="
+              machine.mount &&
+                machine.level < 5 &&
+                extractionFamilies.some(([name]) => name === machine?.kind)
+            "
+            :effects="refitEffects"
+          />
+          <div
             v-for="upgrade in upgrades"
             :key="upgrade.id"
-            type="button"
-            @click="order(upgrade.id, machine.id)"
+            class="upgrade-option"
           >
-            <PixelIcon
-              name="build"
-            />{{ upgrade.name }}
-          </button>
+            <UpgradePreview
+              :effects="upgrade.effects"
+            />
+            <ResourceCost
+              :cost="upgrade.cost"
+            />
+            <small>{{ upgrade.time }} s work</small>
+            <small
+              v-if="upgrade.requirement"
+            >{{ upgrade.requirement }}</small>
+            <button
+              type="button"
+              :disabled="!!upgrade.requirement || !session.canOrder"
+              @click="order(upgrade.id, machine.id)"
+            >
+              {{ upgrade.name }}
+            </button>
+          </div>
         </div>
         <div
           v-if="drones.some((unit) => unit.id === machine?.id)"
@@ -1026,6 +1147,9 @@ function assignFluid(id: string, event: Event): void {
           <span>{{ find.age }} years</span><span>L{{ find.level }} · {{ find.location }}</span>
         </div>
         <small>{{ find.origin }}</small><small>{{ find.history }}</small>
+        <UpgradePreview
+          :effects="findEffects"
+        />
         <button
           v-if="!find.analyzed"
           type="button"
@@ -1144,6 +1268,13 @@ function assignFluid(id: string, event: Event): void {
 <style scoped>
 .machine-stage.furnace-working {
   background: radial-gradient(ellipse at center, #d66a2770, transparent 72%);
+}
+.upgrade-option {
+  display: grid;
+  gap: 5px;
+  width: 100%;
+  padding: 6px;
+  border: 1px solid #37535c;
 }
 .machine-stage.furnace-working :deep(svg),
 .machine-stage.furnace-working :deep(img) {

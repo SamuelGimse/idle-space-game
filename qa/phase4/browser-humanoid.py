@@ -100,10 +100,11 @@ def run(page, origin, output, width, old_save):
     assert abs(completed['crewXp']['robotics'] - 120) < 1e-6
     assert completed['robotProcessor']['requests'] == [{'id': 'humanoid', 'role': 'repairBot'}]
     import_save(page, completed)
-    page.clock.fast_forward(12000)
+    open_robot(page)
+    until(page, lambda: panel.get_by_text('Inspecting systems', exact=True).is_visible(),
+          seconds=24, increment=1)
     after = export_save(page)
     assert after['restoration']['humanoidCommissioned']
-    assert after['humanoid']['inspection'] or after['humanoid']['travel']['order']
     page.screenshot(path=output / f'humanoid-online-{width}.png')
 
     # A real damage checkpoint must send the second actor to the actual furnace.
@@ -185,6 +186,7 @@ def main():
     parser.add_argument('--output', type=Path, default=Path(gettempdir()) / 'idle-space-humanoid-qa')
     parser.add_argument('--old-save', type=Path)
     parser.add_argument('--factory-save', type=Path)
+    parser.add_argument('--angle', choices=['swiftshader', 'd3d11'])
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     server = ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory=ROOT / 'dist'))
@@ -192,7 +194,8 @@ def main():
     worker.start()
     try:
         with sync_playwright() as playwright:
-            browser = playwright.chromium.launch()
+            browser = playwright.chromium.launch(args=(['--use-angle=' + args.angle] +
+                (['--enable-unsafe-swiftshader'] if args.angle == 'swiftshader' else [])) if args.angle else [])
             if args.factory_save:
                 context = browser.new_context(viewport={'width': 1440, 'height': 900}, accept_downloads=True)
                 try:

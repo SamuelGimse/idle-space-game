@@ -2,6 +2,9 @@
 import {
   default as cannonImage,
 } from '../assets/mining/cannonBase.png';
+import {
+  cannonBenefits,
+} from '../content/upgradeBenefits.ts';
 import type {
   CrewSession,
 } from '../sim/session.ts';
@@ -20,6 +23,9 @@ import {
 import {
   default as ResourceAction,
 } from './ResourceAction.vue';
+import {
+  default as UpgradePreview,
+} from './UpgradePreview.vue';
 
 defineProps<{
   mining: NonNullable<CrewSession['miningReadout']>;
@@ -127,6 +133,10 @@ function label(id: BowCannonId): string {
         >
           Repair
         </button>
+        <UpgradePreview
+          v-if="mining.next && !mining.upgrade"
+          :effects="cannonBenefits(mining.cannon, mining.next)"
+        />
         <ResourceAction
           v-if="mining.next && !mining.upgrade"
           label="Upgrade pair"

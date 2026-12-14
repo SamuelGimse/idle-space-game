@@ -34,6 +34,10 @@ import {
 import type {
   SvaleLogEntry,
 } from '../content/svaleLog.ts';
+import {
+  loadAdvancedLighting,
+  saveAdvancedLighting,
+} from '../platform/displayPreferences.ts';
 import type {
   ShipCamera,
 } from '../render/camera.ts';
@@ -167,6 +171,7 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
   const routeMode = ref(false);
   const ambient = ref(world.starterDeck ? 15 : 44);
   const reducedEffects = ref(window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const advancedLighting = ref(loadAdvancedLighting());
   const soundEnabled = ref(false);
   const rewardQueue = shallowRef<RewardBundle[]>([]);
   const rewardOpened = ref(false);
@@ -697,6 +702,7 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
       ambient: ambient.value / 100,
       reducedEffects: reducedEffects.value,
       feedback: session.feedback,
+      advancedLighting: advancedLighting.value,
       route: route.value,
       showRoute: controls.value && activeRoute.value,
       grid:
@@ -1761,6 +1767,11 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
     soundEnabled,
     toggleSound,
     reducedEffects,
+    advancedLighting,
+    toggleAdvancedLighting: () => {
+      advancedLighting.value = !advancedLighting.value;
+      saveAdvancedLighting(advancedLighting.value);
+    },
     toggleEffects: () => {
       reducedEffects.value = !reducedEffects.value;
     },
