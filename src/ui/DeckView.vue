@@ -928,9 +928,15 @@ function changeTransportPolicy(event: Event): void {
           <button
             v-if="starterDeck"
             type="button"
+            class="survey-trigger"
             @click="openDeepSpace()"
           >
-            Deep Space
+            <PixelIcon
+              name="route"
+            />
+            Deep Space <span
+              aria-hidden="true"
+            >›</span>
           </button>
         </template>
         <ResourceAction

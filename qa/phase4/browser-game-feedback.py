@@ -105,7 +105,8 @@ def check_icon(page, number):
     assert not icon.locator('text, image').count()
     rect = icon.bounding_box()
     size = page.viewport_size
-    assert rect and rect['width'] >= 64 and rect['height'] >= 64, rect
+    # Compact horizontal headers retain the pixel artwork at 48px or larger.
+    assert rect and rect['width'] >= 48 and rect['height'] >= 48, rect
     assert rect['y'] >= 0 and rect['y'] + rect['height'] <= size['height'], rect
     assert rect['x'] >= 0 and rect['x'] + rect['width'] <= size['width'], rect
     expect(dialog.get_by_role('button', name='Continue', exact=True)).to_be_visible()

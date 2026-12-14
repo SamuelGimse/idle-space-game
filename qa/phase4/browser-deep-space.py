@@ -310,6 +310,7 @@ def desktop(browser, origin, path, previous, screenshots):
     listing = scan_ghost(survey)
 
     button(survey, 'Galactic map').click()
+    survey.locator('.coordinates summary').click()
     survey.get_by_role('spinbutton', name='Sector X').fill('0')
     survey.get_by_role('spinbutton', name='Sector Y').fill('-2')
     button(survey, 'Plot sector course').click()

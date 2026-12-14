@@ -12,6 +12,24 @@
 
 42e applies the existing meal patch to the actual 42d HTML rather than the older 42c TypeScript source. The patch introduces physical portion collection, scheduled meals, food reservation and return, and temporary food bonuses as documented in [the experiment](../experiments/42e-meals/README.md). The experimental IndexedDB database, local storage journal and writer lock have separate names. Export a stable save before testing. Do not import an experimental save back into the stable build.
 
+## Manual-flight magnetic collection — 14 December 2026
+
+An engaged pull now carries asteroid fragments with the moving ship while drawing them into the magnet. This prevents the ship from outrunning its own collector during manual flight. In-progress pulls survive save/load; power loss releases the pull. Collection range, pull speed and physical unloading are unchanged.
+
+## Compact panels and radar — 14 December 2026
+
+Selected radar contacts now appear below the map in a single instrument. Shared
+panels have smaller type and lighter controls. Deep Space uses compact tabs,
+with coordinates and region information behind disclosures; short landscape
+screens place the destination beside the map. Reward dialogs keep their pixel
+art in a compact header with one row of actions.
+
+Source `e4f394baaad2181fd5cfc70d17b766452db253b6` includes the latest published
+manual-flight magnet fix. The [UI handoff](GAME-FEEL-HANDOFF-2026-12-14.md)
+records files, validation and next acceptance. Existing saves and the 12 m/s
+starting drive are retained. [Build metadata](starter-deck-build.json) pins the
+published bytes and the current check scope.
+
 ## Balanced starter flight — 14 December 2026
 
 The compact starter now begins at 12 m/s, following owner feedback on the

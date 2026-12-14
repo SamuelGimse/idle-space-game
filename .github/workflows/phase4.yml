@@ -147,8 +147,12 @@ jobs:
         run: python qa/phase4/browser-minimal-flight.py
       - name: Quiet starter and persistent work queue
         run: python qa/phase4/browser-work-strip.py
+      - name: Compact panels, radar stacking and exploration disclosures
+        run: python qa/phase4/browser-compact-panels.py
       - name: Multi-touch manual ship controls
         run: python qa/phase4/browser-touch-flight.py
+      - name: Moving manual-flight magnet and saved custody
+        run: python qa/phase4/browser-manual-magnet.py
       - name: Clickable restoration and finished-output signals
         run: python qa/phase4/browser-deck-signals.py
       - name: Live Vue radar navigation

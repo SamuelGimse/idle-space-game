@@ -244,18 +244,18 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .reward-modal {
-  width: min(540px, calc(100vw - 28px));
+  width: min(440px, calc(100vw - 24px));
   max-height: calc(100dvh - 32px);
   padding: 0;
   overflow: auto;
-  border: 2px solid #c4a276;
+  border: 1px solid #6b8c7d;
   border-radius: 7px;
-  background: #111b20;
-  color: #e9e0cf;
-  box-shadow:
-    0 18px 80px #000a,
-    inset 0 0 0 4px #23343b;
-  font: inherit;
+  background: var(--ui-surface, #101a20f5);
+  color: var(--ui-text, #dce6dc);
+  box-shadow: 0 16px 48px #0009;
+  font:
+    400 12px/1.4 'Fira Code',
+    monospace;
 }
 .reward-modal::backdrop {
   background: #030a11b8;
@@ -263,55 +263,72 @@ onBeforeUnmount(() => {
 }
 header {
   position: relative;
-  padding: 22px 24px 19px;
-  text-align: center;
-  border-bottom: 1px solid #465052;
-  background: radial-gradient(ellipse at top, #374644, #182329 75%);
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 3px 12px;
+  align-items: center;
+  padding: 16px 40px 16px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--ui-border, #395157);
+  background: #a4c4a606;
 }
 .eyebrow {
+  grid-area: 1 / 2;
   display: block;
-  margin: 8px 0 7px;
-  font-size: 10px;
-  letter-spacing: 0.2em;
+  margin: 0;
+  font-size: 9px;
+  letter-spacing: 0.1em;
   color: #a3bcad;
 }
 .emblem {
+  grid-area: 1 / 1 / 4 / 2;
   display: inline-grid;
   place-items: center;
-  width: 88px;
-  height: 88px;
+  width: 64px;
+  height: 64px;
   background: radial-gradient(ellipse, #b4cfa31c, transparent 72%);
 }
 .emblem :deep(svg) {
-  width: 80px;
-  height: 80px;
+  width: 56px;
+  height: 56px;
 }
 h2 {
+  grid-area: 2 / 2;
   margin: 0;
-  font-size: clamp(24px, 5vw, 32px);
+  font-size: 20px;
   color: #ffda9f;
   line-height: 1.2;
 }
 header p {
-  margin: 9px 0 0;
-  font-size: 11px;
+  grid-area: 3 / 2;
+  margin: 0;
+  font-size: 10px;
   color: #b1c4be;
 }
 .close {
   position: absolute;
-  right: 9px;
-  top: 9px;
+  right: 3px;
+  top: 3px;
   display: grid;
   place-items: center;
   padding: 5px;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  background: transparent;
+}
+.close :deep(svg) {
+  width: 12px;
+  height: 12px;
+  fill: currentcolor;
 }
 .results {
   display: grid;
-  gap: 10px;
-  padding: 16px;
+  gap: 8px;
+  padding: 12px;
 }
 .result-card {
-  padding: 12px;
+  padding: 10px;
   border: 1px solid #3c5054;
   background: #18262b;
 }
@@ -340,7 +357,7 @@ header p {
   display: flex;
   gap: 10px;
   align-items: center;
-  padding: 10px 0;
+  padding: 8px 0;
   border-top: 1px solid #334348;
 }
 .line-icon {
@@ -373,22 +390,24 @@ header p {
   background: #aa7bef0a;
 }
 .level-card .result-value {
-  font-size: 23px;
+  font-size: 20px;
   color: #c1ecc2;
 }
 footer {
   position: sticky;
   bottom: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
-  padding: 14px 16px 16px;
+  padding: 10px 12px 12px;
   background: #111b20f5;
-  border-top: 1px solid #3b4c4f;
+  border-top: 1px solid var(--ui-border, #395157);
 }
 button {
   font: inherit;
   cursor: pointer;
   border: 1px solid #5e6a65;
+  border-radius: 4px;
   color: #d4e2d8;
   background: #233438;
   min-height: 34px;
@@ -400,14 +419,17 @@ button:focus-visible {
 .continue {
   display: flex;
   justify-content: space-between;
-  padding: 12px 15px;
-  background: #dfbd83;
-  color: #1d2424;
-  font-weight: 700;
-  min-height: 44px;
+  padding: 8px 12px;
+  background: #314d40;
+  border-color: #789c82;
+  color: #e0edda;
+  font-weight: 600;
+  min-height: 38px;
 }
 .inspect {
   font-size: 11px;
+  padding: 6px 10px;
+  border-color: transparent;
   background: transparent;
 }
 .confetti {
@@ -514,15 +536,20 @@ button:focus-visible {
 }
 @media (max-width: 480px) {
   header {
-    padding: 20px 15px 15px;
+    grid-template-columns: 52px minmax(0, 1fr);
+    gap: 3px 8px;
+    padding: 12px 36px 12px 10px;
   }
   .emblem {
-    width: 76px;
-    height: 76px;
+    width: 52px;
+    height: 52px;
   }
   .emblem :deep(svg) {
-    width: 72px;
-    height: 72px;
+    width: 48px;
+    height: 48px;
+  }
+  h2 {
+    font-size: 18px;
   }
   .results {
     padding: 10px;
@@ -532,6 +559,16 @@ button:focus-visible {
   }
   .result-value {
     font-size: 13px;
+  }
+}
+@media (pointer: coarse) {
+  button,
+  .continue {
+    min-height: 44px;
+  }
+  .close {
+    width: 44px;
+    height: 44px;
   }
 }
 </style>

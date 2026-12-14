@@ -298,7 +298,27 @@ npm run verify
 python qa/phase4/browser-starter.py
 ```
 
+## Compact panels and exploration
+
+Radar uses one instrument panel: the selected contact, distance, previous/next
+controls and Inspect appear immediately below the map. Deep Space is its footer
+action. Inspect remains separate from setting a course.
+
+Deep Space has Map, Contacts and Archive tabs. Its map shows the selected sector
+and Set course action first; expand Coordinates to enter a sector or Map details
+for the legend, biome description and region address. The light switch is in the
+header. In short landscape screens the selected sector sits beside the map.
+
+Equipment, Settings and other shared panels use contained dark surfaces, smaller
+type and lightweight controls. Reward dialogs keep the original pixel emblems
+in a compact header and place their actions on one row. Ordinary action controls
+retain 44-pixel touch areas even where their visible icons are small. Verify with
+`python qa/phase4/browser-compact-panels.py`; it checks six viewport sizes,
+stacked radar geometry, disclosures, input, panel bounds and touch controls.
+
 ## Mobile manual flight
+
+An engaged magnetic pull now follows ship movement, including asteroid fragments collected while Callum pilots and after a saved game resumes. Power, range and buffer limits still apply; materials enter storage only through the existing unloading workflow.
 
 Compact flight uses a base top speed of 12 m/s (192 world pixels/s), with
 4 m/s² acceleration before cargo mass and 6 m/s² braking. This is twice

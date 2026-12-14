@@ -17,6 +17,9 @@ import {
   default as FlightInstrument,
 } from './FlightInstrument.vue';
 import {
+  default as PixelIcon,
+} from './PixelIcon.vue';
+import {
   default as RadarMap,
 } from './RadarMap.vue';
 import {
@@ -93,10 +96,13 @@ function step(direction: number): void {
         <button
           v-if="compact && closable"
           type="button"
+          class="radar-close"
           aria-label="Close panel"
           @click="emit('close')"
         >
-          ×
+          <PixelIcon
+            name="close"
+          />
         </button>
       </header>
       <RadarMap
@@ -122,7 +128,7 @@ function step(direction: number): void {
         </button>
       </div>
       <slot
-        v-if="!flightOnly"
+        v-if="!flightOnly && !compact"
         name="survey"
       />
       <small
@@ -186,6 +192,10 @@ function step(direction: number): void {
         <strong
           :title="target?.name"
         >{{ target?.name ?? 'No targets' }}</strong>
+        <small
+          v-if="compact && target"
+          class="contact-summary"
+        >{{ target.distance }} px · {{ displayIndex }}</small>
         <button
           type="button"
           :disabled="targets.length < 2"
@@ -230,6 +240,14 @@ function step(direction: number): void {
         {{ target.orbit.active ? 'Exit orbit' : 'Enter orbit' }}
       </button>
     </aside>
+    <div
+      v-if="compact && !flightOnly"
+      class="survey-link"
+    >
+      <slot
+        name="survey"
+      />
+    </div>
   </div>
 </template>
 
@@ -331,8 +349,123 @@ small {
   min-height: 44px;
   height: auto;
 }
-.compact .target-actions button {
+.radar-overlay.compact {
+  position: absolute;
+  inset: var(--edge-top) auto auto var(--edge-left);
+  z-index: 2;
+  display: grid;
+  width: clamp(168px, 46vw, 192px);
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - var(--edge-top) - var(--toolbar-overlay-height) - 12px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px;
+  gap: 8px;
+  border: 1px solid var(--ui-border, #395157);
+  border-radius: 8px;
+  background: var(--ui-surface, #101a20f5);
+  box-shadow: 0 8px 24px #0006;
+  pointer-events: auto;
+}
+.compact .radar-instrument {
+  position: static;
   width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--ui-text, #dce6dc);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.compact header {
+  position: relative;
+  min-height: 28px;
+  padding-inline-end: 32px;
+}
+.compact header strong {
+  color: var(--ui-muted, #a1b7b1);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.compact button {
+  padding: 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ui-text, #dce6dc);
+}
+.compact button:hover,
+.compact button:focus-visible {
+  background: #b4ddcb12;
+}
+.compact header .radar-close {
+  position: absolute;
+  inset: -8px -6px auto auto;
+  width: 44px;
+  height: 44px;
+}
+.radar-close :deep(svg) {
+  width: 12px;
+  height: 12px;
+  fill: currentcolor;
+}
+.compact :deep(.map) {
+  border: 0;
+  border-radius: 4px;
+}
+.compact .telemetry-corner {
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  gap: 2px 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--ui-border, #395157);
+}
+.compact .target-controls,
+.compact .target-actions {
+  display: contents;
+}
+.compact .target-controls strong {
+  grid-area: 1 / 1 / 2 / -1;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+  font-weight: 600;
+}
+.compact .contact-summary {
+  grid-area: 2 / 1 / 3 / -1;
+  color: var(--ui-muted, #a1b7b1);
+  font-size: 10px;
+}
+.compact .target-controls button:first-child {
+  grid-area: 3 / 1;
+}
+.compact .target-controls button:last-child {
+  grid-area: 3 / 3;
+}
+.compact .target-actions button {
+  grid-area: 3 / 2;
+  min-width: 0;
+  color: #b8dace;
+  font-size: 10px;
+}
+.survey-link {
+  border-top: 1px solid var(--ui-border, #395157);
+}
+.compact :slotted(button) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  height: auto;
+  margin: 0;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: #bfd9cd;
+  font-size: 11px;
+  font-weight: 500;
 }
 @media (max-height: 500px) {
   .radar-instrument {
