@@ -31,6 +31,9 @@ function release(event: globalThis.PointerEvent): void {
   pointers.delete(event.pointerId);
   if (code && ![...pointers.values()].includes(code)) emit('flightKey', code, false);
 }
+function turnClick(event: globalThis.MouseEvent, direction: -1 | 1): void {
+  if (event.detail === 0) emit('turn', direction);
+}
 function brake(): void {
   releaseAll();
   emit('flightKey', 'Space', true);
@@ -61,7 +64,8 @@ onUnmounted(() => {
       <button
         type="button"
         aria-label="Turn ship left"
-        @click="emit('turn', -1)"
+        @pointerdown.left.prevent="emit('turn', -1)"
+        @click="turnClick($event, -1)"
       >
         ↶
       </button>
@@ -69,7 +73,8 @@ onUnmounted(() => {
       <button
         type="button"
         aria-label="Turn ship right"
-        @click="emit('turn', 1)"
+        @pointerdown.left.prevent="emit('turn', 1)"
+        @click="turnClick($event, 1)"
       >
         ↷
       </button>
