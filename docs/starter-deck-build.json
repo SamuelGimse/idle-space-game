@@ -1,81 +1,20 @@
 {
-  "sourceCommit": "47d423e07142cad2413b3daf439be96cb4775b2a",
-  "buildRun": null,
-  "nodeVersion": "v24.18.1",
-  "artifactGitBlob": "be79c9ac13d3d8db3f72c6693a1f59d6e4d2f206",
-  "artifactSha256": "c3f0fedb0e57e6a0e1a447fccd6fbe188da080ce1d9c2afb29353770505c7462",
-  "browserSmoke": "passed",
-  "sourceCiRun": null,
-  "sourceCiCommit": null,
-  "sourceTree": "2e0e348af47c7bcfd38522e3a59353e4ef9fa07c",
-  "defaultRenderer": "auto",
   "gpuScope": "complete main scene, ship/interior/characters, planets/objects/fauna, shader lighting, engines, cannon/mining/magnet and effects",
   "robotBatteryEnduranceMultiplier": 5,
-  "publicationTransforms": [
-    "Compact starter layout and live feedback; existing compact saves",
-    "Select renderer=auto unless specified; preserve URL hash"
-  ],
-  "browserChecks": [
-    "Exact final lighting-only build: automatic renderer, startup, reward goals and readable skill trees passed at 390x844 and 1440x900 without page errors or horizontal overflow; complete all-feature acceptance recorded separately"
-  ],
-  "integratedCommit": "47d423e07142cad2413b3daf439be96cb4775b2a",
-  "publicationAuthorized": "2026-12-14: owner requested Push after PR #119 handoff",
   "advancedLightingPreference": true,
   "upgradeAndBuildPreviews": true,
   "gameFeedback": true,
-  "saveNamespace": "idle-space-game",
-  "localChecks": {
-    "format": "Full formatting check passed before the lighting-only merge; final changed metadata, documentation and artifact pin formatted and checked separately",
-    "lint": "passed",
-    "typecheck": "passed",
-    "build": "passed",
-    "tests": "502 passed in 73 files on 391ffa2; subsequent runtime changes only preserve main starter ambient-light defaults, ending at 35 percent",
-    "testCommand": "npx vitest run --maxWorkers=1 --testTimeout=30000",
-    "smoke": "88 passed across all 13 verify smoke suites",
-    "integratedTests": "44 passed in 4 files after merging readable skill trees; strict types and production build passed"
-  },
-  "compactMenuIntegrated": "832cd57",
-  "browserScope": "All seven reward payoff features; headless desktop and touch emulation. Physical phones and long-term balance remain owner playtest scope.",
-  "sourceCiStatusAtPublication": "Applicable local checks passed; publication-head CI runs separately",
-  "acceptedUiSourceCommit": "35730a9db208bce3eaa0bf137454ac98f3b44e6a",
-  "acceptedUiSourceCiRun": 49339813167,
-  "acceptedUiSourceCiStatus": "all eleven jobs passed",
-  "priorCombinedSource": "8e6e9d4ed48f2477756c518ad505ff00d6aac779",
-  "priorCombinedChecks": {
-    "format": "passed",
-    "lint": "passed",
-    "typecheck": "passed",
-    "build": "passed",
-    "tests": "465 passed in 68 files",
-    "testCommand": "npx vitest run --maxWorkers=1 --testTimeout=30000",
-    "defaultTimeoutRetries": "Three then four varying simulation tests exceeded the unchanged 5000ms limit; no assertion failures."
-  },
   "mobileLayout": "Nedre dock",
   "speedUnit": "m/s",
   "worldPixelsPerMetre": 16,
-  "artifactBytes": 23995646,
   "roomRestorationSignals": true,
   "outputReadySignals": true,
   "simplifiedMagnetControls": true,
   "iconCaptions": false,
   "radarOpensOnlyOnRequest": true,
-  "priorPublishedSource": "0b944b9c16e726bea8e056962b97abfb8861666b",
-  "priorBrowserChecks": [
-    "Exact starter artifact with normal saves and Canvas renderer: Ambient light input is 25%"
-  ],
   "mobileFlightControls": true,
   "rewardIconDesigns": 28,
   "originalRewardIconSource": "src/ui/feedbackIconArt.ts",
-  "priorPublicationChecks": {
-    "format": "passed",
-    "lint": "passed",
-    "typecheck": "passed",
-    "build": "passed",
-    "tests": "472 tests passed in 69 files",
-    "testCommand": "npx vitest run --maxWorkers=1 --testTimeout=30000",
-    "smoke": "All thirteen configured smoke suites passed",
-    "additionalSmoke": "The prior publication documented four existing optional construction failures; not repeated for this flight balance follow-up"
-  },
   "transparentFlightControls": true,
   "touchFlightFootprint": "132x132px; no panel background or border; individual translucent controls retain 44px targets",
   "compactFlightMultiplier": 2,
@@ -86,59 +25,67 @@
   "compactPanels": true,
   "compactRewardLayout": true,
   "deepSpaceDisclosures": true,
-  "sourceBranch": "codex/reward-payoffs",
-  "packageLockSha256": "a4fb07dc660c1aca007ef85898d42019846f7dba7351c255e512303aa667b291",
-  "previousPublication": {
-    "sourceCommit": "0b944b9c16e726bea8e056962b97abfb8861666b",
-    "artifactGitBlob": "f4056a63bc4eb5998cf7bfdf310a481d864b86e6",
-    "artifactSha256": "797fab1e3a4473e5df5db56b479620472b26772a848127c6e8849a719d85915a"
-  },
   "balancedStarterMaterials": true,
   "distantRichDeposits": true,
   "mineableComets": true,
   "quietStart": true,
   "workQueueHud": true,
-  "publicationAuthorization": "Owner requested all seven reward payoffs and push; earlier explicit main/publication authorization retained",
   "ambientLightPercent": 55,
-  "priorLocalChecks": {
-    "lint": "passed for changed source",
-    "typecheck": "passed",
-    "build": "passed",
-    "browser": "Exact release Ambient light input verified as 25%"
-  },
   "rewardPayoffs": true,
   "perRobotDeliveryRewards": true,
-  "simulationCheckedCommit": "391ffa2043644805281832266036956f2629fad1",
-  "rewardAcceptanceBeforeLightingChange": {
-    "sourceCommit": "3e31695554b1e10b972836e5e0d983a7e0596ecd",
-    "artifactSha256": "ec24459f2de00ae50a18f4c77f0d55ef8d2e5f89ce5723504583b9a039c614d3",
-    "checks": [
-      "Exact final artifact, Canvas, normal save namespace: all 30 read-only feedback auditions, salvage reveal, audio/mute/hidden, 390px reduced motion, physical old-journal progression, reload and catch-up",
-      "Exact final artifact: minimal target/Settings/flight/save at 320x568, 390x844, 844x390 and 1440x900; compact panels/radar/Deep Space at six sizes",
-      "Exact final artifact: automatic WebGL direct-scene draw and resize, context-loss fallback, explicit Canvas and unavailable-WebGL fallback",
-      "Exact final artifact, automatic renderer, normal save namespace: real mid-cargo robot journey, follow, first physical delivery, stop tracking and earned keepsake",
-      "Actual Vue components at 320x568, 390x844, 844x390 and 1440x900: real pre-rolled salvage reveal leaves saved state unchanged, reduced motion, two independent robot identities and click targets, bounded non-intercepting haul totals"
-    ]
-  },
-  "priorPublishedArtifactSha256": "797fab1e3a4473e5df5db56b479620472b26772a848127c6e8849a719d85915a",
-  "rewardAcceptanceBeforeSkillTreeMerge": {
-    "sourceCommit": "e45b842dda26fad67c2a06491000752e8a19990a",
-    "artifactSha256": "b7adfcebecec8cb40595eae4b93f6efa0a3d1e69f5d1e590cb80dc18918f871b",
-    "checks": [
-      "Exact final 35-percent-lighting artifact, normal save namespace, Canvas: all 30 read-only auditions including actual salvage reveal; audio/mute/hidden; reduced-motion mobile; physical old-save progression; reload and catch-up",
-      "Exact final 35-percent-lighting artifact: minimal Settings/flight/save passed at 320x568, 390x844, 844x390 and 1440x900",
-      "Exact final 35-percent-lighting artifact: automatic WebGL direct-scene drawing and resize, explicit Canvas, unavailable WebGL fallback and context-loss fallback passed"
-    ]
-  },
   "readableCrewSkillTrees": true,
   "specializationPreviews": true,
   "immediateSpecializationReadout": true,
-  "rewardAcceptanceBeforeFinalLighting": {
-    "sourceCommit": "d22a99c6337dc772dba1fe87a1efcc9749c398c5",
-    "artifactSha256": "dccb22624fa83b7c7a4cf090c1a6f1fc4d3fbd3dca9d7fe9b1574a712d483961",
-    "checks": [
-      "Exact final combined artifact, normal save namespace, Canvas: all 30 read-only auditions, actual salvage reveal, audio/mute/hidden, reduced-motion mobile, physical old-save progression, reload and catch-up",
-      "Exact final combined artifact: all 11 skill trees in fresh/trained/master states at six viewport sizes, locked engineering, specialization choices and save/reload passed"
-    ]
-  }
+  "status": "accepted-for-publication",
+  "sourceCommit": "9df125a1e1ff7da187736f4365afa96878d5f58b",
+  "sourceTree": "80322e495d47488f1c0566a2f91d5f1812f56c2c",
+  "sourceBranch": "codex/ship-roof",
+  "artifact": "starter-deck.html",
+  "artifactGitBlob": "48c7ab624239bc9c844030ff6a80b762a535b381",
+  "artifactSha256": "a15416c8319163cd330139665a493c225cb4c6882e120db21b61040903e86638",
+  "artifactBytes": 23999812,
+  "packageLockSha256": "a4fb07dc660c1aca007ef85898d42019846f7dba7351c255e512303aa667b291",
+  "nodeVersion": "v24.18.1",
+  "generatedAt": "2026-12-14T21:44:47.517Z",
+  "saveNamespace": "idle-space-game",
+  "defaultRenderer": "auto",
+  "shipRoof": true,
+  "automaticCloseRoofCutaway": true,
+  "roofPreferenceKey": "idle-space-game:ship-roof",
+  "publicationAuthorized": "2026-12-14: owner requested Push after roof design and draft PR #121 handoff",
+  "publicationTransforms": [
+    "Compact starter layout and live feedback; existing compact saves",
+    "Select renderer=auto unless specified; preserve URL hash",
+    "Pin feedback-source and ship-roof-source metadata to the committed source"
+  ],
+  "localChecks": {
+    "verifiedRuntimeCommit": "39b9a54ddb597c8099c29b487c00a8ba27ceffca",
+    "command": "npm run verify",
+    "format": "passed",
+    "lint": "passed",
+    "typecheck": "passed",
+    "tests": "508 passed in 74 files",
+    "smoke": "88 passed across all 13 verify smoke suites",
+    "build": "passed on the pinned publication source; application source unchanged since full verification",
+    "fullSceneGpuHarness": "passed: automatic WebGL, explicit Canvas, unavailable GPU and context loss"
+  },
+  "browserSmoke": "passed",
+  "browserChecks": [
+    "Exact compact artifact: roof toggling, automatic close cutaway, remembered preference/reload, hidden-room picking and viewport rotation passed at 1440x900 and 390x844 in WebGL2 and Canvas",
+    "Exact compact artifact: source marker and normal live-feedback save namespace verified; blocked browser storage preserves the session roof choice",
+    "Exact compact artifact: automatic WebGL direct-scene rendering with zero readbacks, URL hash preservation, resize and context-loss fallback passed",
+    "Exact compact artifact: explicit Canvas and unavailable-WebGL fallback passed without page errors"
+  ],
+  "browserScope": "Headless desktop Chromium and mobile/touch emulation; physical devices untested",
+  "sourceCiRun": null,
+  "sourceCiStatusAtPublication": "Final publication-head checks run separately; earlier source full-verification job passed",
+  "previousPublication": {
+    "sourceCommit": "47d423e07142cad2413b3daf439be96cb4775b2a",
+    "artifactGitBlob": "be79c9ac13d3d8db3f72c6693a1f59d6e4d2f206",
+    "artifactSha256": "c3f0fedb0e57e6a0e1a447fccd6fbe188da080ce1d9c2afb29353770505c7462"
+  },
+  "browserCommands": [
+    "python qa/phase4/browser-ship-roof.py --artifact docs/starter-deck.html --source 9df125a1e1ff7da187736f4365afa96878d5f58b --angle d3d11 --output qa-output/ship-roof-release",
+    "python qa/phase4/browser-gpu-release.py --root qa-output/ship-roof-release-web --scope scene --angle d3d11 --output qa-output/ship-roof-release-gpu (byte-identical index.html copy)"
+  ]
 }

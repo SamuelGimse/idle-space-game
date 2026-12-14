@@ -7,7 +7,8 @@ This is a bounded design/implementation handoff under the existing
 
 ## Appearance
 
-Draft captured from the actual game renderer; visual approval is still pending.
+Previews captured from the actual game renderer. The owner authorized publication
+on 14 December 2026 with “Push” after reviewing the roof handoff.
 
 ![Roof enabled at exterior zoom](assets/roof-draft-v1/roof-on.png)
 
@@ -50,7 +51,8 @@ available. Turn the roof off or zoom in to interact with the interior.
 The roof is a cached native-resolution drawing, rebuilt alongside the deck when
 ship geometry changes. Canvas 2D and WebGL use the same source artwork. It is
 composited after interior lighting, so room lights do not darken the outer hull.
-Approved sprite sheets and published HTML builds are preserved.
+Approved sprite sheets and archived 42d/42e builds are preserved. The compact
+starter publication packages this source using its existing normal-save launcher.
 
 - Source artwork: `src/render/roof.ts`.
 - Scene integration: `src/render/scene.ts`.
@@ -61,8 +63,8 @@ Approved sprite sheets and published HTML builds are preserved.
   `qa-output/ship-roof/`.
 
 Automated results and the delivered commit are recorded in the task handoff.
-Visual approval, physical-device checks and promotion to the published game
-remain with the planning owner.
+The owner authorized promotion to the published compact game. Physical-device
+checks remain owner playtest scope.
 
 Browser acceptance on 14 December: all eight combinations of starter/modular,
 WebGL/Canvas and 1440 × 900 / 390 × 844 passed, plus blocked browser storage.
@@ -86,5 +88,28 @@ its reward, skill-tree and 55% ambient-lighting changes. The only merge overlap
 was the scene's imports; both implementations are retained. Delivery branch:
 `codex/ship-roof`, [draft PR #121](https://github.com/SamuelGimse/idle-space-game/pull/121).
 
-Next acceptance step: planning owner reviews the two draft previews and the
-camera behavior, then decides whether to integrate and publish this branch.
+Publication source: `9df125a1e1ff7da187736f4365afa96878d5f58b`. Exact artifact
+SHA-256: `a15416c8319163cd330139665a493c225cb4c6882e120db21b61040903e86638`.
+`starter-deck-build.json` pins the byte count, Git blob, launcher transforms and
+final artifact acceptance. The roof harness accepts `--artifact` and `--url` to
+check that publication directly, including its source marker.
+
+Exact compact release acceptance passed: four desktop/mobile × WebGL/Canvas
+combinations plus blocked browser storage, then automatic GPU selection, URL hash
+preservation, resize, context loss, explicit Canvas and unavailable-GPU fallback.
+The normal live-feedback namespace and source marker were verified. No page errors
+occurred. Release packaging changes `docs/starter-deck.html`,
+`docs/starter-deck-build.json`, `docs/RELEASES.md` and its existing immutable-artifact
+pin in `scripts/format.mjs`; this handoff and the two browser harnesses record the
+acceptance procedure.
+
+The initial remote standalone test job timed out in an existing humanoid repair
+test while the full verification job passed. The GPU browser harness also checked
+the backend before asynchronous sprite loading had finished. It now waits for
+scene readiness before asserting the exact backend; all automatic/Canvas/
+unavailable-GPU/context-loss cases passed locally. Publication-head CI is separate
+from these results.
+
+Planning owner handoff: record the delivered source/publication SHA and acceptance
+in the existing worklist. Next: reload the compact game on the owner's device and
+inspect **Menu → Roof**, zooming between the exterior and interior.
