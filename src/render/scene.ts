@@ -39,6 +39,9 @@ import {
 import type {
   PhysicalMining,
 } from '../sim/physicalMining.ts';
+import type {
+  RewardPayoffs,
+} from '../sim/rewardPayoffs.ts';
 import {
   contains,
   type Fixture,
@@ -215,6 +218,12 @@ import {
   paintRestorationFixture,
 } from './restoration.ts';
 import {
+  paintAdmiration,
+  paintKeepsakeShelf,
+  paintRewardFittings,
+  reactionAge,
+} from './rewardDetails.ts';
+import {
   paintGrid,
   paintRoute,
 } from './route.ts';
@@ -263,6 +272,8 @@ import {
 
 export type SceneOptions = {
   feedback?: GameFeedback;
+  rewardPayoffs?: RewardPayoffs;
+  manualFlight?: boolean;
   power: Power;
   battery?: BatteryGauges | null;
   ambient: number;
@@ -657,6 +668,11 @@ function paintFixture(
     c.drawImage(image, bounds.x, bounds.y);
   }
   paintAt(c, item, () => {
+    const payoff = state.rewardPayoffs;
+    if (payoff) {
+      paintRewardFittings(c, item.width * 16, item.height * 16, payoff.levels[item.id] ?? 1);
+      if (item.id === payoff.shelf) paintKeepsakeShelf(c, payoff.keepsakes, item.width * 16);
+    }
     if (starterArt) {
       paintStarterFixtureLights(
         c,
@@ -812,6 +828,9 @@ function depth(
         c.rotate(
           { south: 0, west: Math.PI / 2, north: Math.PI, east: -Math.PI / 2 }[robot.direction],
         );
+        const cheer = reactionAge(state.feedback, robot.id);
+        if (cheer !== null && !robot.cargo && robot.pose !== 'move' && !state.reducedEffects)
+          c.rotate(cheer * Math.PI * 2);
         const painted = paintIndustrySprite(
           c,
           art.equipment,
@@ -889,6 +908,18 @@ function depth(
           const x = Math.round(feet.x) - 12 + (state.botCarried ? 8 : 0);
           const y = Math.round(feet.y) - 24 - (state.botCarried ? 6 : 0);
           c.save();
+          const cheer = reactionAge(state.feedback, 'primary');
+          if (
+            cheer !== null &&
+            !state.botDamaged &&
+            !state.botCargo &&
+            !botPose.moving &&
+            !state.reducedEffects
+          ) {
+            c.translate(x + 12, y + 12);
+            c.rotate(cheer * Math.PI * 2);
+            c.translate(-x - 12, -y - 12);
+          }
           if (state.botDamaged) c.filter = 'saturate(0.45) brightness(0.83)';
           c.drawImage(image, frame * 24, row * 24, 24, 24, x, y, 24, 24);
           c.restore();
@@ -948,6 +979,8 @@ function depth(
           );
         } else {
           drawActor(c, art.equipment, 'ellie', child.x, child.y, elliePose);
+          if (state.rewardPayoffs?.ellieAdmiring)
+            paintAdmiration(c, child.x, child.y, !!state.reducedEffects, 0.5);
         }
       },
     });
@@ -990,6 +1023,9 @@ function depth(
             );
           } else {
             paintCallum(c, art, travel, callumPose, time, state.carriedMaterial ?? null);
+            const admiration = reactionAge(state.feedback, 'callum');
+            if (admiration !== null && !callumPose.moving && !state.carriedMaterial)
+              paintAdmiration(c, feet.x, feet.y, !!state.reducedEffects, admiration);
             drawEvaCargo(
               c,
               art.equipment,
@@ -1064,7 +1100,9 @@ export function startScene(
       cameraChanged(camera);
     }
   }
+  let followingRobot: string | null = null;
   function notifyCamera(): void {
+    followingRobot = null;
     cameraChanged(camera);
   }
   const disconnectCamera = connectCamera(canvas, camera, notifyCamera);
@@ -1148,6 +1186,7 @@ export function startScene(
   let lastRegion = '';
   let lastEvaState = '';
   let lastPipMoving = false;
+  const firstTripTrails = new Map<string, FloorTile[]>();
   let request = 0;
 
   function shipRegion(): Rectangle {
@@ -1192,6 +1231,19 @@ export function startScene(
     previous = now;
     const settings = read();
     refreshLayout(settings.blueprints ?? []);
+    if (followingRobot) {
+      const robot = settings.rewardPayoffs?.robots.find(
+        (entry) => entry.id === followingRobot && entry.firstTrip,
+      );
+      if (!robot || settings.manualFlight || settings.eva?.outside || document.hidden)
+        followingRobot = null;
+      else {
+        const at = camera.toViewport(
+          rotateAround(actorFeet(robot.feet), shipAnchor, displayedHeading),
+        );
+        camera.pan(camera.center.x - at.x, camera.center.y - at.y);
+      }
+    }
     const state: SceneOptions = {
       ...settings,
       power: {
@@ -1983,6 +2035,7 @@ export function startScene(
               enabled: mining.collector.enabled,
               scale: mining.collector.scale,
               early: (state.mining?.collector.level ?? 1) < 10,
+              level: state.mining?.collector.level ?? 1,
               signal: collectorSignal(state, time),
             }
             : undefined,
@@ -2003,6 +2056,7 @@ export function startScene(
             },
             mount.id === 'cannon-port',
             mount.scale,
+            state.mining?.cannon.level ?? 1,
           );
           if (state.selectedBow === mount.id) {
             const bounds = miningExteriorBounds(mount.muzzle, 'cannon', true, mount.scale);
@@ -2034,6 +2088,43 @@ export function startScene(
         rotateAround({ x: feet.x, y: feet.y - 32 }, shipAnchor, displayedHeading),
       );
       paintWorkProgress(screen, head, camera.zoom, workProgress);
+    }
+    const firstTrips =
+      !camera.exteriorView && state.feedback?.presenting
+        ? (state.rewardPayoffs?.robots.filter((robot) => robot.firstTrip).slice(0, 16) ?? [])
+        : [];
+    for (const id of firstTripTrails.keys())
+      if (!firstTrips.some((robot) => robot.id === id)) firstTripTrails.delete(id);
+    for (const robot of firstTrips) {
+      const point = actorFeet(robot.feet);
+      let firstTripTrail = firstTripTrails.get(robot.id) ?? [];
+      const last = firstTripTrail.at(-1);
+      if (!last || Math.hypot(last.x - point.x, last.y - point.y) > 3)
+        firstTripTrail = [...firstTripTrail.slice(-11), point];
+      firstTripTrails.set(robot.id, firstTripTrail);
+      const project = (at: FloorTile) =>
+        camera.toViewport(rotateAround(at, shipAnchor, displayedHeading));
+      const pip = project(point);
+      screen.save();
+      screen.strokeStyle = '#a4dfb777';
+      screen.lineWidth = 1;
+      if (!state.reducedEffects) {
+        screen.beginPath();
+        firstTripTrail.forEach((at, index) => {
+          const p = project(at);
+          if (index) screen.lineTo(p.x, p.y);
+          else screen.moveTo(p.x, p.y);
+        });
+        screen.stroke();
+      }
+      screen.beginPath();
+      screen.arc(pip.x, pip.y - 10 * camera.zoom, 16 * camera.zoom, 0, Math.PI * 2);
+      screen.stroke();
+      screen.fillStyle = '#cbe5c2';
+      screen.font = '10px monospace';
+      screen.textAlign = 'center';
+      screen.fillText(robot.name + ' · first delivery', pip.x, pip.y - 30 * camera.zoom);
+      screen.restore();
     }
     feedbackEffects.paint(
       screen,
@@ -2251,6 +2342,13 @@ export function startScene(
     resetCamera: () => {
       camera.reset();
       notifyCamera();
+    },
+    watchFirstDelivery: (id: string) => {
+      if (!read().rewardPayoffs?.robots.some((robot) => robot.id === id && robot.firstTrip)) return;
+      camera.reset();
+      while (camera.zoom < 2) camera.zoomBy(1);
+      notifyCamera();
+      followingRobot = id;
     },
     focusRoom: (id: string) => {
       const room = world.rooms.find((room) => room.id === id);

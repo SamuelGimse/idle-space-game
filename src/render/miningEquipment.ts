@@ -9,6 +9,9 @@ import {
   block,
   type Surface,
 } from './pixels.ts';
+import {
+  paintRewardFittings,
+} from './rewardDetails.ts';
 
 const barrelCell = 32;
 const neutralFrame = 4;
@@ -182,6 +185,7 @@ function paintExteriorCannon(
   zoom: number,
   velocity: FloorTile | undefined,
   status?: CannonIndicator,
+  level = 1,
 ): void {
   const bow = status !== undefined;
   const damaged = status?.damaged ?? false;
@@ -204,6 +208,10 @@ function paintExteriorCannon(
     barrelCell,
     barrelCell,
   );
+  c.restore();
+  c.save();
+  c.translate(-12, -25);
+  paintRewardFittings(c, 24, 24, level);
   c.restore();
   if (damaged) {
     block(c, -9, -21, 6, 2, '#e99b5c');
@@ -229,6 +237,7 @@ export function paintBowMiningCannon(
   status: CannonIndicator,
   port: boolean,
   scale: number,
+  level = 1,
 ): void {
   c.save();
   c.translate(Math.round(mount.x), Math.round(mount.y));
@@ -240,7 +249,7 @@ export function paintBowMiningCannon(
   block(c, back + 2, 11, length - 4, 2, '#a3b2ad');
   block(c, back + 3, 13, 2, 1, '#caa47c');
   c.restore();
-  paintExteriorCannon(c, art, mount, zoom * scale, velocity, status);
+  paintExteriorCannon(c, art, mount, zoom * scale, velocity, status, level);
 }
 
 /** Muzzle and wall mouth stay at simulation coordinates. */
@@ -257,6 +266,7 @@ export function paintMiningExterior(
     readonly signal: 'red' | 'green' | null;
     readonly scale: number;
     readonly early: boolean;
+    readonly level?: number;
   },
 ): void {
   if (!magnet) paintExteriorCannon(c, art, cannon, zoom, velocity);
@@ -274,6 +284,10 @@ export function paintMiningExterior(
     block(c, -3, -2, 6, 1, '#c3f6d0');
   }
   if (magnet) {
+    c.save();
+    c.translate(-12, -26);
+    paintRewardFittings(c, 24, 20, magnet.level ?? 1);
+    c.restore();
     const y = magnet.early ? -9 : -13;
     paintLamp(c, -9, y, magnet.enabled ? 'green' : 'red');
     if (magnet.signal) paintLamp(c, 3, y, magnet.signal);

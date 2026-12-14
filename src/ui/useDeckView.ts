@@ -89,6 +89,9 @@ import {
   readRadarMap,
 } from '../sim/radarMap.ts';
 import {
+  rewardPayoffs,
+} from '../sim/rewardPayoffs.ts';
+import {
   downloadCheckpoint,
   importCheckpoint,
   SessionPersistence,
@@ -182,6 +185,10 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
   const reward = computed(() => (rewardOpened.value ? (rewardQueue.value[0] ?? null) : null));
   const pendingRewards = computed(() => rewardQueue.value.length);
   const feedbackToast = shallowRef<FeedbackEvent | null>(null);
+  const haulReceipt = shallowRef<FeedbackEvent | null>(null);
+  const payoffReadout = shallowRef(rewardPayoffs(session, world));
+  let nextPayoffRead = 0;
+  let haulTimer: number | undefined;
   let feedbackCursor = session.feedback.latestId;
   let feedbackGeneration = session.feedback.generation;
   let feedbackTimer: number | undefined;
@@ -706,6 +713,8 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
       ambient: ambient.value / 100,
       reducedEffects: reducedEffects.value,
       feedback: session.feedback,
+      rewardPayoffs: payoffReadout.value,
+      manualFlight: session.systems.manualRequested,
       advancedLighting: advancedLighting.value,
       route: route.value,
       showRoute: controls.value && activeRoute.value,
@@ -807,6 +816,11 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
   let lastQueue = '';
   let stopSimulation: (() => void) | undefined;
   function update() {
+    const now = window.performance.now();
+    if (now >= nextPayoffRead) {
+      payoffReadout.value = rewardPayoffs(session, world);
+      nextPayoffRead = now + 200;
+    }
     if (
       feedbackGeneration !== session.feedback.generation ||
       document.hidden ||
@@ -819,9 +833,19 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
         rewardOpened.value = false;
       }
       feedbackToast.value = null;
+      haulReceipt.value = null;
+      nextPayoffRead = 0;
     } else {
       const events = session.feedback.since(feedbackCursor);
       feedbackCursor = session.feedback.latestId;
+      const haul = events.findLast((event) => event.source.startsWith('haul:'));
+      if (haul) {
+        haulReceipt.value = haul;
+        window.clearTimeout(haulTimer);
+        haulTimer = window.setTimeout(() => {
+          haulReceipt.value = null;
+        }, 6000);
+      }
       const bundle = bundleRewards(events);
       if (bundle) {
         const deferred = !rewardOpened.value && rewardQueue.value.length;
@@ -837,7 +861,11 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
       )
         rewardOpened.value = true;
       const toast = events.findLast(
-        (event) => !event.major && !['hit', 'shatter', 'capture'].includes(event.kind),
+        (event) =>
+          !event.major &&
+          !event.source.startsWith('haul:') &&
+          event.source !== 'salvage-reveal' &&
+          !['hit', 'shatter', 'capture'].includes(event.kind),
       );
       if (toast) {
         feedbackToast.value = toast;
@@ -1689,6 +1717,7 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
     persistence.dispose();
     window.clearTimeout(messageTimer);
     window.clearTimeout(feedbackTimer);
+    window.clearTimeout(haulTimer);
     window.removeEventListener('keydown', keyboard);
     window.removeEventListener('keyup', releaseFlightKey);
     window.removeEventListener('blur', releaseFlightKeys);
@@ -1700,12 +1729,38 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
     previewFeedback: (id: string) => {
       const example = feedbackExamples.find((entry) => entry.id === id);
       if (!example || !feedbackPlaytest) return;
-      session.feedback.emit({ ...example.event, position: session.travel.feet });
+      session.feedback.emit({ ...example.event, preview: true, position: session.travel.feet });
       update();
     },
     reward,
     pendingRewards,
     feedbackToast,
+    haulReceipt,
+    payoffReadout,
+    watchFirstDelivery: (id: string) => {
+      if (session.systems.manualRequested || session.evaReadout?.active) {
+        inform('Finish manual flight or EVA first');
+        return;
+      }
+      const robot = rewardPayoffs(session, world).robots.find(
+        (entry) => entry.id === id && entry.firstTrip,
+      );
+      if (!robot) {
+        inform('This robot has no first delivery underway');
+        return;
+      }
+      scene?.watchFirstDelivery(id);
+      inform('Following ' + robot.name + ' · drag or zoom to stop');
+    },
+    revealFind: () =>
+      session.feedback.emit({
+        kind: 'discovery',
+        title: 'Find revealed',
+        source: 'salvage-reveal',
+        major: false,
+        position: session.travel.feet,
+        lines: [],
+      }),
     openReward: () => {
       releaseFlightKeys();
       rewardOpened.value = true;

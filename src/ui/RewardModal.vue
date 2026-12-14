@@ -19,10 +19,14 @@ import {
 import {
   default as PixelIcon,
 } from './PixelIcon.vue';
+import {
+  default as SalvageFind,
+} from './SalvageFind.vue';
 
 const props = defineProps<{ reward: RewardBundle | null; reduced: boolean }>();
 const emit = defineEmits<{
   dismiss: [];
+  reveal: [];
   inspect: [target: 'skills' | 'cargo' | 'discovery' | 'equipment' | 'ship'];
 }>();
 const dialog = useTemplateRef<InstanceType<typeof window.HTMLDialogElement>>('dialog');
@@ -37,7 +41,8 @@ const primaryEvent = computed(
 const isEquipment = computed(() =>
   events.value.some((event) =>
     ['upgrade', 'installation', 'research', 'computer'].includes(event.kind)));
-const isShip = computed(() => events.value.some((event) => ['room', 'robot'].includes(event.kind)));
+const isShip = computed(() =>
+  events.value.some((event) => ['room', 'robot', 'automation'].includes(event.kind)));
 const action = computed(() =>
   isLevel.value
     ? 'View skills'
@@ -190,33 +195,43 @@ onBeforeUnmount(() => {
           >
             {{ event.source }}
           </p>
-          <div
+          <template
             v-for="(line, index) in event.lines"
             :key="index"
-            class="reward-line"
-            :class="{ rare: line.rarity && !['Common', 'Uncommon'].includes(line.rarity) }"
           >
-            <MaterialIcon
-              v-if="line.material"
-              :material="line.material"
-            />
-            <FeedbackIcon
-              v-else
-              class="line-icon"
-              :kind="line.rarity ? 'discovery' : event.kind"
-              :evolved="event.celebration === 'large'"
+            <SalvageFind
+              v-if="event.kind === 'salvage' && line.rarity"
+              :line="line"
+              :reduced="reduced"
+              @reveal="emit('reveal')"
             />
             <div
-              class="line-copy"
+              v-else
+              class="reward-line"
+              :class="{ rare: line.rarity && !['Common', 'Uncommon'].includes(line.rarity) }"
             >
-              <strong>{{ line.label }}</strong><small
-                v-if="line.detail"
-              >{{ line.detail }}</small>
+              <MaterialIcon
+                v-if="line.material"
+                :material="line.material"
+              />
+              <FeedbackIcon
+                v-else
+                class="line-icon"
+                :kind="line.rarity ? 'discovery' : event.kind"
+                :evolved="event.celebration === 'large'"
+              />
+              <div
+                class="line-copy"
+              >
+                <strong>{{ line.label }}</strong><small
+                  v-if="line.detail"
+                >{{ line.detail }}</small>
+              </div>
+              <b
+                class="result-value"
+              >{{ line.value }}</b>
             </div>
-            <b
-              class="result-value"
-            >{{ line.value }}</b>
-          </div>
+          </template>
         </section>
       </div>
       <footer>

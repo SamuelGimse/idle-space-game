@@ -37,11 +37,18 @@ export class FeedbackEffects {
       if (event.position) this.effects.push({ event, started: seconds });
     }
     this.cursor = feed.latestId;
-    this.effects = this.effects.filter((effect) => seconds - effect.started < 1.1).slice(-12);
+    this.effects = this.effects
+      .filter(
+        (effect) =>
+          seconds - effect.started <
+          (['upgrade', 'installation', 'room', 'computer'].includes(effect.event.kind) ? 3 : 1.1),
+      )
+      .slice(-12);
     let particles = 64;
     c.save();
     for (const { event, started } of this.effects) {
-      const age = (seconds - started) / 1.1;
+      const startup = ['upgrade', 'installation', 'room', 'computer'].includes(event.kind);
+      const age = (seconds - started) / (startup ? 3 : 1.1);
       const point = locate(event);
       if (
         point.x < -70 ||
@@ -81,6 +88,23 @@ export class FeedbackEffects {
           }
         }
       } else block(c, point.x - 3, point.y - 3, 6, 6, '#a6ddc4');
+      if (startup) {
+        for (let index = 0; index < 4; index++)
+          block(
+            c,
+            point.x - 13 + index * 7,
+            point.y + 12,
+            5,
+            3,
+            index <= Math.floor(age * 5) ? '#a9d6b0' : '#31464b',
+          );
+        if (age > 0.7) {
+          c.font = '9px monospace';
+          c.textAlign = 'center';
+          c.fillStyle = '#c0ddbb';
+          c.fillText('ONLINE', point.x, point.y + 27);
+        }
+      }
       const label = capture
         ? 'Captured ' + (event.lines[0]?.quantity ?? 1)
         : event.kind === 'upgrade'
