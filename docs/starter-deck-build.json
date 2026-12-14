@@ -1,13 +1,13 @@
 {
-  "sourceCommit": "f6e4eed68acd44741ef0552c266dbb1c49140891",
+  "sourceCommit": "e6e7369f93e7bd5702101c323a8c5035bdcfb72f",
   "buildRun": null,
   "nodeVersion": "v24.18.1",
-  "artifactGitBlob": "1a15889890f1f6f91cf18fad61dd1bcb3afb230e",
-  "artifactSha256": "b3058c1b2e02da24ed1901735227dc66d9fc6a7e1ff36c7b530cf72d3bc9de4a",
+  "artifactGitBlob": "7b59698f3fcc120ae49646367cfb68b4deaf391c",
+  "artifactSha256": "02f5258219bdb3a23d994e090bca8d9158e3e2301b451948a837b4e66c30d6d4",
   "browserSmoke": "passed",
   "sourceCiRun": null,
   "sourceCiCommit": null,
-  "sourceTree": "4db519499aab35ea4379bcb29fb3fef464df7300",
+  "sourceTree": "acc0578eb8ea0b3766a0bf1944bf273f34f8021f",
   "defaultRenderer": "auto",
   "gpuScope": "complete main scene, ship/interior/characters, planets/objects/fauna, shader lighting, engines, cannon/mining/magnet and effects",
   "robotBatteryEnduranceMultiplier": 5,
@@ -16,28 +16,23 @@
     "Select renderer=auto unless specified; preserve URL hash"
   ],
   "browserChecks": [
-    "All 30 read-only auditions preserve the saved game",
-    "All reward-modal types have their matching pixel emblem, including a separate evolution design",
-    "28 original designs rendered in the modal and preview catalogue; focus, Escape and no page errors",
-    "320x568, 390x844, 844x390 and 1440x900 modal layouts, with static artwork retained under reduced effects"
+    "Exact artifact: full multi-touch flight suite at 320x568 and 844x390, including thrust, second-finger turn/brake, cancellation, hidden/blur/menu release and saved headings",
+    "Exact artifact: visual layout and all seven 44px targets at 390x844 and 768x1024"
   ],
-  "integratedCommit": "f6e4eed68acd44741ef0552c266dbb1c49140891",
+  "integratedCommit": "e6e7369f93e7bd5702101c323a8c5035bdcfb72f",
   "publicationAuthorized": "2026-12-14",
   "advancedLightingPreference": true,
   "upgradeAndBuildPreviews": true,
   "gameFeedback": true,
   "saveNamespace": "idle-space-game",
   "localChecks": {
-    "format": "changed icon sources, metadata and artifact pin passed",
+    "format": "passed",
     "lint": "passed",
     "typecheck": "passed",
-    "build": "passed",
-    "tests": "9 gameFeedback tests passed",
-    "testCommand": "npx vitest run tests/gameFeedback.test.ts",
-    "scope": "Presentation-only icon follow-up; the earlier full simulation suite was not repeated"
+    "build": "passed"
   },
   "compactMenuIntegrated": "832cd57",
-  "browserScope": "Reward emblems on the exact compact artifact; existing material sprites and reward/save behavior retained",
+  "browserScope": "Presentation-only touch-control revision; existing input handlers, simulation and saves retained.",
   "sourceCiStatusAtPublication": "Full publication-head CI runs separately; applicable local checks passed.",
   "acceptedUiSourceCommit": "35730a9db208bce3eaa0bf137454ac98f3b44e6a",
   "acceptedUiSourceCiRun": 49339813167,
@@ -55,21 +50,31 @@
   "mobileLayout": "Nedre dock",
   "speedUnit": "m/s",
   "worldPixelsPerMetre": 16,
-  "artifactBytes": 23951764,
+  "artifactBytes": 23951718,
   "roomRestorationSignals": true,
   "outputReadySignals": true,
   "simplifiedMagnetControls": true,
   "iconCaptions": false,
   "radarOpensOnlyOnRequest": true,
-  "priorPublishedSource": "bd8d4428aeddbc9141e13bd62803d0b0443c2b94",
+  "priorPublishedSource": "f6e4eed68acd44741ef0552c266dbb1c49140891",
   "priorBrowserChecks": [
-    "Exact Canvas artifact: caption-free repair/ready symbols, correct menus and magnet controls at 320x568, 390x844, 844x390 and 1440x900",
-    "Exact Canvas artifact: radar stays closed at startup, Navigation, coasting/autopilot, manual flight and active-flight save/reload/import",
-    "Radar toggle and close button both hide the map while preserving manual controls; unchanged Enter/Exit button geometry",
-    "Settings, target actions, speed units, portable saves and the existing debug cruise control regression",
-    "Exact GPU artifact: automatic direct-scene WebGL, resize, explicit Canvas, unavailable WebGL and context-loss fallback"
+    "All 30 read-only auditions preserve the saved game",
+    "All reward-modal types have their matching pixel emblem, including a separate evolution design",
+    "28 original designs rendered in the modal and preview catalogue; focus, Escape and no page errors",
+    "320x568, 390x844, 844x390 and 1440x900 modal layouts, with static artwork retained under reduced effects"
   ],
   "mobileFlightControls": true,
   "rewardIconDesigns": 28,
-  "originalRewardIconSource": "src/ui/feedbackIconArt.ts"
+  "originalRewardIconSource": "src/ui/feedbackIconArt.ts",
+  "priorPublicationChecks": {
+    "format": "changed icon sources, metadata and artifact pin passed",
+    "lint": "passed",
+    "typecheck": "passed",
+    "build": "passed",
+    "tests": "9 gameFeedback tests passed",
+    "testCommand": "npx vitest run tests/gameFeedback.test.ts",
+    "scope": "Presentation-only icon follow-up; the earlier full simulation suite was not repeated"
+  },
+  "transparentFlightControls": true,
+  "touchFlightFootprint": "132x132px; no panel background or border; individual translucent controls retain 44px targets"
 }
