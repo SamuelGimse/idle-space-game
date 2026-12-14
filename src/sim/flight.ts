@@ -32,6 +32,7 @@ import type {
   Ship,
 } from './ship.ts';
 import {
+  collisionParts,
   isShipTurn,
   miningMounts,
   orientedHull,
@@ -45,6 +46,7 @@ import {
 } from './universe.ts';
 
 const flightKeys = ['KeyW', 'KeyA', 'KeyS', 'KeyD'] as const;
+const steeringKeys = ['KeyQ', 'KeyE'] as const;
 export const acceleration = 32;
 export const maximumSpeed = 96;
 export const brakingAcceleration = 48;
@@ -150,6 +152,8 @@ export class ShipSystems {
   private autoRoute: FloorTile[] = [];
   private nextCourseCheck = 0;
   private turn: ShipTurn = 0;
+  private angularVelocity = 0;
+  private turnGoal: ShipTurn | null = null;
   private course: CruiseCourse | null = null;
   private courseStopsAtEnd = false;
   private location: FloorTile = zero();
@@ -199,6 +203,7 @@ export class ShipSystems {
   set manualRequested(requested: boolean) {
     if (requested && (this.orbitDestination || this.course)) this.brake();
     this.manualControl = !this.evaHold && requested;
+    if (!this.manualControl) this.releaseKeys();
   }
 
   get autoTarget(): SpaceTargetId | null {
@@ -520,6 +525,8 @@ export class ShipSystems {
   get stopped(): boolean {
     return (
       this.speed <= epsilon &&
+      Math.abs(this.angularVelocity) <= epsilon &&
+      this.turnGoal === null &&
       !this.autoTarget &&
       !this.stationKeepTarget &&
       !this.orbitDestination &&
@@ -552,8 +559,15 @@ export class ShipSystems {
       this.universe.time < this.nextTurn
     )
       return false;
-    // Make sure every intermediate angle clears nearby bodies and current momentum.
-    const extent = hullRadius(this.hull) + turnClearance + this.speed * 0.35;
+    if (!this.turningClear()) return false;
+    this.turnGoal = (this.turn + direction + 4) % 4;
+    this.nextTurn = this.universe.time + 0.3 / this.turningSpeed();
+    return true;
+  }
+
+  private turningClear(): boolean {
+    // Reserve the entire rotation sweep, including drift during the next step.
+    const extent = hullRadius(collisionParts(this.ship)) + 2 + turnClearance + this.speed * 0.35;
     const nearby = this.universe.around(this.location, extent);
     if (
       nearby.some(
@@ -561,11 +575,44 @@ export class ShipSystems {
       )
     )
       return false;
-    const turn = (this.turn + direction + 4) % 4;
-    if (!isShipTurn(turn)) return false;
-    this.turn = turn;
-    this.nextTurn = this.universe.time + 0.3 / this.turningSpeed();
     return true;
+  }
+
+  private steer(dt: number): void {
+    const direction =
+      Number(this.pressed.has('KeyD') || this.pressed.has('KeyE')) -
+      Number(this.pressed.has('KeyA') || this.pressed.has('KeyQ'));
+    if (direction) this.turnGoal = null;
+    if (!direction && this.turnGoal === null && Math.abs(this.angularVelocity) <= epsilon) {
+      this.angularVelocity = 0;
+      return;
+    }
+    if (!this.turningClear()) {
+      this.angularVelocity = 0;
+      this.turnGoal = null;
+      return;
+    }
+    const handling = Math.min(
+      2,
+      this.turningSpeed() * Math.sqrt(this.referenceHullMass / this.mass),
+    );
+    const rate = 0.5 * handling;
+    const acceleration = handling;
+    const distance = this.turnGoal === null ? 0 : ((this.turnGoal - this.turn + 6) % 4) - 2;
+    const desired = direction
+      ? direction * rate
+      : Math.sign(distance) * Math.min(rate, Math.sqrt(2 * acceleration * Math.abs(distance)));
+    const before = this.angularVelocity;
+    this.angularVelocity += Math.max(
+      -acceleration * dt,
+      Math.min(acceleration * dt, desired - before),
+    );
+    const change = ((before + this.angularVelocity) * dt) / 2;
+    if (this.turnGoal !== null && Math.abs(distance) <= Math.abs(change) + epsilon) {
+      this.turn = this.turnGoal;
+      this.angularVelocity = 0;
+      this.turnGoal = null;
+    } else this.turn = (this.turn + change + 4) % 4;
   }
 
   get orbitTarget(): SpaceTargetId | null {
@@ -674,7 +721,10 @@ export class ShipSystems {
   }
 
   setKey(code: string, down: boolean): boolean {
-    if (this.evaHold) return flightKeys.some((key) => key === code) || code === 'Space';
+    const flightKey =
+      flightKeys.some((key) => key === code) ||
+      (this.ship.starterDeck === true && steeringKeys.some((key) => key === code));
+    if (this.evaHold) return flightKey || code === 'Space';
     if (
       code === 'Space' &&
       down &&
@@ -687,7 +737,7 @@ export class ShipSystems {
       this.brake();
       return true;
     }
-    if (!flightKeys.some((key) => key === code)) return false;
+    if (!flightKey) return false;
     if (down && this.manualRequested) {
       this.pressed.add(code);
       this.braking = false;
@@ -697,6 +747,8 @@ export class ShipSystems {
 
   releaseKeys(): void {
     this.pressed.clear();
+    this.angularVelocity = 0;
+    this.turnGoal = null;
     if (!this.autoTarget && !this.course && !this.braking) this.force = zero();
   }
 
@@ -1305,9 +1357,14 @@ export class ShipSystems {
       const drive = this.driveStep(dt);
       const limit = Math.max(drive.maximumSpeed, length(before) - this.brakingRate * dt);
       if (this.manualRequested && atPilot) {
-        const x = Number(this.pressed.has('KeyD')) - Number(this.pressed.has('KeyA'));
-        const y = Number(this.pressed.has('KeyS')) - Number(this.pressed.has('KeyW'));
-        const direction = { x, y };
+        if (this.ship.starterDeck) this.steer(dt);
+        const throttle = Number(this.pressed.has('KeyW')) - Number(this.pressed.has('KeyS'));
+        const direction = this.ship.starterDeck
+          ? rotateShipPoint({ x: throttle, y: 0 }, this.turn)
+          : {
+            x: Number(this.pressed.has('KeyD')) - Number(this.pressed.has('KeyA')),
+            y: -throttle,
+          };
         const magnitude = length(direction);
         if (magnitude) {
           this.motion = plus(before, scaled(direction, (drive.acceleration * dt) / magnitude));
@@ -1318,6 +1375,9 @@ export class ShipSystems {
         this.decelerate(dt);
         this.advanceUniverse(dt);
         return;
+      } else if (this.manualRequested && !atPilot) {
+        this.angularVelocity = 0;
+        this.turnGoal = null;
       }
       const speed = length(this.motion);
       const thrustApplied = length(difference(this.motion, before)) > epsilon;
@@ -1372,6 +1432,14 @@ export class ShipSystems {
       solarEnabled: this.solarEnabled,
       manualRequested: this.manualRequested,
       ...(this.turn ? { heading: this.turn } : {}),
+      ...(this.angularVelocity || this.turnGoal !== null
+        ? {
+          steering: {
+            velocity: this.angularVelocity,
+            ...(this.turnGoal === null ? {} : { target: this.turnGoal }),
+          },
+        }
+        : {}),
       position: this.position,
       velocity: this.velocity,
       braking: this.braking,
@@ -1492,6 +1560,17 @@ export class ShipSystems {
     const heading = saved?.heading ?? 0;
     if (!isShipTurn(heading) || (heading !== 0 && !this.ship.starterDeck))
       throw new Error('Invalid ship heading');
+    const steering = saved?.steering;
+    if (
+      steering !== undefined &&
+      (!this.ship.starterDeck ||
+        !saved?.manualRequested ||
+        saved.braking ||
+        !Number.isFinite(steering?.velocity) ||
+        Math.abs(steering.velocity) > 1 ||
+        (steering.target !== undefined && !isShipTurn(steering.target)))
+    )
+      throw new Error('Invalid ship steering');
     this.turn = heading;
     this.nextCourseCheck = 0;
     this.evaHold = false;
@@ -1577,6 +1656,8 @@ export class ShipSystems {
     this.autoRoute = route.map((point) => ({ ...point }));
     this.autoTarget = target;
     this.releaseKeys();
+    this.angularVelocity = steering?.velocity ?? 0;
+    this.turnGoal = steering?.target ?? null;
     // Legacy center-based route endpoints and untrusted waypoints are revalidated.
     let previous = this.location;
     let valid = true;

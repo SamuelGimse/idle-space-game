@@ -527,7 +527,7 @@ export class PhysicalMining {
       this.shotClearance(position, origin),
       this.additionalCannons().find((mount) => mount.id === id)?.tuning,
     );
-    const inverse = ([0, 3, 2, 1] as const)[turn];
+    const inverse = (4 - turn) % 4;
     return aim ? rotateShipPoint(aim, inverse) : undefined;
   }
 

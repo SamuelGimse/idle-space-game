@@ -43,7 +43,7 @@ def run(browser, url, width, height):
     def speed():return float(page.locator('.flight-instrument.compact .speed strong').inner_text())
     def stop():
         pad.get_by_role('button',name='Brake ship').tap();page.clock.run_for(4000);assert speed()==0,speed()
-    forward=point('Thrust up',1);right=point('Thrust right',2)
+    forward=point('Thrust forward',1);right=point('Steer right',2)
     touch('touchStart',[forward,right]);page.clock.run_for(1200);assert speed()>0
     touch('touchEnd',[right]);touch('touchEnd',[])
     coast=speed();page.clock.run_for(900);assert abs(speed()-coast)<0.2,(speed(),coast)
@@ -76,14 +76,53 @@ def run(browser, url, width, height):
     touch('touchStart',[forward,turn]);page.clock.run_for(500)
     touch('touchEnd',[forward]);touch('touchEnd',[]);page.clock.run_for(6000)
     record=page.evaluate('(key)=>JSON.parse(localStorage.getItem(key))',JOURNAL)
-    assert record['current']['systems'].get('heading',0)==1,record['current']['systems'].get('heading')
-    pad.get_by_role('button',name='Turn ship left').tap();page.clock.run_for(6000)
+    heading=record['current']['systems'].get('heading',0)
+    assert 0<heading<1,heading
+    # A held curved arrow steers continuously; release settles the turn.
+    left=point('Turn ship left',1)
+    touch('touchStart',[left]);page.clock.run_for(800);touch('touchEnd',[])
+    page.clock.run_for(6000)
     record=page.evaluate('(key)=>JSON.parse(localStorage.getItem(key))',JOURNAL)
-    assert record['current']['systems'].get('heading',0)==0
+    changed=record['current']['systems'].get('heading',0)
+    assert changed!=heading and 0<=changed<4,(heading,changed)
+    assert 'steering' not in record['current']['systems']
+    page.reload();expect(pad).to_be_visible();page.clock.run_for(6000)
+    resumed=page.evaluate('(key)=>JSON.parse(localStorage.getItem(key))',JOURNAL)
+    assert resumed['current']['systems'].get('heading',0)==changed
     page.get_by_role('button',name='Exit manual mode',exact=True).click();expect(pad).to_have_count(0)
     assert not errors,errors
     out=ROOT/'qa-output'/'touch-flight';out.mkdir(parents=True,exist_ok=True)
     page.screenshot(path=out/f'flight-{width}x{height}.png');c.close();print('Touch flight passed',width,height,flush=True)
+
+def run_keyboard(browser,url):
+    context=browser.new_context(viewport={'width':1440,'height':900})
+    context.add_init_script(f'localStorage.setItem({json.dumps(JOURNAL)},{json.dumps(json.dumps(fixture()))})')
+    page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+    page.clock.install(time=0);page.clock.pause_at(0);page.goto(url)
+    expect(page.get_by_role('button',name='Exit manual mode',exact=True)).to_be_visible()
+    page.clock.run_for(100)
+    page.keyboard.down('w');page.clock.run_for(1000)
+    page.keyboard.down('d');page.clock.run_for(1200)
+    page.keyboard.up('d');page.keyboard.up('w');page.clock.run_for(6000)
+    def snapshot():
+        page.get_by_role('button',name='Menu',exact=True).click()
+        page.get_by_role('button',name='Settings',exact=True).click()
+        with page.expect_download() as download:
+            page.get_by_role('button',name='Save file',exact=True).click()
+        state=json.loads(Path(download.value.path()).read_text(encoding='utf-8'))['systems']
+        page.get_by_role('button',name='Close panel',exact=True).click()
+        return state
+    saved=snapshot()
+    assert 0<saved['heading']<1,saved['heading']
+    assert saved['velocity']['x']>0 and saved['velocity']['y']>0,{'velocity':saved['velocity'],'position':saved['position'],'damage':saved['damage'],'heading':saved['heading']}
+    assert 'steering' not in saved
+    page.keyboard.press('Space');page.clock.run_for(6000)
+    stopped=snapshot()
+    assert stopped['velocity']=={'x':0,'y':0},stopped['velocity']
+    assert stopped['heading']==saved['heading']
+    assert not errors,errors
+    context.close();print('Keyboard steering passed',flush=True)
+
 
 def main():
     parser=ArgumentParser();parser.add_argument('--url');args=parser.parse_args()
@@ -94,6 +133,7 @@ def main():
             b=p.chromium.launch()
             for w,h in [(320,568),(390,844),(844,390),(768,1024)]:
                 run(b,args.url or f'http://127.0.0.1:{server.server_port}/dist/?starter=1',w,h)
+            run_keyboard(b,args.url or f'http://127.0.0.1:{server.server_port}/dist/?starter=1')
             b.close()
     finally:server.shutdown()
 if __name__=='__main__':main()

@@ -29,7 +29,7 @@ test('compact flight starts at 12 metres per second, coasts, and brakes to rest 
   const systems = new ShipSystems(createStarterHome());
   expect(systems.propulsion.brakingAcceleration).toBe(96);
   expect(fly(systems, 3)).toBeCloseTo(compactMaximumSpeed);
-  expect(systems.position.y).toBeCloseTo(-288);
+  expect(systems.position.x).toBeCloseTo(288);
   systems.setKey('KeyW', false);
   systems.tick(1, true);
   expect(systems.speed).toBeCloseTo(compactMaximumSpeed);
@@ -37,7 +37,7 @@ test('compact flight starts at 12 metres per second, coasts, and brakes to rest 
   systems.brake();
   systems.tick(2, true);
   expect(systems.speed).toBeCloseTo(0);
-  expect(systems.position.y).toBeCloseTo(-672);
+  expect(systems.position.x).toBeCloseTo(672);
   expect(systems.collisions).toBe(0);
 
   const legacy = new ShipSystems(createHome());
@@ -48,7 +48,7 @@ test('compact flight starts at 12 metres per second, coasts, and brakes to rest 
 
 test('older compact momentum and explicit cruise speeds survive while new waypoints use the faster drive', () => {
   const systems = new ShipSystems(createStarterHome());
-  systems.restore({ ...systems.snapshot(), velocity: { x: 0, y: -96 } });
+  systems.restore({ ...systems.snapshot(), velocity: { x: 96, y: 0 } });
   expect(systems.speed).toBe(96);
   expect(fly(systems, 1)).toBeCloseTo(160);
   systems.brake();
@@ -199,6 +199,7 @@ test('thirty seconds of additional thrust spend one connected Drive Fuel across 
   const world = createStarterHome();
   const heavyCargo = () => world.floorTiles.length * 19;
   const systems = new ShipSystems(world, false, heavyCargo);
+  systems.restore({ ...systems.snapshot(), position: { x: 10000, y: 10000 } });
   expect(systems.requestBoost(true)).toBe(false);
   expect(systems.installAuxiliaryBoostDrive()).toBe(true);
   const feed = systems.driveFuelFeed;
@@ -225,6 +226,7 @@ test('thirty seconds of additional thrust spend one connected Drive Fuel across 
 
 test('a fueled boost drive raises top speed and loss of its pipe returns gradually to electric speed', () => {
   const systems = new ShipSystems(createStarterHome());
+  systems.restore({ ...systems.snapshot(), position: { x: 10000, y: 10000 } });
   expect(systems.installAuxiliaryBoostDrive()).toBe(true);
   expect(systems.installAuxiliaryElectricDrive()).toBe(false);
   const feed = systems.driveFuelFeed;
