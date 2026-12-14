@@ -220,6 +220,8 @@ function state(level: number): 'active' | 'ready' | 'locked' {
 function stateLabel(level: number): string {
   if (state(level) === 'locked') return 'L' + level + ' required';
   if (!branches.value.length) return 'Unlocked';
+  if (selectedSkill.value === 'engineering' && !canChoose.value && !chosen.value)
+    return 'Build PC required';
   return chosen.value ? 'Active' : 'Available';
 }
 function experienceText(earned: number, required: number): string {
@@ -283,11 +285,6 @@ function experienceText(earned: number, required: number): string {
           :max="current.required"
           :aria-label="info.name + ' XP'"
         />
-        <p
-          class="skill-source"
-        >
-          {{ info.source }}
-        </p>
         <p
           v-if="current.bonus || current.speed > 1"
           class="skill-bonus"
@@ -396,6 +393,17 @@ function experienceText(earned: number, required: number): string {
         >
           Chosen-path perks unlock automatically as this skill reaches L3, L8 and L15.
         </p>
+        <div
+          v-if="selectedSkill !== 'farming'"
+          class="training-note"
+        >
+          <strong>Training</strong>
+          <p
+            class="skill-source"
+          >
+            {{ info.source }}
+          </p>
+        </div>
         <button
           v-if="selectedSkill === 'alienResearch'"
           class="lab-link"
@@ -414,7 +422,7 @@ function experienceText(earned: number, required: number): string {
   --accent: #a7cbb5;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
   padding: 2px;
   color: var(--ui-text, #dce6dc);
@@ -472,7 +480,7 @@ function experienceText(earned: number, required: number): string {
     monospace;
 }
 .skill-root {
-  padding: 12px;
+  padding: 10px;
   border: 1px solid var(--ui-border, #395157);
   border-top: 2px solid var(--accent);
   border-radius: 6px;
@@ -512,7 +520,7 @@ h4 {
   font-size: 12px;
 }
 .xp-copy {
-  margin-block: 10px 5px;
+  margin-block: 8px 4px;
   color: var(--ui-muted, #a1b7b1);
   font-size: 11px;
 }
@@ -554,7 +562,7 @@ progress::-moz-progress-bar {
   justify-self: center;
   width: 1px;
   height: 12px;
-  margin-block: -12px;
+  margin-block: -10px;
   background: #547165;
 }
 .branch-heading {
@@ -728,6 +736,11 @@ progress::-moz-progress-bar {
   color: var(--ui-muted, #a1b7b1);
   font-size: 11px;
   line-height: 1.5;
+}
+.training-note strong {
+  color: var(--ui-muted, #a1b7b1);
+  font-size: 11px;
+  font-weight: 500;
 }
 .skills .lab-link {
   justify-self: start;

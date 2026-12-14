@@ -125,6 +125,8 @@ def run(browser, url, width, height, mode, output):
         button(skills, 'Choose Long-distance Pilot').click()
         expect(button(skills, 'Selected specialization')).to_be_disabled()
         assert skills.locator('.skill-path li.active').count() == (3 if mode == 'master' else 1)
+        skills.locator('.skill-path li').last.scroll_into_view_if_needed()
+        page.screenshot(path=output / f'perks-{mode}-{width}x{height}.png')
         selector.select_option('engineering')
         if mode == 'locked-engineering':
             expect(button(skills, 'Bring the Build PC online')).to_be_disabled()

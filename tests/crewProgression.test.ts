@@ -40,7 +40,9 @@ test('the v0.2 XP curve levels up at 120, 300 and beyond equipment levels', () =
 test('specialization choices refresh the skill readout immediately and survive reload', () => {
   const session = new CrewSession(createStarterHome());
   const saved = session.snapshot();
-  session.restore({ ...saved, crewXp: { ...saved.crewXp, piloting: 300 } });
+  const initialXp = saved.crewXp;
+  if (!initialXp) throw new Error('Expected starter skill experience');
+  session.restore({ ...saved, crewXp: { ...initialXp, piloting: 300 } });
   const before = session.queueRevision;
   expect(session.chooseSkillBranch('piloting', 'b')).toBe(true);
   expect(session.queueRevision).not.toBe(before);
@@ -49,7 +51,7 @@ test('specialization choices refresh the skill readout immediately and survive r
   expect(session.chooseSkillBranch('piloting', 'b')).toBe(true);
   expect(session.queueRevision).toBe(selected);
   const checkpoint = session.snapshot();
-  expect(checkpoint.crewXp).toEqual({ ...saved.crewXp, piloting: 300 });
+  expect(checkpoint.crewXp).toEqual({ ...initialXp, piloting: 300 });
   expect(checkpoint.production.stock).toEqual(saved.production.stock);
   const loaded = new CrewSession(createStarterHome());
   loaded.restore(checkpoint);
