@@ -187,6 +187,7 @@ function around(position: FloorTile, radius: number): Rectangle {
 }
 
 export class DeepSpace {
+  onFinding: ((entry: DiscoveryEntry, evidence: DiscoveryEvidence) => void) | null = null;
   private archive = new Map<string, DiscoveryEntry>();
   private chart = new Map<number, ChartSpan[]>();
   signalHunter: () => number = () => 0;
@@ -436,6 +437,7 @@ export class DeepSpace {
     this.archive.set(entry.id, finding);
     this.progressCache = undefined;
     this.markPosition(entry.position);
+    this.onFinding?.(finding, evidence);
     return true;
   }
 

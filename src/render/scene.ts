@@ -25,6 +25,9 @@ import type {
   EvaVisuals,
 } from '../sim/evaMission.ts';
 import type {
+  GameFeedback,
+} from '../sim/gameFeedback.ts';
+import type {
   HumanoidBot,
 } from '../sim/humanoidBot.ts';
 import type {
@@ -142,6 +145,9 @@ import {
   EvaMotionView,
 } from './evaMotion.ts';
 import {
+  FeedbackEffects,
+} from './feedbackEffects.ts';
+import {
   barriers,
   emit,
   type Hotspot,
@@ -251,6 +257,7 @@ import {
 } from './workEffects.ts';
 
 export type SceneOptions = {
+  feedback?: GameFeedback;
   power: Power;
   battery?: BatteryGauges | null;
   ambient: number;
@@ -1036,6 +1043,7 @@ export function startScene(
   const renderer = new SceneRenderer(canvas);
   const screen = renderer.screen;
   const audio = new ShipAudio(world);
+  const feedbackEffects = new FeedbackEffects();
   const composite = renderer.layer(width, height);
   function resizeViewport(): void {
     const viewport = {
@@ -1551,6 +1559,23 @@ export function startScene(
     const biome = state.deepSpace ? biomeAt(flight) : undefined;
     audio.update(
       {
+        ...(state.feedback ? { feedback: state.feedback } : {}),
+        feedbackVisible: (event) => {
+          if (!event.position) return true;
+          const point = event.exterior
+            ? {
+              x: event.position.x - flight.x + shipAnchor.x,
+              y: event.position.y - flight.y + shipAnchor.y,
+            }
+            : rotateAround(event.position, shipAnchor, displayedHeading);
+          const view = camera.toViewport(point);
+          return (
+            view.x >= -24 &&
+            view.y >= -24 &&
+            view.x <= canvas.width + 24 &&
+            view.y <= canvas.height + 24
+          );
+        },
         ...(biome ? { deepSpaceBiome: biome } : {}),
         interior: !camera.exteriorView,
         helmet: camera.exteriorView && !!state.eva?.outside,
@@ -2003,6 +2028,24 @@ export function startScene(
       );
       paintWorkProgress(screen, head, camera.zoom, workProgress);
     }
+    feedbackEffects.paint(
+      screen,
+      state.feedback,
+      time,
+      !!state.reducedEffects,
+      (event) => {
+        const point = event.position ?? travel.feet;
+        return camera.toViewport(
+          event.exterior
+            ? {
+              x: point.x - (state.flightPosition?.x ?? 0) + shipAnchor.x,
+              y: point.y - (state.flightPosition?.y ?? 0) + shipAnchor.y,
+            }
+            : rotateAround(point, shipAnchor, displayedHeading),
+        );
+      },
+      camera.zoom,
+    );
   }
   function frame(now: number): void {
     request = requestAnimationFrame(frame);

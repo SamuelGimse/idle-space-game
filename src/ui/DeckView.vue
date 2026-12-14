@@ -71,6 +71,9 @@ import {
   default as EquipmentProgress,
 } from './EquipmentProgress.vue';
 import {
+  default as FeedbackShowcase,
+} from './FeedbackShowcase.vue';
+import {
   default as FlightInstrument,
 } from './FlightInstrument.vue';
 import {
@@ -91,6 +94,9 @@ import {
 import {
   default as MachineStatus,
 } from './MachineStatus.vue';
+import {
+  default as MaterialIcon,
+} from './MaterialIcon.vue';
 import {
   default as OrderPriorityControls,
 } from './OrderPriorityControls.vue';
@@ -118,6 +124,9 @@ import {
 import {
   default as ResourceCost,
 } from './ResourceCost.vue';
+import {
+  default as RewardModal,
+} from './RewardModal.vue';
 import {
   default as ShipClock,
 } from './ShipClock.vue';
@@ -149,6 +158,13 @@ function openDeepSpace(contact: string | null = null): void {
   deepSpaceOpen.value = true;
 }
 const {
+  feedbackPlaytest,
+  previewFeedback,
+  reward,
+  pendingRewards,
+  feedbackToast,
+  openReward,
+  dismissReward,
   stationFor,
   workPcAvailable,
   constructionAvailable,
@@ -371,6 +387,13 @@ const {
   toggleGrid,
   toggleControls,
 } = useDeckView(props.sprites, openDeepSpace);
+function inspectReward(target: 'skills' | 'cargo' | 'discovery' | 'equipment' | 'ship'): void {
+  dismissReward();
+  if (target === 'skills') show('skills');
+  else if (target === 'cargo') select(stationFor('coffin'));
+  else if (target === 'equipment') show('construction');
+  else if (target === 'discovery') openDeepSpace();
+}
 
 const smelterFeed = ref<FurnaceRecipeId>('smeltIron');
 
@@ -446,6 +469,46 @@ function changeTransportPolicy(event: Event): void {
     }"
     aria-label="Ship interior"
   >
+    <RewardModal
+      :reward="reward"
+      :reduced="reducedEffects"
+      @dismiss="dismissReward"
+      @inspect="inspectReward"
+    />
+    <FeedbackShowcase
+      v-if="feedbackPlaytest"
+      @preview="previewFeedback"
+    />
+    <button
+      v-if="pendingRewards && !reward"
+      class="reward-pending"
+      type="button"
+      @click="openReward"
+    >
+      <PixelIcon
+        name="cargo"
+      /> Results · {{ pendingRewards }}
+    </button>
+    <div
+      v-if="feedbackToast && !reward"
+      :key="feedbackToast.id"
+      class="feedback-toast"
+      :class="{ reduced: reducedEffects }"
+      role="status"
+    >
+      <MaterialIcon
+        v-if="feedbackToast.lines[0]?.material"
+        :material="feedbackToast.lines[0].material"
+      />
+      <PixelIcon
+        v-else
+        name="tasks"
+      />
+      <span><strong>{{ feedbackToast.title }}</strong><small
+        v-for="(line, index) in feedbackToast.lines"
+        :key="index"
+      >{{ line.label }} {{ line.value }}</small></span>
+    </div>
     <canvas
       ref="canvas"
       class="deck"

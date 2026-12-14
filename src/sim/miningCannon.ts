@@ -175,6 +175,7 @@ export function projectileContact(
 
 /** Isolated Phase 5 model. The session must supply real power and an exterior muzzle. */
 export class MiningCannon {
+  onImpact: ((impact: MiningImpact) => void) | null = null;
   private currentLevel = 1;
   private automatic = true;
   private cooldown = 0;
@@ -560,14 +561,16 @@ export class MiningCannon {
       };
       this.hit(closest, shot, impact);
       if (this.canHit(closest)) {
-        this.visibleImpacts.push({
+        const effect: MiningImpact = {
           id: shot.id,
           targetId: closest.id,
           position: impact,
           age: 0,
           shattered: this.targetHealth(closest) === 0,
           ...(closest.kind === 'comet' ? { ice: true } : {}),
-        });
+        };
+        this.visibleImpacts.push(effect);
+        this.onImpact?.(effect);
       }
       return null;
     }

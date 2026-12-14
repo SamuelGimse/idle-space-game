@@ -1,0 +1,81 @@
+# Game feedback playtest — handoff
+
+Owner requested implementation of the complete 30-moment audit and a playable publication.
+This is an isolated compact-starter test edition, with its own save database, journal and
+writer lock under `idle-space-game-feedback-test`. Normal published builds retain their
+existing behavior and saves. The original audit is in PR #113; `Arbeidsplan.md` remains the
+single planning worklist. The playtest also integrates the upgrade previews and saved advanced-lighting baseline published at `a44812d`.
+
+## What to try
+
+Open `game-feel-playtest.html`. Enable Sound in Settings → Display. The **Effects preview**
+tray auditions F01–F30 without granting cargo, XP, technology or upgrades. Every sample is
+explicitly marked as a preview. Normal gameplay uses the same presentation system, driven
+by committed results rather than the audition data.
+
+Salvage and level-up results stay open until dismissed. Related results share one window.
+The result buttons open skills, cargo, equipment or discovery as appropriate. The game
+continues behind a window. Automatic opening is deferred during manual flight or active EVA;
+a Results button lets the player inspect pending results. Keyboard input stays in the native
+modal. Reduced effects and silent playback retain the information.
+
+## Coverage of the audit
+
+| Audit   | Live source and behavior                                                                                                                                                                                                                                                                           |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F01–F02 | Confirmed `MiningCannon` impacts distinguish a hit and the final shatter. Existing impact art is retained, with short synthesized blob cues and a bounded particle overlay.                                                                                                                        |
+| F03–F04 | Physical collector receipts, including ambient debris and extra mounts, produce local intake feedback. Actual inventory deposits produce material/quantity readouts; collector buffers are not labelled as stored cargo.                                                                           |
+| F05–F06 | Real skill and overall level changes show old/new levels and actual bonus changes. Simultaneous levels share a result window.                                                                                                                                                                      |
+| F07–F08 | Completed station, cannon, collector, computer and Industry upgrades show the committed new level. Applicable ten-level equipment evolutions get the larger treatment and actual capacity/material benefits.                                                                                       |
+| F09–F10 | Operative rooms and newly online PCs show restored functions, with local celebration and a combined milestone result.                                                                                                                                                                              |
+| F11–F12 | First delivered material types and actual precision output are derived from successful inventory deposits. First-material history is optional backward-compatible save metadata.                                                                                                                   |
+| F13–F14 | Installed Industry machines and completed construction sections generate installation results. Planned or partially assembled machines do not qualify. Existing assembly/rendering remains in use.                                                                                                 |
+| F15–F16 | Newly available technologies show their catalogued unlocks. Skill paths and active specialization tiers expose their actual effects; free branch changes remain small notices.                                                                                                                     |
+| F17–F18 | Pip, Humanoid and installed robot readiness generate milestones. Actual automated production delivery gets its first-delivery acknowledgement. Charging and repeated routine hauling remain quiet.                                                                                                 |
+| F19–F20 | Primary and fleet drone departures, probe departures, and completed return counters generate launch notices and expedition results. Physical deposits retain their own cargo quantities.                                                                                                           |
+| F21–F24 | New archive evidence drives discovery, decoded history and returned biological specimen feedback. Coffin recovery receives its own result. Subsequent salvage uses the registered materials and generated item, not a new loot roll. Svale log entries receive a one-time archive acknowledgement. |
+| F25     | Completed specimen analysis and activation use the actual analyzed state, available slots and specimen bonus.                                                                                                                                                                                      |
+| F26–F27 | Harvest and refrigerator delivery have separate receipts. Consumed meals and positive Ellie activity changes produce small family notices using existing approved animation.                                                                                                                       |
+| F28     | Actual tank-feed consumption and available installed generation mark working connections. A planned pipe alone is not described as flowing.                                                                                                                                                        |
+| F29     | Successful autopilot arrival callbacks and actual orbit selection produce navigation acknowledgement. Cancelled routes do not report arrival.                                                                                                                                                      |
+| F30     | Validated production and restoration orders get positive queue acknowledgements. Construction retains its existing placement validation and button feedback.                                                                                                                                       |
+
+## Implementation and invariants
+
+`GameFeedback` is a bounded presentation feed. Physics contacts and inventory receipts use
+their actual completion callbacks; less frequent milestones use a small read-model sampled
+at 5 Hz in the opt-in view. Headless simulation does not compute the presentation read-model.
+Restore silently establishes a baseline. Background catch-up discards one-shot presentation
+debt while preserving simulation progress. Only first-occurrence history is saved.
+
+`RewardModal` uses a native dialog with an explicit close/Continue action and focus handling.
+`FeedbackEffects` paints through the shared Canvas/WebGL `Surface`, with at most 64 additional
+confetti particles and a bounded effect lifetime. The pixel art and existing draft/approved
+asset distinctions are preserved.
+
+`FeedbackAudio` is authored as deterministic Web Audio synthesis. Its TypeScript is both the
+source master and runtime generator. It uses the existing mixer/limiter and shares the two
+short-cue voice budget with OGG one-shots. Existing 43 audio assets are unchanged; manifest
+and policy describe the opt-in cues, quiet routine notices and no-replay behavior.
+
+## Verification and publication
+
+The source passed `npm run verify`: formatting, lint, strict Vue/TypeScript, 465 tests in
+68 files, the Vite build and all thirteen smoke suites. The new tests cover actual salvage
+receipts, collision callbacks, physical restoration and level-up, cancellation/load silence,
+bounded fragment bursts, result grouping and read-only auditions.
+
+`qa/phase4/browser-game-feedback.py` checks all thirty auditions, modal focus/dismissal,
+read-only saves, synthesized audio/mute, mobile/reduced effects, and physical Cargo
+restoration crossing a level threshold from an older checkpoint. Exact-artifact results and
+the final source/HTML hashes are recorded in `game-feel-playtest-build.json` at publication.
+
+Reproduce with Node 24: `npm ci`, `npm run verify`,
+`python qa/phase4/browser-game-feedback.py`, commit the source, then
+`node scripts/build-feedback-playtest.mjs`. Verify that exact HTML with
+`python qa/phase4/browser-game-feedback.py --artifact docs/game-feel-playtest.html` before
+publishing it. The generator does not replace another release entry point.
+
+Planning handoff: record the source and publication SHAs from the PR and artifact metadata.
+Owner playtesting is the next acceptance step, including subjective cue tuning and physical
+mobile hardware. This handoff is not an additional roadmap or an automatic stable promotion.

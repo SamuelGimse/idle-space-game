@@ -34,13 +34,18 @@ export function startSimulation(
   step: (seconds: number) => void,
   changed: () => void,
   hidden = () => {},
+  presentation?: (catchingUp: boolean) => void,
 ): () => void {
   const clock = new SimulationClock(performance.now());
   let catchup: number | undefined;
   let stopped = false;
   const pump = () => {
     if (stopped) return;
-    if (clock.pump(performance.now(), step) > 0) changed();
+    const advanced = clock.pump(performance.now(), step);
+    if (advanced > 0) {
+      presentation?.(advanced > 8 || clock.backlog + 1e-9 >= simulationStep);
+      changed();
+    }
     if (!stopped && catchup === undefined && clock.backlog + 1e-9 >= simulationStep) {
       catchup = window.setTimeout(() => {
         catchup = undefined;

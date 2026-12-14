@@ -929,5 +929,17 @@
       "event": "handcrafted_major_first_discovery",
       "audibleRadiusTiles": null
     }
-  ]
+  ],
+  "feedbackPlaytest": {
+    "scope": "Opt-in feedback test edition; ordinary editions retain existing audio policy",
+    "source": "src/platform/feedbackAudio.ts",
+    "format": "Deterministic Web Audio synthesis; TypeScript is the source master and runtime export",
+    "route": "Existing ShipAudio mixer and limiter; the player enables sound",
+    "concurrency": "Two shared short cue voices including existing OGG one-shots",
+    "microCooldownSeconds": 0.24,
+    "exteriorPerspective": "Short stylized player feedback for visible mining contacts; no vacuum ambience or explosion beds",
+    "idle": "Routine family, queue, delivery and branch notices remain silent",
+    "resume": "Stop while hidden or muted; consume missed cues without replay",
+    "baselineAssets": "Existing 43 runtime OGG assets are preserved unchanged"
+  }
 }

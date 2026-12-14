@@ -163,6 +163,9 @@ import {
   ShipSystems,
 } from './flight.ts';
 import {
+  GameFeedback,
+} from './gameFeedback.ts';
+import {
   type HomeLayout,
   migrateHomeJourneys,
 } from './homeMigration.ts';
@@ -234,6 +237,10 @@ import {
 import {
   RoomRestoration,
 } from './roomRestoration.ts';
+import {
+  feedbackPoint,
+  sessionFeedbackFacts,
+} from './sessionFeedback.ts';
 import {
   contains,
   type Door,
@@ -362,6 +369,8 @@ const idleElectricalDraw = {
 };
 
 export class CrewSession {
+  readonly feedback = new GameFeedback(false);
+  private nextFeedbackSample = 0;
   readonly travel: Journey;
   readonly director: CrewDirector;
   readonly ellie: EllieRoutine;
@@ -547,6 +556,19 @@ export class CrewSession {
       const automated = workerId !== 'primary' || this.bot.enabled;
       this.creditCrewWork('logistics', units, automated);
       if (automated) this.industry.discover('robot-delivery');
+      if (automated)
+        this.feedback.once('first-delivery:' + workerId, {
+          kind: 'automation',
+          title: 'First automated delivery',
+          source: workerId,
+          lines: [
+            {
+              label: 'Delivered cargo',
+              value: String(units),
+              detail: 'Your automation is working',
+            },
+          ],
+        });
     };
     this.construction = new BuildQueue(
       this.inventory,
@@ -781,6 +803,20 @@ export class CrewSession {
                   this.systems.position,
                   () => {
                     this.production.receiveOre(wreckOre);
+                    this.feedback.emit({
+                      kind: 'salvage',
+                      title: 'Salvage complete',
+                      source: this.systems.target(work.targetId)?.name ?? 'Wreck',
+                      lines: [
+                        {
+                          label: materialNames.ironOre,
+                          value: '+' + wreckOre,
+                          material: 'ironOre',
+                          quantity: wreckOre,
+                          detail: 'Delivered to storage',
+                        },
+                      ],
+                    });
                     if (this.starterDeck) this.industry.salvage(work.targetId);
                   },
                   work.targetId,
@@ -881,6 +917,108 @@ export class CrewSession {
     this.industryRobots.routerTier = () => this.skillBranch('logistics', 'b');
     this.industryRobots.energyTechnician = () => this.skillBranch('robotics', 'a') > 0;
     this.industryRobots.coordinator = () => this.skillBranch('robotics', 'b') > 0;
+    this.systems.onArrival = (name) =>
+      this.feedback.emit({
+        kind: 'navigation',
+        title: 'Arrived',
+        source: name,
+        lines: [{ label: name, value: 'Course complete' }],
+      });
+    this.inventory.onDeposit = (material, quantity, precision) =>
+      this.feedback.deposit(material, materialNames[material], quantity, precision);
+    this.industry.onFeedback = (event) =>
+      this.feedback.emit({
+        ...event,
+        source: this.systems.target(event.source)?.name ?? event.source,
+      });
+    const onFluidConsumption = this.production.onFluidsConsumed;
+    this.production.onFluidsConsumed = (order) => {
+      onFluidConsumption?.(order);
+      this.feedback.once('fluid-flow:' + order.stationId, {
+        kind: 'connection',
+        title: 'Production line flowing',
+        source: order.stationId,
+        lines: [
+          {
+            label: 'Fluid delivered',
+            value: 'Connected',
+            detail: 'Tank feed supplied this production order',
+          },
+        ],
+      });
+    };
+    if (this.mining) {
+      this.mining.cannon.onImpact = (impact) =>
+        this.feedback.emit({
+          kind: impact.shattered ? 'shatter' : 'hit',
+          title: impact.shattered ? 'Asteroid shattered' : 'Hit',
+          source: impact.targetId,
+          lines: [],
+          position: impact.position,
+          exterior: true,
+        });
+      this.mining.onCapture = (id, point) => {
+        if (!this.feedback.enabled) return;
+        const material = this.mining?.fragmentMaterial(id) ?? 'ironOre';
+        this.feedback.emit({
+          kind: 'capture',
+          title: 'Captured',
+          source: id,
+          exterior: true,
+          position: point,
+          lines: [
+            {
+              label: materialNames[material],
+              value: '+1',
+              material,
+              quantity: 1,
+              detail: 'Collector buffer',
+            },
+          ],
+        });
+      };
+    }
+    if (this.deepSpace)
+      this.deepSpace.archive.onFinding = (entry, evidence) =>
+        this.feedback.emit({
+          kind:
+            entry.kind === 'sample' ? 'sample' : entry.kind === 'history' ? 'history' : 'discovery',
+          title:
+            entry.kind === 'sample'
+              ? 'New specimen aboard'
+              : entry.kind === 'history'
+                ? 'New archive entry'
+                : 'Discovery recorded',
+          source: entry.name,
+          lines: [{ label: entry.name, value: evidence.method, detail: evidence.detail }],
+        });
+    this.food.onHarvest = (quantity, delivered) =>
+      this.feedback.emit({
+        kind: 'harvest',
+        title: delivered ? 'Harvest delivered' : 'Fresh harvest',
+        source: 'garden',
+        position: feedbackPoint(world, delivered ? 'foodFridge' : 'garden') ?? travel.feet,
+        lines: [
+          {
+            label: 'Tomatoes',
+            value: '+' + quantity,
+            detail: delivered ? 'Stored in the refrigerator' : 'Carrying to the refrigerator',
+          },
+        ],
+      });
+  }
+
+  enableFeedback(): void {
+    this.feedback.enabled = true;
+    this.baselineFeedback();
+  }
+
+  private baselineFeedback(): void {
+    for (const record of this.svaleLog ?? [])
+      if (record.read) this.feedback.remember('svale:' + record.id);
+    for (const id of materialIds)
+      if (this.inventory.view(id).total > 0) this.feedback.remember('material:' + id);
+    this.feedback.observe(sessionFeedbackFacts(this, this.world));
   }
 
   carryingCapacity(worker = 'primary'): number {
@@ -1077,7 +1215,19 @@ export class CrewSession {
   }
 
   private creditCrewWork(skill: CrewSkill, work: number, automated = false): void {
-    if (this.starterDeck && work > 0) this.crewXp[skill] += work * (automated ? 0.1 : 1);
+    if (!this.starterDeck || work <= 0) return;
+    const beforeSkill = experienceLevel(this.crewXp[skill]);
+    const beforeTotal = this.feedback.enabled
+      ? crewSkills.reduce((sum, id) => sum + this.crewXp[id], 0)
+      : 0;
+    const gain = work * (automated ? 0.1 : 1);
+    this.crewXp[skill] += gain;
+    if (
+      this.feedback.enabled &&
+      (experienceLevel(this.crewXp[skill]) !== beforeSkill ||
+        experienceLevel(beforeTotal + gain) !== experienceLevel(beforeTotal))
+    )
+      this.nextFeedbackSample = 0;
   }
 
   private productionSkill(recipe: RecipeId): CrewSkill {
@@ -1096,6 +1246,7 @@ export class CrewSession {
     const processor = this.robotProcessor.snapshot();
     const data = {
       version: 1 as const,
+      ...(this.feedback.snapshot().length ? { feedbackHistory: this.feedback.snapshot() } : {}),
       ...(this.starterDeck ? { industry: this.industry.snapshot() } : {}),
       ...(this.industryDrones.present ? { industryDrones: this.industryDrones.snapshot() } : {}),
       ...(this.industryRobots.active ? { industryRobots: this.industryRobots.snapshot() } : {}),
@@ -1215,9 +1366,13 @@ export class CrewSession {
       Object.assign(this.world, { starterRevision: detached.bridgeRevision });
     }
     this.applySnapshot(detached);
+    this.feedback.restore(detached.feedbackHistory);
+    this.nextFeedbackSample = 0;
+    if (this.feedback.enabled) this.baselineFeedback();
   }
 
   private applySnapshot(saved: ReturnType<CrewSession['snapshot']>): void {
+    this.feedback.restore(saved.feedbackHistory);
     if (saved.crewXp !== undefined && !this.starterDeck) throw new Error('Different crew edition');
     this.crewXp = restoreCrewExperience(saved.crewXp);
     this.miningYield.restore(saved.miningYield);
@@ -1990,7 +2145,15 @@ export class CrewSession {
     };
   }
   requestRestoration(id: string): boolean {
-    return this.canOrder && this.restoration.request(id);
+    const accepted = this.canOrder && this.restoration.request(id);
+    if (accepted)
+      this.feedback.emit({
+        kind: 'order',
+        title: 'Restoration queued',
+        source: id,
+        lines: [{ label: this.roomReadout(id).name, value: 'Queued' }],
+      });
+    return accepted;
   }
   get restorationRows() {
     if (!this.restoration.rows.length) return [];
@@ -2384,7 +2547,20 @@ export class CrewSession {
   }
 
   readSvaleLog(entry: SvaleLogEntry): boolean {
-    return this.exploration.readSvaleLog(entry, this.systems.position, this.systems.stopped);
+    const accepted = this.exploration.readSvaleLog(
+      entry,
+      this.systems.position,
+      this.systems.stopped,
+    );
+    const record = this.svaleLog?.find((item) => item.id === entry);
+    if (accepted && record)
+      this.feedback.once('svale:' + entry, {
+        kind: 'history',
+        title: 'New archive entry',
+        source: 'Svale',
+        lines: [{ label: record.title, value: 'Recorded', detail: record.text }],
+      });
+    return accepted;
   }
 
   targetReadout(id: SpaceTargetId) {
@@ -4336,6 +4512,12 @@ export class CrewSession {
       orderId = `${prefix}-${this.nextProductionId++}`;
     } while (this.production.get(orderId));
     this.production.submit(orderId, recipeId, selection);
+    this.feedback.emit({
+      kind: 'order',
+      title: 'Work order queued',
+      source: orderId,
+      lines: [{ label: recipeFor(recipeId).label, value: 'Queued' }],
+    });
     this.refreshProductionDispatch();
     return true;
   }
@@ -4651,6 +4833,7 @@ export class CrewSession {
   }
 
   private tickStep(dt: number): void {
+    this.feedback.advance(dt);
     if (this.starterDeck) {
       this.industry.tick(dt);
       if (this.mining)
@@ -4831,6 +5014,10 @@ export class CrewSession {
         this.assignments.delete(id);
     }
     this.actors.update();
+    if (this.feedback.enabled && this.feedback.time >= this.nextFeedbackSample) {
+      this.nextFeedbackSample = this.feedback.time + 0.2;
+      this.feedback.observe(sessionFeedbackFacts(this, this.world));
+    }
   }
 
   private tickMiningEquipment(dt: number, available: number): void {
@@ -4853,6 +5040,7 @@ export class CrewSession {
       (dt) => this.tick(dt),
       changed,
       () => this.systems.releaseKeys(),
+      (catchingUp) => this.feedback.setPresentation(!catchingUp && !document.hidden),
     );
   }
 }

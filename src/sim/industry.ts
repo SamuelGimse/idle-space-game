@@ -40,6 +40,9 @@ import type {
   ShipSystems,
 } from './flight.ts';
 import type {
+  FeedbackInput,
+} from './gameFeedback.ts';
+import type {
   Inventory,
   MaterialId,
 } from './inventory.ts';
@@ -183,6 +186,7 @@ function copy<T>(value: T): T {
 
 /** Installed instances and research share the existing production and storage ledgers. */
 export class Industry {
+  onFeedback: ((event: FeedbackInput) => void) | null = null;
   private machines: Machine[] = [];
   private installedMachines: Machine[] = [];
   private unlocked = new Set(['T00']);
@@ -1774,6 +1778,38 @@ export class Industry {
     });
     if (kind === 'robot') this.discover('robot-memory');
     if (rarities.indexOf(rarity) >= 4) this.discover('legendary');
+    const found = this.finds.at(-1);
+    this.onFeedback?.({
+      kind: 'salvage',
+      title: 'Salvage complete',
+      source,
+      lines: [
+        {
+          label: 'Broken board',
+          value: '+1',
+          material: 'brokenBoard',
+          quantity: 1,
+          detail: 'Stored',
+        },
+        {
+          label: 'Robot parts',
+          value: '+1',
+          material: 'robotParts',
+          quantity: 1,
+          detail: 'Stored',
+        },
+        ...(found
+          ? [
+            {
+              label: found.name,
+              value: found.rarity,
+              rarity: found.rarity,
+              detail: `${Math.round(found.quality * 100)}% quality · ${found.restored ? 'Restored' : 'Needs restoration'} · ${found.history}`,
+            },
+          ]
+          : []),
+      ],
+    });
   }
   researchQuestions(id: string): readonly string[] {
     const find = this.finds.find((entry) => entry.id === id);

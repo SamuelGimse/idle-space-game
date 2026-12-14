@@ -1151,3 +1151,64 @@ select {
   justify-self: end;
   margin-right: var(--edge-right);
 }
+
+.reward-pending {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  z-index: 35;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-color: #d4b57e;
+  color: #f0d49f;
+  background: #23373af2;
+}
+.feedback-toast {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 34;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  max-width: min(460px, calc(100% - 28px));
+  padding: 10px 16px;
+  border: 1px solid #74978a;
+  border-radius: 4px;
+  box-shadow: 0 8px 30px #0006;
+  background: #17292cf5;
+  pointer-events: none;
+}
+.feedback-toast span {
+  display: grid;
+  gap: 4px;
+}
+.feedback-toast strong {
+  color: #b7dfc4;
+  font-size: 12px;
+}
+.feedback-toast small {
+  color: #d1d3bf;
+  font-size: 10px;
+}
+.feedback-toast:not(.reduced) {
+  animation: feedback-arrive 0.22s ease-out;
+}
+@keyframes feedback-arrive {
+  from {
+    opacity: 0;
+    translate: 0 7px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .feedback-toast {
+    animation: none;
+  }
+}
