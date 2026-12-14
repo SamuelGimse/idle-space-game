@@ -103,10 +103,10 @@ Browser acceptance passed:
   manual flight and portable save/reload checks at 320×568, 390×844, 844×390
   and 1440×900. Only its source-provenance meta tag was subsequently refreshed
   to include the adjusted upgraded-engine test; runtime bytes were unchanged.
-- Final source-tagged compact HTML with automatic WebGL at 390×844: keyboard
+- Final source-tagged compact HTML with automatic WebGL at 390×844 and 1440×900: keyboard
   thrust reaches 24 m/s, releasing thrust coasts at 24 m/s, and braking returns
-  the displayed speed to zero. No page errors. An additional 1440×900 WebGL
-  repetition was still running at publication; desktop Canvas checks above pass.
+  the displayed speed to zero. Both completed without page errors. Desktop
+  Canvas checks above also pass.
 
 The additional older `smoke-starter-industry.mjs` passed nine tests and failed
 four construction/persistence assertions. The same four failures reproduce on

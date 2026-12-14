@@ -20,7 +20,7 @@
     "Integrated production: Deep Space desktop/touch, anomaly and orbit courses, ruin/sampling EVA and save migration",
     "Integrated production: fresh Svale EVA checkpoint, physical mining, smelting, Workshop, Pip and hull room",
     "Exact compact runtime: targets, Settings, speed units, radar opt-in, manual flight, reload and portable saves at 320x568, 390x844, 844x390, 1440x900",
-    "Final source-tagged artifact, automatic WebGL at 390x844: actual 24 m/s top speed, 24 m/s coast, brake to zero and no page errors"
+    "Final source-tagged artifact, automatic WebGL at 390x844 and 1440x900: actual 24 m/s top speed, 24 m/s coast, brake to zero and no page errors"
   ],
   "integratedCommit": "1b454cf45ed5ebd0b17de4ef615fc953f9b85336",
   "publicationAuthorized": "2026-12-14",
@@ -85,6 +85,5 @@
   "transparentFlightControls": true,
   "touchFlightFootprint": "132x132px; no panel background or border; individual translucent controls retain 44px targets",
   "compactFlightMultiplier": 4,
-  "compactBaseSpeedMetresPerSecond": 24,
-  "additionalBrowserProbe": "1440x900 WebGL speed repetition still running at publication; desktop Canvas acceptance passed"
+  "compactBaseSpeedMetresPerSecond": 24
 }
