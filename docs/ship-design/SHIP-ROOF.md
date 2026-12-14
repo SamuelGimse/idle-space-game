@@ -73,13 +73,18 @@ are automated desktop Chromium checks with mobile emulation, not physical-device
 or final art approval.
 
 Final local verification: `npm ci --no-audit --no-fund` and `npm run verify`
-passed with Node 24.18.1: format, lint, Vue/TypeScript, 499 Vitest tests, production
+passed with Node 24.18.1: format, lint, Vue/TypeScript, 508 Vitest tests, production
 build and all 88 smoke tests. Five roof tests cover old/current ships, open
 doorways, the curved bow, chamfered corners, separated modules and camera modes.
 The browser run used `python qa/phase4/browser-ship-roof.py --angle d3d11`.
 An earlier full run timed out in the existing propulsion test; that test passed
 on its isolated rerun and in the final full verification without a timeout or
 configuration change.
+
+Verified implementation: `e7df986`, including current `main` at `79a7f5b` and
+its reward, skill-tree and 55% ambient-lighting changes. The only merge overlap
+was the scene's imports; both implementations are retained. Delivery branch:
+`codex/ship-roof`, [draft PR #121](https://github.com/SamuelGimse/idle-space-game/pull/121).
 
 Next acceptance step: planning owner reviews the two draft previews and the
 camera behavior, then decides whether to integrate and publish this branch.
