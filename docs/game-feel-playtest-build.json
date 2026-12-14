@@ -1,0 +1,36 @@
+{
+  "status": "feedback-playtest-not-stable",
+  "sourceCommit": "2cd5d515e192999bd21dc13ae5333652ba2fc336",
+  "sourceTree": "6b7fb7ae5f0445bd16749cfef9685cee3540c7ca",
+  "sourceBranch": "codex/game-feel-playtest",
+  "artifact": "game-feel-playtest.html",
+  "artifactGitBlob": "2dc456be5f06c0a1875e410e59bbd6cdbdb106d6",
+  "artifactSha256": "f6762e5346028293b2a8753c5f10f5368f04c503d55321db8bccb9392d35676a",
+  "artifactBytes": 23912246,
+  "packageLockSha256": "a4fb07dc660c1aca007ef85898d42019846f7dba7351c255e512303aa667b291",
+  "nodeVersion": "v24.18.1",
+  "saveNamespace": "idle-space-game-feedback-test",
+  "defaultRenderer": "auto",
+  "auditionExamples": 30,
+  "browserSmoke": "passed",
+  "sourceCiRun": 49337481623,
+  "publicationAuthorized": "2026-12-14",
+  "localVerification": {
+    "command": "npm run verify",
+    "tests": 465,
+    "testFiles": 68,
+    "smokeSuites": 13,
+    "result": "passed"
+  },
+  "sourceCiStatusAtPublication": "in_progress",
+  "implementationPr": 115,
+  "browserChecks": [
+    "All 30 read-only auditions; native dialogs, grouping, focus and Escape",
+    "Hit, shatter, capture, level-up, upgrade and salvage synthesis; mute; open dialog survives visibility changes",
+    "390px viewport and reduced motion; source and exact artifact",
+    "Physical resumed Cargo restoration crosses a level threshold; save/load has no replay",
+    "Background catch-up preserves progress without a burst of old modals",
+    "D3D11 WebGL2 direct scene, zero GPU scene readbacks/copies, resize and context-loss Canvas fallback",
+    "Explicit Canvas and unavailable WebGL fallback"
+  ]
+}

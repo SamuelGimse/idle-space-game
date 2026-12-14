@@ -2,6 +2,7 @@
 
 | Build | Entry point | Status |
 | --- | --- | --- |
+| Game feedback playtest | [Play test](game-feel-playtest.html) | Reward windows, all 30 auditions and separate test saves |
 | Compact starter v5 | [Play Deep Space Exploration](starter-deck.html) | Upgrade previews, saved advanced lighting, full-scene WebGL2, fivefold robot endurance and Industry/Deep Space; existing compact v4/v5 saves retained |
 | Compact starter v3 | [Open compact v3 saves](starter-deck-v3.html) | Earlier ship layout with its original saves |
 | 42d | [Play](index.html) | Existing stable offline HTML, unchanged |
@@ -129,6 +130,19 @@ Callum can repair the cannons and solar array while the ship stays in orbit. Fli
 The smelter can process a selected ore automatically or pick from unlocked ores in stock. Manual flight has a dedicated exit control, and the ship can enter a nearby orbit while Callum leaves the pilot seat. Selecting the battery opens live meters for generation, charge, and power draw by system.
 
 EVA salvage can start from manual flight or autopilot within a provisional 240 px hull-to-wreck range. The ship brakes before suit-up, rechecks the route and locks flight until Callum returns. Callum and the tether use interpolated rendering between simulation steps. Existing compact v4 saves are preserved. The exact compact artifact passed its Chromium smoke test on attempt 2; core and standalone verification passed. The original full Vue suite stopped at an unrelated outdated mining level selector, corrected separately. Source: `ec4605ae0eefbdb1f79b161a5552e61d5919917b`; [verification](https://github.com/SamuelGimse/idle-space-game/actions/runs/49042473084).
+
+## Game feedback playtest
+
+The [feedback test build](game-feel-playtest.html) adds salvage results, level-up
+modals, machine upgrade celebrations, discoveries and expedition reports, local
+particles and synthesized contact/reward sounds. Normal gameplay drives these
+from actual results. The Effects preview tray auditions all thirty moments
+without granting cargo or XP. Enable Sound in Settings → Display.
+
+This test uses its own idle-space-game-feedback-test save database, journal
+and writer lock. [Build metadata](game-feel-playtest-build.json) pins the exact
+source commit, artifact checksums and completed publication checks. The source
+is retained on the feedback playtest branch for owner testing and review.
 
 ## Vue candidate
 
