@@ -1,4 +1,8 @@
 .view {
+  --ui-surface: #101a20;
+  --ui-border: #395157;
+  --ui-text: #dce6dc;
+  --ui-muted: #a1b7b1;
   display: grid;
   place-items: center;
   width: 100%;
@@ -874,26 +878,36 @@ select {
 .edge-hud .edge-station {
   position: relative;
   inset: auto;
-  width: 100%;
+  width: min(420px, calc(100vw - var(--edge-left) - var(--edge-right)));
   max-width: none;
-  max-height: none;
+  max-height: calc(100dvh - var(--toolbar-overlay-height) - var(--edge-top) - 12px);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-content: stretch;
-  gap: 3px;
-  padding: 3px var(--edge-right) 3px var(--edge-left);
-  border-inline: 0;
-  overflow: visible;
+  justify-self: end;
+  margin-inline-end: var(--edge-right);
+  gap: 8px;
+  padding: 8px 10px 10px;
+  border: 1px solid var(--ui-border);
+  border-radius: 8px;
+  background: var(--ui-surface);
+  box-shadow: 0 8px 28px #0007;
+  overflow-y: auto;
   touch-action: manipulation;
-  font-size: 12px;
+  color: var(--ui-text);
+  font:
+    400 12px/1.4 'Fira Code',
+    monospace;
 }
 .edge-hud .edge-panel .heading {
   position: static;
-  height: 27px;
+  min-height: 36px;
+  height: auto;
   min-width: 0;
-  font-size: 14px;
+  font-size: 13px;
   justify-content: flex-start;
-  padding: 0 48px 0 0;
+  padding: 0 40px 6px 0;
+  border-bottom: 1px solid var(--ui-border);
   background: none;
 }
 .edge-hud .edge-station .detail {
@@ -912,12 +926,49 @@ select {
 }
 .edge-hud .edge-panel :deep(button),
 .edge-hud .edge-station :deep(button) {
-  min-height: 26px;
+  min-height: 32px;
   height: auto;
   font-size: 12px;
-  padding: 1px 6px;
-  gap: 4px;
+  font-weight: 500;
+  line-height: 1.35;
+  padding: 5px 8px;
+  gap: 5px;
+  color: var(--ui-text);
+  border: 1px solid var(--ui-border);
+  border-radius: 4px;
+  background: #1a2a2f;
+  box-shadow: none;
   white-space: normal;
+}
+.edge-hud .edge-panel :deep(button:enabled:hover),
+.edge-hud .edge-station :deep(button:enabled:hover) {
+  border-color: #698d80;
+  background: #293f40;
+}
+.edge-hud .edge-panel :deep(button[aria-pressed='true']),
+.edge-hud .edge-panel :deep(button.primary) {
+  border-color: #799c88;
+  background: #294139;
+  color: #d7ebdb;
+}
+.edge-hud .edge-panel .heading .close,
+.edge-hud .edge-station .close-bed {
+  padding: 6px;
+  border: 0;
+  background: transparent;
+}
+.edge-hud .edge-panel .heading :deep(svg),
+.edge-hud .edge-station .close-bed :deep(svg) {
+  width: 14px;
+  height: 14px;
+}
+.survey-trigger :deep(svg) {
+  width: 13px;
+  height: 13px;
+  fill: currentcolor;
+}
+.survey-trigger span {
+  margin-inline-start: auto;
 }
 .edge-hud .edge-panel :deep(.inventory.docked .inventory-slot) {
   min-height: 38px;
@@ -1221,8 +1272,29 @@ select {
 .edge-hud .edge-panel :deep(.settings button),
 .edge-hud .edge-panel :deep(.magnet-console button),
 .edge-hud .edge-panel :deep(.target-actions button) {
-  min-height: 44px;
-  padding: 8px 12px;
+  min-height: 36px;
+  padding: 6px 9px;
+}
+.edge-hud .edge-panel :deep(.target-actions button) {
+  flex: 0 1 auto;
+  min-width: 96px;
+}
+@media (pointer: coarse) {
+  .edge-hud .edge-panel :deep(button),
+  .edge-hud .edge-station :deep(button),
+  .edge-hud .edge-panel :deep(.settings button),
+  .edge-hud .edge-panel :deep(.magnet-console button),
+  .edge-hud .edge-panel :deep(.target-actions button) {
+    min-height: 44px;
+  }
+  .edge-hud .edge-panel .heading {
+    min-height: 44px;
+  }
+  .edge-hud .edge-panel .heading .close,
+  .edge-hud .edge-station .close-bed {
+    width: 44px;
+    min-width: 44px;
+  }
 }
 @media (max-width: 720px), (max-height: 520px) {
   .crew {
