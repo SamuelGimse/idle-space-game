@@ -1,0 +1,14 @@
+# Advanced lighting preference
+
+Base: `e07dc0949ba3fcdaf7803d14e7f456415a8a1036` on `codex/performance-upgrade-previews`. Owner requested an independent Advanced lighting On/Off setting after the lag investigation. Publication remains paused.
+
+- Settings → Display has a labelled, keyboard/touch-accessible Advanced lighting switch. Default is On, retaining the existing appearance. Off renders the original sprite art without the dynamic pixel-lighting/shadow pass; inexpensive indicators, furnace emission and ordinary animations remain available independently of the existing Effects switch.
+- The device preference is saved immediately in local storage, independently of game checkpoints, and shared by Vue and the standalone adapter. Storage failure falls back to the existing On default and does not prevent toggling during the current session.
+- `src/render/scene.ts` skips lighting-field construction, releases its cached field and bypasses per-frame getImageData / lighting / putImageData when disabled. Re-enabling rebuilds the current lighting field. The default shared SceneOptions behavior remains unchanged for existing callers.
+- Changed files: `src/platform/displayPreferences.ts`, `src/render/scene.ts`, `src/ui/useDeckView.ts`, `src/ui/DeckView.vue`, `src/preview/main.ts`, `qa/phase4/browser-advanced-lighting.py` and this handoff.
+
+Validation: `npm run verify` covers formatting, lint, TypeScript/Vue, the 453-test suite, production build and thirteen configured simulation smoke suites. `npm run build:offline` verifies the shared preference is included in the standalone import map. The browser regression checks live Off/On, continued rendering, saved Off on reload, separate Effects state, both adapters, 390-pixel layout and unavailable preference storage.
+
+During 45 frame callbacks, the isolated Vue sample counted 390 pixel reads / 390 writes with advanced lighting On and zero reads / zero writes when Off; rendering continued with 2,239 image draws. Re-enabling resumed pixel reads, and reloading with Off retained zero reads. These counters prove the expensive pixel pass is bypassed; they are not a device FPS benchmark. Screenshots and counter JSON are in ignored `qa-output/advanced-lighting-*`.
+
+Acceptance: implementation and automated browser behavior are verified; physical-device performance remains for the owner to assess. Game save formats, simulation, assets and published artifacts are unchanged. Planning owner: record the delivery commit in the single worklist; integrate this branch with the upgrade previews when the owner resumes publication, retaining the current compact release's automatic sky-backend selection.

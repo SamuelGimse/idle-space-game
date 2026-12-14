@@ -204,6 +204,8 @@ const {
   soundEnabled,
   toggleSound,
   reducedEffects,
+  advancedLighting,
+  toggleAdvancedLighting,
   toggleEffects,
   buildRows,
   placementActive,
@@ -2286,6 +2288,24 @@ function changeTransportPolicy(event: Event): void {
                   <PixelIcon
                     name="lamp"
                   />Effects<span
+                    class="toggle"
+                    aria-hidden="true"
+                  />
+                </button>
+                <button
+                  type="button"
+                  :aria-pressed="advancedLighting"
+                  :aria-label="
+                    advancedLighting ? 'Advanced lighting: On' : 'Advanced lighting: Off'
+                  "
+                  title="Dynamic lighting and shadows. Off uses simpler graphics."
+                  @click="toggleAdvancedLighting"
+                >
+                  <PixelIcon
+                    name="lamp"
+                  />Advanced lighting
+                  <span>{{ advancedLighting ? 'On' : 'Off' }}</span>
+                  <span
                     class="toggle"
                     aria-hidden="true"
                   />

@@ -14,6 +14,10 @@ import {
 import {
   starterEquipmentRestoration,
 } from '../content/restorationCatalog.ts';
+import {
+  loadAdvancedLighting,
+  saveAdvancedLighting,
+} from '../platform/displayPreferences.ts';
 import type {
   ShipCamera,
 } from '../render/camera.ts';
@@ -163,6 +167,7 @@ async function start(): Promise<void> {
   let routeMode = false;
   let ambient = 44;
   let reducedEffects = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let advancedLighting = loadAdvancedLighting();
   let lastQueue = '';
   let lastProduction = '';
   let noteTimer: number | undefined;
@@ -1110,6 +1115,11 @@ async function start(): Promise<void> {
         }),
         button('Light effects: ' + (reducedEffects ? 'Off' : 'On'), () => {
           reducedEffects = !reducedEffects;
+          renderPanel();
+        }),
+        button('Advanced lighting: ' + (advancedLighting ? 'On' : 'Off'), () => {
+          advancedLighting = !advancedLighting;
+          saveAdvancedLighting(advancedLighting);
           renderPanel();
         }),
         button('Route: ' + (routeMode ? 'On' : 'Off'), () => {
@@ -2074,6 +2084,7 @@ async function start(): Promise<void> {
       battery: session.systems.batteryGauges,
       ambient: ambient / 100,
       reducedEffects,
+      advancedLighting,
       route: routeForSelection(),
       showRoute: visible && (routeMode || panel === 'station'),
       grid: visible && grid,

@@ -253,6 +253,7 @@ export type SceneOptions = {
   battery?: BatteryGauges | null;
   ambient: number;
   reducedEffects?: boolean;
+  advancedLighting?: boolean;
   route: FloorTile[] | null;
   showRoute: boolean;
   grid: boolean;
@@ -1224,23 +1225,26 @@ export function startScene(
             ? 0.25
             : 0.5
           : 1;
-      const key =
-        Object.values(state.power).join() +
-        world.doors.map((door) => door.open).join() +
-        locks +
-        ':' +
-        resolution;
-      if (!lighting || key !== lightKey) {
-        lightKey = key;
-        lighting = illuminate(
-          world,
-          parts,
-          state.power,
-          width,
-          height,
-          barriers(world),
-          resolution,
-        );
+      if (state.advancedLighting === false) lighting = undefined;
+      else {
+        const key =
+          Object.values(state.power).join() +
+          world.doors.map((door) => door.open).join() +
+          locks +
+          ':' +
+          resolution;
+        if (!lighting || key !== lightKey) {
+          lightKey = key;
+          lighting = illuminate(
+            world,
+            parts,
+            state.power,
+            width,
+            height,
+            barriers(world),
+            resolution,
+          );
+        }
       }
       c.save();
       c.scale(resolution, resolution);
@@ -1303,42 +1307,51 @@ export function startScene(
         botPose,
       );
       const asleep = travel.state === 'arrived' && travel.active?.id === 'bed';
-      const torch =
-        state.power.torch && !asleep && !state.eva?.outside
-          ? { x: feet.x, y: feet.y - 14 }
-          : undefined;
-      const occupied = [
-        ...world.rooms.map((room) => {
-          const at = position(room);
-          return {
-            x: at.x - 32,
-            y: at.y - 32,
-            width: room.width * tile + 64,
-            height: room.height * tile + 64,
-          };
-        }),
-        ...furniture.map((entry) => entry.bounds),
-      ];
-      if (resolution < 1) {
-        const x = Math.floor(left * resolution);
-        const y = Math.floor(top * resolution);
-        const rasterWidth = Math.ceil((left + viewWidth) * resolution) - x;
-        const rasterHeight = Math.ceil((top + viewHeight) * resolution) - y;
-        const pixels = c.getImageData(x, y, rasterWidth, rasterHeight);
-        lighting(
-          pixels.data,
-          time,
-          state.ambient,
-          torch ? { x: torch.x * resolution, y: torch.y * resolution } : undefined,
-          { x, y, width: rasterWidth, height: rasterHeight },
-          state.reducedEffects ?? false,
-        );
-        c.putImageData(pixels, x, y);
-      } else {
-        for (const region of lightingRegions(visible, occupied)) {
-          const pixels = c.getImageData(region.x, region.y, region.width, region.height);
-          lighting(pixels.data, time, state.ambient, torch, region, state.reducedEffects ?? false);
-          c.putImageData(pixels, region.x, region.y);
+      if (lighting) {
+        const torch =
+          state.power.torch && !asleep && !state.eva?.outside
+            ? { x: feet.x, y: feet.y - 14 }
+            : undefined;
+        const occupied = [
+          ...world.rooms.map((room) => {
+            const at = position(room);
+            return {
+              x: at.x - 32,
+              y: at.y - 32,
+              width: room.width * tile + 64,
+              height: room.height * tile + 64,
+            };
+          }),
+          ...furniture.map((entry) => entry.bounds),
+        ];
+        if (resolution < 1) {
+          const x = Math.floor(left * resolution);
+          const y = Math.floor(top * resolution);
+          const rasterWidth = Math.ceil((left + viewWidth) * resolution) - x;
+          const rasterHeight = Math.ceil((top + viewHeight) * resolution) - y;
+          const pixels = c.getImageData(x, y, rasterWidth, rasterHeight);
+          lighting(
+            pixels.data,
+            time,
+            state.ambient,
+            torch ? { x: torch.x * resolution, y: torch.y * resolution } : undefined,
+            { x, y, width: rasterWidth, height: rasterHeight },
+            state.reducedEffects ?? false,
+          );
+          c.putImageData(pixels, x, y);
+        } else {
+          for (const region of lightingRegions(visible, occupied)) {
+            const pixels = c.getImageData(region.x, region.y, region.width, region.height);
+            lighting(
+              pixels.data,
+              time,
+              state.ambient,
+              torch,
+              region,
+              state.reducedEffects ?? false,
+            );
+            c.putImageData(pixels, region.x, region.y);
+          }
         }
       }
       for (const fixture of world.fixtures) {
