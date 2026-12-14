@@ -73,8 +73,13 @@ def preview(page, number):
 
 def save(page):
     dismiss(page)
+    if not page.get_by_role('button', name='Settings', exact=True).is_visible():
+        page.get_by_role('button', name='Menu', exact=True).click()
     page.get_by_role('button', name='Settings', exact=True).click()
-    page.get_by_role('button', name='Game', exact=True).click()
+    if page.get_by_role('button', name='Game', exact=True).is_visible():
+        page.get_by_role('button', name='Game', exact=True).click()
+    else:
+        page.locator('summary').filter(has_text='Local saves').click()
     page.get_by_role('button', name='Save', exact=True).click()
     expect(page.get_by_text('Game saved locally', exact=True)).to_be_visible()
     record = page.evaluate('(key) => JSON.parse(localStorage.getItem(key))', JOURNAL)
@@ -123,8 +128,11 @@ def run(browser, url, output):
     print('all 30 auditions passed', flush=True)
     report['allThirtyAuditions'] = 'passed; no changes to saved state'
 
+    if not page.get_by_role('button', name='Settings', exact=True).is_visible():
+        page.get_by_role('button', name='Menu', exact=True).click()
     page.get_by_role('button', name='Settings', exact=True).click()
-    page.get_by_role('button', name='Display', exact=True).click()
+    if page.get_by_role('button', name='Display', exact=True).is_visible():
+        page.get_by_role('button', name='Display', exact=True).click()
     page.get_by_role('button', name='Sound: Off', exact=True).click()
     page.get_by_role('button', name='Close panel', exact=True).click()
     page.clock.run_for(100)
@@ -142,8 +150,11 @@ def run(browser, url, output):
             expect(page.get_by_role('dialog')).to_be_visible()
         dismiss(page)
         time.sleep(0.65)
+    if not page.get_by_role('button', name='Settings', exact=True).is_visible():
+        page.get_by_role('button', name='Menu', exact=True).click()
     page.get_by_role('button', name='Settings', exact=True).click()
-    page.get_by_role('button', name='Display', exact=True).click()
+    if page.get_by_role('button', name='Display', exact=True).is_visible():
+        page.get_by_role('button', name='Display', exact=True).click()
     page.get_by_role('button', name='Sound: On', exact=True).click()
     page.get_by_role('button', name='Close panel', exact=True).click()
     page.clock.run_for(500)
