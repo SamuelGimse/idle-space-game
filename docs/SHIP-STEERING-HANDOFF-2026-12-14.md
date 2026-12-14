@@ -1,5 +1,10 @@
 # Continuous manual ship steering — 14 December 2026
 
+The owner requested the previous controls on 15 December. The [classic-flight
+handoff](CLASSIC-FLIGHT-HANDOFF-2026-12-15.md) supersedes this control policy;
+fractional geometry remains for saves from this version. This report records
+the earlier implementation.
+
 Implementation commit: `da8889fad7e9ec7ec0176e58e3e1a94444d9bbe7` on `codex/ship-steering`.
 Development base: `3d7c25169d3876269b5b38697bd32c8fd36ddb02`, preserving the current
 quiet-start branch and incorporating main `4c4036d`. The original checkout's
