@@ -159,6 +159,12 @@ import {
   default as ShipShortcuts,
 } from './ShipShortcuts.vue';
 import {
+  workConsoleKinds,
+} from './stationWork.ts';
+import {
+  default as StationWork,
+} from './StationWork.vue';
+import {
   default as TouchFlightControls,
 } from './TouchFlightControls.vue';
 import {
@@ -435,6 +441,13 @@ const {
   toggleGrid,
   toggleControls,
 } = useDeckView(props.sprites, openDeepSpace);
+const stationWorkVisible = computed(() => {
+  void surveyRevision.value;
+  return (
+    !!selection.value &&
+    workConsoleKinds.includes(surveySession.industry.machine(selection.value.id)?.kind ?? '')
+  );
+});
 function inspectGoal(goal: RewardGoal): void {
   menuOpen.value = false;
   if (goal.target === 'room') openRoom(goal.id);
@@ -1253,6 +1266,7 @@ function changeTransportPolicy(event: Event): void {
             'smelter-panel': docked && panel === 'production',
             'service-panel': panel === 'humanoid' || (minimal && panel === 'collector'),
             'skills-panel': panel === 'skills',
+            'station-work-panel': panel === 'industryMachine' && stationWorkVisible,
           }"
         >
           <div
@@ -1334,6 +1348,17 @@ function changeTransportPolicy(event: Event): void {
               :lab="alienLab"
               @analyze="analyzeAlienSample"
               @activate="activateAlienSample"
+            />
+            <StationWork
+              v-else-if="
+                panel === 'industryMachine' &&
+                  selection &&
+                  workConsoleKinds.includes(surveySession.industry.machine(selection.id)?.kind ?? '')
+              "
+              :key="selection.id"
+              :session="surveySession"
+              :revision="surveyRevision"
+              :machine-id="selection.id"
             />
             <IndustryPanel
               v-else-if="panel === 'industryMachine' && selection"
@@ -2105,10 +2130,35 @@ function changeTransportPolicy(event: Event): void {
                 :capability="buildCapabilities(selectedBuiltSection?.kind ?? restoreRoom.roomId)"
                 compact
               />
+              <section
+                v-if="starterDeck && restoreRoom.roomId === 'makerLab' && !restoreRoom.locked"
+                class="workshop-stations"
+                aria-label="Workshop stations"
+              >
+                <h3>Crafting &amp; research</h3>
+                <button
+                  type="button"
+                  @click="select(stationFor('craftBench'))"
+                >
+                  Workbench · Make metal plates
+                </button>
+                <button
+                  type="button"
+                  @click="select(stationFor('makerBench'))"
+                >
+                  Fabricator · Make mechanical parts
+                </button>
+                <button
+                  type="button"
+                  @click="select(stationFor('labBench'))"
+                >
+                  Research Lab · Unlock technologies
+                </button>
+              </section>
               <details
                 v-if="starterDeck && !restoreRoom.locked && constructionAvailable"
               >
-                <summary>Machines, crafting and research</summary>
+                <summary>Advanced machines &amp; installation recipes</summary>
                 <IndustryPanel
                   :session="surveySession"
                   :revision="surveyRevision"

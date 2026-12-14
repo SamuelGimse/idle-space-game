@@ -1447,3 +1447,30 @@ select {
     animation: none;
   }
 }
+
+.workshop-stations {
+  display: grid;
+  gap: 8px;
+}
+.workshop-stations button {
+  min-height: 44px;
+  white-space: normal;
+  text-align: left;
+}
+
+.edge-hud .edge-panel.station-work-panel {
+  width: min(780px, calc(100vw - 24px));
+  height: min(740px, calc(100dvh - var(--edge-top) - 80px - env(safe-area-inset-bottom)));
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+}
+.edge-hud .station-work-panel :deep(.bar-content) {
+  align-self: stretch;
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+}
+.edge-hud .station-work-panel :deep(.station-work button) {
+  min-height: 44px;
+}

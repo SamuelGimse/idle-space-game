@@ -1,0 +1,399 @@
+<script setup lang="ts">
+import {
+  computed,
+  ref,
+} from 'vue';
+
+import {
+  materialNames,
+} from '../content/materials.ts';
+import type {
+  CrewSession,
+} from '../sim/session.ts';
+import {
+  default as IndustryPanel,
+} from './IndustryPanel.vue';
+import {
+  default as MaterialIcon,
+} from './MaterialIcon.vue';
+import {
+  orderStationWork,
+  readStationWork,
+} from './stationWork.ts';
+const props = defineProps<{ session: CrewSession; revision: number; machineId: string }>();
+const changed = ref(0);
+const selected = ref('');
+const settings = ref(false);
+const notice = ref('');
+const query = ref('');
+const readout = computed(() => {
+  void props.revision;
+  void changed.value;
+  return readStationWork(props.session, props.machineId);
+});
+const task = computed(
+  () => readout.value.tasks.find((item) => item.id === selected.value) ?? readout.value.tasks[0],
+);
+const actionLabel = computed(() => {
+  const item = task.value;
+  if (!item) return '';
+  if (item.learned) return 'Researched';
+  if (item.queued) return 'Research queued';
+  if (readout.value.research) return 'Research ' + item.name;
+  return /^(Craft|Recover) /.test(item.name) ? item.name : 'Make ' + item.name;
+});
+const matches = computed(() =>
+  readout.value.tasks.filter((item) =>
+    (item.name + ' ' + item.result).toLowerCase().includes(query.value.toLowerCase())));
+function order(): void {
+  if (!task.value) return;
+  selected.value = task.value.id;
+  notice.value = orderStationWork(props.session, props.machineId, task.value.id)
+    ? 'Order queued · materials will be delivered here'
+    : 'Order could not start · check the requirements below';
+  changed.value++;
+}
+function cancel(id: string): void {
+  props.session.cancelProduction(id);
+  changed.value++;
+}
+</script>
+<template>
+  <section
+    class="station-work"
+    :aria-label="readout.research ? 'Research station' : 'Workshop bench'"
+  >
+    <p
+      class="purpose"
+    >
+      {{
+        readout.research
+          ? 'Unlock machines and recipes through research.'
+          : 'Make components. Finished parts go to the Cargo Hold.'
+      }}
+    </p>
+    <nav
+      aria-label="Station views"
+    >
+      <button
+        type="button"
+        :aria-pressed="!settings"
+        @click="settings = false"
+      >
+        {{ readout.research ? 'Research' : 'Crafting' }}
+      </button>
+      <button
+        type="button"
+        :aria-pressed="settings"
+        @click="settings = true"
+      >
+        Upgrades &amp; settings
+      </button>
+    </nav>
+    <template
+      v-if="!settings"
+    >
+      <p
+        class="station-state"
+      >
+        {{ readout.stationReason ?? 'Station operational' }} · {{ readout.jobs.length }} orders
+      </p>
+      <p
+        v-if="notice"
+        role="status"
+      >
+        {{ notice }}
+      </p>
+      <section
+        v-if="readout.jobs.length"
+        class="station-jobs"
+        aria-label="Station orders"
+      >
+        <h3>In progress</h3>
+        <div
+          v-for="job in readout.jobs"
+          :key="job.id"
+          class="job"
+        >
+          <strong>{{ job.label }}</strong><span>{{ job.status }} · {{ job.worker }}</span>
+          <progress
+            v-if="job.progress !== null"
+            :value="job.progress"
+            :max="1"
+            :aria-label="job.label + ' progress'"
+          />
+          <button
+            v-if="job.canCancel"
+            type="button"
+            @click="cancel(job.id)"
+          >
+            Cancel {{ job.label }}
+          </button>
+        </div>
+      </section>
+      <div
+        class="task-layout"
+      >
+        <article
+          v-if="task"
+          class="selected-task"
+          aria-label="Selected station task"
+        >
+          <small>{{ readout.research ? 'Research result' : 'You will make' }}</small>
+          <h3>{{ task.name }}</h3>
+          <p
+            class="blocker"
+          >
+            {{ task.reason ?? 'Materials ready · queue this task' }}
+          </p>
+          <button
+            class="start-task primary"
+            type="button"
+            :disabled="!!task.reason"
+            @click="order"
+          >
+            {{ actionLabel }}
+          </button>
+          <p
+            class="result"
+          >
+            {{ task.result }}
+          </p>
+          <small>Materials · available / required</small>
+          <ul
+            class="inputs"
+            aria-label="Materials required"
+          >
+            <li
+              v-for="input in task.inputs"
+              :key="input.material"
+              :class="{ missing: input.available < input.quantity }"
+            >
+              <MaterialIcon
+                :material="input.material"
+              /><span>{{
+                materialNames[input.material]
+              }}</span><strong>{{ input.available }} / {{ input.quantity }}</strong>
+            </li>
+          </ul>
+          <p
+            class="timing"
+          >
+            {{ task.seconds }} s base duration · {{ task.power }} W
+          </p>
+          <small
+            class="power-state"
+          >{{ readout.power }}</small>
+        </article>
+        <section
+          class="task-catalogue"
+          aria-label="Station catalogue"
+        >
+          <label>{{ readout.research ? 'Technologies' : 'Available recipes'
+          }}<input
+            v-model="query"
+            type="search"
+            :aria-label="readout.research ? 'Find technology' : 'Find bench recipe'"
+            placeholder="Search name or result…"
+          ></label>
+          <div
+            class="task-list"
+          >
+            <button
+              v-for="item in matches"
+              :key="item.id"
+              type="button"
+              :aria-pressed="task?.id === item.id"
+              @click="selected = item.id"
+            >
+              <strong>{{ item.name }}</strong><span>{{ item.result }}</span><small>{{ item.reason ?? 'Ready to queue' }}</small>
+            </button>
+          </div>
+          <p
+            v-if="!matches.length"
+          >
+            No matching recipes or technologies.
+          </p>
+        </section>
+      </div>
+    </template>
+    <IndustryPanel
+      v-else
+      :session="session"
+      :revision="changed + props.revision"
+      :rooms="session.shipRooms"
+      :machine-id="machineId"
+    />
+  </section>
+</template>
+<style scoped>
+.station-work {
+  color: #d4e0da;
+  font-size: 12px;
+  min-width: 0;
+}
+.purpose {
+  margin: 0 0 12px;
+  line-height: 1.5;
+  color: #b5c8bd;
+}
+nav {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+button,
+input {
+  min-height: 44px;
+  font: inherit;
+}
+nav button,
+.task-list button {
+  background: #18282d;
+  border: 1px solid #435e60;
+  color: inherit;
+  padding: 9px;
+  border-radius: 4px;
+}
+button[aria-pressed='true'] {
+  border-color: #accfa8;
+  background: #263b36;
+}
+.station-state {
+  color: #b9dbb2;
+  margin-bottom: 4px;
+}
+.power-state,
+.timing {
+  font-size: 11px;
+  color: #a6b7ae;
+  line-height: 1.5;
+}
+.task-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.selected-task {
+  padding: 12px;
+  background: #17242a;
+  border: 1px solid #516c62;
+  border-radius: 5px;
+  min-width: 0;
+}
+h3 {
+  margin: 5px 0 8px;
+  color: #edd6a6;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.result {
+  line-height: 1.5;
+  margin: 6px 0 12px;
+}
+.inputs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.inputs li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0;
+  flex-wrap: wrap;
+}
+.inputs strong {
+  margin-left: auto;
+}
+.missing,
+.blocker {
+  color: #e1bb8f;
+}
+.blocker {
+  line-height: 1.5;
+}
+.start-task {
+  width: 100%;
+  padding: 10px;
+  background: #304b3a;
+  border: 1px solid #a1c59b;
+  color: #ecf1df;
+  border-radius: 4px;
+  font-weight: bold;
+  white-space: normal;
+}
+.start-task:disabled {
+  opacity: 0.7;
+  background: #283232;
+  border-color: #626c65;
+}
+label {
+  display: grid;
+  gap: 6px;
+  font-weight: bold;
+}
+input {
+  width: 100%;
+  box-sizing: border-box;
+  background: #14242a;
+  border: 1px solid #536869;
+  color: inherit;
+  padding: 8px;
+}
+.task-list {
+  display: grid;
+  gap: 6px;
+  max-height: 390px;
+  overflow-y: auto;
+  margin-top: 8px;
+}
+.task-list button {
+  display: grid;
+  gap: 5px;
+  text-align: left;
+  width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.task-list button span,
+.task-list button small {
+  font-size: 11px;
+  line-height: 1.5;
+  font-weight: normal;
+}
+.task-list button small {
+  color: #d3b691;
+}
+.station-jobs {
+  border-bottom: 1px solid #42564f;
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+}
+.job {
+  display: grid;
+  gap: 6px;
+  padding: 6px 0;
+}
+.job progress {
+  width: 100%;
+  accent-color: #a8ceac;
+}
+.job button {
+  justify-self: start;
+  background: transparent;
+  color: #d6c19b;
+  border: 1px solid #665f50;
+  padding: 6px;
+}
+@media (max-width: 700px) {
+  .task-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .task-list {
+    max-height: none;
+    overflow: visible;
+  }
+}
+</style>

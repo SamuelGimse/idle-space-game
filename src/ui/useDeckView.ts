@@ -935,9 +935,11 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
       return;
     }
     if (
-      station.id === 'makerBench' ||
-      station.id === 'craftBench' ||
-      station.id === 'advancedWorkbench'
+      (!world.starterDeck ||
+        (station.id === 'advancedWorkbench' && !session.industry.machine(station.id))) &&
+      (station.id === 'makerBench' ||
+        station.id === 'craftBench' ||
+        station.id === 'advancedWorkbench')
     ) {
       const room = world.rooms.find((entry) =>
         station.tiles.some((point) => contains(entry, point)));
@@ -954,7 +956,13 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
     }
     if (world.starterDeck) {
       const equipment = starterEquipmentRestoration(station.id);
-      if (equipment) {
+      if (
+        equipment &&
+        !(
+          ['craftBench', 'makerBench', 'labBench'].includes(station.id) &&
+          session.industry.machine(station.id)?.installed
+        )
+      ) {
         openRoom(equipment);
         return;
       }
@@ -975,7 +983,10 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
     hovered.value = undefined;
     panel.value =
       session.industry.machine(station.id) &&
-      (station.id.startsWith('machine:') || station.id.startsWith('module-machine:'))
+      (station.id.startsWith('machine:') ||
+        station.id.startsWith('module-machine:') ||
+        (world.starterDeck &&
+          ['craftBench', 'makerBench', 'labBench', 'advancedWorkbench'].includes(station.id)))
         ? 'industryMachine'
         : station.id === 'alienResearchBench'
           ? 'alienLab'

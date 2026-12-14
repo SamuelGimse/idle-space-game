@@ -4621,6 +4621,15 @@ export class CrewSession {
     return `Carrying: ${carried}${this.carriedMaterial && this.bot.enabled ? ' (Pip)' : ''} · Furnace: ${this.production.furnaceOre} ore / ${this.production.furnaceBars} bar · Completed: ${this.production.completed}`;
   }
 
+  stationProductionRows(stationId: string): readonly ProductionRow[] {
+    const ids = new Set(
+      this.production.pending
+        .filter((order) => order.stationId === stationId)
+        .map((order) => order.id),
+    );
+    return this.productionRows.filter((row) => ids.has(row.id));
+  }
+
   get productionRows(): readonly ProductionRow[] {
     if (!this.production.pending.length) return [];
     const context = workCapabilityContext(this);
