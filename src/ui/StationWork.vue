@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   computed,
+  nextTick,
   ref,
 } from 'vue';
 
@@ -29,6 +30,8 @@ import {
 const props = defineProps<{ session: CrewSession; revision: number; machineId: string }>();
 const changed = ref(0);
 const selected = ref('');
+const selectedCard = ref<InstanceType<typeof window.HTMLElement>>();
+const jobsSection = ref<InstanceType<typeof window.HTMLElement>>();
 const settings = ref(false);
 const notice = ref('');
 const query = ref('');
@@ -74,6 +77,12 @@ const actionLabel = computed(() => {
 const matches = computed(() =>
   readout.value.tasks.filter((item) =>
     (item.name + ' ' + item.result).toLowerCase().includes(query.value.toLowerCase())));
+async function selectTask(id: string): Promise<void> {
+  selected.value = id;
+  await nextTick();
+  selectedCard.value?.focus({ preventScroll: true });
+  selectedCard.value?.scrollIntoView({ block: 'nearest' });
+}
 function order(): void {
   if (!task.value) return;
   selected.value = task.value.id;
@@ -81,6 +90,7 @@ function order(): void {
     ? 'Order queued · materials will be delivered here'
     : 'Order could not start · check the requirements below';
   changed.value++;
+  void nextTick(() => jobsSection.value?.scrollIntoView({ block: 'nearest' }));
 }
 function cancel(id: string): void {
   props.session.cancelProduction(id);
@@ -135,6 +145,7 @@ function cancel(id: string): void {
       </p>
       <section
         v-if="readout.jobs.length"
+        ref="jobsSection"
         class="station-jobs"
         aria-label="Station orders"
       >
@@ -165,6 +176,8 @@ function cancel(id: string): void {
       >
         <article
           v-if="task"
+          ref="selectedCard"
+          tabindex="-1"
           class="selected-task"
           aria-label="Selected station task"
         >
@@ -257,7 +270,7 @@ function cancel(id: string): void {
               :key="item.id"
               type="button"
               :aria-pressed="task?.id === item.id"
-              @click="selected = item.id"
+              @click="selectTask(item.id)"
             >
               <strong>{{ item.name }}</strong><span>{{ item.result }}</span><small>{{ item.reason ?? 'Ready to queue' }}</small>
             </button>
