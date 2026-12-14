@@ -1,0 +1,99 @@
+# Quiet starter and persistent work strip — 14 December 2026
+
+The owner requested an empty starting exterior, Black Hole Storage Coffin from
+the start, very rare aliens, an optional persistent mobile work queue, and full
+screen coverage in landscape, and available-material Auto for processing and
+crafting. This is a bounded implementation/QA handoff;
+`Arbeidsplan.md` remains the planning worklist.
+
+Implementation checkpoint: `31bce94`. Main through `815263a` was integrated by
+`3a929fc`, retaining the published touch controls, reward emblems and faster flight.
+The final branch head is recorded in Git and the PR handoff. Published HTML is
+unchanged by this task; publication requires its separate acceptance step.
+
+## Behavior and compatibility
+
+- New locked compact expeditions have the good coffin immediately. Cargo repair,
+  room and PC gates, zero starting materials and existing costs remain intact.
+- The exterior within 3,000 world units is empty. Svale and the named starter
+  deposits move farther away; the first iron deposit remains charted and reachable.
+- New snapshots carry `universe.quietStart` and `exploration.starterCoffin`. Older
+  snapshots retain their original positions, courses and coffin progression. A bad
+  new marker fails detached validation without replacing the current game.
+- The first wreck is not marked consumed by the starting coffin. Visiting Svale
+  later gives normal cargo, with the corresponding ore cargo sprite, and remains
+  one-time salvage. The test follows the actual physical EVA and delivery.
+- Newly listed wildlife and mysteries require one additional deterministic 1-in-8
+  gate on otherwise eligible habitat sectors. The five-by-five origin neighbourhood
+  has no uncharted introductory contacts. Archive entries, attachments, sampling
+  and directed references to already selected sites remain usable; the site ID
+  resolver and original habitats are preserved.
+- A fixed sample covering 16,384 sectors at time zero contained 26 fauna contacts
+  and 37 contacts total, compared with 354 total before the new gate. This sample
+  measures those coordinates, not a guarantee of a uniform universal rate.
+- Settings → Work queue is off by default and persists per browser/device. On
+  shows actual Work PC rows in a single horizontal top strip in portrait and a
+  bounded, scrollable right strip in landscape. Empty/short queues use less height.
+  Early restoration remains readable before Work PC is online. Tapping the strip
+  opens the existing Work PC, with its original availability rules and controls.
+- Both the scene and fallback canvas use the full viewport. Old `99vw` and
+  `165dvh` width limits were removed. The HTML enables `viewport-fit=cover`; HUD
+  safe-area insets are retained. Rotation does not crop or resize to a partial
+  landscape width. Touch controls and close targets avoid the pinned strip.
+- Machine Auto offers **Auto: available** as well as a fixed recipe and Off. It
+  rotates compatible researched recipes, skips unavailable or reserved inputs and
+  blocked fluid connections, and submits ordinary background production. The
+  choice and rotation cursor persist; physical custody and manual priority remain
+  with the existing dispatcher. The furnace Auto toggle defaults to this mode.
+  Legacy furnace aliases remain loadable, while new choices use canonical recipes.
+
+## Changed areas
+
+Simulation: `universe.ts`, `exploration.ts`, `session.ts`, `deepSpace.ts`,
+`deepSpaceExpedition.ts`, `evaMission.ts`, `industry.ts`.
+
+UI: `WorkQueueStrip.vue`, `CompactSettings.vue`, `DeckView.vue`, `deckView.css`,
+`useDeckView.ts`, `displayPreferences.ts`, `index.html`, `FurnaceConsole.vue`,
+`IndustryPanel.vue`, `ProductionPanel.vue`.
+
+QA: seven targeted tests in `tests/quiet-start.test.ts`, a new
+`browser-work-strip.py` CI step, updated fresh progression and target-menu
+fixtures, and explicitly recorded historical contacts in the exploration browser
+test. Those fixture records test compatibility without repopulating real new games.
+Five additional `machine-automation.test.ts` cases cover selection, fairness,
+multi-input crafting, manual priority and physical saved custody; the new
+`browser-machine-auto.py` is included in the existing Industry CI job.
+
+## Observed validation
+
+- Node 24.18.1 and the existing locked dependencies/configuration.
+- Seven targeted tests passed: empty start/coffin, round trip, ordinary optional
+  Svale EVA, old terrain/active-course continuity, corrupt marker rejection,
+  rare contact distribution and archived wildlife continuity.
+- Existing 467 tests passed before the final targeted test additions.
+- An intermediate full run passed 472/473 tests; the remaining propulsion test
+  hit its unchanged five-second wall-clock limit while browsers were running.
+  No assertion failure occurred. Final verification runs separately from browsers.
+- Before the final Auto addition, integrated `npm run verify` passed: formatting,
+  lint, type check, all 477 tests in 70 files, build and all 13 smoke suites.
+- After the Auto addition, 60 targeted industry/furnace tests passed, including
+  the five new available-material cases.
+- `browser-work-strip.py` passed 320×568, 390×844 and 844×390: empty new-game
+  survey, coffin, pre-PC repair visibility, nine-job fixture, live progress, scrolling,
+  persistence on/off, rotation, exact full viewport bounds, Radar and touch-pad
+  clearance, and real Work PC opening. Screenshots: `qa-output/work-strip`.
+- Minimal object/settings/flight browser passed 320×568, 390×844, 844×390 and
+  1440×900 before the final main integration.
+- The exploration browser passed desktop/touch, recorded mysteries, biological
+  sampling, save/load, orbital/manual handoff, and archive return courses before
+  final main integration. New uncharted contacts stay absent from the real start.
+- Existing touch-flight regression passed 320×568, 390×844, 844×390 and 768×1024
+  on the integrated source.
+- The fresh progression browser passed the new coffin → distant mining →
+  smelting → Workshop → Pip → completed hull-room path on the integrated source.
+
+Final verification and fresh progression results are recorded when their last
+runs complete. Physical phones, iOS Safari and human balance acceptance remain
+separate; automated touch emulation is not physical-device verification.
+
+Next step: review the bounded source PR and CI, then the agreed publication step.

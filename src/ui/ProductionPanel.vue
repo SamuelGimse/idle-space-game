@@ -2,8 +2,10 @@
 import type {
   AutomaticSmeltingMaterial,
   FurnaceRecipeId,
-  RecipeId,
 } from '../content/recipes.ts';
+import type {
+  MachineAutomaticRecipe,
+} from '../sim/industry.ts';
 import type {
   AdvancedMetalId,
   ComponentId,
@@ -64,7 +66,7 @@ const emit = defineEmits<{
   upgrade: [id: UpgradeKind];
   priority: [priority: MachinePriority];
   automaticMaterial: [material: AutomaticSmeltingMaterial];
-  machineAuto: [recipe: RecipeId | null];
+  machineAuto: [recipe: MachineAutomaticRecipe | null];
   cancel: [id: string];
   pause: [id: string, paused: boolean];
   orderPriority: [id: string];

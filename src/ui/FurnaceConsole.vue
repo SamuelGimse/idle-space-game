@@ -26,8 +26,10 @@ import {
   type FurnaceRecipeId,
   isAutomaticSmeltingRecipe,
   isRecipeId,
-  type RecipeId,
 } from '../content/recipes.ts';
+import type {
+  MachineAutomaticRecipe,
+} from '../sim/industry.ts';
 import {
   machinePriorities,
   type MachinePriority,
@@ -62,7 +64,7 @@ const emit = defineEmits<{
   order: [id: FurnaceRecipeId];
   priority: [value: MachinePriority];
   automaticMaterial: [value: AutomaticSmeltingMaterial];
-  machineAuto: [value: RecipeId | null];
+  machineAuto: [value: MachineAutomaticRecipe | null];
   inspect: [];
   work: [];
   upgrade: [id: UpgradeKind];
@@ -129,13 +131,15 @@ function startBatch(): void {
 }
 function toggleAutomatic(): void {
   if (props.furnace.idleAutomatic) {
-    const id = props.furnace.idleAutomatic.choices[0]?.id;
     if (automatic.value) emit('machineAuto', null);
-    else if (id && isRecipeId(id)) emit('machineAuto', id);
+    else emit('machineAuto', 'available');
   } else emit('priority', automatic.value ? 'off' : 'normal');
 }
 function chooseMachineAuto(event: Event): void {
-  if (event.target instanceof HTMLSelectElement && isRecipeId(event.target.value))
+  if (
+    event.target instanceof HTMLSelectElement &&
+    (event.target.value === 'available' || isRecipeId(event.target.value))
+  )
     emit('machineAuto', event.target.value);
 }
 </script>
@@ -175,11 +179,16 @@ function chooseMachineAuto(event: Event): void {
         </button>
         <select
           v-if="automatic && furnace.idleAutomatic"
-          :value="furnace.idleAutomatic.recipeId ?? furnace.idleAutomatic.choices[0]?.id"
+          :value="furnace.idleAutomatic.recipeId ?? 'available'"
           aria-label="Automatic furnace product"
           title="Serviced when the Work queue is empty"
           @change="chooseMachineAuto"
         >
+          <option
+            value="available"
+          >
+            Auto: available
+          </option>
           <option
             v-for="entry in furnace.idleAutomatic.choices"
             :key="entry.id"

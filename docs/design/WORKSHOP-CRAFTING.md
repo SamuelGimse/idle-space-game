@@ -23,6 +23,23 @@ No component is required for initial room restoration. Existing restoration cost
 
 No separate crafting inventory, route scheduler, or reservation ledger is introduced.
 
+## Available-material Auto
+
+The compact furnace and each installed crafting/processing machine with Auto now
+offer **Auto: available** beside the existing fixed-product choices and Off.
+Enabling Auto in the furnace starts in this mode. It selects a compatible,
+researched recipe only when all inputs are available and its connected fluid
+feed/output storage can accept the batch. It rotates through eligible recipes
+after each scheduled batch, so a continuous iron supply does not starve copper.
+The mode and last selected recipe survive portable saves.
+
+This uses ordinary machine background orders, reservations, physical transport,
+active crafting and power. One machine holds at most one pending batch. Manual
+work takes priority; Off releases an uncollected reservation while already carried
+or loaded material completes through the existing custody rules. Automation does
+not unlock research, add storage or create free inputs. Legacy smelting aliases
+remain loadable; the new selector uses the catalogue's researched furnace recipes.
+
 ## Advanced robot parts
 
 The Advanced Workshop's existing workbench can assemble a servo motor from two

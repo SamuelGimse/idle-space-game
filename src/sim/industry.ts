@@ -93,6 +93,7 @@ export const rarities = [
   'Cosmic',
 ] as const;
 export type Rarity = (typeof rarities)[number];
+export type MachineAutomaticRecipe = RecipeId | 'available';
 export type Machine = {
   id: Fixture['id'];
   kind: string;
@@ -115,7 +116,8 @@ export type Machine = {
   workTargetId?: string;
   originalFindId?: string;
   mount?: NonNullable<Ship['exteriorEquipment']>[number];
-  autoRecipeId?: RecipeId;
+  autoRecipeId?: MachineAutomaticRecipe;
+  autoLastRecipeId?: RecipeId;
   robotRole?: RobotRole;
   calibration?: number;
   exteriorOrderId?: string;
@@ -479,26 +481,34 @@ export class Industry {
   automaticRecipesFor(id: string) {
     const machine = this.machine(id);
     if (!machine?.installed) return [];
+    return this.automaticChoices(machine);
+  }
+  private automaticChoices(machine: Machine, unlocked: ReadonlySet<string> = this.unlocked) {
     const available = { ...machine, enabled: true, health: 1 };
     return recipes.filter(
       (recipe) =>
         recipe.output &&
         recipe.id !== 'smeltIron' &&
+        recipe.id !== 'smeltCopper' &&
+        recipe.id !== 'smeltTitanium' &&
         !recipe.id.startsWith('E') &&
-        (!recipe.technology || this.hasTechnology(recipe.technology)) &&
+        (!recipe.technology || unlocked.has(recipe.technology)) &&
         this.compatible(available, recipe.id as RecipeId),
     );
   }
-  setAutomatic(id: string, selected: RecipeId | null): boolean {
+  setAutomatic(id: string, selected: MachineAutomaticRecipe | null): boolean {
     const recipeId = selected === 'smeltIron' ? 'R06' : selected;
     const machine = this.machine(id);
     if (
       !machine?.installed ||
-      (recipeId && !this.automaticRecipesFor(id).some((recipe) => recipe.id === recipeId))
+      (recipeId === 'available'
+        ? !this.automaticRecipesFor(id).length
+        : recipeId && !this.automaticRecipesFor(id).some((recipe) => recipe.id === recipeId))
     )
       return false;
     if ((machine.autoRecipeId ?? null) === recipeId) return true;
     this.production.suspendMachineAutomation(id);
+    delete machine.autoLastRecipeId;
     if (recipeId) machine.autoRecipeId = recipeId;
     else delete machine.autoRecipeId;
     return true;
@@ -513,7 +523,8 @@ export class Industry {
     if (order?.status === 'carrying-ore' || order?.status === 'carrying-bar') return 'Delivering';
     if (!machine.enabled || machine.health <= 0) return 'Machine offline';
     if (!(this.production.canServiceBackground?.() ?? true)) return 'Waiting for Work queue';
-    return order?.status === 'ready-output' ? 'Output ready' : 'Auto · when idle';
+    if (order?.status === 'ready-output') return 'Output ready';
+    return machine.autoRecipeId === 'available' ? 'Auto · available materials' : 'Auto · when idle';
   }
   automate(idle: boolean): void {
     if (!idle) {
@@ -521,32 +532,36 @@ export class Industry {
       return;
     }
     for (const machine of this.installed) {
-      const id = machine.autoRecipeId === 'smeltIron' ? 'R06' : machine.autoRecipeId;
-      if (
-        !id ||
-        !this.compatible(machine, id) ||
-        this.production.pending.some((order) => order.stationId === machine.id)
-      )
+      const mode = machine.autoRecipeId === 'smeltIron' ? 'R06' : machine.autoRecipeId;
+      if (!mode || this.production.pending.some((order) => order.stationId === machine.id))
         continue;
-      machine.autoRecipeId = id;
-      const recipe = recipeFor(id);
+      machine.autoRecipeId = mode;
+      const choices =
+        mode === 'available' ? this.automaticRecipesFor(machine.id) : [recipeFor(mode)];
+      const previous = choices.findIndex((recipe) => recipe.id === machine.autoLastRecipeId);
       const stationId = machine.id as ProductionOrder['stationId'];
-      const planned: ProductionOrder = {
-        recipeId: id,
-        stationId,
-        id: '',
-        status: 'reserved',
-        progressSeconds: 0,
-      };
-      if (
-        recipeInputs(recipe).some(
-          (input) => this.inventory.view(input.material).available < input.quantity,
-        ) ||
-        !this.feedAvailable(planned) ||
-        !this.canReceive(planned)
-      )
-        continue;
-      this.production.submit('auto-machine-' + this.nextId++, id, { stationId });
+      for (let offset = 1; offset <= choices.length; offset++) {
+        const recipe = choices[(previous + offset) % choices.length];
+        if (!recipe || !isRecipeId(recipe.id) || !this.compatible(machine, recipe.id)) continue;
+        const planned: ProductionOrder = {
+          recipeId: recipe.id,
+          stationId,
+          id: '',
+          status: 'reserved',
+          progressSeconds: 0,
+        };
+        if (
+          recipeInputs(recipe).some(
+            (input) => this.inventory.view(input.material).available < input.quantity,
+          ) ||
+          !this.feedAvailable(planned) ||
+          !this.canReceive(planned)
+        )
+          continue;
+        this.production.submit('auto-machine-' + this.nextId++, recipe.id, { stationId });
+        if (mode === 'available') machine.autoLastRecipeId = recipe.id;
+        break;
+      }
     }
   }
 
@@ -2093,14 +2108,21 @@ export class Industry {
         typeof machine.enabled !== 'boolean' ||
         !Array.isArray(machine.links) ||
         (machine.autoRecipeId !== undefined &&
-          (!isRecipeId(machine.autoRecipeId) ||
-            !recipeFor(machine.autoRecipeId).output ||
-            !this.compatible(
-              { ...machine, installed: true, enabled: true, health: 1 },
-              machine.autoRecipeId,
-            ) ||
-            (recipeFor(machine.autoRecipeId).technology &&
-              !saved.technologies.includes(recipeFor(machine.autoRecipeId).technology ?? '')))) ||
+          (machine.autoRecipeId === 'available'
+            ? !this.automaticChoices(machine, new Set(saved.technologies)).length
+            : !isRecipeId(machine.autoRecipeId) ||
+              !recipeFor(machine.autoRecipeId).output ||
+              !this.compatible(
+                { ...machine, installed: true, enabled: true, health: 1 },
+                machine.autoRecipeId,
+              ) ||
+              (recipeFor(machine.autoRecipeId).technology &&
+                !saved.technologies.includes(recipeFor(machine.autoRecipeId).technology ?? '')))) ||
+        (machine.autoLastRecipeId !== undefined &&
+          (machine.autoRecipeId !== 'available' ||
+            !this.automaticChoices(machine, new Set(saved.technologies)).some(
+              (recipe) => recipe.id === machine.autoLastRecipeId,
+            ))) ||
         new Set(machine.links).size !== machine.links.length ||
         machine.links.some(
           (id) =>
