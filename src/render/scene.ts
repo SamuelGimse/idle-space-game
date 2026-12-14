@@ -215,6 +215,9 @@ import {
   paintRestorationFixture,
 } from './restoration.ts';
 import {
+  paintRoof,
+} from './roof.ts';
+import {
   paintGrid,
   paintRoute,
 } from './route.ts';
@@ -268,6 +271,7 @@ export type SceneOptions = {
   ambient: number;
   reducedEffects?: boolean;
   advancedLighting?: boolean;
+  roofEnabled?: boolean;
   route: FloorTile[] | null;
   showRoute: boolean;
   grid: boolean;
@@ -1073,6 +1077,8 @@ export function startScene(
   viewportObserver.observe(canvas);
   notifyCamera();
   const base = layer(width, height);
+  const roof = layer(width, height);
+  paintRoof(roof, world);
   const c = renderer.layer(width, height, true);
   const raw = c.canvas;
   const evaMode = read().evaMode === true;
@@ -1113,7 +1119,7 @@ export function startScene(
     geometry = world.rooms;
     width = size.width;
     height = size.height;
-    for (const canvas of [raw, base.canvas, composite.canvas]) {
+    for (const canvas of [raw, base.canvas, roof.canvas, composite.canvas]) {
       canvas.width = width;
       canvas.height = height;
     }
@@ -1131,6 +1137,8 @@ export function startScene(
     }
     paintDeck(base, world, art, evaMode, greenhouse);
     renderer.invalidate(base.canvas);
+    paintRoof(roof, world);
+    renderer.invalidate(roof.canvas);
     lighting = undefined;
     gpuLighting?.dispose();
     gpuLighting = undefined;
@@ -1200,6 +1208,8 @@ export function startScene(
         coffin: settings.power.coffin && settings.coffinFound !== false,
       },
     };
+    const roofVisible = state.roofEnabled !== false && camera.exteriorView;
+    canvas.dataset.roof = roofVisible ? 'on' : 'off';
     const time = now / 1000;
     const heading = ((state.shipHeading ?? 0) * Math.PI) / 2;
     displayedHeading = state.reducedEffects
@@ -1472,6 +1482,7 @@ export function startScene(
         c.restore();
       }
       if (state.highlight) paintSelection(c, state.highlight, state.selected);
+      if (roofVisible) c.drawImage(roof.canvas, 0, 0);
       for (const blueprint of state.blueprints ?? []) paintBlueprint(c, blueprint);
       c.restore();
       composite.save();
@@ -2095,7 +2106,12 @@ export function startScene(
       for (const action of ['cannon', 'collector'] as const) {
         if (world.starterDeck && action === 'cannon') continue;
         const interior = controls?.[action];
-        if (interior && contains(interior, local)) return { action, ...interior };
+        if (
+          interior &&
+          !(state.roofEnabled !== false && camera.exteriorView) &&
+          contains(interior, local)
+        )
+          return { action, ...interior };
         const mount = mining[action];
         const bounds = miningExteriorBounds(
           { x: shipAnchor.x + mount.x, y: shipAnchor.y + mount.y },
@@ -2172,6 +2188,8 @@ export function startScene(
       }
       if (closest) return closest;
     }
+    if (state.roofEnabled !== false && camera.exteriorView)
+      return area?.action === 'solar' || area?.action === 'expansion' ? area : undefined;
     const actors: Hotspot[] = [];
     if (
       !state.eva?.outside &&
