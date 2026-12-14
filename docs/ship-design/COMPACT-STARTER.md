@@ -267,3 +267,9 @@ Run the normal project checks and the compact browser check after a Vite build.
 npm run verify
 python qa/phase4/browser-starter.py
 ```
+
+## Mobile manual flight
+
+Open Menu → Navigation and choose Enter manual mode. On touch devices and narrow screens, a thrust pad appears above the lower dock. Hold an arrow to thrust, combine two arrows for diagonal thrust, tap the curved arrows to turn, and tap Brake to stop. Callum still has to reach the pilot seat. Existing turning clearance, fuel, speed and EVA locks apply.
+
+The pad releases its inputs when a finger lifts or is cancelled, when its panel closes, or when the app loses focus or becomes hidden. Camera gestures remain available outside the pad. Use Exit manual mode in the dock to return control. Verify with `python qa/phase4/browser-touch-flight.py` after `npm run build`; it exercises real Chromium multi-touch at phone, landscape and tablet sizes.
