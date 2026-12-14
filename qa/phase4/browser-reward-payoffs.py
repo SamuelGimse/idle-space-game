@@ -1,5 +1,9 @@
 """Real Vue payoff components and first physical delivery, in isolated headless Chromium."""
 import json
+from argparse import ArgumentParser
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
 import subprocess
 from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
@@ -27,6 +31,11 @@ createApp({components:{HaulReceipt,SalvageFind,RewardJourney},setup(){return {li
 
 
 def main():
+    parser=ArgumentParser(); parser.add_argument('--artifact'); args=parser.parse_args()
+    server=None
+    if args.artifact:
+        server=ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory=ROOT))
+        Thread(target=server.serve_forever,daemon=True).start()
     with sync_playwright() as p:
         browser=p.chromium.launch()
         for width,height,reduced in [(1440,900,'no-preference'),(390,844,'reduce'),(320,568,'reduce'),(844,390,'no-preference')]:
@@ -52,11 +61,13 @@ def main():
         # Real primary transport journey saved mid-carry; the callback must end watch and add keepsake.
         code="""import {CrewSession} from './src/sim/session.ts';import {createStarterHome} from './src/content/home.ts';const s=new CrewSession(createStarterHome(false));const v=s.snapshot();v.restoration.pipCommissioned=true;v.pip.enabled=true;v.production.stock.ironOre=3;s.restore(v);s.director.setClock(420);s.enableFeedback();s.setTransportPolicy('pip');s.requestSmeltIron();for(let n=0;n<600&&!s.botCargo;n++)s.tick(1/30);if(!s.botCargo)throw Error('No cargo');console.log(JSON.stringify({version:1,revision:1,current:s.snapshot(),previous:null}));"""
         seed=json.loads(subprocess.run(['node','--experimental-strip-types','--input-type=module','-e',code],cwd=ROOT,check=True,capture_output=True,text=True).stdout)
-        key='idle-space-game-feedback-test:home-checkpoint-v1:42e-meals:phase5-mining:eva:starter-deck-v4'
+        prefix='idle-space-game' if args.artifact else 'idle-space-game-feedback-test'
+        key=prefix+':home-checkpoint-v1:42e-meals:phase5-mining:eva:starter-deck-v4'
         context=browser.new_context(viewport={'width':390,'height':844},has_touch=True)
         context.add_init_script(f'localStorage.setItem({json.dumps(key)},{json.dumps(json.dumps(seed))});')
         page=context.new_page(); page.clock.install(time=0); page.clock.pause_at(0)
-        page.goto('http://127.0.0.1:5179/?starter=1&feedbackPreview=1&renderer=canvas2d')
+        game_url=f'http://127.0.0.1:{server.server_port}/{args.artifact}?renderer=auto' if server else 'http://127.0.0.1:5179/?starter=1&feedbackPreview=1&renderer=canvas2d'
+        page.goto(game_url)
         expect(page.locator('canvas.deck')).to_be_visible(); page.clock.run_for(300)
         page.get_by_role('button',name='Menu',exact=True).click()
         page.get_by_role('button',name='Pip’s first delivery Watch →').click()
@@ -68,5 +79,6 @@ def main():
         expect(page.locator('.keepsakes')).to_contain_text('Pip · first delivery')
         page.screenshot(path=OUT/'first-delivery-mobile.png')
         context.close(); browser.close(); print('PASS real first delivery follow, completion and keepsake',flush=True)
+    if server: server.shutdown()
 
 if __name__=='__main__': main()
