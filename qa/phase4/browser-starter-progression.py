@@ -195,6 +195,7 @@ def run(page, origin, output):
     mined = export_save(page)
     assert mined['production']['stock']['ironOre'] >= 8
     assert mined['production']['stock']['silicates'] >= 8
+    (output / 'compact-mining-ledger.json').write_text(json.dumps(mined, indent=2), encoding='utf-8')
     print('PASS first iron and silicate outcrops physically mined and unloaded', flush=True)
     work_shift(page)
     open_station(page, 16.5, 23.5, 'Smelter')
@@ -202,6 +203,8 @@ def run(page, origin, output):
     control(page, 'Restore Room').click()
     until(page, lambda: BASE['operational'](page))
     check_cost(control(page, 'Upgrade smelter'), 'ironBar', 1)
+    close(page)
+    open_station(page, 16.5, 23.5, 'Smelter')
     oven = page.get_by_role('region', name='Furnace chamber')
     load = oven.get_by_role('form', name='Load furnace')
     feed = load.get_by_role('combobox', name='Furnace material')
