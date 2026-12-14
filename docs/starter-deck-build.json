@@ -1,13 +1,13 @@
 {
-  "sourceCommit": "bd8d4428aeddbc9141e13bd62803d0b0443c2b94",
+  "sourceCommit": "26ff36235941d03f22307c0ac65dee006a0db2b9",
   "buildRun": null,
   "nodeVersion": "v24.18.1",
-  "artifactGitBlob": "3d6428230e5d22250f1ed78944001f0978eb105f",
-  "artifactSha256": "7c3fc76e637d7a3502a26f86693ae7dd411e24e79905b545dec7b0ea4cb9a2a4",
+  "artifactGitBlob": "7231d40f1bd45f798a96f201185d7e007de8af70",
+  "artifactSha256": "9bd62b4d5d766811a00901e002b90e45c6116b520f170307262163c1feedf610",
   "browserSmoke": "passed",
   "sourceCiRun": null,
   "sourceCiCommit": null,
-  "sourceTree": "7e7238f2dbf61204fac6aa59b9506f6bf2b74928",
+  "sourceTree": "17cbbdf47911a9b3c0fbba4a4e79f1a1fe411d66",
   "defaultRenderer": "auto",
   "gpuScope": "complete main scene, ship/interior/characters, planets/objects/fauna, shader lighting, engines, cannon/mining/magnet and effects",
   "robotBatteryEnduranceMultiplier": 5,
@@ -16,30 +16,29 @@
     "Select renderer=auto unless specified; preserve URL hash"
   ],
   "browserChecks": [
-    "Exact Canvas artifact: caption-free repair/ready symbols, correct menus and magnet controls at 320x568, 390x844, 844x390 and 1440x900",
-    "Exact Canvas artifact: radar stays closed at startup, Navigation, coasting/autopilot, manual flight and active-flight save/reload/import",
-    "Radar toggle and close button both hide the map while preserving manual controls; unchanged Enter/Exit button geometry",
-    "Settings, target actions, speed units, portable saves and the existing debug cruise control regression",
-    "Exact GPU artifact: automatic direct-scene WebGL, resize, explicit Canvas, unavailable WebGL and context-loss fallback"
+    "Multi-touch thrust, hold-and-turn, braking while thrust is held, capture/cancel, hidden/blur/menu release and saved headings at 320x568, 390x844, 844x390 and 768x1024",
+    "Landscape-only pad placement fix verified against radar bounds on exact artifact",
+    "Default WebGL touch thrust/brake smoke passed",
+    "Existing navigation, Settings and manual/keyboard/cruise UI regression at four screen sizes",
+    "Final merged artifact: full touch input suite repeated at 390x844 and 844x390; automatic-renderer landscape radar opens only on request and remains clear of pad"
   ],
-  "integratedCommit": "bd8d4428aeddbc9141e13bd62803d0b0443c2b94",
+  "integratedCommit": "26ff36235941d03f22307c0ac65dee006a0db2b9",
   "publicationAuthorized": "2026-12-14",
   "advancedLightingPreference": true,
   "upgradeAndBuildPreviews": true,
   "gameFeedback": true,
   "saveNamespace": "idle-space-game",
   "localChecks": {
-    "format": "changed runtime sources, publication metadata and artifact pin passed",
-    "lint": "changed runtime sources passed",
+    "format": "passed",
+    "lint": "passed",
     "typecheck": "passed",
     "build": "passed",
-    "tests": "2 deck signal tests passed",
-    "testCommand": "npx vitest run tests/deckSignals.test.ts",
-    "baseline": "467 tests and all 13 smoke suites passed in the preceding publication"
+    "tests": "32 flight-related tests passed in 5 files",
+    "testCommand": "npx vitest run tests/basic-propulsion.test.ts tests/farmingPiloting.test.ts tests/physicalMining.test.ts tests/planet-orbit.test.ts tests/starter-probe.test.ts --maxWorkers=1"
   },
   "compactMenuIntegrated": "832cd57",
-  "browserScope": "Icon-only symbols and explicitly opened compact radar; current UI regression checks on the exact artifact",
-  "sourceCiStatusAtPublication": "pending publication-head CI; overlay source checked locally",
+  "browserScope": "Four-viewport touch suite passed; after the final landscape placement fix and latest explicit-radar merge, the exact final artifact passed portrait/landscape touch suites and default-renderer radar/layout checks. Existing navigation/Settings/manual/cruise regression passed at all four sizes on the merged source.",
+  "sourceCiStatusAtPublication": "Full publication-head CI runs separately; applicable local checks passed.",
   "acceptedUiSourceCommit": "35730a9db208bce3eaa0bf137454ac98f3b44e6a",
   "acceptedUiSourceCiRun": 49339813167,
   "acceptedUiSourceCiStatus": "all eleven jobs passed",
@@ -56,10 +55,19 @@
   "mobileLayout": "Nedre dock",
   "speedUnit": "m/s",
   "worldPixelsPerMetre": 16,
-  "artifactBytes": 23934429,
+  "artifactBytes": 23938160,
   "roomRestorationSignals": true,
   "outputReadySignals": true,
   "simplifiedMagnetControls": true,
   "iconCaptions": false,
-  "radarOpensOnlyOnRequest": true
+  "radarOpensOnlyOnRequest": true,
+  "priorPublishedSource": "bd8d4428aeddbc9141e13bd62803d0b0443c2b94",
+  "priorBrowserChecks": [
+    "Exact Canvas artifact: caption-free repair/ready symbols, correct menus and magnet controls at 320x568, 390x844, 844x390 and 1440x900",
+    "Exact Canvas artifact: radar stays closed at startup, Navigation, coasting/autopilot, manual flight and active-flight save/reload/import",
+    "Radar toggle and close button both hide the map while preserving manual controls; unchanged Enter/Exit button geometry",
+    "Settings, target actions, speed units, portable saves and the existing debug cruise control regression",
+    "Exact GPU artifact: automatic direct-scene WebGL, resize, explicit Canvas, unavailable WebGL and context-loss fallback"
+  ],
+  "mobileFlightControls": true
 }
