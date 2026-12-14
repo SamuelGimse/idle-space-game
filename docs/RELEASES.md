@@ -12,6 +12,20 @@
 
 42e applies the existing meal patch to the actual 42d HTML rather than the older 42c TypeScript source. The patch introduces physical portion collection, scheduled meals, food reservation and return, and temporary food bonuses as documented in [the experiment](../experiments/42e-meals/README.md). The experimental IndexedDB database, local storage journal and writer lock have separate names. Export a stable save before testing. Do not import an experimental save back into the stable build.
 
+## Reward window emblems — 14 December 2026
+
+Level-up, salvage and other result windows now have original, distinct pixel
+emblems with metal frames and shaded surfaces. The 28 designs cover all feedback
+types plus equipment evolution. Result cards and the 30 preview choices use the
+same artwork; material sprites and the existing reward/save behavior are retained.
+
+Source `f6e4eed68acd44741ef0552c266dbb1c49140891` passed source formatting, full lint,
+Vue types, the Vite build and nine feedback tests. The exact compact HTML passed
+all 30 read-only previews and all result-window icon checks at 320×568, 390×844,
+844×390 and 1440×900, including focus/Escape and reduced effects. [Build metadata](starter-deck-build.json)
+pins this visual follow-up and the tested bytes. Full simulation and audio-suite
+results from earlier publications remain a separate baseline.
+
 ## Icon-only markers and explicit radar — 14 December 2026
 
 Room repair and finished-output symbols no longer have captions beneath them.

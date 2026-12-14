@@ -1,13 +1,13 @@
 {
-  "sourceCommit": "26ff36235941d03f22307c0ac65dee006a0db2b9",
+  "sourceCommit": "f6e4eed68acd44741ef0552c266dbb1c49140891",
   "buildRun": null,
   "nodeVersion": "v24.18.1",
-  "artifactGitBlob": "7231d40f1bd45f798a96f201185d7e007de8af70",
-  "artifactSha256": "9bd62b4d5d766811a00901e002b90e45c6116b520f170307262163c1feedf610",
+  "artifactGitBlob": "1a15889890f1f6f91cf18fad61dd1bcb3afb230e",
+  "artifactSha256": "b3058c1b2e02da24ed1901735227dc66d9fc6a7e1ff36c7b530cf72d3bc9de4a",
   "browserSmoke": "passed",
   "sourceCiRun": null,
   "sourceCiCommit": null,
-  "sourceTree": "17cbbdf47911a9b3c0fbba4a4e79f1a1fe411d66",
+  "sourceTree": "4db519499aab35ea4379bcb29fb3fef464df7300",
   "defaultRenderer": "auto",
   "gpuScope": "complete main scene, ship/interior/characters, planets/objects/fauna, shader lighting, engines, cannon/mining/magnet and effects",
   "robotBatteryEnduranceMultiplier": 5,
@@ -16,28 +16,28 @@
     "Select renderer=auto unless specified; preserve URL hash"
   ],
   "browserChecks": [
-    "Multi-touch thrust, hold-and-turn, braking while thrust is held, capture/cancel, hidden/blur/menu release and saved headings at 320x568, 390x844, 844x390 and 768x1024",
-    "Landscape-only pad placement fix verified against radar bounds on exact artifact",
-    "Default WebGL touch thrust/brake smoke passed",
-    "Existing navigation, Settings and manual/keyboard/cruise UI regression at four screen sizes",
-    "Final merged artifact: full touch input suite repeated at 390x844 and 844x390; automatic-renderer landscape radar opens only on request and remains clear of pad"
+    "All 30 read-only auditions preserve the saved game",
+    "All reward-modal types have their matching pixel emblem, including a separate evolution design",
+    "28 original designs rendered in the modal and preview catalogue; focus, Escape and no page errors",
+    "320x568, 390x844, 844x390 and 1440x900 modal layouts, with static artwork retained under reduced effects"
   ],
-  "integratedCommit": "26ff36235941d03f22307c0ac65dee006a0db2b9",
+  "integratedCommit": "f6e4eed68acd44741ef0552c266dbb1c49140891",
   "publicationAuthorized": "2026-12-14",
   "advancedLightingPreference": true,
   "upgradeAndBuildPreviews": true,
   "gameFeedback": true,
   "saveNamespace": "idle-space-game",
   "localChecks": {
-    "format": "passed",
+    "format": "changed icon sources, metadata and artifact pin passed",
     "lint": "passed",
     "typecheck": "passed",
     "build": "passed",
-    "tests": "32 flight-related tests passed in 5 files",
-    "testCommand": "npx vitest run tests/basic-propulsion.test.ts tests/farmingPiloting.test.ts tests/physicalMining.test.ts tests/planet-orbit.test.ts tests/starter-probe.test.ts --maxWorkers=1"
+    "tests": "9 gameFeedback tests passed",
+    "testCommand": "npx vitest run tests/gameFeedback.test.ts",
+    "scope": "Presentation-only icon follow-up; the earlier full simulation suite was not repeated"
   },
   "compactMenuIntegrated": "832cd57",
-  "browserScope": "Four-viewport touch suite passed; after the final landscape placement fix and latest explicit-radar merge, the exact final artifact passed portrait/landscape touch suites and default-renderer radar/layout checks. Existing navigation/Settings/manual/cruise regression passed at all four sizes on the merged source.",
+  "browserScope": "Reward emblems on the exact compact artifact; existing material sprites and reward/save behavior retained",
   "sourceCiStatusAtPublication": "Full publication-head CI runs separately; applicable local checks passed.",
   "acceptedUiSourceCommit": "35730a9db208bce3eaa0bf137454ac98f3b44e6a",
   "acceptedUiSourceCiRun": 49339813167,
@@ -55,7 +55,7 @@
   "mobileLayout": "Nedre dock",
   "speedUnit": "m/s",
   "worldPixelsPerMetre": 16,
-  "artifactBytes": 23938160,
+  "artifactBytes": 23951764,
   "roomRestorationSignals": true,
   "outputReadySignals": true,
   "simplifiedMagnetControls": true,
@@ -69,5 +69,7 @@
     "Settings, target actions, speed units, portable saves and the existing debug cruise control regression",
     "Exact GPU artifact: automatic direct-scene WebGL, resize, explicit Canvas, unavailable WebGL and context-loss fallback"
   ],
-  "mobileFlightControls": true
+  "mobileFlightControls": true,
+  "rewardIconDesigns": 28,
+  "originalRewardIconSource": "src/ui/feedbackIconArt.ts"
 }
