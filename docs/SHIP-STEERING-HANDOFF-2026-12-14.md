@@ -74,3 +74,29 @@ Acceptance: automated implementation checks passed; owner handling/play-feel
 acceptance and physical-device performance testing remain outstanding. No stable
 publication was performed. Next step: playtest the steering and turn rate, then
 have the planning owner record acceptance and decide on publication.
+
+## Owner-authorized publication
+
+The owner requested “Publiser så jeg kan prøve”. Publication source is
+`1a4a6d7869a2b0eb531cb2740a2dc982bc913797` on `codex/publish-ship-steering`.
+The steering implementation was cherry-picked onto current main
+`bf9481f`, preserving the latest roof, reward payoffs, skill trees and 55%
+ambient-light default. Unpublished changes from the earlier quiet-start branch
+are not included in this publication.
+
+The integrated source passed full formatting, lint, Vue/TypeScript checking,
+Vite build and 516 tests in 75 files with one worker and unchanged test timeouts.
+All thirteen configured smoke suites passed (88 tests). The exact compact
+artifact passed touch controls at 390×844 and keyboard steering at 1440×900,
+including coasting, settled angular velocity, saved fractional headings and
+braking. Roof checks passed both sizes with WebGL2 and Canvas, and the exact
+artifact also passed automatic GPU, resize, unavailable-GPU and context-loss
+fallback checks.
+
+Release SHA-256:
+`a805b2337f7d9dbd9cdd980739cb4c1dfe47b9aa45be41fb2a2a66cf6add5eed`.
+The normal compact save namespace is retained. Publication files are
+`docs/starter-deck.html`, `docs/starter-deck-build.json`, `docs/RELEASES.md`, the
+artifact pin in `scripts/format.mjs`, and this handoff. Physical-device handling
+and final play-feel acceptance remain the owner's next step. Deployment and live
+byte verification are reported with the publication commit in the final handoff.
