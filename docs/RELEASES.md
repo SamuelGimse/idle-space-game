@@ -1,5 +1,18 @@
 # Published builds
 
+## Compact starter: ship roof and automatic cutaway — 14 December 2026
+
+The compact ship has a metal-panel roof with service hatches, engine grilles and
+a curved panoramic cockpit canopy. **Menu → Roof** remembers whether the player
+wants it visible when zoomed out. Fit and closer zoom always reveal the interior;
+zooming back out restores that choice. The roof follows the physical hull and
+constructed rooms, and covered interior fixtures cannot be clicked through it.
+
+Owner authorized publication with “Push” after the roof preview. Existing compact
+saves, rewards, skill trees, 55% ambient lighting and the automatic graphics
+backend remain included. [Roof design and acceptance](ship-design/SHIP-ROOF.md)
+and [exact build metadata](starter-deck-build.json) record source and checks.
+
 ## Compact starter: lasting reward payoffs — 14 December 2026
 
 The normal compact game adds real haul summaries, salvage find reveals,

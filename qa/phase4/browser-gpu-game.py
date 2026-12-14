@@ -36,6 +36,8 @@ def run(browser, origin, output, progression):
         page.on('pageerror',lambda error: errors.append(str(error)))
         page.goto(origin+'/?starter=1&debug=1'+('&renderer=canvas2d' if mode=='canvas2d' else ''))
         canvas=page.locator('canvas.deck');expect(canvas).to_be_visible()
+        # Vue mounts the canvas before sprite decoding finishes and startScene selects a backend.
+        page.wait_for_function("document.querySelector('canvas.deck')?.dataset.renderer")
         expect(canvas).to_have_attribute('data-renderer','webgl2' if mode=='auto' else 'canvas2d')
         page.wait_for_timeout(500)
         before=page.evaluate('({...window.sceneProbe,gl:undefined})')

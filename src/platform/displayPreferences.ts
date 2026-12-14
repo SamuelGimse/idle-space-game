@@ -1,5 +1,22 @@
 const advancedLightingKey = 'idle-space-game:advanced-lighting';
 const workQueueHudKey = 'idle-space-game:work-queue-hud';
+const shipRoofKey = 'idle-space-game:ship-roof';
+
+export function loadShipRoof(): boolean {
+  try {
+    return window.localStorage.getItem(shipRoofKey) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+export function saveShipRoof(enabled: boolean): void {
+  try {
+    window.localStorage.setItem(shipRoofKey, enabled ? 'on' : 'off');
+  } catch {
+    // Keep the chosen roof for this session when browser storage is unavailable.
+  }
+}
 
 export function loadWorkQueueHud(): boolean {
   try {

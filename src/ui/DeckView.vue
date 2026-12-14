@@ -363,6 +363,9 @@ const {
   resetCamera,
   zoomLabel,
   zoomInEnabled,
+  roofEnabled,
+  roofStatus,
+  toggleRoof,
   show,
   status,
   blocked,
@@ -748,6 +751,16 @@ function changeTransportPolicy(event: Event): void {
               @click="zoomCamera(1)"
             >
               +
+            </button>
+            <button
+              class="roof-toggle"
+              type="button"
+              aria-label="Ship roof"
+              :aria-pressed="roofEnabled"
+              title="Show roof when zoomed out. Always hidden at Fit and close zoom."
+              @click="toggleRoof"
+            >
+              Roof · {{ roofStatus }}
             </button>
           </nav>
           <header

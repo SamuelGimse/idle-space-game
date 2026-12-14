@@ -36,8 +36,10 @@ import type {
 } from '../content/svaleLog.ts';
 import {
   loadAdvancedLighting,
+  loadShipRoof,
   loadWorkQueueHud,
   saveAdvancedLighting,
+  saveShipRoof,
   saveWorkQueueHud,
 } from '../platform/displayPreferences.ts';
 import type {
@@ -174,6 +176,10 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
   const zoomLabel = ref('Fit');
   const zoomInEnabled = ref(true);
   const zoomOutEnabled = ref(true);
+  const exteriorView = ref(false);
+  const roofEnabled = ref(loadShipRoof());
+  const roofStatus = computed(() =>
+    !roofEnabled.value ? 'Off' : exteriorView.value ? 'On' : 'Auto');
   const actionButton = useTemplateRef<HTMLButtonElement>('actionButton');
   const controls = ref(true);
   const grid = ref(false);
@@ -722,6 +728,7 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
       rewardPayoffs: payoffReadout.value,
       manualFlight: session.systems.manualRequested,
       advancedLighting: advancedLighting.value,
+      roofEnabled: roofEnabled.value,
       route: route.value,
       showRoute: controls.value && activeRoute.value,
       grid:
@@ -1535,6 +1542,7 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
     zoomLabel.value = camera.zoomLabel;
     zoomInEnabled.value = camera.canZoomIn;
     zoomOutEnabled.value = camera.canZoomOut;
+    exteriorView.value = camera.exteriorView;
     hovered.value = undefined;
   }
   function zoomCamera(direction: number): void {
@@ -1853,6 +1861,12 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
     toggleSound,
     reducedEffects,
     advancedLighting,
+    roofEnabled,
+    roofStatus,
+    toggleRoof: () => {
+      roofEnabled.value = !roofEnabled.value;
+      saveShipRoof(roofEnabled.value);
+    },
     workQueueHud,
     toggleWorkQueueHud: () => {
       workQueueHud.value = !workQueueHud.value;
