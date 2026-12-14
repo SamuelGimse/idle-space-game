@@ -4623,19 +4623,19 @@ export class CrewSession {
   }
 
   stationProductionRows(stationId: string): readonly ProductionRow[] {
-    const ids = new Set(
-      this.production.pending
-        .filter((order) => order.stationId === stationId)
-        .map((order) => order.id),
-    );
-    return this.productionRows.filter((row) => ids.has(row.id));
+    return this.productionRowReadout(stationId);
   }
 
   get productionRows(): readonly ProductionRow[] {
+    return this.productionRowReadout();
+  }
+
+  private productionRowReadout(stationId?: string): readonly ProductionRow[] {
     if (!this.production.pending.length) return [];
     const context = workCapabilityContext(this);
     return this.production.pending
-      .filter((order) => !isMachineAutomaticOrder(order.id))
+      .filter((order) =>
+        stationId ? order.stationId === stationId : !isMachineAutomaticOrder(order.id))
       .map((order) => {
         const recipe = productionRecipe(order);
         const crafting = !isAutonomousRecipe(order.recipeId);

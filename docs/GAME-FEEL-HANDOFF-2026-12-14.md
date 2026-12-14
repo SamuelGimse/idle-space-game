@@ -356,9 +356,9 @@ queue eligibility and the existing order APIs. `session.ts` adds only a read-onl
 station-filtered production view. No new save fields, research unlock rules,
 resource grants, recipes or simulation balance are introduced.
 
-Acceptance: five new tests cover read-only shortage explanations, local queue and
+Acceptance: six new tests cover read-only shortage explanations, local queue and
 reservation cancellation, real research queuing, completed technologies and a
-full queue. The 31 tests across station, workshop and Industry suites passed.
+full queue, plus visible automatic station orders without adding background jobs to the Work PC list. The final 45 tests across station, workshop, Industry, automation and steering suites passed.
 Browser acceptance clicks the actual physical Workbench, Fabricator and Research
 station at 320x568, 390x844, 844x390 and 1440x900; verifies main actions are in the
 viewport, costs/unlocks and actual queued orders; checks a zero-resource old
@@ -367,3 +367,12 @@ HTTP CI job. Source/artifact provenance and final results are in build metadata.
 
 Planning owner: record the published commit and acceptance in the existing
 worklist. Next: owner test the updated station menus on a physical phone.
+
+The latest Available-material automation was integrated before publication. Its
+selector is directly in the task view, while shared Workshop upgrades remain
+available through the named Upgrades & settings tab. Automatic station jobs use
+the same production readout builder as manual jobs; their existing Work PC
+filter is preserved. The old crafting campaign now clicks free Workshop floor
+when it specifically needs the room menu, since clicking the Fabricator correctly
+opens its own console. Existing Build PC workshop-upgrade shortcuts retain their
+room destination.

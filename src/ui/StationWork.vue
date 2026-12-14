@@ -7,6 +7,9 @@ import {
 import {
   materialNames,
 } from '../content/materials.ts';
+import {
+  isRecipeId,
+} from '../content/recipes.ts';
 import type {
   CrewSession,
 } from '../sim/session.ts';
@@ -37,6 +40,18 @@ const readout = computed(() => {
 const task = computed(
   () => readout.value.tasks.find((item) => item.id === selected.value) ?? readout.value.tasks[0],
 );
+const automaticRecipes = computed(() => {
+  void readout.value;
+  return props.session.industry.automaticRecipesFor(props.machineId);
+});
+function changeAutomatic(event: Event): void {
+  if (!(event.target instanceof HTMLSelectElement)) return;
+  const value = event.target.value;
+  if (value === '' || value === 'available' || isRecipeId(value)) {
+    props.session.setIndustryAutomatic(props.machineId, value || null);
+    changed.value++;
+  }
+}
 const workshopUpgrade = computed(() => {
   void props.revision;
   void changed.value;
@@ -190,6 +205,30 @@ function cancel(id: string): void {
               }}</span><strong>{{ input.available }} / {{ input.quantity }}</strong>
             </li>
           </ul>
+          <label
+            v-if="automaticRecipes.length"
+            class="station-auto"
+          >Auto production
+            <select
+              :value="readout.machine?.autoRecipeId ?? ''"
+              aria-label="Automatic product"
+              @change="changeAutomatic"
+            >
+              <option
+                value=""
+              >Off</option>
+              <option
+                value="available"
+              >Available materials</option>
+              <option
+                v-for="recipe in automaticRecipes"
+                :key="recipe.id"
+                :value="recipe.id"
+              >
+                {{ recipe.label }}
+              </option>
+            </select>
+          </label>
           <p
             class="timing"
           >
@@ -266,7 +305,8 @@ nav {
   flex-wrap: wrap;
 }
 button,
-input {
+input,
+select {
   min-height: 44px;
   font: inherit;
 }
@@ -357,7 +397,8 @@ label {
   gap: 6px;
   font-weight: bold;
 }
-input {
+input,
+select {
   width: 100%;
   box-sizing: border-box;
   background: #14242a;

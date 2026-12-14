@@ -102,3 +102,12 @@ test('the station explains a full work queue and offers only disabled tasks unti
     readStationWork(session, 'craftBench').tasks.find((task) => task.id === 'craftPlate')?.reason,
   ).toContain('Work queue full');
 });
+
+test('automatic bench work is visible locally without occupying the Work PC list', () => {
+  const session = fresh(100);
+  expect(session.setIndustryAutomatic('craftBench', 'available')).toBe(true);
+  for (let step = 0; step < 30 && !session.stationProductionRows('craftBench').length; step++)
+    session.tick(1 / 30);
+  expect(session.stationProductionRows('craftBench').length).toBeGreaterThan(0);
+  expect(session.productionRows).toEqual([]);
+});

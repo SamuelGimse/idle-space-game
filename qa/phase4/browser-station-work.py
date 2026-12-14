@@ -55,6 +55,8 @@ def main():
                 action.click();page.clock.run_for(100)
                 expect(page.get_by_role('region',name='Station orders')).to_be_visible()
                 if station=='labBench': expect(action).to_be_disabled();expect(action).to_have_text('Research queued')
+                if station=='craftBench' and width==390:
+                    auto=page.get_by_role('combobox',name='Automatic product',exact=True);auto.select_option('available');page.clock.run_for(100);expect(auto).to_have_value('available')
                 assert not errors,errors
                 context.close();print('PASS direct station, action, inputs and real queue',station,width,height,flush=True)
         # A resource-poor old save must explain exactly why the primary action is blocked.
