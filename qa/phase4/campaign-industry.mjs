@@ -99,10 +99,11 @@ function gather(material, quantity) {
   for (let attempt = 0; stock(material) < quantity && attempt < 256; attempt++) {
     // The public receiver exposes debris left after an exhausted source; collect it first.
     const fragments =
-      session.snapshot().mining?.cannon.fragments.filter((fragment) => {
-        const parent = session.systems.target(fragment.parentId);
-        return (parent?.mineral ?? parent?.ore ?? 'ironOre') === material;
-      }) ?? [];
+      session
+        .snapshot()
+        .mining?.cannon.fragments.filter(
+          (fragment) => session.mining.fragmentMaterial(fragment.id) === material,
+        ) ?? [];
     const fragment = fragments[0];
     if (fragment) {
       const before = stock(material);

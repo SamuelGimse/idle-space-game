@@ -173,6 +173,7 @@ import {
 } from './humanoidBot.ts';
 import {
   Industry,
+  type MachineAutomaticRecipe,
 } from './industry.ts';
 import {
   industryDroneRole,
@@ -4434,7 +4435,7 @@ export class CrewSession {
   refitIndustryMount(id: string): boolean {
     return this.canOrder && this.industry.refitMount(id);
   }
-  setIndustryAutomatic(id: string, recipe: RecipeId | null): boolean {
+  setIndustryAutomatic(id: string, recipe: MachineAutomaticRecipe | null): boolean {
     if (!this.starterDeck || !this.industry.setAutomatic(id, recipe)) return false;
     if (id === 'furnace') this.setMachinePriority('off');
     this.refreshProductionDispatch();
