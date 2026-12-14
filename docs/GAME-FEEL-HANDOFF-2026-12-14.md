@@ -172,3 +172,79 @@ width adjustment; no browser page errors were reported. Hashes are in build meta
 Planning owner: record the source/publication SHA and acceptance in the sole
 worklist. Next owner acceptance: reload the public game on the actual phone and
 check the radar stack, exploration disclosures and compact shared panels.
+
+## Reward payoffs for the robot roster — 14 December 2026
+
+Runtime source `3e31695554b1e10b972836e5e0d983a7e0596ecd` incorporates the
+latest starter resource balance and 25% ambient-light default. The owner
+requested all seven payoff ideas, then clarified that Pip is one of many robots.
+
+- `gameFeedback.ts`, `HaulReceipt.vue`: aggregate real collector captures before
+  feed coalescing; show the material totals and a short count-up after 2.5 quiet
+  seconds or a 30-second haul. Preview auditions, hidden time and restored
+  sessions cannot accumulate a fake haul. Receipts show at most four material
+  rows, never receive pointer input, and yield to menus and panels. Materials
+  still require the existing physical unloading step.
+- `SalvageFind.vue`, `RewardModal.vue`, `industry.ts`: reveal the already rolled
+  recovered find, rarity, recorded quality/traits/history. Revealing and
+  dismissing grant nothing and do not reroll. Continue remains immediately
+  available; reduced motion uses a static reveal.
+- `rewardDetails.ts`, `miningEquipment.ts`, `scene.ts`, `feedbackEffects.ts`:
+  persistent cosmetic fittings follow saved machine, cannon, magnet and
+  computer levels. Real completions get a three-second startup strip. Existing
+  approved art and the shared Canvas/WebGL drawing architecture remain intact.
+- `rewardPayoffs.ts`, `RewardJourney.vue`: one next restoration/upgrade goal,
+  derived from actual costs and reservations. Inspect opens the existing action
+  panel; it never places an order. Keepsakes and first deliveries live inside
+  Ship Menu, with no new permanent screen-sized overlay.
+- `session.ts`, `industry.ts`: first deliveries use the actual worker ID, robot
+  name, position and real delivery callback. Every installed transport-capable
+  robot uses the same journey/follow/celebration path. A job assignment is not a
+  completed delivery. Durable presentation-only discovery records preserve the
+  earned plaque and its robot identity even after that robot is removed. Older
+  actual first-delivery records are recognized. Offline/disabled presentation
+  does not produce a later first-delivery replay.
+- Keepsakes derive from saved returned specimens, EVA-recovered artifacts, rare
+  salvage and actual milestones. The recent 48 are listed, with up to six tiny
+  physical display pieces above the galley garden fixture. Original records
+  remain saved. `ellieRoutine.ts` and `crewDirector.ts` permit a finite, safe
+  leisure visit; sleep/family/meal priorities retain control. Idle robot spins
+  are scoped to the completing robot. Callum gets a brief admiration gesture
+  when free after a real level/restoration completion.
+- `feedbackAudio.ts`: haul/delivery closing chords and a short reveal cue use the
+  existing bounded, muted-by-default mixer and visibility policy.
+
+Validation: formatting, zero-warning lint, strict Vue types and production build
+passed. On runtime `391ffa2`, all **502 tests in 73 files** and all **88 tests in
+13 smoke suites** passed, using one Vitest worker and a 30-second timeout on this
+shared Windows host. The only subsequent runtime change is the already published
+25% lighting default from main; final artifact checks cover that combined build.
+Eight new simulation tests cover real totals, hidden/reset behavior, read-only
+cost goals, actual delivery versus assignment, multiple named robot identities,
+removed-robot keepsake persistence, offline suppression and finite/sleep-safe
+Ellie visits. Browser coverage and the exact publication hash are recorded in
+`starter-deck-build.json` after completion.
+
+Browser harnesses: `qa/phase4/browser-reward-payoffs.py` exercises the actual Vue
+components at 320x568, 390x844, 844x390 and 1440x900, reduced motion and read-only
+reveal, then follows a real saved mid-cargo delivery. Use `--artifact
+ docs/starter-deck.html` for the normal save namespace and automatic renderer;
+its small component fixture uses a Vite server on port 5179. The existing
+feedback harness now also clicks the actual salvage reveal and checks that all
+30 previews still leave the save unchanged; `--renderer canvas2d` selects its
+explicit fallback path.
+
+Acceptance: all seven ideas implemented. Physical phones and long-term balance
+remain owner playtest scope. Planning owner: record source/publication commit
+and actual checks in the existing worklist. Next: test the published game on the
+owner's phone and review the visual strength/pacing of the new payoffs.
+
+Final exact artifact SHA-256:
+`ec24459f2de00ae50a18f4c77f0d55ef8d2e5f89ce5723504583b9a039c614d3`.
+Its normal-save Canvas feedback suite passed all 30 auditions plus real salvage
+reveal, sound/mute/hidden, reduced motion, physical old-save progression, reload
+and catch-up. Four-size minimal-flight and six-size compact-panel suites passed.
+Automatic WebGL direct-scene rendering/resize, context-loss and unavailable-GPU
+fallback passed. The exact automatic-renderer artifact also passed the real
+mid-cargo first-delivery follow/completion/keepsake test. No browser page errors
+were reported. Publication-head remote CI is separate from these local results.

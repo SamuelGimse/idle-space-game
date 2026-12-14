@@ -1,5 +1,17 @@
 # Published builds
 
+## Compact starter: lasting reward payoffs — 14 December 2026
+
+The normal compact game adds real haul summaries, salvage find reveals,
+persistent cosmetic machine upgrades, one next-reward goal, first-delivery
+journeys for every robot, a saved keepsake display/gallery and brief safe
+character reactions. Presentation never grants duplicate rewards. The latest
+resource balance, 25% starter lighting, mobile controls and moving magnet are
+included. Sound and reduced-motion preferences remain supported.
+
+Source and exact build provenance are in `starter-deck-build.json`; implementation,
+checks and planning handoff are in `GAME-FEEL-HANDOFF-2026-12-14.md`.
+
 | Build                  | Entry point                                      | Status                                                                                                                                                 |
 | ---------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Game feedback playtest | [Play test](game-feel-playtest.html)             | Reward windows, all 30 auditions and separate test saves                                                                                               |
