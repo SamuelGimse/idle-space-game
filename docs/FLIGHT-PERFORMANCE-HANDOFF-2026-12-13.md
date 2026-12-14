@@ -119,3 +119,58 @@ Planning owner: record this bounded delivery in the sole worklist. The next
 owner acceptance step is checking travel feel on the actual device, including
 the player's loaded ship. Rendering stutter, if that was the intended report,
 still requires a device-specific reproduction.
+
+## Owner adjustment: 12 m/s starting speed — 14 December 2026
+
+Source `6d267876b68d2aa12b480f6196389139d68a9069` supersedes the 24 m/s tuning
+above. Compact drive scaling is now 2× the original release: 12 m/s base top
+speed, 4 m/s² acceleration before cargo mass, and 6 m/s² braking. The unloaded
+three-second acceleration and two-second braking times remain. Extra electric
+drives add thrust; installed motor levels raise the cap. Electric I–V reaches
+12/14.4/16.8/19.8/22.8 m/s. Fueled basic boost reaches 25.2 m/s; Boost Engine V
+can reach 36 m/s. Existing research, material costs, energy and fuel rules remain.
+
+Changed files:
+
+- `src/sim/flight.ts`: balance and bounded migration for unmarked 24 m/s
+  checkpoints. Speeds and explicit courses above the current installed limit are
+  clamped at load; position, direction, course destination and fuel remain.
+  Compact snapshots now include `flightTuning: 2`, keeping new save validation
+  strict. Legacy editions retain their original limits.
+- `tests/propulsion.test.ts`, `tests/basic-propulsion.test.ts`,
+  `tests/industry-expansion.test.ts`: new balance, older manual/course/boost
+  checkpoints, idempotent migration, invalid current velocities and tuning,
+  legacy limits, upgrade limits, cargo and fuel conservation.
+- `qa/phase4/browser-flight-balance.py`: full stored-game migration through the
+  actual Vue application, fresh/24 m/s manual/24 m/s cruise fixtures, UI speed,
+  coast/braking, retained stock and newly saved tuning at phone and PC sizes.
+  Tests both continuous clock steps and bounded elapsed-time catch-up.
+- `qa/phase4/browser-deep-space.py`: dismiss legitimate queued reward dialogs
+  using their Close reward control during older live-release save checks. These
+  dialogs previously blocked the harness's panel and Settings clicks.
+- `docs/ship-design/COMPACT-STARTER.md`, release notes, compact HTML/provenance
+  and its artifact pin: current tuning, progression and accepted publication.
+
+Passed formatting, zero-warning lint, Vue/TypeScript checking, production build,
+472 tests in 69 files (`--maxWorkers=1 --testTimeout=30000`) and all thirteen
+configured smoke suites. Repository test timeout settings are unchanged. The
+prior optional construction-suite failures above were not rerun for this bounded
+flight adjustment.
+
+The balance browser passed all six fresh/older-manual/older-course scenarios at
+390×844 and 1440×900 on both the integrated build and exact compact runtime.
+Each retained stock, reached the 12 m/s limit, stopped on braking and produced a
+valid marked checkpoint. The continuous-clock version also passed all six
+scenarios before adding catch-up coverage. Source provenance was then refreshed
+for the final QA-only helper change; runtime bytes are unchanged.
+
+The Deep Space browser also passed with the previous published 24 m/s HTML:
+actual old-build save/export and new-build resume, retained inventory and
+discovery entries, anomaly and orbit courses, desktop/touch manual flight,
+ruin/sampling EVA and Ellie's bunk. The harness now dismisses live rewards through
+their actual button instead of attempting clicks through the modal. Assertions
+for migration, movement and progression remain.
+
+Planning owner: record the new start speed and source SHA in the sole worklist.
+Next owner acceptance: reload the public game and check the 12 m/s travel feel,
+then pursue auxiliary/boost and Industry engine progression with the saved ship.

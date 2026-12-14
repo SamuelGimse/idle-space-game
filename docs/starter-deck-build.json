@@ -1,13 +1,13 @@
 {
-  "sourceCommit": "1b454cf45ed5ebd0b17de4ef615fc953f9b85336",
+  "sourceCommit": "6d267876b68d2aa12b480f6196389139d68a9069",
   "buildRun": null,
   "nodeVersion": "v24.18.1",
-  "artifactGitBlob": "1c9f442cda1022bc5d52235d41faeceabf9cbdef",
-  "artifactSha256": "136cb5359800c61d4a9470500c3304824e7c97ea5e5d5d5e55179a56f2dcdc87",
+  "artifactGitBlob": "36b3c0f34617a15413d1cf09582a27ee0585ba7a",
+  "artifactSha256": "bc8737de843f1bf30fc3365352f20ed6e62363b4337883c6fd6886821a7c9580",
   "browserSmoke": "passed",
   "sourceCiRun": null,
   "sourceCiCommit": null,
-  "sourceTree": "64ad75f6a1337ddfb71da4ad04a04af663dd933a",
+  "sourceTree": "05a420ba711ce2715e1c49ce03116f3aedc64faa",
   "defaultRenderer": "auto",
   "gpuScope": "complete main scene, ship/interior/characters, planets/objects/fauna, shader lighting, engines, cannon/mining/magnet and effects",
   "robotBatteryEnduranceMultiplier": 5,
@@ -16,13 +16,12 @@
     "Select renderer=auto unless specified; preserve URL hash"
   ],
   "browserChecks": [
-    "Touch flight: combined directions, coast, held-thrust braking, turning, saved heading and release/cancel/hidden/blur/menu at 320x568, 390x844, 844x390, 768x1024",
-    "Integrated production: Deep Space desktop/touch, anomaly and orbit courses, ruin/sampling EVA and save migration",
-    "Integrated production: fresh Svale EVA checkpoint, physical mining, smelting, Workshop, Pip and hull room",
-    "Exact compact runtime: targets, Settings, speed units, radar opt-in, manual flight, reload and portable saves at 320x568, 390x844, 844x390, 1440x900",
-    "Final source-tagged artifact, automatic WebGL at 390x844 and 1440x900: actual 24 m/s top speed, 24 m/s coast, brake to zero and no page errors"
+    "Integrated build and exact compact runtime at 390x844 and 1440x900: fresh 12 m/s cap, coasting and brake to zero",
+    "Integrated build and exact compact runtime: old 24 m/s manual and cruise checkpoints retain stock, adopt installed drive limits, brake and write flightTuning 2",
+    "All six scenarios also passed continuous clock steps; final QA covers elapsed-time catch-up and subsequent autosave",
+    "Deep Space browser with actual previous 24 m/s release: old-build export/new-build resume, stock/discoveries, anomaly/orbit courses, desktop/touch, ruin/sampling EVA and Ellie bunk"
   ],
-  "integratedCommit": "1b454cf45ed5ebd0b17de4ef615fc953f9b85336",
+  "integratedCommit": "6d267876b68d2aa12b480f6196389139d68a9069",
   "publicationAuthorized": "2026-12-14",
   "advancedLightingPreference": true,
   "upgradeAndBuildPreviews": true,
@@ -33,13 +32,13 @@
     "lint": "passed",
     "typecheck": "passed",
     "build": "passed",
-    "tests": "470 tests passed in 69 files",
+    "tests": "472 tests passed in 69 files",
     "testCommand": "npx vitest run --maxWorkers=1 --testTimeout=30000",
     "smoke": "All thirteen configured smoke suites passed",
-    "additionalSmoke": "9 passed; 4 construction/persistence failures reproduced on unmodified e5138cc main"
+    "additionalSmoke": "The prior publication documented four existing optional construction failures; not repeated for this flight balance follow-up"
   },
   "compactMenuIntegrated": "832cd57",
-  "browserScope": "Compact physical flight, touch controls, autopilot, braking and saved momentum",
+  "browserScope": "12 m/s starter balance and legacy 24 m/s manual/course migration, inventory, coast/braking and new checkpoints",
   "sourceCiStatusAtPublication": "Applicable local checks passed; full publication-head CI runs separately",
   "acceptedUiSourceCommit": "35730a9db208bce3eaa0bf137454ac98f3b44e6a",
   "acceptedUiSourceCiRun": 49339813167,
@@ -57,13 +56,13 @@
   "mobileLayout": "Nedre dock",
   "speedUnit": "m/s",
   "worldPixelsPerMetre": 16,
-  "artifactBytes": 23952373,
+  "artifactBytes": 23952620,
   "roomRestorationSignals": true,
   "outputReadySignals": true,
   "simplifiedMagnetControls": true,
   "iconCaptions": false,
   "radarOpensOnlyOnRequest": true,
-  "priorPublishedSource": "e6e7369f93e7bd5702101c323a8c5035bdcfb72f",
+  "priorPublishedSource": "1b454cf45ed5ebd0b17de4ef615fc953f9b85336",
   "priorBrowserChecks": [
     "All 30 read-only auditions preserve the saved game",
     "All reward-modal types have their matching pixel emblem, including a separate evolution design",
@@ -84,6 +83,7 @@
   },
   "transparentFlightControls": true,
   "touchFlightFootprint": "132x132px; no panel background or border; individual translucent controls retain 44px targets",
-  "compactFlightMultiplier": 4,
-  "compactBaseSpeedMetresPerSecond": 24
+  "compactFlightMultiplier": 2,
+  "compactBaseSpeedMetresPerSecond": 12,
+  "compactFlightSaveTuning": 2
 }

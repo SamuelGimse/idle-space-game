@@ -96,6 +96,6 @@ test('paid work installs compact drive hardware and deposits repeatable fuel int
   session.toggleManualFlight();
   until(() => session.manualFlightReady);
   expect(session.systems.setKey('KeyW', true)).toBe(true);
-  until(() => session.systems.speed > 384 * 1.4);
+  until(() => session.systems.speed > 192 * 1.4);
   expect(session.systems.basicPropulsion.fuel).toBeLessThan(2);
 });

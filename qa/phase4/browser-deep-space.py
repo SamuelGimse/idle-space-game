@@ -230,6 +230,12 @@ def check_wildlife_sample(page, screenshots):
 
 def desktop(browser, origin, path, previous, screenshots):
     page = browser.new_page(viewport={'width': 1440, 'height': 900}, reduced_motion='reduce')
+    # The live previous release can show queued restoration/discovery rewards
+    # between actions. Dismiss them through the real control, like a player.
+    page.add_locator_handler(
+        page.get_by_role('button', name='Close reward', exact=True),
+        lambda close_reward: close_reward.click(),
+    )
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.clock.install()
