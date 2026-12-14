@@ -100,6 +100,7 @@ function setFilter(kind: typeof filter.value): void {
 <template>
   <section
     class="conveyor"
+    :class="{ 'industry-open': available && showIndustry }"
     aria-label="Work PC"
   >
     <header>
@@ -149,11 +150,12 @@ function setFilter(kind: typeof filter.value): void {
         ×
       </button>
     </header>
-    <template
+    <div
       v-if="available && showIndustry"
+      class="industry-content"
     >
       <slot />
-    </template>
+    </div>
     <template
       v-else-if="available"
     >
@@ -279,6 +281,16 @@ function setFilter(kind: typeof filter.value): void {
     0 5px 18px #0009;
   color: #f0d7b2;
   font-size: 12px;
+}
+.conveyor.industry-open {
+  max-height: calc(100dvh - var(--toolbar-overlay-height, 60px) - var(--edge-top, 8px) - 8px);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.industry-content {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
 }
 header,
 .belt-tools,

@@ -139,7 +139,8 @@ function changeAutomatic(event: Event): void {
   const id = machine.value.id;
   const recipe = event.target.value;
   if (!recipe) action(() => props.session.setIndustryAutomatic(id, null));
-  else if (isRecipeId(recipe)) action(() => props.session.setIndustryAutomatic(id, recipe));
+  else if (recipe === 'available' || isRecipeId(recipe))
+    action(() => props.session.setIndustryAutomatic(id, recipe));
 }
 const finds = computed(() => model.value.finds);
 function machineIdentity(id: string): string | undefined {
@@ -752,6 +753,9 @@ function assignFluid(id: string, event: Event): void {
             <option
               value=""
             >Off</option>
+            <option
+              value="available"
+            >Available</option>
             <option
               v-for="entry in automaticRecipes"
               :key="entry.id"

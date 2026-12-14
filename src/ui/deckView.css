@@ -1162,10 +1162,6 @@ select {
 .edge-hud.work-queue-pinned {
   --edge-top: calc(max(8px, env(safe-area-inset-top)) + 52px);
 }
-.edge-hud.work-queue-pinned .edge-panel .close,
-.edge-hud.work-queue-pinned .edge-station .close-bed {
-  right: var(--edge-right);
-}
 .edge-hud.work-queue-pinned :deep(.conveyor) {
   padding-inline-end: var(--edge-right);
 }

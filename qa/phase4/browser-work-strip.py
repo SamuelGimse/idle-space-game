@@ -80,8 +80,11 @@ def run(browser, origin, width, height, saved):
     page.goto(origin + '/?starter=1')
     canvas = page.locator('canvas.deck')
     expect(canvas).to_be_visible()
+    page.clock.run_for(50)
     deck = canvas.bounding_box()
     assert deck and abs(deck['width'] - width) <= 1 and abs(deck['height'] - height) <= 1, deck
+    assert canvas.evaluate('(el) => el.width === el.clientWidth && el.height === el.clientHeight')
+    assert 'viewport-fit=cover' in page.locator('meta[name=viewport]').get_attribute('content')
     strip = page.get_by_role('complementary', name='Persistent work queue')
     expect(strip).to_have_count(0)
     fresh = export_save(page)
@@ -163,6 +166,7 @@ def run(browser, origin, width, height, saved):
     page.clock.run_for(100)
     rotated_deck = canvas.bounding_box()
     assert rotated_deck and abs(rotated_deck['width'] - height) <= 1 and abs(rotated_deck['height'] - width) <= 1, rotated_deck
+    assert canvas.evaluate('(el) => el.width === el.clientWidth && el.height === el.clientHeight')
     rotated = inside(page, strip)
     assert (rotated['width'] < rotated['height']) == portrait
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')

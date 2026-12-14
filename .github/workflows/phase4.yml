@@ -109,7 +109,7 @@ jobs:
   browser:
     name: Vue HTTP and recovery persistence
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
@@ -291,6 +291,7 @@ jobs:
       - run: python qa/phase4/browser-industry-scale.py
       - run: python qa/phase4/browser-industry.py
       - run: python qa/phase4/browser-furnace.py
+      - run: python qa/phase4/browser-machine-auto.py
       - run: python qa/phase4/browser-starter-progression.py
       - run: node --experimental-strip-types qa/phase4/campaign-industry.mjs --mid
       - run: node --experimental-strip-types qa/phase4/campaign-industry.mjs qa-output/industry-orbital-checkpoint.json --deep
