@@ -33,6 +33,8 @@ const props = defineProps<{
   targets: readonly NonNullable<ReturnType<CrewSession['targetReadout']>>[];
   svaleNotice: string | undefined;
   svaleLogAvailable: boolean;
+  compact?: boolean;
+  flightOnly?: boolean;
 }>();
 const emit = defineEmits<{
   close: [];
@@ -78,13 +80,24 @@ function step(direction: number): void {
 <template>
   <div
     class="radar-overlay"
+    :class="{ compact }"
   >
     <section
       class="radar-instrument map-corner"
       aria-label="Radar display"
     >
       <header>
-        <strong>Radar</strong><small>{{ rangeLabel }}</small>
+        <strong>Radar</strong><small
+          v-if="!compact"
+        >{{ rangeLabel }}</small>
+        <button
+          v-if="compact && closable"
+          type="button"
+          aria-label="Close panel"
+          @click="emit('close')"
+        >
+          ×
+        </button>
       </header>
       <RadarMap
         map-only
@@ -92,6 +105,7 @@ function step(direction: number): void {
         @inspect="select"
       />
       <div
+        v-if="!compact"
         class="radar-tools"
       >
         <button
@@ -108,13 +122,14 @@ function step(direction: number): void {
         </button>
       </div>
       <slot
+        v-if="!flightOnly"
         name="survey"
       />
       <small
-        v-if="svaleNotice"
+        v-if="!compact && svaleNotice"
       >{{ svaleNotice }} · Svale</small>
       <button
-        v-if="svaleLogAvailable"
+        v-if="!compact && svaleLogAvailable"
         type="button"
         @click="emit('inspect', 'wreck')"
       >
@@ -122,10 +137,14 @@ function step(direction: number): void {
       </button>
     </section>
     <aside
-      class="radar-instrument telemetry-corner flight-hud"
+      v-if="!flightOnly"
+      class="radar-instrument telemetry-corner"
+      :class="{ 'flight-hud': !compact }"
       aria-label="Radar telemetry"
     >
-      <header>
+      <header
+        v-if="!compact"
+      >
         <strong>{{ telemetryLabel }}</strong>
         <button
           v-if="closable"
@@ -137,19 +156,22 @@ function step(direction: number): void {
         </button>
       </header>
       <FlightInstrument
+        v-if="!compact"
         :flight="flight"
         :manual-flight="manualFlight"
         show-bow
         @exit-manual="emit('exitManual')"
       />
       <ReadoutGauge
-        v-if="flight.probe"
+        v-if="!compact && flight.probe"
         label="Probe return"
         :value="flight.probe.elapsed"
         :maximum="flight.probe.duration"
         :description="`${flight.probe.remaining} s`"
       />
-      <slot />
+      <slot
+        v-if="!compact"
+      />
       <div
         class="target-controls"
       >
@@ -177,7 +199,9 @@ function step(direction: number): void {
         v-if="target"
         class="target-actions"
       >
-        <small>{{ target.distance }} px · {{ displayIndex }}</small>
+        <small
+          v-if="!compact"
+        >{{ target.distance }} px · {{ displayIndex }}</small>
         <button
           type="button"
           :aria-label="'Inspect ' + target.name"
@@ -186,6 +210,7 @@ function step(direction: number): void {
           Inspect
         </button>
         <button
+          v-if="!compact"
           type="button"
           :disabled="!target.canSetCourse"
           :aria-label="'Course to ' + target.name"
@@ -195,7 +220,7 @@ function step(direction: number): void {
         </button>
       </div>
       <button
-        v-if="target?.orbit"
+        v-if="!compact && target?.orbit"
         type="button"
         class="orbit-control"
         :disabled="!!target.orbit.requirement"
@@ -300,6 +325,14 @@ small {
 }
 .target-actions {
   flex-wrap: wrap;
+}
+.compact button {
+  min-width: 44px;
+  min-height: 44px;
+  height: auto;
+}
+.compact .target-actions button {
+  width: 100%;
 }
 @media (max-height: 500px) {
   .radar-instrument {

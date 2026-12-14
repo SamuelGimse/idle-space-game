@@ -13,6 +13,7 @@ const props = withDefaults(
     showTarget?: boolean;
     showBow?: boolean;
     manualFlight?: boolean;
+    compact?: boolean;
   }>(),
   { showTarget: true },
 );
@@ -39,8 +40,11 @@ const heading = computed(() =>
 <template>
   <div
     class="flight-instrument"
+    :class="{ compact }"
   >
-    <header>
+    <header
+      v-if="!compact"
+    >
       <span
         class="engine-lamp"
         :class="{ lit: flight.enginesOn }"
@@ -81,6 +85,7 @@ const heading = computed(() =>
       </span>
     </div>
     <div
+      v-if="!compact"
       class="signals"
     >
       <span
@@ -125,12 +130,12 @@ const heading = computed(() =>
       </span>
     </div>
     <small
-      v-if="destination"
+      v-if="!compact && destination"
       class="target"
       :title="destination"
     >{{ destination }}</small>
     <button
-      v-if="manualFlight"
+      v-if="!compact && manualFlight"
       class="manual-exit"
       type="button"
       @click="emit('exitManual')"

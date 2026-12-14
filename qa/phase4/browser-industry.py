@@ -89,7 +89,7 @@ def run(page, origin, output):
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.clock.install()
-    page.goto(origin + '/?starter=1')
+    page.goto(origin + '/?starter=1&debug=1')
     expect(page.locator('canvas.deck')).to_be_visible()
     import_save(page, fixture())
     button(page, 'Construction PC').click()

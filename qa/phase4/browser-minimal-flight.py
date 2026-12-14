@@ -1,0 +1,183 @@
+"""Check ordinary starter target actions, fixed manual controls and simple Settings."""
+
+import json
+import re
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+
+from playwright.sync_api import expect, sync_playwright
+
+
+ROOT = Path(__file__).resolve().parents[2]
+OUTPUT = ROOT / 'qa-output' / 'minimal-flight'
+VIEWPORTS = [(320, 568), (390, 844), (844, 390), (1440, 900)]
+
+
+def button(page, name):
+    return page.get_by_role('button', name=name, exact=True)
+
+
+def shortcut(page, name):
+    button(page, 'Menu').click()
+    button(page, name).click()
+
+
+def inside(page, item):
+    expect(item).to_be_visible()
+    rect = item.bounding_box()
+    size = page.viewport_size
+    assert rect and size
+    assert rect['x'] >= -1 and rect['y'] >= -1, rect
+    assert rect['x'] + rect['width'] <= size['width'] + 1, rect
+    assert rect['y'] + rect['height'] <= size['height'] + 1, rect
+    assert rect['width'] >= 44 and rect['height'] >= 44, rect
+    return rect
+
+
+def export_save(page):
+    shortcut(page, 'Settings')
+    with page.expect_download() as download:
+        button(page, 'Save file').click()
+    snapshot = json.loads(Path(download.value.path()).read_text(encoding='utf-8'))
+    button(page, 'Close panel').click()
+    return snapshot
+
+
+def inspect(page, name):
+    page.get_by_role('navigation', name='Quick controls').get_by_role(
+        'button', name='Radar', exact=True,
+    ).click()
+    selected = button(page, 'Inspect ' + name)
+    next_target = button(page, 'Next radar target')
+    for _ in range(30):
+        if selected.is_visible():
+            break
+        next_target.click()
+    expect(selected).to_be_visible()
+    selected.click()
+    panel = page.locator('.popover')
+    expect(panel.locator('.heading strong')).to_have_text(name)
+    return panel
+
+
+def run(browser, origin, width, height):
+    context = browser.new_context(
+        viewport={'width': width, 'height': height},
+        has_touch=True,
+        is_mobile=width < 1000,
+        accept_downloads=True,
+    )
+    page = context.new_page()
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.clock.install()
+    page.goto(origin + '/?starter=1')
+    expect(page.locator('canvas.deck')).to_be_visible()
+
+    shortcut(page, 'Settings')
+    panel = page.locator('.popover')
+    expect(panel.get_by_role('button', name='Test controls', exact=True)).to_have_count(0)
+    expect(panel.get_by_role('button', name='Game', exact=True)).to_have_count(0)
+    expect(panel.get_by_role('button', name='Grid / hitbox', exact=True)).to_have_count(0)
+    sound = button(page, 'Sound: Off')
+    inside(page, sound)
+    sound.click()
+    expect(button(page, 'Sound: On')).to_have_attribute('aria-pressed', 'true')
+    button(page, 'Sound: On').click()
+    effects = page.get_by_role('button', name=re.compile(r'^Light effects:'))
+    previous = effects.get_attribute('aria-pressed')
+    inside(page, effects)
+    effects.click()
+    expect(effects).not_to_have_attribute('aria-pressed', previous)
+    effects.click()
+    for name in ['Save file', 'Load file']:
+        inside(page, button(page, name))
+    expect(button(page, 'Save')).to_be_hidden()
+    panel.get_by_text('Local saves', exact=True).click()
+    button(page, 'Save').click()
+    expect(page.get_by_text('Game saved locally', exact=True)).to_be_visible()
+    panel.get_by_text('Local saves', exact=True).click()
+    page.screenshot(path=OUTPUT / f'settings-{width}x{height}.png')
+    button(page, 'Close panel').click()
+
+    saved = export_save(page)
+    shortcut(page, 'Settings')
+    page.locator('input[type=file]').set_input_files({
+        'name': 'minimal-ui-save.json',
+        'mimeType': 'application/json',
+        'buffer': json.dumps(saved).encode(),
+    })
+    expect(page.get_by_text('Save file loaded', exact=True)).to_be_visible()
+    restored = export_save(page)
+    assert restored['production']['stock'] == saved['production']['stock']
+    assert restored['restoration'] == saved['restoration']
+    assert restored['layout'] == saved['layout']
+
+    for name, actions in [
+        ('Svale wreck', ['Set course', 'Salvage']),
+        ('Iron asteroid', ['Set course']),
+    ]:
+        panel = inspect(page, name)
+        choices = panel.locator('.target-actions')
+        expect(choices.get_by_role('button')).to_have_text(actions)
+        for action in choices.get_by_role('button').all():
+            inside(page, action)
+        for text in ['Distance from hull', 'Resources remaining', 'Asteroid health',
+                     'Mining Cannon', 'Launch mining drone', 'Back to radar']:
+            expect(panel.get_by_text(text, exact=True)).to_have_count(0)
+        expect(page.get_by_role('region', name='Radar display')).to_be_hidden()
+        page.screenshot(path=OUTPUT / f'{name.split()[0].lower()}-{width}x{height}.png')
+        if name == 'Iron asteroid':
+            button(page, 'Set course').click()
+        button(page, 'Close panel').click()
+
+    shortcut(page, 'Navigation')
+    enter = page.get_by_role('button', name=re.compile(r'^Enter manual'))
+    before = inside(page, enter)
+    expect(page.locator('.flight-instrument.compact')).to_be_visible()
+    expect(page.locator('.flight-instrument.compact .signals')).to_have_count(0)
+    expect(page.locator('.flight-instrument.compact header')).to_have_count(0)
+    expect(page.locator('.flight-instrument.compact .target')).to_have_count(0)
+    enter.click()
+    exit_manual = page.get_by_role('button', name=re.compile(r'^Exit manual'))
+    during = inside(page, exit_manual)
+    assert before == during, (before, during)
+    expect(page.get_by_role('region', name='Radar display')).to_be_visible()
+    expect(page.get_by_role('complementary', name='Radar telemetry')).to_be_hidden()
+    expect(button(page, 'Start manual flight')).to_have_count(0)
+    page.screenshot(path=OUTPUT / f'manual-{width}x{height}.png')
+    exit_manual.click()
+    after = inside(page, page.get_by_role('button', name=re.compile(r'^Enter manual')))
+    assert before == after, (before, after)
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+    assert not errors, errors
+    context.close()
+    print(f'PASS minimal targets/settings/flight {width}x{height}', flush=True)
+
+
+def main():
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    server = ThreadingHTTPServer(
+        ('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory=ROOT / 'dist'),
+    )
+    worker = Thread(target=server.serve_forever, daemon=True)
+    worker.start()
+    try:
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                origin = f'http://127.0.0.1:{server.server_port}'
+                for width, height in VIEWPORTS:
+                    run(browser, origin, width, height)
+            finally:
+                browser.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+        worker.join()
+
+
+if __name__ == '__main__':
+    main()

@@ -29,6 +29,9 @@ def open_robot(page, chassis=False):
         expect(page.locator('.popover .heading strong')).to_have_text('Humanoid bot')
         return
     button(page, 'Fit ship').click()
+    menu_close = page.get_by_role('button', name='Close menu', exact=True)
+    if menu_close.is_visible():
+        menu_close.click()
     page.clock.run_for(100)
     canvas = page.locator('canvas.deck')
     box = canvas.bounding_box()
@@ -45,7 +48,7 @@ def run(page, origin, output, width, old_save):
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.clock.install()
-    page.goto(origin + '/?starter=1')
+    page.goto(origin + '/?starter=1&debug=1')
     expect(page.locator('canvas.deck')).to_be_visible()
     fresh = export_save(page)
     assert not fresh['restoration'].get('humanoidCommissioned', False)
@@ -144,7 +147,7 @@ def run_factory(page, origin, output, fixture):
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.clock.install()
-    page.goto(origin + '/?starter=1')
+    page.goto(origin + '/?starter=1&debug=1')
     expect(page.locator('canvas.deck')).to_be_visible()
     snapshot = json.loads(fixture.read_text(encoding='utf-8'))
     workshop = next(part for part in snapshot['construction']['completed'] if part['kind'] == 'advancedWorkshop')

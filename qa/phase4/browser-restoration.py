@@ -29,6 +29,17 @@ WORK_EFFECTS_PROBE = '''
 
 
 def button(page, name):
+    # The compact edition keeps status, camera and shortcuts in its ship menu.
+    quick = page.get_by_role('navigation', name='Quick controls')
+    if quick.is_visible():
+        if name == 'Radar':
+            return quick.get_by_role('button', name=name, exact=True)
+        if name in ('Settings', 'Work PC', 'Construction PC', 'Pip', 'Inventory',
+                    'Navigation', 'Callum skills', 'Fit ship', 'Zoom in', 'Zoom out',
+                    'Hide controls'):
+            trigger = quick.get_by_role('button', name='Menu', exact=True)
+            if trigger.get_attribute('aria-expanded') != 'true':
+                trigger.click()
     return page.get_by_role('button', name=name, exact=True)
 
 

@@ -1,0 +1,118 @@
+<script setup lang="ts">
+defineProps<{
+  saving: boolean;
+  soundEnabled: boolean;
+  reducedEffects: boolean;
+}>();
+const emit = defineEmits<{
+  save: [];
+  load: [];
+  export: [];
+  import: [];
+  toggleSound: [];
+  toggleEffects: [];
+}>();
+</script>
+
+<template>
+  <div
+    class="settings"
+  >
+    <div
+      class="choices"
+    >
+      <button
+        type="button"
+        :aria-pressed="soundEnabled"
+        @click="emit('toggleSound')"
+      >
+        Sound: {{ soundEnabled ? 'On' : 'Off' }}
+      </button>
+      <button
+        type="button"
+        :aria-pressed="!reducedEffects"
+        @click="emit('toggleEffects')"
+      >
+        Light effects: {{ reducedEffects ? 'Off' : 'On' }}
+      </button>
+    </div>
+    <div
+      class="choices"
+    >
+      <button
+        type="button"
+        @click="emit('export')"
+      >
+        Save file
+      </button>
+      <button
+        type="button"
+        @click="emit('import')"
+      >
+        Load file
+      </button>
+    </div>
+    <details>
+      <summary>Local saves</summary>
+      <div
+        class="choices"
+      >
+        <button
+          type="button"
+          :disabled="saving"
+          @click="emit('save')"
+        >
+          Save
+        </button>
+        <button
+          type="button"
+          :disabled="saving"
+          @click="emit('load')"
+        >
+          Load
+        </button>
+      </div>
+    </details>
+  </div>
+</template>
+
+<style scoped>
+.settings {
+  display: grid;
+  gap: 12px;
+}
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+button {
+  flex: 1 1 120px;
+  min-height: 44px;
+  padding: 8px 12px;
+  color: #ffe3ba;
+  background: #242129;
+  border: 1px solid #62544b;
+  font: inherit;
+  cursor: pointer;
+}
+button:hover,
+button:focus-visible {
+  background: #243b39;
+  border-color: #81bca7;
+}
+button[aria-pressed='true'] {
+  border-color: #81bca7;
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+summary {
+  display: list-item;
+  min-height: 44px;
+  align-content: center;
+  color: #c5b69e;
+  cursor: pointer;
+}
+</style>
