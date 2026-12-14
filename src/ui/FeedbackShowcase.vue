@@ -42,7 +42,7 @@ function preview(id: string): void {
 <style scoped>
 .feedback-showcase {
   position: absolute;
-  bottom: 65px;
+  bottom: calc(140px + env(safe-area-inset-bottom));
   right: 12px;
   z-index: 36;
   width: min(340px, calc(100vw - 24px));
@@ -102,10 +102,5 @@ button:focus-visible,
 summary:focus-visible {
   outline: 2px solid #e4c58d;
   outline-offset: 2px;
-}
-@media (max-width: 480px) {
-  .feedback-showcase {
-    bottom: 105px;
-  }
 }
 </style>
