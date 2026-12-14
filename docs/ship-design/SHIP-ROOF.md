@@ -113,3 +113,24 @@ from these results.
 Planning owner handoff: record the delivered source/publication SHA and acceptance
 in the existing worklist. Next: reload the compact game on the owner's device and
 inspect **Menu → Roof**, zooming between the exterior and interior.
+
+## Publication verification
+
+PR #121 merged as `1ffac37b5e8d99d1686579fbcdf1c9148a860ff1`.
+[Pages deployment 49401253980](https://github.com/SamuelGimse/idle-space-game/actions/runs/49401253980)
+succeeded. The live metadata, source marker, byte count and SHA-256 matched the
+accepted artifact exactly. All four live desktop/mobile × WebGL/Canvas roof
+scenarios and blocked-storage handling passed.
+
+The live harness accepts the specific recovery warning only after deliberately
+losing the WebGL context; it rejects unexpected fallback before that action and
+in all other scenarios. HTTPS navigation has a separate 60-second download budget
+for the 24 MB self-contained page. Renderer/readiness and UI assertions retain
+their normal limits.
+
+The CI test-matrix job now runs the same Vitest suite with one worker to avoid
+competing simulation workloads consuming individual five-second test budgets.
+Test assertions, timeouts and game code are unchanged. The full verification job
+continues to run the configured `npm run verify` command.
+The local single-worker reproducer passed all 508 tests in 74 files with the
+unchanged default timeout. Workflow formatting and `git diff --check` also passed.
