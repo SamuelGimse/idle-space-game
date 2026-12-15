@@ -449,6 +449,7 @@ test('an old expedition migrates installed machine footprints and Auto choices w
   const orders = new ProductionOrders(undefined, inventory);
   const industry = new Industry(previous, inventory, orders);
   industry.sync();
+  industry.restore({ ...industry.snapshot(), technologies: ['T00', 'T01'] });
   expect(industry.submit('R01', 'storage')).toBe(true);
   const work = orders.pending[0];
   if (!work) throw new Error('No workbench job');
@@ -547,6 +548,7 @@ test('a commissioned expansion airlock runs the real pressure cycle and survives
   const orders = new ProductionOrders(undefined, inventory);
   const industry = new Industry(world, inventory, orders);
   industry.sync();
+  industry.restore({ ...industry.snapshot(), technologies: ['T00', 'T01'] });
   expect(industry.submit('F16', room.id)).toBe(true);
   const work = orders.pending[0];
   if (!work) throw new Error('No chamber job');
@@ -591,6 +593,8 @@ test('Ellie visits paid home furniture with her own route and never accepts an i
   let session = new CrewSession(createStarterHome(false));
   const save = session.snapshot();
   save.production.stock = { ironOre: 0, ironBar: 10, copperBar: 10 };
+  if (!save.industry) throw new Error('Missing industry state');
+  save.industry.technologies = ['T00', 'T01'];
   session.restore(save);
   session.director.setClock(420);
   expect(session.requestIndustryRecipe('F8', 'cabin')).toBe(true);

@@ -132,7 +132,8 @@ import type {
   BeltRow,
 } from './workBelt.ts';
 
-export type DeckPanel = Panel | 'skills' | 'alienLab' | 'industryMachine' | 'humanoid';
+export type DeckPanel =
+  Panel | 'skills' | 'upgrades' | 'research' | 'alienLab' | 'industryMachine' | 'humanoid';
 
 export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => void) {
   const editions = new URLSearchParams(window.location.search);
@@ -682,6 +683,8 @@ export function useDeckView(sprites: SpriteSet, viewAnomaly: (id: string) => voi
     const titles: Record<DeckPanel, string> = {
       '': '',
       skills: 'Crew skills',
+      upgrades: 'Upgrades',
+      research: 'Research',
       alienLab: 'Alien Research Lab',
       industryMachine: selection.value?.name ?? 'Machine',
       furniture: selectedFurniture.value,

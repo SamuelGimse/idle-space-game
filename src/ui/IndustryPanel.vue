@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   computed,
+  nextTick,
   ref,
 } from 'vue';
 
@@ -75,13 +76,22 @@ const props = defineProps<{
   rooms: readonly Room[];
   roomId?: string;
   machineId?: string;
+  researchOnly?: boolean;
 }>();
 const changed = ref(0);
-const tab = ref(props.machineId ? 'machines' : 'recipes');
+const tab = ref(props.researchOnly ? 'research' : props.machineId ? 'machines' : 'recipes');
 const selectedRoom = ref(props.roomId ?? 'makerLab');
 const selectedMachine = ref(props.machineId ?? '');
 const selectedRecipe = ref('R09');
-const selectedTech = ref('T03');
+const selectedTech = ref(props.researchOnly ? 'T01' : 'T03');
+const techCard = ref<InstanceType<typeof window.HTMLElement>>();
+async function selectTech(id: string): Promise<void> {
+  selectedTech.value = id;
+  if (props.researchOnly) {
+    await nextTick();
+    techCard.value?.scrollIntoView({ block: 'nearest' });
+  }
+}
 const selectedFind = ref('');
 const category = ref(props.roomId ? 'room' : 'components');
 const fittings = computed(() => {
@@ -375,9 +385,11 @@ function assignFluid(id: string, event: Event): void {
 <template>
   <section
     class="industry-panel"
-    aria-label="Industry and research"
+    :class="{ 'research-console': researchOnly }"
+    :aria-label="researchOnly ? 'Research' : 'Industry and research'"
   >
     <nav
+      v-if="!researchOnly"
       class="console-tabs"
       aria-label="Industry views"
     >
@@ -821,13 +833,15 @@ function assignFluid(id: string, event: Event): void {
             <ResourceCost
               :cost="upgrade.cost"
             />
-            <small>{{ upgrade.time }} s work</small>
+            <small>{{
+              session.starterDeck ? 'Applies instantly' : upgrade.time + ' s work'
+            }}</small>
             <small
               v-if="upgrade.requirement"
             >{{ upgrade.requirement }}</small>
             <button
               type="button"
-              :disabled="!!upgrade.requirement || !session.canOrder"
+              :disabled="!!upgrade.requirement || (!session.starterDeck && !session.canOrder)"
               @click="order(upgrade.id, machine.id)"
             >
               {{ upgrade.name }}
@@ -1027,6 +1041,7 @@ function assignFluid(id: string, event: Event): void {
     >
       <div
         class="thumbnail-grid research-grid"
+        role="group"
         aria-label="Technology catalogue"
       >
         <button
@@ -1040,7 +1055,7 @@ function assignFluid(id: string, event: Event): void {
             learned: model.technologies.includes(entry.id),
             locked: !!entry.requirement && !model.technologies.includes(entry.id),
           }"
-          @click="selectedTech = entry.id"
+          @click="selectTech(entry.id)"
         >
           <IndustryArt
             :kind="entry.unlocks[0] ?? 'Research Lab'"
@@ -1051,6 +1066,7 @@ function assignFluid(id: string, event: Event): void {
       </div>
       <article
         v-if="tech"
+        ref="techCard"
         class="console-detail"
         aria-label="Selected technology"
       >
@@ -1073,7 +1089,7 @@ function assignFluid(id: string, event: Event): void {
         >
           <span><PixelIcon
             name="tasks"
-          />{{ tech.seconds }} s</span><span>Research Lab</span>
+          />{{ Math.max(1, tech.seconds) }} s</span><span>Research Lab</span>
         </div>
         <ResourceCost
           :cost="tech.cost"
@@ -1613,5 +1629,38 @@ button :deep(svg),
   .readings {
     gap: 2px;
   }
+}
+.research-console .console-layout {
+  grid-template-columns: minmax(0, 1fr);
+  height: auto;
+  gap: 8px;
+}
+.research-console .console-detail {
+  order: -1;
+  overflow: visible;
+}
+.research-console .machine-stage,
+.research-console .thumbnail :deep(.industry-art) {
+  display: none;
+}
+.research-console .research-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  overflow: visible;
+}
+.research-console .thumbnail {
+  flex-direction: row;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 8px;
+  font-size: 12px;
+  text-align: left;
+}
+.research-console .primary-action {
+  min-height: 44px;
+  width: 100%;
+  margin-top: 2px;
+}
+.research-console .unlocks {
+  order: 1;
 }
 </style>

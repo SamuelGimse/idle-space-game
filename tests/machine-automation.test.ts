@@ -84,6 +84,7 @@ test('available furnace Auto rotates craftable recipes across saves without star
 
 test('available crafting skips incomplete multi-input recipes and delivers a real component', () => {
   const { industry, orders, stock, finish } = factory({ copperBar: 2, glass: 1 });
+  industry.restore({ ...industry.snapshot(), technologies: ['T00', 'T01'] });
   expect(industry.setAutomatic('craftBench', 'available')).toBe(true);
   industry.automate(true);
   expect(orders.pending.map((order) => order.recipeId)).toEqual(['R10']);

@@ -6,9 +6,9 @@ EVA systems together. It has its own save namespace and geometry revision.
 
 ## Controls
 
-The owner selected **Nedre dock** on 14 December 2026. Radar and Menu sit in a
-centred bottom dock. Opening Navigation adds the speedometer above that row and
-one fixed Enter/Exit manual button between Radar and Menu. Opening Menu returns
+The owner selected **Nedre dock** on 14 December 2026. Radar, Upgrades, Research,
+Skills and Menu sit in one centred bottom row. Opening Navigation adds the
+speedometer and one fixed Enter/Exit manual button above that row. Opening Menu returns
 from the cockpit controls. The ship canvas keeps the same size as panels open.
 Radar opens only when selected explicitly. Navigation, manual flight, autopilot
 and loading an active flight save do not open it; closing radar keeps it closed
@@ -29,6 +29,21 @@ in portrait, or a scrolling strip on the right in landscape. It is off by defaul
 and remembers the device's choice. It shows real repair, production, building and
 work progress, including early restoration while Work PC is offline. Tap it to
 open the existing Work PC controls. The canvas fills the viewport in both orientations.
+
+### Upgrades and research
+
+**Upgrades** brings together existing equipment, installed industrial machines,
+Pip's tools and processor, and restored finds including robots. Each purchase
+applies immediately after checking its current material cost, level and unlock
+requirements. It does not wait for Callum, a free work slot or delivery. Completed
+upgrade receipts use the existing production ledger; no simulated work XP or
+game time is added. Old paid upgrade jobs keep their custody and progress.
+
+**Research** opens the technology catalogue directly. Restoring Workshop no longer
+marks Workshop Methods (T01) as researched. Frame and Circuit require completed
+Workshop Methods research, for manual orders and Auto crafting. Ship Basics (T00)
+and early recovery recipes remain available from the start. Existing saves retain
+their previously recorded knowledge, including T01 granted by the earlier build.
 
 ## Quiet new expeditions
 
@@ -219,8 +234,8 @@ first claim on the available power. Pip only charges from power left over after
 ship systems draw their share.
 
 After commissioning Pip and building Robot Bay, open the bay or its service dock.
-The basic Processor costs one mechanical part, and the Pip builder tool costs one metal rod. Callum brings
-the components to the service dock and installs them. The Processor provides
+The basic Processor costs one mechanical part, and the Pip builder tool costs one metal rod. Both apply
+instantly when purchased. The Processor provides
 four active slots. The builder tool lets Pip handle construction while Callum
 uses the Work PC and production equipment.
 
@@ -338,7 +353,7 @@ stacked radar geometry, disclosures, input, panel bounds and touch controls.
 
 ## Crew skill trees
 
-Open Menu → Callum skills and choose a skill from the Skill tree selector. One
+Open Skills from the bottom dock and choose a skill from the Skill tree selector. One
 skill is shown at a time, with connected perk nodes and readable descriptions.
 Preview either specialization, then choose it once its requirements are met.
 The existing perks unlock automatically at levels 3, 8 and 15; the chosen path
@@ -381,6 +396,6 @@ Open Menu → Navigation and choose Enter manual mode. Callum must reach the pil
 
 On touch devices and narrow screens, the pad appears above the lower dock. Two fingers can combine thrust directions or turn while thrusting. A curved arrow turns once per press. Tap Brake to stop. The entire rotation sweep must clear nearby objects. Fuel, installed drive limits, pilot-seat requirements and EVA locks still apply. Saves from the retired continuous controller retain their heading, velocity, inventory and work; their angular input is released on load. Fractional hull geometry remains supported for those saves.
 
-The pad releases its inputs when a finger lifts or is cancelled, when its panel closes, or when the app loses focus or becomes hidden. Camera gestures remain available outside the pad. Use Exit manual mode in the dock to return control. Verify with `python qa/phase4/browser-touch-flight.py` after `npm run build`; it exercises real Chromium multi-touch at phone, landscape and tablet sizes.
+The pad releases its inputs when a finger lifts or is cancelled, when its panel closes, or when the app loses focus or becomes hidden. Camera gestures remain available outside the pad. Use Exit manual mode above the dock to return control. Verify with `python qa/phase4/browser-touch-flight.py` after `npm run build`; it exercises real Chromium multi-touch at phone, landscape and tablet sizes.
 
 Historical mobile flight handoff (before continuous steering): source `26ff36235941d03f22307c0ac65dee006a0db2b9` integrates the current icon-only markers and explicit radar behavior. Format, lint, strict typecheck and build passed, as did 32 flight-related tests. Touch input passed four phone/tablet sizes; the final merged artifact repeated portrait/landscape checks, including held-thrust braking, second-finger turning, release/cancel/hidden/blur/menu transitions and saved headings. Existing navigation, Settings and flight UI checks passed at four sizes. Physical device owner testing is the next acceptance step; save formats and flight physics are unchanged.

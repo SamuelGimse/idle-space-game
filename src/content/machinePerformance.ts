@@ -23,13 +23,7 @@ export const installedMachineLevels: Readonly<Record<string, number>> = {
   'Furnace II': 2,
   'Furnace III': 3,
 };
-export const upgradedKinds: Readonly<Record<string, string>> = {
-  'Furnace II': 'Furnace',
-  'Furnace III': 'Furnace II',
-  'Survey Radar': 'Ship Scanner',
-  'Deep Radar': 'Survey Radar',
-  'Deep Rig': 'Mining Rig',
-};
+export { upgradedKinds } from './equipmentReplacements.ts';
 
 export const machineCannonProfiles: Readonly<
   Record<

@@ -17,6 +17,7 @@ import {
   isInstallationRecipe,
   isRecipeId,
   isSmeltingRecipe,
+  isUpgradeRecipe,
   type Recipe,
   recipeFor,
   type RecipeId,
@@ -754,6 +755,51 @@ export class ProductionOrders {
     this.allocateWaiting();
     this.changeCount++;
     return this.orders.get(id) ?? order;
+  }
+
+  /** Apply a paid upgrade without claiming a worker, machine queue or simulated work time. */
+  installInstantUpgrade(
+    id: string,
+    recipeId: RecipeId,
+    install: (recipe: RecipeId, order: ProductionOrder) => boolean,
+    options: Parameters<ProductionOrders['submit']>[2] = {},
+  ): boolean {
+    const selection = { recipeId, ...options };
+    if (!id.trim() || !isUpgradeRecipe(recipeId) || !validSelection(selection)) return false;
+    if (this.orders.has(id)) return false;
+    const recipe = productionRecipe(selection);
+    const inputs = recipeInputs(recipe);
+    const key = 'production:' + id;
+    if (!this.inventory.reserveMany(key, inputs)) return false;
+    const precise = inputs.map((input) => this.inventory.reservedPrecision(key, [input]));
+    const precisionInputs = precise.reduce((sum, quantity) => sum + quantity, 0);
+    const order: ProductionOrder = {
+      id,
+      ...selection,
+      stationId: options.stationId ?? recipe.stationId,
+      ...(options.stationId ? { machineBound: true as const } : {}),
+      ...(precisionInputs > 0
+        ? {
+          precisionInputs,
+          inputQuality: 0.5 + (precisionInputs / Math.max(1, inputCount(inputs))) * 0.5,
+        }
+        : {}),
+      status: 'completed',
+      progressSeconds: recipe.durationSeconds,
+    };
+    if (!this.inventory.withdrawMany(key, inputs)) {
+      this.inventory.release(key);
+      return false;
+    }
+    if (!install(recipeId, order)) {
+      inputs.forEach((input, index) =>
+        this.inventory.deposit(input.material, input.quantity, precise[index] ?? 0));
+      return false;
+    }
+    this.orders.set(id, order);
+    this.completedCount++;
+    this.changeCount++;
+    return true;
   }
 
   receiveAtStation(id: string, recipeId: RecipeId, stationId: Recipe['stationId']): boolean {

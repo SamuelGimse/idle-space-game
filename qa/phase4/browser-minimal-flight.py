@@ -184,13 +184,14 @@ def run(browser, origin, width, height, artifact):
     radar_box = inside(page, radar_button)
     menu_box = inside(page, menu_button)
     assert radar_box['x'] < before['x'] < menu_box['x']
-    assert radar_box['y'] == before['y'] == menu_box['y']
+    assert radar_box['y'] == menu_box['y']
+    assert before['y'] + before['height'] <= radar_box['y']
     assert before['y'] > height / 2
     meter = page.locator('.flight-instrument.compact')
     meter_box = meter.bounding_box()
     assert meter_box and meter_box['y'] + meter_box['height'] <= before['y']
     assert abs(meter_box['x'] + meter_box['width'] / 2 - width / 2) <= 1
-    expect(dock.get_by_role('button')).to_have_count(3)
+    expect(dock.get_by_role('button')).to_have_count(5)
     expect(button(page, 'Close panel')).to_have_count(0)
     expect(page.locator('.flight-instrument.compact')).to_be_visible()
     expect(page.locator('.flight-instrument.compact .velocity')).to_have_attribute(

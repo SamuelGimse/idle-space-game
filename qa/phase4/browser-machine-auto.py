@@ -18,16 +18,17 @@ INDUSTRY = runpy.run_path(str(Path(__file__).with_name('browser-industry.py')))
 OUTPUT = ROOT / 'qa-output' / 'machine-auto'
 
 
-def fixture(stock):
+def fixture(stock, workshop_methods=False):
     result = subprocess.run(
         ['node', '--input-type=module', '-e', """
           import { CrewSession } from './src/sim/session.ts';
           import { createStarterHome } from './src/content/home.ts';
           const session = new CrewSession(createStarterHome(false));
           const saved = session.snapshot(); saved.production.stock = JSON.parse(process.argv[1]);
+          if (process.argv[2] === 'researched') saved.industry.technologies = ['T00', 'T01'];
           session.restore(saved); session.director.setClock(540);
           process.stdout.write(JSON.stringify(session.snapshot()));
-        """, json.dumps(stock)], capture_output=True, text=True, check=True, cwd=ROOT,
+        """, json.dumps(stock), 'researched' if workshop_methods else 'basic'], capture_output=True, text=True, check=True, cwd=ROOT,
     )
     return json.loads(result.stdout)
 
@@ -78,7 +79,7 @@ def run(browser, url, width, height):
     assert completed['production']['stock'].get('copperBar', 0) == 1, completed['production']
     assert completed['production']['stock'].get('copperOre', 0) == 0
 
-    BASE['import_save'](page, fixture({'ironOre': 0, 'ironBar': 0, 'copperBar': 2, 'glass': 1}))
+    BASE['import_save'](page, fixture({'ironOre': 0, 'ironBar': 0, 'copperBar': 2, 'glass': 1}, workshop_methods=True))
     panel = INDUSTRY['industry'](page, 'machines')
     panel.get_by_role('button', name='Inspect Workbench craftBench', exact=True).click()
     automatic = panel.get_by_role('combobox', name='Automatic product', exact=True)
