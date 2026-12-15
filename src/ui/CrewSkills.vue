@@ -17,16 +17,23 @@ import {
 import type {
   CrewSession,
 } from '../sim/session.ts';
+import type {
+  WorkFocus,
+} from '../sim/workFocus.ts';
 import {
   default as PixelIcon,
 } from './PixelIcon.vue';
 import {
   default as ReadoutGauge,
 } from './ReadoutGauge.vue';
+import {
+  default as WorkFocusSelect,
+} from './WorkFocusSelect.vue';
 
 const props = defineProps<{ progress: CrewSession['crewProgress'] }>();
 const emit = defineEmits<{
   engineeringBranch: [branch: EngineeringBranch | null];
+  workFocus: [focus: WorkFocus];
   alienLab: [];
   specialization: [skill: SpecializedSkill, branch: 'a' | 'b' | null];
 }>();
@@ -266,6 +273,11 @@ function experienceText(earned: number, required: number): string {
       :value="progress.overall.earned"
       :maximum="progress.overall.required"
       :description="experienceText(progress.overall.earned, progress.overall.required)"
+    />
+    <WorkFocusSelect
+      v-if="overviewOpen"
+      :focus="progress.workFocus"
+      @change="emit('workFocus', $event)"
     />
     <ul
       v-if="overviewOpen"

@@ -8,6 +8,7 @@ import {
 import {
   deviceCapabilities,
   materialCapabilities,
+  researchBenefits,
 } from '../content/buildBenefits.ts';
 import {
   extractionFamilies,
@@ -25,6 +26,7 @@ import {
 import {
   installedMachineLevels,
   machineBenefits,
+  machineCannon,
   machineTracks,
   upgradedKinds,
 } from '../content/machinePerformance.ts';
@@ -42,6 +44,10 @@ import {
 import {
   change,
 } from '../content/upgradeBenefits.ts';
+import {
+  type CannonSide,
+  cannonSides,
+} from '../sim/industry.ts';
 import type {
   MaterialCost,
 } from '../sim/materialCost.ts';
@@ -67,8 +73,14 @@ import {
   default as ResourceCost,
 } from './ResourceCost.vue';
 import {
+  default as StockTarget,
+} from './StockTarget.vue';
+import {
   default as UpgradePreview,
 } from './UpgradePreview.vue';
+import {
+  default as WorkFocusSelect,
+} from './WorkFocusSelect.vue';
 
 const props = defineProps<{
   session: CrewSession;
@@ -260,6 +272,37 @@ const recipes = computed(() =>
 const recipe = computed(
   () => recipes.value.find((entry) => entry.id === selectedRecipe.value) ?? recipes.value[0],
 );
+const goalPlan = computed(() => {
+  const item = recipe.value;
+  if (!item?.output || item.requirement !== 'Waiting for materials' || !isRecipeId(item.id))
+    return null;
+  return props.session.craftingPlan(item.id, selectedMachine.value);
+});
+function confirmGoal(): void {
+  const item = recipe.value;
+  const plan = goalPlan.value;
+  if (!item || !isRecipeId(item.id) || !plan || plan.reason) return;
+  notice.value = props.session.confirmCraftingPlan(item.id, selectedMachine.value, plan)
+    ? 'Production plan queued. Materials will move automatically.'
+    : 'Plan changed. Review available materials and work slots.';
+  changed.value++;
+}
+const mountSide = ref<CannonSide | ''>('');
+const cannonPlacement = computed(
+  () => !!recipe.value?.installs && !!machineCannon(recipe.value.installs, 1),
+);
+const placementSides = computed(() => {
+  void model.value;
+  return cannonPlacement.value && recipe.value?.installs
+    ? props.session.industry.cannonPlacementSides(recipe.value.installs, selectedRoom.value)
+    : [];
+});
+const selectedSide = computed(() =>
+  mountSide.value
+    ? placementSides.value.includes(mountSide.value)
+      ? mountSide.value
+      : undefined
+    : placementSides.value[0]);
 const research = computed(() => {
   void model.value;
   return technologies
@@ -273,6 +316,13 @@ const research = computed(() => {
 const tech = computed(
   () => research.value.find((entry) => entry.id === selectedTech.value) ?? research.value[0],
 );
+const selectedTechBenefits = computed(() => (tech.value ? researchBenefits(tech.value.id) : []));
+const techPrerequisites = computed(() =>
+  (tech.value?.requires ?? []).map((id) => ({
+    id,
+    name: technologies.find((entry) => entry.id === id)?.name ?? id,
+    learned: props.session.industry.hasTechnology(id),
+  })));
 const upgrades = computed(() => {
   void model.value;
   const unit = machine.value;
@@ -338,6 +388,8 @@ const robots = computed(() => {
   void changed.value;
   return props.session.industryRobots.readout;
 });
+const selectedUtility = computed(() =>
+  robots.value.find((robot) => robot.id === machine.value?.id && robot.role === 'utilityBot'));
 const tabs = [
   { id: 'recipes', label: 'Crafting', icon: 'furnace' },
   { id: 'machines', label: 'Machines', icon: 'power' },
@@ -353,7 +405,13 @@ function action(run: () => boolean | undefined): void {
 }
 function order(id: string, target = selectedMachine.value): void {
   if (isIndustryRecipe(id))
-    action(() => props.session.requestIndustryRecipe(id, selectedRoom.value, target || undefined));
+    action(() =>
+      props.session.requestIndustryRecipe(
+        id,
+        selectedRoom.value,
+        target || undefined,
+        recipe.value?.id === id && cannonPlacement.value ? selectedSide.value : undefined,
+      ));
 }
 function roomName(id: string): string {
   return props.session.roomReadout(id).name;
@@ -540,7 +598,7 @@ function assignFluid(id: string, event: Event): void {
           </option>
         </select></label>
         <label
-          v-else
+          v-if="!recipe.installs"
         >Station<select
           v-model="selectedMachine"
           aria-label="Machine instance"
@@ -556,14 +614,64 @@ function assignFluid(id: string, event: Event): void {
             {{ unit.kind }} {{ unitName(unit.id) }}
           </option>
         </select></label>
+        <label
+          v-if="cannonPlacement"
+        >Hull side<select
+          v-model="mountSide"
+          aria-label="Cannon hull side"
+        >
+          <option
+            value=""
+          >Automatic free mount</option>
+          <option
+            v-for="side in cannonSides"
+            :key="side"
+            :value="side"
+            :disabled="!placementSides.includes(side)"
+          >
+            {{ side }}
+          </option>
+        </select></label>
+        <small
+          v-if="cannonPlacement && !placementSides.length"
+        >No free exterior mount in this room. Choose another room.</small>
         <small
           v-if="recipe.requirement"
           class="requirement"
         >{{ recipe.requirement }}</small>
+        <section
+          v-if="goalPlan && !goalPlan.reason"
+          class="research-benefits"
+          aria-label="Production plan"
+        >
+          <strong>Make missing components automatically</strong>
+          <ol>
+            <li
+              v-for="(step, index) in goalPlan.steps"
+              :key="step.recipeId + step.stationId + index"
+            >
+              {{ step.label }}
+            </li>
+          </ol>
+          <small
+            v-for="input in goalPlan.required"
+            :key="input.material"
+          >{{ input.quantity }} {{ materialNames[input.material] }}</small>
+          <button
+            class="primary-action"
+            type="button"
+            @click="confirmGoal"
+          >
+            Confirm {{ goalPlan.steps.length }} work orders
+          </button>
+        </section>
         <button
           class="primary-action"
           type="button"
-          :disabled="recipe.disabled"
+          :disabled="
+            recipe.disabled ||
+              (cannonPlacement && (!placementSides.length || (!!mountSide && !selectedSide)))
+          "
           :aria-label="(recipe.installs ? 'Install ' : 'Produce ') + recipe.label"
           @click="order(recipe.id)"
         >
@@ -735,6 +843,11 @@ function assignFluid(id: string, event: Event): void {
             Rotate 90°
           </button>
         </div>
+        <WorkFocusSelect
+          v-if="selectedUtility"
+          :focus="selectedUtility.focus"
+          @change="action(() => session.industryRobots.setWorkFocus(selectedUtility!.id, $event))"
+        />
         <button
           v-if="machine.kind.endsWith('Bot') || machine.kind.endsWith('Drone')"
           type="button"
@@ -776,6 +889,11 @@ function assignFluid(id: string, event: Event): void {
               {{ entry.label }}
             </option>
           </select></label>
+          <StockTarget
+            v-if="machine.autoRecipeId"
+            :target="machine.autoStockTarget ?? null"
+            @change="action(() => session.setIndustryStockTarget(machine!.id, $event))"
+          />
           <small>{{ session.industry.automaticStatus(machine.id) }} · no Work slot</small>
         </div>
         <div
@@ -1098,6 +1216,31 @@ function assignFluid(id: string, event: Event): void {
           v-if="tech.unlocks.length"
           class="unlocks"
         >Unlocks {{ tech.unlocks.join(' · ') }}</small>
+        <ul
+          v-if="selectedTechBenefits.length"
+          class="research-benefits"
+          aria-label="Technology benefits"
+        >
+          <li
+            v-for="benefit in selectedTechBenefits"
+            :key="benefit.name"
+          >
+            <strong>{{ benefit.name }}</strong><small>{{ benefit.use }}</small>
+          </li>
+        </ul>
+        <small>Discovery: {{ tech.trigger }}</small>
+        <ul
+          v-if="techPrerequisites.length"
+          class="research-benefits"
+          aria-label="Required technologies"
+        >
+          <li
+            v-for="entry in techPrerequisites"
+            :key="entry.id"
+          >
+            {{ entry.name }} · {{ entry.learned ? 'Researched' : 'Required' }}
+          </li>
+        </ul>
         <small
           class="requirement"
         >{{ tech.requirement ?? 'Ready for research' }}</small>
@@ -1286,6 +1429,20 @@ function assignFluid(id: string, event: Event): void {
 </template>
 
 <style scoped>
+.research-benefits {
+  display: grid;
+  gap: 5px;
+  padding: 0;
+  list-style: none;
+  margin: 5px 0;
+}
+.research-benefits li {
+  display: grid;
+  gap: 2px;
+  padding: 5px;
+  border-left: 2px solid #729a82;
+}
+
 .machine-stage.furnace-working {
   background: radial-gradient(ellipse at center, #d66a2770, transparent 72%);
 }

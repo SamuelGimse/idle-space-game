@@ -44,6 +44,10 @@ import {
   priorityOf,
   priorityRank,
 } from './orderPriority.ts';
+import {
+  sortWorkForFocus,
+  type WorkFocus,
+} from './workFocus.ts';
 
 export const machinePriorities = ['off', 'low', 'normal', 'high'] as const;
 export type MachinePriority = (typeof machinePriorities)[number];
@@ -425,6 +429,7 @@ export class ProductionOrders {
   onFluidOutput: ((order: ProductionOrder) => boolean) | null = null;
   crewWorkAllowed: (order: ProductionOrder) => boolean = () => true;
   orderPreference: (order: ProductionOrder) => number = () => 0;
+  primaryWorkFocus: WorkFocus = 'balanced';
   automaticPriority: MachinePriority = 'off';
   poweredFor: ((order: ProductionOrder) => boolean) | null = null;
   canReceive: ((order: ProductionOrder) => boolean) | null = null;
@@ -661,7 +666,8 @@ export class ProductionOrders {
         !order.paused &&
         (!this.workClaims.has(order.id) || this.workClaims.get(order.id) === 'primary'),
     );
-    return candidates.find((order) => this.poweredFor?.(order) ?? true) ?? candidates[0];
+    const focused = sortWorkForFocus(candidates, this.primaryWorkFocus);
+    return focused.find((order) => this.poweredFor?.(order) ?? true) ?? focused[0];
   }
   private get carriedOrder(): ProductionOrder | undefined {
     return this.carriedOrderFor('primary');

@@ -24,6 +24,11 @@ import type {
 import {
   TransportBot,
 } from './transportBot.ts';
+import {
+  isWorkFocus,
+  sortWorkForFocus,
+  type WorkFocus,
+} from './workFocus.ts';
 import type {
   GameState,
 } from './world.ts';
@@ -36,12 +41,19 @@ export const manufacturedRobotRoles: Readonly<Record<string, RobotRole>> = {
   'Universal Bot': 'utilityBot',
   'Restored Bot': 'haulBot',
 };
-type Robot = { bot: TransportBot; role: RobotRole; workId: string | null; lastWorkTag?: string };
+type Robot = {
+  bot: TransportBot;
+  role: RobotRole;
+  workId: string | null;
+  lastWorkTag?: string;
+  focus?: WorkFocus;
+};
 export type IndustryRobotSave = readonly {
   id: string;
   state: ReturnType<TransportBot['snapshot']>;
   workId: string | null;
   lastWorkTag?: string;
+  focus?: WorkFocus;
 }[];
 
 /** Each manufactured unit reuses the physical route, traffic, transport and charging systems. */
@@ -115,8 +127,16 @@ export class IndustryRobots {
   refresh(): void {
     for (const robot of this.robots.values()) robot.bot.refresh();
   }
+  setWorkFocus(id: string, focus: WorkFocus): boolean {
+    const robot = this.robots.get(id);
+    if (!robot || robot.role !== 'utilityBot' || !isWorkFocus(focus)) return false;
+    robot.focus = focus;
+    return true;
+  }
+
   get readout() {
-    return [...this.robots].map(([id, { bot, role, workId }]) => ({
+    return [...this.robots].map(([id, { bot, role, workId, focus }]) => ({
+      focus: focus ?? 'balanced',
       id,
       role,
       kind: this.industry.machine(id)?.kind ?? 'Hauler Bot',
@@ -215,7 +235,7 @@ export class IndustryRobots {
               Number((recipeFor(b.recipeId).machine ?? b.recipeId) === robot.lastWorkTag) -
               Number((recipeFor(a.recipeId).machine ?? a.recipeId) === robot.lastWorkTag),
           );
-        work = options.find(
+        work = sortWorkForFocus(options, robot.focus ?? 'balanced').find(
           (order) =>
             order.status === 'smelting' &&
             this.production.crewWorkAllowed(order) &&
@@ -256,6 +276,7 @@ export class IndustryRobots {
       state: robot.bot.snapshot(),
       workId: robot.workId,
       ...(robot.lastWorkTag ? { lastWorkTag: robot.lastWorkTag } : {}),
+      ...(robot.focus && robot.focus !== 'balanced' ? { focus: robot.focus } : {}),
     }));
   }
   restore(saved?: IndustryRobotSave): void {
@@ -285,6 +306,8 @@ export class IndustryRobots {
       }
       robot.workId = entry.workId;
       if (entry.lastWorkTag) robot.lastWorkTag = entry.lastWorkTag;
+      if (entry.focus !== undefined && !this.setWorkFocus(entry.id, entry.focus))
+        throw new Error('Invalid robot work focus');
     }
     for (const order of this.production.pending)
       if (order.carrierId && !seen.has(order.carrierId))

@@ -21,6 +21,7 @@ import {
   stationsFor,
 } from '../content/home.ts';
 import {
+  industryRecipes,
   isIndustryRecipe,
   technologies,
 } from '../content/industryCatalog.ts';
@@ -29,6 +30,7 @@ import {
   isIndustryRoomKind,
 } from '../content/industryRooms.ts';
 import {
+  fluidMaterials,
   materialIds,
 } from '../content/materials.ts';
 import {
@@ -114,6 +116,11 @@ import {
   planConstruction,
 } from './constructionLayout.ts';
 import {
+  type CraftPlan,
+  type CraftStep,
+  planCraft,
+} from './craftPlan.ts';
+import {
   CrewDirector,
   crewPhase,
   type OrderPriority,
@@ -173,6 +180,7 @@ import {
   HumanoidBot,
 } from './humanoidBot.ts';
 import {
+  type CannonSide,
   Industry,
   type MachineAutomaticRecipe,
 } from './industry.ts';
@@ -274,6 +282,10 @@ import {
   workCapabilities,
   workCapabilityContext,
 } from './workCapabilities.ts';
+import {
+  isWorkFocus,
+  type WorkFocus,
+} from './workFocus.ts';
 
 type Home = ReturnType<typeof createHome>;
 type PowerPriority = 'production' | 'mining';
@@ -330,6 +342,7 @@ export type BuildRow = {
   readonly progress: number | null;
   readonly reserved: boolean;
   readonly placed: boolean;
+  readonly worker: string;
   readonly locked: boolean;
   readonly capabilities: WorkCapabilities;
 };
@@ -1054,9 +1067,16 @@ export class CrewSession {
     return worker === 'primary' ? Math.round(4 * workSpeed(this.crewXp.logistics, 0.5)) : 4;
   }
 
+  setCallumWorkFocus(focus: WorkFocus): boolean {
+    if (!isWorkFocus(focus)) return false;
+    this.production.primaryWorkFocus = focus;
+    return true;
+  }
+
   get crewProgress() {
     const total = crewSkills.reduce((sum, skill) => sum + this.crewXp[skill], 0);
     return {
+      workFocus: this.production.primaryWorkFocus,
       overall: rankProgress(total),
       engineering: {
         branch: this.engineeringBranch,
@@ -1275,6 +1295,9 @@ export class CrewSession {
     const processor = this.robotProcessor.snapshot();
     const data = {
       version: 1 as const,
+      ...(this.production.primaryWorkFocus !== 'balanced'
+        ? { callumWorkFocus: this.production.primaryWorkFocus }
+        : {}),
       ...(this.feedback.snapshot().length ? { feedbackHistory: this.feedback.snapshot() } : {}),
       ...(this.starterDeck ? { industry: this.industry.snapshot() } : {}),
       ...(this.industryDrones.present ? { industryDrones: this.industryDrones.snapshot() } : {}),
@@ -1405,6 +1428,8 @@ export class CrewSession {
     this.feedback.restore(saved.feedbackHistory);
     if (saved.crewXp !== undefined && !this.starterDeck) throw new Error('Different crew edition');
     this.crewXp = restoreCrewExperience(saved.crewXp);
+    if (!this.setCallumWorkFocus(saved.callumWorkFocus ?? 'balanced'))
+      throw new Error('Invalid Callum work focus');
     this.miningYield.restore(saved.miningYield);
     if (this.world.layoutId === 'home-v4') {
       if (!saved.restoration) throw new Error('Missing modular restoration state');
@@ -2277,6 +2302,7 @@ export class CrewSession {
             : null,
         reserved: order.reserved,
         placed: !!order.placement,
+        worker: order.paused ? 'None' : this.builderTool === 'assigned' ? 'Pip' : 'Callum',
         locked: !!order.stage,
       };
     });
@@ -2531,6 +2557,8 @@ export class CrewSession {
               ? 'R06'
               : (this.industry.machine('furnace')?.autoRecipeId ?? null),
           choices: this.industry.automaticRecipesFor('furnace'),
+          target: this.industry.machine('furnace')?.autoStockTarget ?? null,
+          status: this.industry.automaticStatus('furnace'),
         }
         : null,
       orderRequirement: this.smeltIronRequirement,
@@ -4527,6 +4555,12 @@ export class CrewSession {
     return true;
   }
 
+  setIndustryStockTarget(id: string, target: number | null): boolean {
+    if (!this.starterDeck || !this.industry.setAutomaticStockTarget(id, target)) return false;
+    this.refreshProductionDispatch();
+    return true;
+  }
+
   requestWarp(id: string): boolean {
     if (
       !this.starterDeck ||
@@ -4538,7 +4572,12 @@ export class CrewSession {
     return this.industry.warp(this.systems, id);
   }
 
-  requestIndustryRecipe(id: RecipeId, room: string, machine?: string): boolean {
+  requestIndustryRecipe(
+    id: RecipeId,
+    room: string,
+    machine?: string,
+    mountSide?: CannonSide,
+  ): boolean {
     const shell = (Object.keys(roomRecipeIds) as (keyof typeof roomRecipeIds)[]).find(
       (kind) => roomRecipeIds[kind] === id,
     );
@@ -4548,7 +4587,7 @@ export class CrewSession {
       !this.workshopRestored ||
       !this.storageReady ||
       (!isUpgradeRecipe(id) && !this.canOrder) ||
-      !this.industry.submit(id, room, machine)
+      !this.industry.submit(id, room, machine, undefined, mountSide)
     )
       return false;
     if (!isUpgradeRecipe(id)) this.refreshProductionDispatch();
@@ -4620,6 +4659,87 @@ export class CrewSession {
           this.production.stock(recipe.input.material).available >= recipe.input.quantity,
       };
     });
+  }
+
+  /** Preview and queue a complete, solid-material crafting chain without spending unapproved resources. */
+  craftingPlan(recipeId: RecipeId, machineId: string): CraftPlan {
+    const unavailable = (reason: string): CraftPlan => ({ steps: [], required: [], reason });
+    if (!this.starterDeck || !this.workshopRestored || !this.storageReady)
+      return unavailable('Restore Cargo and Workshop first.');
+
+    const candidates: CraftStep[] = [];
+    const basic = [...craftRecipes, ...starterCraftRecipes, ...smeltingRecipes];
+    for (const recipe of basic) {
+      const machine = this.industry.machine(recipe.stationId);
+      if (!machine || !this.industry.compatible(machine, recipe.id)) continue;
+      if (
+        isSmeltingRecipe(recipe.id) &&
+        (!this.furnaceRestored ||
+          !this.smeltingChoices.some(
+            (choice) => choice.id === recipe.id && choice.required <= this.equipmentLevels.smelter,
+          ))
+      )
+        continue;
+      if (this.world.lockedRooms?.has(recipe.stationId)) continue;
+      candidates.push({
+        recipeId: recipe.id,
+        stationId: recipe.stationId,
+        label: recipe.label,
+        inputs: recipeInputs(recipe),
+        output: recipe.output,
+      });
+    }
+    for (const recipe of industryRecipes) {
+      if (
+        !recipe.output ||
+        recipe.installs ||
+        fluidMaterials.includes(recipe.output.material) ||
+        recipeInputs(recipe).some((input) => fluidMaterials.includes(input.material))
+      )
+        continue;
+      const id = recipe.id as RecipeId;
+      for (const machine of this.industry.installed) {
+        if (!this.industry.compatible(machine, id) || this.industry.requirement(id, machine.id))
+          continue;
+        candidates.push({
+          recipeId: id,
+          stationId: machine.id,
+          label: recipe.label,
+          inputs: recipeInputs(recipe),
+          output: recipe.output,
+        });
+      }
+    }
+    const goal = candidates.find(
+      (entry) => entry.recipeId === recipeId && (!machineId || entry.stationId === machineId),
+    );
+    if (!goal) return unavailable('Install or restore the required production station first.');
+    const currentStock = this.materialStock;
+    const stock = Object.fromEntries(materialIds.map((id) => [id, currentStock[id].available]));
+    return planCraft(goal, candidates, stock, this.director.capacity - this.usedCapacity);
+  }
+
+  confirmCraftingPlan(recipeId: RecipeId, machineId: string, approved: CraftPlan): boolean {
+    const plan = this.craftingPlan(recipeId, machineId);
+    if (plan.reason || JSON.stringify(plan) !== JSON.stringify(approved)) return false;
+    const previous = new Set(this.production.pending.map((order) => order.id));
+    for (const step of plan.steps) {
+      let ordered = false;
+      if (isIndustryRecipe(step.recipeId)) {
+        const station = this.industry.machine(step.stationId);
+        if (station)
+          ordered = this.requestIndustryRecipe(step.recipeId, station.roomId, station.id);
+      } else {
+        if (isSmeltingRecipe(step.recipeId)) this.openFurnaceHatch();
+        ordered = this.canOrder && this.queueRecipe(step.recipeId, 'craft');
+      }
+      if (!ordered) {
+        for (const order of this.production.pending.filter((entry) => !previous.has(entry.id)))
+          this.cancelProduction(order.id);
+        return false;
+      }
+    }
+    return true;
   }
 
   requestCraft(recipeId: CraftRecipeId): boolean {
@@ -4734,14 +4854,18 @@ export class CrewSession {
                   : 'Waiting for solar power'
                 : productionStatusLabel(order)
             : productionStatusLabel(order);
+        const assignedRobot = this.industryRobots.readout.find(
+          (robot) => robot.workId === order.id || robot.id === order.carrierId,
+        );
         const worker =
-          order.status === 'smelting'
+          assignedRobot?.name ??
+          (order.status === 'smelting'
             ? crafting
               ? 'Callum'
               : 'Furnace'
             : this.production.nextTransport(() => true)?.orderId === order.id
               ? this.transportWorker
-              : transportModeLabels[this.assignments.get(order.id) ?? this.policy];
+              : transportModeLabels[this.assignments.get(order.id) ?? this.policy]);
         return {
           id: order.id,
           capabilities: workCapabilities({ kind: 'production', id: order.id }, context),

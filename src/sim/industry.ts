@@ -95,6 +95,8 @@ export const rarities = [
 ] as const;
 export type Rarity = (typeof rarities)[number];
 export type MachineAutomaticRecipe = RecipeId | 'available';
+export const cannonSides = ['north', 'south', 'west', 'east'] as const;
+export type CannonSide = (typeof cannonSides)[number];
 export type Machine = {
   id: Fixture['id'];
   kind: string;
@@ -119,6 +121,7 @@ export type Machine = {
   mount?: NonNullable<Ship['exteriorEquipment']>[number];
   autoRecipeId?: MachineAutomaticRecipe;
   autoLastRecipeId?: RecipeId;
+  autoStockTarget?: number;
   robotRole?: RobotRole;
   calibration?: number;
   exteriorOrderId?: string;
@@ -538,6 +541,29 @@ export class Industry {
     else delete machine.autoRecipeId;
     return true;
   }
+  setAutomaticStockTarget(id: string, target: number | null): boolean {
+    const machine = this.machine(id);
+    if (
+      !machine?.installed ||
+      (target !== null && (!Number.isSafeInteger(target) || target < 1 || target > 100000))
+    )
+      return false;
+    if (target === null) delete machine.autoStockTarget;
+    else machine.autoStockTarget = target;
+    return true;
+  }
+
+  private stockTargetReached(machine: Machine, recipeId: RecipeId): boolean {
+    const output = recipeFor(recipeId).output;
+    if (!machine.autoStockTarget || !output || fluidMaterials.includes(output.material))
+      return false;
+    const incoming = this.production.pending.reduce((total, order) => {
+      const produced = productionRecipe(order).output;
+      return total + (produced?.material === output.material ? produced.quantity : 0);
+    }, 0);
+    return this.inventory.view(output.material).total + incoming >= machine.autoStockTarget;
+  }
+
   automaticStatus(id: string): string {
     const machine = this.machine(id);
     if (!machine?.autoRecipeId) return 'Off';
@@ -549,6 +575,11 @@ export class Industry {
     if (!machine.enabled || machine.health <= 0) return 'Machine offline';
     if (!(this.production.canServiceBackground?.() ?? true)) return 'Waiting for Work queue';
     if (order?.status === 'ready-output') return 'Output ready';
+    if (
+      machine.autoRecipeId !== 'available' &&
+      this.stockTargetReached(machine, machine.autoRecipeId)
+    )
+      return 'Stock target reached';
     return machine.autoRecipeId === 'available' ? 'Auto · available materials' : 'Auto · when idle';
   }
   automate(idle: boolean): void {
@@ -567,7 +598,13 @@ export class Industry {
       const stationId = machine.id as ProductionOrder['stationId'];
       for (let offset = 1; offset <= choices.length; offset++) {
         const recipe = choices[(previous + offset) % choices.length];
-        if (!recipe || !isRecipeId(recipe.id) || !this.compatible(machine, recipe.id)) continue;
+        if (
+          !recipe ||
+          !isRecipeId(recipe.id) ||
+          !this.compatible(machine, recipe.id) ||
+          this.stockTargetReached(machine, recipe.id)
+        )
+          continue;
         const planned: ProductionOrder = {
           recipeId: recipe.id,
           stationId,
@@ -634,6 +671,7 @@ export class Industry {
     kind: string,
     orientation: 0 | 90 | 180 | 270 = 0,
     ignoreId?: string,
+    mountedOn?: CannonSide,
   ): Pick<Machine, 'point' | 'approach' | 'width' | 'height' | 'orientation'> | null {
     const world = {
       ...this.world,
@@ -678,6 +716,7 @@ export class Industry {
     for (let y = room.y; y <= room.y + room.height - height; y++)
       for (let x = room.x; x <= room.x + room.width - width; x++) {
         const point = { x, y };
+        if (mountedOn && !this.exterior(kind, 'preview', roomId, point, mountedOn)) continue;
         const rectangle = { ...point, width, height };
         const cells = Array.from({ length: width * height }, (_, index) => ({
           x: x + (index % width),
@@ -720,7 +759,18 @@ export class Industry {
     return null;
   }
 
-  private exterior(kind: string, id: string, roomId: string, point: FloorTile): Machine['mount'] {
+  cannonPlacementSides(kind: string, roomId: string): readonly CannonSide[] {
+    if (!machineCannon(kind, 1)) return [];
+    return cannonSides.filter((side) => this.location(roomId, kind, 0, undefined, side));
+  }
+
+  private exterior(
+    kind: string,
+    id: string,
+    roomId: string,
+    point: FloorTile,
+    side?: CannonSide,
+  ): Machine['mount'] {
     const kinds = [
       'Solar Panel',
       'Solar Array',
@@ -760,6 +810,7 @@ export class Industry {
     ) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
     const solar = { ...solarPositionFor(this.world), width: 164, height: 62 };
     for (const candidate of candidates) {
+      if (side && candidate.side !== side) continue;
       const bounds = { id, kind, ...candidate, width, height };
       if (
         overlaps(bounds, solar) ||
@@ -785,7 +836,13 @@ export class Industry {
   recyclerTier: () => number = () => 0;
   shareResearchData: () => boolean = () => false;
   miningPreference: (material: MaterialId) => number = () => 0;
-  submit(recipeId: RecipeId, roomId: string, machineId?: string, originalFindId?: string): boolean {
+  submit(
+    recipeId: RecipeId,
+    roomId: string,
+    machineId?: string,
+    originalFindId?: string,
+    mountSide?: CannonSide,
+  ): boolean {
     this.sync(true);
     const salvageRecipe = (
       { R10: 'R76', R11: 'R77', R12: 'R78', R67: 'R79' } as Readonly<Record<string, RecipeId>>
@@ -822,7 +879,9 @@ export class Industry {
       !recipeId.startsWith('U') &&
       !upgradedKinds[recipe.installs]
     ) {
-      const at = this.location(roomId, recipe.installs);
+      if (mountSide && (!machineCannon(recipe.installs, 1) || !cannonSides.includes(mountSide)))
+        return false;
+      const at = this.location(roomId, recipe.installs, 0, undefined, mountSide);
       if (!at) return false;
       planned = {
         id: `machine:${recipe.installs === 'Growing Bed' ? 'growing-bed-' : ''}${this.nextId++}`,
@@ -838,7 +897,7 @@ export class Industry {
         links: [],
         fluid: null,
       };
-      const exterior = this.exterior(recipe.installs, planned.id, roomId, planned.point);
+      const exterior = this.exterior(recipe.installs, planned.id, roomId, planned.point, mountSide);
       if (exterior) planned.mount = exterior;
       else if (
         [
@@ -2173,6 +2232,10 @@ export class Industry {
               ) ||
               (recipeFor(machine.autoRecipeId).technology &&
                 !saved.technologies.includes(recipeFor(machine.autoRecipeId).technology ?? '')))) ||
+        (machine.autoStockTarget !== undefined &&
+          (!Number.isSafeInteger(machine.autoStockTarget) ||
+            machine.autoStockTarget < 1 ||
+            machine.autoStockTarget > 100000)) ||
         (machine.autoLastRecipeId !== undefined &&
           (machine.autoRecipeId !== 'available' ||
             !this.automaticChoices(machine, new Set(saved.technologies)).some(

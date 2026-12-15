@@ -6,6 +6,9 @@ import {
 } from 'vue';
 
 import {
+  researchBenefits,
+} from '../content/buildBenefits.ts';
+import {
   materialNames,
 } from '../content/materials.ts';
 import {
@@ -27,6 +30,9 @@ import {
   orderStationWork,
   readStationWork,
 } from './stationWork.ts';
+import {
+  default as StockTarget,
+} from './StockTarget.vue';
 const props = defineProps<{ session: CrewSession; revision: number; machineId: string }>();
 const changed = ref(0);
 const selected = ref('');
@@ -43,6 +49,22 @@ const readout = computed(() => {
 const task = computed(
   () => readout.value.tasks.find((item) => item.id === selected.value) ?? readout.value.tasks[0],
 );
+const plan = computed(() => {
+  const item = task.value;
+  if (readout.value.research || !item?.reason || !isRecipeId(item.id)) return null;
+  return props.session.craftingPlan(item.id, props.machineId);
+});
+function confirmPlan(): void {
+  const item = task.value;
+  const approved = plan.value;
+  if (!item || !isRecipeId(item.id) || !approved || approved.reason) return;
+  notice.value = props.session.confirmCraftingPlan(item.id, props.machineId, approved)
+    ? 'Production plan queued. Materials will move automatically.'
+    : 'Plan changed. Review available materials and work slots.';
+  changed.value++;
+}
+const researchDetails = computed(() =>
+  readout.value.research && task.value ? researchBenefits(task.value.id) : []);
 const automaticRecipes = computed(() => {
   void readout.value;
   return props.session.industry.automaticRecipesFor(props.machineId);
@@ -111,6 +133,11 @@ function cancel(id: string): void {
           : 'Make components. Finished parts go to the Cargo Hold.'
       }}
     </p>
+    <EquipmentProgress
+      v-if="workshopUpgrade"
+      :option="workshopUpgrade"
+      @upgrade="upgrade"
+    />
     <nav
       aria-label="Station views"
     >
@@ -126,7 +153,7 @@ function cancel(id: string): void {
         :aria-pressed="settings"
         @click="settings = true"
       >
-        Upgrades &amp; settings
+        Settings
       </button>
     </nav>
     <template
@@ -196,11 +223,57 @@ function cancel(id: string): void {
           >
             {{ actionLabel }}
           </button>
+          <section
+            v-if="plan && !plan.reason"
+            class="craft-plan"
+            aria-label="Production plan"
+          >
+            <strong>Make missing components automatically</strong>
+            <ol>
+              <li
+                v-for="(step, index) in plan.steps"
+                :key="step.recipeId + step.stationId + index"
+              >
+                {{ step.label }}
+              </li>
+            </ol>
+            <small>Uses available materials:</small>
+            <ul>
+              <li
+                v-for="input in plan.required"
+                :key="input.material"
+              >
+                {{ input.quantity }} {{ materialNames[input.material] }}
+              </li>
+            </ul>
+            <button
+              type="button"
+              class="start-task primary"
+              @click="confirmPlan"
+            >
+              Confirm {{ plan.steps.length }} work orders
+            </button>
+          </section>
+          <small
+            v-else-if="plan?.reason"
+          >{{ plan.reason }}</small>
           <p
             class="result"
           >
             {{ task.result }}
           </p>
+          <ul
+            v-if="researchDetails.length"
+            class="inputs"
+            aria-label="Technology benefits"
+          >
+            <li
+              v-for="benefit in researchDetails"
+              :key="benefit.name"
+            >
+              <strong>{{ benefit.name }}</strong><small>{{ benefit.use }}</small>
+            </li>
+          </ul>
           <small>Materials · available / required</small>
           <ul
             class="inputs"
@@ -242,6 +315,11 @@ function cancel(id: string): void {
               </option>
             </select>
           </label>
+          <StockTarget
+            v-if="readout.machine?.autoRecipeId"
+            :target="readout.machine.autoStockTarget ?? null"
+            @change="session.setIndustryStockTarget(machineId, $event)"
+          />
           <p
             class="timing"
           >
@@ -285,13 +363,8 @@ function cancel(id: string): void {
     </template>
     <section
       v-else
-      aria-label="Station upgrades and settings"
+      aria-label="Station settings"
     >
-      <EquipmentProgress
-        v-if="workshopUpgrade"
-        :option="workshopUpgrade"
-        @upgrade="upgrade"
-      />
       <IndustryPanel
         :session="session"
         :revision="changed + props.revision"
@@ -334,6 +407,19 @@ nav button,
 button[aria-pressed='true'] {
   border-color: #accfa8;
   background: #263b36;
+}
+.craft-plan {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+  padding: 8px;
+  border: 1px solid #668d79;
+  border-radius: 4px;
+}
+.craft-plan ol,
+.craft-plan ul {
+  margin: 0;
+  padding-inline-start: 20px;
 }
 .station-state {
   color: #b9dbb2;

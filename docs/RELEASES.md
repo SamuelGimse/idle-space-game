@@ -1,5 +1,16 @@
 # Published builds
 
+## Strategic gameplay flow - 15 December 2026
+
+Crafting previews the required solid-material chain and queues it after approval.
+Station upgrades are directly visible, work rows show assigned workers and progress,
+research explains benefits, and automatic production can maintain a saved stock target.
+Callum and universal robots can prefer a work category; cannon installation supports
+valid free hull sides with independent firing cooldowns. Existing saves are retained.
+
+Source: `adb7d9c3f513378b83fea9d2bd5cfbc8fb7c0eb5`. Full verify passed before publication; visual playtesting
+is pending. See [build metadata](starter-deck-build.json) for exact provenance.
+
 ## Instant upgrades and direct research — 15 December 2026
 
 Compact upgrades apply as soon as they are bought, after checking their materials

@@ -10,6 +10,7 @@ export type BeltKind = 'manual' | 'restoration' | 'production' | 'construction';
 export type BeltRow = {
   readonly label: string;
   readonly text: string;
+  readonly worker: string;
   readonly progress: number | null;
   readonly priority?: OrderPriority;
   readonly capabilities: WorkCapabilities;

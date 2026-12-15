@@ -50,6 +50,9 @@ import {
 import {
   default as ResourceAction,
 } from './ResourceAction.vue';
+import {
+  default as StockTarget,
+} from './StockTarget.vue';
 
 const props = defineProps<{
   furnace: CrewSession['furnaceReadout'];
@@ -65,6 +68,7 @@ const emit = defineEmits<{
   priority: [value: MachinePriority];
   automaticMaterial: [value: AutomaticSmeltingMaterial];
   machineAuto: [value: MachineAutomaticRecipe | null];
+  stockTarget: [value: number | null];
   inspect: [];
   work: [];
   upgrade: [id: UpgradeKind];
@@ -347,6 +351,19 @@ function chooseMachineAuto(event: Event): void {
       v-if="furnace.orderRequirement"
       class="charge-requirement"
     >{{ furnace.orderRequirement }}</small>
+    <StockTarget
+      v-if="automatic && furnace.idleAutomatic"
+      :target="furnace.idleAutomatic.target"
+      @change="emit('stockTarget', $event)"
+    />
+    <small
+      v-if="automatic && furnace.idleAutomatic"
+    >{{ furnace.idleAutomatic.status }}</small>
+    <EquipmentProgress
+      v-if="equipment"
+      :option="equipment"
+      @upgrade="emit('upgrade', $event)"
+    />
     <details
       class="furnace-options"
     >
@@ -399,11 +416,6 @@ function chooseMachineAuto(event: Event): void {
           Work PC
         </button>
       </div>
-      <EquipmentProgress
-        v-if="equipment"
-        :option="equipment"
-        @upgrade="emit('upgrade', $event)"
-      />
     </details>
   </section>
 </template>
