@@ -12,10 +12,13 @@ import {
 defineProps<{
   compact: boolean;
   radarOpen: boolean;
+  upgradesOpen: boolean;
+  skillsOpen: boolean;
+  researchOpen: boolean;
   attention: boolean;
   flightActive?: boolean;
 }>();
-const emit = defineEmits<{ prepare: []; radar: [] }>();
+const emit = defineEmits<{ prepare: []; radar: []; upgrades: []; research: []; skills: [] }>();
 const open = defineModel<boolean>({ default: false });
 const trigger = ref<HTMLButtonElement>();
 const menu = ref<HTMLDivElement>();
@@ -78,48 +81,73 @@ watch(open, async (visible) => {
         name="shortcuts"
       />
     </div>
-    <nav
+    <div
       class="quick-controls"
       :class="{ 'flight-active': flightActive }"
-      aria-label="Quick controls"
     >
       <slot
         name="instrument"
       />
-      <button
-        type="button"
-        :aria-pressed="radarOpen"
-        @click="emit('radar')"
-      >
-        <PixelIcon
-          name="radar"
-        />Radar
-      </button>
       <slot
         name="flight"
       />
-      <button
-        ref="trigger"
-        type="button"
-        :class="{ attention }"
-        :aria-expanded="open"
-        aria-label="Menu"
-        aria-controls="ship-menu"
-        @click="toggle"
-        @keydown.esc.prevent.stop="open = false"
+      <nav
+        class="dock-buttons"
+        aria-label="Quick controls"
       >
-        <span
-          aria-hidden="true"
-        >☰</span><span
-          class="menu-label"
-        >Menu</span>
-        <span
-          v-if="attention"
-          class="sr-only"
+        <button
+          type="button"
+          :aria-pressed="radarOpen"
+          @click="emit('radar')"
         >
-          · Crew needs attention</span>
-      </button>
-    </nav>
+          <PixelIcon
+            name="radar"
+          />Radar
+        </button>
+        <button
+          type="button"
+          :aria-pressed="upgradesOpen"
+          @click="emit('upgrades')"
+        >
+          Upgrades
+        </button>
+        <button
+          type="button"
+          :aria-pressed="researchOpen"
+          @click="emit('research')"
+        >
+          Research
+        </button>
+        <button
+          type="button"
+          :aria-pressed="skillsOpen"
+          @click="emit('skills')"
+        >
+          Skills
+        </button>
+        <button
+          ref="trigger"
+          type="button"
+          :class="{ attention }"
+          :aria-expanded="open"
+          aria-label="Menu"
+          aria-controls="ship-menu"
+          @click="toggle"
+          @keydown.esc.prevent.stop="open = false"
+        >
+          <span
+            aria-hidden="true"
+          >☰</span><span
+            class="menu-label"
+          >Menu</span>
+          <span
+            v-if="attention"
+            class="sr-only"
+          >
+            · Crew needs attention</span>
+        </button>
+      </nav>
+    </div>
   </template>
   <slot
     v-else
@@ -129,23 +157,22 @@ watch(open, async (visible) => {
 <style scoped>
 .quick-controls {
   position: absolute;
-  inset: auto auto max(12px, env(safe-area-inset-bottom)) 50%;
+  inset: auto auto max(12px, env(safe-area-inset-bottom))
+    calc(50% + (var(--edge-left) - var(--edge-right)) / 2);
   transform: translateX(-50%);
   z-index: 5;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.quick-controls.flight-active {
   display: grid;
-  grid-template-columns: minmax(72px, 1fr) 154px 44px;
-  width: min(390px, calc(100% - var(--edge-left) - var(--edge-right)));
+  grid-template-columns: minmax(0, 1fr);
+  width: min(420px, calc(100% - var(--edge-left) - var(--edge-right)));
+  align-items: center;
+  gap: 5px;
 }
-.flight-active :slotted(.flight-instrument) {
+.quick-controls :slotted(.flight-instrument),
+.quick-controls :slotted(.manual-toggle) {
   grid-column: 1 / -1;
 }
-.flight-active .menu-label {
-  display: none;
+.quick-controls :slotted(.manual-toggle) {
+  justify-self: center;
 }
 button,
 :slotted(.manual-toggle) {
@@ -155,15 +182,32 @@ button,
   gap: 6px;
   min-width: 44px;
   min-height: 44px;
-  padding: 6px 12px;
+  padding: 6px 5px;
   color: #e4d4bc;
   background: #131c23f5;
   border: 1px solid #68736b;
   border-radius: 5px;
   font-size: 13px;
 }
-.flight-active > button:last-child {
-  padding-inline: 0;
+.dock-buttons {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+.dock-buttons > button {
+  min-width: 0;
+  font-size: 12px;
+  padding-inline: 2px;
+}
+@media (max-width: 420px) {
+  .dock-buttons > button {
+    font-size: 11px;
+    padding-inline: 2px;
+  }
+  .dock-buttons > button :deep(svg),
+  .dock-buttons > button > span[aria-hidden] {
+    display: none;
+  }
 }
 :slotted(.manual-toggle) {
   width: 154px;

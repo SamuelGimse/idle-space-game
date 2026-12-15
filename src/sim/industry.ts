@@ -25,6 +25,7 @@ import {
 } from '../content/materials.ts';
 import {
   isRecipeId,
+  isUpgradeRecipe,
   recipeFor,
   type RecipeId,
   recipeInputs,
@@ -188,6 +189,8 @@ function copy<T>(value: T): T {
 
 /** Installed instances and research share the existing production and storage ledgers. */
 export class Industry {
+  instantUpgrades = false;
+  installUpgrade: ((recipe: RecipeId, order: ProductionOrder) => boolean) | null = null;
   onFeedback: ((event: FeedbackInput) => void) | null = null;
   private machines: Machine[] = [];
   private installedMachines: Machine[] = [];
@@ -290,7 +293,6 @@ export class Industry {
           fluid: null,
         });
       }
-    if (!this.world.lockedRooms?.has('makerLab')) this.unlocked.add('T01');
     this.discoveries.add('solar');
     if (force || this.syncedInventory !== this.inventory.revision) {
       for (const id of materialIds) if (this.inventory.view(id).total > 0) this.discoveries.add(id);
@@ -921,10 +923,35 @@ export class Industry {
         robotIdentities.find((entry) => entry.serial === body.definitionId)?.role ?? 'haulBot';
     }
     const id = `industry-${this.nextId++}`;
-    this.production.submit(id, recipeId, {
+    return this.submitWork(id, recipeId, {
       stationId: workbench.id as `machine:${string}`,
       ...(planned && workbench !== planned ? { subjectId: planned.id } : {}),
     });
+  }
+
+  private submitWork(
+    id: string,
+    recipeId: RecipeId,
+    selection: Parameters<ProductionOrders['submit']>[2],
+  ): boolean {
+    if (this.instantUpgrades && isUpgradeRecipe(recipeId)) {
+      const target = selection?.subjectId ?? selection?.stationId;
+      if (
+        target &&
+        this.production.pending.some(
+          (order) =>
+            (order.subjectId ?? order.stationId) === target && isUpgradeRecipe(order.recipeId),
+        )
+      )
+        return false;
+      return this.production.installInstantUpgrade(
+        id,
+        recipeId,
+        this.installUpgrade ?? ((recipe, order) => this.complete(recipe, order)),
+        selection,
+      );
+    }
+    this.production.submit(id, recipeId, selection);
     return true;
   }
 
@@ -1021,7 +1048,11 @@ export class Industry {
   complete(recipeId: RecipeId, order: ProductionOrder, exteriorReceived = false): boolean {
     if (!isIndustryRecipe(recipeId)) return false;
     const exteriorMachine = this.machine(order.subjectId ?? order.stationId);
-    if (this.requireExteriorConstruction && exteriorMachine?.mount) {
+    if (
+      this.requireExteriorConstruction &&
+      exteriorMachine?.mount &&
+      !(this.instantUpgrades && isUpgradeRecipe(recipeId))
+    ) {
       if (!exteriorReceived) {
         exteriorMachine.exteriorOrderId = order.id;
         return false;
@@ -1165,13 +1196,15 @@ export class Industry {
       !machine.mount ||
       !extractionKinds.has(machine.kind) ||
       machine.level >= 5 ||
-      this.production.pending.some((order) => order.stationId === id)
+      this.production.pending.some(
+        (order) =>
+          order.stationId === id && (!this.instantUpgrades || isUpgradeRecipe(order.recipeId)),
+      )
     )
       return false;
-    this.production.submit('industry-' + this.nextId++, 'Z4', {
+    return this.submitWork('industry-' + this.nextId++, 'Z4', {
       stationId: machine.id as `machine:${string}`,
     });
-    return true;
   }
   loadTank(id: string): boolean {
     return this.tanks.fill(id);
@@ -1921,11 +1954,10 @@ export class Industry {
       this.production.pending.some((order) => order.subjectId === id)
     )
       return false;
-    this.production.submit('industry-' + this.nextId++, recipeId, {
+    return this.submitWork('industry-' + this.nextId++, recipeId, {
       stationId: bench.id as `machine:${string}`,
       subjectId: id,
     });
-    return true;
   }
   private exhibitFor(id: string): UniqueFind | undefined {
     const cases = this.installed.filter((machine) => machine.kind === 'Museum Case');

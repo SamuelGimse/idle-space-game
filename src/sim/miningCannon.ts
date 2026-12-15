@@ -727,12 +727,21 @@ export class MiningCannon {
     return captured;
   }
 
-  /** Reserve at order creation. The worker must physically visit storage and the cannon. */
-  requestUpgrade(operational: boolean): boolean {
+  /** Legacy jobs reserve for a worker; compact purchases can apply immediately. */
+  requestUpgrade(operational: boolean, instant = false): boolean {
     const next = this.nextUpgrade;
     if (!operational || this.pending || !next) return false;
     if (!this.inventory.reserve(reservationId(next.level), next.upgradeMaterial, next.upgradeBars))
       return false;
+    if (instant) {
+      if (
+        !this.inventory.withdraw(reservationId(next.level), next.upgradeMaterial, next.upgradeBars)
+      )
+        return false;
+      this.currentLevel = next.level;
+      this.cooldown = Math.min(this.cooldown, next.cooldownSeconds);
+      return true;
+    }
     this.pending = { targetLevel: next.level, stage: 'reserved', progressSeconds: 0 };
     return true;
   }

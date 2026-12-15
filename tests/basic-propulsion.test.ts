@@ -17,7 +17,7 @@ import {
   CrewSession,
 } from '../src/sim/session.ts';
 
-test('paid work installs compact drive hardware and deposits repeatable fuel into a saved tank', () => {
+test('paid drive upgrades apply instantly while repeatable fuel is refined into the saved tank', () => {
   const fresh = () => new CrewSession(createStarterHome(false), undefined, 0);
   let session = fresh();
   expect(session.requestUpgrade('electricDrive')).toBe(false);
@@ -57,7 +57,8 @@ test('paid work installs compact drive hardware and deposits repeatable fuel int
       return cached;
     };
     if (checkpoint) {
-      until(() => order()?.status === 'smelting');
+      if (kind === 'basicFuel') until(() => order()?.status === 'smelting');
+      else expect(order()?.status).toBe('completed');
       const saved = session.snapshot();
       session = fresh();
       session.restore(saved);

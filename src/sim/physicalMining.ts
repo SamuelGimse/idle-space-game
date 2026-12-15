@@ -597,8 +597,11 @@ export class PhysicalMining {
     });
   }
 
-  requestCannon(operational: boolean): boolean {
-    return !this.magnetUpgrade && this.cannon.requestUpgrade(operational && this.canOperateCannon);
+  requestCannon(operational: boolean, instant = false): boolean {
+    return (
+      !this.magnetUpgrade &&
+      this.cannon.requestUpgrade(operational && this.canOperateCannon, instant)
+    );
   }
 
   debrisWaypoint(parentId: string, ship: FloorTile): FloorTile | undefined {
@@ -629,10 +632,15 @@ export class PhysicalMining {
     return { x: piece.position.x - origin.x + offset.x, y: piece.position.y - origin.y + offset.y };
   }
 
-  requestCollector(operational: boolean): boolean {
+  requestCollector(operational: boolean, instant = false): boolean {
     const next = this.collectorNext;
     if (!operational || !next || this.pendingCount || this.carriedMaterial) return false;
     if (!this.inventory.reserve(upgradeKey, next.material, next.bars)) return false;
+    if (instant) {
+      if (!this.inventory.withdraw(upgradeKey, next.material, next.bars)) return false;
+      this.level = next.level;
+      return true;
+    }
     this.magnetUpgrade = { targetLevel: next.level, stage: 'reserved', progressSeconds: 0 };
     return true;
   }

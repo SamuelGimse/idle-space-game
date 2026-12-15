@@ -47,6 +47,7 @@ import {
   isFurnaceRecipe,
   isInstallationRecipe,
   isSmeltingRecipe,
+  isUpgradeRecipe,
   recipeFor,
   type RecipeId,
   recipeInputs,
@@ -295,6 +296,7 @@ type UpgradeOption = {
   readonly cost: MaterialCost | null;
   readonly canOrder: boolean;
   readonly effects: readonly UpgradeEffect[];
+  readonly requirement: string;
 };
 
 type EquipmentOption = UpgradeOption & {
@@ -441,6 +443,8 @@ export class CrewSession {
           isAutonomousRecipe(recipe) || automated === true,
         ));
     this.industry = new Industry(world, this.inventory, this.production);
+    this.industry.instantUpgrades = world.starterDeck === true;
+    this.industry.installUpgrade = (id, order) => this.completeInstallation(id, order);
     this.industry.calibrationBonus = () => workSpeed(this.crewXp.robotics, 0.25) - 1;
     this.industry.onSurvey = () => this.creditCrewWork('exploration', 20);
     this.industry.canModify = (id) => {
@@ -2070,7 +2074,11 @@ export class CrewSession {
     const readout = mining.readout;
     const ready = this.collectorAvailable && this.cargoRestored;
     const canUpgrade =
-      this.workshopRestored && this.canOrder && ready && this.storageReady && !mining.pendingCount;
+      this.workshopRestored &&
+      (this.starterDeck || this.canOrder) &&
+      ready &&
+      this.storageReady &&
+      !mining.pendingCount;
     const position = this.systems.position;
     const sites = mining.debrisSites.map((site) => ({
       ...site,
@@ -2138,7 +2146,11 @@ export class CrewSession {
 
   requestCannonUpgrade(): boolean {
     return !!this.mining?.requestCannon(
-      this.workshopRestored && this.canOrder && this.collectorAvailable && this.storageReady,
+      this.workshopRestored &&
+        (this.starterDeck || this.canOrder) &&
+        this.collectorAvailable &&
+        this.storageReady,
+      this.starterDeck,
     );
   }
 
@@ -2921,7 +2933,7 @@ export class CrewSession {
     if (
       !this.equipmentRoomReady(kind) ||
       !this.storageReady ||
-      !this.canOrder ||
+      (!this.starterDeck && !this.canOrder) ||
       next > equipmentMaxLevel ||
       (kind === 'probe' && this.probe?.active) ||
       this.production.pending.some((order) => order.recipeId === equipmentRecipes[kind].id)
@@ -2933,7 +2945,7 @@ export class CrewSession {
 
   private upgradeEquipment(kind: StationEquipmentId): boolean {
     if (!this.canUpgradeEquipment(kind)) return false;
-    return this.queueRecipe(equipmentRecipes[kind].id, 'upgrade', {
+    return this.applyInstantUpgrade(equipmentRecipes[kind].id, {
       equipmentLevel: this.equipmentLevels[kind] + 1,
     });
   }
@@ -2998,7 +3010,11 @@ export class CrewSession {
       ? 'Restore the equipment first'
       : level === equipmentMaxLevel
         ? 'Maximum level'
-        : `${Number((recipe.durationSeconds / this.engineeringSpeed).toFixed(1))} s active work · next evolution L${evolution}`;
+        : !this.storageReady
+          ? 'Recover storage first'
+          : kind === 'probe' && this.probe?.active
+            ? 'Finish the current probe expedition'
+            : `Applies instantly · next evolution L${evolution}`;
     const progress =
       active?.status === 'smelting'
         ? ` · ${Math.floor((active.progressSeconds * 100) / recipe.durationSeconds)}%`
@@ -3125,7 +3141,7 @@ export class CrewSession {
     return (
       this.installationAvailable(kind) &&
       this.storageReady &&
-      this.canOrder &&
+      ((this.starterDeck && kind !== 'basicFuel') || this.canOrder) &&
       (!basicDriveWork.some((id) => id === kind) || this.systems.stopped) &&
       (kind !== 'basicFuel' || this.systems.basicPropulsion.canRefine) &&
       this.installationLevel(kind) < this.installationMax(kind) &&
@@ -3136,7 +3152,35 @@ export class CrewSession {
 
   private requestInstallation(kind: InstallationKind): boolean {
     if (!this.canInstall(kind)) return false;
+    if (this.starterDeck && kind !== 'basicFuel')
+      return this.applyInstantUpgrade(installationRecipes[kind].id);
     return this.queueRecipe(installationRecipes[kind].id, 'install');
+  }
+
+  private applyInstantUpgrade(
+    id: RecipeId,
+    selection?: Parameters<ProductionOrders['submit']>[2],
+  ): boolean {
+    let orderId: string;
+    do {
+      orderId = 'upgrade-' + this.nextProductionId++;
+    } while (this.production.get(orderId));
+    if (
+      !this.production.installInstantUpgrade(
+        orderId,
+        id,
+        (recipe, order) => this.completeInstallation(recipe, order),
+        selection,
+      )
+    )
+      return false;
+    this.feedback.emit({
+      kind: 'order',
+      title: 'Upgrade applied',
+      source: orderId,
+      lines: [{ label: recipeFor(id).label, value: 'Installed' }],
+    });
+    return true;
   }
 
   private completeInstallation(id: RecipeId, order: ProductionOrder): boolean {
@@ -3225,7 +3269,11 @@ export class CrewSession {
   upgradeCollector(): boolean {
     if (this.mining)
       return this.mining.requestCollector(
-        this.workshopRestored && this.canOrder && this.collectorAvailable && this.storageReady,
+        this.workshopRestored &&
+          (this.starterDeck || this.canOrder) &&
+          this.collectorAvailable &&
+          this.storageReady,
+        this.starterDeck,
       );
     if (this.layoutId === 'home-v4') return this.requestInstallation('collector');
     return this.collectorAvailable && this.systems.universe.upgradeCollector();
@@ -3282,7 +3330,21 @@ export class CrewSession {
         : '';
     const status = pending ? ' · ' + productionStatusLabel(pending) + progress : '';
     const seconds = Number((recipe.durationSeconds / this.craftWorkSpeed(recipe.id)).toFixed(1));
-    const cost = `${seconds} s active work`;
+    const cost =
+      this.starterDeck && kind !== 'basicFuel' ? 'Applies instantly' : `${seconds} s active work`;
+    const requirement = !this.workshopRestored
+      ? 'Restore Workshop first'
+      : !this.storageReady
+        ? 'Recover storage first'
+        : !this.installationAvailable(kind)
+          ? kind === 'processor' || kind === 'builderTool'
+            ? 'Requires commissioned Pip and a Robot Bay'
+            : 'Install the previous drive component first'
+          : basicDriveWork.some((id) => id === kind) && !this.systems.stopped
+            ? 'Stop the ship first'
+            : pending
+              ? productionStatusLabel(pending) + progress
+              : cost;
     const resources =
       level === max
         ? null
@@ -3300,6 +3362,7 @@ export class CrewSession {
       cost: resources,
       canOrder: this.canInstall(kind),
       effects: level >= max ? [] : this.installationBenefits(kind, level),
+      requirement,
     };
     if (kind === 'processor' || kind === 'builderTool') {
       const benefit =
@@ -3341,7 +3404,18 @@ export class CrewSession {
           label: 'Upgrade cannon',
           level: mining.cannon.level,
           maximum: mining.cannonMaxLevel,
-          detail: mining.next ? `${mining.next.upgradeSeconds} s active work` : 'Maximum level',
+          detail: mining.next
+            ? this.starterDeck
+              ? 'Applies instantly'
+              : `${mining.next.upgradeSeconds} s active work`
+            : 'Maximum level',
+          requirement: this.workshopRestored
+            ? mining.ready
+              ? mining.upgrade || mining.collectorUpgrade
+                ? 'Upgrade already in progress'
+                : 'Repair the cannon first'
+              : 'Restore the Collection Room first'
+            : 'Restore Workshop first',
           cost: mining.cannonCost,
           canOrder: mining.canUpgradeCannon,
           effects: cannonBenefits(mining.cannon, mining.next),
@@ -3352,8 +3426,15 @@ export class CrewSession {
           level: mining.collector.level,
           maximum: mining.collectorMaxLevel,
           detail: mining.collectorNext
-            ? `${mining.collectorNext.seconds} s active work`
+            ? this.starterDeck
+              ? 'Applies instantly'
+              : `${mining.collectorNext.seconds} s active work`
             : 'Maximum level',
+          requirement: this.workshopRestored
+            ? mining.ready
+              ? 'Upgrade already in progress'
+              : 'Restore the Collection Room first'
+            : 'Restore Workshop first',
           cost: mining.collectorCost,
           canOrder: mining.canUpgradeCollector,
           effects: collectorBenefits(mining.collector, mining.collectorNext),
@@ -3365,6 +3446,10 @@ export class CrewSession {
       options.push(...basicDriveWork.map((kind) => this.installationOption(kind)));
     }
     return options;
+  }
+
+  get upgradeOrders(): readonly ProductionOrder[] {
+    return this.production.pending.filter((order) => isUpgradeRecipe(order.recipeId));
   }
 
   requestUpgrade(id: UpgradeKind): boolean {
@@ -4416,7 +4501,7 @@ export class CrewSession {
     return this.canOrder && this.industry.restoreFind(id);
   }
   upgradeIndustryFind(id: string): boolean {
-    return this.canOrder && this.industry.upgradeFind(id);
+    return (this.starterDeck || this.canOrder) && this.industry.upgradeFind(id);
   }
   calibrateIndustryRobot(id: string): boolean {
     return this.canOrder && this.industry.calibrate(id);
@@ -4433,7 +4518,7 @@ export class CrewSession {
     return this.canOrder && this.industry.repair(id);
   }
   refitIndustryMount(id: string): boolean {
-    return this.canOrder && this.industry.refitMount(id);
+    return (this.starterDeck || this.canOrder) && this.industry.refitMount(id);
   }
   setIndustryAutomatic(id: string, recipe: MachineAutomaticRecipe | null): boolean {
     if (!this.starterDeck || !this.industry.setAutomatic(id, recipe)) return false;
@@ -4462,11 +4547,11 @@ export class CrewSession {
       !this.starterDeck ||
       !this.workshopRestored ||
       !this.storageReady ||
-      !this.canOrder ||
+      (!isUpgradeRecipe(id) && !this.canOrder) ||
       !this.industry.submit(id, room, machine)
     )
       return false;
-    this.refreshProductionDispatch();
+    if (!isUpgradeRecipe(id)) this.refreshProductionDispatch();
     return true;
   }
 

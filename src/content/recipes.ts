@@ -6,6 +6,9 @@ import {
   type StationEquipmentId,
 } from './equipmentProgression.ts';
 import {
+  upgradedKinds,
+} from './equipmentReplacements.ts';
+import {
   extractionOutputRecipes,
   extractionRecipes,
   fixtureRecipes,
@@ -363,6 +366,20 @@ export function isInstallationRecipe(id: RecipeId): boolean {
     recipes.some((recipe) => recipe.id === id && recipe.output === null) ||
     !!equipmentForRecipe(id) ||
     Object.values(installationRecipes).some((recipe) => recipe.id === id)
+  );
+}
+
+/** Purchased equipment improvements, excluding construction, research and fuel. */
+export function isUpgradeRecipe(id: RecipeId): boolean {
+  return (
+    !!equipmentForRecipe(id) ||
+    Object.values(installationRecipes).some(
+      (recipe) => recipe.id === id && id !== 'refineBasicFuel',
+    ) ||
+    upgradeRecipes.some((recipe) => recipe.id === id) ||
+    !!upgradedKinds[recipeFor(id).installs ?? ''] ||
+    id === 'Z3' ||
+    id === 'Z4'
   );
 }
 

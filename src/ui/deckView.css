@@ -1374,7 +1374,9 @@ select {
   justify-self: end;
   margin-right: var(--edge-right);
 }
-.edge-hud .edge-panel.skills-panel {
+.edge-hud .edge-panel.skills-panel,
+.edge-hud .edge-panel.research-panel,
+.edge-hud .edge-panel.upgrades-panel {
   --hud-content-limit: calc(100dvh - var(--toolbar-overlay-height) - var(--edge-top) - 100px);
   width: min(680px, calc(100vw - var(--edge-left) - var(--edge-right)));
 }

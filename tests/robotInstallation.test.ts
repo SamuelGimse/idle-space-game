@@ -6,7 +6,6 @@ import {
 import {
   createModularHome,
   createStarterHome,
-  stationFor,
 } from '../src/content/home.ts';
 import {
   type InstallationKind,
@@ -80,16 +79,13 @@ it('pays and installs each basic robot upgrade at a built Robot Bay exactly once
 
   expect(session.requestUpgrade('processor')).toBe(true);
   expect(session.requestUpgrade('processor')).toBe(false);
-  expect(session.components.mechanicalPart.reserved).toBe(1);
-  expect(installationOrder(session, 'processor')?.status).toBe('reserved');
+  expect(session.components.mechanicalPart.reserved).toBe(0);
+  expect(installationOrder(session, 'processor')?.status).toBe('completed');
   expect(session.requestUpgrade('builderTool')).toBe(true);
-  expect(session.components.metalRod.reserved).toBe(1);
-  expect(installationOrder(session, 'builderTool')?.status).toBe('reserved');
-  expect(session.robotCapacity?.maximum).toBe(1);
-  expect(session.builderAssignment).toBeNull();
-
-  advanceUntil(session, () => (installationOrder(session, 'processor')?.progressSeconds ?? 0) >= 1);
-  expect(stationFor('bayRobotDock', world)?.tiles).toContainEqual(session.travel.position);
+  expect(session.components.metalRod.reserved).toBe(0);
+  expect(installationOrder(session, 'builderTool')?.status).toBe('completed');
+  expect(session.robotCapacity?.maximum).toBe(4);
+  expect(session.builderAssignment).not.toBeNull();
   expect(session.components.mechanicalPart.total).toBe(0);
   const installing = session.snapshot();
   session = new CrewSession(createStarterHome(false));
@@ -107,11 +103,7 @@ it('pays and installs each basic robot upgrade at a built Robot Bay exactly once
   expect(session.setBuilderAssignment(true)).toBe(true);
   const engineeringBefore = session.snapshot().crewXp?.engineering ?? 0;
   expect(engineeringBefore).toBeCloseTo(180 + simulationStep);
-  expect(session.snapshot().crewXp?.robotics).toBeCloseTo(
-    60 +
-      installationRecipes.processor.durationSeconds +
-      installationRecipes.builderTool.durationSeconds,
-  );
+  expect(session.snapshot().crewXp?.robotics).toBeCloseTo(60);
 
   session.director.setClock(420);
   const previouslyFinished = session.director.finished;

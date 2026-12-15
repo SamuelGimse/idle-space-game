@@ -438,6 +438,7 @@ test('an order short of a known ingredient waits without partially reserving oth
   const orders = new ProductionOrders(undefined, stock);
   const industry = new Industry(world, stock, orders);
   industry.sync();
+  industry.restore({ ...industry.snapshot(), technologies: ['T00', 'T01'] });
   stock.reserve('other', 'copperBar', 1);
   stock.withdraw('other', 'copperBar', 1);
   expect(industry.submit('R09', 'makerLab')).toBe(true);
@@ -523,6 +524,9 @@ test('Callum physically delivers multi-resource components and completes laborat
   };
   session.restore(saved);
   session.director.setClock(420);
+  expect(session.requestIndustryRecipe('T01', 'makerLab')).toBe(true);
+  until(session, () => session.industry.hasTechnology('T01'));
+  const researchBefore = session.snapshot().crewXp?.research ?? 0;
   expect(session.requestIndustryRecipe('R09', 'makerLab')).toBe(true);
   until(session, () =>
     session
@@ -537,7 +541,7 @@ test('Callum physically delivers multi-resource components and completes laborat
   expect(session.requestIndustryRecipe('T03', 'makerLab')).toBe(true);
   until(session, () => session.industry.hasTechnology('T03'));
   expect(session.materialStock.glass.total).toBe(4);
-  expect(session.snapshot().crewXp?.research).toBeCloseTo(60);
+  expect(session.snapshot().crewXp?.research).toBeCloseTo(researchBefore + 60);
 });
 
 test('separately installed machines keep physical IDs, placement and partially completed construction', () => {

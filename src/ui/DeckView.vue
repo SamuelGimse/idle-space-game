@@ -171,6 +171,9 @@ import {
   default as UpgradeActions,
 } from './UpgradeActions.vue';
 import {
+  default as UpgradePanel,
+} from './UpgradePanel.vue';
+import {
   default as UpgradePreview,
 } from './UpgradePreview.vue';
 import {
@@ -503,6 +506,8 @@ const panelIcons = {
   tasks: 'tasks',
   station: 'tasks',
   skills: 'tasks',
+  upgrades: 'build',
+  research: 'radar',
   alienLab: 'radar',
 } as const satisfies Record<Exclude<DeckPanel, ''>, string>;
 const panelIcon = computed(() => (panel.value ? panelIcons[panel.value] : 'tasks'));
@@ -515,6 +520,9 @@ const manualControls = computed(
     minimal.value &&
     !menuOpen.value &&
     !deepSpaceOpen.value &&
+    panel.value !== 'upgrades' &&
+    panel.value !== 'skills' &&
+    panel.value !== 'research' &&
     (panel.value === 'cockpit' || manualFlight.value),
 );
 watch(
@@ -559,6 +567,12 @@ function navigate(destination: string): void {
       break;
     case 'settings':
       show('settings');
+      break;
+    case 'upgrades':
+    case 'research':
+    case 'skills':
+      if (panel.value === destination) close();
+      else show(destination);
       break;
     case 'hide':
       toggleControls();
@@ -700,10 +714,16 @@ function changeTransportPolicy(event: Event): void {
         v-model="menuOpen"
         :compact="docked"
         :radar-open="panel === 'radar'"
+        :upgrades-open="panel === 'upgrades'"
+        :skills-open="panel === 'skills'"
+        :research-open="panel === 'research'"
         :attention="blocked"
         :flight-active="manualControls"
         @prepare="prepareMenu"
         @radar="navigate('radar')"
+        @upgrades="navigate('upgrades')"
+        @research="navigate('research')"
+        @skills="navigate('skills')"
       >
         <template
           #instrument
@@ -1266,6 +1286,8 @@ function changeTransportPolicy(event: Event): void {
             'smelter-panel': docked && panel === 'production',
             'service-panel': panel === 'humanoid' || (minimal && panel === 'collector'),
             'skills-panel': panel === 'skills',
+            'upgrades-panel': panel === 'upgrades',
+            'research-panel': panel === 'research',
             'station-work-panel': panel === 'industryMachine' && stationWorkVisible,
           }"
         >
@@ -1368,12 +1390,24 @@ function changeTransportPolicy(event: Event): void {
               :rooms="surveySession.shipRooms"
               :machine-id="selection.id"
             />
+            <UpgradePanel
+              v-else-if="panel === 'upgrades'"
+              :session="surveySession"
+              :revision="surveyRevision"
+            />
             <CrewSkills
               v-else-if="panel === 'skills'"
               :progress="crewProgress"
               @engineering-branch="chooseEngineeringBranch"
               @specialization="chooseSkillBranch"
               @alien-lab="show('alienLab')"
+            />
+            <IndustryPanel
+              v-else-if="panel === 'research'"
+              research-only
+              :session="surveySession"
+              :revision="surveyRevision"
+              :rooms="surveySession.shipRooms"
             />
             <small
               v-else-if="panel === 'computer' && !workPcAvailable"
@@ -2555,7 +2589,11 @@ function changeTransportPolicy(event: Event): void {
               <template
                 v-if="miningReadout.collectorNext && !miningReadout.collectorUpgrade"
               >
-                <small>Next level · {{ miningReadout.collectorNext.seconds }} s active work</small>
+                <small>{{
+                  starterDeck
+                    ? 'Applies instantly'
+                    : 'Next level · ' + miningReadout.collectorNext.seconds + ' s active work'
+                }}</small>
                 <UpgradePreview
                   :effects="collectorBenefits(miningReadout.collector, miningReadout.collectorNext)"
                 />
