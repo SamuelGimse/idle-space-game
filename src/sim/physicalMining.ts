@@ -48,6 +48,8 @@ import type {
   Universe,
 } from './universe.ts';
 
+// Cover the bow muzzle offsets, level-one firing range and asteroid fragment spawn.
+const compactCollectorRangeBonus = 360;
 const collectorLevels = [
   { level: 1, range: 260, capacity: 4, speed: 40, watts: 20, bars: 0, seconds: 0 },
   { level: 2, range: 360, capacity: 6, speed: 60, watts: 25, bars: 3, seconds: 45 },
@@ -61,7 +63,9 @@ function collectorLevel(level: number, expanded: boolean) {
   if (entry)
     return {
       ...entry,
-      range: expanded && level === 1 ? 320 : entry.range,
+      range: expanded
+        ? (level === 1 ? 320 : entry.range) + compactCollectorRangeBonus
+        : entry.range,
       material: 'ironBar' as const,
       unloadBatch,
     };
@@ -71,7 +75,7 @@ function collectorLevel(level: number, expanded: boolean) {
   return {
     level,
     material: cost.material,
-    range: 480 + higher * 14 + tier * 30,
+    range: 480 + compactCollectorRangeBonus + higher * 14 + tier * 30,
     capacity: 8 + Math.floor(higher / 2) + 3 * tier,
     speed: 90 + higher * 3 + 8 * tier,
     watts: 30 + tier * 2,

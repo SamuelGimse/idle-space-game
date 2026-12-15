@@ -35,7 +35,7 @@ def run(page, origin, output):
     button(page, 'Equipment').click()
     overview = page.get_by_role('region', name='Equipment levels')
     expect(button(overview, 'Open Work PC')).to_contain_text('3 → 5')
-    expect(button(overview, 'Open Magnetic collector')).to_contain_text('320 px → 360 px')
+    expect(button(overview, 'Open Magnetic collector')).to_contain_text('680 px → 720 px')
     button(overview, 'Open Workshop').click()
     expect(page.locator('.equipment-progress')).to_contain_text('1× → 1.045×')
     close(page)
