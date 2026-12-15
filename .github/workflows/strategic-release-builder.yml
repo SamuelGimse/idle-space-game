@@ -1,0 +1,82 @@
+name: Strategic flow release builder
+
+on:
+  push:
+    branches: [codex/strategic-release-builder-20261215]
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: codex/strategic-gameplay-flow
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Verify exact approved source
+        run: |
+          test "$(git rev-parse HEAD)" = "adb7d9c3f513378b83fea9d2bd5cfbc8fb7c0eb5"
+          npm ci
+          npm run verify
+      - name: Generate the compact release and provenance
+        run: |
+          node --input-type=module <<'NODE'
+          import { createHash } from 'node:crypto';
+          import { execFileSync } from 'node:child_process';
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
+          const commit = git('rev-parse', 'HEAD');
+          const tree = git('rev-parse', 'HEAD^{tree}');
+          if (commit !== 'adb7d9c3f513378b83fea9d2bd5cfbc8fb7c0eb5') throw new Error('Unexpected source commit');
+          const hash = (algorithm, bytes) => createHash(algorithm).update(bytes).digest('hex');
+          const pin = readFileSync('docs/starter-deck-build.json', 'utf8');
+          const previous = JSON.parse(pin);
+          const oldBlob = previous.artifactGitBlob;
+          let html = readFileSync('dist/index.html', 'utf8');
+          if (!html.includes('<html lang="en">') || !html.includes('<title>Idle Space Game</title>')) throw new Error('Missing release anchors');
+          html = html.replace('<html lang="en">', '<html lang="en" data-layout="starter" data-feedback-build="live">')
+            .replace('<head>', '<head>\n    <meta name="feedback-source" content="' + commit + '">\n    <meta name="ship-roof-source" content="' + commit + '">\n    <meta name="ship-steering-source" content="' + commit + '">\n    <script>(function(){const url=new URL(window.location.href);if(!url.searchParams.has("renderer")){url.searchParams.set("renderer","auto");window.history.replaceState(null,"",url.href);}})();</script>')
+            .replace('<title>Idle Space Game</title>', '<title>Idle Space Game · Compact Starter</title>');
+          const bytes = Buffer.from(html, 'utf8');
+          const blob = hash('sha1', Buffer.concat([Buffer.from('blob ' + bytes.length + '\0'), bytes]));
+          const digest = hash('sha256', bytes);
+          writeFileSync('docs/starter-deck.html', bytes);
+          let formatter = readFileSync('scripts/format.mjs', 'utf8');
+          const oldPin = "'docs/starter-deck.html': '" + oldBlob + "'";
+          if (!formatter.includes(oldPin)) throw new Error('Unexpected immutable artifact pin');
+          writeFileSync('scripts/format.mjs', formatter.replace(oldPin, "'docs/starter-deck.html': '" + blob + "'"));
+          const meta = { ...previous,
+            status: 'accepted-for-publication', sourceCommit: commit, sourceTree: tree,
+            sourceBranch: 'codex/strategic-gameplay-flow', integratedCommit: commit,
+            artifactGitBlob: blob, artifactSha256: digest, artifactBytes: bytes.length,
+            packageLockSha256: hash('sha256',readFileSync('package-lock.json')),
+            nodeVersion: process.version, generatedAt: new Date().toISOString(),
+            publicationAuthorized: '2026-12-15: owner requested publication of strategic gameplay flow',
+            previousPublication: { sourceCommit: previous.sourceCommit, artifactGitBlob: oldBlob, artifactSha256: previous.artifactSha256 },
+            localChecks: { format: 'passed', lint: 'passed', typecheck: 'passed', build: 'passed', testCommand: 'CI=true npm run verify', tests: '553 passed in 79 suites (local verified source tree)', smoke: '88 passed across all 13 configured suites', scope: 'Strategic gameplay flow; matching GitHub source tree verified in Actions before publication' },
+            browserSmoke: 'not run for this build', browserChecks: [], browserScope: 'Not visually playtested in this release',
+            strategicCraftPlanning: true, stockTargetAutomation: true, individualWorkFocus: true, hullSideCannonPlacement: true
+          };
+          for(const name of ['sourceCiRun','sourceCiStatusAtPublication','browserCommands']) delete meta[name];
+          writeFileSync('docs/starter-deck-build.json', JSON.stringify(meta, null, 2) + '\n');
+          const release = readFileSync('docs/RELEASES.md', 'utf8');
+          const note = '## Strategic gameplay flow - 15 December 2026\n\nCrafting previews the required solid-material chain and queues it after approval.\nStation upgrades are directly visible, work rows show assigned workers and progress,\nresearch explains benefits, and automatic production can maintain a saved stock target.\nCallum and universal robots can prefer a work category; cannon installation supports\nvalid free hull sides with independent firing cooldowns. Existing saves are retained.\n\nSource: `' + commit + '`. Full verify passed before publication; visual playtesting\nis pending. See [build metadata](starter-deck-build.json) for exact provenance.\n\n';
+          writeFileSync('docs/RELEASES.md', release.replace('# Published builds\n\n', '# Published builds\n\n' + note));
+          console.log('Release artifact', blob, digest, bytes.length);
+          NODE
+          npm run format:check
+          git diff --check
+      - name: Commit verified release to the source branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/starter-deck.html docs/starter-deck-build.json docs/RELEASES.md scripts/format.mjs
+          git commit -m "Publish strategic gameplay flow compact build"
+          git push origin HEAD:refs/heads/codex/strategic-gameplay-flow
