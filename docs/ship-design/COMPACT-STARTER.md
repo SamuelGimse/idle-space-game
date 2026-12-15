@@ -166,7 +166,11 @@ machine restoration each use two scrap. Greenhouse restoration uses two silicate
 after Cargo. Iron remains useful for rods, smelting, construction and upgrades.
 Old queued repairs retain their original materials, reservations and progress.
 
-The starter magnet reaches 320 source pixels from the ship center in every direction.
+The starter magnet reaches 680 source pixels from the ship center in every direction.
+This covers the level-one bow cannon firing envelope, including the asteroid
+fragment spawn beyond the impact point, without requiring a second approach.
+Collector upgrades retain their range increases (720 px at level 2, 840 px at
+level 3). Higher cannon upgrades can still require stronger collection equipment.
 Its visible field shares that center. Captured material travels to the physical
 magnet intake on the side of the ship. While actively pulling, a faint field is
 visible even with its menu closed. It disappears when pulling stops. Opening
