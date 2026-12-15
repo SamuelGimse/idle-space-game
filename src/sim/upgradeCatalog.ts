@@ -116,6 +116,8 @@ export function readUpgradeCatalog(session: CrewSession): readonly UpgradeEntry[
     };
   };
   for (const machine of session.industry.installed) {
+    // The native PC already has the shared queue-capacity upgrade above.
+    if (machine.id === 'desk') continue;
     const levels = industryUpgrades
       .filter(
         (entry) =>

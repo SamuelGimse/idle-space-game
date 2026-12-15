@@ -94,6 +94,16 @@ test('a full work queue does not delay or block purchased upgrades', () => {
   expect(session.canOrder).toBe(false);
 });
 
+test('the shared native PC upgrade appears once in the combined catalogue', () => {
+  const entries = readUpgradeCatalog(ready());
+  expect(
+    entries.filter((entry) => entry.action.kind === 'equipment' && entry.action.id === 'computer'),
+  ).toHaveLength(1);
+  expect(
+    entries.some((entry) => entry.action.kind === 'machine' && entry.action.id === 'desk'),
+  ).toBe(false);
+});
+
 test('upgrade payment respects reservations and preserves precision if installation is declined', () => {
   const inventory = new Inventory({ ironOre: 0, ironBar: 2 });
   inventory.restorePrecision({ ironBar: 1 });
