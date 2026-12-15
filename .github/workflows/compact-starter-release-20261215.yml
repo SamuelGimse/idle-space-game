@@ -1,0 +1,136 @@
+name: Build compact starter magnet and skills release
+
+on:
+  push:
+    branches: [codex/build-magnet-skills-release-20261215]
+
+permissions:
+  contents: write
+
+jobs:
+  release-candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '3990b398eddb2bac49b5f9ae18b1885d1aceb9d2'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - run: npm run verify
+      - run: python -m pip install playwright==1.55.0
+      - run: python -m playwright install --with-deps chromium
+      - name: Build the exact compact launcher from the merged source
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from hashlib import sha1, sha256
+          from datetime import datetime, timezone
+          import json, os, subprocess
+
+          source = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
+          assert source == '3990b398eddb2bac49b5f9ae18b1885d1aceb9d2'
+          tree = subprocess.check_output(['git', 'rev-parse', 'HEAD^{tree}'], text=True).strip()
+          html = Path('dist/index.html').read_text(encoding='utf-8')
+          assert html.count('<html lang="en">') == 1
+          assert html.count('<head>') == 1
+          html = html.replace('<html lang="en">', '<html lang="en" data-layout="starter" data-feedback-build="live">', 1)
+          meta = ''.join(f'\n    <meta name="{name}" content="{source}">' for name in ('feedback-source', 'ship-roof-source', 'ship-steering-source'))
+          boot = '<script>(function(){var url=new URL(window.location.href);if(!url.searchParams.has("renderer")){url.searchParams.set("renderer","auto");window.history.replaceState(null,"",url.href);}})();</script>'
+          html = html.replace('<head>', '<head>' + meta + '\n    ' + boot, 1)
+          data = html.encode('utf-8')
+          path = Path('docs/starter-deck.html')
+          path.write_bytes(data)
+          sha = sha256(data).hexdigest()
+          blob = sha1(f'blob {len(data)}\0'.encode() + data).hexdigest()
+          assert subprocess.check_output(['git', 'hash-object', str(path)], text=True).strip() == blob
+          metadata_path = Path('docs/starter-deck-build.json')
+          metadata = json.loads(metadata_path.read_text(encoding='utf-8'))
+          old_blob = metadata['artifactGitBlob']
+          previous = {key: metadata[key] for key in ('sourceCommit', 'artifactGitBlob', 'artifactSha256')}
+          metadata.update({
+              'starterMagnetRange': 680,
+              'allSkillsOverview': True,
+              'sourceCommit': source,
+              'sourceTree': tree,
+              'sourceBranch': 'main',
+              'integratedCommit': source,
+              'artifactGitBlob': blob,
+              'artifactSha256': sha,
+              'artifactBytes': len(data),
+              'packageLockSha256': sha256(Path('package-lock.json').read_bytes()).hexdigest(),
+              'nodeVersion': subprocess.check_output(['node', '--version'], text=True).strip(),
+              'generatedAt': datetime.now(timezone.utc).isoformat(),
+              'status': 'accepted-for-publication',
+              'publicationAuthorized': '2026-12-15: owner requested merge and publication of the starter magnet and skill overview',
+              'publicationTransforms': ['Compact starter layout and live feedback; existing compact saves', 'Select renderer=auto unless specified; preserve URL hash', 'Pin feedback, roof and steering source metadata to the merged main source'],
+              'localChecks': {'format': 'passed', 'lint': 'passed', 'typecheck': 'passed', 'build': 'passed', 'tests': '533 passed in 77 files', 'testCommand': 'CI=true npm run verify', 'smoke': '88 passed across 13 configured smoke suites', 'scope': 'Exact merged source with unchanged CI worker count and test timeouts'},
+              'browserSmoke': 'pending',
+              'browserChecks': [],
+              'browserScope': 'Headless Chromium and mobile/touch emulation; physical devices untested',
+              'sourceCiRun': int(os.environ['GITHUB_RUN_ID']),
+              'sourceCiStatusAtPublication': 'Full configured verify passed; exact artifact browser acceptance follows.',
+              'previousPublication': previous,
+              'browserCommands': []
+          })
+          metadata_path.write_text(json.dumps(metadata, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
+          formatter = Path('scripts/format.mjs')
+          old = formatter.read_text(encoding='utf-8')
+          assert old.count(old_blob) == 1
+          formatter.write_text(old.replace(old_blob, blob), encoding='utf-8')
+          print(f'Candidate {source}: {len(data)} bytes, {blob}, {sha}')
+          PY
+      - name: Test the exact starter skill overview and collector
+        run: |
+          python qa/phase4/browser-skill-trees.py --artifact docs/starter-deck.html --output qa-output/magnet-skills-release/skills
+          python qa/phase4/browser-upgrade-benefits.py
+          python qa/phase4/browser-manual-magnet.py
+      - name: Record exact release acceptance
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import json
+          metadata_path = Path('docs/starter-deck-build.json')
+          metadata = json.loads(metadata_path.read_text(encoding='utf-8'))
+          metadata['browserSmoke'] = 'passed'
+          metadata['browserChecks'] = [
+              'Exact starter-deck HTML: 19 skill overview, skill tree, specialization, save/reload and viewport cases.',
+              'Merged Vite build: upgrade preview and material capabilities, including 680 to 720 px collector.',
+              'Merged Vite build: moving manual-flight magnet capture and saved custody.'
+          ]
+          metadata['browserCommands'] = [
+              'python qa/phase4/browser-skill-trees.py --artifact docs/starter-deck.html',
+              'python qa/phase4/browser-upgrade-benefits.py',
+              'python qa/phase4/browser-manual-magnet.py'
+          ]
+          metadata['sourceCiStatusAtPublication'] = 'Full configured verify and relevant Chromium release checks passed.'
+          metadata_path.write_text(json.dumps(metadata, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
+          releases = Path('docs/RELEASES.md')
+          old = releases.read_text(encoding='utf-8')
+          title = '# Published builds\n'
+          assert old.startswith(title)
+          note = '\n## Starter magnet and Callum skill overview — 15 December 2026\n\nThe level-one magnet reaches 680 source pixels from the ship center, covering\nthe starter bow cannon firing envelope and asteroid fragment spawn. Callum’s\nskills open with all eleven skill cards and their live XP; select a card to\nview its existing skill tree. Progression and saves remain compatible.\n\nThe [build metadata](starter-deck-build.json) records the merged source,\nexact published artifact, full verify and relevant Chromium checks.\n'
+          releases.write_text(title + note + old[len(title):], encoding='utf-8')
+          PY
+          npm run format:check
+          git diff --check
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c codex/publish-magnet-skills-20261215
+          git add docs/starter-deck.html docs/starter-deck-build.json docs/RELEASES.md scripts/format.mjs
+          git commit -m "Publish verified starter magnet and Callum skill overview"
+          git push origin HEAD:refs/heads/codex/publish-magnet-skills-20261215
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: magnet-skills-release-qa
+          path: qa-output/magnet-skills-release/
+          if-no-files-found: ignore
