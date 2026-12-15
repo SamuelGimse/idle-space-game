@@ -387,6 +387,10 @@ export class MiningCannon {
     return ids;
   }
 
+  mountReady(id: string, dt: number, tuning?: Partial<CannonTuning>): boolean {
+    return !!tuning?.beam || (this.mountCooldowns.get(id) ?? 0) <= dt + epsilon;
+  }
+
   wantsPower(
     muzzle: FloorTile,
     direction: FiringDirection = null,
@@ -684,10 +688,16 @@ export class MiningCannon {
       context.grantedWatts < settings.watts
     )
       return captured;
+    for (const [id, cooldown] of this.mountCooldowns)
+      this.mountCooldowns.set(id, Math.max(0, cooldown - dt));
     if (context.mountId && !settings.beam) {
-      for (const [id, cooldown] of this.mountCooldowns)
-        this.mountCooldowns.set(id, Math.max(0, cooldown - dt));
-      if ((this.mountCooldowns.get(context.mountId) ?? 0) > epsilon) return captured;
+      if ((this.mountCooldowns.get(context.mountId) ?? 0) > epsilon) {
+        this.cooldown = Math.min(
+          this.settings.cooldownSeconds,
+          Math.max(0, ...this.mountCooldowns.values()),
+        );
+        return captured;
+      }
     } else if (!settings.beam) {
       this.cooldown = Math.max(0, this.cooldown - dt);
       if (this.cooldown > epsilon) return captured;

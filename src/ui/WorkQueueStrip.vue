@@ -53,7 +53,8 @@ const jobs = computed(() =>
           @click="emit('open')"
         >
           <span>{{ job.label }}</span>
-          <small>{{ job.percent === null ? job.text : job.percent + '%' }}</small>
+          <small>{{ job.worker }} · {{ job.text
+          }}{{ job.percent === null ? '' : ' · ' + job.percent + '%' }}</small>
           <progress
             v-if="job.percent !== null"
             :value="job.progress ?? 0"

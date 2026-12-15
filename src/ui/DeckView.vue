@@ -1400,6 +1400,7 @@ function changeTransportPolicy(event: Event): void {
               :progress="crewProgress"
               @engineering-branch="chooseEngineeringBranch"
               @specialization="chooseSkillBranch"
+              @work-focus="surveySession.setCallumWorkFocus($event)"
               @alien-lab="show('alienLab')"
             />
             <IndustryPanel
@@ -1644,6 +1645,7 @@ function changeTransportPolicy(event: Event): void {
               @priority="setMachinePriority"
               @automatic-material="setAutomaticSmeltingMaterial"
               @machine-auto="surveySession.setIndustryAutomatic('furnace', $event)"
+              @stock-target="surveySession.setIndustryStockTarget('furnace', $event)"
               @order="orderSmelt"
               @upgrade="requestUpgrade"
               @cancel="cancelProduction"
@@ -2330,7 +2332,7 @@ function changeTransportPolicy(event: Event): void {
                 >
                   {{
                     furnace.condition === 'Unrestored'
-                      ? 'Use scrap to restore Smelter'
+                      ? 'Restore Smelter'
                       : 'Reclaim scrap at Smelter'
                   }}
                 </button>

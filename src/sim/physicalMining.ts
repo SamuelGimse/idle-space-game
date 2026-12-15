@@ -190,7 +190,11 @@ export class PhysicalMining {
   }
 
   get canOperateCannon(): boolean {
-    return !this.world.starterDeck || this.damagedCannons.size < bowCannonIds.length;
+    return (
+      !this.world.starterDeck ||
+      this.damagedCannons.size < bowCannonIds.length ||
+      this.additionalCannons().length > 0
+    );
   }
 
   get bufferedCount(): number {
@@ -425,8 +429,11 @@ export class PhysicalMining {
     const poweredBow = bow.filter(
       (mount) => (mount.tuning.watts ?? this.cannon.settings.watts) <= available - collector,
     );
-    const selected = poweredBow.length
-      ? poweredBow[(this.cannon.shotSequence - 1) % poweredBow.length]
+    const readyMounts = poweredBow.filter((mount) =>
+      this.cannon.mountReady(mount.id, dt, mount.tuning));
+    const firingMounts = readyMounts.length ? readyMounts : poweredBow;
+    const selected = firingMounts.length
+      ? firingMounts[(this.cannon.shotSequence - 1) % firingMounts.length]
       : undefined;
     const charging =
       this.canOperateCannon &&

@@ -186,7 +186,7 @@ function setFilter(kind: typeof filter.value): void {
           <strong><PixelIcon
             :name="jobIcons[row.kind]"
           />{{ row.label }}</strong>
-          <small>{{ row.text }}</small>
+          <small>{{ row.worker }} · {{ row.text }}</small>
           <progress
             v-if="row.progress !== null"
             :value="row.progress"

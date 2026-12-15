@@ -67,6 +67,7 @@ const emit = defineEmits<{
   priority: [priority: MachinePriority];
   automaticMaterial: [material: AutomaticSmeltingMaterial];
   machineAuto: [recipe: MachineAutomaticRecipe | null];
+  stockTarget: [target: number | null];
   cancel: [id: string];
   pause: [id: string, paused: boolean];
   orderPriority: [id: string];
@@ -112,11 +113,7 @@ function assign(id: string, event: Event): void {
         type="button"
         @click="emit('useScrap')"
       >
-        {{
-          furnace.condition === 'Unrestored'
-            ? 'Use scrap to restore Smelter'
-            : 'Reclaim scrap at Smelter'
-        }}
+        {{ furnace.condition === 'Unrestored' ? 'Restore Smelter' : 'Reclaim scrap at Smelter' }}
       </button>
     </template>
     <FurnaceConsole
@@ -132,6 +129,7 @@ function assign(id: string, event: Event): void {
       @priority="emit('priority', $event)"
       @automatic-material="emit('automaticMaterial', $event)"
       @machine-auto="emit('machineAuto', $event)"
+      @stock-target="emit('stockTarget', $event)"
       @inspect="emit('inspect')"
       @work="emit('work')"
       @upgrade="emit('upgrade', $event)"

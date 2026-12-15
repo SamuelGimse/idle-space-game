@@ -4,6 +4,8 @@ import {
   type BuildKind,
 } from '../sim/buildQueue.ts';
 import {
+  extractionRecipes,
+  fixtureRecipes,
   industryRecipes,
   technologies,
 } from './industryCatalog.ts';
@@ -218,4 +220,25 @@ export function materialCapabilities(material: MaterialId): Capability {
   };
   cache.set(key, result);
   return result;
+}
+
+/** Explain research through the real products and equipment enabled by the catalogue. */
+export function researchBenefits(id: string) {
+  const entries = [...industryRecipes, ...extractionRecipes, ...fixtureRecipes]
+    .filter((entry) => entry.technology === id)
+    .map((entry) => {
+      const functionReadout = entry.output
+        ? materialCapabilities(entry.output.material)
+        : deviceCapabilities(entry.installs ?? entry.label);
+      return {
+        name: entry.label,
+        use: [
+          functionReadout.summary,
+          ...functionReadout.products.slice(0, 3).map((product) => product.name),
+        ].join(' '),
+      };
+    });
+  return entries.filter(
+    (entry, index) => entries.findIndex((other) => other.name === entry.name) === index,
+  );
 }
