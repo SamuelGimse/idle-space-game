@@ -31,6 +31,7 @@ def fixture():
       const session = new CrewSession(createStarterHome(false));
       const save = session.snapshot();
       save.production.stock = { ironOre: 0, ironBar: 20, copperBar: 20, glass: 5, silicates: 8 };
+      save.industry.technologies = ['T00', 'T01'];
       session.restore(save);
       session.director.setClock(420);
       process.stdout.write(JSON.stringify(session.snapshot()));

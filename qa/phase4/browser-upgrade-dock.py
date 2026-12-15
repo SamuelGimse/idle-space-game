@@ -32,7 +32,16 @@ def button(page, name):
     return page.get_by_role('button', name=name, exact=True)
 
 
+def rewards(page):
+    for _ in range(12):
+        modal=page.locator('dialog.reward-modal[open]')
+        if not modal.count():return
+        modal.get_by_role('button',name='Continue',exact=True).click()
+    expect(page.locator('dialog.reward-modal[open]')).to_have_count(0)
+
+
 def export(page):
+    rewards(page)
     button(page, 'Menu').click();button(page, 'Settings').click()
     with page.expect_download() as download:
         button(page, 'Save file').click()
@@ -44,6 +53,7 @@ def export(page):
 def bench(page, data):
     button(page, 'Menu').click();button(page, 'Fit ship').click();button(page, 'Close menu').click()
     page.clock.run_for(100)
+    rewards(page)
     box = page.locator('canvas.deck').bounding_box();scale = min(box['width']/712, box['height']/544, 4)
     point = data['bench']
     page.locator('canvas.deck').click(position={
