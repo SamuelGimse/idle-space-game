@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import {
   computed,
+  nextTick,
   ref,
-  watch,
 } from 'vue';
 
 import {
@@ -116,10 +116,27 @@ const skills = {
 type BranchId = 'a' | 'b' | EngineeringBranch;
 type Milestone = { level: number; label: string; detail: string };
 type Branch = { id: BranchId; name: string; effects: readonly Milestone[] };
-const startingSkill =
-  [...props.progress.skills].sort((a, b) => b.level - a.level || b.earned - a.earned)[0]?.skill ??
-  'mechanics';
-const selectedSkill = ref<CrewSkill>(startingSkill);
+const overviewOpen = ref(true);
+const selectedSkill = ref<CrewSkill>('mechanics');
+const overviewButtons = ref<HTMLButtonElement[]>([]);
+const overviewBack = ref<HTMLButtonElement | null>(null);
+const overview = computed(() =>
+  props.progress.skills.map((entry) => ({
+    ...entry,
+    ...skills[entry.skill],
+    experience: experienceText(entry.earned, entry.required),
+    accessibleLabel:
+      skills[entry.skill].name +
+      ' skill tree, level ' +
+      entry.level +
+      ', ' +
+      experienceText(entry.earned, entry.required),
+    speedBonus: entry.speed > 1 ? '+' + ((entry.speed - 1) * 100).toFixed(1) + '% speed' : '',
+    path:
+      entry.skill === 'engineering'
+        ? props.progress.engineering.branch && branchCards[props.progress.engineering.branch].name
+        : entry.branch && entry.choices?.[entry.branch === 'a' ? 0 : 1].name,
+  })));
 const current = computed(() =>
   props.progress.skills.find((entry) => entry.skill === selectedSkill.value));
 const info = computed(() => skills[selectedSkill.value]);
@@ -147,13 +164,7 @@ const branches = computed<readonly Branch[]>(() => {
   );
 });
 const previewId = ref<BranchId>('a');
-watch(
-  selectedSkill,
-  () => {
-    previewId.value = activeBranch.value ?? branches.value[0]?.id ?? 'a';
-  },
-  { immediate: true },
-);
+
 const preview = computed(
   () => branches.value.find((branch) => branch.id === previewId.value) ?? branches.value[0],
 );
@@ -202,6 +213,20 @@ const milestones = computed<readonly Milestone[]>(() => {
     },
   ];
 });
+async function openSkill(skill: CrewSkill): Promise<void> {
+  selectedSkill.value = skill;
+  previewId.value = activeBranch.value ?? branches.value[0]?.id ?? 'a';
+  overviewOpen.value = false;
+  await nextTick();
+  overviewBack.value?.focus();
+}
+async function openOverview(): Promise<void> {
+  overviewOpen.value = true;
+  await nextTick();
+  overviewButtons.value
+    .find((button) => button.id === 'skill-overview-' + selectedSkill.value)
+    ?.focus();
+}
 function choose(): void {
   const branch = preview.value;
   if (!branch || !canChoose.value || chosen.value) return;
@@ -232,7 +257,7 @@ function experienceText(earned: number, required: number): string {
 <template>
   <section
     class="skills"
-    :class="selectedSkill"
+    :class="overviewOpen ? undefined : selectedSkill"
     aria-label="Callum skills"
   >
     <ReadoutGauge
@@ -242,26 +267,73 @@ function experienceText(earned: number, required: number): string {
       :maximum="progress.overall.required"
       :description="experienceText(progress.overall.earned, progress.overall.required)"
     />
-    <label
-      class="skill-selector"
+    <ul
+      v-if="overviewOpen"
+      class="skill-overview"
+      aria-label="All skills"
     >
-      <span>Skill tree</span>
-      <select
-        v-model="selectedSkill"
-        aria-label="Skill tree"
+      <li
+        v-for="entry in overview"
+        :key="entry.skill"
       >
-        <option
-          v-for="entry in progress.skills"
-          :key="entry.skill"
-          :value="entry.skill"
+        <button
+          :id="'skill-overview-' + entry.skill"
+          ref="overviewButtons"
+          class="skill-card"
+          :class="entry.skill"
+          type="button"
+          :title="entry.source"
+          :aria-label="entry.accessibleLabel"
+          @click="openSkill(entry.skill)"
         >
-          {{ skills[entry.skill].name }}
-        </option>
-      </select>
-    </label>
+          <span
+            class="overview-heading"
+          >
+            <PixelIcon
+              :name="entry.icon"
+            />
+            <strong>{{ entry.name }}</strong>
+            <b
+              class="level-badge"
+            >L{{ entry.level }}</b>
+          </span>
+          <progress
+            :value="entry.earned"
+            :max="entry.required"
+            :aria-label="entry.name + ' XP'"
+          />
+          <span
+            class="overview-xp"
+          >{{ entry.experience }}</span>
+          <span
+            v-if="entry.bonus || entry.speedBonus"
+            class="overview-bonus"
+          >
+            <span
+              v-if="entry.bonus"
+            >{{ entry.bonus }}</span>
+            <span
+              v-if="entry.speedBonus"
+            >{{ entry.speedBonus }}</span>
+          </span>
+          <span
+            v-if="entry.path"
+            class="overview-path"
+          >{{ entry.path }}</span>
+        </button>
+      </li>
+    </ul>
     <template
-      v-if="current"
+      v-else-if="current"
     >
+      <button
+        ref="overviewBack"
+        class="overview-back"
+        type="button"
+        @click="openOverview"
+      >
+        ← All skills
+      </button>
       <article
         class="skill-root"
         :aria-label="info.name + ' progress'"
@@ -428,19 +500,26 @@ function experienceText(earned: number, required: number): string {
   color: var(--ui-text, #dce6dc);
   overflow-wrap: normal;
 }
-.skills.mechanics {
+.skills.mechanics,
+.skill-card.mechanics {
   --accent: #83c8b6;
 }
 .skills.engineering,
-.skills.piloting {
+.skills.piloting,
+.skill-card.engineering,
+.skill-card.piloting {
   --accent: #e2b77b;
 }
 .skills.crafting,
-.skills.mining {
+.skills.mining,
+.skill-card.crafting,
+.skill-card.mining {
   --accent: #e4a47e;
 }
 .skills.robotics,
-.skills.alienResearch {
+.skills.alienResearch,
+.skill-card.robotics,
+.skill-card.alienResearch {
   --accent: #97bde0;
 }
 .skills > * {
@@ -452,32 +531,76 @@ function experienceText(earned: number, required: number): string {
 .overall :deep(.label) {
   font-size: 10px;
 }
-.skill-selector {
-  position: sticky;
-  top: 0;
-  z-index: 2;
+.skill-overview {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 172px), 1fr));
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.skill-overview li {
   min-width: 0;
-  padding-block: 6px;
-  background: var(--ui-surface, #101a20);
+}
+.skills .skill-overview .skill-card {
+  display: grid;
+  align-content: start;
+  justify-items: stretch;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 72px;
+  padding: 8px;
+  border: 1px solid var(--ui-border, #395157);
+  border-top: 2px solid var(--accent);
+  border-radius: 5px;
+  background: #16252a;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.overview-heading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #e4eadc;
+}
+.overview-heading strong {
+  font-weight: 600;
+  overflow-wrap: break-word;
+}
+.overview-heading .level-badge {
+  padding: 2px 5px;
+  white-space: nowrap;
+}
+.overview-xp,
+.overview-bonus,
+.overview-path {
   font-size: 11px;
+  line-height: 1.35;
+  overflow-wrap: break-word;
+}
+.overview-xp {
   color: var(--ui-muted, #a1b7b1);
 }
-.skill-selector select {
-  width: 100%;
-  min-width: 0;
+.overview-bonus {
+  display: grid;
+  gap: 2px;
+  color: var(--accent);
+}
+.overview-path {
+  color: #b3d8b9;
+}
+.skills button.overview-back:enabled {
+  justify-self: start;
   min-height: 44px;
-  padding: 7px 10px;
-  border: 1px solid #557166;
-  border-radius: 5px;
-  background: #182a2e;
-  color: #e1eadd;
-  font:
-    500 16px/1.3 'Fira Code',
-    monospace;
+  padding: 8px 12px;
 }
 .skill-root {
   padding: 10px;
@@ -524,7 +647,8 @@ h4 {
   color: var(--ui-muted, #a1b7b1);
   font-size: 11px;
 }
-.skill-root progress {
+.skill-root progress,
+.skill-card progress {
   display: block;
   width: 100%;
   height: 6px;
@@ -747,11 +871,6 @@ progress::-moz-progress-bar {
   min-height: 44px;
 }
 @media (min-width: 640px) {
-  .skill-selector {
-    grid-template-columns: auto minmax(180px, 1fr);
-    align-items: center;
-    gap: 12px;
-  }
   .branch-name {
     font-size: 14px;
   }
