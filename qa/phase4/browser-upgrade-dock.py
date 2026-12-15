@@ -95,6 +95,7 @@ def run(browser, url, width, height, data):
     assert len(history)==1 and history[0]['status']=='completed',history
     assert upgraded['production']['stock']['ironBar']==99
     button(page,'Skills').click();expect(page.locator('.skills')).to_be_visible()
+    expect(page.locator('.skill-overview .skill-card')).to_have_count(11)
     button(page,'Research').click()
     expect(page.get_by_role('group',name='Technology catalogue')).to_be_visible()
     expect(button(page,'Research Workshop Methods')).to_be_enabled()
