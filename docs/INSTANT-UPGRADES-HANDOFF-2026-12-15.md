@@ -99,8 +99,40 @@ tested. CI on the pushed PR remains an independent result.
 
 ## Acceptance and next step
 
-Requested source behavior and local checks pass. The branch is ready for owner
-review and acceptance. Main and the immutable published HTML editions remain
-unchanged by this implementation. After acceptance, merge this exact source and
-build the compact release from current main, preserving the normal save
-namespace, other releases and their immutable pins.
+Requested source behavior and local checks pass. The owner explicitly accepted
+**Publish this update** on 15 December. PR #126 merged as
+`0376d23129752c42a5eba7d65cb9095b8ec73631`; the release is built from that exact
+current main source on `codex/publish-instant-upgrades`.
+
+The compact HTML adds only the existing starter/live flags, renderer-auto URL
+bootstrap and source meta tags to the Vite output. The normal save namespace is
+preserved. Other published editions and approved assets are unchanged.
+
+- Artifact: 24,029,324 bytes.
+- SHA-256: `d1b6b1cd8d840af09123cece3dba02d3cf8c94664676b9de5ce9411251f62f1c`.
+- Git blob: `7b004083b756ab5e21dba4d597d5151bf752ec68`.
+- Exact-release upgrade/research/dock checks passed all five viewport sizes;
+  default targets/Settings/flight and Auto production passed four sizes. Roof,
+  automatic cutaway and blocked-storage checks passed WebGL2 and Canvas at
+  desktop and phone sizes. A byte-identical release copy passed full-scene GPU,
+  explicit Canvas, resize and unavailable/context-loss fallback checks.
+- Release QA acknowledges normal live reward dialogs through their Continue
+  button, retaining real pointer interactions and frozen-time purchase checks.
+- Source CI [49551783468](https://github.com/SamuelGimse/idle-space-game/actions/runs/49551783468)
+  passed **548 tests in 78 files**, full verify, independent smoke, offline build,
+  format, lint, types and build. Its older seeded Industry browser fixture assumed
+  automatic T01; the publication updates that fixture to declare its researched
+  setup explicitly. The new research-lock tests continue to require real T01
+  completion. The corrected seeded Industry browser scenario passed locally,
+  including paid Frame crafting, research, tanks, original robots and Auto glass.
+  The publication CI reruns the corrected fixture and remaining
+  browser suites independently.
+
+Publication files: `docs/starter-deck.html`, `docs/starter-deck-build.json`, its
+pin in `scripts/format.mjs`, `docs/RELEASES.md` and this handoff. QA-only follow-ups
+are `qa/phase4/browser-upgrade-dock.py` and `browser-industry.py`.
+
+Next owner step: physical-phone/iOS playtest of the five-button dock and instant
+upgrade flow. Live deployment evidence and the remote merge SHA are reported in
+the owner chat after publication; do not infer a green complete CI run from its
+passing code jobs or local browser checks alone.

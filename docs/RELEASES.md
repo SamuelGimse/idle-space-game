@@ -1,5 +1,20 @@
 # Published builds
 
+## Instant upgrades and direct research — 15 December 2026
+
+Compact upgrades apply as soon as they are bought, after checking their materials
+and unlock requirements. The bottom row is Radar / Upgrades / Research / Skills /
+Menu. Upgrades gathers equipment, machines, Pip's tools and restored finds.
+
+Workshop restoration no longer grants Workshop Methods automatically. New Frame
+and Circuit unlocks require completed research, including in Auto mode. Existing
+saves retain recorded knowledge and paid work. This release also retains the
+680-pixel starter magnet and all-eleven-skills overview.
+
+Merged source `0376d23129752c42a5eba7d65cb9095b8ec73631` is pinned by the
+[build metadata](starter-deck-build.json). The [handoff](INSTANT-UPGRADES-HANDOFF-2026-12-15.md)
+records owner acceptance, exact-artifact checks and remaining physical-device QA.
+
 ## Starter magnet and Callum skill overview — 15 December 2026
 
 The level-one magnet reaches 680 source pixels from the ship center, covering
