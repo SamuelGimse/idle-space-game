@@ -1,5 +1,15 @@
 # Published builds
 
+## Starter magnet and Callum skill overview — 15 December 2026
+
+The level-one magnet reaches 680 source pixels from the ship center, covering
+the starter bow cannon firing envelope and asteroid fragment spawn. Callum’s
+skills open with all eleven skill cards and their live XP; select a card to
+view its existing skill tree. Progression and saves remain compatible.
+
+The [build metadata](starter-deck-build.json) records the merged source,
+exact published artifact, full verify and relevant Chromium checks.
+
 ## Classic manual flight restored — 15 December 2026
 
 WASD and the touch arrows move the ship up, left, down and right on the screen
