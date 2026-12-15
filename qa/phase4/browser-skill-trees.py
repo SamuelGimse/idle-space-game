@@ -52,6 +52,35 @@ def open_skills(page):
     return skills
 
 
+def skill_overview(skills):
+    overview = skills.get_by_role('list', name='All skills')
+    expect(overview).to_be_visible()
+    cards = overview.locator('button.skill-card')
+    expect(cards).to_have_count(len(SKILLS))
+    assert set(cards.evaluate_all("(cards)=>cards.map(card=>card.id.replace('skill-overview-', ''))")) == set(SKILLS)
+    for card in cards.all():
+        expect(card.locator('.level-badge')).to_contain_text('L')
+        expect(card.locator('.overview-xp')).to_contain_text('XP')
+        assert card.locator('progress').evaluate('(bar)=>bar.max > 0 && bar.value >= 0')
+    assert skills.locator('.skill-root').count() == 0
+    assert overview.evaluate('(el)=>el.scrollWidth <= el.clientWidth + 1')
+    return overview
+
+
+def select_skill(page, skills, skill):
+    back = button(skills, '← All skills')
+    if back.is_visible():
+        inside(page, back)
+        back.click()
+    overview = skill_overview(skills)
+    card = overview.locator(f'button#skill-overview-{skill}')
+    inside(page, card)
+    card.click()
+    expect(back).to_be_focused()
+    expect(overview).to_have_count(0)
+    expect(skills.locator('.skill-root')).to_be_visible()
+
+
 def inside(page, item):
     item.scroll_into_view_if_needed()
     box = item.bounding_box()
@@ -96,10 +125,9 @@ def run(browser, url, width, height, mode, output):
     page.clock.run_for(17)
     skills = open_skills(page)
     page.screenshot(path=output / f'initial-{mode}-{width}x{height}.png')
-    selector = skills.get_by_role('combobox', name='Skill tree')
-    assert selector.locator('option').count() == 11
+    skill_overview(skills)
     for skill in SKILLS:
-        selector.select_option(skill)
+        select_skill(page, skills, skill)
         expect(skills.locator('.skill-root')).to_be_visible()
         assert skills.locator('.skill-root').count() == 1
         assert skills.evaluate('(el)=>el.scrollWidth <= el.clientWidth + 1')
@@ -110,7 +138,7 @@ def run(browser, url, width, height, mode, output):
             assert name.bounding_box()['width'] >= 85, name.bounding_box()
             assert name.bounding_box()['height'] < 80, name.inner_text()
 
-    selector.select_option('piloting')
+    select_skill(page, skills, 'piloting')
     panel = page.locator('.skills-panel')
     page.locator('.bar-content').evaluate('(el)=>el.scrollTop=0')
     page.screenshot(path=output / f'piloting-{mode}-{width}x{height}.png')
@@ -127,7 +155,7 @@ def run(browser, url, width, height, mode, output):
         assert skills.locator('.skill-path li.active').count() == (3 if mode == 'master' else 1)
         skills.locator('.skill-path li').last.scroll_into_view_if_needed()
         page.screenshot(path=output / f'perks-{mode}-{width}x{height}.png')
-        selector.select_option('engineering')
+        select_skill(page, skills, 'engineering')
         if mode == 'locked-engineering':
             expect(button(skills, 'Bring the Build PC online')).to_be_disabled()
         else:
@@ -147,15 +175,14 @@ def run(browser, url, width, height, mode, output):
         page.reload()
         expect(page.locator('canvas.deck')).to_be_visible()
         skills = open_skills(page)
-        selector = skills.get_by_role('combobox', name='Skill tree')
-        selector.select_option('piloting')
+        select_skill(page, skills, 'piloting')
         expect(button(skills, 'Preview Long-distance Pilot')).to_have_attribute('aria-pressed', 'true')
         expect(button(skills, 'Selected specialization')).to_be_disabled()
 
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     assert not errors, errors
     context.close()
-    print(f'PASS skill trees: {mode}, 11 skills, readable paths/choices/save {width}x{height}', flush=True)
+    print(f'PASS skill trees: {mode}, 11 visible overview cards, readable paths/choices/save {width}x{height}', flush=True)
 
 
 def main():

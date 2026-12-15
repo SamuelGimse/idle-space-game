@@ -103,8 +103,8 @@ test('next collector preview retains installed collector bonuses and infinite ca
     new Inventory({ ironOre: 0, ironBar: 0 }),
   );
   mining.additionalCollectors = () => 2;
-  expect(mining.collector.range).toBe(400);
-  expect(mining.collectorNext?.range).toBe(440);
+  expect(mining.collector.range).toBe(760);
+  expect(mining.collectorNext?.range).toBe(800);
   expect(mining.collectorNext?.speed).toBe(90);
   expect(mining.readout.bufferCapacity).toBeNull();
 });

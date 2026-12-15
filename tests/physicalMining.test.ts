@@ -762,7 +762,7 @@ test('returning to an exhausted field reaches actual loose ore beyond the former
           parentId: 'asteroid',
           ordinal: 0,
           quantity: 1,
-          position: { x: asteroid.position.x - 236, y: asteroid.position.y + 10 },
+          position: { x: asteroid.position.x - 720, y: asteroid.position.y + 10 },
           velocity: { x: 0, y: 0 },
         },
       ],
@@ -809,12 +809,12 @@ test('compact magnet detects all directions from ship center and pulls into the 
     const mining = new PhysicalMining(world, universe, inventory, () => turn);
     const intake = rotateShipPoint(mounts.collector, turn);
     const intakeDistance = Math.hypot(intake.x, intake.y);
-    const outside = { x: (intake.x / intakeDistance) * 321, y: (intake.y / intakeDistance) * 321 };
+    const outside = { x: (intake.x / intakeDistance) * 681, y: (intake.y / intakeDistance) * 681 };
     const points = [
-      { x: -300, y: 0 },
-      { x: 300, y: 0 },
-      { x: 0, y: -300 },
-      { x: 0, y: 300 },
+      { x: -660, y: 0 },
+      { x: 660, y: 0 },
+      { x: 0, y: -660 },
+      { x: 0, y: 660 },
       outside,
     ];
     const fragments = points.map((position, ordinal) => ({
@@ -835,7 +835,7 @@ test('compact magnet detects all directions from ship center and pulls into the 
         fragments,
       },
     });
-    equal(mining.collector.range, 320);
+    equal(mining.collector.range, 680);
     deepStrictEqual(mining.visuals?.collector.rangeOrigin, { x: 0, y: 0 });
     equal(mining.visuals?.collector.x, mounts.collector.x);
     equal(mining.visuals?.collector.y, mounts.collector.y);
@@ -863,6 +863,39 @@ test('compact magnet detects all directions from ship center and pulls into the 
     deepStrictEqual(restored.cannon.fragments[0]?.position, outside);
   }
 });
+
+test('level-one magnet collects every asteroid fragment near the maximum bow firing distance without moving', () => {
+  for (const forward of [false, true]) {
+    for (const id of ['cannon-port', 'cannon-starboard'] as const) {
+      const world = createStarterHome(false);
+      const universe = new Universe(true);
+      const inventory = new Inventory({ ironOre: 0, ironBar: 0 });
+      const mining = new PhysicalMining(world, universe, inventory);
+      const asteroid = universe.target('asteroid');
+      const mounts = miningMounts(world, forward ? new Set([id]) : undefined);
+      const mount = mounts?.bow.find((entry) => entry.id === id);
+      ok(asteroid && mount);
+      ok(mining.repairCannon(id));
+      if (forward) ok(mining.moveCannon(id));
+      const muzzleDistance = Math.hypot(mount.muzzle.x, mount.muzzle.y);
+      const distance = mining.cannon.settings.range + asteroid.radius - 8;
+      const position = {
+        x: asteroid.position.x - mount.muzzle.x * (1 + distance / muzzleDistance),
+        y: asteroid.position.y - mount.muzzle.y * (1 + distance / muzzleDistance),
+      };
+      ok(Math.hypot(asteroid.position.x - position.x, asteroid.position.y - position.y) > 320);
+      ok(mining.collector.range >= muzzleDistance + mining.cannon.settings.range + 76 + 2);
+      for (let step = 0; step < 30 * 180; step++) {
+        mining.tick(simulationStep, position, true, 100);
+        if (mining.cannon.collectedIds.length === asteroid.stock) break;
+      }
+      equal(universe.remaining(asteroid.id), 0);
+      equal(mining.cannon.fragments.length, 0);
+      equal(mining.cannon.collectedIds.length, asteroid.stock);
+      equal(inventory.view('ironOre').total, 0);
+    }
+  }
+}, 30_000);
 
 for (const speed of [0, 86, 192, 384]) {
   test('collector completes asteroid-fragment pulls at ship speed ' + speed, () => {
