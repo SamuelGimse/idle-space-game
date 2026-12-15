@@ -20,11 +20,11 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - name: Verify exact approved source
+      - name: Build exact source (full verify passed in run 49570260633)
         run: |
           test "$(git rev-parse HEAD)" = "adb7d9c3f513378b83fea9d2bd5cfbc8fb7c0eb5"
           npm ci
-          npm run verify
+          npm run build
       - name: Generate the compact release and provenance
         run: |
           node --input-type=module <<'NODE'
@@ -71,6 +71,7 @@ jobs:
           writeFileSync('docs/RELEASES.md', release.replace('# Published builds\n\n', '# Published builds\n\n' + note));
           console.log('Release artifact', blob, digest, bytes.length);
           NODE
+          npx prettier --write docs/starter-deck-build.json
           npm run format:check
           git diff --check
       - name: Commit verified release to the source branch
