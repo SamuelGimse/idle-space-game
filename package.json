@@ -14,6 +14,7 @@
     "typecheck": "vue-tsc --noEmit",
     "test": "vitest run",
     "build": "vite build",
+    "build:v2": "vite build --config vite.v2.config.ts",
     "preview": "vite preview",
     "verify": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run build && npm run smoke:13 && npm run smoke:19 && npm run smoke:23 && npm run smoke:23c && npm run smoke:23d && npm run smoke:23e && npm run smoke:28 && npm run smoke:32 && npm run smoke:32a && npm run smoke:42 && npm run smoke:42b && npm run smoke:42c && npm run smoke:42d",
     "smoke:09b": "node --experimental-strip-types scripts/smoke-09b.mjs",
@@ -37,12 +38,14 @@
   },
   "dependencies": {
     "@fontsource-variable/fira-code": "^5.3.1",
+    "three": "^0.187.0",
     "vue": "3.5.47"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",
     "@stylistic/eslint-plugin": "6.1.0",
     "@types/node": "^24.0.0",
+    "@types/three": "^0.187.0",
     "@vitejs/plugin-vue": "6.1.1",
     "eslint": "10.16.0",
     "eslint-plugin-simple-import-sort": "14.0.0",

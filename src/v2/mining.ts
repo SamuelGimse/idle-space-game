@@ -1,0 +1,312 @@
+import type {
+  Game,
+} from './game.ts';
+import {
+  flies,
+  type FlightTool,
+  type Miner,
+  points,
+} from './miners.ts';
+import {
+  gain,
+} from './progression.ts';
+import {
+  type Body,
+  distance,
+  isOre,
+  type Ore,
+  type Point,
+  span,
+  vicinity,
+} from './space.ts';
+import {
+  magnetRadius,
+  profile,
+  toolPerformance,
+} from './toolStats.ts';
+export const remaining = (g: Game, b: Body) => g.remaining[b.id] ?? b.stock;
+
+// All positions, cargo and countdowns live in the save, independent of renderer or frame rate.
+export type MiningFlight = Point & {
+  kind: FlightTool;
+  slot: number;
+  tier?: number;
+  lane?: number;
+  lift?: number;
+  body: Body;
+  start: Point;
+  phase: 'out' | 'work' | 'home';
+  elapsed: number;
+  duration: number;
+  visited: string[];
+  pulses: number;
+  cargo: number;
+  heading: number;
+};
+function collect(g: Game, item: Ore, count: number) {
+  if (!count) return;
+  g.stock[item] += count;
+  const recent = g.receipts.find((r) => r.item === item && g.time - r.time < 0.32);
+  if (recent) recent.count += count;
+  else g.receipts.push({ time: g.time, item, count });
+}
+import {
+  bonus,
+} from './bots.ts';
+function chip(g: Game, b: Body, requested: number, slot: number, tool: Miner | null) {
+  if (!isOre(b.kind)) return 0;
+  const before = remaining(g, b),
+    count = Math.min(before, requested);
+  if (!count) return 0;
+  g.hits.push({ body: b, time: g.time, slot, before, count, ...(tool ? { tool } : {}) });
+  g.remaining[b.id] = before - count;
+  g.mined += count;
+  gain(g, count, count * 0.1);
+  if (tool !== 'drone') {
+    // A single recoverable stack per asteroid keeps uncollected fields compact in saves.
+    const pile = g.fragments.find((bit) => !bit.caught && bit.source === b.id);
+    if (pile) pile.count = (pile.count ?? 1) + count;
+    else {
+      const r = b.radius * 0.61 * rockSize(before / b.stock);
+      g.fragments.push({
+        item: b.kind,
+        count,
+        caught: false,
+        source: b.id,
+        x: b.x + r * Math.cos(g.time),
+        y: b.y + r * Math.sin(g.time),
+      });
+    }
+  }
+  return count;
+}
+
+function flyTo(f: MiningFlight, b: Body) {
+  f.start = { x: f.x, y: f.y };
+  f.body = b;
+  f.elapsed = 0;
+  f.phase = 'out';
+  const speeds = {
+    bomb: 285,
+    pellet: 810,
+    bounce: 635,
+    seeker: 395,
+    drone: 305,
+    dart: 520,
+    saw: 440,
+    vortex: 340,
+  };
+  const tier = f.tier ?? 0;
+  const speed = f.kind === 'bounce' ? 1 + tier * 0.085 : f.kind === 'drone' ? 1 + tier * 0.045 : 1;
+  f.duration = Math.max(0.24, distance(f, b) / (speeds[f.kind] * speed)) + (f.lane ?? 0) * 0.055;
+  f.heading = Math.atan2(b.y - f.y, b.x - f.x);
+}
+function fire(g: Game, kind: FlightTool, slot: number, body: Body, tier: number, lane: number) {
+  const mount = points[slot];
+  if (!mount) return;
+  const dx = mount.x * 0.72 * (g.design ? 0.75 : 0.84),
+    dy = -mount.y * 0.72 * (g.design ? 0.46 : 0.51);
+  const c = Math.cos(g.angle),
+    s = Math.sin(g.angle);
+  const f: MiningFlight = {
+    kind,
+    slot,
+    body,
+    tier,
+    lane,
+    phase: 'out',
+    start: g.position,
+    elapsed: 0,
+    duration: 0,
+    visited: [],
+    pulses: 0,
+    cargo: 0,
+    heading: 0,
+    x: g.position.x + c * dx - s * dy,
+    y: g.position.y + s * dx + c * dy,
+  };
+  flyTo(f, body);
+  g.flights.push(f);
+}
+function rocksNear(g: Game, origin: Point, radius: number) {
+  return vicinity(origin, Math.ceil(radius / span))
+    .filter((b) => isOre(b.kind) && remaining(g, b) > 0 && distance(origin, b) <= radius)
+    .sort((a, b) => distance(origin, a) - distance(origin, b));
+}
+function updateFlight(g: Game, f: MiningFlight, dt: number) {
+  f.elapsed += dt;
+  const { kind, slot } = f;
+  const stats = profile(kind, f.tier ?? 0);
+  if (f.phase === 'home') {
+    const d = distance(f, g.position);
+    if (d < 12 + dt * 480) {
+      if (isOre(f.body.kind)) collect(g, f.body.kind, f.cargo);
+      return false;
+    }
+    f.heading = Math.atan2(g.position.y - f.y, g.position.x - f.x);
+    f.x += Math.cos(f.heading) * dt * 480;
+    f.y += Math.sin(f.heading) * dt * 480;
+    return true;
+  }
+  if (f.phase === 'out') {
+    if (
+      kind === 'seeker' &&
+      (remaining(g, f.body) === 0 ||
+        (g.priority && g.priority !== f.body.id && !f.visited.includes(g.priority)))
+    ) {
+      const choices = rocksNear(g, f, stats.reach);
+      const chosen =
+        choices.find((b) => b.id === g.priority) ?? (remaining(g, f.body) ? undefined : choices[0]);
+      if (g.priority) f.visited.push(g.priority);
+      if (chosen) {
+        flyTo(f, chosen);
+        return true;
+      } else if (!remaining(g, f.body)) return false;
+    }
+    const t = Math.min(1, f.elapsed / f.duration),
+      a = f.start,
+      b = f.body;
+    const envelope = Math.sin(Math.PI * t);
+    const lane = f.lane ?? 0;
+    const phase = t * Math.PI * 3 + lane * 2.4;
+    const curve =
+      kind === 'seeker'
+        ? envelope * (0.105 * Math.cos(phase) + (lane % 2 ? -1 : 1) * 0.12)
+        : kind === 'drone'
+          ? -0.1 * envelope
+          : 0;
+    if (kind === 'seeker') f.lift = 42 * envelope * Math.sin(phase);
+    const x = a.x + (b.x - a.x) * t - (b.y - a.y) * curve,
+      y = a.y + (b.y - a.y) * t + (b.x - a.x) * curve;
+    f.heading = Math.atan2(y - f.y, x - f.x);
+    f.x = x;
+    f.y = y;
+    if (t < 1) return true;
+    f.elapsed = 0;
+    f.phase = 'work';
+    if (kind === 'pellet' || kind === 'seeker' || kind === 'bomb' || kind === 'bounce') {
+      if (kind === 'bomb') blast();
+      chip(g, b, stats.count, slot, kind);
+      if (kind !== 'bounce') return false;
+      f.visited.push(b.id);
+      if (f.visited.length > stats.hops) return false;
+      const options = rocksNear(g, b, stats.radius).filter((o) => o.id !== b.id);
+      // Prefer fresh seams, then rebound between surviving rocks.
+      const next = options.find((o) => !f.visited.includes(o.id)) ?? options[0];
+      if (!next) return false;
+      flyTo(f, next);
+      return true;
+    }
+  }
+  const b = f.body;
+  function blast() {
+    if (!stats.splash) return;
+    for (const other of rocksNear(g, f.body, stats.radius))
+      if (other.id !== f.body.id) chip(g, other, stats.splash, slot, kind);
+  }
+  if (kind === 'dart') {
+    if (!remaining(g, b)) return false;
+    if (f.elapsed + 1e-8 < 3) return true;
+    blast();
+    chip(g, b, stats.count, slot, kind);
+    return false;
+  }
+  if (kind === 'drone') {
+    if (f.elapsed < stats.interval && remaining(g, b) > 0) return true;
+    f.cargo = chip(g, b, stats.count, slot, kind);
+    f.phase = 'home';
+    f.elapsed = 0;
+    return true;
+  }
+  if (kind === 'saw') {
+    const a = f.elapsed * Math.PI,
+      r = b.radius * rockSize(remaining(g, b) / b.stock) * 0.94;
+    f.x = b.x + r * Math.cos(a);
+    f.y = b.y + r * Math.sin(a);
+    f.heading = a + Math.PI / 2;
+    if (f.elapsed + 1e-8 >= (f.pulses + 1) * stats.interval) {
+      chip(g, b, 1, slot, kind);
+      f.pulses++;
+    }
+    return remaining(g, b) > 0 && f.pulses < stats.pulses;
+  }
+  if (kind === 'vortex' && f.elapsed + 1e-8 >= (f.pulses + 1) * stats.interval) {
+    for (const nearby of rocksNear(g, b, stats.radius).slice(0, stats.targets))
+      chip(g, nearby, 1, slot, kind);
+    f.pulses++;
+  }
+  return f.pulses < stats.pulses;
+}
+export function targets(g: Game, depth = 1) {
+  const scanning = g.missions.find((m) => m.target.kind === 'survey')?.target.id;
+  return vicinity(g.position, depth, (id) => id === scanning || g.remaining[id] === 0).filter(
+    (b) => b.kind === 'survey' || remaining(g, b) > 0,
+  );
+}
+export function rockSize(fraction: number) {
+  return fraction > 0 ? 0.12 + 0.88 * Math.pow(fraction, 0.64) : 0;
+}
+export { toolPerformance };
+export function extract(g: Game, dt: number) {
+  if (g.flights.length) g.flights = g.flights.filter((f) => updateFlight(g, f, dt));
+  g.hits = g.hits.filter((h) => g.time - h.time < 0.82);
+  g.receipts = g.receipts.filter((h) => g.time - h.time < 1.65);
+  let nearby: Body[] | undefined;
+  let depth = 0;
+  for (const [i, id] of [null, ...g.mounts].entries()) {
+    if (i && !id) continue;
+    const left = (i ? (g.timers[i] ?? 0) : g.cooldown) - dt;
+    if (i) g.timers[i] = left;
+    else g.cooldown = left;
+    if (left > 0 || (id && flies(id) && g.flights.some((f) => f.slot === i - 1))) continue;
+    const performance = toolPerformance(g, id);
+    const needed = Math.ceil(performance.reach / span);
+    if (!nearby || needed > depth) {
+      depth = needed;
+      nearby = targets(g, depth)
+        .filter((b) => isOre(b.kind))
+        .sort(
+          (a, b) =>
+            Number(b.id === g.priority) - Number(a.id === g.priority) ||
+            distance(g.position, a) - distance(g.position, b),
+        );
+    }
+    const rocks = nearby
+      .filter((b) => remaining(g, b) > 0 && distance(g.position, b) <= performance.reach)
+      .slice(0, Math.max(performance.targets, performance.shots));
+    if (!i) g.aim = rocks[0] ?? null;
+    if (id && flies(id)) {
+      for (let lane = 0; lane < performance.shots && rocks.length; lane++) {
+        const rock = rocks[lane % rocks.length];
+        if (rock) fire(g, id, i - 1, rock, performance.n, lane);
+      }
+    } else
+      for (const b of rocks) {
+        const special =
+          (id === 'ferrous' && b.kind === 'iron') ||
+          (id === 'induction' && b.kind === 'copper') ||
+          (id === 'prism' && b.kind === 'titanium');
+        chip(g, b, special ? performance.bonus : performance.count, i - 1, id);
+      }
+    // Carry fractional reload time so very fast upgrades still change throughput at 30 Hz.
+    const delay = rocks.length
+      ? performance.period / (1 + bonus(g, 'miningDrone')) + Math.max(left, -dt)
+      : 0.2;
+    if (i) g.timers[i] = delay;
+    else g.cooldown = delay;
+  }
+  for (let i = g.fragments.length - 1; i >= 0; i--) {
+    const bit = g.fragments[i];
+    if (!bit) continue;
+    const d = distance(g.position, bit);
+    if (!bit.caught && d > magnetRadius(g.level)) continue;
+    bit.caught = true;
+    if (d < 10 + dt * 530) {
+      collect(g, bit.item, bit.count ?? 1);
+      g.fragments.splice(i, 1);
+    } else {
+      bit.x += ((g.position.x - bit.x) * 530 * dt) / d;
+      bit.y += ((g.position.y - bit.y) * 530 * dt) / d;
+    }
+  }
+}

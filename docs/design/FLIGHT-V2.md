@@ -1,0 +1,101 @@
+# Idle Space Game V2 – flyging og automatisk industri
+
+V2 bygger på avklaringene med eieren 16. desember 2026. Den har en egen inngang i `v2.html` og en separat lagring. Denne beskrivelsen gjelder V2. [Arbeidsplanen](../../Arbeidsplan.md) er fortsatt prosjektets eneste arbeidsliste.
+
+## Du har alltid roret
+
+Du velger hvor du flyr, hva du selger og hvordan du bygger ut skipet. Pip er i drift fra starten og fordeler senere arbeidet med botene du finner. Callum og Ellie har sitt eget hverdagsliv om bord. Søvn, måltider, installasjoner og oppdrag skal aldri ta styringen fra spilleren.
+
+Startskipet har én sentrert motor, to små maskinplasser, last og lugar. Kjøkkenet er fjernet. Den første motoroppgraderingen gir to motorer når mekanikerne er ferdige. Skipet er en åpen 3D-modell i Three.js. Kameraet ser rett ned på skroget under flyging og vipper 27 grader når dekket åpnes. Visningen kan roteres i planet uavhengig av skipet. Skroget kan svinge jevnt gjennom 360 grader. Interiøret, glassbroen, reaktoren og personene vises i samme perspektiv. Skjermbildet eieren sendte er stilreferanse for lesbarhet, varme arbeidslys og kalde flater. 3D er standard. Knappen **3D / PIXEL** eller G bytter grafikk mens spillet går. Pikselvisningen bruker V1-tegningene av Callum, Ellie og Pip på åpent dekk og i mannskapsmenyen. Skrog, påbygg, rom, spesialanimasjoner og verdensrom tegnes på et grovere pikselrutenett med egen palett. Styring, zoom og fremdrift er felles. Nettleseren husker grafikkvalget separat fra lagringen.
+
+- W gir skyv fremover. S gir revers. A og D svinger. Sideveis drift dempes i svingene. Når du slipper gassen, glir skipet et kort stykke og stanser. Hold mellomrom eller Brake for å stoppe helt.
+- Dra i verdensrommet med mus eller finger for å styre mot en retning. Kort drag gir lite skyv. Hjulet eller pluss og minus justerer zoom mellom 0,25× og 2,6×. Utvidet sikt endrer ikke rekkevidden for gruvedrift og sonder.
+- Hold høyre museknapp og dra sidelengs for å rotere kartet. Q og E roterer, og R tilbakestiller kamera og zoom. På berøringsskjerm kan kameraknappen velges før du drar. Trykk igjen for å styre skipet.
+- Maksimal svingfart er omtrent 53°/s. Skipet bruker nær sju sekunder på en hel runde. Vanlige sektorer har null til to asteroider. Planetene er tatt ut inntil videre. Bakgrunnen og stjernene er dempet.
+- Klikk en asteroide for å prioritere den innenfor rekkevidde. Ellers velger den lille Mining Cannon nærmeste mål. Malmen ligger igjen ved asteroiden til den er innenfor magnetfeltet. Den stiplede sirkelen viser feltet og tallet ved nærmeste malmhaug viser hvor mye nærmere du må fly. Startfeltet har 18 m radius. Magneten gir 2,5 m ekstra radius per nivå i 40 trinn uten å endre rekkevidden til gruveverktøyene. Malm på vei inn følger skipet. Malm som ligger igjen, lagres på stedet.
+- Klikk salgspoden i det egne rommet akter på styrbord side eller åpne Sales pod. Kryss av varene du vil selge. Som standard drar full pod selv. Når det er plass til mer enn seks varer, kan du også velge et fast antall under Auto-send. Send now sender den tidligere. Først ved retur får du betalt.
+
+- Odyssey er valgt ved første åpning av denne utgaven. Eldre V2-lagringer får dette utseendet én gang. Startpanelet har tre felt og gir 4 kW. De tre første effektivitetsoppgraderingene folder ut to felt til på hvert panel. Build → Hull → Starter panel flytter startpanelet gratis mellom sidene. Nye paneler monteres vinkelrett på babord eller styrbord side. Salgspoden har gullfolie og egen sluse. Motorene har blått eksoslys.
+- Skroget åpnes ved 1,4× zoom og lukkes igjen ved 1,25×. V eller lagknappen bytter visning manuelt. I Build → Hull kan du bla gratis mellom ti spillbare visuelle stiler. Hver har egen 3D-geometri, materialer og lys. De deler lager, produksjon, oppgraderinger og lagring. Odyssey har egen romplan med glassbro og en utvendig sluse for hvert maskinrom. Valget endrer ingen verdier i økonomien.
+- Ti ekstra festepunkter kan fylles fra et utvalg på 18 gruveverktøy. Legg en montert kanon på lager med Store under Upgrade for å frigjøre festet og effekten. Mekanikerne kan montere den gratis på nytt fra Build. Hver type har egen rekkevidde, rytme og utvinning. Prioritert mål gjelder alle innen rekkevidde. Asteroiden krymper og avgir steinsplinter. Kun malmbitene som når skipet vises som plussmeldinger og går inn på lager.
+
+## Fra malm til salg
+
+I starten selges rå malm til faste priser. Målet er 10–15 minutter med aktiv flyging til første smelter. Smelteren koster 720 kreditter. Tempoet avhenger av kurs, tidligere kjøp og hva du beholder.
+
+| Utstyr | Automatisk produksjon | Grunnpris |
+| --- | --- | --- |
+| Uten maskiner | Jernmalm, kobbermalm, titanmalm | 2, 3, 5 |
+| Smelter I | Jernmalm → jernstang | 5 |
+| Smelter II | Også kobbermalm → kobberstang | 7 |
+| Smelter III | Også titanmalm → titanstang | 10 |
+| Komponentpresse | Jernstang + kobberstang → krets | 21 |
+| Monteringsmaskin | Krets + titanstang → drivkjerne | 55 |
+
+Hver råvare følger én produksjonslinje. Forskning forbedrer utgaven og verdien automatisk med samme innsatsvarer. Utvinning og varetransport gir bedre ferdigheter ved bruk. Metallurgi øker verdien på alle foredlede varer i tre trinn, også varer på lager. Prisen for en utsendt pod er låst.
+
+Siste avklaring om salg gjelder hele lageret. Spillet fjerner automatisk salgskrysset for innsatsvarer når en ny oppskrift blir tilgjengelig. Du kan krysse dem av igjen. Lasting prioriteres når det er plass i en tilkoblet pod. Ledige materialer kan fortsatt brukes mens poden er borte. Uten kobber blir usolgte jernstenger liggende til pressen kan bruke dem.
+
+## Gruveverktøy i bevegelse
+
+Mass driver skyter enkeltprosjektiler. Ricochet spretter mellom opptil tre forskjellige asteroider. Quarry bomb har lang pause og påvirker også stein i nærheten. Seeker rocket søker nytt mål hvis den første asteroiden er tom. Prospector bay sender en egen gruvebot som henter inntil fem malmbiter og følger etter skipet til lasten er levert. Delay dart teller ned tre sekunder fra treff. Orbit saw går i bane og kutter fire ganger. Gravity well trekker ut malm i tre pulser fra opptil fire asteroider. Verktøyene følger automatisk målvalg og prioritering. Flyging, nedtelling og botlast lagres når spillet lukkes.
+
+## Bygging og strøm
+
+Åpne Build, velg maskin og velg plass før bestilling. Bruk Upgrade for å forbedre utstyr du allerede har eller har bestilt. Du kan bestille flere ting på én gang. Mekanikerne tar én jobb om gangen i bestillingsrekkefølge. Hver bestilling tar 12 sekunder før bonuser fra mekanikere og byggere. Prisen, monteringsstedet og ledig effekt regnes med alle tidligere bestillinger i køen. Køen lagres når spillet lukkes. Et serviceskip følger deg. Mekanikerbotene monterer utstyret på turen. Betaling skjer ved bestilling, kapasiteten blir tilgjengelig ved ferdig montering. For lite ledig strøm blokkerer kjøpet. Spilleren kan utvide eller forbedre solcelleanlegget og oppgradere reaktor, motor, magnet, gruveutstyr og pod.
+
+### Livet om bord
+
+I Odyssey følger bregnene den buede vinduskarmen på broen. En belyst dyrkingshylle er bygget inn ved skrivebordet i lugaren. Rankene henger over hyllekanten. Plantene er en del av innredningen og krever ingen oppfølging.
+
+Lugaren har vevd løper, leselys, familiebilder og to køyer med hvert sitt lappeteppe. Ellie har med bamsen. Teppene følger døgnrytmen til Callum og Ellie. Påbyggene har vinduer som vises fra begge sider av skroget. Et ledig rom brukes til oppbevaring frem til maskiner blir montert.
+
+Ett døgn tar 36 minutter med aktiv simulering. Lys og familierutiner følger klokken i lagringen. Ny flyging starter kl. 08.00. Crew viser pågående aktivitet og de neste tre gjøremålene per person. Callum sitter ved spakene, går til arbeidsstedene, inspiserer reaktoren, spiser med Ellie og legger henne før han går siste runde og sover. Ellie har eget sete ved siden av piloten. Alle ti skrogene følger døgnrytmen med elleve leker og tre felles hendelser fra V1. Crew → Family memories lagrer første gang de leker sammen, vasker hendene sammen og leser ved leggetid. Ellie ser på opptak fra skanninger i sitt eget sete og beundrer botenes medaljer når hun bygger lekemuseum. Glassruten på broen er synlig med åpent tak.
+
+### Rom og dekk
+
+I Build → Hull → Hull extension viser gult på plantegningen hvor bestillingen havner. Lengthen flytter motorene og reaktoren akterover og føyer til en seksjon med gjennomgående midtgang og ett rom på hver side. Sju seksjoner gir 14 nye romplasser og mer enn dobbel lengde. Along hull bruker ledige sidefester. Outward bygger sidefløyer og Link forlenger en fløy på langs mellom stasjonsseksjoner. Stack gir opptil tre dekk. Du kan bestille 48 utvidelser og bruke rom i kø som fundament. V åpner interiøret. Deck viser valgt dekk og etasjene under.
+
+Rom kjøpes fra Build → Rooms. Alle kan forbedres til nivå 25 fra Upgrade → Rooms. Smelteverk, presse og monteringsmaskin foredler varene. Laboratoriet øker forskningsfarten, verkstedet bygger ekstra boter ved bestemte nivåer, observatoriet utvider rekkevidden, hangaren øker sondelasten og fraktterminalen gir større pod og bedre priser. Grunnskipet har også oppgraderinger av lugar, bro og transportboter.
+
+Flere smelteverk og verksteder kan bygges. Hver kopi krever en egen plass og egen strøm, og alle av samme type deler oppgraderingsnivå. Produksjonsmaskiner behandler ett, to eller tre sett med råvarer på de første nivåene. Deretter kommer et ekstra sett hvert tredje nivå og høyere fart ved hvert kjøp. Smelteverk har separate køer. Verkstedene gir opptil seks boter hver og øker transportfarten.
+
+Pip og de andre botene patruljerer i ledige perioder. Tiden regnes ut fra hele reisen, inkludert etasjeskift og returen til patruljeruten. De kan frakte opptil tre varer per tur til poden, kurérer tar seks. Crew → Bot roster viser sju spesialiteter, gjeldende oppdrag og medaljer for første vellykkede levering. Boter etter Pip får også ett av seks understell i fast rekkefølge. Vedlikeholdsboten øker produksjonsfarten, kartleggingsdronen korter ned undersøkelser, kuréren øker nyttelasten, restaurerte boter henter titan fra vrak, universalboten frakter raskere og kombidronen hjelper til med både gruvedrift og berging. I Hydroponic garden sår, vanner og høster botene mat til måltidene. Et måltid gir 25 % ekstra XP og 15 % ekstra produksjonsfart i fire minutter.
+
+### Langsiktige oppgraderinger
+
+Motor, reaktor og botmotorer har 30 trinn. Solcelleeffektivitet, bro og lugar har 25. Med startpanelet er det mulig å ha 15 solcellepaneler. Senere oppgraderinger forbedrer ytelsen innenfor den eksisterende 3D-modellen. Verkstedene gir én bot per nivå til og med nivå 3 og videre ved nivå 10, 17 og 24. Hvert nivå etter det første øker også transportfarten.
+
+Upgrade → Mining viser ytelsen med bestillinger i kø og hva neste kjøp gir. Startkanonen går fra 0 til 30 og de 18 ekstraverktøyene fra 1 til 31. Verktøyene beholder nivået ved lagring og remontering. Mining cycle har 40 felles trinn. Prisene vokser raskere etter de første fem kjøpene.
+
+- Ricochet starter med to sprett og får ett nytt per nivå. Den velger først nye steiner og kan deretter sprette tilbake til steiner med malm igjen.
+- Seeker starter med én rakett, får én ekstra på nivå 2 og 3 og deretter hver tredje gang, opptil 12. De flyr i separate spiraler og søker nytt mål når en stein går tom.
+- De andre verktøyene utvikler blant annet ladetid, utbytte, rekkevidde, antall mål, pulsrytme og last. En utsendt enhet beholder egenskapene fra utskytingen.
+
+Upgrade → Ship gir salgspoden 120 trinn. De første fire gir tre plasser hver og reduserer grunnreisen fra 12 til 4 sekunder. Deretter gir hvert trinn én plass og ett prosentpoeng bedre pris. På nivå 120 er det 134 plasser og 116 % tillegg før fraktterminalen. Reisen tar minst tre sekunder. Prisen og reisetiden låses ved avreise.
+
+## Nivåer og forskning
+
+Research → Projects har fem fagfelt med 16 trinn. Det fjerde trinnet oppfyller fortsatt Odyssey-målet. Siste trinn krever 76 000 RP i feltet. Utvinning, automatisering, logistikk, utforsking og handel har hver sin bonus. Velg hvilket felt som får poengene. Arbeidet fortsetter automatisk på neste uferdige felt. Laboratoriet gir ekstra poeng mens spillet går. Metallurgi forbedrer varene automatisk etter 50, 100 og 150 produksjonspoeng og deretter med økende mellomrom til Mk 20 ved 130 000 poeng. Hver foredlet enhet gir ett poeng og hver fullført skanning gir ti.
+
+Skills viser fem ferdigheter med 30 trinn hver. De gamle grensene beholdes som milepæler. Etter dem øker kravet per nivå. Handelsnivå 6–30 gir to prosentpoeng bedre salgspris per nivå. Flyging til nye sektorer, utvinning, produksjon, salg, installasjon og ekspedisjoner gir XP. Hvert nytt nivå gir fem forskningspoeng. Missions gir 15 mål i rekkefølge og tar hensyn til arbeid gjort før målet ble aktivt. Etter siste mål gir hver tjuende solgte drivkjerne utover de første ti en ny fraktbonus på 600 kreditter og 200 grunn-XP.
+
+## Utforsking
+
+Radar og sektorkart beholdes. All flyging er manuell. V1s biomer og koordinatsystem gir varierende råvarer. Flytt kartutsnittet med pilene og velg en sektor for å vise retning og avstand til sentrum. Radar → Send probe henter 12 kobbermalm og 6 titanmalm én gang per sektor. Sonden er ute i 75 sekunder før ferdighetsbonuser. Du kan fly videre. Sonder som allerede var på vei til en planet får fullføre i eldre lagringer. Et sjeldent vraksignal gjelder sektoren, og du leter selv etter vraket. Send en bergingsbot når du finner det. Anomalier, romdyr og ruiner er svært sjeldne. Bare én kandidat i en radius på fem sektorer kan bli synlig. Startområdet har ingen nye signaler. Eldre skanninger og undersøkte signaler beholdes. Anomalier vises underveis med gjenværende tid, og etterpå merkes de som undersøkt. Hvert signal gir forskningspoeng én gang. Arbeid utenfor skipet utføres av boter. Oppdrag finner tilbake til skipet selv etter sektorbytte.
+
+## Lyd i V2
+
+Trykk M eller bruk høyttaleren under zoomknappene. Lyd er av første gang. Lydmikseren vises ved berøring, peker eller tastaturfokus. Volume styrer hele miksen. Mining styrer gruveverktøy og treff, Ore styrer innsamling, Ship styrer motor, mannskap, maskiner og radar, og Rewards styrer belønninger og salg. Volum og demping huskes separat fra spillet, og etter gjenåpning starter lyden først ved brukerhandling.
+
+V2 lager 54 stereolyder lokalt, inkludert fire sammenhengende lydsløyfer. En bakgrunnstråd forbereder lydene ved aktivering. Ved behov kan spillet også lage enkeltlyder direkte. De opprinnelige OGG-filene er bevart i V1. Milepæler får lyd når det aktuelle kortet vises. Berging viser serienummer, opphav, egenskaper og en kort historie. Crew → Recent rewards lagrer de siste 48 kortene. De kan åpnes igjen uten å gi dobbel belønning. Gruveverktøyene har i tillegg egne korte trefflyder. Du hører motorpådrag, innsamling, salg, sjeldne signaler, oppdrag, installasjoner, forskning og nivåer. Åpne Radar for manuell ping. I interiøret med V høres også skipet, skritt, botene, sveising, sluser og aktivt maskineri. Stjernene har ingen lydkulisse eller kontinuerlig musikk.
+
+Ved bytte til en skjult fane stopper lydene. Ved retur starter bare løpende aktivitet på nytt. Korte lyder har en felles grense på tre samtidige avspillinger. Det er ingen lydkø i lagrede spill.
+
+## Lagring og kjøring
+
+Eldre V2-lagringer beholder lager, kreditter og bestillinger. Ved første åpning beregnes XP og forskning fra tilgjengelig historikk. Tidligere rom på nesen flyttes til de nye seksjonene med innhold og bestillinger i behold. Prisene og progresjonen må fortsatt vurderes i en lengre spilløkt.
+
+Kjør `npm run dev` og åpne `/v2.html`. Kjør `npm run build:v2` for én lokal HTML-fil i `dist/v2/v2.html`. Standardbygget skriver til `dist` og kan rydde bort denne filen. V2 trenger WebGL 2. Fremdrift lagres i nettleseren under `idle-space-game.flight2.prototype.1`. Gjenåpne samme fil i samme nettleser. Det opptjenes ingenting mens spillet er lukket. Bruk én fane om gangen.
+
+Kjør `npm test -- tests/flightV2.test.ts tests/flightDeckV2.test.ts tests/flightSound.test.ts tests/shipAudio.test.ts` for den isolerte simuleringen.

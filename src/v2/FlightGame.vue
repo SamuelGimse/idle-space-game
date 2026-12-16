@@ -1,0 +1,2914 @@
+<script setup lang="ts">
+import {
+  computed,
+  onMounted,
+  onUnmounted,
+  reactive,
+  ref,
+} from 'vue';
+
+import {
+  type Channel,
+  channels,
+  defaultMix,
+  FlightAudio,
+} from './audio.ts';
+import {
+  botAt,
+  frameAt,
+  frames,
+  specialties,
+} from './bots.ts';
+import {
+  default as CrewPortrait,
+} from './CrewPortrait.vue';
+import {
+  designAt,
+  designs,
+} from './designs.ts';
+import {
+  available,
+  batchSize,
+  equipment,
+  gardenCapacity,
+  type Level,
+  needsSlot,
+  panelPower,
+  power,
+  price,
+  repeatable,
+  room,
+  roomStats,
+  scanBonus,
+  specialists,
+  type Upgrade,
+  upgrades,
+} from './equipment.ts';
+import {
+  type Controls,
+  fieldSite,
+  launch,
+  missionRange,
+  newGame,
+  note,
+  order,
+  planned,
+  remaining,
+  restore,
+  saveKey,
+  stow,
+  surveyStatus,
+  targets,
+  tick,
+  watch,
+  wreckSignal,
+} from './game.ts';
+import {
+  amount,
+  capacity,
+  duration,
+  type Item,
+  items,
+  nameOf,
+  premium,
+  quote,
+  recipes,
+  send,
+  unit,
+  unload,
+  unlocked,
+} from './industry.ts';
+import {
+  isMiner,
+  miners,
+  points,
+} from './miners.ts';
+import {
+  objective,
+  rank,
+} from './progression.ts';
+import {
+  default as ProgressPanel,
+} from './ProgressPanel.vue';
+import {
+  type Body,
+  cell,
+  distance,
+  isOre,
+  profile,
+  span,
+} from './space.ts';
+import {
+  cycleBonus,
+  magnetRadius,
+  milestone,
+  toolPerformance,
+  toolSummary,
+} from './toolStats.ts';
+import {
+  createView,
+} from './view.ts';
+const canvas = ref<HTMLCanvasElement>(),
+  overlay = ref<HTMLCanvasElement>();
+const warning = ref('');
+function load() {
+  try {
+    return restore(localStorage.getItem(saveKey));
+  } catch {
+    warning.value = 'Could not open this save. Playing without saving.';
+    return newGame();
+  }
+}
+const g = reactive(load());
+import {
+  remember,
+  type Reward,
+  rewards,
+  snapshot,
+} from './rewards.ts';
+let previous = snapshot(g);
+const pending = ref<Reward[]>([]);
+function botFrame(i: number) {
+  const frame = frameAt(i);
+  return frame ? frames[frame].join(' · ') : 'First crew member';
+}
+function replay(r: Reward) {
+  panel.value = null;
+  pending.value.unshift(r);
+  revealTime = g.time;
+}
+let revealTime = 0;
+function dismiss() {
+  pending.value.shift();
+  revealTime = g.time;
+}
+function milestones() {
+  const now = snapshot(g);
+  const batch = rewards(g, previous, now);
+  previous = now;
+  if (batch.length) {
+    if (!pending.value.length) revealTime = g.time;
+    pending.value.push(...batch);
+    remember(g, batch);
+  }
+  const hold = pending.value[0]?.story ? 7 : pending.value.length > 1 ? 3.4 : 5;
+  if (pending.value.length && g.time - revealTime > hold) dismiss();
+  return batch.length > 0;
+}
+const audio = new FlightAudio();
+const soundKey = 'idle-space-game.flight2.sound';
+const mix = reactive(defaultMix());
+const audible = ref(false),
+  volume = ref(80);
+let resumeOnGesture = false;
+try {
+  for (const channel of channels) {
+    const entry = localStorage.getItem(soundKey + '.' + channel);
+    if (entry !== null && /^([0-9]{1,2}|100)$/.test(entry)) mix[channel] = Number(entry);
+    audio.setChannel(channel, mix[channel]);
+  }
+  const saved = Number(localStorage.getItem(soundKey));
+  if (Number.isInteger(saved) && Math.abs(saved) > 0 && Math.abs(saved) <= 100) {
+    volume.value = Math.abs(saved);
+    resumeOnGesture = saved > 0;
+  }
+} catch {
+  /* Storage can be unavailable on a local file. */
+}
+function adjustChannel(channel: Channel, event: Event) {
+  const value = (event.target as InstanceType<typeof window.HTMLInputElement>).valueAsNumber;
+  mix[channel] = value;
+  audio.setChannel(channel, value);
+  try {
+    localStorage.setItem(soundKey + '.' + channel, String(value));
+  } catch {
+    /* Use the live mixer without storage. */
+  }
+}
+function storeSound() {
+  try {
+    localStorage.setItem(soundKey, String((audible.value ? 1 : -1) * volume.value));
+  } catch {
+    /* Keep session controls working. */
+  }
+}
+function setSound(enabled: boolean) {
+  resumeOnGesture = false;
+  audible.value = enabled;
+  if (enabled) {
+    audio.setVolume(volume.value / 100);
+    void audio.enable().catch(() => {
+      audible.value = false;
+      audio.mute();
+      storeSound();
+      note(g, 'Sound unavailable in this browser');
+    });
+  } else audio.mute();
+  storeSound();
+}
+function unlock() {
+  if (resumeOnGesture) setSound(true);
+}
+function changeVolume(event: Event) {
+  const value = (event.target as InstanceType<typeof window.HTMLInputElement>).valueAsNumber;
+  if (!value) {
+    setSound(false);
+    return;
+  }
+  volume.value = value;
+  if (!audible.value) setSound(true);
+  else {
+    audio.setVolume(value / 100);
+    storeSound();
+  }
+}
+const tabs = ['Radar', 'Sales pod', 'Build', 'Upgrade', 'Research', 'Crew'] as const;
+type Panel = (typeof tabs)[number];
+const paths = {
+  Research: 'M9 3h6M10 3v6l-6 10q-1 2 2 2h12q3 0 2-2L14 9V3M8 14h8M12 17v.1',
+  Radar: 'M20 12a8 8 0 1 1-8-8 M16 12a4 4 0 1 1-4-4 M12 12 21 3 M17 3h4v4',
+  'Sales pod': 'M3 7 12 2 21 7v10l-9 5-9-5z M3 7l9 5 9-5 M12 12v10 M8 5l9 5',
+  Upgrade: 'M12 21V4m-7 7 7-7 7 7M5 18l7-7 7 7',
+  Build: 'M3 12h18M12 3v18M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
+  Crew: 'M8 20h8a4 4 0 0 0 4-4v-6a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v6a4 4 0 0 0 4 4M12 6V2M9 12v2M15 12v2M2 12v3M22 12v3',
+};
+const panel = ref<Panel | null>(null);
+import {
+  aftLength,
+  baseBay,
+  type Bay,
+  bayName,
+  bayPoint,
+  directions,
+  extensions,
+  pairRoot,
+} from './layout.ts';
+const direction = ref<(typeof directions)[number]>('Along hull');
+const options = computed(() => extensions(plan.value.bays));
+const mountsAvailable = computed(() => options.value.filter((o) => o.mode === direction.value));
+const preview = ref<Bay | null>(null);
+const mapSite = computed(
+  () =>
+    mountsAvailable.value.find((o) => o.site === preview.value)?.site ??
+    mountsAvailable.value[0]?.site,
+);
+const blueprint = computed(() => {
+  const target = mapSite.value;
+  const roots = plan.value.bays;
+  const pair = target ? pairRoot(target) : null;
+  const sites = target ? [...roots, target, ...(pair === null ? [] : [baseBay(pair)])] : roots;
+  const length = aftLength(sites);
+  const tiles = sites.map((site, i) => ({
+    ...bayPoint(i, 0, sites),
+    site,
+    candidate: i >= roots.length,
+  }));
+  const half = Math.max(128, ...tiles.map((t) => Math.abs(t.y) + 45));
+  return { length, tiles, viewBox: [-length - 219, -half, length + 480, 2 * half].join(' ') };
+});
+const deckCount = computed(() => 1 + Math.max(...g.bays.map((b) => b.deck)));
+function address(i: number) {
+  return bayName(plan.value.bays[i] ?? baseBay(i));
+}
+function placeRoom(site: Bay) {
+  if (order(g, 'room', plan.value.slots.length, false, site)) placing.value = null;
+}
+const category = ref('Ship');
+const level = computed(() => rank(g.career.xp));
+const goal = computed(() => objective(g));
+const mapOffset = reactive({ x: 0, y: 0 });
+const mark = ref<{ x: number; y: number; title: string } | null>(null);
+const course = computed(() => {
+  const target = mark.value;
+  if (!target) return '';
+  const dx = target.x * span - g.position.x,
+    dy = target.y * span - g.position.y;
+  return (
+    target.title +
+    '  ·  ' +
+    Math.round(Math.hypot(dx, dy) / 10) +
+    ' m  ·  ' +
+    (Math.round(((Math.atan2(dy, dx) * 180) / Math.PI + 450) % 360) % 360) +
+    '°'
+  );
+});
+const revealZoom = 1.4;
+import {
+  agenda,
+  dayTime,
+  shipClock,
+} from './family.ts';
+const onboard = computed(() => dayTime(g.time));
+const inside = ref(g.zoom >= revealZoom);
+const graphicsKey = saveKey + '.graphics';
+const pixel = ref(false);
+try {
+  pixel.value = localStorage.getItem(graphicsKey) === 'pixel';
+} catch {
+  // Storage can be disabled for local files.
+}
+function toggleGraphics() {
+  pixel.value = !pixel.value;
+  try {
+    localStorage.setItem(graphicsKey, pixel.value ? 'pixel' : '3d');
+  } catch {
+    // Keep the switch usable for this session.
+  }
+}
+function resetView() {
+  view?.resetCamera();
+  orbitMode.value = false;
+  cutaway(false);
+}
+function cutaway(value: boolean) {
+  inside.value = value;
+  view?.setRoof(!value);
+}
+function moveStarter() {
+  g.solarSides[0] = g.solarSides[0] === 1 ? -1 : 1;
+  audio.play('solar_panel_deploy');
+  note(g, 'Starter panel · ' + (g.solarSides[0] === 1 ? 'Port' : 'Starboard'));
+}
+function designStep(delta: number) {
+  g.design = (g.design + delta + designs.length) % designs.length;
+  cutaway(false);
+}
+const placing = ref<Upgrade | null>(null);
+const sectorId = computed(() => {
+  const p = cell(g.position);
+  return p.x + ',' + p.y;
+});
+const here = computed(() => {
+  const [x = 0, y = 0] = sectorId.value.split(',').map(Number);
+  return { x, y };
+});
+const biome = computed(() => profile(here.value.x, here.value.y));
+const watts = computed(() => power(g.level, g.slots));
+const plan = computed(() => planned(g));
+const free = computed(() => power(plan.value.level, plan.value.slots).free);
+const speed = computed(() => Math.hypot(g.velocity.x, g.velocity.y) / 10);
+const loadCount = computed(() => amount(g.pod));
+const manifest = computed(() => items.filter((i) => unlocked(g, i)));
+const contacts = computed(() =>
+  targets(g)
+    .filter(
+      (b) =>
+        distance(b, g.position) < Math.max(620, missionRange(g) + 100) &&
+        (b.kind !== 'wreck' || distance(b, g.position) < 330 + scanBonus(g.level.observatory)),
+    )
+    .sort((a, b) => distance(a, g.position) - distance(b, g.position)));
+const map = computed(() => {
+  const list = [];
+  for (let i = 0; i < 25; i++) {
+    const x = here.value.x + mapOffset.x + (i % 5) - 2,
+      y = here.value.y + mapOffset.y + Math.floor(i / 5) - 2;
+    const place = profile(x, y),
+      visited = g.visited.includes(x + ',' + y);
+    const current = x === here.value.x && y === here.value.y;
+    list.push({
+      x,
+      y,
+      title: place.name,
+      current,
+      visited,
+      label: current ? '◆' : visited ? '•' : place.name.slice(0, 2),
+    });
+  }
+  return list;
+});
+const probe = computed(() =>
+  g.missions.find((m) => m.target.kind === 'field' || m.target.kind === 'planet'));
+const status = computed(() =>
+  g.trip
+    ? 'Returning in ' + Math.ceil(g.trip) + 's'
+    : loadCount.value + ' / ' + capacity(g) + ' loaded');
+const selection = computed(() =>
+  placing.value && isMiner(placing.value)
+    ? points.flatMap((_, i) => (plan.value.mounts[i] ? [] : [i]))
+    : placing.value === 'room' || placing.value === 'solar'
+      ? []
+      : plan.value.slots.flatMap((slot, i) => (slot ? [] : [i])));
+function toggle(tab: Panel | null) {
+  panel.value = panel.value === tab ? null : tab;
+  if (panel.value === 'Radar') audio.play('radar_ping');
+  category.value = tab === 'Build' ? 'Rooms' : 'Ship';
+  placing.value = null;
+}
+function choose(i: Item) {
+  g.sell = g.sell.includes(i) ? g.sell.filter((x) => x !== i) : [...g.sell, i];
+  unload(g);
+}
+function buy(id: Upgrade, bay?: number) {
+  if (isMiner(id) && plan.value.level[id]) {
+    order(g, id, plan.value.mounts.indexOf(id), true);
+    return;
+  }
+  if ((needsSlot(plan.value.level, id) || id === 'solar' || copyOf(id)) && bay === undefined) {
+    cutaway(!isMiner(id));
+    if (id === 'room' && !mountsAvailable.value.length)
+      direction.value = options.value[0]?.mode ?? 'Along hull';
+    placing.value = id;
+    return;
+  }
+  if (
+    order(
+      g,
+      id,
+      bay ??
+        Math.max(
+          0,
+          plan.value.slots.findIndex((slot) => slot === id),
+        ),
+    )
+  )
+    placing.value = null;
+}
+function interact(b: Body) {
+  const state = surveyStatus(g, b);
+  if (state) {
+    note(g, b.name + ' · ' + state);
+    return;
+  }
+  if (isOre(b.kind)) {
+    g.priority = b.id;
+    note(g, 'Priority · ' + b.name);
+    toggle(null);
+  } else if (launch(g, b)) toggle(null);
+  else note(g, 'Move within ' + missionRange(g) / 10 + ' m and wait for the bot to return');
+}
+const action = (b: Body) =>
+  isOre(b.kind)
+    ? 'Target'
+    : b.kind === 'field'
+      ? 'Send probe'
+      : b.kind === 'wreck'
+        ? 'Salvage'
+        : 'Scan';
+const stored = (id: Upgrade) => isMiner(id) && g.stowed.includes(id);
+const copyOf = (id: Upgrade) =>
+  panel.value === 'Build' && repeatable(id) && plan.value.level[id] > 0;
+const cost = (id: Upgrade) => (stored(id) ? 0 : price(plan.value.level, id, copyOf(id)));
+function group(id: Upgrade) {
+  if (isMiner(id) || id === 'drill' || id === 'cannon') return 'Mining';
+  if (room(id)) return 'Rooms';
+  if (id === 'solar' || id === 'room') return 'Hull';
+  return 'Ship';
+}
+function describeLevel(id: Upgrade, stats: Level) {
+  if (id === 'solar') return panelPower(stats.cells) + ' kW per panel';
+  if (id === 'magnet') return magnetRadius(stats) / 10 + ' m pickup radius';
+  if (id === 'pod')
+    return (
+      capacity(g, stats) +
+      ' slots · ' +
+      duration(g, stats).toFixed(2) +
+      ' s · +' +
+      premium(stats, g.sales) +
+      '% sales'
+    );
+  if (id === 'cannon') return '+' + cycleBonus(stats.cannon) + '% reload rate for all tools';
+  if (id === 'drill' || isMiner(id)) {
+    const tool = id === 'drill' ? null : id;
+    return toolSummary(tool, toolPerformance(g, tool, stats));
+  }
+  return roomStats(id, stats[id]);
+}
+const choices = computed(() =>
+  upgrades
+    .filter((id) => {
+      if (group(id) !== category.value) return false;
+      const build =
+        id === 'solar' || id === 'room' || ((isMiner(id) || room(id)) && !plan.value.level[id]);
+      return copyOf(id) || build === (panel.value === 'Build');
+    })
+    .sort((a, b) => (isMiner(a) && isMiner(b) ? cost(a) - cost(b) : 0))
+    .map((id) => {
+      const e = equipment[id],
+        tier = plan.value.level[id];
+      const current = plan.value.level;
+      const stats = describeLevel(
+        id,
+        isMiner(id) && stored(id) && !tier
+          ? { ...current, [id]: g.storedLevels[id] ?? 1 }
+          : current,
+      );
+      const next =
+        stats && id !== 'solar' && (tier || !isMiner(id)) && tier < e.limit
+          ? describeLevel(id, { ...current, [id]: tier + 1 })
+          : '';
+      const info = next
+        ? 'Next · ' + next
+        : (e.info[tier] ?? e.info.at(-1)) + (e.watts > 0 && !tier ? ' · ' + e.watts + ' kW' : '');
+      const reason =
+        isMiner(id) && !tier && !plan.value.mounts.includes(null)
+          ? 'Store a cannon in Upgrade to free a mount'
+          : available(
+            plan.value.level,
+            plan.value.slots,
+            id,
+            stored(id) ? Infinity : g.credits,
+            copyOf(id),
+          );
+      const bay = isMiner(id) ? g.mounts.indexOf(id) : room(id) ? plan.value.slots.indexOf(id) : -1;
+      const position = bay < 0 ? '' : isMiner(id) ? points[bay]?.name : address(bay);
+      return {
+        id,
+        level: tier,
+        name: copyOf(id) ? 'Additional ' + e.name.toLowerCase() : e.name,
+        limit: e.limit,
+        bay,
+        position:
+          repeatable(id) && tier
+            ? plan.value.slots.filter((s) => s === id).length + ' installed · shared tier ' + tier
+            : position,
+        info: copyOf(id)
+          ? 'New bay · ' +
+            e.watts +
+            ' kW · ' +
+            (id === 'smelter' ? batchSize(tier) + ' per batch' : specialists(tier) + ' specialists')
+          : info,
+        reason,
+        cost: cost(id),
+        color: isMiner(id) ? miners[id].color : '',
+        stats,
+        milestone:
+          isMiner(id) && tier ? milestone(id, tier) : id === 'drill' ? milestone(null, tier) : '',
+      };
+    }));
+let view: ReturnType<typeof createView> | undefined;
+const keys = new Set<string>();
+const orbitMode = ref(false);
+let drag: { x: number; y: number; id: number; orbit: boolean } | null = null;
+let heading: number | undefined;
+let throttle = 0;
+function key(e: KeyboardEvent) {
+  if (
+    e.target instanceof window.HTMLInputElement &&
+    e.target.type === 'range' &&
+    (e.code.startsWith('Arrow') || e.code === 'Space') &&
+    e.type === 'keydown'
+  )
+    return;
+  if (e.type === 'keydown' && !e.repeat) {
+    if (e.code === 'KeyM' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      setSound(!audible.value);
+      return;
+    }
+    unlock();
+    if (e.code === 'KeyG' && !e.ctrlKey && !e.metaKey && !e.altKey) toggleGraphics();
+    if (e.code === 'KeyV') cutaway(!inside.value);
+    if (e.code === 'BracketLeft') designStep(-1);
+    if (e.code === 'BracketRight') designStep(1);
+  }
+  if (e.code === 'KeyR' && e.type === 'keydown') resetView();
+  if (e.code === 'Escape') toggle(null);
+  if (
+    [
+      'Space',
+      'ArrowUp',
+      'ArrowDown',
+      'ArrowRight',
+      'ArrowLeft',
+      'KeyQ',
+      'KeyE',
+      'KeyW',
+      'KeyS',
+      'KeyA',
+      'KeyD',
+    ].includes(e.code)
+  ) {
+    e.preventDefault();
+    if (e.type === 'keydown') keys.add(e.code);
+    else keys.delete(e.code);
+  }
+}
+function start(e: InstanceType<typeof window.PointerEvent>) {
+  if (drag) return;
+  canvas.value?.setPointerCapture(e.pointerId);
+  drag = {
+    x: e.clientX,
+    y: e.clientY,
+    id: e.pointerId,
+    orbit: orbitMode.value || e.button === 2 || e.shiftKey,
+  };
+}
+function move(e: InstanceType<typeof window.PointerEvent>) {
+  if (!drag || drag.id !== e.pointerId) return;
+  const dx = e.clientX - drag.x,
+    dy = e.clientY - drag.y;
+  if (drag.orbit) {
+    view?.orbit(-dx * 0.008);
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+    return;
+  }
+  if (Math.hypot(dx, dy) > 8) {
+    heading = view?.bearing(dx, dy);
+    throttle = Math.min(1, Math.hypot(dx, dy) / 75);
+  }
+}
+function stop(e: InstanceType<typeof window.PointerEvent>) {
+  if (!drag || drag.id !== e.pointerId) return;
+  if (!drag.orbit && e.type === 'pointerup' && heading === undefined) {
+    const hit = view?.hit(drag);
+    if (hit === 'pod') toggle('Sales pod');
+    else if (hit) interact(hit);
+    else toggle(null);
+  }
+  drag = null;
+  heading = undefined;
+  throttle = 0;
+}
+function reset() {
+  keys.clear();
+  drag = null;
+  heading = undefined;
+  throttle = 0;
+}
+function controls(): Controls {
+  const held = (a: string, b: string) => Number(keys.has(a) || keys.has(b));
+  return {
+    turn: held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft'),
+    throttle:
+      heading === undefined ? held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown') * 0.55 : throttle,
+    brake: keys.has('Space'),
+    ...(heading === undefined ? {} : { heading }),
+  };
+}
+function zoom(delta: number) {
+  const step = delta * (g.zoom < 0.6 || (g.zoom === 0.6 && delta < 0) ? 0.5 : 1);
+  g.zoom = Math.round(Math.min(2.6, Math.max(0.25, g.zoom + step)) * 100) / 100;
+  if (delta > 0 && g.zoom >= revealZoom) cutaway(true);
+  else if (delta < 0 && g.zoom <= 1.25) cutaway(false);
+}
+let raf = 0,
+  last = 0,
+  savedAt = 0;
+function save() {
+  if (warning.value) return;
+  try {
+    localStorage.setItem(saveKey, JSON.stringify(g));
+    savedAt = g.time;
+  } catch {
+    warning.value = 'Storage unavailable · this flight is temporary';
+  }
+}
+let pageAway = false;
+function pageState(event: Event) {
+  pageAway = event.type === 'pagehide';
+  if (pageAway) visibility();
+}
+function visibility() {
+  audio.reset();
+  reset();
+  last = 0;
+  save();
+}
+function draw(now: number) {
+  if (!window.document.hidden) {
+    let remaining = last ? Math.min(0.45, (now - last) / 1000) : 0;
+    const input = controls();
+    while (remaining > 0) {
+      const dt = Math.min(remaining, 1 / 30);
+      const turn = Number(keys.has('KeyE')) - Number(keys.has('KeyQ'));
+      if (turn) view?.orbit(turn * dt * 1.6);
+      tick(g, input, dt);
+      remaining -= dt;
+    }
+    last = now;
+    const earned = milestones();
+    view?.render(pixel.value);
+    if (view && audible.value && !pageAway)
+      audio.update(g, inside.value, view.onScreen, pending.value[0], earned);
+    if (g.time - savedAt > 3) save();
+  }
+  raf = window.requestAnimationFrame(draw);
+}
+onMounted(() => {
+  if (!canvas.value || !overlay.value) return;
+  try {
+    view = createView(canvas.value, overlay.value, g);
+    cutaway(inside.value);
+  } catch {
+    warning.value = 'Three.js requires WebGL 2. Enable hardware acceleration to play.';
+    return;
+  }
+  window.addEventListener('keydown', key);
+  window.addEventListener('keyup', key);
+  window.addEventListener('blur', reset);
+  window.document.addEventListener('visibilitychange', visibility);
+  window.addEventListener('pagehide', pageState);
+  window.addEventListener('pageshow', pageState);
+  raf = window.requestAnimationFrame(draw);
+});
+onUnmounted(() => {
+  save();
+  window.cancelAnimationFrame(raf);
+  audio.dispose();
+  view?.dispose();
+  window.removeEventListener('keydown', key);
+  window.removeEventListener('keyup', key);
+  window.removeEventListener('blur', reset);
+  window.document.removeEventListener('visibilitychange', visibility);
+  window.removeEventListener('pagehide', pageState);
+  window.removeEventListener('pageshow', pageState);
+});
+</script>
+<template>
+  <main
+    @pointerdown="unlock"
+  >
+    <canvas
+      ref="canvas"
+      :class="{ pixel }"
+      aria-label="Flight deck. Drag to steer or use WASD. Space brakes."
+      @contextmenu.prevent
+      @pointerdown="start"
+      @pointermove="move"
+      @pointerup="stop"
+      @pointercancel="stop"
+      @wheel.prevent="zoom($event.deltaY < 0 ? 0.1 : -0.1)"
+    />
+    <canvas
+      ref="overlay"
+      class="overlay"
+    />
+    <section
+      v-if="pending[0]"
+      :key="pending[0].category + pending[0].title"
+      class="reward"
+      :class="[
+        pending[0].tone,
+        { milestone: pending[0].story || pending[0].category === 'Level up' },
+      ]"
+      role="dialog"
+      :aria-label="pending[0].category"
+      aria-live="polite"
+    >
+      <div
+        class="medal"
+      >
+        <svg
+          v-if="pending[0].story"
+          viewBox="0 0 100 100"
+          aria-hidden="true"
+        >
+          <path
+            d="M13 71V45L22 32H78L87 45V71L73 82H27Z M21 60V44H79V60L72 66H28Z M35 32V23H65V32 M50 23V12 M8 47V68 M92 47V68 M34 75H66"
+          />
+          <circle
+            cx="50"
+            cy="11"
+            r="3"
+          />
+          <circle
+            cx="38"
+            cy="54"
+            r="5"
+          />
+          <circle
+            cx="62"
+            cy="54"
+            r="5"
+          />
+        </svg>
+        <svg
+          v-else
+          viewBox="0 0 100 100"
+          aria-hidden="true"
+        >
+          <path
+            d="M50 5 89 27V73L50 95 11 73V27Z M50 10 85 30V70L50 90 15 70V30Z"
+            fill-rule="evenodd"
+          />
+          <path
+            d="M7 42V24L28 12 M72 12 93 24V42 M93 58V76L72 88 M28 88 7 76V58"
+          />
+          <path
+            d="M33 65 50 74 67 65M38 71 50 78 62 71M45 26H55"
+          />
+        </svg>
+        <b
+          :class="{ serial: pending[0].badge.length > 3 }"
+        >{{ pending[0].badge }}</b>
+      </div>
+      <div>
+        <small>{{ pending[0].category }}</small><strong>{{ pending[0].title }}</strong><span>{{ pending[0].detail }}</span>
+        <em
+          v-if="pending[0].story"
+        >{{ pending[0].story }}</em>
+        <div
+          v-if="pending[0].category === 'Level up'"
+          class="rays"
+          aria-hidden="true"
+        />
+      </div>
+      <button
+        aria-label="Dismiss reward"
+        @click="dismiss"
+      >
+        ×
+      </button>
+    </section>
+    <header>
+      <button
+        class="place"
+        @click="toggle('Radar')"
+      >
+        <svg
+          viewBox="0 0 40 40"
+        >
+          <path
+            d="M20 3l14 8v18l-14 8-14-8V11zM12 24l6-10 10 9M6 11l6 5m22-5-6 5M20 37v-7"
+          />
+          <circle
+            cx="12"
+            cy="24"
+            r="2"
+          />
+          <circle
+            cx="18"
+            cy="14"
+            r="2"
+          />
+          <circle
+            cx="28"
+            cy="23"
+            r="2"
+          />
+        </svg>
+        <span><small>SECTOR {{ here.x }} / {{ here.y }} · {{ shipClock(onboard.t) }}</small><strong>{{ biome.name }}</strong></span>
+      </button>
+      <button
+        class="wallet"
+        @click="toggle('Build')"
+      >
+        <span><small>POWER</small>{{ watts.used }} / {{ watts.total }} kW</span><span><small>CREDITS</small><b>⬡</b> {{ g.credits.toLocaleString() }}</span>
+      </button>
+      <button
+        v-if="!warning && g.until <= g.time && !wreckSignal(g)"
+        class="xp"
+        @click="toggle('Research')"
+      >
+        <small><b>LV {{ level.level }}</b> · {{ Math.floor(level.within) }} /
+          {{ level.needed }} XP</small>
+        <span
+          class="rail"
+        ><svg
+          viewBox="0 0 100 1"
+          preserveAspectRatio="none"
+        >
+          <rect
+            :width="(level.within / level.needed) * 100 + '%'"
+            height="1"
+          /></svg></span>
+        {{ goal.name }} · {{ Math.floor(goal.current) }} / {{ goal.need }}
+      </button>
+    </header>
+    <button
+      v-if="course && !panel"
+      class="course"
+      @click="toggle('Radar')"
+    >
+      ◇ {{ course }}
+    </button>
+    <div
+      v-if="warning || g.until > g.time || wreckSignal(g)"
+      class="message"
+      :class="{ open: panel }"
+      role="status"
+    >
+      {{ warning || (g.until > g.time ? g.notice : 'Derelict signal · Search this sector') }}
+    </div>
+    <button
+      class="graphics"
+      aria-label="Pixel graphics"
+      aria-keyshortcuts="G"
+      :aria-pressed="pixel"
+      :title="pixel ? 'Switch to 3D · G' : 'Switch to pixel graphics · G'"
+      @click="toggleGraphics"
+    >
+      <span
+        :class="{ chosen: !pixel }"
+      >3D</span>
+      <span
+        :class="{ chosen: pixel }"
+      >PIXEL</span>
+    </button>
+    <div
+      class="zoom"
+    >
+      <button
+        title="Show inside or outside · V"
+        :aria-pressed="inside"
+        aria-label="Toggle cutaway"
+        :class="{ active: inside }"
+        @click="cutaway(!inside)"
+      >
+        <svg
+          viewBox="0 0 24 24"
+        >
+          <path
+            d="m2 8 10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5"
+          />
+        </svg>
+      </button>
+      <button
+        title="Rotate overhead view · Right drag or Q / E"
+        aria-label="Turn map"
+        :aria-pressed="orbitMode"
+        :class="{ active: orbitMode }"
+        @click="orbitMode = !orbitMode"
+      >
+        <svg
+          viewBox="0 0 24 24"
+        >
+          <path
+            d="M3 8h4l2-3h6l2 3h4v12H3z"
+          />
+          <circle
+            cx="12"
+            cy="13"
+            r="4"
+          />
+        </svg>
+      </button>
+      <button
+        aria-label="Reset camera"
+        title="Reset view · R"
+        @click="resetView"
+      >
+        ↺
+      </button>
+      <button
+        aria-label="Zoom in"
+        @click="zoom(0.2)"
+      >
+        +
+      </button><button
+        aria-label="Zoom out"
+        @click="zoom(-0.2)"
+      >
+        −
+      </button>
+    </div>
+    <div
+      class="sound"
+    >
+      <button
+        :aria-pressed="audible"
+        aria-label="Sound"
+        :title="audible ? 'Mute sound · M' : 'Enable sound · M'"
+        @pointerdown.stop
+        @click="setSound(!audible)"
+      >
+        <svg
+          viewBox="0 0 24 24"
+        >
+          <path
+            d="M3 9h4l5-5v16l-5-5H3Z"
+          />
+          <path
+            :d="audible ? 'M16 8q4 4 0 8M19 5q7 7 0 14' : 'M16 9l6 6m0-6-6 6'"
+          />
+        </svg>
+      </button>
+      <div
+        class="mixer"
+      >
+        <label><small>{{ audible ? 'Volume' : 'Muted' }}</small>
+          <input
+            aria-label="Volume"
+            type="range"
+            min="0"
+            max="100"
+            :value="audible ? volume : 0"
+            @pointerdown.stop
+            @input="changeVolume"
+          >
+          <small>{{ audible ? volume : 0 }}%</small></label>
+        <label
+          v-for="channel in channels"
+          :key="channel"
+        >
+          <small>{{ channel }}</small>
+          <input
+            :aria-label="channel + ' volume'"
+            type="range"
+            min="0"
+            max="100"
+            :value="mix[channel]"
+            @pointerdown.stop
+            @input="adjustChannel(channel, $event)"
+          >
+          <small>{{ mix[channel] }}%</small>
+        </label>
+      </div>
+    </div>
+    <div
+      v-if="deckCount > 1 && inside"
+      class="decks"
+    >
+      <small>DECK</small>
+      <button
+        v-for="n in deckCount"
+        :key="n"
+        :class="{ active: g.deck === n - 1 }"
+        :aria-label="'Deck ' + n"
+        @click="g.deck = n - 1"
+      >
+        {{ n }}
+      </button>
+    </div>
+    <aside
+      v-if="panel"
+      :key="panel + category + (placing ?? '')"
+    >
+      <div
+        class="row title"
+      >
+        <h2>
+          <svg
+            viewBox="0 0 24 24"
+          ><path
+            :d="paths[panel]"
+          /></svg>{{ panel }}
+        </h2>
+        <button
+          aria-label="Close"
+          @click="toggle(null)"
+        >
+          ×
+        </button>
+      </div>
+      <ProgressPanel
+        v-if="panel === 'Research'"
+        :game="g"
+        @focus="g.career.focus = $event"
+      />
+      <template
+        v-else-if="panel === 'Sales pod'"
+      >
+        <div
+          class="row"
+        >
+          <strong>{{
+            g.trip ? 'In transit' : loadCount + ' / ' + capacity(g) + ' slots'
+          }}</strong><b>⬡ {{ quote(g) }}</b>
+        </div>
+        <p>Choose what Pip loads. Clear a check to keep that item for production.</p>
+        <small>Auto-send · {{ duration(g).toFixed(1) }} s round trip · +{{ premium(g.level, g.sales) }}%
+          sale premium</small>
+        <div
+          v-if="capacity(g) > 6"
+          class="switch"
+        >
+          <button
+            v-for="size in [0, 6, 12, 24, 48].filter((n) => n < capacity(g))"
+            :key="size"
+            :class="{ active: (g.dispatchAt ?? 0) === size }"
+            @click="g.dispatchAt = size"
+          >
+            {{ size || 'Full' }}
+          </button>
+        </div>
+        <p
+          v-else
+        >
+          Full pods leave automatically.
+        </p>
+        <div
+          class="cargo labels"
+        >
+          <span>SELL</span><span>ITEM</span><span>HOLD</span><span>POD</span><span>EACH</span>
+        </div>
+        <label
+          v-for="i in manifest"
+          :key="i"
+          class="cargo"
+        >
+          <input
+            type="checkbox"
+            :checked="g.sell.includes(i)"
+            @change="choose(i)"
+          ><span>{{ nameOf(g, i) }}</span><span>{{ g.stock[i] }}</span><span>{{ g.pod[i] }}</span><b>{{ unit(g, i) }}</b>
+        </label>
+        <button
+          class="primary"
+          :disabled="!!g.trip || !loadCount"
+          @click="send(g)"
+        >
+          {{ g.trip ? 'Returns in ' + Math.ceil(g.trip) + 's' : 'Send now' }}
+        </button>
+        <h3>Production</h3>
+        <div
+          v-for="r in recipes.slice().reverse()"
+          :key="r.output"
+          class="line"
+        >
+          <span>{{ nameOf(g, r.output)
+          }}<small>{{ r.input.map((i) => nameOf(g, i)).join(' + ') }}</small></span>
+          <small>{{
+            g.level[r.id] < r.min
+              ? equipment[r.id].name + ' ' + r.min
+              : Object.values(g.batches).some((b) => b.output === r.output)
+                ? 'Processing'
+                : g.bots.some((j) => j?.item === r.output)
+                  ? 'In transfer'
+                  : r.input.every((i) => g.stock[i])
+                    ? 'Ready'
+                    : 'Awaiting input'
+          }}</small>
+        </div>
+      </template>
+      <template
+        v-else-if="panel === 'Build' || panel === 'Upgrade'"
+      >
+        <div
+          class="metrics"
+        >
+          <span>Free power<b>{{ free }} kW</b></span><span>Rooms<b>{{ plan.slots.filter(Boolean).length }} / {{ plan.slots.length }}</b></span><span>Mounts<b>{{ plan.mounts.filter(Boolean).length }} / {{ plan.mounts.length }}</b></span>
+        </div>
+        <div
+          v-if="g.order"
+          class="install"
+        >
+          <div
+            class="row"
+          >
+            <span>{{ equipment[g.order.id].name }}</span><b>Installing · {{ Math.ceil(g.order.left) }}s</b>
+          </div>
+          <span
+            class="rail"
+          ><svg
+            viewBox="0 0 100 1"
+            preserveAspectRatio="none"
+          >
+            <rect
+              :width="100 * (1 - g.order.left / 12) + '%'"
+              height="1"
+            /></svg></span>
+        </div>
+        <details
+          v-if="g.order"
+        >
+          <summary>{{ g.queue.length }} waiting · {{ free }} kW free after installation</summary>
+          <p
+            v-for="(job, i) in g.queue"
+            :key="i"
+          >
+            {{ i + 1 }} · {{ equipment[job.id].name }} ·
+            {{ Math.ceil(g.order.left) + (i + 1) * 12 }}s
+          </p>
+        </details>
+        <template
+          v-if="placing"
+        >
+          <h3>Place {{ equipment[placing].name }}</h3>
+          <template
+            v-if="placing === 'solar'"
+          >
+            <p>Arrays fold out at right angles to the hull.</p>
+            <button
+              v-for="side in [1, -1]"
+              :key="side"
+              class="line"
+              @click="buy('solar', side)"
+            >
+              <span>{{ side > 0 ? 'Port' : 'Starboard'
+              }}<small>{{ plan.solarSides.filter((s) => s === side).length }} installed or queued</small></span><b>+{{ panelPower(plan.level.cells) }} kW</b>
+            </button>
+          </template>
+          <div
+            v-if="isMiner(placing)"
+            class="schematic"
+          >
+            <svg
+              viewBox="0 0 360 190"
+            >
+              <path
+                d="M26 74 95 32H228L270 53 335 68 350 94 335 120 270 137 228 158H95L26 116ZM40 95H340M85 54V135H231V54Z"
+              />
+            </svg>
+            <button
+              v-for="(pt, i) in points"
+              :key="pt.name"
+              :aria-label="pt.name"
+              :title="pt.name"
+              :disabled="!!plan.mounts[i]"
+              :class="'point-' + i"
+              @click="buy(placing, i)"
+            >
+              {{ i + 1 }}
+            </button>
+          </div>
+          <template
+            v-if="placing === 'room'"
+          >
+            <div
+              class="switch"
+            >
+              <button
+                v-for="mode in directions"
+                :key="mode"
+                :disabled="!options.some((o) => o.mode === mode)"
+                :class="{ active: direction === mode }"
+                @click="direction = mode"
+              >
+                {{ mode }}
+              </button>
+            </div>
+            <p>
+              {{
+                direction === 'Stack'
+                  ? 'Add a deck above a bay. Switch decks in interior view.'
+                  : direction === 'Link'
+                    ? 'Connect a side wing lengthwise, parallel to the main corridor. Extend two or more adjacent sections first.'
+                    : direction === 'Outward'
+                      ? 'Extend a bay sideways on the same deck.'
+                      : direction === 'Lengthen'
+                        ? 'Two rooms and a central corridor per section. ' +
+                          plan.bays.filter((b) => b.root >= 5 && b.root < 12 && !b.deck && !b.row)
+                            .length +
+                          '/7 installed.'
+                        : 'Attach directly to the hull.'
+              }}
+            </p>
+            <svg
+              class="blueprint"
+              :viewBox="blueprint.viewBox"
+              role="img"
+              aria-label="Planned hull and highlighted new rooms"
+            >
+              <path
+                d="M-150 -44 H50 L102 -62 L225 -22 V22 L102 62 L50 44 H-150Z"
+              />
+              <rect
+                :x="-blueprint.length - 180"
+                y="-19"
+                :width="blueprint.length + 90"
+                height="38"
+                rx="9"
+              />
+              <rect
+                v-for="(tile, i) in blueprint.tiles"
+                :key="i"
+                :x="tile.x - 31"
+                :y="-tile.y - 21"
+                width="62"
+                height="42"
+                rx="10"
+                :class="{
+                  target: tile.candidate,
+                  ghost: tile.site.deck !== (mapSite?.deck ?? 0) && !tile.candidate,
+                }"
+              />
+              <path
+                class="axis"
+                :d="'M' + (-blueprint.length - 112) + ' 0 H168'"
+              />
+            </svg>
+            <button
+              v-for="o in mountsAvailable"
+              :key="o.parent + bayName(o.site)"
+              class="line"
+              @mouseenter="preview = o.site"
+              @focus="preview = o.site"
+              @click="placeRoom(o.site)"
+            >
+              <svg
+                v-if="direction !== 'Lengthen'"
+                class="cross"
+                viewBox="0 0 80 55"
+              >
+                <path
+                  d="M3 50H78M3 50V35H14V50"
+                />
+                <rect
+                  v-for="(placed, j) in plan.bays.filter((b) => b.root === o.site.root)"
+                  :key="j"
+                  :x="16 + placed.row * 15"
+                  :y="36 - placed.deck * 16"
+                  width="13"
+                  height="12"
+                />
+                <rect
+                  class="target"
+                  :x="16 + o.site.row * 15"
+                  :y="36 - o.site.deck * 16"
+                  width="13"
+                  height="12"
+                />
+              </svg>
+              <svg
+                v-else
+                class="cross"
+                viewBox="0 0 80 55"
+              >
+                <path
+                  d="M3 5H62L76 17V38L62 50H3ZM3 22H62M3 33H62"
+                />
+                <rect
+                  class="target"
+                  x="5"
+                  y="7"
+                  width="29"
+                  height="13"
+                />
+                <rect
+                  class="target"
+                  x="5"
+                  y="35"
+                  width="29"
+                  height="13"
+                />
+              </svg>
+              <span
+                class="position"
+              >{{
+                 o.parent >= 0
+                   ? (direction === 'Stack' ? 'Above ' : 'Beside ') + 'bay ' + (o.parent + 1)
+                   : direction === 'Lengthen'
+                     ? 'Bays ' + (plan.slots.length + 1) + ' & ' + (plan.slots.length + 2)
+                     : 'Bay ' + (plan.slots.length + 1)
+               }}<small>{{
+                 direction === 'Lengthen' ? 'Port + starboard · Deck 1' : bayName(o.site)
+               }}</small>
+                <small
+                  v-if="o.parent >= 0"
+                >{{
+                  plan.slots[o.parent] ? equipment[plan.slots[o.parent]!].name : 'Empty bay'
+                }}</small> </span><b>⬡ {{ cost('room') }}</b>
+            </button>
+          </template>
+          <button
+            v-for="bay in selection"
+            :key="bay"
+            class="line"
+            @click="buy(placing, bay)"
+          >
+            <span
+              v-if="isMiner(placing)"
+            >{{ bay + 1 }} · {{ points[bay]?.name }}</span>
+            <span
+              v-else
+            >Bay {{ bay + 1 }} · {{ address(bay) }}</span>
+            <b>⬡ {{ cost(placing) }}</b>
+          </button>
+          <button
+            class="primary"
+            @click="placing = null"
+          >
+            Back
+          </button>
+        </template>
+        <template
+          v-else
+        >
+          <div
+            class="switch"
+          >
+            <button
+              v-for="cat in panel === 'Build'
+                ? ['Rooms', 'Mining', 'Hull']
+                : ['Ship', 'Rooms', 'Mining']"
+              :key="cat"
+              :class="{ active: category === cat }"
+              @click="category = cat"
+            >
+              {{ cat }}
+            </button>
+          </div>
+          <button
+            v-if="
+              category === 'Rooms' &&
+                panel === 'Build' &&
+                !plan.slots.includes(null) &&
+                plan.level.room < equipment.room.limit
+            "
+            class="line"
+            :disabled="g.credits < cost('room')"
+            @click="buy('room')"
+          >
+            <span>+ Hull extension<small>Lengthen, stack or extend a bay</small></span><b>⬡ {{ cost('room') }}</b>
+          </button>
+          <p
+            v-if="category === 'Rooms'"
+          >
+            {{
+              panel === 'Build'
+                ? 'Select equipment to place in a free bay. Expand the ship under Hull.'
+                : 'Upgrades apply to every room of that type. Production speed rises every tier. Batch size grows at milestones.'
+            }}
+          </p>
+          <p
+            v-if="category === 'Mining'"
+          >
+            {{
+              panel === 'Build'
+                ? 'Pick a mining tool, then select its mount.'
+                : 'Tools fire automatically. Stats include queued upgrades. Storing and refitting keep all levels.'
+            }}
+          </p>
+          <p
+            v-if="!choices.length"
+          >
+            {{
+              panel === 'Build'
+                ? 'All installed. Visit Upgrade to improve them.'
+                : 'Build a room to unlock its upgrades.'
+            }}
+          </p>
+          <div
+            v-if="category === 'Hull'"
+            class="hull"
+          >
+            <button
+              aria-label="Previous hull"
+              @click="designStep(-1)"
+            >
+              ‹
+            </button>
+            <span><small>HULL · {{ g.design + 1 }} / {{ designs.length }}</small>{{ designAt(g.design).name }}</span>
+            <button
+              aria-label="Next hull"
+              @click="designStep(1)"
+            >
+              ›
+            </button>
+          </div>
+          <button
+            v-if="category === 'Hull' && panel === 'Build'"
+            class="line"
+            @click="moveStarter"
+          >
+            <span>Starter panel<small>{{ g.solarSides[0] === 1 ? 'Port' : 'Starboard' }} ·
+              {{ panelPower(g.level.cells) }} kW</small></span>
+            <b>Move to {{ g.solarSides[0] === 1 ? 'starboard' : 'port' }}</b>
+          </button>
+          <template
+            v-for="e in choices"
+            :key="e.id"
+          >
+            <button
+              class="line shop"
+              :disabled="!!e.reason"
+              @click="buy(e.id)"
+            >
+              <span
+                class="detail"
+              >
+                <span
+                  class="name"
+                ><svg
+                   v-if="e.color"
+                   class="swatch"
+                   viewBox="0 0 6 10"
+                 >
+                   <rect
+                     width="6"
+                     height="10"
+                     :fill="e.color"
+                   /></svg>{{ e.name }}
+                  <b
+                    v-if="stored(e.id) && isMiner(e.id)"
+                  >Stored · {{ g.storedLevels[e.id] ?? 1 }}</b></span>
+                <small
+                  v-if="e.position"
+                >{{ e.position }}</small>
+                <small
+                  v-if="e.stats"
+                >{{ e.stats }}</small>
+                <small
+                  v-if="e.reason !== 'Complete'"
+                >{{ e.info }}</small>
+                <small
+                  v-if="e.milestone"
+                  class="milestone"
+                >{{ e.milestone }}</small>
+                <small
+                  v-if="e.reason"
+                  class="reason"
+                >{{ e.reason }}</small>
+              </span>
+              <span
+                class="price"
+              >
+                <b
+                  v-if="e.reason !== 'Complete'"
+                >{{ stored(e.id) ? 'Refit' : '⬡ ' + e.cost }}</b>
+                <small
+                  v-if="e.level || panel === 'Upgrade'"
+                >{{ e.level !== g.level[e.id] ? g.level[e.id] + ' → ' : '' }}{{ e.level }} /
+                  {{ e.limit }}</small>
+                <svg
+                  v-if="e.level || panel === 'Upgrade'"
+                  class="tiers"
+                  viewBox="0 0 100 6"
+                  aria-hidden="true"
+                >
+                  <rect
+                    class="queued"
+                    height="6"
+                    :width="(100 * e.level) / e.limit"
+                  />
+                  <rect
+                    class="lit"
+                    height="6"
+                    :width="(100 * g.level[e.id]) / e.limit"
+                  />
+                </svg>
+              </span>
+            </button>
+            <button
+              v-if="isMiner(e.id) && e.bay >= 0"
+              class="store"
+              :disabled="e.level !== g.level[e.id]"
+              @click="stow(g, e.bay)"
+            >
+              Store {{ e.name }}
+            </button>
+          </template>
+        </template>
+      </template>
+      <template
+        v-else-if="panel === 'Radar'"
+      >
+        <div
+          class="map"
+        >
+          <button
+            v-for="m in map"
+            :key="m.x + ',' + m.y"
+            :class="{
+              current: m.current,
+              seen: m.visited,
+              marked: mark?.x === m.x && mark?.y === m.y,
+            }"
+            :title="m.title + ' · ' + m.x + ', ' + m.y"
+            @click="mark = m"
+          >
+            {{ m.label }}
+          </button>
+        </div>
+        <div
+          class="pan"
+        >
+          <button
+            @click="mapOffset.x -= 4"
+          >
+            ←
+          </button><button
+            @click="mapOffset.y -= 4"
+          >
+            ↑
+          </button><button
+            @click="mapOffset.x = mapOffset.y = 0"
+          >
+            Center
+          </button><button
+            @click="mapOffset.y += 4"
+          >
+            ↓
+          </button><button
+            @click="mapOffset.x += 4"
+          >
+            →
+          </button>
+        </div>
+        <button
+          v-if="mark"
+          class="line"
+          @click="mark = null"
+        >
+          <b>◇ {{ course }}</b> Clear
+        </button>
+        <p
+          v-else
+        >
+          Pick a sector to set a waypoint.
+        </p>
+        <p>◆ Your sector · • Visited<br>{{ biome.description }}</p>
+        <button
+          class="line"
+          :disabled="!!probe || !remaining(g, fieldSite(g))"
+          @click="interact(fieldSite(g))"
+        >
+          <span>Sector probe<small>Once per sector · {{ 12 + 4 * g.level.hangar }} copper +
+            {{ 6 + 2 * g.level.hangar }} titanium</small></span><b>{{
+            probe
+              ? Math.ceil(probe.left) + 's'
+              : remaining(g, fieldSite(g))
+                ? 'Send probe'
+                : 'Surveyed'
+          }}</b>
+        </button>
+        <h3>Nearby · {{ missionRange(g) / 10 }} m launch range</h3>
+        <button
+          v-for="b in contacts"
+          :key="b.id"
+          class="line"
+          @click="interact(b)"
+        >
+          <span>{{ b.name
+          }}<small>{{ Math.round(distance(g.position, b) / 10) }} m ·
+            {{
+              Math.round(
+                ((Math.atan2(b.y - g.position.y, b.x - g.position.x) * 180) / Math.PI + 450) %
+                  360,
+              )
+            }}°</small></span><b>{{ surveyStatus(g, b) || action(b) }}</b>
+        </button>
+        <p
+          v-if="!contacts.length"
+        >
+          No contacts. Fly into a neighbouring sector.
+        </p>
+      </template>
+      <template
+        v-else
+      >
+        <CrewPortrait
+          :key="String(pixel)"
+          :pixel="pixel"
+        />
+        <details
+          v-if="g.log.length"
+        >
+          <summary>Recent rewards</summary>
+          <button
+            v-for="(r, i) in g.log"
+            :key="i"
+            class="line"
+            @click="replay(r)"
+          >
+            <span>{{ r.title }}<small>{{ r.detail }}</small></span><b>View</b>
+          </button>
+        </details>
+        <div
+          v-for="who in ['Callum', 'Ellie']"
+          :key="who"
+          class="line"
+        >
+          <span>{{ who }}<small>{{ watch(g, who === 'Ellie').activity }}</small></span>
+          <b>{{ watch(g, who === 'Ellie').act === 'walk' ? 'Walking' : '●' }}</b>
+        </div>
+        <details>
+          <summary>Family memories · {{ g.moments.length }} / 3</summary>
+          <p
+            v-if="!g.moments.length"
+          >
+            Shared moments are saved as Callum and Ellie spend time together.
+          </p>
+          <div
+            v-for="m in g.moments"
+            :key="m.id"
+            class="line"
+          >
+            <span>{{ m.title }}<small>Day {{ m.day }} · {{ m.clock }}</small></span><b>♥</b>
+          </div>
+        </details>
+        <details>
+          <summary>Coming up</summary>
+          <template
+            v-for="who in ['Callum', 'Ellie']"
+            :key="who"
+          >
+            <h3>{{ who }}</h3>
+            <div
+              v-for="item in agenda(g.time, who === 'Ellie').slice(1)"
+              :key="item.clock + item.label"
+              class="row"
+            >
+              <small>{{ item.label }}</small><b>{{ item.clock }}</b>
+            </div>
+          </template>
+        </details>
+        <div
+          class="row"
+        >
+          <strong>Day {{ onboard.day }}</strong><b>{{ shipClock(onboard.t) }} · Ship time</b>
+        </div>
+        <div
+          class="line"
+        >
+          <span>{{ g.bots.length }} service bot{{ g.bots.length === 1 ? '' : 's'
+          }}<small>{{ g.bots.filter(Boolean).length }} on task ·
+            {{ g.bots.filter((b) => !b).length }} patrolling</small></span>
+        </div>
+        <details>
+          <summary>Bot roster · {{ g.firstTrips.length }} first deliveries</summary>
+          <div
+            v-for="(job, i) in g.bots"
+            :key="i"
+            class="line"
+          >
+            <span>{{ botAt(i).name }} · {{ specialties[botAt(i).role][0]
+            }}<small>{{ specialties[botAt(i).role][1] }}</small><small>{{ botFrame(i) }}</small><small
+              v-if="g.firstTrips.includes(i)"
+              class="earned"
+            >★ First delivery · {{ botAt(i).serial }}</small></span>
+            <b>{{ job ? (job.to === 'garden' ? g.garden.phase : '→ ' + job.to) : 'Patrol' }}</b>
+          </div>
+        </details>
+        <div
+          v-if="g.level.garden"
+          class="line"
+        >
+          <span>Garden · {{ g.garden.meals }} / {{ gardenCapacity(g.level.garden) }} meals<small>{{ g.garden.phase }} {{ g.garden.left > 0 ? Math.ceil(g.garden.left) + 's' : '' }} ·
+            Served at breakfast, lunch and supper</small>
+            <small
+              v-if="g.garden.buff > 0"
+            >Fed · +25% XP · +15% production · {{ Math.ceil(g.garden.buff) }}s</small></span>
+        </div>
+        <div
+          class="metrics"
+        >
+          <span>Ore mined<b>{{ g.mined }}</b></span><span>Processed<b>{{ g.processed }}</b></span><span>Pod sales<b>{{ g.sales }}</b></span>
+        </div>
+        <button
+          class="line"
+          @click="toggle('Research')"
+        >
+          Level {{ level.level }} · Skills and research <b>→</b>
+        </button>
+        <h3>Field log</h3>
+        <p
+          v-for="m in g.missions"
+          :key="m.target.id"
+        >
+          {{ m.target.name }} · {{ Math.ceil(m.left) }}s until return
+        </p>
+        <p
+          v-for="entry in g.archive"
+          :key="entry"
+        >
+          {{ entry }}
+        </p>
+        <p
+          v-if="!g.archive.length"
+        >
+          Click a signal to send a survey bot. Probes and bots return wherever you fly.
+        </p>
+      </template>
+    </aside>
+    <footer>
+      <div
+        class="speed"
+      >
+        <small>VELOCITY</small>{{ speed.toFixed(1) }} <span>m/s</span><small>{{ Math.round(((((g.angle * 180) / Math.PI) % 360) + 450) % 360) }}°</small>
+      </div>
+      <nav>
+        <button
+          v-for="tab in tabs"
+          :key="tab"
+          :class="{ active: panel === tab }"
+          @click="toggle(tab)"
+        >
+          <svg
+            viewBox="0 0 24 24"
+          ><path
+            :d="paths[tab]"
+          /></svg><span>{{ tab }}<small
+            v-if="tab === 'Sales pod'"
+          >{{ status }}</small></span>
+        </button>
+      </nav>
+      <button
+        class="brake"
+        @pointerdown="keys.add('Space')"
+        @pointerup="keys.delete('Space')"
+        @pointerleave="keys.delete('Space')"
+        @pointercancel="keys.delete('Space')"
+      >
+        Brake
+      </button>
+    </footer>
+    <div
+      class="hint"
+    >
+      W / S &nbsp; Thrust &nbsp; · &nbsp; A / D &nbsp; Turn &nbsp; · &nbsp; Space &nbsp; Brake
+      &nbsp; · &nbsp; Right drag &nbsp; Turn map &nbsp; · &nbsp; R &nbsp; Reset view &nbsp; · &nbsp;
+      V &nbsp; Interior &nbsp; · &nbsp; G &nbsp; Graphics &nbsp; · &nbsp; M &nbsp; Sound
+    </div>
+  </main>
+</template>
+
+<style scoped>
+.reward {
+  box-sizing: border-box;
+  --hue: #f7c479;
+  position: absolute;
+  z-index: 12;
+  top: clamp(76px, 12vh, 130px);
+  left: 50%;
+  width: min(425px, 93vw);
+  display: grid;
+  grid-template-columns: 78px 1fr 26px;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 12px;
+  transform: translateX(-50%);
+  border: 1px solid #50606b;
+  border-left: 3px solid var(--hue);
+  background:
+    radial-gradient(ellipse at 6% 115%, #34485888, transparent 70%),
+    linear-gradient(108deg, #172330fa, #080e16fa);
+  box-shadow: 0 12px 45px #000b;
+  pointer-events: none;
+  animation: reveal 0.38s ease-out;
+}
+.line .earned {
+  color: #e9bd80;
+}
+.reward.milestone {
+  width: min(490px, 95vw);
+  overflow: hidden;
+  border: 1px solid var(--hue);
+  padding: 20px 14px;
+  background:
+    radial-gradient(ellipse at 0 70%, #273d47, transparent 64%),
+    linear-gradient(118deg, #121c2a, #060b14);
+}
+.reward.milestone::after {
+  pointer-events: none;
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(113deg, transparent 35%, #e2faff20 50%, transparent 65%);
+  transform: translateX(105%);
+  animation: sweep 1.25s ease-out;
+}
+.milestone strong {
+  font-size: clamp(19px, 3vw, 27px);
+}
+.milestone em {
+  display: block;
+  color: #ccdedc;
+  margin-top: 9px;
+  font:
+    italic 13px/1.4 Georgia,
+    serif;
+}
+.milestone .serial {
+  margin-top: 78px;
+  font: 700 11px monospace;
+  letter-spacing: 1px;
+}
+.milestone .medal svg {
+  stroke-width: 2.2;
+}
+.rays {
+  position: absolute;
+  left: -42px;
+  top: 50%;
+  width: 190px;
+  height: 190px;
+  transform: translateY(-50%);
+  background: repeating-conic-gradient(#fbbf5338 0deg 1deg, transparent 1deg 12deg);
+  mask-image: radial-gradient(transparent 31%, black 32%, transparent 65%);
+  animation: spin-medal 8s linear infinite;
+}
+@keyframes spin-medal {
+  to {
+    transform: translateY(-50%) rotate(90deg);
+  }
+}
+@keyframes sweep {
+  from {
+    transform: translateX(-105%);
+  }
+}
+.reward.mint {
+  --hue: #75eac9;
+}
+.reward.ice {
+  --hue: #91ccff;
+}
+.reward small {
+  font: 700 10px monospace;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  color: var(--hue);
+}
+.reward strong {
+  display: block;
+  font-size: 21px;
+  margin: 4px 0;
+  color: #f4f6fb;
+  line-height: 1.12;
+}
+.reward span {
+  display: block;
+  font-size: 12px;
+  color: #b4c5d5;
+  line-height: 1.4;
+}
+.reward button {
+  pointer-events: auto;
+  align-self: start;
+  padding: 0;
+  background: none;
+  border: none;
+  font-size: 21px;
+  min-width: 24px;
+  color: #abbcd0;
+}
+.medal {
+  display: grid;
+  place-items: center;
+  color: var(--hue);
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--hue) 30%, transparent));
+}
+.medal svg,
+.medal b {
+  grid-area: 1/1;
+}
+.medal svg {
+  width: 78px;
+  height: 78px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  animation: seal 0.65s ease-out;
+}
+.medal svg path:first-child {
+  fill: currentColor;
+  fill-opacity: 0.17;
+}
+.medal b {
+  font: 700 25px monospace;
+}
+.medal .serial {
+  font-size: 14px;
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -12px) scale(0.93);
+  }
+}
+@keyframes seal {
+  from {
+    transform: rotate(-60deg) scale(0.63);
+    opacity: 0.21;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reward,
+  .reward.milestone::after,
+  .rays,
+  .medal svg {
+    animation: none;
+  }
+}
+:global(body) {
+  margin: 0;
+  background: #080911;
+  color: #faf7f2;
+  font-family: 'Segoe UI', sans-serif;
+}
+main {
+  position: fixed;
+  inset: 0;
+  user-select: none;
+  touch-action: none;
+  overflow: hidden;
+  --blue: #a6bdc9;
+  --gold: #d6a86f;
+  --edge: 1px solid #b5d7ec30;
+  --glass: linear-gradient(120deg, #10171bf2, #090c0ff5);
+}
+canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+.overlay {
+  pointer-events: none;
+}
+button {
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  touch-action: manipulation;
+}
+button:hover:not(:disabled),
+button.active {
+  color: var(--blue);
+  background-color: #9fdfff14;
+}
+button:disabled {
+  cursor: default;
+  color: #a7b0be;
+}
+button:disabled b {
+  color: #c1ab8e;
+}
+button:focus-visible {
+  outline: 2px solid var(--blue);
+}
+header,
+footer {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  left: 3%;
+  right: 3%;
+  pointer-events: none;
+}
+header {
+  top: 26px;
+}
+header > *,
+footer > * {
+  pointer-events: auto;
+}
+.place,
+.wallet,
+nav,
+nav button,
+.row,
+.line {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.place,
+.wallet {
+  padding: 5px 9px;
+  background: #090c1444;
+  border-radius: 1px;
+}
+.place,
+.wallet,
+.speed,
+.brake {
+  font-size: 17px;
+  font-weight: 600;
+  text-shadow: 0 2px 6px #000;
+}
+svg {
+  width: 23px;
+  height: 23px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--blue);
+  flex-shrink: 0;
+}
+.place svg {
+  width: 42px;
+  height: 42px;
+  stroke-width: 1.4;
+}
+strong {
+  font-weight: 600;
+  font-size: 21px;
+}
+small,
+.labels,
+.hint {
+  display: block;
+  font-size: 11px;
+  color: #adbccd;
+  font-weight: 500;
+  line-height: 1.6;
+}
+header small,
+.speed small,
+.labels {
+  letter-spacing: 1.6px;
+  font-size: 10px;
+}
+.wallet {
+  gap: 25px;
+  text-align: right;
+}
+b {
+  color: var(--gold);
+  font-weight: 600;
+  white-space: nowrap;
+}
+footer {
+  bottom: 36px;
+}
+nav,
+aside,
+.brake,
+.zoom,
+.message {
+  background: var(--glass);
+  border: var(--edge);
+  box-shadow: 0 7px 28px #0005;
+  border-radius: 2px;
+}
+nav {
+  gap: 3px;
+  padding: 5px;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 56px;
+}
+nav button {
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 1px;
+  white-space: nowrap;
+  gap: 9px;
+  height: 100%;
+  padding: 0 17px;
+}
+nav button:nth-child(2) {
+  min-width: 142px;
+}
+nav button:nth-child(2) svg {
+  color: var(--gold);
+}
+.speed span {
+  font-size: 13px;
+  color: #acabbe;
+}
+.brake {
+  padding: 12px 20px;
+  text-align: center;
+  font-size: 14px;
+  touch-action: none;
+}
+.hint,
+.message {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.hint {
+  bottom: 9px;
+}
+.message {
+  top: 28px;
+  font-size: 14px;
+  padding: 10px 19px;
+  color: var(--gold);
+}
+canvas.pixel {
+  image-rendering: pixelated;
+}
+.graphics {
+  position: absolute;
+  top: calc(40% - 44px);
+  left: 3%;
+  display: flex;
+  padding: 3px;
+  border: var(--edge);
+  background: var(--glass);
+  color: var(--blue);
+  font: bold 11px/28px monospace;
+  letter-spacing: 0.6px;
+}
+.graphics span {
+  padding: 0 8px;
+}
+.graphics .chosen {
+  background: #235463;
+  color: #c2f4fe;
+}
+.graphics[aria-pressed='true'] .chosen {
+  background: #694425;
+  color: #ffe1a8;
+}
+.zoom {
+  position: absolute;
+  left: 3%;
+  top: 40%;
+  border-radius: 1px;
+}
+.zoom button.active {
+  background: #257787;
+  border-radius: 1px;
+}
+.zoom button svg {
+  width: 18px;
+  vertical-align: middle;
+}
+.zoom button,
+.title button {
+  display: block;
+  width: 36px;
+  height: 36px;
+  font-size: 22px;
+  text-align: center;
+}
+aside {
+  position: absolute;
+  right: 3%;
+  top: 94px;
+  width: min(378px, calc(94% - 85px));
+  padding: 0 20px 20px;
+  max-height: calc(100dvh - 236px);
+  overflow: auto;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  font-size: 14px;
+  overscroll-behavior: contain;
+}
+.title {
+  position: sticky;
+  top: 0;
+  background: #10171b;
+  z-index: 1;
+  margin: 0 -20px 12px;
+  padding: 0 16px 0 20px;
+}
+h2 {
+  font-size: 19px;
+  font-weight: 600;
+}
+h3 {
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--blue);
+}
+p {
+  font-size: 13px;
+  color: #bbc8d8;
+  line-height: 1.5;
+}
+.row,
+.line {
+  justify-content: space-between;
+}
+.line,
+.cargo {
+  border-bottom: var(--edge);
+  padding: 12px 0;
+  width: 100%;
+}
+.line small {
+  font-size: 12px;
+  margin-top: 3px;
+}
+.cargo {
+  display: grid;
+  grid-template-columns: 42px 1fr 44px 40px 42px;
+  align-items: center;
+  text-align: right;
+  cursor: pointer;
+}
+.cargo span:first-child {
+  text-align: left;
+}
+.cargo span:nth-child(2) {
+  text-align: left;
+}
+.cargo input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--blue);
+}
+.primary {
+  display: block;
+  margin-top: 18px;
+  width: 100%;
+  text-align: center;
+  padding: 12px;
+  border-radius: 1px;
+  background: #274652;
+  color: var(--blue);
+  font-weight: 600;
+}
+.map {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
+}
+.map button {
+  font-size: 11px;
+  text-align: center;
+  background: #0d111d;
+  color: #8690a8;
+  padding: 7px 0;
+}
+.map .seen {
+  color: var(--blue);
+}
+.map .current {
+  background: #235363;
+}
+.hull {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  text-align: center;
+  font-size: 18px;
+  background: #86999410;
+  border-block: var(--edge);
+  padding: 8px;
+}
+.hull button {
+  font-size: 30px;
+  text-align: center;
+  width: 44px;
+  height: 44px;
+}
+summary {
+  cursor: pointer;
+  color: var(--gold);
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+.schematic {
+  position: relative;
+  aspect-ratio: 360/190;
+  margin: 15px 0;
+  background: #060b10;
+}
+.schematic svg {
+  width: 100%;
+  height: 100%;
+  stroke: #758287;
+  fill: #36455044;
+}
+.schematic button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 30px;
+  height: 30px;
+  text-align: center;
+  background: #193443;
+  border: 1px solid #93c1da;
+}
+.point-0 {
+  left: 66%;
+  top: 83%;
+}
+.point-1 {
+  left: 48%;
+  top: 14%;
+}
+.point-2 {
+  left: 48%;
+  top: 86%;
+}
+.point-3 {
+  left: 28%;
+  top: 14%;
+}
+.point-4 {
+  left: 28%;
+  top: 86%;
+}
+.point-5 {
+  left: 9%;
+  top: 20%;
+}
+.point-6 {
+  left: 9%;
+  top: 80%;
+}
+.point-7 {
+  left: 79%;
+  top: 24%;
+}
+.point-8 {
+  left: 79%;
+  top: 76%;
+}
+.point-9 {
+  left: 14%;
+  top: 50%;
+}
+.schematic button:disabled {
+  background: #15191b;
+  border-color: #495054;
+}
+@media (max-width: 850px), (max-height: 550px) {
+  header {
+    top: 12px;
+  }
+  .place svg {
+    width: 29px;
+  }
+  .place,
+  .wallet {
+    gap: 8px;
+    font-size: 13px;
+  }
+  strong {
+    font-size: 15px;
+  }
+  .wallet small,
+  header small,
+  .speed small {
+    font-size: 9px;
+    letter-spacing: 0.6px;
+  }
+  footer {
+    bottom: 15px;
+  }
+  .hint {
+    display: none;
+  }
+  nav {
+    height: 51px;
+    padding: 3px;
+    border-radius: 1px;
+  }
+  nav button {
+    flex-direction: column;
+    gap: 3px;
+    padding: 5px 5px;
+    font-size: 11px;
+    justify-content: center;
+  }
+  nav button:nth-child(2) {
+    min-width: 64px;
+  }
+  nav button small {
+    font-size: 9px;
+    line-height: 1.1;
+  }
+  nav svg {
+    width: 17px;
+    height: 17px;
+  }
+  .message {
+    top: 60px;
+    padding: 6px 12px;
+    font-size: 12px;
+    max-width: 88%;
+    white-space: normal;
+    width: max-content;
+  }
+  .brake {
+    padding: 12px;
+  }
+  .speed {
+    font-size: 13px;
+  }
+  .speed span {
+    font-size: 11px;
+  }
+  aside {
+    top: 63px;
+    max-height: calc(100dvh - 170px);
+  }
+}
+@media (max-width: 555px) {
+  footer {
+    bottom: 105px;
+  }
+  nav {
+    top: 60px;
+  }
+  .speed {
+    align-self: center;
+  }
+  .graphics {
+    top: calc(25% - 44px);
+  }
+  .zoom {
+    top: 25%;
+  }
+  .brake {
+    padding: 17px 24px;
+  }
+  aside {
+    max-height: calc(100dvh - 250px);
+  }
+  .message {
+    top: 69px;
+    z-index: 2;
+  }
+  aside {
+    max-height: calc(52dvh - 80px);
+  }
+}
+@media (max-width: 420px) {
+  nav {
+    gap: 0;
+    width: 96vw;
+    justify-content: space-around;
+  }
+  nav button {
+    padding-inline: 2px;
+    font-size: 10px;
+  }
+  nav button small {
+    font-size: 8px;
+  }
+}
+
+.xp,
+.course {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  font-size: 12px;
+  text-shadow: 0 2px 5px black;
+  color: #d5e6ec;
+  white-space: nowrap;
+}
+.xp {
+  width: 204px;
+  padding: 4px 10px;
+  background: linear-gradient(90deg, transparent, #050c12cb, transparent);
+}
+.course {
+  top: 88px;
+  color: #f0c384;
+  background: #090f15cc;
+  padding: 6px 15px;
+}
+.rail {
+  display: block;
+  background: #344048;
+  margin: 6px 0;
+  height: 3px;
+}
+.rail svg {
+  width: 100%;
+  stroke: none;
+  display: block;
+  fill: #95d6df;
+  height: 100%;
+}
+nav button.active,
+.switch button.active {
+  color: #dbfcff;
+  background: #78d4ea12;
+  box-shadow: inset 0 -2px #8ecad6;
+}
+nav button {
+  padding-inline: 13px;
+}
+aside {
+  background: linear-gradient(145deg, #121c23fa, #080d12fa 70%);
+  scrollbar-color: #425660 #0c1117;
+}
+.title {
+  background: #172229;
+  border-bottom: var(--edge);
+}
+h2 {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.metrics,
+.pan,
+.switch {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.metrics {
+  padding: 6px 0 14px;
+}
+.metrics span {
+  flex: 1;
+  text-align: center;
+  font-size: 11px;
+  color: #abc0cc;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.metrics span + span {
+  border-left: var(--edge);
+}
+.metrics b {
+  display: block;
+  font-size: 17px;
+  letter-spacing: 0;
+  color: #e9f1f7;
+  margin-top: 2px;
+  text-transform: none;
+}
+.install {
+  padding: 10px 12px;
+  background: #b7894410;
+  font-size: 13px;
+}
+.install .rail svg {
+  fill: var(--gold);
+}
+details {
+  margin: 6px 0 12px;
+}
+.switch {
+  border-bottom: var(--edge);
+  margin: 0 0 10px;
+}
+.switch button,
+.pan button {
+  flex: 1;
+  text-align: center;
+  font-size: 13px;
+  padding: 11px 0;
+  color: #b5c8d2;
+}
+.shop {
+  padding: 12px 7px;
+}
+.price {
+  text-align: right;
+  flex-shrink: 0;
+  min-width: 55px;
+}
+.shop small.milestone {
+  color: var(--blue);
+}
+.tiers {
+  display: block;
+  height: 4px;
+  stroke: none;
+  background: #35424b;
+  width: 64px;
+  margin: 5px 0 0 auto;
+}
+.tiers .queued {
+  fill: var(--gold);
+}
+.tiers .lit {
+  fill: #84c6ce;
+}
+.name {
+  font-size: 15px;
+  font-weight: 600;
+  color: #e6eef1;
+}
+.name .swatch {
+  stroke: none;
+  display: inline-block;
+  width: 6px;
+  height: 10px;
+  margin-right: 9px;
+}
+.detail .reason {
+  color: #cba983;
+  font-size: 11px;
+}
+.store {
+  padding: 7px 9px;
+  font-size: 12px;
+  border: var(--edge);
+  margin: 6px 0;
+  color: #b9d7e0;
+}
+.map button.marked {
+  box-shadow: inset 0 0 0 1px #d6a86f;
+}
+@media (max-width: 1020px) {
+  nav button {
+    padding-inline: 7px;
+    gap: 5px;
+  }
+  nav button:nth-child(2) {
+    min-width: 108px;
+  }
+}
+@media (max-width: 850px), (max-height: 550px) {
+  nav button:nth-child(2) {
+    min-width: 60px;
+  }
+  nav button {
+    padding-inline: 5px;
+  }
+  .course {
+    top: 66px;
+  }
+}
+@media (max-width: 650px) {
+  .xp {
+    display: none;
+  }
+  .cargo {
+    grid-template-columns: 32px 1fr 33px 31px 36px;
+    font-size: 12px;
+  }
+  aside {
+    padding-inline: 13px;
+    width: calc(94% - 75px);
+  }
+  .title {
+    margin-inline: -13px;
+  }
+  .price {
+    min-width: 48px;
+  }
+  .shop {
+    padding-inline: 1px;
+  }
+}
+@media (max-width: 430px) {
+  nav button {
+    padding-inline: 1px;
+  }
+}
+@media (max-width: 850px), (max-height: 550px) {
+  .message.open {
+    top: auto;
+    bottom: 86px;
+    z-index: 2;
+  }
+}
+@media (max-width: 555px) {
+  .message.open {
+    bottom: 165px;
+  }
+}
+.decks {
+  position: absolute;
+  left: 3%;
+  top: calc(40% - 10px);
+  transform: translateY(-100%);
+  background: var(--glass);
+  border: var(--edge);
+  text-align: center;
+}
+.decks small {
+  font-size: 9px;
+  padding: 4px 0;
+}
+.decks button {
+  display: block;
+  text-align: center;
+  width: 36px;
+  height: 30px;
+}
+.decks button.active {
+  background: #24616d;
+  color: white;
+}
+.blueprint {
+  display: block;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  width: 100%;
+  height: 143px;
+  background: #0b131bf5;
+  border: 1px solid #273946;
+  padding: 8px;
+  fill: #243a49;
+  stroke: #7296a9;
+  stroke-width: 2;
+}
+.blueprint .axis {
+  stroke: #93d5dc;
+  stroke-dasharray: 10 5;
+  stroke-width: 5;
+}
+.blueprint .target {
+  fill: #efb757;
+  stroke: #ffe9c2;
+  stroke-width: 4;
+}
+.blueprint .ghost {
+  fill-opacity: 0.22;
+  stroke-dasharray: 6 4;
+}
+.switch {
+  flex-wrap: wrap;
+}
+.cross {
+  width: 70px;
+  height: 50px;
+  stroke-width: 1;
+  fill: #395265;
+  stroke: #80a1b3;
+}
+.cross .target {
+  fill: #ddac61;
+  stroke: #ffe2a2;
+}
+.position {
+  flex: 1;
+}
+@media (max-height: 550px), (max-width: 555px) {
+  .decks {
+    top: calc(25% + 188px);
+    transform: none;
+  }
+}
+
+.sound {
+  position: absolute;
+  left: 3%;
+  top: calc(40% + 189px);
+  display: flex;
+  background: var(--glass);
+  border: var(--edge);
+  z-index: 3;
+}
+.sound button {
+  width: 36px;
+  height: 36px;
+  text-align: center;
+}
+.sound svg {
+  width: 19px;
+  vertical-align: middle;
+}
+.sound button[aria-pressed='true'] svg {
+  color: #9ee3e4;
+}
+.mixer {
+  position: absolute;
+  left: 100%;
+  bottom: -1px;
+  display: none;
+  padding: 7px 13px;
+  background: linear-gradient(130deg, #142027fa, #080e13fa);
+  border: var(--edge);
+  box-shadow: 0 12px 40px #0008;
+}
+.sound:hover .mixer,
+.sound:focus-within .mixer {
+  display: grid;
+}
+.mixer label {
+  display: grid;
+  grid-template-columns: 58px clamp(75px, 28vw, 115px) 34px;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+  touch-action: none;
+  color: #bbcad4;
+}
+.mixer label:first-child {
+  padding-bottom: 4px;
+  margin-bottom: 4px;
+  border-bottom: var(--edge);
+  color: #f2c58d;
+}
+.mixer small {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.mixer small:last-child {
+  text-align: right;
+}
+.mixer input {
+  width: 100%;
+  min-width: 0;
+  accent-color: #94ccd5;
+  margin: 0;
+  cursor: pointer;
+}
+.mixer label:first-child input {
+  accent-color: #e3b471;
+}
+@media (max-height: 550px) {
+  .mixer {
+    bottom: auto;
+    top: -1px;
+  }
+  .sound:hover,
+  .sound:focus-within {
+    z-index: 6;
+  }
+}
+@media (max-width: 555px) {
+  .sound {
+    top: calc(25% + 189px);
+  }
+  .decks {
+    top: calc(25% + 235px);
+  }
+}
+@media (max-height: 550px) {
+  .graphics {
+    top: 110px;
+    left: calc(3% + 44px);
+  }
+  .zoom {
+    top: 110px;
+  }
+  .sound {
+    top: 68px;
+  }
+  .decks {
+    top: 68px;
+    left: calc(3% + 42px);
+    display: flex;
+    align-items: center;
+  }
+  .decks small {
+    display: none;
+  }
+}
+</style>
