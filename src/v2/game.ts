@@ -16,6 +16,16 @@ import {
   unload,
 } from './industry.ts';
 import {
+  emptyMounts,
+  isMiner,
+  type Miner,
+  miners,
+  starter,
+} from './miners.ts';
+import type {
+  Ore,
+} from './space.ts';
+import {
   type Body,
   cell,
   distance,
@@ -24,7 +34,6 @@ import {
   sector,
   vicinity,
 } from './space.ts';
-
 type Mission = { target: Body; left: number; total: number };
 export type Game = Factory & {
   version: 2;
@@ -35,6 +44,7 @@ export type Game = Factory & {
   time: number;
   thrust: number;
   order: Order | null;
+  queue: Order[];
   missions: Mission[];
   archive: string[];
   remaining: Record<string, number>;
@@ -42,7 +52,11 @@ export type Game = Factory & {
   aim: Body | null;
   cooldown: number;
   mined: number;
-  flash: number;
+  design: number;
+  mounts: (Miner | null)[];
+  timers: number[];
+  hits: { body: Body; time: number; slot: number; before: number; count: number }[];
+  receipts: { time: number; item: Ore; count: number }[];
   notice: string;
   until: number;
   visited: string[];
@@ -61,6 +75,7 @@ export function newGame(): Game {
     research: 0,
     quote: 0,
     order: null,
+    queue: [],
     missions: [],
     archive: [],
     remaining: {},
@@ -68,7 +83,11 @@ export function newGame(): Game {
     aim: null,
     cooldown: 0,
     mined: 0,
-    flash: 0,
+    design: 0,
+    mounts: emptyMounts(),
+    timers: Array<number>(emptyMounts().length + 1).fill(0),
+    hits: [],
+    receipts: [],
     notice: '',
     until: 0,
     visited: ['0,0'],
@@ -83,6 +102,15 @@ export function newGame(): Game {
       engine: 0,
       cannon: 0,
       beam: 0,
+      lance: 0,
+      splitter: 0,
+      arc: 0,
+      ferrous: 0,
+      induction: 0,
+      sonic: 0,
+      prism: 0,
+      flare: 0,
+      rift: 0,
       magnet: 0,
       room: 0,
       pod: 0,
@@ -114,7 +142,18 @@ export function restore(raw: string | null) {
       !game.stock
     )
       throw new Error('Unknown flight save');
-    game.level.cells ??= 0;
+    game.level = { ...newGame().level, ...game.level };
+    game.design ??= 0;
+    game.queue ??= [];
+    if (!game.mounts) {
+      game.mounts = emptyMounts();
+      if (game.level.beam) game.mounts[0] = 'beam';
+      if (game.order?.id === 'beam') game.order.bay = 0;
+    }
+    game.timers ??= Array<number>(game.mounts.length + 1).fill(0);
+    game.hits ??= [];
+    game.receipts ??= [];
+    game.spin = Math.max(-maxTurnRate, Math.min(maxTurnRate, game.spin));
     return game;
   }
   return newGame();
@@ -123,14 +162,38 @@ export function note(g: Game, text: string) {
   g.notice = text;
   g.until = g.time + 4;
 }
+type Layout = Pick<Game, 'level' | 'slots' | 'mounts'>;
+function install(layout: Layout, { id, bay }: Order) {
+  if (isMiner(id)) layout.mounts[bay] = id;
+  if (id === 'room') layout.slots.push(null);
+  if (machine(id) && !layout.level[id]) layout.slots[bay] = id;
+  layout.level[id]++;
+}
+// Reserve against the layout the mechanics will find on arrival. Only
+// production() changes live capacity or starts operating a new machine.
+export function planned(g: Game): Layout {
+  const layout = { level: { ...g.level }, slots: [...g.slots], mounts: [...g.mounts] };
+  if (g.order) install(layout, g.order);
+  for (const task of g.queue) install(layout, task);
+  return layout;
+}
 export function order(g: Game, id: Upgrade, bay: number) {
-  if (g.order || available(g.level, g.slots, id, g.credits)) return false;
-  if (needsSlot(g.level, id)) {
-    if (id === 'room' ? bay !== g.slots.length : g.slots[bay] !== null) return false;
+  const { level, slots, mounts } = planned(g);
+  if (available(level, slots, id, g.credits)) return false;
+  if (isMiner(id)) {
+    if (mounts[bay] !== null) return false;
+  } else if (needsSlot(level, id)) {
+    if (id === 'room' ? bay !== slots.length : slots[bay] !== null) return false;
+  } else if (machine(id) && slots[bay] !== id) return false;
+  g.credits -= price(level, id);
+  const task = { id, bay, left: 12 };
+  if (g.order) {
+    g.queue.push(task);
+    note(g, 'Queued · ' + equipment[id].name);
+  } else {
+    g.order = task;
+    note(g, 'Mechanics inbound · ' + equipment[id].name);
   }
-  g.credits -= price(g.level, id);
-  g.order = { id, bay, left: 12 };
-  note(g, 'Mechanics inbound · ' + equipment[id].name);
   return true;
 }
 export const remaining = (g: Game, b: Body) => g.remaining[b.id] ?? b.stock;
@@ -147,7 +210,7 @@ export function launch(g: Game, b: Body) {
   )
     return false;
   const total = b.kind === 'planet' ? 75 : b.kind === 'wreck' ? 38 : 20;
-  g.remaining[b.id] = remaining(g, b) - 1;
+  if (b.kind !== 'survey') g.remaining[b.id] = remaining(g, b) - 1;
   g.missions.push({ target: b, left: total, total });
   note(g, b.kind === 'planet' ? 'Planet probe launched' : 'Survey bot dispatched');
   return true;
@@ -165,6 +228,7 @@ function explore(g: Game, dt: number) {
       g.stock.titanium += 6;
       note(g, 'Probe returned · 12 copper and 6 titanium');
     } else {
+      g.remaining[b.id] = 0;
       g.research += 10;
       g.archive.push(b.name + ' · ' + b.id.split('/')[0]);
       note(g, 'Survey complete · ' + b.name);
@@ -173,28 +237,71 @@ function explore(g: Game, dt: number) {
   g.missions = g.missions.filter((m) => m.left > 0);
 }
 export const range = (g: Game) => 420 + g.level.magnet * 55;
+export function surveyStatus(g: Game, b: Body) {
+  if (b.kind !== 'survey') return '';
+  const mission = g.missions.find((m) => m.target.id === b.id);
+  if (mission) return 'Scanning · ' + Math.ceil(mission.left) + 's';
+  return remaining(g, b) === 0 ? 'Surveyed' : '';
+}
 export function targets(g: Game) {
-  return vicinity(g.position).filter((b) => remaining(g, b) > 0);
+  return vicinity(g.position).filter((b) => b.kind === 'survey' || remaining(g, b) > 0);
+}
+export function rockSize(fraction: number) {
+  return fraction > 0 ? 0.12 + 0.88 * Math.pow(fraction, 0.64) : 0;
 }
 function extract(g: Game, dt: number) {
-  g.flash = Math.max(0, g.flash - dt);
-  g.cooldown -= dt;
-  if (g.cooldown <= 0) {
-    const nearby = targets(g)
-      .filter((b) => isOre(b.kind) && distance(g.position, b) <= range(g))
-      .sort((a, b) => distance(g.position, a) - distance(g.position, b));
-    const b = nearby.find((a) => a.id === g.priority) ?? nearby[0];
-    g.aim = b ?? null;
-    if (b && isOre(b.kind)) {
-      g.flash = 0.38;
-      const count = Math.min(remaining(g, b), 1 + g.level.beam);
-      g.remaining[b.id] = remaining(g, b) - count;
+  g.hits = g.hits.filter((h) => g.time - h.time < 0.82);
+  g.receipts = g.receipts.filter((h) => g.time - h.time < 1.65);
+  let nearby: Body[] | undefined;
+  for (const [i, id] of [null, ...g.mounts].entries()) {
+    if (i && !id) continue;
+    const left = (i ? (g.timers[i] ?? 0) : g.cooldown) - dt;
+    if (i) g.timers[i] = left;
+    else g.cooldown = left;
+    if (left > 0) continue;
+    const tool = id ? miners[id] : starter;
+    nearby ??= targets(g)
+      .filter((b) => isOre(b.kind))
+      .sort(
+        (a, b) =>
+          Number(b.id === g.priority) - Number(a.id === g.priority) ||
+          distance(g.position, a) - distance(g.position, b),
+      );
+    const rocks = nearby
+      .filter(
+        (b) => remaining(g, b) > 0 && distance(g.position, b) <= tool.reach + g.level.magnet * 55,
+      )
+      .slice(0, id === 'rift' ? 3 : id === 'arc' ? 2 : 1);
+    if (!i) g.aim = rocks[0] ?? null;
+    for (const b of rocks) {
+      if (!isOre(b.kind)) continue;
+      const special =
+        (id === 'ferrous' && b.kind === 'iron') ||
+        (id === 'induction' && b.kind === 'copper') ||
+        (id === 'prism' && b.kind === 'titanium');
+      const requested = special
+        ? 4
+        : tool.count + (id === 'flare' ? Math.floor(g.level.solar / 2) : 0);
+      const before = remaining(g, b);
+      const count = Math.min(before, requested);
+      g.hits.push({ body: b, time: g.time, slot: i - 1, before, count });
+      g.remaining[b.id] = before - count;
       g.mined += count;
-      for (let n = 0; n < count; n++)
-        g.fragments.push({ item: b.kind, x: b.x + n * 16, y: b.y - n * 16 });
-      g.cooldown =
-        1.85 / (1 + 0.2 * g.level.cannon + Math.min(0.4, Math.floor(g.mined / 100) * 0.05));
-    } else g.cooldown = 0.2;
+      for (let n = 0; n < count; n++) {
+        const angle = n * 2.4 + g.time,
+          r = b.radius * 0.61 * rockSize(before / b.stock);
+        g.fragments.push({
+          item: b.kind,
+          x: b.x + r * Math.cos(angle),
+          y: b.y + r * Math.sin(angle),
+        });
+      }
+    }
+    const delay = rocks.length
+      ? tool.period / (1 + 0.2 * g.level.cannon + Math.min(0.4, Math.floor(g.mined / 100) * 0.05))
+      : 0.2;
+    if (i) g.timers[i] = delay;
+    else g.cooldown = delay;
   }
   for (let i = g.fragments.length - 1; i >= 0; i--) {
     const bit = g.fragments[i];
@@ -202,6 +309,9 @@ function extract(g: Game, dt: number) {
     const d = distance(g.position, bit);
     if (d < 10 + dt * 530) {
       g.stock[bit.item]++;
+      const recent = g.receipts.find((r) => r.item === bit.item && g.time - r.time < 0.32);
+      if (recent) recent.count++;
+      else g.receipts.push({ time: g.time, item: bit.item, count: 1 });
       g.fragments.splice(i, 1);
     } else {
       bit.x += ((g.position.x - bit.x) * 530 * dt) / d;
@@ -214,13 +324,11 @@ function production(g: Game, dt: number) {
   if (g.order) {
     g.order.left -= dt;
     if (g.order.left <= 0) {
-      const { id, bay } = g.order;
-      if (id === 'room') g.slots.push(null);
-      if (machine(id) && !g.level[id]) g.slots[bay] = id;
-      g.level[id]++;
+      const { id } = g.order;
+      install(g, g.order);
       const recipe = recipes.find((r) => r.id === id && r.min === g.level[id]);
       if (recipe) g.sell = g.sell.filter((i) => !recipe.input.includes(i));
-      g.order = null;
+      g.order = g.queue.shift() ?? null;
       unload(g);
       note(g, equipment[id].name + ' installed');
     }
@@ -228,6 +336,7 @@ function production(g: Game, dt: number) {
   const paid = manage(g, dt);
   if (paid) note(g, 'Pod returned  ·  +' + paid + ' credits');
 }
+export const maxTurnRate = 0.92;
 export type Controls = { turn: number; throttle: number; brake: boolean; heading?: number };
 export function tick(g: Game, input: Controls, dt: number) {
   g.time += dt;
@@ -237,7 +346,10 @@ export function tick(g: Game, input: Controls, dt: number) {
     input.heading === undefined
       ? input.turn
       : Math.max(-1, Math.min(1, Math.atan2(Math.sin(delta), Math.cos(delta)) * 2));
-  g.spin += (steer * 2.15 - g.spin) * (1 - Math.exp(-dt * 9));
+  // Ease into a turn, then settle promptly when the player lets go.
+  const response = steer === 0 || Math.sign(steer) !== Math.sign(g.spin) ? 8 : 4.5;
+  g.spin += (steer * maxTurnRate - g.spin) * (1 - Math.exp(-dt * response));
+  g.spin = Math.max(-maxTurnRate, Math.min(maxTurnRate, g.spin));
   g.angle += g.spin * dt;
   g.thrust = input.brake ? 0 : input.throttle;
   if (input.brake) {

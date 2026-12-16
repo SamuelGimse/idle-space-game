@@ -8,6 +8,13 @@ import {
 } from 'vue';
 
 import {
+  default as CrewPortrait,
+} from './CrewPortrait.vue';
+import {
+  designAt,
+  designs,
+} from './designs.ts';
+import {
   available,
   equipment,
   needsSlot,
@@ -22,8 +29,10 @@ import {
   newGame,
   note,
   order,
+  planned,
   restore,
   saveKey,
+  surveyStatus,
   targets,
   tick,
   wreckSignal,
@@ -41,6 +50,11 @@ import {
   unlocked,
 } from './industry.ts';
 import {
+  isMiner,
+  miners,
+  points,
+} from './miners.ts';
+import {
   type Body,
   cell,
   distance,
@@ -50,7 +64,6 @@ import {
 } from './space.ts';
 import {
   createView,
-  tilt,
 } from './view.ts';
 const canvas = ref<HTMLCanvasElement>(),
   overlay = ref<HTMLCanvasElement>();
@@ -64,15 +77,25 @@ function load() {
   }
 }
 const g = reactive(load());
-const tabs = ['Radar', 'Sales pod', 'Shipyard', 'Crew'] as const;
+const tabs = ['Radar', 'Sales pod', 'Build', 'Upgrade', 'Crew'] as const;
 type Panel = (typeof tabs)[number];
 const paths = {
   Radar: 'M20 12a8 8 0 1 1-8-8 M16 12a4 4 0 1 1-4-4 M12 12 21 3 M17 3h4v4',
   'Sales pod': 'M3 7 12 2 21 7v10l-9 5-9-5z M3 7l9 5 9-5 M12 12v10 M8 5l9 5',
-  Shipyard: 'M3 12h18M12 3v18M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
+  Upgrade: 'M12 21V4m-7 7 7-7 7 7M5 18l7-7 7 7',
+  Build: 'M3 12h18M12 3v18M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
   Crew: 'M8 20h8a4 4 0 0 0 4-4v-6a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v6a4 4 0 0 0 4 4M12 6V2M9 12v2M15 12v2M2 12v3M22 12v3',
 };
 const panel = ref<Panel | null>(null);
+const inside = ref(false);
+function cutaway(value: boolean) {
+  inside.value = value;
+  view?.setRoof(!value);
+}
+function designStep(delta: number) {
+  g.design = (g.design + delta + designs.length) % designs.length;
+  cutaway(false);
+}
 const placing = ref<Upgrade | null>(null);
 const sectorId = computed(() => {
   const p = cell(g.position);
@@ -84,6 +107,8 @@ const here = computed(() => {
 });
 const biome = computed(() => profile(here.value.x, here.value.y));
 const watts = computed(() => power(g.level));
+const plan = computed(() => planned(g));
+const free = computed(() => power(plan.value.level).free);
 const speed = computed(() => Math.hypot(g.velocity.x, g.velocity.y) / 10);
 const loadCount = computed(() => amount(g.pod));
 const manifest = computed(() => items.filter((i) => unlocked(g, i)));
@@ -117,7 +142,11 @@ const status = computed(() =>
     ? 'Returning in ' + Math.ceil(g.trip) + 's'
     : loadCount.value + ' / ' + capacity(g) + ' loaded');
 const selection = computed(() =>
-  placing.value === 'room' ? [g.slots.length] : g.slots.flatMap((slot, i) => (slot ? [] : [i])));
+  placing.value && isMiner(placing.value)
+    ? points.flatMap((_, i) => (plan.value.mounts[i] ? [] : [i]))
+    : placing.value === 'room'
+      ? [plan.value.slots.length]
+      : plan.value.slots.flatMap((slot, i) => (slot ? [] : [i])));
 function toggle(tab: Panel | null) {
   panel.value = panel.value === tab ? null : tab;
   placing.value = null;
@@ -127,7 +156,8 @@ function choose(i: Item) {
   unload(g);
 }
 function buy(id: Upgrade, bay?: number) {
-  if (needsSlot(g.level, id) && bay === undefined) {
+  if (needsSlot(plan.value.level, id) && bay === undefined) {
+    cutaway(!isMiner(id));
     placing.value = id;
     return;
   }
@@ -138,13 +168,18 @@ function buy(id: Upgrade, bay?: number) {
       bay ??
         Math.max(
           0,
-          g.slots.findIndex((slot) => slot === id),
+          plan.value.slots.findIndex((slot) => slot === id),
         ),
     )
   )
-    toggle(null);
+    placing.value = null;
 }
 function interact(b: Body) {
+  const state = surveyStatus(g, b);
+  if (state) {
+    note(g, b.name + ' · ' + state);
+    return;
+  }
   if (isOre(b.kind)) {
     g.priority = b.id;
     note(g, 'Priority · ' + b.name);
@@ -161,24 +196,42 @@ const action = (b: Body) =>
         ? 'Salvage'
         : 'Scan';
 const choices = computed(() =>
-  upgrades.map((id) => {
-    const e = equipment[id],
-      level = g.level[id];
-    return {
-      id,
-      name: e.name,
-      info: (e.info[level] ?? e.info[0]) + (e.watts > 0 && !level ? ' · ' + e.watts + ' kW' : ''),
-      cost: price(g.level, id),
-      reason: available(g.level, g.slots, id, g.credits),
-      level,
-    };
-  }));
+  [...upgrades]
+    .sort((a, b) => Number(isMiner(a)) - Number(isMiner(b)))
+    .filter((id) => {
+      const build =
+        isMiner(id) ||
+        id === 'solar' ||
+        id === 'room' ||
+        (['smelter', 'press', 'assembly'].includes(id) && !plan.value.level[id]);
+      return build === (panel.value === 'Build') && (!isMiner(id) || !plan.value.level[id]);
+    })
+    .map((id) => {
+      const e = equipment[id],
+        level = plan.value.level[id];
+      return {
+        id,
+        name: e.name,
+        info:
+          (e.info[level] ?? e.info.at(-1)) + (e.watts > 0 && !level ? ' · ' + e.watts + ' kW' : ''),
+        cost: price(plan.value.level, id),
+        reason: available(plan.value.level, plan.value.slots, id, g.credits),
+        level,
+      };
+    }));
 let view: ReturnType<typeof createView> | undefined;
 const keys = new Set<string>();
-let drag: { x: number; y: number; id: number } | null = null;
+const orbitMode = ref(false);
+let drag: { x: number; y: number; id: number; orbit: boolean } | null = null;
 let heading: number | undefined;
 let throttle = 0;
 function key(e: KeyboardEvent) {
+  if (e.type === 'keydown' && !e.repeat) {
+    if (e.code === 'KeyV') cutaway(!inside.value);
+    if (e.code === 'BracketLeft') designStep(-1);
+    if (e.code === 'BracketRight') designStep(1);
+  }
+  if (e.code === 'KeyR' && e.type === 'keydown') view?.resetCamera();
   if (e.code === 'Escape') toggle(null);
   if (
     [
@@ -187,6 +240,8 @@ function key(e: KeyboardEvent) {
       'ArrowDown',
       'ArrowRight',
       'ArrowLeft',
+      'KeyQ',
+      'KeyE',
       'KeyW',
       'KeyS',
       'KeyA',
@@ -201,20 +256,31 @@ function key(e: KeyboardEvent) {
 function start(e: InstanceType<typeof window.PointerEvent>) {
   if (drag) return;
   canvas.value?.setPointerCapture(e.pointerId);
-  drag = { x: e.clientX, y: e.clientY, id: e.pointerId };
+  drag = {
+    x: e.clientX,
+    y: e.clientY,
+    id: e.pointerId,
+    orbit: orbitMode.value || e.button === 2 || e.shiftKey,
+  };
 }
 function move(e: InstanceType<typeof window.PointerEvent>) {
   if (!drag || drag.id !== e.pointerId) return;
   const dx = e.clientX - drag.x,
-    dy = (e.clientY - drag.y) / tilt;
+    dy = e.clientY - drag.y;
+  if (drag.orbit) {
+    view?.orbit(-dx * 0.008, dy * 0.006);
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+    return;
+  }
   if (Math.hypot(dx, dy) > 8) {
-    heading = Math.atan2(dy, dx);
+    heading = view?.bearing(dx, dy);
     throttle = Math.min(1, Math.hypot(dx, dy) / 75);
   }
 }
 function stop(e: InstanceType<typeof window.PointerEvent>) {
   if (!drag || drag.id !== e.pointerId) return;
-  if (e.type === 'pointerup' && heading === undefined) {
+  if (!drag.orbit && e.type === 'pointerup' && heading === undefined) {
     const hit = view?.hit(drag);
     if (hit === 'pod') toggle('Sales pod');
     else if (hit) interact(hit);
@@ -266,6 +332,8 @@ function draw(now: number) {
     const input = controls();
     while (remaining > 0) {
       const dt = Math.min(remaining, 1 / 30);
+      const turn = Number(keys.has('KeyE')) - Number(keys.has('KeyQ'));
+      if (turn) view?.orbit(turn * dt * 1.6, 0);
       tick(g, input, dt);
       remaining -= dt;
     }
@@ -306,6 +374,7 @@ onUnmounted(() => {
     <canvas
       ref="canvas"
       aria-label="Flight deck. Drag to steer or use WASD. Space brakes."
+      @contextmenu.prevent
       @pointerdown="start"
       @pointermove="move"
       @pointerup="stop"
@@ -346,7 +415,7 @@ onUnmounted(() => {
       </button>
       <button
         class="wallet"
-        @click="toggle('Shipyard')"
+        @click="toggle('Build')"
       >
         <span><small>POWER</small>{{ watts.used }} / {{ watts.total }} kW</span><span><small>CREDITS</small><b>⬡</b> {{ g.credits.toLocaleString() }}</span>
       </button>
@@ -361,6 +430,50 @@ onUnmounted(() => {
     <div
       class="zoom"
     >
+      <button
+        title="Show inside or outside · V"
+        aria-label="Toggle cutaway"
+        :class="{ active: inside }"
+        @click="cutaway(!inside)"
+      >
+        <svg
+          viewBox="0 0 24 24"
+        >
+          <path
+            d="m2 8 10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5"
+          />
+        </svg>
+      </button>
+      <button
+        title="Drag to orbit · Right drag also works"
+        aria-label="Orbit camera"
+        :aria-pressed="orbitMode"
+        :class="{ active: orbitMode }"
+        @click="orbitMode = !orbitMode"
+      >
+        <svg
+          viewBox="0 0 24 24"
+        >
+          <path
+            d="M3 8h4l2-3h6l2 3h4v12H3z"
+          />
+          <circle
+            cx="12"
+            cy="13"
+            r="4"
+          />
+        </svg>
+      </button>
+      <button
+        aria-label="Reset camera"
+        title="Reset view · R"
+        @click="
+          view?.resetCamera();
+          orbitMode = false;
+        "
+      >
+        ↺
+      </button>
       <button
         aria-label="Zoom in"
         @click="zoom(0.2)"
@@ -426,7 +539,7 @@ onUnmounted(() => {
         </button>
       </template>
       <template
-        v-else-if="panel === 'Shipyard'"
+        v-else-if="panel === 'Build' || panel === 'Upgrade'"
       >
         <p>
           {{
@@ -435,18 +548,58 @@ onUnmounted(() => {
               : watts.free + ' kW available · Mechanics install while you fly.'
           }}
         </p>
+        <details
+          v-if="g.order"
+        >
+          <summary>{{ g.queue.length }} waiting · {{ free }} kW free after installation</summary>
+          <p
+            v-for="(job, i) in g.queue"
+            :key="i"
+          >
+            {{ i + 1 }} · {{ equipment[job.id].name }} ·
+            {{ Math.ceil(g.order.left) + (i + 1) * 12 }}s
+          </p>
+        </details>
         <template
           v-if="placing"
         >
           <h3>Place {{ equipment[placing].name }}</h3>
+          <div
+            v-if="isMiner(placing)"
+            class="schematic"
+          >
+            <svg
+              viewBox="0 0 360 190"
+            >
+              <path
+                d="M26 74 95 32H228L270 53 335 68 350 94 335 120 270 137 228 158H95L26 116ZM40 95H340M85 54V135H231V54Z"
+              />
+            </svg>
+            <button
+              v-for="(pt, i) in points"
+              :key="pt.name"
+              :aria-label="pt.name"
+              :title="pt.name"
+              :disabled="!!plan.mounts[i]"
+              :class="'point-' + i"
+              @click="buy(placing, i)"
+            >
+              {{ i + 1 }}
+            </button>
+          </div>
           <button
             v-for="bay in selection"
             :key="bay"
             class="line"
             @click="buy(placing, bay)"
           >
-            Bay {{ bay + 1 }} · {{ ['Aft', 'Midship', 'Forward extension'][bay] }}
-            <b>⬡ {{ price(g.level, placing) }}</b>
+            <span
+              v-if="isMiner(placing)"
+            >{{ bay + 1 }} · {{ points[bay]?.name }}</span>
+            <span
+              v-else
+            >Bay {{ bay + 1 }} · {{ ['Aft', 'Forward', 'Forward extension'][bay] }}</span>
+            <b>⬡ {{ price(plan.level, placing) }}</b>
           </button>
           <button
             class="primary"
@@ -458,21 +611,63 @@ onUnmounted(() => {
         <template
           v-else
         >
-          <button
+          <div
+            v-if="panel === 'Build'"
+            class="hull"
+          >
+            <button
+              aria-label="Previous hull"
+              @click="designStep(-1)"
+            >
+              ‹
+            </button>
+            <span><small>VISUAL STYLE · {{ g.design + 1 }} / {{ designs.length }}</small>{{ designAt(g.design).name }}</span>
+            <button
+              aria-label="Next hull"
+              @click="designStep(1)"
+            >
+              ›
+            </button>
+          </div>
+          <template
             v-for="e in choices"
             :key="e.id"
-            class="line"
-            :disabled="!!g.order || !!e.reason"
-            @click="buy(e.id)"
           >
-            <span>{{ e.name }} <b
-              v-if="e.level"
-            >· {{ e.level }}</b><small>{{ e.info }}</small><small
-              v-if="e.reason"
-            >{{ e.reason }}</small></span><b
-              v-if="e.reason !== 'Complete'"
-            >⬡ {{ e.cost }}</b>
-          </button>
+            <h3
+              v-if="isMiner(e.id) && e.id === choices.find((row) => isMiner(row.id))?.id"
+            >
+              Mining cannons · {{ plan.mounts.filter((m) => !m).length }} mounts free
+            </h3>
+            <button
+              class="line"
+              :disabled="!!e.reason"
+              @click="buy(e.id)"
+            >
+              <span>{{ e.name }} <b
+                v-if="e.level"
+              >· {{ e.level }}</b><small>{{ e.info }}</small><small
+                v-if="e.reason"
+              >{{ e.reason }}</small></span><b
+                v-if="e.reason !== 'Complete'"
+              >⬡ {{ e.cost }}</b>
+            </button>
+          </template>
+          <template
+            v-if="panel === 'Upgrade' && g.mounts.some(Boolean)"
+          >
+            <h3>Installed cannons</h3>
+            <template
+              v-for="(id, index) in g.mounts"
+              :key="index"
+            >
+              <div
+                v-if="id"
+                class="line"
+              >
+                {{ miners[id].name }} <small>{{ points[index]?.name }}</small>
+              </div>
+            </template>
+          </template>
         </template>
       </template>
       <template
@@ -503,7 +698,7 @@ onUnmounted(() => {
                 ((Math.atan2(b.y - g.position.y, b.x - g.position.x) * 180) / Math.PI + 450) %
                   360,
               )
-            }}°</small></span><b>{{ action(b) }}</b>
+            }}°</small></span><b>{{ surveyStatus(g, b) || action(b) }}</b>
         </button>
         <p
           v-if="!contacts.length"
@@ -514,8 +709,7 @@ onUnmounted(() => {
       <template
         v-else
       >
-        <h3>Callum &amp; Ellie</h3>
-        <p>The family is aboard. You have the helm.</p>
+        <CrewPortrait />
         <div
           class="line"
         >
@@ -594,7 +788,8 @@ onUnmounted(() => {
       class="hint"
     >
       W / S &nbsp; Thrust &nbsp; · &nbsp; A / D &nbsp; Turn &nbsp; · &nbsp; Space &nbsp; Brake
-      &nbsp; · &nbsp; Click an asteroid to focus
+      &nbsp; · &nbsp; Right drag &nbsp; Orbit camera &nbsp; · &nbsp; R &nbsp; Reset view &nbsp; ·
+      &nbsp; V &nbsp; Interior
     </div>
   </main>
 </template>
@@ -612,10 +807,10 @@ main {
   user-select: none;
   touch-action: none;
   overflow: hidden;
-  --blue: #8ee8ed;
-  --gold: #ffbd67;
+  --blue: #a6bdc9;
+  --gold: #d6a86f;
   --edge: 1px solid #b5d7ec30;
-  --glass: linear-gradient(120deg, #182333ee, #101421ee);
+  --glass: linear-gradient(120deg, #10171bf2, #090c0ff5);
 }
 canvas {
   position: absolute;
@@ -684,7 +879,7 @@ nav button,
 .wallet {
   padding: 5px 9px;
   background: #090c1444;
-  border-radius: 10px;
+  border-radius: 1px;
 }
 .place,
 .wallet,
@@ -749,7 +944,7 @@ aside,
   background: var(--glass);
   border: var(--edge);
   box-shadow: 0 7px 28px #0005;
-  border-radius: 16px;
+  border-radius: 2px;
 }
 nav {
   gap: 3px;
@@ -762,7 +957,7 @@ nav {
 nav button {
   font-size: 14px;
   font-weight: 600;
-  border-radius: 11px;
+  border-radius: 1px;
   white-space: nowrap;
   gap: 9px;
   height: 100%;
@@ -804,8 +999,16 @@ nav button:nth-child(2) svg {
 .zoom {
   position: absolute;
   left: 3%;
-  top: 45%;
-  border-radius: 12px;
+  top: 40%;
+  border-radius: 1px;
+}
+.zoom button.active {
+  background: #257787;
+  border-radius: 1px;
+}
+.zoom button svg {
+  width: 18px;
+  vertical-align: middle;
 }
 .zoom button,
 .title button {
@@ -831,7 +1034,7 @@ aside {
 .title {
   position: sticky;
   top: 0;
-  background: #141c29;
+  background: #10171b;
   z-index: 1;
   margin: 0 -20px 12px;
   padding: 0 16px 0 20px;
@@ -888,7 +1091,7 @@ p {
   width: 100%;
   text-align: center;
   padding: 12px;
-  border-radius: 9px;
+  border-radius: 1px;
   background: #274652;
   color: var(--blue);
   font-weight: 600;
@@ -910,6 +1113,93 @@ p {
 }
 .map .current {
   background: #235363;
+}
+.hull {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  text-align: center;
+  font-size: 18px;
+  background: #86999410;
+  border-block: var(--edge);
+  padding: 8px;
+}
+.hull button {
+  font-size: 30px;
+  text-align: center;
+  width: 44px;
+  height: 44px;
+}
+summary {
+  cursor: pointer;
+  color: var(--gold);
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+.schematic {
+  position: relative;
+  aspect-ratio: 360/190;
+  margin: 15px 0;
+  background: #060b10;
+}
+.schematic svg {
+  width: 100%;
+  height: 100%;
+  stroke: #758287;
+  fill: #36455044;
+}
+.schematic button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 30px;
+  height: 30px;
+  text-align: center;
+  background: #193443;
+  border: 1px solid #93c1da;
+}
+.point-0 {
+  left: 66%;
+  top: 83%;
+}
+.point-1 {
+  left: 48%;
+  top: 14%;
+}
+.point-2 {
+  left: 48%;
+  top: 86%;
+}
+.point-3 {
+  left: 28%;
+  top: 14%;
+}
+.point-4 {
+  left: 28%;
+  top: 86%;
+}
+.point-5 {
+  left: 9%;
+  top: 20%;
+}
+.point-6 {
+  left: 9%;
+  top: 80%;
+}
+.point-7 {
+  left: 79%;
+  top: 24%;
+}
+.point-8 {
+  left: 79%;
+  top: 76%;
+}
+.point-9 {
+  left: 14%;
+  top: 50%;
+}
+.schematic button:disabled {
+  background: #15191b;
+  border-color: #495054;
 }
 @media (max-width: 850px), (max-height: 550px) {
   header {
@@ -941,12 +1231,12 @@ p {
   nav {
     height: 51px;
     padding: 3px;
-    border-radius: 12px;
+    border-radius: 1px;
   }
   nav button {
     flex-direction: column;
     gap: 3px;
-    padding: 5px 9px;
+    padding: 5px 5px;
     font-size: 11px;
     justify-content: center;
   }
@@ -1008,6 +1298,20 @@ p {
   }
   aside {
     max-height: calc(52dvh - 80px);
+  }
+}
+@media (max-width: 420px) {
+  nav {
+    gap: 0;
+    width: 96vw;
+    justify-content: space-around;
+  }
+  nav button {
+    padding-inline: 2px;
+    font-size: 10px;
+  }
+  nav button small {
+    font-size: 8px;
   }
 }
 </style>

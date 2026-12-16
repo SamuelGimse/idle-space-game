@@ -44,10 +44,11 @@ export function sector(x: number, y: number) {
     stock: number,
     radius: number,
     name: string,
+    index = list.length,
   ) {
     list.push({
       kind,
-      id: key + '/' + list.length,
+      id: key + '/' + index,
       x: x * span + dx,
       y: y * span + dy,
       stock,
@@ -56,12 +57,11 @@ export function sector(x: number, y: number) {
     });
   }
   if (home) {
-    add('iron', 347, -82, 18, 49, 'Iron');
-    add('copper', -375, 164, 12, 39, 'Copper');
-    add('iron', -246, -235, 16, 32, 'Iron');
-    add('iron', 278, 266, 16, 44, 'Iron');
-    add('planet', -429, -160, 3, 64, 'Svale');
-    add('survey', 389, 275, 1, 25, 'Signal anomaly');
+    add('iron', 341, 105, 18, 49, 'Iron');
+    add('copper', -330, -241, 12, 39, 'Copper');
+    // Keep the starting planet and survey IDs after retiring asteroids 2 and 3.
+    add('planet', -515, -148, 3, 437, 'Svale', 4);
+    add('survey', 105, -388, 1, 25, 'Signal anomaly', 5);
   } else {
     const { ironOre, copperOre, titaniumOre } = biome.resources;
     const count = 4 + Math.floor(rand(0) * 6);
@@ -86,7 +86,7 @@ export function sector(x: number, y: number) {
         350,
         -320,
         3,
-        90,
+        340 + rand(53) * 190,
         (biome.planetTypes[Math.floor(rand(45) * biome.planetTypes.length)] ?? 'ice') + ' world',
       );
     if (rand(46) < 0.38)
@@ -103,9 +103,32 @@ export function sector(x: number, y: number) {
             : (biome.fauna[0]?.replace(/([A-Z])/g, ' $1') ?? 'Space fauna'),
       );
   }
+  // Assign legacy ids before thinning the field. Removed rocks cannot shift a
+  // previous save's depleted stock or completed survey to another contact.
+  const sparse: Body[] = [];
+  const budget = home ? 2 : rand(55) < 0.32 ? 0 : rand(56) < 0.52 ? 1 : 2;
+  for (const body of list) {
+    if (isOre(body.kind)) {
+      if (sparse.length >= budget) continue;
+      if (!home && (Math.abs(body.x - x * span) > 320 || Math.abs(body.y - y * span) > 320))
+        continue;
+      if (sparse.some((other) => distance(body, other) < 380)) continue;
+    } else if (body.kind === 'planet' && !home && !planetSite(x, y)) continue;
+    sparse.push(body);
+  }
   if (cache.size > 256) cache.clear();
-  cache.set(key, list);
-  return list;
+  cache.set(key, sparse);
+  return sparse;
+}
+// Keep only the strongest candidate within three sectors in every direction.
+function planetSite(x: number, y: number) {
+  if (Math.max(Math.abs(x), Math.abs(y)) < 4) return false;
+  const score = spaceFraction(x, y, 8144);
+  for (let j = -3; j <= 3; j++)
+    for (let i = -3; i <= 3; i++) {
+      if (spaceFraction(x + i, y + j, 8144) < score) return false;
+    }
+  return true;
 }
 export function vicinity(p: Point) {
   const c = cell(p);

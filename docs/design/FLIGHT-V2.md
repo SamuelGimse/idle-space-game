@@ -6,12 +6,17 @@ Spillprøven bygger på avklaringene med eieren 16. desember 2026. Den har en eg
 
 Du velger hvor du flyr, hva du selger og hvordan du bygger ut skipet. Pip er i drift fra starten og fordeler senere arbeidet med botene du finner. Callum og Ellie har sitt eget hverdagsliv om bord. Søvn, måltider, installasjoner og oppdrag skal aldri ta styringen fra spilleren.
 
-Skipet er en åpen 3D-modell i Three.js. Kameraet ser ned på dekket fra en fast vinkel. Skroget kan svinge jevnt gjennom 360 grader. Interiøret, glassbroen, reaktoren og personene vises i samme perspektiv. Skjermbildet eieren sendte er stilreferanse for lesbarhet, varme arbeidslys og kalde flater. Spillet bruker ingen pikselgrafikk eller ferdigtegnede retninger.
+Startskipet har én sentrert motor, to små maskinplasser, last og lugar. Kjøkkenet er fjernet. Den første motoroppgraderingen gir to motorer når mekanikerne er ferdige. Skipet er en åpen 3D-modell i Three.js. Perspektivkameraet ser skrått inn over skroget og kan roteres uavhengig av skipet. Skroget kan svinge jevnt gjennom 360 grader. Interiøret, glassbroen, reaktoren og personene vises i samme perspektiv. Skjermbildet eieren sendte er stilreferanse for lesbarhet, varme arbeidslys og kalde flater. Spillet bruker ingen pikselgrafikk eller ferdigtegnede retninger.
 
 - W gir skyv fremover. S gir revers. A og D svinger. Slipper du, fortsetter skipet av egen fart. Hold mellomrom eller Brake for å stoppe helt.
 - Dra i verdensrommet med mus eller finger for å styre mot en retning. Kort drag gir lite skyv. Hjulet eller pluss og minus justerer zoom.
+- Hold høyre museknapp og dra for å rotere eller vippe kameraet. Q og E roterer, og R tilbakestiller kamera og zoom. På berøringsskjerm kan kameraknappen velges før du drar. Trykk igjen for å styre skipet.
+- Maksimal svingfart er omtrent 53°/s. Skipet bruker nær sju sekunder på en hel runde. Vanlige sektorer har null til to asteroider. Bare den sterkeste planetkandidaten i et område på 7 × 7 sektorer får en planet. Svale er fast i startsektoren.
 - Klikk en asteroide for å prioritere den innenfor rekkevidde. Ellers velger den lille Mining Cannon nærmeste mål. Synlige fragmenter trekkes inn med magnet og går rett på lager.
-- Klikk salgspoden ved broen eller åpne Sales pod. Kryss av varene du vil selge. Full pod drar selv. Send now sender den tidligere. Først ved retur får du betalt.
+- Klikk salgspoden i det egne rommet akter på styrbord side eller åpne Sales pod. Kryss av varene du vil selge. Full pod drar selv. Send now sender den tidligere. Først ved retur får du betalt.
+
+- Knappen med lag til venstre eller V skifter mellom utside og innside. Kameraet kan zoome i begge visninger. I Build kan du bla gratis mellom ti spillbare visuelle stiler. Hver har egen 3D-geometri, materialer og lys. Alle bruker samme romplan, motorer, lager, produksjon, oppgraderinger og lagring. Valget endrer ingen verdier i økonomien.
+- Ti ekstra festepunkter kan fylles med ulike gruvekanoner. Hver type har egen rekkevidde, rytme og utvinning. Prioritert mål gjelder alle innen rekkevidde. Asteroiden krymper og avgir steinsplinter. Kun malmbitene som når skipet vises som plussmeldinger og går inn på lager.
 
 ## Fra malm til salg
 
@@ -32,11 +37,11 @@ Siste avklaring om salg gjelder hele lageret. Prøven fjerner automatisk salgskr
 
 ## Bygging og strøm
 
-Åpne Shipyard, velg maskin og velg plass før bestilling. Et serviceskip følger deg. Mekanikerbotene monterer utstyret på turen. Betaling skjer ved bestilling, kapasiteten blir tilgjengelig ved ferdig montering. For lite ledig strøm blokkerer kjøpet. Spilleren kan utvide eller forbedre solcelleanlegget og oppgradere reaktor, motor, magnet, gruveutstyr og pod.
+Åpne Build, velg maskin og velg plass før bestilling. Bruk Upgrade for å forbedre utstyr du allerede har eller har bestilt. Du kan bestille flere ting på én gang. Mekanikerne tar én jobb om gangen i bestillingsrekkefølge. Hver bestilling tar 12 sekunder. Prisen, monteringsstedet og ledig effekt regnes med alle tidligere bestillinger i køen. Køen lagres når spillet lukkes. Et serviceskip følger deg. Mekanikerbotene monterer utstyret på turen. Betaling skjer ved bestilling, kapasiteten blir tilgjengelig ved ferdig montering. For lite ledig strøm blokkerer kjøpet. Spilleren kan utvide eller forbedre solcelleanlegget og oppgradere reaktor, motor, magnet, gruveutstyr og pod.
 
 ## Utforsking
 
-Radar og sektorkart beholdes. All flyging er manuell. V1s biomer og koordinatsystem gir varierende råvarer og planettyper. Planetene er landemerker. En sonde kan hente mineraler mens du flyr videre. Et sjeldent vraksignal gjelder sektoren, og du leter selv etter vraket. Send en bergingsbot når du finner det. Andre signaler kan undersøkes med skanning og oppdrag. Arbeid utenfor skipet utføres av boter. Oppdrag finner tilbake til skipet selv etter sektorbytte.
+Radar og sektorkart beholdes. All flyging er manuell. V1s biomer og koordinatsystem gir varierende råvarer og planettyper. Planetene er landemerker. En sonde kan hente mineraler mens du flyr videre. Et sjeldent vraksignal gjelder sektoren, og du leter selv etter vraket. Send en bergingsbot når du finner det. Andre signaler kan undersøkes med skanning og oppdrag. Anomalier vises underveis med gjenværende tid, og etterpå merkes de som undersøkt. Hvert signal gir forskningspoeng én gang. Arbeid utenfor skipet utføres av boter. Oppdrag finner tilbake til skipet selv etter sektorbytte.
 
 ## Hva prøven dekker
 
@@ -44,4 +49,4 @@ Den lokale prøven har to ledige maskinplasser og én utvidelse, en lokal kartvi
 
 Kjør `npm run dev` og åpne `/v2.html`. Kjør `npm run build:v2` for én lokal HTML-fil i `dist/v2/v2.html`. Standardbygget skriver til `dist` og kan rydde bort denne filen. V2 trenger WebGL 2. Fremdrift lagres i nettleseren under `idle-space-game.flight2.prototype.1`. Gjenåpne samme fil i samme nettleser. Det opptjenes ingenting mens spillet er lukket. Bruk én fane om gangen.
 
-Kjør `npm test -- tests/flightV2.test.ts` for den isolerte simuleringen.
+Kjør `npm test -- tests/flightV2.test.ts tests/flightDeckV2.test.ts` for den isolerte simuleringen.

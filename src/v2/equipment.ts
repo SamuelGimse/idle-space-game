@@ -1,3 +1,7 @@
+import {
+  isMiner,
+  miners,
+} from './miners.ts';
 export const equipment = {
   smelter: {
     name: 'Smelter',
@@ -40,16 +44,16 @@ export const equipment = {
     cost: 46,
     watts: 0,
     limit: 5,
-    info: ['Faster travel and acceleration'],
+    info: ['Install a second engine · +3 m/s', 'Faster travel and acceleration'],
   },
-  cannon: { name: 'Mining Cannon', cost: 38, watts: 0, limit: 5, info: ['Mine more often'] },
-  beam: {
-    name: 'Pulse miner',
-    cost: 125,
-    watts: 2,
-    limit: 1,
-    info: ['Second mining beam · extra ore per hit'],
+  cannon: {
+    name: 'Mining cycle',
+    cost: 38,
+    watts: 0,
+    limit: 5,
+    info: ['Speed up all mining cannons'],
   },
+  ...miners,
   magnet: {
     name: 'Magnet',
     cost: 35,
@@ -92,7 +96,7 @@ export function price(level: Level, id: Upgrade) {
   return equipment[id].cost * (level[id] + 1);
 }
 export function needsSlot(level: Level, id: Upgrade) {
-  return id === 'room' || (machine(id) && !level[id]);
+  return isMiner(id) || id === 'room' || (machine(id) && !level[id]);
 }
 export function available(
   level: Level,

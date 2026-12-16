@@ -13,6 +13,7 @@ import {
   newGame,
   order,
   restore,
+  surveyStatus,
   targets,
   tick,
   wreckSignal,
@@ -41,7 +42,9 @@ function factory(g: Game, s: number) {
   for (let i = 0; i < s * 20; i++) manage(g, 0.05);
 }
 function find(g: Game, kind: Body['kind']) {
-  const b = targets(g).find((body) => body.kind === kind);
+  const b = targets(g)
+    .filter((body) => body.kind === kind)
+    .sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))[0];
   if (!b) throw Error('Missing ' + kind);
   return b;
 }
@@ -51,8 +54,8 @@ describe('V2 · continuous manual flight', () => {
     g.credits = 720;
     order(g, 'smelter', 1);
     for (let i = 0; i < 30; i++) tick(g, { turn: 0.65, throttle: 1, brake: false }, 1 / 60);
-    expect(g.angle).toBeGreaterThan(0.4);
-    expect(g.angle).toBeLessThan(0.9);
+    expect(g.angle).toBeGreaterThan(0.15);
+    expect(g.angle).toBeLessThan(0.23);
     expect(g.position.y).toBeGreaterThan(0);
     const v = { ...g.velocity };
     advance(g, 1);
@@ -61,10 +64,48 @@ describe('V2 · continuous manual flight', () => {
     expect(Math.hypot(g.velocity.x, g.velocity.y)).toBe(0);
     expect(g.order).not.toBeNull();
   });
+  it('slows the rudder for both keyboard and drag steering and settles after release', () => {
+    for (const input of [
+      { ...rest, turn: 1 },
+      { ...rest, heading: Math.PI },
+    ]) {
+      const g = newGame();
+      for (let i = 0; i < 60; i++) tick(g, input, 1 / 60);
+      expect(g.angle).toBeGreaterThan(0.65);
+      expect(g.angle).toBeLessThan(0.8);
+      expect(g.spin).toBeCloseTo(0.92, 1);
+      const start = g.angle;
+      advance(g, 1);
+      expect(g.angle - start).toBeLessThan(0.12);
+      expect(g.spin).toBeLessThan(0.001);
+    }
+  });
+  it('separates planets and leaves long clear stretches between ore fields', () => {
+    const planets: Body[] = [];
+    let rocks = 0,
+      empty = 0;
+    for (let x = -20; x < 20; x++)
+      for (let y = -20; y < 20; y++) {
+        const bodies = sector(x, y),
+          ores = bodies.filter((b) => isOre(b.kind));
+        expect(ores.length).toBeLessThanOrEqual(2);
+        if (ores.length === 0) empty++;
+        rocks += ores.length;
+        planets.push(...bodies.filter((b) => b.kind === 'planet'));
+      }
+    expect(empty).toBeGreaterThan(420);
+    expect(rocks).toBeLessThan(1700);
+    expect(planets.length).toBeGreaterThan(10);
+    expect(planets.length).toBeLessThan(60);
+    for (const a of planets)
+      for (const b of planets)
+        if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(3 * span);
+    expect(sector(0, 0).find((b) => b.kind === 'planet')?.id).toBe('0,0/4');
+  });
   it('prioritizes a selected asteroid, collects finite ore and restores without offline time', () => {
     const g = newGame();
     const b = targets(g).find(
-      (body) => isOre(body.kind) && body.y > 0 && Math.hypot(body.x, body.y) < 420,
+      (body) => isOre(body.kind) && body.y < 0 && Math.hypot(body.x, body.y) < 420,
     );
     if (!b) throw Error('Missing second asteroid');
     g.priority = b.id;
@@ -154,6 +195,24 @@ describe('V2 · continuous manual flight', () => {
     expect(g.processed).toBe(3);
     expect(unit(g, 'circuit')).toBeGreaterThan(21);
   });
+  it('keeps anomalies visible throughout a scan, including after a save and return', () => {
+    const g = newGame();
+    const b = find(g, 'survey');
+    expect(launch(g, b)).toBe(true);
+    expect(launch(g, b)).toBe(false);
+    advance(g, 6);
+    const loaded = restore(JSON.stringify(g));
+    expect(targets(loaded).some((t) => t.id === b.id)).toBe(true);
+    expect(surveyStatus(loaded, b)).toContain('Scanning');
+    advance(loaded, 15);
+    expect(loaded.research).toBe(10);
+    expect(loaded.archive).toHaveLength(1);
+    const complete = restore(JSON.stringify(loaded));
+    expect(targets(complete).some((t) => t.id === b.id)).toBe(true);
+    expect(surveyStatus(complete, b)).toBe('Surveyed');
+    expect(launch(complete, b)).toBe(false);
+    expect(complete.research).toBe(10);
+  });
   it('finds the ship after a sector change, even with missions mid-save', () => {
     const g = newGame();
     const b = find(g, 'planet');
@@ -195,4 +254,111 @@ describe('V2 · continuous manual flight', () => {
     expect(g.time).toBeGreaterThan(600);
     expect(g.time).toBeLessThan(900);
   });
+});
+
+import {
+  rockSize,
+} from '../src/v2/game.ts';
+import {
+  miners,
+  points,
+} from '../src/v2/miners.ts';
+
+describe('V2 mining mounts and receipts', () => {
+  it('installs on the selected free mount and remembers it through save and load', () => {
+    const g = newGame();
+    expect(g.mounts).toHaveLength(10);
+    expect(Object.keys(miners)).toHaveLength(points.length);
+    g.credits = 500;
+    g.sell = [];
+    expect(order(g, 'beam', 10)).toBe(false);
+    expect(order(g, 'beam', 6)).toBe(true);
+    expect(g.mounts[6]).toBeNull();
+    const loaded = restore(JSON.stringify(g));
+    advance(loaded, 13);
+    expect(loaded.mounts[6]).toBe('beam');
+    expect(power(loaded.level).free).toBe(2);
+    expect(order(loaded, 'lance', 6)).toBe(false);
+    expect(order(loaded, 'lance', 0)).toBe(true);
+  });
+  it('converts an old pulse miner and preserves its credits and cargo', () => {
+    const g = newGame();
+    g.level.beam = 1;
+    g.credits = 78;
+    g.stock.titanium = 8;
+    const loaded = restore(
+      JSON.stringify({
+        ...g,
+        design: undefined,
+        mounts: undefined,
+        hits: undefined,
+        timers: undefined,
+        receipts: undefined,
+      }),
+    );
+    expect(loaded.mounts[0]).toBe('beam');
+    expect(loaded.design).toBe(0);
+    expect(loaded.credits).toBe(78);
+    expect(loaded.stock.titanium).toBe(8);
+    advance(loaded, 1);
+    expect(loaded.mined).toBe(2);
+  });
+  it('shows actual ore on pickup, shrinks the rock, and keeps debris separate from cargo', () => {
+    const g = newGame();
+    g.sell = [];
+    tick(g, rest, 0.01);
+    expect(g.hits).toHaveLength(1);
+    expect(g.receipts).toHaveLength(0);
+    expect(rockSize(1)).toBe(1);
+    expect(rockSize(0.5)).toBeLessThan(0.75);
+    expect(rockSize(0)).toBe(0);
+    advance(g, 1);
+    expect(g.receipts[0]).toMatchObject({ item: 'iron', count: 1 });
+    expect(g.stock.iron).toBe(1);
+    g.mounts[2] = 'arc';
+    g.mounts[3] = 'rift';
+    const rocks = targets(g).filter((b) => isOre(b.kind) && Math.hypot(b.x, b.y) < 620);
+    const total = rocks.reduce((n, b) => n + b.stock, 0);
+    advance(g, 30);
+    expect(g.mined).toBe(total);
+    expect(amount(g.stock)).toBe(total);
+    expect(g.receipts).toHaveLength(0);
+    expect(g.hits).toHaveLength(0);
+    expect(g.fragments).toHaveLength(0);
+  });
+});
+
+import {
+  planned,
+} from '../src/v2/game.ts';
+
+it('reserves future capacity, mounts, levels and escalating prices in a persistent FIFO queue', () => {
+  const g = newGame();
+  g.credits = 10000;
+  g.sell = [];
+  expect(order(g, 'smelter', 1)).toBe(true);
+  expect(order(g, 'beam', 1)).toBe(false);
+  expect(order(g, 'solar', 0)).toBe(true);
+  expect(order(g, 'beam', 1)).toBe(true);
+  expect(order(g, 'lance', 1)).toBe(false);
+  expect(order(g, 'smelter', 1)).toBe(true);
+  expect(order(g, 'press', 1)).toBe(false);
+  expect(order(g, 'engine', 0)).toBe(true);
+  expect(order(g, 'engine', 0)).toBe(true);
+  expect(g.credits).toBe(10000 - 720 - 35 - 125 - 1440 - 46 - 92);
+  expect(power(planned(g).level).free).toBe(3);
+  expect(g.level.smelter).toBe(0);
+  expect(g.level.solar).toBe(0);
+  advance(g, 13);
+  const s = restore(JSON.stringify(g));
+  expect(s.order?.id).toBe('solar');
+  expect(s.level.smelter).toBe(1);
+  expect(s.queue).toHaveLength(4);
+  advance(s, 61);
+  expect(s.order).toBeNull();
+  expect(s.queue).toHaveLength(0);
+  expect(s.level.engine).toBe(2);
+  expect(s.level.smelter).toBe(2);
+  expect(s.mounts[1]).toBe('beam');
+  expect(s.credits).toBe(g.credits);
 });
