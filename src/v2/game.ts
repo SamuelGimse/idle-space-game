@@ -53,6 +53,7 @@ export type Game = Factory & {
   cooldown: number;
   mined: number;
   design: number;
+  odysseyEdition?: boolean;
   mounts: (Miner | null)[];
   timers: number[];
   hits: { body: Body; time: number; slot: number; before: number; count: number }[];
@@ -84,6 +85,7 @@ export function newGame(): Game {
     cooldown: 0,
     mined: 0,
     design: 0,
+    odysseyEdition: true,
     mounts: emptyMounts(),
     timers: Array<number>(emptyMounts().length + 1).fill(0),
     hits: [],
@@ -143,6 +145,10 @@ export function restore(raw: string | null) {
     )
       throw new Error('Unknown flight save');
     game.level = { ...newGame().level, ...game.level };
+    if (!game.odysseyEdition) {
+      game.design = 0;
+      game.odysseyEdition = true;
+    }
     game.design ??= 0;
     game.queue ??= [];
     if (!game.mounts) {

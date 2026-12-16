@@ -14,6 +14,9 @@ import type {
 import {
   actor,
 } from './models.ts';
+import {
+  cargoCraft,
+} from './odyssey.ts';
 export const podPort = { x: -42, y: -54 };
 const cone = new ConeGeometry(1, 1, 18).rotateZ(Math.PI / 2).translate(-0.5, 0, 0);
 export function podPhase(trip: number, total: number) {
@@ -26,12 +29,15 @@ export function podPhase(trip: number, total: number) {
   return { open, travel, thrust };
 }
 export function dock(frame: Group) {
-  const pod = actor('pod'),
+  const pod = new Group(),
     left = actor('gate'),
     right = actor('gate');
   frame.add(pod, left, right);
   pod.rotation.z = -Math.PI / 2;
+  let installed = -1;
   const fire = new Group();
+  const capsule = new Group();
+  pod.add(capsule);
   pod.add(fire);
   fire.position.set(-28, 0, 1);
   const light = new PointLight(0xff9439, 0, 96, 1.6);
@@ -57,15 +63,20 @@ export function dock(frame: Group) {
   }
   return {
     pod,
-    update(g: Game) {
+    update(g: Game, external = false) {
+      if (installed !== g.level.pod) {
+        installed = g.level.pod;
+        capsule.clear();
+        capsule.add(cargoCraft(installed));
+      }
       const { open, travel, thrust } = podPhase(g.trip, g.travelTime);
-      left.position.set(-55.5 - 25 * open, -86, 0);
-      right.position.set(-28.5 + 25 * open, -86, 0);
+      left.position.set(-55.5 - 25 * open, external ? -95 : -86, 0);
+      right.position.set(-28.5 + 25 * open, external ? -95 : -86, 0);
       pod.visible = travel < 1;
       pod.position.set(
         podPort.x + travel ** 3 * 160,
-        podPort.y - travel ** 2 * 960,
-        14 + travel * 62,
+        (external ? -67 : podPort.y) - travel ** 2 * 960,
+        (external ? 29 : 16) + travel * 62,
       );
       const flicker = 0.91 + 0.09 * Math.sin(g.time * 58);
       fire.visible = thrust > 0;

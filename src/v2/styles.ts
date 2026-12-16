@@ -7,7 +7,6 @@ import {
   ExtrudeGeometry,
   Float32BufferAttribute,
   Group,
-  IcosahedronGeometry,
   type Material,
   Mesh,
   MeshBasicMaterial,
@@ -31,7 +30,9 @@ import {
   metalFinish,
   metalUV,
 } from './finish.ts';
-
+import {
+  odyssey,
+} from './odyssey.ts';
 type XY = [number, number];
 type XYZ = [number, number, number];
 const cache = new Map<Design, Group>();
@@ -134,44 +135,8 @@ function construct(d: Design) {
   }
   const sides = [-1, 1];
   switch (d.name) {
-    case 'Odyssey': {
-      // Fabric insulation, service truss and gold foil tanks.
-      tank(white, -112, 0, 1, 118, 61, 61, 16);
-      straps(-112, 0, 1, 61, 103, 5);
-      tank(iron, -165, 0, 1, 22, 37, 61, 16);
-      tank(white, 90, 0, 0, 89, 70, 70, 16);
-      straps(90, 0, 0, 70, 82, 3);
-      tank(white, 171, 0, 0, 77, 68, 34, 12);
-      tank(dark, 220, 0, 0, 26, 33, 24, 12);
-      ring(iron, 232, 0, 0, 23, 3);
-      tank(glass, 234, 0, 0, 5, 21);
-      for (let i = 0; i < 8; i++) {
-        const a = (i * Math.PI) / 4;
-        const anchor = (x: number, r: number, t = a): XYZ => [x, r * Math.cos(t), r * Math.sin(t)];
-        tube(iron, 2, anchor(-53, 56), anchor(47, 63));
-        tube(iron, 1.6, anchor(-53, 56), anchor(0, 62, a + Math.PI / 4), anchor(47, 63));
-        tube(dark, 2.3, anchor(131, 69), anchor(211, 35));
-        tube(glass, 7, anchor(161, 55), anchor(188, 43));
-      }
-      for (const s of sides) {
-        add(brass, new IcosahedronGeometry(38, 2), -5, 34 * s, 0);
-        tank(iron, -95, s * 69, 0, 72, 12);
-        straps(-95, s * 69, 0, 12, 55, 3);
-        tube(brass, 2, [-140, s * 59, 20], [-70, s * 68, 20], [40, s * 71, 22], [75, s * 64, 30]);
-        portholes(59, 66 * s, 21, 4);
-      }
-      tank(iron, -5, 0, 0, 140, 18);
-      tube(iron, 3, [-75, 0, 55], [-80, 0, 95]);
-      add(
-        white,
-        new SphereGeometry(31, 30, 12, 0, Math.PI * 2, 0, 1.1).scale(1, 0.38, 1).rotateX(0.97),
-        -80,
-        0,
-        89,
-      );
-      tube(iron, 1.2, [-80, 0, 95], [-80, -35, 68]);
-      break;
-    }
+    case 'Odyssey':
+      return odyssey();
     case 'Rustbelt': {
       const oxide = coat(0xc54a1f, 0.24, 0.8),
         rubber = coat(0x211e1b);

@@ -87,7 +87,13 @@ const paths = {
   Crew: 'M8 20h8a4 4 0 0 0 4-4v-6a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v6a4 4 0 0 0 4 4M12 6V2M9 12v2M15 12v2M2 12v3M22 12v3',
 };
 const panel = ref<Panel | null>(null);
-const inside = ref(false);
+const revealZoom = 1.4;
+const inside = ref(g.zoom >= revealZoom);
+function resetView() {
+  view?.resetCamera();
+  orbitMode.value = false;
+  cutaway(false);
+}
 function cutaway(value: boolean) {
   inside.value = value;
   view?.setRoof(!value);
@@ -231,7 +237,7 @@ function key(e: KeyboardEvent) {
     if (e.code === 'BracketLeft') designStep(-1);
     if (e.code === 'BracketRight') designStep(1);
   }
-  if (e.code === 'KeyR' && e.type === 'keydown') view?.resetCamera();
+  if (e.code === 'KeyR' && e.type === 'keydown') resetView();
   if (e.code === 'Escape') toggle(null);
   if (
     [
@@ -268,7 +274,7 @@ function move(e: InstanceType<typeof window.PointerEvent>) {
   const dx = e.clientX - drag.x,
     dy = e.clientY - drag.y;
   if (drag.orbit) {
-    view?.orbit(-dx * 0.008, dy * 0.006);
+    view?.orbit(-dx * 0.008);
     drag.x = e.clientX;
     drag.y = e.clientY;
     return;
@@ -307,7 +313,9 @@ function controls(): Controls {
   };
 }
 function zoom(delta: number) {
-  g.zoom = Math.min(2.2, Math.max(0.55, g.zoom + delta));
+  g.zoom = Math.round(Math.min(2.6, Math.max(0.55, g.zoom + delta)) * 100) / 100;
+  if (delta > 0 && g.zoom >= revealZoom) cutaway(true);
+  else if (delta < 0 && g.zoom <= 1.25) cutaway(false);
 }
 let raf = 0,
   last = 0,
@@ -333,7 +341,7 @@ function draw(now: number) {
     while (remaining > 0) {
       const dt = Math.min(remaining, 1 / 30);
       const turn = Number(keys.has('KeyE')) - Number(keys.has('KeyQ'));
-      if (turn) view?.orbit(turn * dt * 1.6, 0);
+      if (turn) view?.orbit(turn * dt * 1.6);
       tick(g, input, dt);
       remaining -= dt;
     }
@@ -347,6 +355,7 @@ onMounted(() => {
   if (!canvas.value || !overlay.value) return;
   try {
     view = createView(canvas.value, overlay.value, g);
+    cutaway(inside.value);
   } catch {
     warning.value = 'Three.js requires WebGL 2. Enable hardware acceleration to play.';
     return;
@@ -432,6 +441,7 @@ onUnmounted(() => {
     >
       <button
         title="Show inside or outside · V"
+        :aria-pressed="inside"
         aria-label="Toggle cutaway"
         :class="{ active: inside }"
         @click="cutaway(!inside)"
@@ -445,8 +455,8 @@ onUnmounted(() => {
         </svg>
       </button>
       <button
-        title="Drag to orbit · Right drag also works"
-        aria-label="Orbit camera"
+        title="Rotate overhead view · Right drag or Q / E"
+        aria-label="Turn map"
         :aria-pressed="orbitMode"
         :class="{ active: orbitMode }"
         @click="orbitMode = !orbitMode"
@@ -467,10 +477,7 @@ onUnmounted(() => {
       <button
         aria-label="Reset camera"
         title="Reset view · R"
-        @click="
-          view?.resetCamera();
-          orbitMode = false;
-        "
+        @click="resetView"
       >
         ↺
       </button>
@@ -598,7 +605,12 @@ onUnmounted(() => {
             >{{ bay + 1 }} · {{ points[bay]?.name }}</span>
             <span
               v-else
-            >Bay {{ bay + 1 }} · {{ ['Aft', 'Forward', 'Forward extension'][bay] }}</span>
+            >Bay {{ bay + 1 }} ·
+              {{
+                (g.design
+                  ? ['Aft', 'Forward', 'Forward extension']
+                  : ['Port · Midship', 'Starboard · Forward', 'Starboard · Aft extension'])[bay]
+              }}</span>
             <b>⬡ {{ price(plan.level, placing) }}</b>
           </button>
           <button
@@ -621,7 +633,7 @@ onUnmounted(() => {
             >
               ‹
             </button>
-            <span><small>VISUAL STYLE · {{ g.design + 1 }} / {{ designs.length }}</small>{{ designAt(g.design).name }}</span>
+            <span><small>HULL · {{ g.design + 1 }} / {{ designs.length }}</small>{{ designAt(g.design).name }}</span>
             <button
               aria-label="Next hull"
               @click="designStep(1)"
@@ -788,8 +800,8 @@ onUnmounted(() => {
       class="hint"
     >
       W / S &nbsp; Thrust &nbsp; · &nbsp; A / D &nbsp; Turn &nbsp; · &nbsp; Space &nbsp; Brake
-      &nbsp; · &nbsp; Right drag &nbsp; Orbit camera &nbsp; · &nbsp; R &nbsp; Reset view &nbsp; ·
-      &nbsp; V &nbsp; Interior
+      &nbsp; · &nbsp; Right drag &nbsp; Turn map &nbsp; · &nbsp; R &nbsp; Reset view &nbsp; · &nbsp;
+      V &nbsp; Interior
     </div>
   </main>
 </template>

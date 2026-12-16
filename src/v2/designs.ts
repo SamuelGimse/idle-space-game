@@ -93,6 +93,22 @@ export const designs = [
 export type Design = (typeof designs)[number];
 export const designAt = (index: number) => designs[index] ?? designs[0];
 export function outline(d: Design): [number, number][] {
+  if (d.name === 'Odyssey') {
+    const edge: [number, number][] = [
+      [-153, 32],
+      [-130, 41],
+      [-100, 46],
+      [-64, 46],
+      [-54, 53],
+      [44, 55],
+      [76, 63],
+      [90, 74],
+      [109, 72],
+      [209, 27],
+      [231, 20],
+    ];
+    return [...edge.map(([x, y]): [number, number] => [x, -y]), ...edge.reverse()];
+  }
   return [
     [-183, -56],
     [-151, -86],

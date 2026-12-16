@@ -49,15 +49,15 @@ export function planet(body: Body) {
  vec3 p=normalize(land)*4.7+seed;
  vec3 n=normalize(normalV),v=normalize(eye);
  float a=fbm(p),h=fbm(p*1.87+a*3.6),cloud=fbm(p*2.8+h*2.);
- float daylight=dot(n,normalize(vec3(.44,.83,-.07)));
+ float daylight=dot(n,normalize(vec3(.44,.83,-.24)));
  float rim=pow(1.-max(0.,dot(n,v)),3.2);
  float shade=smoothstep(-.08,.64,daylight);
  float crags=smoothstep(.41,.64,h)*(.43+.76*cloud);
  vec3 base=tint*(.046+crags*crags)+vec3(.18,.21,.22)*smoothstep(.52,.7,cloud);
- vec3 haze=tint*(rim*1.9+.08)*smoothstep(-.38,.86,daylight);
- vec3 c=base*(.012+1.48*shade)+haze;
+ vec3 haze=tint*(rim*1.42+.04)*smoothstep(-.38,.86,daylight);
+ vec3 c=base*(.007+0.78*shade)+haze;
  float lights=smoothstep(.90,.997,noise(p*73.))*smoothstep(.35,.51,h)*(1.-smoothstep(.5,.56,h));
- c+=vec3(1.,.37,.095)*lights*(1.-shade)*.87;
+ c+=vec3(1.,.37,.095)*lights*(1.-shade)*.52;
  gl_FragColor=vec4(c,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>

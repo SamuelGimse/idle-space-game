@@ -11,6 +11,7 @@ import {
 import {
   newGame,
   order,
+  restore,
   tick,
 } from '../src/v2/game.ts';
 import {
@@ -85,4 +86,71 @@ it('opens before ignition, closes while away, and reopens on approach', () => {
   expect(podPhase(11, 12)).toEqual(podPhase(1, 12));
   expect(podPhase(11, 12).thrust).toBe(1);
   expect(podPhase(6, 12).open).toBe(0);
+});
+
+it('keeps the Odyssey cutaway, modules and solar upgrades on the same frame', () => {
+  const g = newGame();
+  g.slots = ['smelter', 'press', 'assembly'];
+  Object.assign(g.level, { room: 1, smelter: 3, press: 1, assembly: 1, solar: 6, cells: 3 });
+  const ship = buildShip(g);
+  ship.updateMatrixWorld(true);
+  const skin = ship.getObjectByName('Outer skin');
+  const cabin = ship.getObjectByName('Cabin');
+  for (const [i, id] of g.slots.entries()) {
+    const { x, y } = bayPoint(i);
+    for (const component of [
+      skin?.getObjectByName('Lock ' + i),
+      cabin?.getObjectByName('Room ' + i),
+      cabin?.getObjectByName('Machine ' + id),
+    ]) {
+      const point = component?.getWorldPosition(new Vector3());
+      expect([point?.x, point?.y]).toEqual([x, y]);
+    }
+  }
+  const panels =
+    ship
+      .getObjectByName('Solar wing')
+      ?.children.filter((c) => c.name === 'Photovoltaic blanket 3') ?? [];
+  expect(new Set(panels.map((p) => p.position.toArray().join(','))).size).toBe(7);
+  for (const part of ['Flight controls', 'Directional antenna', 'Freight lock 0']) {
+    expect(ship.getObjectByName(part)).toBeDefined();
+    expect(skin?.getObjectByName(part)).toBeUndefined();
+    expect(cabin?.getObjectByName(part)).toBeUndefined();
+  }
+  release(ship);
+});
+it('adopts Odyssey once for an older flight while keeping supplies and later hull choices', () => {
+  const old = newGame();
+  delete old.odysseyEdition;
+  old.design = 5;
+  old.stock.iron = 13;
+  old.credits = 720;
+  const loaded = restore(JSON.stringify(old));
+  expect(loaded.design).toBe(0);
+  expect(loaded.stock.iron).toBe(13);
+  expect(loaded.credits).toBe(720);
+  loaded.design = 4;
+  expect(restore(JSON.stringify(loaded)).design).toBe(4);
+});
+
+it('starts with a compact array and unfolds it away from the same hinge as efficiency increases', () => {
+  const g = newGame();
+  let width = 0;
+  for (let cells = 0; cells <= 3; cells++) {
+    g.level.cells = cells;
+    const ship = buildShip(g);
+    const panel = ship.getObjectByName('Photovoltaic blanket ' + cells);
+    if (!panel) throw new Error('Panel missing');
+    const box = new Box3().setFromObject(panel, true);
+    const size = box.getSize(new Vector3());
+    expect(box.min.x).toBeCloseTo(-41, 0);
+    expect(size.x).toBeGreaterThan(width);
+    if (!cells) {
+      expect(size.x).toBeLessThan(95);
+      expect(size.y).toBeLessThan(36);
+    }
+    width = size.x;
+    release(ship);
+  }
+  expect(width).toBeGreaterThan(250);
 });

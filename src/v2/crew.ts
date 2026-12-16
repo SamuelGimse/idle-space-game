@@ -7,6 +7,7 @@ import {
   Float32BufferAttribute,
   Group,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   Object3D,
   Shape,
@@ -67,11 +68,13 @@ function curl(points: number[][], radius: number) {
 }
 const disc = new CylinderGeometry(0.5, 0.5, 1, 12).rotateX(Math.PI / 2);
 const fabric = new MeshStandardMaterial({ vertexColors: true, roughness: 0.76, metalness: 0.04 });
+const botAlloy = new MeshStandardMaterial({ vertexColors: true, roughness: 0.46, metalness: 0.61 });
+const indicators = new MeshBasicMaterial({ vertexColors: true });
 const night = 0x162335,
   slate = 0x334760,
   cream = 0xffeac9,
-  rust = 0xf17a2d,
-  brass = 0xffbd42,
+  rust = 0x96502e,
+  brass = 0xbb834a,
   skin = 0xffc192,
   cocoa = 0x44262a;
 const library = new Map<string, BufferGeometry>();
@@ -118,7 +121,10 @@ function bone(
     library.set(id, geometry);
     for (const p of pieces) p.dispose();
   }
-  const mesh = new Mesh(geometry, fabric);
+  const mesh = new Mesh(
+    geometry,
+    id === 'Pip lamp' || id === 'Pip eyes' ? indicators : id.startsWith('Pip') ? botAlloy : fabric,
+  );
   mesh.castShadow = mesh.receiveShadow = true;
   return mesh;
 }
@@ -368,9 +374,9 @@ function pip() {
       b(slate, 0, 0, 5, 13, 10, 9);
       b(rust, 0, -4, 6, 8, 3, 5);
       b(cream, 0, -5.8, 6, 4, 1, 1, hard);
-      b(0xc32c28, 7, -0.3, 5.3, 5.2, 13.5, 2.6, padded);
+      b(0x76352b, 7, -0.3, 5.3, 5.2, 13.5, 2.6, padded);
       for (const y of [-4.3, 4.3]) {
-        b(0xb4202c, 7, y, 2.6, 4.5, 4.5, 4.3, disc, Math.PI / 2);
+        b(0x482724, 7, y, 2.6, 4.5, 4.5, 4.3, disc, Math.PI / 2);
         b(cream, 9.3, y, 2.6, 2.1, 2.1, 0.62, disc, Math.PI / 2);
       }
       for (const s of [-1, 1]) {
@@ -382,15 +388,23 @@ function pip() {
     }),
   );
   const head = bone('Pip head', (b) => {
-    b(0x606b77, 0, 0, 0, 16.5, 13, 12, padded);
-    b(0xc37632, 0, 0, 3.9, 16.8, 13.3, 2.6, padded);
+    b(0x47515d, 0, 0, 0, 16.5, 13, 12, padded);
+    b(0xb49a78, 0, 0, 3.9, 16.8, 13.3, 2.6, padded);
     b(0x313a4b, 0, 0, 6.9, 7.7, 2, 1.7, hard);
     for (const s of [-1, 1]) {
       b(brass, 6.6 * s, -6.36, -3.35, 1.3, 0.85, 1.3, orb);
       b(0x434c51, 3 * s, 0, 6.1, 1.5, 2, 2.4, hard);
     }
-    b(rust, 0, 0, 5.25, 15, 12, 1.7, hard);
-    b(0x0d293b, 0, -5.8, 0, 14, 3.4, 9, padded);
+    b(0x51545a, 0, 0, 5.25, 15, 12, 1.7, hard);
+    for (let i = -2; i <= 2; i++) b(night, 2 * i, 3, 6.2, 1, 3, 0.7, hard);
+    for (const s of [-1, 1]) {
+      b(0x989388, 6.5 * s, 0, 6.2, 1.2, 10, 0.9, hard);
+      b(brass, 6.5 * s, -4, 6.8, 1, 1, 0.5, disc);
+      b(slate, 8.5 * s, -5, -4, 2, 7, 2, hard);
+      b(brass, 8.5 * s, -8, -4, 2.5, 2.5, 2.5, disc);
+      b(0x969699, 7 * s, -9, -4, 4.5, 1.6, 2, hard);
+    }
+    b(0x091622, 0, -5.8, 0, 14, 3.4, 9, padded);
     b(slate, 5, 3, 8, 0.85, 0.85, 6, disc);
     b(brass, 5, 3, 11, 3, 3, 3, orb);
     for (const s of [-1, 1]) b(rust, 8 * s, 0, -1, 4.4, 4.4, 2, disc, Math.PI / 2);
@@ -398,9 +412,15 @@ function pip() {
   head.position.z = 14;
   model.add(head);
   const eyes = bone('Pip eyes', (b) => {
-    for (const s of [-1, 1]) b(0x5affff, s * 3, 0, 0, 2, 1, 5, padded);
+    for (const s of [-1, 1]) b(0xbceeff, s * 3, 0, 0, 2, 1, 5, padded);
   });
-  head.add(eyes);
+  const lamp = bone('Pip lamp', (b) => {
+    b(0xffb164, 5, 3, 12, 2.4, 2.4, 2.4, orb);
+    b(0xffca80, 0, -3.5, 6.5, 6, 1.15, 0.9, hard);
+    for (const s of [-1, 1]) b(0xbceaff, 3 * s, -6.95, 3.3, 2.2, 1.6, 1.1, hard);
+  });
+
+  head.add(eyes, lamp);
   eyes.position.y = -7.65;
   const animate = (time: number, pace: number) => {
     head.rotation.z = 0.32 * Math.sin(time * 1.45);
