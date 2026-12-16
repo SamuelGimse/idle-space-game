@@ -20,6 +20,7 @@ import {
 import {
   available,
   equipment,
+  type Level,
   needsSlot,
   power,
   price,
@@ -49,9 +50,11 @@ import {
 import {
   amount,
   capacity,
+  duration,
   type Item,
   items,
   nameOf,
+  premium,
   quote,
   recipes,
   send,
@@ -64,9 +67,6 @@ import {
   miners,
   points,
 } from './miners.ts';
-import {
-  toolPerformance,
-} from './mining.ts';
 import {
   objective,
   rank,
@@ -82,6 +82,13 @@ import {
   profile,
   span,
 } from './space.ts';
+import {
+  cycleBonus,
+  magnetRadius,
+  milestone,
+  toolPerformance,
+  toolSummary,
+} from './toolStats.ts';
 import {
   createView,
 } from './view.ts';
@@ -329,6 +336,24 @@ function group(id: Upgrade) {
   if (id === 'solar' || id === 'room') return 'Hull';
   return 'Ship';
 }
+function describeLevel(id: Upgrade, stats: Level) {
+  if (id === 'magnet') return magnetRadius(stats) / 10 + ' m pickup radius';
+  if (id === 'pod')
+    return (
+      capacity(g, stats) +
+      ' slots · ' +
+      duration(g, stats).toFixed(2) +
+      ' s · +' +
+      premium(stats) +
+      '% sales'
+    );
+  if (id === 'cannon') return '+' + cycleBonus(stats.cannon) + '% reload rate for all tools';
+  if (id === 'drill' || isMiner(id)) {
+    const tool = id === 'drill' ? null : id;
+    return toolSummary(tool, toolPerformance(g, tool, stats));
+  }
+  return '';
+}
 const choices = computed(() =>
   upgrades
     .filter((id) => {
@@ -341,13 +366,20 @@ const choices = computed(() =>
     .map((id) => {
       const e = equipment[id],
         tier = plan.value.level[id];
-      const tool =
-        isMiner(id) || id === 'drill' ? toolPerformance(g, isMiner(id) ? id : null) : null;
-      const info =
-        (tool && (tier || id === 'drill')
-          ? '+3 m reach and +18% base cycle rate'
-          : (e.info[tier] ?? e.info.at(-1))) +
-        (e.watts > 0 && !tier ? ' · ' + e.watts + ' kW' : '');
+      const current = plan.value.level;
+      const stats = describeLevel(
+        id,
+        isMiner(id) && stored(id) && !tier
+          ? { ...current, [id]: g.storedLevels[id] ?? 1 }
+          : current,
+      );
+      const next =
+        stats && (tier || !isMiner(id)) && tier < e.limit
+          ? describeLevel(id, { ...current, [id]: tier + 1 })
+          : '';
+      const info = next
+        ? 'Next · ' + next
+        : (e.info[tier] ?? e.info.at(-1)) + (e.watts > 0 && !tier ? ' · ' + e.watts + ' kW' : '');
       const reason =
         isMiner(id) && !tier && !plan.value.mounts.includes(null)
           ? 'Store a cannon in Upgrade to free a mount'
@@ -365,7 +397,9 @@ const choices = computed(() =>
         reason,
         cost: cost(id),
         color: isMiner(id) ? miners[id].color : '',
-        stats: tool ? tool.reach / 10 + ' m · ' + tool.period.toFixed(2) + ' s cycle' : '',
+        stats,
+        milestone:
+          isMiner(id) && tier ? milestone(id, tier) : id === 'drill' ? milestone(null, tier) : '',
       };
     }));
 let view: ReturnType<typeof createView> | undefined;
@@ -773,9 +807,26 @@ onUnmounted(() => {
             g.trip ? 'In transit' : loadCount + ' / ' + capacity(g) + ' slots'
           }}</strong><b>⬡ {{ quote(g) }}</b>
         </div>
-        <p>
-          Choose what Pip loads. Clear a check to keep that item for production. Full pods leave
-          automatically.
+        <p>Choose what Pip loads. Clear a check to keep that item for production.</p>
+        <small>Auto-send · {{ duration(g).toFixed(1) }} s round trip · +{{ premium(g.level) }}% sale
+          premium</small>
+        <div
+          v-if="capacity(g) > 6"
+          class="switch"
+        >
+          <button
+            v-for="size in [0, 6, 12, 24, 48].filter((n) => n < capacity(g))"
+            :key="size"
+            :class="{ active: (g.dispatchAt ?? 0) === size }"
+            @click="g.dispatchAt = size"
+          >
+            {{ size || 'Full' }}
+          </button>
+        </div>
+        <p
+          v-else
+        >
+          Full pods leave automatically.
         </p>
         <div
           class="cargo labels"
@@ -800,11 +851,6 @@ onUnmounted(() => {
         >
           {{ g.trip ? 'Returns in ' + Math.ceil(g.trip) + 's' : 'Send now' }}
         </button>
-        <p
-          v-if="g.level.freight"
-        >
-          Freight premium · +{{ 5 * g.level.freight }}% per shipment
-        </p>
         <h3>Production</h3>
         <div
           v-for="r in recipes.slice().reverse()"
@@ -1027,7 +1073,7 @@ onUnmounted(() => {
             {{
               panel === 'Build'
                 ? 'Pick a mining tool, then select its mount.'
-                : 'All tools fire automatically. Store and refit for free without losing upgrades.'
+                : 'Tools fire automatically. Stats include queued upgrades. Storing and refitting keep all levels.'
             }}
           </p>
           <p
@@ -1094,6 +1140,10 @@ onUnmounted(() => {
                   v-if="e.reason !== 'Complete'"
                 >{{ e.info }}</small>
                 <small
+                  v-if="e.milestone"
+                  class="milestone"
+                >{{ e.milestone }}</small>
+                <small
                   v-if="e.reason"
                   class="reason"
                 >{{ e.reason }}</small>
@@ -1108,14 +1158,23 @@ onUnmounted(() => {
                   v-if="e.level || panel === 'Upgrade'"
                 >{{ e.level !== g.level[e.id] ? g.level[e.id] + ' → ' : '' }}{{ e.level }} /
                   {{ e.limit }}</small>
-                <span
+                <svg
                   v-if="e.level || panel === 'Upgrade'"
                   class="tiers"
-                ><i
-                  v-for="n in e.limit"
-                  :key="n"
-                  :class="{ lit: g.level[e.id] >= n, queued: e.level >= n }"
-                /></span>
+                  viewBox="0 0 100 6"
+                  aria-hidden="true"
+                >
+                  <rect
+                    class="queued"
+                    height="6"
+                    :width="(100 * e.level) / e.limit"
+                  />
+                  <rect
+                    class="lit"
+                    height="6"
+                    :width="(100 * g.level[e.id]) / e.limit"
+                  />
+                </svg>
               </span>
             </button>
             <button
@@ -1953,22 +2012,22 @@ details {
   flex-shrink: 0;
   min-width: 55px;
 }
-.tiers {
-  display: flex;
-  gap: 2px;
-  justify-content: end;
-  margin-top: 4px;
+.shop small.milestone {
+  color: var(--blue);
 }
-.tiers i {
-  background: #35424b;
-  width: 9px;
+.tiers {
+  display: block;
   height: 4px;
+  stroke: none;
+  background: #35424b;
+  width: 64px;
+  margin: 5px 0 0 auto;
 }
 .tiers .queued {
-  background: var(--gold);
+  fill: var(--gold);
 }
 .tiers .lit {
-  background: #84c6ce;
+  fill: #84c6ce;
 }
 .name {
   font-size: 15px;

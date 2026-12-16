@@ -75,16 +75,23 @@ export type Factory = {
   turn: number;
   travelTime: number;
   credits: number;
-  fragments: (Point & { item: Ore })[];
+  dispatchAt?: number;
+  fragments: (Point & { item: Ore; caught?: boolean; source?: string; count?: number })[];
 };
-export const capacity = (f: Factory) => 6 + f.level.pod * 3 + f.level.freight * 2;
-export const duration = (f: Factory) =>
-  (12 - 2 * f.level.pod) * (1 - 0.05 * trained('trading', f.sales));
+export const capacity = (f: Factory, level = f.level) =>
+  6 + Math.min(4, level.pod) * 2 + level.pod + level.freight * 2;
+export const dispatchLoad = (f: Factory) => Math.min(f.dispatchAt || Infinity, capacity(f));
+export const premium = (level: Factory['level']) => 5 * level.freight + Math.max(0, level.pod - 4);
+export function duration(f: Factory, level = f.level) {
+  // Keep both airlock animations even with veteran traders.
+  const time = level.pod <= 4 ? 12 - 2 * level.pod : 3.2 + 0.8 / (1 + (level.pod - 4) / 12);
+  return Math.max(3, time * (1 - 0.05 * trained('trading', f.sales)));
+}
 export function send(f: Factory) {
   if (f.trip || !amount(f.pod)) return false;
   f.quote = quote(f);
   f.travelTime = duration(f);
-  f.trip = duration(f);
+  f.trip = f.travelTime;
   return true;
 }
 
@@ -129,7 +136,7 @@ function transfer(f: Factory) {
   const reserved = f.bots.filter((job) => job?.to === 'pod').length;
   const sellable = items.filter((i) => f.stock[i] > 0 && f.sell.includes(i));
   const sale = sellable[f.turn % Math.max(1, sellable.length)];
-  if (!f.trip && amount(f.pod) + reserved < capacity(f) && sale) {
+  if (!f.trip && amount(f.pod) + reserved < dispatchLoad(f) && sale) {
     f.stock[sale]--;
     f.turn++;
     return delivery(f, 'pod', sale);
@@ -179,7 +186,7 @@ export function manage(f: Factory, dt: number) {
       f.career.deliveries++;
       f.bots[n] = null;
     }
-    if (amount(f.pod) >= capacity(f)) send(f);
+    if (amount(f.pod) >= dispatchLoad(f)) send(f);
     f.bots[n] = transfer(f);
   }
   return paid;
@@ -208,7 +215,7 @@ export function quote(f: Factory) {
   return f.trip
     ? f.quote
     : Math.round(
-      items.reduce((n, i) => n + unit(f, i) * f.pod[i], 0) * (1 + 0.05 * f.level.freight),
+      items.reduce((n, i) => n + unit(f, i) * f.pod[i], 0) * (1 + premium(f.level) / 100),
     );
 }
 export function nameOf(f: Factory, i: Item) {

@@ -8,7 +8,17 @@ function tool(
   reach: number,
   count: number,
 ) {
-  return { name, cost, watts, limit: 5, info: [description], color, period, reach, count } as const;
+  return {
+    name,
+    cost,
+    watts,
+    limit: 31,
+    info: [description],
+    color,
+    period,
+    reach,
+    count,
+  } as const;
 }
 export const starter = tool(
   'Mining Cannon',

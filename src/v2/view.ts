@@ -64,6 +64,9 @@ import {
   primary,
   starter,
 } from './miners.ts';
+import type {
+  MiningFlight,
+} from './mining.ts';
 import {
   actor,
   bayPoint,
@@ -90,6 +93,10 @@ import {
   profile,
   span,
 } from './space.ts';
+import {
+  magnetRadius,
+  profile as toolProfile,
+} from './toolStats.ts';
 function dust() {
   const points = [];
   for (let i = 0; i < 12500; i++) {
@@ -177,19 +184,19 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
   const turrets = new Map<number, Group>();
   const drive = exhaust();
   frame.add(drive.group);
-  const airborne = new Map<number, Group>();
+  const airborne = new Map<MiningFlight, Group>();
+  const trails = new WeakMap<MiningFlight, (Point & { z: number; time: number })[]>();
   function updateFlights() {
-    for (const [slot, obj] of airborne) {
-      if (g.flights.some((f) => f.slot === slot && f.kind === obj.userData.kind)) continue;
+    for (const [flight, obj] of airborne) {
+      if (g.flights.includes(flight)) continue;
       scene.remove(obj);
-      airborne.delete(slot);
+      airborne.delete(flight);
     }
     for (const f of g.flights) {
-      let obj = airborne.get(f.slot);
+      let obj = airborne.get(f);
       if (!obj) {
         obj = flyingModel(f.kind);
-        obj.userData.kind = f.kind;
-        airborne.set(f.slot, obj);
+        airborne.set(f, obj);
         scene.add(obj);
       }
       const r = bodyScale(f.body);
@@ -199,7 +206,15 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
           : f.phase === 'work' || (f.visited.length && f.kind === 'bounce')
             ? 1
             : Math.min(1, f.elapsed / f.duration);
-      const z = 50 + (-104 + r + 14 - 50) * approach;
+      const z = 50 + (-104 + r + 14 - 50) * approach + (f.lift ?? 0);
+      if (f.kind === 'seeker') {
+        const trail = trails.get(f) ?? [];
+        if (g.time - (trail[0]?.time ?? -1) >= 0.013) {
+          trail.unshift({ x: f.x, y: f.y, z, time: g.time });
+          while (trail.length && g.time - (trail.at(-1)?.time ?? 0) > 0.23) trail.pop();
+          trails.set(f, trail);
+        }
+      }
       obj.position.set(f.x - g.position.x, g.position.y - f.y, z);
       obj.rotation.z = -f.heading;
       if (f.kind === 'saw' || f.kind === 'vortex') obj.rotation.z += g.time * 10;
@@ -630,12 +645,62 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     c.fillStyle = gradient;
     c.fillRect(x - r, y - r, r * 2, r * 2);
   }
+  function paintPickupField(list: Body[]) {
+    const radius = magnetRadius(g.level);
+    let nearest,
+      best = 1550;
+    for (const bit of g.fragments) {
+      if (bit.caught) continue;
+      const d = distance(bit, g.position);
+      if (d < best) {
+        nearest = bit;
+        best = d;
+      }
+    }
+    if (!nearest) return;
+    c.save();
+    c.beginPath();
+    for (let i = 0; i <= 80; i++) {
+      const a = (i * Math.PI) / 40;
+      const p = point({
+        x: g.position.x + radius * Math.cos(a),
+        y: g.position.y + radius * Math.sin(a),
+      });
+      if (!i) c.moveTo(p.x, p.y);
+      else c.lineTo(p.x, p.y);
+    }
+    c.lineWidth = 1;
+    c.setLineDash([5, 8]);
+    c.strokeStyle = '#90c5d561';
+    c.stroke();
+    const source = list.find((b) => b.id === nearest.source && remaining(g, b));
+    const p = source
+      ? projectBody(source)
+      : { ...point(nearest, 25 - Math.min(112, best * 0.4)), r: 0 };
+    const y = p.y + p.r + 22;
+    const label =
+      (nearest.count ?? 1) +
+      ' ' +
+      goods[nearest.item].name +
+      ' · ' +
+      Math.ceil((best - radius) / 10) +
+      ' m to pickup';
+    c.font = '600 11px Segoe UI';
+    c.textAlign = 'center';
+    const w = c.measureText(label).width + 14;
+    c.fillStyle = '#080e15dd';
+    c.fillRect(p.x - w / 2, y, w, 19);
+    c.fillStyle = '#bbdce5';
+    c.fillText(label, p.x, y + 13);
+    c.restore();
+  }
   function paint(list: Body[]) {
     c.clearRect(0, 0, width, height);
     const proj = (x: number, y: number, z: number) => {
       position.set(x, y, z).applyMatrix4(frame.matrixWorld).project(camera);
       return { x: ((1 + position.x) * width) / 2, y: ((1 - position.y) * height) / 2 };
     };
+    if (roof) paintPickupField(list);
     if (!roof && scale > 0.75) {
       c.save();
       c.textAlign = 'center';
@@ -706,7 +771,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       glow(p.x, p.y, 15 + Math.sin(g.time * 41) * 6, '#ffcc55');
     }
     for (const f of g.flights) {
-      const obj = airborne.get(f.slot);
+      const obj = airborne.get(f);
       if (!obj) continue;
       const p = screen(obj),
         color = miners[f.kind].color;
@@ -718,16 +783,25 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       c.shadowColor = color;
       if (f.phase === 'out' || f.phase === 'home') {
         const tail = f.kind === 'seeker' ? 49 : f.kind === 'pellet' ? 31 : 20;
-        const q = point(
-          { x: f.x - Math.cos(f.heading) * tail, y: f.y - Math.sin(f.heading) * tail },
-          obj.position.z,
-        );
+        const trail = trails.get(f);
+        const end = trail && trail.length > 1 ? trail.at(-1) : undefined;
+        const q = end
+          ? point(end, end.z)
+          : point(
+            { x: f.x - Math.cos(f.heading) * tail, y: f.y - Math.sin(f.heading) * tail },
+            obj.position.z,
+          );
         const fade = c.createLinearGradient(p.x, p.y, q.x, q.y);
         fade.addColorStop(0, color);
         fade.addColorStop(1, color + '00');
         c.strokeStyle = fade;
         c.beginPath();
         c.moveTo(p.x, p.y);
+        if (trail)
+          for (const segment of trail) {
+            const path = point(segment, segment.z);
+            c.lineTo(path.x, path.y);
+          }
         c.lineTo(q.x, q.y);
         c.stroke();
         glow(p.x, p.y, 14, color + '78');
@@ -762,7 +836,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       if (f.kind === 'vortex' && f.phase === 'work') {
         const b = projectBody(f.body);
         for (let j = 0; j < 3; j++) {
-          const arc = (j / 3 + f.elapsed / 0.72) % 1;
+          const arc = (j / 3 + f.elapsed / toolProfile(f.kind, f.tier ?? 0).interval) % 1;
           c.globalAlpha = arc;
           c.beginPath();
           c.arc(p.x, p.y, 8 + (1 - arc) * (b.r + 58), 0, 2 * Math.PI);

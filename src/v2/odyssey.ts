@@ -595,13 +595,15 @@ export function plant(level: Level, slots: (Room | null)[], bays: Bay[], design 
           p.barrel(steel, x, 0, 36, 5, 13);
           p.rim(cold, x, 0, 36, 13, 0.7);
         }
-        for (let i = 0; i < level.magnet; i++) p.rim(rust, 210 + i * 4, 0, 0, 29 - i * 1.1, 1.7);
+        for (let i = 0; i < Math.min(5, level.magnet); i++)
+          p.rim(rust, 210 + i * 4, 0, 0, 29 - i * 1.1, 1.7);
       }),
     );
   return group;
 }
 
-export function cargoLock(level: number) {
+export function cargoLock(tier: number) {
+  const level = Math.min(4, tier);
   return assembly('Freight lock ' + level, (p) => {
     p.box(graphite, -42, -67, 0, 47, 55, 11);
     for (const s of twoSides) {
@@ -615,7 +617,8 @@ export function cargoLock(level: number) {
     for (let i = 0; i < level; i++) p.box(cold, -53 + i * 7, -90, 7, 4, 2, 1);
   });
 }
-export function cargoCraft(level: number, service = false) {
+export function cargoCraft(tier: number, service = false) {
+  const level = Math.min(4, tier);
   return assembly(service ? 'Mechanical tender' : 'Courier ' + level, (p) => {
     const r = 12 + level;
     p.barrel(wrapped, -1, 0, 0, 26, r);
@@ -641,7 +644,8 @@ export function cargoCraft(level: number, service = false) {
     }
   });
 }
-export function extractor(id: Miner | undefined, level: number) {
+export function extractor(id: Miner | undefined, tier: number) {
+  const level = Math.min(4, tier);
   const tool = id ? miners[id] : starter;
   const index = id ? Object.keys(miners).indexOf(id) + 1 : 0;
   return assembly(tool.name + ' ' + level, (p) => {

@@ -37,13 +37,14 @@ export function fracture() {
       for (const [i, bit] of g.fragments.entries()) {
         if (next >= mesh.instanceMatrix.count) break;
         const d = distance(g.position, bit);
+        if (d > 3200) continue;
         matrix.position.set(
           bit.x - g.position.x,
           g.position.y - bit.y,
           25 - Math.min(112, d * 0.4),
         );
         matrix.rotation.set(g.time * 2 + i, g.time * 3, bit.x * 0.02);
-        matrix.scale.set(6, 4.3, 5.2);
+        matrix.scale.set(6, 4.3, 5.2).multiplyScalar(Math.cbrt(bit.count ?? 1));
         matrix.updateMatrix();
         mesh.setMatrixAt(next, matrix.matrix);
         mesh.setColorAt(next++, color.set(oreTint[bit.item]));

@@ -12,8 +12,8 @@ Startskipet har én sentrert motor, to små maskinplasser, last og lugar. Kjøkk
 - Dra i verdensrommet med mus eller finger for å styre mot en retning. Kort drag gir lite skyv. Hjulet eller pluss og minus justerer zoom mellom 0,25× og 2,6×. Utvidet sikt endrer ikke rekkevidden for gruvedrift og sonder.
 - Hold høyre museknapp og dra sidelengs for å rotere kartet. Q og E roterer, og R tilbakestiller kamera og zoom. På berøringsskjerm kan kameraknappen velges før du drar. Trykk igjen for å styre skipet.
 - Maksimal svingfart er omtrent 53°/s. Skipet bruker nær sju sekunder på en hel runde. Vanlige sektorer har null til to asteroider. Planetene er tatt ut inntil videre. Bakgrunnen og stjernene er dempet.
-- Klikk en asteroide for å prioritere den innenfor rekkevidde. Ellers velger den lille Mining Cannon nærmeste mål. Synlige fragmenter trekkes inn med magnet og går rett på lager.
-- Klikk salgspoden i det egne rommet akter på styrbord side eller åpne Sales pod. Kryss av varene du vil selge. Full pod drar selv. Send now sender den tidligere. Først ved retur får du betalt.
+- Klikk en asteroide for å prioritere den innenfor rekkevidde. Ellers velger den lille Mining Cannon nærmeste mål. Malmen ligger igjen ved asteroiden til den er innenfor magnetfeltet. Den stiplede sirkelen viser feltet og tallet ved nærmeste malmhaug viser hvor mye nærmere du må fly. Startfeltet har 18 m radius. Magneten gir 2,5 m ekstra radius per nivå i 40 trinn uten å endre rekkevidden til gruveverktøyene. Malm på vei inn følger skipet. Malm som ligger igjen, lagres på stedet.
+- Klikk salgspoden i det egne rommet akter på styrbord side eller åpne Sales pod. Kryss av varene du vil selge. Som standard drar full pod selv. Når det er plass til mer enn seks varer, kan du også velge et fast antall under Auto-send. Send now sender den tidligere. Først ved retur får du betalt.
 
 - Odyssey er valgt ved første åpning av denne utgaven. Eldre V2-lagringer får dette utseendet én gang. Startpanelet har fem felt og gir 4 kW. Hver effektivitetsoppgradering folder ut tre felt til på hvert panel. Solcellevingene sitter på et felles stag, salgspoden har en egen sluse og nye maskiner og oppgraderinger vises på utsiden etter montering.
 - Skroget åpnes ved 1,4× zoom og lukkes igjen ved 1,25×. V eller lagknappen bytter visning manuelt. I Build → Hull kan du bla gratis mellom ti spillbare visuelle stiler. Hver har egen 3D-geometri, materialer og lys. De deler lager, produksjon, oppgraderinger og lagring. Odyssey har egen romplan med glassbro og en utvendig sluse for hvert maskinrom. Valget endrer ingen verdier i økonomien.
@@ -50,7 +50,15 @@ I Build → Hull → Hull extension velger du Along hull for å feste et rom i s
 
 Rom kjøpes fra Build → Rooms. Alle kan forbedres til nivå tre fra Upgrade → Rooms. Smelteverk, presse og monteringsmaskin foredler varene. Laboratoriet øker forskningsfarten, verkstedet bygger én ekstra bot per nivå, observatoriet utvider rekkevidden, hangaren øker sondelasten og fraktterminalen gir større pod og bedre priser. Grunnskipet har også oppgraderinger av lugar, bro og transportboter.
 
-Upgrade → Mining forbedrer startkanonen fire ganger. Hvert av de 18 ekstraverktøyene går fra nivå én til fem. Hvert trinn gir tre meter lengre rekkevidde og 18 % av grunnfarten i tillegg. Verktøyene tar med nivået ved lagring og remontering. Fellesoppgraderingen Mining cycle gjelder alle.
+### Langsiktige oppgraderinger
+
+Upgrade → Mining viser ytelsen med bestillinger i kø og hva neste kjøp gir. Startkanonen går fra 0 til 30 og de 18 ekstraverktøyene fra 1 til 31. Verktøyene beholder nivået ved lagring og remontering. Mining cycle har 20 felles trinn. Prisene vokser raskere etter de første fem kjøpene.
+
+- Ricochet starter med to sprett og får ett nytt per nivå. Den velger først nye steiner og kan deretter sprette tilbake til steiner med malm igjen.
+- Seeker starter med én rakett, får én ekstra på nivå 2 og 3 og deretter hver tredje gang, opptil 12. De flyr i separate spiraler og søker nytt mål når en stein går tom.
+- De andre verktøyene utvikler blant annet ladetid, utbytte, rekkevidde, antall mål, pulsrytme og last. En utsendt enhet beholder egenskapene fra utskytingen.
+
+Upgrade → Ship gir salgspoden 120 trinn. De første fire gir tre plasser hver og reduserer grunnreisen fra 12 til 4 sekunder. Deretter gir hvert trinn én plass og ett prosentpoeng bedre pris. På nivå 120 er det 134 plasser og 116 % tillegg før fraktterminalen. Reisen tar minst tre sekunder. Prisen og reisetiden låses ved avreise.
 
 ## Nivåer og forskning
 

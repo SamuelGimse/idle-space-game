@@ -67,8 +67,8 @@ export const equipment = {
     name: 'Mining Cannon',
     cost: 58,
     watts: 0,
-    limit: 4,
-    info: ['+3 m reach and faster starter shots per level'],
+    limit: 30,
+    info: ['Faster shots, more reach and extra ore every five levels'],
   },
   pip: {
     name: 'Bot actuators',
@@ -117,7 +117,7 @@ export const equipment = {
     name: 'Mining cycle',
     cost: 38,
     watts: 0,
-    limit: 5,
+    limit: 20,
     info: ['Speed up all mining cannons'],
   },
   ...miners,
@@ -125,8 +125,8 @@ export const equipment = {
     name: 'Magnet',
     cost: 35,
     watts: 0,
-    limit: 4,
-    info: ['Extend collection and mining range'],
+    limit: 40,
+    info: ['Extend the pickup field by 2.5 m'],
   },
   room: {
     name: 'Hull extension',
@@ -139,8 +139,8 @@ export const equipment = {
     name: 'Sales pod',
     cost: 45,
     watts: 0,
-    limit: 4,
-    info: ['Bigger loads and shorter trips'],
+    limit: 120,
+    info: ['Bigger loads, shorter trips and higher sale prices'],
   },
 } as const;
 export type Upgrade = keyof typeof equipment;
@@ -169,7 +169,10 @@ export function power(level: Level) {
   return { used, total, free: total - used };
 }
 export function price(level: Level, id: Upgrade) {
-  return equipment[id].cost * (level[id] + 1);
+  const n = level[id];
+  const ramp = id === 'pod' ? 2200 : 160;
+  const extra = equipment[id].limit > 10 ? Math.max(0, n - 4) ** 2 / ramp : 0;
+  return Math.round(equipment[id].cost * (n + 1) * (1 + extra));
 }
 export function needsSlot(level: Level, id: Upgrade) {
   return id === 'room' || ((room(id) || isMiner(id)) && !level[id]);

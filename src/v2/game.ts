@@ -45,6 +45,9 @@ import {
   type Point,
   sector,
 } from './space.ts';
+import {
+  toolPerformance,
+} from './toolStats.ts';
 export { remaining, rockSize, targets } from './mining.ts';
 type Mission = { target: Body; left: number; total: number };
 import {
@@ -219,6 +222,9 @@ export function restore(raw: string | null) {
         Math.floor(game.mined / 10) + game.processed + game.sales,
       );
     }
+    // Older saves already had every loose fragment in transit.
+    game.fragments ??= [];
+    for (const bit of game.fragments) bit.caught ??= true;
     game.hits ??= [];
     game.receipts ??= [];
     game.spin = Math.max(-maxTurnRate, Math.min(maxTurnRate, game.spin));
@@ -355,7 +361,8 @@ function explore(g: Game, dt: number) {
   }
   g.missions = g.missions.filter((m) => m.left > 0);
 }
-export const range = (g: Game) => 420 + g.level.magnet * 55 + 30 * g.level.drill;
+
+export const range = (g: Game) => toolPerformance(g, null).reach;
 export function surveyStatus(g: Game, b: Body) {
   if (b.kind !== 'survey') return '';
   const mission = g.missions.find((m) => m.target.id === b.id);
