@@ -1,4 +1,10 @@
 import {
+  celSprite,
+} from './celArt.ts';
+import type {
+  EquipmentArt,
+} from './crew.ts';
+import {
   block,
   generator,
   halo,
@@ -221,8 +227,11 @@ export function drawStern(
   thrust: { x: number; y: number } = { x: 0, y: 0 },
   modular = false,
   compact = false,
+  art?: EquipmentArt,
 ): void {
-  if (modular) {
+  if (art && celSprite(c, art, 'celStructure:6', -47, 6, 40, 68)) {
+    // Keep the same nozzle and thrust origins as the original physical hull.
+  } else if (modular) {
     modularStern ??= createSternHardware(false);
     c.drawImage(modularStern, -82, -77);
   } else {
@@ -283,7 +292,17 @@ export function drawReverseThruster(
   }
 }
 
-export function drawSingleSolar(c: Surface, x: number, y: number, enabled: boolean): void {
+export function drawSingleSolar(
+  c: Surface,
+  x: number,
+  y: number,
+  enabled: boolean,
+  art?: EquipmentArt,
+): void {
+  if (art && celSprite(c, art, 'celStructure:7', x, y + 24, 160, 38)) {
+    if (!enabled) block(c, x, y + 24, 160, 38, '#09091288');
+    return;
+  }
   if (!solarWing) {
     const canvas = layer(164, 64);
     canvas.translate(2, -88);

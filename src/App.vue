@@ -28,7 +28,8 @@ onMounted(async () => {
   window.addEventListener('resize', resize);
   try {
     sprites.value = await loadSprites();
-  } catch {
+  } catch (error) {
+    window.console.error('Could not load game sprites.', error);
     failed.value = true;
   }
 });

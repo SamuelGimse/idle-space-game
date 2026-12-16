@@ -10,6 +10,13 @@ import {
   shipAnchorFor,
 } from '../sim/shipGeometry.ts';
 import {
+  celEnabled,
+  celSprite,
+} from './celArt.ts';
+import type {
+  EquipmentArt,
+} from './crew.ts';
+import {
   position,
   tile,
 } from './deck.ts';
@@ -183,7 +190,7 @@ function canopy(c: Surface, room: Room): void {
 }
 
 /** Cached independently of interior lights; both render backends use these source pixels. */
-export function paintRoof(c: Surface, ship: Ship): void {
+export function paintRoof(c: Surface, ship: Ship, art?: EquipmentArt): void {
   const coverage = roofCoverage(ship);
   c.save();
   c.beginPath();
@@ -191,7 +198,21 @@ export function paintRoof(c: Surface, ship: Ship): void {
   c.clip();
   for (const bounds of coverage)
     block(c, bounds.x, bounds.y, bounds.width, bounds.height, '#37323b');
-  for (const room of ship.rooms) panel(c, room);
+  for (const room of ship.rooms) {
+    panel(c, room);
+    if (art && celEnabled(art)) {
+      const at = position(room),
+        w = room.width * tile,
+        h = room.height * tile;
+      celSprite(c, art, 'celDeck:0', at.x, at.y, w, h);
+      c.fillStyle = '#151a2550';
+      c.fillRect(at.x, at.y, w, h);
+      if (w >= 60 && h >= 60) {
+        serviceHatch(c, at.x + 8, at.y + 10);
+        vent(c, at.x + w - 35, at.y + h - 24, 26);
+      }
+    }
+  }
   for (const room of ship.rooms) if (room.id === 'cockpit') canopy(c, room);
   c.restore();
 }

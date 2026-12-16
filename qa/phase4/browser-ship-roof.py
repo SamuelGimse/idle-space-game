@@ -17,7 +17,9 @@ button = runpy.run_path(str(Path(__file__).with_name('browser-restoration.py')))
 
 def roof_button(page):
     menu = page.get_by_role('button', name='Menu', exact=True)
-    if menu.is_visible() and menu.get_attribute('aria-expanded') != 'true':
+    # A reload can return before the illustrated atlases finish decoding and Vue mounts.
+    expect(menu).to_be_visible(timeout=30000)
+    if menu.get_attribute('aria-expanded') != 'true':
         menu.click()
     return page.get_by_role('button', name='Ship roof', exact=True)
 
@@ -116,7 +118,9 @@ def run(browser, url, compact_only=False, source=None):
                     button(page, 'Fit ship').click()
                     expect(canvas).to_have_attribute('data-roof', 'off')
                     # Context loss may reach the recovery guard before its browser event.
-                    assert all(message == 'WebGL scene switched to Canvas. Incomplete GPU scene layer' for message in fallbacks), fallbacks
+                    expected_loss = {'WebGL scene switched to Canvas. Incomplete GPU scene layer',
+                                     'WebGL scene switched to Canvas. WebGL scene context lost'}
+                    assert all(message in expected_loss for message in fallbacks), fallbacks
                 else:
                     assert not fallbacks, fallbacks
                 assert not errors, errors

@@ -4,6 +4,9 @@ import {
 import type {
   MaterialId,
 } from '../sim/inventory.ts';
+import {
+  paintCelActor,
+} from './celArt.ts';
 import type {
   EquipmentArt,
 } from './crew.ts';
@@ -38,6 +41,7 @@ export function drawActor(
   y: number,
   pose: ActorPose,
 ): void {
+  if (actor === 'callum' && paintCelActor(c, art, x, y, pose)) return;
   const approved = art.approvedCrew;
   const state = pose.moving ? 'walk' : 'idle';
   const frame = approvedFrames.get(

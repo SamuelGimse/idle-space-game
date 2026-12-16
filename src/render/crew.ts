@@ -8,6 +8,9 @@ import {
   humanoidFrames,
 } from '../content/humanoidAtlas.ts';
 import {
+  celAtlasCells,
+} from './celArt.ts';
+import {
   type CrewActor,
   drawActor,
 } from './people.ts';
@@ -63,6 +66,15 @@ export async function loadSprites(): Promise<SpriteSet> {
     loadImage('industry/rooms-home-v2.png').then((image) => ['industryRooms', image] as const),
   ]);
   const equipment = Object.fromEntries(entries);
+  for (const [file, prefix] of [
+    ['deck-v1.png', 'celDeck'],
+    ['furniture-v1.png', 'celFurniture'],
+    ['callum-v1.png', 'celCrew'],
+    ['structure-v1.png', 'celStructure'],
+  ] as const) {
+    const image = await loadImage('cel/' + file);
+    Object.assign(equipment, Object.fromEntries(celAtlasCells(image, prefix)));
+  }
   const humanoid = await loadImage('robots/humanoid-v1.png');
   for (const [direction, frames] of Object.entries(humanoidFrames)) {
     for (const [state, [x, y, width, height]] of Object.entries(frames)) {

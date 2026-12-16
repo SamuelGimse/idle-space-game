@@ -2,6 +2,9 @@ import type {
   FloorTile,
   Rectangle,
 } from '../sim/ship.ts';
+import {
+  paintCelCannon,
+} from './celArt.ts';
 import type {
   EquipmentArt,
 } from './crew.ts';
@@ -189,6 +192,20 @@ function paintExteriorCannon(
 ): void {
   const bow = status !== undefined;
   const damaged = status?.damaged ?? false;
+  if (paintCelCannon(c, art, cannon, zoom, damaged ? undefined : velocity)) {
+    if (status) {
+      c.save();
+      c.translate(cannon.x, cannon.y);
+      c.scale(zoom, zoom);
+      if (damaged || !status.enabled) paintLamp(c, -23, 4, 'red');
+      else {
+        c.translate(-25, 22);
+        paintRechargeLamp(c, status.recharge, status.reducedEffects);
+      }
+      c.restore();
+    }
+    return;
+  }
   c.save();
   c.translate(Math.round(cannon.x), Math.round(cannon.y));
   c.scale(zoom, zoom);

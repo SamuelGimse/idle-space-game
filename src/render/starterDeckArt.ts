@@ -9,6 +9,9 @@ import {
 import {
   paintAlienBench,
 } from './alienLabArt.ts';
+import {
+  celEnabled,
+} from './celArt.ts';
 import type {
   EquipmentArt,
 } from './crew.ts';
@@ -827,6 +830,14 @@ export function paintStarterFixtureLights(
 }
 
 export function paintStarterSleeping(c: Surface, art: EquipmentArt): void {
+  const cel = art['celCrew:8'];
+  if (celEnabled(art) && cel) {
+    c.save();
+    c.imageSmoothingEnabled = true;
+    c.drawImage(cel, 0, 0, cel.width, cel.height * 0.34, 9, 1, 13, 12);
+    c.restore();
+    return;
+  }
   const image = art.callumIdle;
   if (image) c.drawImage(image, 24, 0, 24, 12, 9, 4, 14, 8);
 }
@@ -860,6 +871,27 @@ export function paintEllieSleepMarks(c: Surface, time: number, reduced: boolean)
 }
 
 export function paintStarterSeated(c: Surface, art: EquipmentArt): void {
+  const cel = art['celCrew:4'];
+  if (celEnabled(art) && cel) {
+    c.save();
+    c.imageSmoothingEnabled = true;
+    c.drawImage(cel, 0, 0, cel.width, cel.height * 0.76, -1, -5, 15, 25);
+    c.strokeStyle = '#17171d';
+    c.lineWidth = 6;
+    c.lineJoin = 'round';
+    c.beginPath();
+    c.moveTo(8, 17);
+    c.lineTo(15, 18);
+    c.lineTo(17, 25);
+    c.stroke();
+    c.strokeStyle = '#42414a';
+    c.lineWidth = 4;
+    c.stroke();
+    c.fillStyle = '#79553d';
+    c.fillRect(14, 23, 6, 3);
+    c.restore();
+    return;
+  }
   const image = art.callumIdle;
   if (!image) return;
   // Rest the hips on the cushion and bend the legs toward the console.

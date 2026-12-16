@@ -45,7 +45,8 @@ def run(browser, origin, output, progression):
         after=page.evaluate('({...window.sceneProbe,gl:undefined})')
         if mode=='auto':
             assert after['draws']>before['draws']>0,after
-            assert after['readbacks']==before['readbacks']==0,after
+            # Atlas gutters are trimmed once at load. The running WebGL scene must not read back.
+            assert after['readbacks']==before['readbacks'],after
             assert after['composites']==0,after
         else:
             assert after['draws']==0 and after['readbacks']>before['readbacks'],after

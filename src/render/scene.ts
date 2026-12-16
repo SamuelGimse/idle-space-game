@@ -88,6 +88,17 @@ import {
   connectCamera,
 } from './cameraInput.ts';
 import {
+  celCacheScale,
+  celEnabled,
+  celSceneCacheScale,
+  celSprite,
+  paintCelBridge,
+  paintCelFixture,
+  paintCelFloor,
+  paintCelHull,
+  paintCelRoomLights,
+} from './celArt.ts';
+import {
   type BlueprintVisual,
   expandedSceneSize,
   paintBlueprint,
@@ -399,8 +410,13 @@ function paintDeck(
   evaMode: boolean,
   greenhouse: ReturnType<typeof prepareGreenhouse>,
 ) {
+  const illustrated = celEnabled(art.equipment);
   for (const room of world.rooms) {
     paintAt(c, room, () => {
+      if (illustrated) {
+        paintCelFloor(c, room, art.equipment);
+        return;
+      }
       if (evaMode && !world.starterDeck && room.id === 'airlock')
         paintEvaFloor(c, room, art.equipment);
       else paintFloor(c, room, art.equipment);
@@ -420,7 +436,8 @@ function paintDeck(
       }
     });
   }
-  paintHull(c, world, art.equipment);
+  if (illustrated) paintCelHull(c, world, art.equipment);
+  else paintHull(c, world, art.equipment);
   const dock = droneDockExterior(world, { x: 0, y: 0 });
   if (dock) {
     const frame = tilePosition(dock.hatch);
@@ -431,7 +448,10 @@ function paintDeck(
   }
   if (greenhouse) {
     const { room, hatchColumn } = greenhouse;
-    paintAt(c, room, () => paintGreenhouseGlass(c, room, hatchColumn));
+    paintAt(c, room, () => {
+      if (!celSprite(c, art.equipment, 'celStructure:5', 0, -21, room.width * tile, 22))
+        paintGreenhouseGlass(c, room, hatchColumn);
+    });
   }
   for (const port of expansionPorts(world)) {
     if (port.undeveloped && !port.roomId.startsWith('cross-')) continue;
@@ -445,7 +465,8 @@ function paintDeck(
   const bridge = world.rooms.find((room) => room.id === 'cockpit');
   if (bridge)
     paintAt(c, bridge, () => {
-      paintBridge(c, art.equipment, bridge, world.starterDeck === true);
+      if (illustrated && bridge.roundedBow) paintCelBridge(c, bridge, art.equipment);
+      else paintBridge(c, art.equipment, bridge, world.starterDeck === true);
       if (world.starterDeck) paintCockpitPlants(c, bridge);
     });
 }
@@ -456,10 +477,15 @@ function powered(
   power: Power,
   time: number,
   reducedEffects: boolean,
+  art: SpriteSet,
 ) {
   for (const room of world.rooms)
     paintAt(c, room, () => {
       const ceiling = power.ceiling && !world.lockedRooms?.has(room.id);
+      if (celEnabled(art.equipment)) {
+        paintCelRoomLights(c, room, art.equipment, ceiling);
+        return;
+      }
       if (ceiling && !(world.starterDeck && room.id === 'kitchen'))
         for (const x of railCenters(room)) {
           block(c, x - 7, -7, 14, 3, '#ff903c');
@@ -591,11 +617,15 @@ function prepareFurniture(
     width: item.width * tile + padding * 2,
     height: item.height * tile + padding * 2,
   };
-  const cached = layer(bounds.width, bounds.height);
+  const scale = celEnabled(art.equipment) ? celCacheScale : 1;
+  const cached = layer(bounds.width * scale, bounds.height * scale);
+  cached.scale(scale, scale);
   cached.translate(padding, padding);
   if (!item.walkable) {
     block(cached, 2, item.height * tile - 4, item.width * tile - 4, 5, '#08070e91');
   }
+  if (paintCelFixture(cached, item, art.equipment))
+    return { item, image: cached.canvas, bounds, starterArt: true };
   if (starterDeck && item.id === 'pilotSeat' && art.equipment.pilotSeat) {
     cached.drawImage(art.equipment.pilotSeat, -2, 0, 20, 32);
     return { item, image: cached.canvas, bounds, starterArt: true };
@@ -669,7 +699,7 @@ function paintFixture(
         signal: collectorSignal(state, time),
       }));
   } else {
-    c.drawImage(image, bounds.x, bounds.y);
+    c.drawImage(image, bounds.x, bounds.y, bounds.width, bounds.height);
   }
   paintAt(c, item, () => {
     const payoff = state.rewardPayoffs;
@@ -678,16 +708,17 @@ function paintFixture(
       if (item.id === payoff.shelf) paintKeepsakeShelf(c, payoff.keepsakes, item.width * 16);
     }
     if (starterArt) {
-      paintStarterFixtureLights(
-        c,
-        item,
-        state.power,
-        time,
-        available,
-        !!state.plantsReady,
-        !!state.reducedEffects,
-        state.greenhouseLevel,
-      );
+      if (!celEnabled(art.equipment))
+        paintStarterFixtureLights(
+          c,
+          item,
+          state.power,
+          time,
+          available,
+          !!state.plantsReady,
+          !!state.reducedEffects,
+          state.greenhouseLevel,
+        );
       if (item.id === 'batteryBank' && state.battery) paintStarterBattery(c, state.battery);
       if (available && !state.reducedEffects) {
         if (item.id === 'reactor' && state.power.reactor)
@@ -925,7 +956,9 @@ function depth(
             c.translate(-x - 12, -y - 12);
           }
           if (state.botDamaged) c.filter = 'saturate(0.45) brightness(0.83)';
-          c.drawImage(image, frame * 24, row * 24, 24, 24, x, y, 24, 24);
+          const celDirection = { north: 12, east: 13, south: 14, west: 15 }[botPose.direction];
+          if (!celSprite(c, art.equipment, `celStructure:${celDirection}`, x + 1, y - 1, 22, 25))
+            c.drawImage(image, frame * 24, row * 24, 24, 24, x, y, 24, 24);
           c.restore();
           const glow = art.equipment.pipEmit;
           if (state.botCharging) {
@@ -933,7 +966,7 @@ function depth(
               block(c, x + 9, y + 9, 6, 4, '#429bf7');
               block(c, x + 10, y + 10, 4, 2, '#b5e9ff');
             }
-          } else if (!state.botDamaged && glow) {
+          } else if (!state.botDamaged && glow && !celEnabled(art.equipment)) {
             c.drawImage(glow, frame * 24, row * 24, 24, 24, x, y, 24, 24);
           }
         },
@@ -1077,8 +1110,15 @@ export function startScene(
   read: () => SceneOptions,
   cameraChanged: (camera: ShipCamera) => void = () => {},
 ) {
+  if (world.starterDeck && art.equipment['celDeck:0']) {
+    art = { ...art, equipment: { ...art.equipment, celActive: art.equipment['celDeck:0'] } };
+    canvas.dataset.artStyle = 'cel-shaded';
+  } else canvas.dataset.artStyle = 'original';
+  const illustrated = celEnabled(art.equipment);
+  const rasterScale = illustrated ? 2 : 1;
   const shipAnchor = shipAnchorFor(world);
   let { width, height } = expandedSceneSize(world.rooms, [], world.starterDeck);
+  let cacheScale = illustrated ? celSceneCacheScale(width, height) : 1;
   const camera = new ShipCamera(
     { width, height },
     {
@@ -1090,7 +1130,7 @@ export function startScene(
   const screen = renderer.screen;
   const audio = new ShipAudio(world);
   const feedbackEffects = new FeedbackEffects();
-  const composite = renderer.layer(width, height);
+  const composite = renderer.layer(width * rasterScale, height * rasterScale);
   function resizeViewport(): void {
     const viewport = {
       width: Math.max(1, canvas.clientWidth),
@@ -1099,7 +1139,7 @@ export function startScene(
     if (canvas.width !== viewport.width || canvas.height !== viewport.height) {
       canvas.width = viewport.width;
       canvas.height = viewport.height;
-      screen.imageSmoothingEnabled = false;
+      screen.imageSmoothingEnabled = illustrated;
       camera.resize(viewport);
       cameraChanged(camera);
     }
@@ -1114,10 +1154,12 @@ export function startScene(
   const viewportObserver = new ResizeObserver(() => resizeViewport());
   viewportObserver.observe(canvas);
   notifyCamera();
-  const base = layer(width, height);
-  const roof = layer(width, height);
-  paintRoof(roof, world);
-  const c = renderer.layer(width, height, true);
+  const base = layer(width * cacheScale, height * cacheScale);
+  base.scale(cacheScale, cacheScale);
+  const roof = layer(width * cacheScale, height * cacheScale);
+  roof.scale(cacheScale, cacheScale);
+  paintRoof(roof, world, art.equipment);
+  const c = renderer.layer(width * rasterScale, height * rasterScale, true);
   const raw = c.canvas;
   const evaMode = read().evaMode === true;
   let parts = placeParts(world, art.equipment);
@@ -1157,12 +1199,20 @@ export function startScene(
     geometry = world.rooms;
     width = size.width;
     height = size.height;
-    for (const canvas of [raw, base.canvas, roof.canvas, composite.canvas]) {
-      canvas.width = width;
-      canvas.height = height;
+    cacheScale = illustrated ? celSceneCacheScale(width, height) : 1;
+    for (const [canvas, scale] of [
+      [raw, rasterScale],
+      [base.canvas, cacheScale],
+      [roof.canvas, cacheScale],
+      [composite.canvas, rasterScale],
+    ] as const) {
+      canvas.width = width * scale;
+      canvas.height = height * scale;
     }
+    base.scale(cacheScale, cacheScale);
+    roof.scale(cacheScale, cacheScale);
     for (const context of [c, base, composite]) {
-      if (context) context.imageSmoothingEnabled = false;
+      if (context) context.imageSmoothingEnabled = illustrated;
     }
     if (changed) {
       parts = placeParts(world, art.equipment);
@@ -1175,7 +1225,7 @@ export function startScene(
     }
     paintDeck(base, world, art, evaMode, greenhouse);
     renderer.invalidate(base.canvas);
-    paintRoof(roof, world);
+    paintRoof(roof, world, art.equipment);
     renderer.invalidate(roof.canvas);
     lighting = undefined;
     gpuLighting?.dispose();
@@ -1194,6 +1244,8 @@ export function startScene(
   let lastRegion = '';
   let lastEvaState = '';
   let lastPipMoving = false;
+  let detailResolution = illustrated ? 2 : 1;
+  let slowDetailFrames = 0;
   const firstTripTrails = new Map<string, FloorTile[]>();
   let request = 0;
 
@@ -1234,6 +1286,14 @@ export function startScene(
 
   function paintFrame(now: number) {
     if (!c) return;
+    // Keep the illustration sharp on capable devices without forcing a 4x raster workload
+    // on software WebGL, CPU fallback or a slow mobile GPU. Keep the decision for this scene
+    // to avoid alternating resolution and reallocating lighting every other frame.
+    if (detailResolution > 1 && previous) {
+      slowDetailFrames =
+        now - previous > 90 ? slowDetailFrames + 1 : Math.max(0, slowDetailFrames - 1);
+      if (slowDetailFrames >= 3) detailResolution = 1;
+    }
     const frameSeconds = previous ? Math.min(0.08, (now - previous) / 1000) : 0;
     if (camera.advanceZoom(frameSeconds)) notifyCamera();
     previous = now;
@@ -1301,7 +1361,9 @@ export function startScene(
           ? camera.zoom < 0.25
             ? 0.25
             : 0.5
-          : 1;
+          : illustrated && camera.zoom > 0.8
+            ? detailResolution
+            : 1;
       if (state.advancedLighting === false) {
         lighting = undefined;
         gpuLighting?.dispose();
@@ -1346,7 +1408,18 @@ export function startScene(
       c.rect(left, top, viewWidth, viewHeight);
       c.clip();
       c.clearRect(left, top, viewWidth, viewHeight);
-      c.drawImage(base.canvas, left, top, viewWidth, viewHeight, left, top, viewWidth, viewHeight);
+      c.imageSmoothingEnabled = illustrated;
+      c.drawImage(
+        base.canvas,
+        left * cacheScale,
+        top * cacheScale,
+        viewWidth * cacheScale,
+        viewHeight * cacheScale,
+        left,
+        top,
+        viewWidth,
+        viewHeight,
+      );
       for (const [i, door] of world.doors.entries()) {
         const movement = (door.open ? -1 : 1) * dt * 4.4;
         const ratio = Math.max(0, Math.min(1, (progress[i] ?? 0) + movement));
@@ -1369,7 +1442,7 @@ export function startScene(
           state.eva,
           (state.solarEnabled ?? true) && !state.evaSolarDamaged,
         );
-      powered(c, world, state.power, time, !!state.reducedEffects);
+      powered(c, world, state.power, time, !!state.reducedEffects, art);
       const collectorFloor = state.mining ? miningRoomControls(world)?.collectorFloor : undefined;
       if (collectorFloor && state.mining)
         paintMagnetFloor(
@@ -1437,7 +1510,7 @@ export function startScene(
               torch ? { x: torch.x * resolution, y: torch.y * resolution } : undefined,
               !!state.reducedEffects,
             );
-        } else if (lighting && resolution < 1) {
+        } else if (lighting && resolution !== 1) {
           const x = Math.floor(left * resolution);
           const y = Math.floor(top * resolution);
           const rasterWidth = Math.ceil((left + viewWidth) * resolution) - x;
@@ -1486,7 +1559,12 @@ export function startScene(
         const bunk = world.fixtures.find(({ id }) => id === 'bunk');
         if (bunk) paintAt(c, bunk, () => paintEllieSleepMarks(c, time, !!state.reducedEffects));
       }
-      if (greenhouse && state.power.ceiling && !world.lockedRooms?.has(greenhouse.room.id)) {
+      if (
+        greenhouse &&
+        !illustrated &&
+        state.power.ceiling &&
+        !world.lockedRooms?.has(greenhouse.room.id)
+      ) {
         const { room, glow } = greenhouse;
         paintAt(c, room, () => c.drawImage(glow, 0, -tile));
       }
@@ -1534,7 +1612,7 @@ export function startScene(
         c.restore();
       }
       if (state.highlight) paintSelection(c, state.highlight, state.selected);
-      if (roofVisible) c.drawImage(roof.canvas, 0, 0);
+      if (roofVisible) c.drawImage(roof.canvas, 0, 0, width, height);
       for (const blueprint of state.blueprints ?? []) paintBlueprint(c, blueprint);
       c.restore();
       composite.save();
@@ -1553,6 +1631,7 @@ export function startScene(
             thrust,
             world.layoutId === 'home-v4',
             world.starterDeck === true,
+            art.equipment,
           ));
       }
       if (world.layoutId === 'home-v4') {
@@ -1562,6 +1641,7 @@ export function startScene(
           solar.x,
           solar.y,
           (state.solarEnabled ?? true) && !state.evaSolarDamaged,
+          art.equipment,
         );
         if (evaMode && state.evaSolarDamaged)
           paintEvaSolarDamage(composite, art.equipment, solar.x, solar.y);
