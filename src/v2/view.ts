@@ -91,6 +91,14 @@ import {
   panelCenter,
 } from './odyssey.ts';
 import {
+  paintSprite,
+  spritesReady,
+} from './pixelCrew.ts';
+import {
+  pixelRatio,
+  pixelView,
+} from './pixelView.ts';
+import {
   dock,
   podPort,
 } from './pod.ts';
@@ -334,12 +342,21 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       })
       .sort((a, b) => distance(projectBody(a), p) - distance(projectBody(b), p))[0];
   }
-  function resize() {
+  let pixelPass: ReturnType<typeof pixelView> | undefined;
+  let overlayDpr = 0;
+  function resize(pixel: boolean) {
     const dpr = Math.min(2, window.devicePixelRatio);
-    if (width !== canvas.clientWidth || height !== canvas.clientHeight) {
+    const ratio = pixel ? pixelRatio(canvas.clientWidth, canvas.clientHeight) : dpr;
+    if (
+      width !== canvas.clientWidth ||
+      height !== canvas.clientHeight ||
+      overlayDpr !== dpr ||
+      renderer.getPixelRatio() !== ratio
+    ) {
+      overlayDpr = dpr;
       width = canvas.clientWidth;
       height = canvas.clientHeight;
-      renderer.setPixelRatio(dpr);
+      renderer.setPixelRatio(ratio);
       renderer.setSize(width, height, false);
       overlay.width = width * dpr;
       overlay.height = height * dpr;
@@ -627,6 +644,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
           Math.atan2(g.position.y - aim.y - position.y, aim.x - g.position.x - position.x);
       }
     }
+    return { father, daughter };
   }
   function updateBodies(list: Body[]) {
     const active = new Set<string>();
@@ -720,7 +738,12 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     c.fillText(label, p.x, y + 13);
     c.restore();
   }
-  function paint(list: Body[]) {
+  function paint(
+    list: Body[],
+    family: ReturnType<typeof animateShip>,
+    sprites: boolean,
+    pixel: boolean,
+  ) {
     c.clearRect(0, 0, width, height);
     const proj = (x: number, y: number, z: number) => {
       position.set(x, y, z).applyMatrix4(frame.matrixWorld).project(camera);
@@ -782,10 +805,42 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     }
     const reactor = proj(-126 - aftLength(g.bays), 0, 32);
     if (!roof) glow(reactor.x, reactor.y, 31 * scale, '#80dbff53');
+    const headingOffset = g.angle + azimuth;
+    const unit = scale * frame.scale.x;
+    if (sprites) {
+      for (const [person, pose] of [
+        [crew, family.father],
+        [ellie, family.daughter],
+      ] as const) {
+        if (person.visible) continue;
+        paintSprite(
+          c,
+          person === crew ? 'Callum' : 'Ellie',
+          screen(person),
+          unit * (person === crew ? 1.08 : 1.36),
+          pose.heading - headingOffset,
+          g.time,
+          pose.pace > 0.05 || pose.act === 'fly' || pose.act === 'run-circle',
+          false,
+          pose.sit,
+        );
+      }
+    }
     g.bots.forEach((job, i) => {
       const bot = bots[i];
       if (!bot || !bot.visible) return;
       const p = screen(bot);
+      if (sprites && i === 0)
+        paintSprite(
+          c,
+          'Pip',
+          p,
+          unit * 1.28,
+          bot.rotation.z - headingOffset,
+          g.time,
+          !bot.userData.tending,
+          !!bot.userData.carrying,
+        );
       if (job?.to === 'garden' && (bot.userData.carrying || bot.userData.tending)) {
         c.fillStyle = '#9ad389';
         c.fillText(g.garden.phase, p.x, p.y - 18 * scale);
@@ -919,9 +974,21 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       c.lineWidth = Math.min(1.7, 0.6 + scale);
       c.strokeStyle = color;
       c.beginPath();
-      c.moveTo(t.x, t.y);
-      c.lineTo(p.x, p.y);
-      c.stroke();
+      if (pixel) {
+        const step = 1 / renderer.getPixelRatio();
+        const n = Math.ceil(Math.max(Math.abs(p.x - t.x), Math.abs(p.y - t.y)) / step);
+        for (let i = 0; i < n; i++) {
+          const x = Math.round((t.x + ((p.x - t.x) * i) / n) / step);
+          const y = Math.round((t.y + ((p.y - t.y) * i) / n) / step);
+          c.rect(x * step, y * step, step, step);
+        }
+        c.fillStyle = color;
+        c.fill();
+      } else {
+        c.moveTo(t.x, t.y);
+        c.lineTo(p.x, p.y);
+        c.stroke();
+      }
       glow(p.x, p.y, Math.min(11, p.r * 0.36), color);
       c.restore();
     }
@@ -979,8 +1046,8 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       c.restore();
     }
   }
-  function render() {
-    resize();
+  function render(pixel: boolean) {
+    resize(pixel);
     const here = cell(g.position),
       id = here.x + ',' + here.y + ',' + g.design;
     if (id !== lastSector) {
@@ -1042,13 +1109,26 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     visibleBodies = targets(g, Math.ceil(planetRange / span)).filter(
       (b) => distance(g.position, b) < (b.kind === 'planet' ? planetRange : drawRange),
     );
-    animateShip();
+    const family = animateShip();
+    const sprites = pixel && !roof && spritesReady();
+    const pip = bots[0];
+    const showPip = sprites && pip?.visible;
+    if (sprites) {
+      // Keep the articulated bed and carry poses for which V1 has no walk frames.
+      crew.visible = family.father.rest > 0 || family.daughter.cradle > 0;
+      ellie.visible = family.daughter.rest > 0 || family.daughter.cradle > 0;
+      if (showPip) pip.visible = false;
+    }
     drive.update(g);
     updateFlights();
     debris.update(g);
     updateBodies(visibleBodies);
-    renderer.render(scene, camera);
-    paint(visibleBodies);
+    if (pixel) {
+      pixelPass ??= pixelView();
+      pixelPass.draw(renderer, scene, camera);
+    } else renderer.render(scene, camera);
+    if (showPip) pip.visible = true;
+    paint(visibleBodies, family, sprites, pixel);
   }
   return {
     render,
@@ -1062,6 +1142,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     resetCamera,
     hit,
     dispose() {
+      pixelPass?.dispose();
       props.dispose();
       drive.dispose();
       debris.dispose();

@@ -300,6 +300,21 @@ import {
 } from './family.ts';
 const onboard = computed(() => dayTime(g.time));
 const inside = ref(g.zoom >= revealZoom);
+const graphicsKey = saveKey + '.graphics';
+const pixel = ref(false);
+try {
+  pixel.value = localStorage.getItem(graphicsKey) === 'pixel';
+} catch {
+  // Storage can be disabled for local files.
+}
+function toggleGraphics() {
+  pixel.value = !pixel.value;
+  try {
+    localStorage.setItem(graphicsKey, pixel.value ? 'pixel' : '3d');
+  } catch {
+    // Keep the switch usable for this session.
+  }
+}
 function resetView() {
   view?.resetCamera();
   orbitMode.value = false;
@@ -540,6 +555,7 @@ function key(e: KeyboardEvent) {
       return;
     }
     unlock();
+    if (e.code === 'KeyG' && !e.ctrlKey && !e.metaKey && !e.altKey) toggleGraphics();
     if (e.code === 'KeyV') cutaway(!inside.value);
     if (e.code === 'BracketLeft') designStep(-1);
     if (e.code === 'BracketRight') designStep(1);
@@ -661,7 +677,7 @@ function draw(now: number) {
     }
     last = now;
     const earned = milestones();
-    view?.render();
+    view?.render(pixel.value);
     if (view && audible.value && !pageAway)
       audio.update(g, inside.value, view.onScreen, pending.value[0], earned);
     if (g.time - savedAt > 3) save();
@@ -704,6 +720,7 @@ onUnmounted(() => {
   >
     <canvas
       ref="canvas"
+      :class="{ pixel }"
       aria-label="Flight deck. Drag to steer or use WASD. Space brakes."
       @contextmenu.prevent
       @pointerdown="start"
@@ -863,6 +880,21 @@ onUnmounted(() => {
     >
       {{ warning || (g.until > g.time ? g.notice : 'Derelict signal · Search this sector') }}
     </div>
+    <button
+      class="graphics"
+      aria-label="Pixel graphics"
+      aria-keyshortcuts="G"
+      :aria-pressed="pixel"
+      :title="pixel ? 'Switch to 3D · G' : 'Switch to pixel graphics · G'"
+      @click="toggleGraphics"
+    >
+      <span
+        :class="{ chosen: !pixel }"
+      >3D</span>
+      <span
+        :class="{ chosen: pixel }"
+      >PIXEL</span>
+    </button>
     <div
       class="zoom"
     >
@@ -1596,7 +1628,10 @@ onUnmounted(() => {
       <template
         v-else
       >
-        <CrewPortrait />
+        <CrewPortrait
+          :key="String(pixel)"
+          :pixel="pixel"
+        />
         <details
           v-if="g.log.length"
         >
@@ -1754,7 +1789,7 @@ onUnmounted(() => {
     >
       W / S &nbsp; Thrust &nbsp; · &nbsp; A / D &nbsp; Turn &nbsp; · &nbsp; Space &nbsp; Brake
       &nbsp; · &nbsp; Right drag &nbsp; Turn map &nbsp; · &nbsp; R &nbsp; Reset view &nbsp; · &nbsp;
-      V &nbsp; Interior &nbsp; · &nbsp; M &nbsp; Sound
+      V &nbsp; Interior &nbsp; · &nbsp; G &nbsp; Graphics &nbsp; · &nbsp; M &nbsp; Sound
     </div>
   </main>
 </template>
@@ -2128,6 +2163,32 @@ nav button:nth-child(2) svg {
   padding: 10px 19px;
   color: var(--gold);
 }
+canvas.pixel {
+  image-rendering: pixelated;
+}
+.graphics {
+  position: absolute;
+  top: calc(40% - 44px);
+  left: 3%;
+  display: flex;
+  padding: 3px;
+  border: var(--edge);
+  background: var(--glass);
+  color: var(--blue);
+  font: bold 11px/28px monospace;
+  letter-spacing: 0.6px;
+}
+.graphics span {
+  padding: 0 8px;
+}
+.graphics .chosen {
+  background: #235463;
+  color: #c2f4fe;
+}
+.graphics[aria-pressed='true'] .chosen {
+  background: #694425;
+  color: #ffe1a8;
+}
 .zoom {
   position: absolute;
   left: 3%;
@@ -2414,6 +2475,9 @@ summary {
   }
   .speed {
     align-self: center;
+  }
+  .graphics {
+    top: calc(25% - 44px);
   }
   .zoom {
     top: 25%;
@@ -2827,6 +2891,10 @@ details {
   }
 }
 @media (max-height: 550px) {
+  .graphics {
+    top: 110px;
+    left: calc(3% + 44px);
+  }
   .zoom {
     top: 110px;
   }

@@ -1,5 +1,16 @@
 # Published builds
 
+## Flight V2 · 3D and pixel graphics — 17 December 2026
+
+[Play V2](flight-v2.html) · [Flight guide](design/FLIGHT-V2.md)
+
+V2 has its own save and a separate entry point. Use the 3D / PIXEL button or G
+to change graphics in flight, including the open deck and crew portraits.
+V opens the deck. The original compact starter and stable releases keep their URLs.
+
+Build with `npm ci` and `npm run build:v2`. The standalone file is
+`dist/v2/v2.html`. The published copy is pinned by Git blob in `scripts/format.mjs`.
+
 ## Asteroid ore follows health loss — 16 December 2026
 
 Asteroids release whole ore units as their health drops, then release the remainder

@@ -17,6 +17,11 @@ import {
   createCrew,
   type CrewId,
 } from './crew.ts';
+import {
+  paintSprite,
+  spritesReady,
+} from './pixelCrew.ts';
+const props = defineProps<{ pixel: boolean }>();
 const canvas = ref<HTMLCanvasElement>();
 const names: CrewId[] = ['Callum', 'Ellie', 'Pip'];
 const selected = ref<CrewId>('Callum');
@@ -35,6 +40,32 @@ function move(e: InstanceType<typeof window.PointerEvent>) {
 onMounted(() => {
   const element = canvas.value;
   if (!element) return;
+  if (props.pixel) {
+    const c = element.getContext('2d');
+    if (!c) return;
+    let raf = 0;
+    function drawPixel(now: number) {
+      if (c && spritesReady()) {
+        const surface = c.canvas;
+        if (surface.width !== surface.clientWidth) surface.width = surface.clientWidth;
+        if (surface.height !== surface.clientHeight) surface.height = surface.clientHeight;
+        c.clearRect(0, 0, surface.width, surface.height);
+        const id = selected.value;
+        paintSprite(
+          c,
+          id,
+          { x: surface.width / 2, y: surface.height * 0.91 },
+          surface.height / (id === 'Callum' ? 38 : id === 'Ellie' ? 22 : 18),
+          yaw,
+          now / 1000,
+        );
+      }
+      raf = window.requestAnimationFrame(drawPixel);
+    }
+    raf = window.requestAnimationFrame(drawPixel);
+    dispose = () => window.cancelAnimationFrame(raf);
+    return;
+  }
   const renderer = new WebGLRenderer({ canvas: element, alpha: true, antialias: true });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
   const scene = new Scene(),
