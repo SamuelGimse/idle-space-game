@@ -8,6 +8,9 @@ import {
 } from 'vue';
 
 import {
+  type Channel,
+  channels,
+  defaultMix,
   FlightAudio,
 } from './audio.ts';
 import {
@@ -154,10 +157,16 @@ function milestones() {
 }
 const audio = new FlightAudio();
 const soundKey = 'idle-space-game.flight2.sound';
+const mix = reactive(defaultMix());
 const audible = ref(false),
   volume = ref(80);
 let resumeOnGesture = false;
 try {
+  for (const channel of channels) {
+    const entry = localStorage.getItem(soundKey + '.' + channel);
+    if (entry !== null && /^([0-9]{1,2}|100)$/.test(entry)) mix[channel] = Number(entry);
+    audio.setChannel(channel, mix[channel]);
+  }
   const saved = Number(localStorage.getItem(soundKey));
   if (Number.isInteger(saved) && Math.abs(saved) > 0 && Math.abs(saved) <= 100) {
     volume.value = Math.abs(saved);
@@ -165,6 +174,16 @@ try {
   }
 } catch {
   /* Storage can be unavailable on a local file. */
+}
+function adjustChannel(channel: Channel, event: Event) {
+  const value = (event.target as InstanceType<typeof window.HTMLInputElement>).valueAsNumber;
+  mix[channel] = value;
+  audio.setChannel(channel, value);
+  try {
+    localStorage.setItem(soundKey + '.' + channel, String(value));
+  } catch {
+    /* Use the live mixer without storage. */
+  }
 }
 function storeSound() {
   try {
@@ -922,17 +941,37 @@ onUnmounted(() => {
           />
         </svg>
       </button>
-      <label><small>{{ audible ? 'VOLUME' : 'MUTED' }}</small>
-        <input
-          aria-label="Volume"
-          type="range"
-          min="0"
-          max="100"
-          :value="audible ? volume : 0"
-          @pointerdown.stop
-          @input="changeVolume"
+      <div
+        class="mixer"
+      >
+        <label><small>{{ audible ? 'Volume' : 'Muted' }}</small>
+          <input
+            aria-label="Volume"
+            type="range"
+            min="0"
+            max="100"
+            :value="audible ? volume : 0"
+            @pointerdown.stop
+            @input="changeVolume"
+          >
+          <small>{{ audible ? volume : 0 }}%</small></label>
+        <label
+          v-for="channel in channels"
+          :key="channel"
         >
-        <small>{{ audible ? volume : 0 }}%</small></label>
+          <small>{{ channel }}</small>
+          <input
+            :aria-label="channel + ' volume'"
+            type="range"
+            min="0"
+            max="100"
+            :value="mix[channel]"
+            @pointerdown.stop
+            @input="adjustChannel(channel, $event)"
+          >
+          <small>{{ mix[channel] }}%</small>
+        </label>
+      </div>
     </div>
     <div
       v-if="deckCount > 1 && inside"
@@ -2723,35 +2762,60 @@ details {
 .sound button[aria-pressed='true'] svg {
   color: #9ee3e4;
 }
-.sound label {
+.mixer {
+  position: absolute;
+  left: 100%;
+  bottom: -1px;
   display: none;
+  padding: 7px 13px;
+  background: linear-gradient(130deg, #142027fa, #080e13fa);
+  border: var(--edge);
+  box-shadow: 0 12px 40px #0008;
+}
+.sound:hover .mixer,
+.sound:focus-within .mixer {
+  display: grid;
+}
+.mixer label {
+  display: grid;
+  grid-template-columns: 58px clamp(75px, 28vw, 115px) 34px;
   align-items: center;
-  padding: 0 12px;
   gap: 10px;
+  min-height: 30px;
   touch-action: none;
+  color: #bbcad4;
 }
-.sound:hover label,
-.sound:focus-within label {
-  display: flex;
+.mixer label:first-child {
+  padding-bottom: 4px;
+  margin-bottom: 4px;
+  border-bottom: var(--edge);
+  color: #f2c58d;
 }
-.sound input {
-  width: 108px;
-  accent-color: #94ccd5;
-  margin: 0;
+.mixer small {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
-.sound label small:last-child {
-  width: 30px;
+.mixer small:last-child {
   text-align: right;
 }
-@media (max-width: 555px) and (min-height: 551px) {
-  .sound label {
-    position: fixed;
-    top: 106px;
-    left: 50%;
-    transform: translateX(-50%);
-    height: 38px;
-    background: var(--glass);
-    border: var(--edge);
+.mixer input {
+  width: 100%;
+  min-width: 0;
+  accent-color: #94ccd5;
+  margin: 0;
+  cursor: pointer;
+}
+.mixer label:first-child input {
+  accent-color: #e3b471;
+}
+@media (max-height: 550px) {
+  .mixer {
+    bottom: auto;
+    top: -1px;
+  }
+  .sound:hover,
+  .sound:focus-within {
+    z-index: 6;
   }
 }
 @media (max-width: 555px) {

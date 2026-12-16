@@ -5,6 +5,10 @@ import {
 } from 'vitest';
 
 import {
+  bankRate,
+} from '../src/v2/acoustics.ts';
+import {
+  minimumInterval,
   soundFrame,
   soundState,
 } from '../src/v2/flightSound.ts';
@@ -19,6 +23,17 @@ import {
 import {
   send,
 } from '../src/v2/industry.ts';
+import {
+  miners,
+} from '../src/v2/miners.ts';
+import {
+  machines,
+} from '../src/v2/shipSound.ts';
+import {
+  renderCue,
+  soundBank,
+  soundLength,
+} from '../src/v2/soundDesign.ts';
 import {
   sector,
 } from '../src/v2/space.ts';
@@ -180,5 +195,49 @@ describe('V2 ship sounds', () => {
     const b = soundState(g, false);
     expect(soundFrame(g, b, a, visible).shots).toEqual(['radar_interesting_signal']);
     expect(soundFrame(g, b, b, visible).shots).toEqual([]);
+  });
+});
+
+describe('Odyssey stereo sound bank', () => {
+  it('renders every tool, ship action and reward with headroom and continuous loop boundaries', () => {
+    expect(new Set(soundBank).size).toBe(soundBank.length);
+    for (const id of [
+      ...Object.keys(miners),
+      ...minimumInterval.keys(),
+      ...Object.keys(machines),
+    ]) {
+      expect(soundBank).toContain(id);
+    }
+    const signatures = new Set<number>();
+    for (const id of soundBank) {
+      const length = Math.ceil(bankRate * soundLength(id));
+      const left = new Float32Array(length),
+        right = new Float32Array(length);
+      renderCue(id, left, bankRate, 0);
+      renderCue(id, right, bankRate, 1);
+      let peak = 0,
+        power = 0,
+        stereo = 0;
+      for (let i = 0; i < length; i++) {
+        const l = left[i] ?? 0,
+          r = right[i] ?? 0;
+        peak = Math.max(peak, Math.abs(l), Math.abs(r));
+        power += l * l + r * r;
+        stereo += Math.abs(l - r);
+      }
+      expect(peak, id).toBeLessThan(0.26);
+      expect(power, id).toBeGreaterThan(0.001);
+      expect(stereo, id).toBeGreaterThan(0.001);
+      signatures.add(power);
+      for (const data of [left, right]) {
+        if (Object.hasOwn(machines, id)) {
+          expect(Math.abs((data[0] ?? 0) - (data.at(-1) ?? 0)), id).toBeLessThan(0.009);
+        } else {
+          expect(Math.abs(data[0] ?? 1), id).toBe(0);
+          expect(Math.abs(data.at(-1) ?? 1), id).toBe(0);
+        }
+      }
+    }
+    expect(signatures.size).toBe(soundBank.length);
   });
 });

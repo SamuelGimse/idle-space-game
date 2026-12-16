@@ -2,6 +2,9 @@ import type {
   FeedbackKind,
 } from '../sim/gameFeedback.ts';
 import {
+  bankRate,
+} from './acoustics.ts';
+import {
   type Loop,
   minimumInterval,
   rewardCue,
@@ -12,65 +15,60 @@ import {
 import type {
   Game,
 } from './game.ts';
-import type {
-  Miner,
-} from './miners.ts';
 import {
   renderCue,
+  type SoundId,
   soundLength,
 } from './soundDesign.ts';
+import {
+  default as SoundWorker,
+} from './soundWorker.ts?worker&inline';
 import type {
   Body,
 } from './space.ts';
-
-const clips = import.meta.glob<string>(
-  '../assets/audio/{amb_cabin_24s,engine_idle_loop_8s,furnace_work_loop_8s,robot_roll_loop_4s,radar_ping,radar_interesting_signal,engine_start,engine_accelerate,furnace_ignite,door_slide_open,door_slide_close,solar_panel_deploy,eva_weld_contact,airlock_outer_open,robot_dock,step_metal_a,step_metal_b,step_metal_c,step_metal_d}.ogg',
-  { eager: true, query: '?inline', import: 'default' },
-);
+export const channels = ['Mining', 'Ore', 'Ship', 'Rewards'] as const;
+export type Channel = (typeof channels)[number];
 type Bus = 'cabin' | 'machine' | 'robot';
-type Voice = { node: AudioBufferSourceNode; gain: GainNode };
-type Mixer = { context: AudioContext; input: GainNode };
-
-// Short, pitch-shaped contact transients from the ship's mining instruments.
-// Each tool has a start frequency, end frequency and decay time.
-const profiles: Record<Miner, [number, number, number]> = {
-  pellet: [345, 87, 0.09],
-  bounce: [430, 920, 0.12],
-  bomb: [153, 36, 0.29],
-  seeker: [290, 70, 0.2],
-  drone: [560, 300, 0.14],
-  dart: [248, 51, 0.24],
-  saw: [370, 230, 0.16],
-  vortex: [196, 68, 0.21],
-  beam: [770, 280, 0.09],
-  lance: [930, 180, 0.14],
-  splitter: [215, 79, 0.16],
-  arc: [650, 170, 0.12],
-  ferrous: [295, 135, 0.15],
-  induction: [315, 605, 0.13],
-  sonic: [136, 53, 0.19],
-  prism: [820, 440, 0.15],
-  flare: [540, 142, 0.17],
-  rift: [105, 450, 0.21],
-};
-function contact(ctx: AudioContext, id: Miner) {
-  const [high, low, length] = profiles[id];
-  const clip = ctx.createBuffer(1, Math.ceil(length * ctx.sampleRate), ctx.sampleRate);
-  const data = clip.getChannelData(0);
-  let phase = 0;
-  for (let i = 0; i < data.length; i++) {
-    const t = i / data.length;
-    phase += (Math.PI * 2 * high * Math.pow(low / high, t)) / ctx.sampleRate;
-    const body = Math.sin(phase) + 0.35 * Math.sin(phase * 2.07) + 0.2 * Math.sin(phase * 4.1);
-    data[i] = body * 0.061 * Math.min(1, i / (0.004 * ctx.sampleRate)) * (1 - t) ** 3;
-  }
-  return clip;
+type Voice = { node: AudioBufferSourceNode; gain: GainNode; channel: Channel };
+type Mixer = { context: AudioContext; input: GainNode; buses: Record<Channel, GainNode> };
+export function defaultMix() {
+  return { Mining: 80, Ore: 75, Ship: 82, Rewards: 90 };
 }
-
 export class FlightAudio {
   private mix: Mixer | null = null;
+  private worker: Worker | null = null;
+  private prepare(context: AudioContext) {
+    try {
+      const worker = new SoundWorker();
+      this.worker = worker;
+      const done = () => {
+        worker.terminate();
+        if (this.worker === worker) this.worker = null;
+      };
+      worker.onerror = done;
+      worker.onmessage = ({
+        data,
+      }: MessageEvent<{
+        id: SoundId;
+        left: Float32Array<ArrayBuffer>;
+        right: Float32Array<ArrayBuffer>;
+      } | null>) => {
+        if (!data || this.mix?.context !== context) return done();
+        if (this.sounds.has(data.id)) return;
+        const buffer = context.createBuffer(2, data.left.length, bankRate);
+        buffer.copyToChannel(data.left, 0);
+        buffer.copyToChannel(data.right, 1);
+        this.sounds.set(data.id, buffer);
+      };
+    } catch {
+      // clip() also renders on demand in browsers that block local workers.
+    }
+  }
   private active = false;
-  private chain = 0;
+  private readonly levels = defaultMix();
+  private readonly sequence = { hit: 0, capture: 0 };
+  private nextCapture = 0;
+  private nextPayout = 0;
   private showing: { category: string } | undefined;
   private readonly sounds = new Map<string, AudioBuffer>();
   private readonly loops = new Map<Bus, Voice & { id: Loop }>();
@@ -86,25 +84,46 @@ export class FlightAudio {
     limiter.threshold.value = -14;
     limiter.knee.value = 14;
     limiter.ratio.value = 5;
-    input.gain.value = this.volume * 2.8;
+    input.gain.value = this.volume * 1.65;
     input.connect(limiter);
     limiter.connect(context.destination);
-    this.mix = { context, input };
-    for (const [path, url] of Object.entries(clips)) {
-      const id = path.slice(path.lastIndexOf('/') + 1, -4);
-      void this.decode(context, id, url).catch(() => {}); // A missing codec must not stop the game or synthesized cues.
+    const buses = {
+      Mining: context.createGain(),
+      Ore: context.createGain(),
+      Ship: context.createGain(),
+      Rewards: context.createGain(),
+    };
+    for (const id of channels) {
+      buses[id].gain.value = this.levels[id] / 100;
+      buses[id].connect(input);
     }
+    this.mix = { context, input, buses };
+    this.prepare(context);
     return this.mix;
   }
-  private async decode(context: AudioContext, id: string, url: string) {
-    const bytes = Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (c) => c.charCodeAt(0));
-    const buffer = await context.decodeAudioData(bytes.buffer);
-    if (this.mix?.context === context) this.sounds.set(id, buffer);
+  setChannel(channel: Channel, level: number) {
+    this.levels[channel] = level;
+    if (this.mix)
+      this.mix.buses[channel].gain.setTargetAtTime(
+        level / 100,
+        this.mix.context.currentTime,
+        0.018,
+      );
+  }
+  private clip(ctx: AudioContext, id: SoundId) {
+    let buffer = this.sounds.get(id);
+    if (!buffer) {
+      buffer = ctx.createBuffer(2, Math.ceil(soundLength(id) * bankRate), bankRate);
+      for (let side = 0; side < 2; side++)
+        renderCue(id, buffer.getChannelData(side), bankRate, side);
+      this.sounds.set(id, buffer);
+    }
+    return buffer;
   }
   setVolume(value: number) {
     this.volume = value;
     if (this.mix)
-      this.mix.input.gain.setTargetAtTime(value * 2.8, this.mix.context.currentTime, 0.015);
+      this.mix.input.gain.setTargetAtTime(value * 1.65, this.mix.context.currentTime, 0.015);
   }
   async enable() {
     const mix = this.mix ?? this.setup();
@@ -124,7 +143,8 @@ export class FlightAudio {
     for (const v of this.loops.values()) this.stop(v);
     this.loops.clear();
     for (const v of this.shots) this.stop(v);
-    this.chain = 0;
+    this.sequence.hit = this.sequence.capture = 0;
+    this.nextCapture = this.nextPayout = 0;
     this.nextContact = 0;
     this.cooldowns.clear();
   }
@@ -133,6 +153,8 @@ export class FlightAudio {
     this.reset();
     void this.mix?.context.close().catch(() => {});
     this.mix = null;
+    this.worker?.terminate();
+    this.worker = null;
     this.sounds.clear();
   }
   private stop(v: Voice) {
@@ -143,11 +165,12 @@ export class FlightAudio {
     this.shots.delete(v);
   }
   private start(
-    { context, input }: Mixer,
+    { context, buses }: Mixer,
     buffer: AudioBuffer,
     loop: boolean,
     gain: number,
     rate: number,
+    channel: Channel = 'Ship',
   ): Voice {
     const node = context.createBufferSource(),
       out = context.createGain();
@@ -156,8 +179,8 @@ export class FlightAudio {
     node.playbackRate.value = rate;
     out.gain.value = gain;
     node.connect(out);
-    out.connect(input);
-    const v = { node, gain: out };
+    out.connect(buses[channel]);
+    const v = { node, gain: out, channel };
     if (!loop) {
       this.shots.add(v);
       node.onended = () => {
@@ -180,8 +203,7 @@ export class FlightAudio {
       this.loops.delete(bus);
     }
     if (!id) return;
-    const buffer = this.sounds.get(id);
-    if (!buffer) return;
+    const buffer = this.clip(this.mix.context, id);
     const v = this.loops.get(bus) ?? { ...this.start(this.mix, buffer, true, 0, rate), id };
     this.loops.set(bus, v);
     v.gain.gain.setTargetAtTime(volume, time, bus === 'cabin' ? 0.65 : 0.07);
@@ -196,8 +218,8 @@ export class FlightAudio {
     const now = this.mix.context.currentTime;
     const step = id.startsWith('step_');
     const key = step ? 'step' : id.startsWith('door_') ? 'door' : id;
-    const buffer = this.sounds.get(id);
-    if (!buffer || now < (this.cooldowns.get(key) ?? 0)) return;
+    if (!this.levels.Ship || now < (this.cooldowns.get(key) ?? 0)) return;
+    const buffer = this.clip(this.mix.context, id);
     if (id.startsWith('engine_')) {
       if (now < (this.cooldowns.get('drive') ?? 0)) return;
       this.cooldowns.set('drive', now + 2.5);
@@ -207,32 +229,40 @@ export class FlightAudio {
   }
   private feedback(kind: FeedbackKind) {
     if (!this.mix) return;
-    const major = !['hit', 'shatter', 'capture', 'craft'].includes(kind);
-    if (major && this.shots.size >= 3) {
-      const oldest = this.shots.values().next().value;
-      if (oldest) this.stop(oldest);
-    }
-    if (this.shots.size >= 3) return;
     const { context } = this.mix;
-    const key = 'cue-' + kind;
-    let buffer = this.sounds.get(key);
-    if (!buffer) {
-      buffer = context.createBuffer(
-        2,
-        Math.ceil(soundLength(kind) * context.sampleRate),
-        context.sampleRate,
-      );
-      for (let ch = 0; ch < 2; ch++)
-        renderCue(kind, buffer.getChannelData(ch), context.sampleRate, ch);
-      this.sounds.set(key, buffer);
+    const t = context.currentTime;
+    const channel =
+      kind === 'capture'
+        ? 'Ore'
+        : kind === 'hit' || kind === 'shatter'
+          ? 'Mining'
+          : kind === 'launch' || kind === 'discovery' || kind === 'craft'
+            ? 'Ship'
+            : 'Rewards';
+    if (!this.levels[channel]) return;
+    if (kind === 'harvest') {
+      if (t < this.nextPayout) return;
+      this.nextPayout = t + 1.2;
+    }
+    if (this.shots.size >= 3) {
+      if (channel !== 'Rewards') return;
+      const old =
+        Array.from(this.shots).find((v) => v.channel !== 'Rewards') ??
+        this.shots.values().next().value;
+      if (old) {
+        // Avoid cutting a non-zero sample when a milestone takes the voice.
+        this.shots.delete(old);
+        old.gain.gain.setTargetAtTime(0, t, 0.004);
+        old.node.stop(t + 0.022);
+      }
     }
     const pitch =
       kind === 'capture'
-        ? 2 ** (([0, 3, 7, 10, 12][this.chain++ % 5] ?? 0) / 12)
+        ? ([1, 1.124, 1, 0.89][this.sequence.capture++ % 4] ?? 1)
         : kind === 'hit'
-          ? 1 + 0.07 * Math.sin(context.currentTime * 37)
+          ? ([0.97, 1.04, 1, 0.94, 1.015][this.sequence.hit++ % 5] ?? 1)
           : 1;
-    this.start(this.mix, buffer, false, 1, pitch);
+    this.start(this.mix, this.clip(context, kind), false, 1, pitch, channel);
   }
   update(
     g: Game,
@@ -267,20 +297,30 @@ export class FlightAudio {
     this.loop('robot', frame.rolling ? 'robot_roll_loop_4s' : null, 0.48);
     const context = this.mix.context;
     const t = context.currentTime;
-    if (prev && !card && !frame.feedback && g.processed > prev.processed) this.feedback('craft');
-    const minor =
-      frame.feedback === 'hit' || frame.feedback === 'shatter' || frame.feedback === 'capture';
-    if (frame.feedback && (!minor || t >= this.nextContact)) {
+    // Let the lock and the ore register separately, even on the last fracture.
+    const ore =
+      frame.feedback === 'capture' || (prev && g.receipts.some((r) => r.time > prev.time));
+    const impact = frame.feedback === 'hit' || frame.feedback === 'shatter';
+    if (frame.feedback && frame.feedback !== 'capture' && (!impact || t >= this.nextContact)) {
       this.feedback(frame.feedback);
-      this.nextContact = t + 0.135;
+      if (impact) this.nextContact = t + 0.205;
+    }
+    if (ore && t >= this.nextCapture) {
+      this.feedback('capture');
+      this.nextCapture = t + 0.255;
     }
     for (const shot of frame.shots) this.play(shot);
     const tool = frame.tool ?? frame.launched;
-    if (tool && t >= this.nextContact && this.shots.size < 3) {
-      const buffer = this.sounds.get(tool) ?? contact(context, tool);
-      this.sounds.set(tool, buffer);
-      this.start(this.mix, buffer, false, frame.launched ? 0.55 : 1, frame.launched ? 1.65 : 1);
-      this.nextContact = t + 0.135;
+    if (tool && this.levels.Mining && t >= this.nextContact && this.shots.size < 3) {
+      this.start(
+        this.mix,
+        this.clip(context, tool),
+        false,
+        frame.launched ? 0.45 : 0.9,
+        frame.launched ? 0.82 : 1,
+        'Mining',
+      );
+      this.nextContact = t + 0.21;
     }
   }
 }

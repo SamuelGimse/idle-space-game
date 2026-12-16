@@ -86,9 +86,9 @@ Radar og sektorkart beholdes. All flyging er manuell. V1s biomer og koordinatsys
 
 ## Lyd i V2
 
-Trykk M eller bruk høyttaleren under zoomknappene. Lyd er av første gang. Volumkontrollen vises ved berøring, peker eller tastaturfokus. Volum og demping huskes separat fra spillet, og etter gjenåpning starter lyden først ved brukerhandling.
+Trykk M eller bruk høyttaleren under zoomknappene. Lyd er av første gang. Lydmikseren vises ved berøring, peker eller tastaturfokus. Volume styrer hele miksen. Mining styrer gruveverktøy og treff, Ore styrer innsamling, Ship styrer motor, mannskap, maskiner og radar, og Rewards styrer belønninger og salg. Volum og demping huskes separat fra spillet, og etter gjenåpning starter lyden først ved brukerhandling.
 
-Spillet bygger inn 19 av de opprinnelige OGG-filene og har nye stereolyder for utvinning og belønninger. Milepæler får lyd når det aktuelle kortet vises. Berging viser serienummer, opphav, egenskaper og en kort historie. Crew → Recent rewards lagrer de siste 48 kortene. De kan åpnes igjen uten å gi dobbel belønning. Gruveverktøyene har i tillegg egne korte trefflyder. Du hører motorpådrag, innsamling, salg, sjeldne signaler, oppdrag, installasjoner, forskning og nivåer. Åpne Radar for manuell ping. I interiøret med V høres også skipet, skritt, botene, sveising, sluser og aktivt maskineri. Stjernene har ingen lydkulisse eller kontinuerlig musikk.
+V2 lager 54 stereolyder lokalt, inkludert fire sammenhengende lydsløyfer. En bakgrunnstråd forbereder lydene ved aktivering. Ved behov kan spillet også lage enkeltlyder direkte. De opprinnelige OGG-filene er bevart i V1. Milepæler får lyd når det aktuelle kortet vises. Berging viser serienummer, opphav, egenskaper og en kort historie. Crew → Recent rewards lagrer de siste 48 kortene. De kan åpnes igjen uten å gi dobbel belønning. Gruveverktøyene har i tillegg egne korte trefflyder. Du hører motorpådrag, innsamling, salg, sjeldne signaler, oppdrag, installasjoner, forskning og nivåer. Åpne Radar for manuell ping. I interiøret med V høres også skipet, skritt, botene, sveising, sluser og aktivt maskineri. Stjernene har ingen lydkulisse eller kontinuerlig musikk.
 
 Ved bytte til en skjult fane stopper lydene. Ved retur starter bare løpende aktivitet på nytt. Korte lyder har en felles grense på tre samtidige avspillinger. Det er ingen lydkø i lagrede spill.
 
