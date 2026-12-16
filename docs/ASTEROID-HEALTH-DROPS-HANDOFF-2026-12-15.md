@@ -43,6 +43,19 @@ Acceptance evidence (Node 24.18.1):
   save-file download/import. Canvas 2D and WebGL2 each passed at 390×844 and 844×390.
   These are headless Chromium checks, not physical-phone acceptance.
 
-The source candidate is ready for review. The planning owner should review the
-source PR and CI before approving integration or publication; stable HTML and
-release metadata remain unchanged in this task.
+The owner accepted publication with **Publiser** on 16 December.
+
+Source CI [49637635804](https://github.com/SamuelGimse/idle-space-game/actions/runs/49637635804)
+passed all nine code, full-verify, smoke, offline and GPU jobs on
+`42bd88d19c21627653d1b2470b4753893e7a5e8d`. Both broader browser jobs stopped
+at the same fresh-progression radar assumption: the new surface drops leave the
+ship west of the former central burst, with silicates just outside radar range.
+The saved failure ledger confirmed all eight iron units delivered correctly.
+The test now surveys north using the public cruise controls before selecting
+silicates. The entire fresh progression then passed locally through mining,
+smelting, Workshop, Pip, corridor and hull room construction.
+
+The prior main's browser job also contained a stale two-button HUD expectation.
+Its check now requires the approved five named dock controls; all four viewport
+cases passed locally. No runtime behavior was changed for either test correction.
+The asteroid browser script accepts an artifact path or live URL for release QA.

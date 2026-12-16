@@ -3,6 +3,7 @@ import json
 import math
 import runpy
 import subprocess
+from argparse import ArgumentParser
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -41,13 +42,14 @@ def fixture():
 
 def run(browser, url, data, width, height, renderer):
     context = browser.new_context(viewport={'width': width, 'height': height}, has_touch=True, is_mobile=True)
+    context.set_default_navigation_timeout(60000)
     context.add_init_script(f'if(!localStorage.getItem({json.dumps(KEY)}))localStorage.setItem({json.dumps(KEY)},{json.dumps(json.dumps(data["journal"]))})')
     page = context.new_page()
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.clock.install(time=0)
     page.clock.pause_at(0)
-    page.goto(url + '?starter=1&renderer=' + renderer)
+    page.goto(url + ('&' if '?' in url else '?') + 'starter=1&renderer=' + renderer)
     expect(page.locator('canvas.deck')).to_have_attribute('data-renderer', renderer)
     page.clock.run_for(1500)
     saved = HELPERS['export'](page)
@@ -86,6 +88,10 @@ def run(browser, url, data, width, height, renderer):
 
 
 def main():
+    parser = ArgumentParser()
+    parser.add_argument('--artifact', default='dist/index.html')
+    parser.add_argument('--url')
+    args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     data = fixture()
     server = ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory=ROOT))
@@ -95,7 +101,7 @@ def main():
             browser = p.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
             for renderer in ['canvas2d', 'webgl2']:
                 for width, height in [(390, 844), (844, 390)]:
-                    run(browser, f'http://127.0.0.1:{server.server_port}/dist/index.html', data, width, height, renderer)
+                    run(browser, args.url or f'http://127.0.0.1:{server.server_port}/{args.artifact}', data, width, height, renderer)
             browser.close()
     finally:
         server.shutdown()
