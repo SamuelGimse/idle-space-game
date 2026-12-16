@@ -13,8 +13,10 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshPhysicalMaterial,
+  MeshStandardMaterial,
   PlaneGeometry,
   RepeatWrapping,
+  ShaderMaterial,
   SphereGeometry,
   SRGBColorSpace,
   TorusGeometry,
@@ -44,6 +46,13 @@ import {
   metalUV,
 } from './finish.ts';
 import {
+  bayLife,
+  bayWindows,
+  bridgeLife,
+  quarters,
+  quiltCover,
+} from './habitat.ts';
+import {
   flies,
   type FlightTool,
   type Miner,
@@ -52,6 +61,8 @@ import {
 } from './miners.ts';
 type P = [number, number, number];
 import {
+  aftLength,
+  axial,
   type Bay,
   bayPoint,
   heldAbove,
@@ -141,7 +152,7 @@ function assembly(key: string, build: (parts: Workshop) => void) {
   }
   return group.clone();
 }
-class Workshop {
+export class Workshop {
   batches = new Map<Material, BufferGeometry[]>();
   add(m: Material, geometry: BufferGeometry, x = 0, y = 0, z = 0, keepUV = false) {
     const geo = geometry.index ? geometry.toNonIndexed() : geometry;
@@ -184,46 +195,82 @@ class Workshop {
 
 // The forward pressure vessel has an actual aperture. Glazing covers only
 // the opening, so the pilot, consoles and lamps remain visible through it.
-const windshield = new MeshPhysicalMaterial({
-  color: 0x8b9397,
-  clearcoat: 1,
-  roughness: 0.14,
+const windshield = new ShaderMaterial({
+  name: 'Flight deck glass',
   transparent: true,
-  opacity: 0.2,
   depthWrite: false,
   side: DoubleSide,
-  envMapIntensity: 0.36,
+  vertexShader: `
+    varying vec3 panel;
+    varying vec3 eye;
+    varying vec3 facing;
+    void main() {
+      vec4 v = modelViewMatrix * vec4(position,1.);
+      eye = -v.xyz;
+      panel = position;
+      facing = normalMatrix * vec3(.45, normalize(position.yz));
+      gl_Position = projectionMatrix * v;
+    }`,
+  fragmentShader: `
+    varying vec3 panel;
+    varying vec3 eye;
+    varying vec3 facing;
+    void main(){
+      vec3 n=normalize(facing), v=normalize(eye);
+      float edge=pow(1.-abs(dot(n,v)),2.);
+      vec3 reflectDir=reflect(-v,n);
+      float streak=dot(reflectDir,normalize(vec3(.64,.76,.13)));
+      float glint=1.-smoothstep(.014,.08,abs(streak-.5));
+      float haze=1.-smoothstep(.04,.31,abs(streak-.34));
+      float angle=abs(atan(panel.y,panel.z));
+      float border=smoothstep(.76,.85,angle)+1.-smoothstep(0.,4.,min(panel.x-118.,191.-panel.x));
+      vec3 tint=mix(vec3(.105,.34,.46),vec3(.58,.84,.91),min(1.,edge+glint*.56+haze*.22));
+      gl_FragColor=vec4(tint,min(.68,.18+edge*.36+glint*.14+haze*.09+border*.21));
+    }`,
 });
-function bridgeShell(p: Workshop) {
-  const radius = (x: number) => 72 - (x - 109) * 0.45;
-  const polar = (x: number, a: number, offset = 0): P => [
-    x,
-    Math.sin(a) * (radius(x) + offset),
-    Math.cos(a) * (radius(x) + offset),
-  ];
-  function span(m: Material, x: number, u: number, a: number, b: number) {
-    const vertices: number[] = [];
-    for (let j = 0; j < 48; j++) {
-      const f = a + (j * (b - a)) / 48,
-        t = f + (b - a) / 48;
-      vertices.push(
-        ...polar(x, f),
-        ...polar(u, f),
-        ...polar(u, t),
-        ...polar(x, f),
-        ...polar(u, t),
-        ...polar(x, t),
-      );
-    }
-    const g = new BufferGeometry();
-    g.setAttribute('position', new Float32BufferAttribute(vertices, 3));
-    g.computeVertexNormals();
-    p.add(m, g);
+const radius = (x: number) => 72 - (x - 109) * 0.45;
+const polar = (x: number, a: number, offset = 0): P => [
+  x,
+  Math.sin(a) * (radius(x) + offset),
+  Math.cos(a) * (radius(x) + offset),
+];
+function span(p: Workshop, m: Material, x: number, u: number, a: number, b: number) {
+  const vertices: number[] = [];
+  for (let j = 0; j < 48; j++) {
+    const f = a + (j * (b - a)) / 48,
+      t = f + (b - a) / 48;
+    vertices.push(
+      ...polar(x, f),
+      ...polar(u, f),
+      ...polar(u, t),
+      ...polar(x, f),
+      ...polar(u, t),
+      ...polar(x, t),
+    );
   }
-  span(wrapped, 109, 118, 0, pi * 2);
-  span(wrapped, 118, 191, 0.85, 2 * pi - 0.85);
-  span(wrapped, 191, 209, 0, 2 * pi);
-  span(windshield, 118, 191, -0.85, 0.85);
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(vertices, 3));
+  g.computeVertexNormals();
+  p.add(m, g);
+}
+// Keep the same pane above the pilot when the roof is removed.
+export function canopy() {
+  return assembly('Cockpit glazing', (p) => {
+    span(p, windshield, 118, 191, -0.85, 0.85);
+    for (const a of [-0.85, -0.47, 0.47, 0.85]) {
+      p.line(graphite, 0.99, polar(118, a), polar(191, a));
+      p.line(steel, 0.39, polar(118, a, 0.94), polar(191, a, 0.94));
+    }
+    for (const x of [118, 191]) {
+      const arc = Array.from({ length: 19 }, (_, i) => polar(x, (i - 9) * 0.15));
+      p.line(steel, 1.23, ...arc);
+    }
+  });
+}
+function bridgeShell(p: Workshop) {
+  span(p, wrapped, 109, 118, 0, pi * 2);
+  span(p, wrapped, 118, 191, 0.85, 2 * pi - 0.85);
+  span(p, wrapped, 191, 209, 0, 2 * pi);
   for (const a of [-0.85, -0.47, 0.47, 0.85]) {
     p.line(graphite, 2, polar(118, a), polar(191, a));
     p.line(steel, 0.85, polar(118, a, 1.8), polar(191, a, 1.8));
@@ -382,12 +429,17 @@ export function antenna() {
 }
 
 // Every efficiency tier unfolds three more sections, keeping the root hinge on the mast.
-const panelFolds = (cells: number) => 5 + 3 * cells;
-export function panelCenter(index: number, cells: number, center = 131) {
-  const halfWidth = panelFolds(cells) * 9;
+const panelFolds = (cells: number) => 3 + 2 * cells;
+const spanLength = (cells: number) => panelFolds(cells) * 18 * (0.64 + cells * 0.08);
+export function panelCenter(index: number, cells: number, bays: Bay[] = [], sides: number[] = []) {
+  const side = sides[index] ?? (index % 2 ? -1 : 1);
+  const n = Array.from({ length: index }, (_, i) => sides[i] ?? (i % 2 ? -1 : 1)).filter(
+    (s) => s === side,
+  ).length;
+  const base = Math.max(78, ...bays.map((_, i) => side * bayPoint(i, 0, bays).y + 38));
   return {
-    x: -47 + (index % 2 ? -1 : 1) * (7 + halfWidth),
-    y: center + Math.floor(index / 2) * 63,
+    x: [-105, -65, -25, 15, 55][n % 5] ?? -105,
+    y: side * (base + spanLength(cells) / 2 + Math.floor(n / 5) * (spanLength(cells) + 8)),
   };
 }
 function blanket(cells: number) {
@@ -412,39 +464,45 @@ function blanket(cells: number) {
     for (const s of twoSides) p.line(steel, 0.96, [s * span * 9, -30, -2], [s * span * 9, 30, -2]);
   });
 }
-export function solarWing(level: Level, center = 131) {
-  const assemblyRoot = new Group();
-  assemblyRoot.name = 'Solar wing';
-  const frame = assembly('Array support ' + level.solar + ' ' + center, (p) => {
-    for (const s of twoSides) {
-      p.line(steel, 1.9, [-49 + s * 17, 27, -8], [-47 + s * 5, 91, -8], [-47, center, 4]);
-      p.line(dark, 1, [-49 + s * 10, 33, -9], [-47 + s * 5, 89, -9]);
-    }
-    for (let i = 0; i <= Math.floor(level.solar / 2); i++) {
-      const y = panelCenter(i * 2, level.cells, center).y;
-      if (i) p.line(steel, 2.4, [-47, y - 63, 4], [-47, y, 4]);
-      p.barrel(steel, -47, y, 4, 17, 4);
-      p.box(graphite, -47, y, 5, 9, 11, 9);
-      p.box(ceramic, -47, y, 10, 8, 10, 2);
-      p.ball(brass, -47, y, 12, 2);
-    }
-  });
-  assemblyRoot.add(frame);
-  for (let i = 0; i <= level.solar; i++) {
-    const { x, y } = panelCenter(i, level.cells, center),
-      panel = blanket(level.cells);
-    panel.scale.y = 0.55 + 0.15 * level.cells;
+export function solarWing(level: Level, bays: Bay[] = [], sides: number[] = []) {
+  const root = new Group();
+  root.name = 'Solar wing';
+  const mounts = Array.from({ length: level.solar + 1 }, (_, i) =>
+    panelCenter(i, level.cells, bays, sides));
+  root.add(
+    assembly('Array support ' + JSON.stringify(mounts), (p) => {
+      for (const { x, y } of mounts) {
+        const side = Math.sign(y),
+          hinge = y - (side * spanLength(level.cells)) / 2;
+        for (const s of twoSides)
+          p.line(
+            steel,
+            1.2,
+            [x + s * 9, side * 25, -9],
+            [x + s * 4, hinge - side * 7, -6],
+            [x, hinge, 3],
+          );
+        p.barrel(brass, x, hinge, 4, 14, 2.5);
+        p.box(graphite, x, hinge, 5, 7, 6, 7);
+        p.ball(cold, x, hinge, 9, 1.3);
+      }
+    }),
+  );
+  for (const { x, y } of mounts) {
+    const panel = blanket(level.cells);
+    panel.rotation.z = (Math.sign(y) * pi) / 2;
+    panel.scale.set(0.64 + 0.08 * level.cells, 0.35 + 0.07 * level.cells, 0.55);
     panel.position.set(x, y, 4);
-    assemblyRoot.add(panel);
+    root.add(panel);
   }
-  return assemblyRoot;
+  return root;
 }
 export const exhaustX = -239;
 const bell = dark.clone();
 bell.side = DoubleSide;
 export function propulsion(level: number) {
   return assembly('Odyssey main drive ' + level, (p) => {
-    const radius = level ? 29 + level : 44;
+    const radius = level ? 21 + level : 32;
     const offsets = level ? [-39, 39] : [0];
     for (const y of offsets) {
       p.barrel(graphite, -166, y, 0, 43, 19, 23);
@@ -464,10 +522,11 @@ export function propulsion(level: number) {
         0,
       );
       p.barrel(dark, -185, y, 0, 2, 14);
+      p.barrel(cold, -188, y, 0, 3, 13);
       for (let i = 0; i <= 19; i++) {
         const a = i / 19;
         p.rim(
-          i === 0 || i === 19 ? steel : graphite,
+          i === 2 || i === 14 ? cold : i === 0 || i === 19 ? steel : graphite,
           exhaustX + 54 * a,
           y,
           0,
@@ -503,6 +562,7 @@ function machineCover(id: Machine, level: number) {
     }
   });
 }
+const materialLeaf = new MeshStandardMaterial({ color: 0x568250, roughness: 0.72 });
 function facility(id: Facility, tier: number, inside: boolean) {
   return assembly('Facility ' + id + ' ' + tier + ' ' + inside, (p) => {
     const z = inside ? 4 : 20;
@@ -517,7 +577,38 @@ function facility(id: Facility, tier: number, inside: boolean) {
     p.box(dark, 0, 0, z - 1, 43, 24, 4);
     for (const s of twoSides) p.line(steel, 1, [-22, s * 12, z + 2], [22, s * 12, z + 2]);
     for (let j = 0; j < tier; j++) p.box(amber, -15 + j * 5, 12, z + 3, 3, 1.7, 1);
-    if (id === 'lab') {
+    if (id === 'garden') {
+      const leaf = materialLeaf;
+      for (const s of twoSides) {
+        p.box(steel, 0, s * 6, z + 2, 40, 9, 4);
+        p.box(dark, 0, s * 6, z + 4, 38, 8, 2);
+        p.line(
+          brass,
+          0.8,
+          [-19, s * 10, z + 5],
+          [-19, s * 10, z + 16],
+          [19, s * 10, z + 16],
+          [19, s * 10, z + 5],
+        );
+        p.box(cold, 0, s * 10, z + 15, 33, 1, 1);
+        for (let j = 0; j < 6; j++) {
+          const x = j * 6.5 - 16;
+          for (let k = 0; k < 4; k++) {
+            const a = (k * pi) / 2 + j;
+            p.ball(
+              leaf,
+              x + 1.8 * Math.cos(a),
+              s * 6 + 1.8 * Math.sin(a),
+              z + 6 + (j % 3) + k * 0.67,
+              2,
+              1.7,
+              2.9,
+            );
+          }
+          if (j % 2) p.ball(rust, x + 1, s * 6, z + 11, 1.6);
+        }
+      }
+    } else if (id === 'lab') {
       for (const x of [-13, 0, 13]) {
         p.disc(steel, x, 0, z + 3, 6, 4);
         p.disc(x === 0 ? amber : cold, x, 0, z + 8, 4.6, 7);
@@ -555,29 +646,110 @@ function facility(id: Facility, tier: number, inside: boolean) {
     }
   });
 }
+// A complete pressure section spans two rooms and the central passage.
+// Side branches share their pressure tunnels with the adjacent modules.
+function stationFrame(bays: Bay[], inside: boolean) {
+  const group = new Group();
+  const length = aftLength(bays);
+  if (!length) return group;
+  const end = -96 - length;
+  const shell = assembly((inside ? 'Central corridor ' : 'Station hull ') + length, (p) => {
+    if (inside) {
+      p.box(graphite, -96 - length / 2, 0, 1.13, length, 22, 0.23);
+      for (let j = 0; j < length; j += 4) {
+        const x = -98 - j;
+        p.box(dark, x, 0, 1.31, 0.56, 17, 0.1);
+        if (j % 24 === 0) for (const s of twoSides) p.box(amber, x, 9.6 * s, 1.38, 6, 0.76, 0.25);
+      }
+      for (const s of twoSides) {
+        p.line(brass, 0.46, [end, 11 * s, 1.6], [-91, 11 * s, 1.6]);
+        p.line(steel, 1.2, [end, 53 * s, 10], [-96, 53 * s, 10]);
+      }
+    } else {
+      p.barrel(graphite, -96 - length / 2, 0, -4, length, 28);
+      p.barrel(graphite, end - 18, 0, 0, 41, 32, 41);
+      for (const s of twoSides) {
+        p.barrel(steel, end - 18, s * 25, 3, 48, 13, 14);
+        p.line(rust, 2, [end - 50, 15 * s, 18], [end - 23, 29 * s, 29], [end, 29 * s, 32]);
+        p.line(steel, 1.8, [end - 40, 12 * s, 26], [end - 19, 14 * s, 36], [-90, 14 * s, 38]);
+        p.line(brass, 1.1, [end - 28, 7 * s, 33], [-95, 7 * s, 42]);
+        p.line(graphite, 2.8, [end, 53 * s, 5], [-96, 53 * s, 5]);
+        p.line(steel, 1, [end, 54 * s, 8], [-96, 54 * s, 8]);
+        for (let j = 0; j < length; j += 72) {
+          const x = -132 - j;
+          p.barrel(dark, x, s * 32, 0, 71.96, 20.4);
+          for (const v of [-31, 31]) p.rim(steel, x + v, s * 32, 0, 20.8, 1);
+          p.line(steel, 1.6, [x - 36, 14 * s, 38], [x, 42 * s, 27], [x + 36, 14 * s, 38]);
+          p.line(steel, 1.2, [x - 36, 42 * s, 23], [x + 36, 42 * s, 23]);
+          p.box(graphite, x + 32, s * 45, 15, 6, 14, 9);
+          p.box(amber, x + 32, s * 46, 20, 3, 7, 1);
+          p.barrel(foil, x, 8 * s, 26, 63, 9);
+          for (let k = -2; k <= 2; k++)
+            p.rim(k === 0 ? brass : dark, x + 12 * k, s * 8, 26, 9.4, 0.75);
+        }
+      }
+    }
+  });
+  group.add(shell);
+  for (const [i, b] of bays.entries()) {
+    if (b.root < 5 || !b.row) continue;
+    const here = bayPoint(i, 0, bays);
+    if (
+      !bays.some(
+        (o, j) =>
+          o.row === b.row &&
+          o.deck === b.deck &&
+          bayPoint(j, 0, bays).x === here.x + 72 &&
+          bayPoint(j, 0, bays).y === here.y,
+      )
+    )
+      continue;
+    const link = assembly(inside ? 'Cross passage' : 'Pressure coupling', (p) => {
+      if (inside) {
+        p.box(graphite, 0, 0, 2, 19, 18, 4);
+        for (const s of twoSides) p.line(brass, 0.74, [-9, s * 9, 6], [9, s * 9, 6]);
+      } else {
+        p.barrel(graphite, 0, 0, 0, 21, 13);
+        for (const x of [-5, 0, 5]) p.rim(x ? steel : brass, x, 0, 0, 13, 1);
+      }
+    });
+    link.position.set(here.x + 36, here.y, here.z);
+    link.userData.bay = i;
+    group.add(link);
+  }
+  return group;
+}
 export function plant(level: Level, slots: (Room | null)[], bays: Bay[], design = 0) {
   const group = new Group();
   group.name = 'Service modules';
+  group.add(stationFrame(bays, false));
   for (const [i, id] of slots.entries()) {
     if (i < 2 && !id && !bays.slice(2).some((b) => b.root === i)) continue;
     const vertical = heldAbove(bays, i);
     const { x, y, z } = bayPoint(i, design, bays);
-    const pod = assembly('Lock ' + i + ' ' + !!id + ' ' + vertical + ' ' + Math.sign(y), (p) => {
-      if (vertical) {
-        for (const side of twoSides) {
-          for (const x of [-19, 19]) p.line(steel, 2.4, [x, side * 14, -10], [x, side * 14, -51]);
-          p.line(brass, 1.2, [-19, side * 14, -13], [19, side * 14, -46]);
+    const core = axial(bays[i]);
+    const link = bays[i]?.via !== undefined;
+    const pod = assembly(
+      'Lock ' + i + ' ' + !!id + ' ' + vertical + ' ' + Math.sign(y) + ' ' + core + ' ' + link,
+      (p) => {
+        if (vertical) {
+          for (const side of twoSides) {
+            for (const x of [-19, 19]) p.line(steel, 2.4, [x, side * 14, -10], [x, side * 14, -51]);
+            p.line(brass, 1.2, [-19, side * 14, -13], [19, side * 14, -46]);
+          }
+          p.disc(graphite, 0, 0, -30, 11, 38);
+        } else if (!core && !link) {
+          p.box(dark, 0, Math.sign(y) * -20, -3, 25, 36, 20);
+          for (const s of twoSides)
+            p.line(steel, 2, [s * 20, 0, 0], [s * 17, -Math.sign(y) * 43, 0]);
         }
-        p.disc(graphite, 0, 0, -30, 11, 38);
-      } else {
-        p.box(dark, 0, Math.sign(y) * -20, -3, 25, 36, 20);
-        for (const s of twoSides) p.line(steel, 2, [s * 20, 0, 0], [s * 17, -Math.sign(y) * 43, 0]);
-      }
-      if (!id) {
-        p.barrel(wrapped, 0, 0, 0, 59, 22);
-        for (const a of [-30, 30]) p.rim(steel, a, 0, 0, 22, 2);
-      }
-    });
+        bayWindows(p, Math.sign(y) || 1, false, !id);
+        if (!id) {
+          p.barrel(wrapped, 0, 0, 0, 59, 22);
+          for (const a of [-30, 30]) p.rim(steel, a, 0, 0, 22, 2);
+        }
+      },
+    );
     pod.name = 'Lock ' + i;
     pod.position.set(x, y, z);
     group.add(pod);
@@ -589,15 +761,18 @@ export function plant(level: Level, slots: (Room | null)[], bays: Bay[], design 
   }
   if (!design)
     group.add(
-      assembly('Power unit ' + level.reactor + ' / ' + level.magnet, (p) => {
-        for (let i = 0; i < level.reactor; i++) {
-          const x = -124 + i * 8;
-          p.barrel(steel, x, 0, 36, 5, 13);
-          p.rim(cold, x, 0, 36, 13, 0.7);
-        }
-        for (let i = 0; i < Math.min(5, level.magnet); i++)
-          p.rim(rust, 210 + i * 4, 0, 0, 29 - i * 1.1, 1.7);
-      }),
+      assembly(
+        'Power unit ' + level.reactor + ' / ' + level.magnet + ' ' + aftLength(bays),
+        (p) => {
+          for (let i = 0; i < level.reactor; i++) {
+            const x = -124 + i * 8 - aftLength(bays);
+            p.barrel(steel, x, 0, 36, 5, 13);
+            p.rim(cold, x, 0, 36, 13, 0.7);
+          }
+          for (let i = 0; i < Math.min(5, level.magnet); i++)
+            p.rim(rust, 210 + i * 4, 0, 0, 29 - i * 1.1, 1.7);
+        },
+      ),
     );
   return group;
 }
@@ -621,8 +796,17 @@ export function cargoCraft(tier: number, service = false) {
   const level = Math.min(4, tier);
   return assembly(service ? 'Mechanical tender' : 'Courier ' + level, (p) => {
     const r = 12 + level;
-    p.barrel(wrapped, -1, 0, 0, 26, r);
-    p.barrel(ceramic, 16, 0, 0, 13, r, 7);
+    p.barrel(service ? wrapped : foil, -1, 0, 0, 26, r);
+    if (!service) {
+      for (const s of twoSides) {
+        p.rim(brass, s * 10 - 2, 0, 0, r + 0.3, 1.45);
+        p.line(brass, 0.95, [-13, s * 4, r - 1], [9, s * 4, r - 1], [18, s * 3, r - 5]);
+        p.box(amber, -2, s * 7, r - 1, 12, 1.2, 1.1);
+      }
+      p.box(graphite, -1, 0, r, 12, 6, 1.6);
+      for (let i = 0; i < 4; i++) p.box(brass, -5 + i * 2.7, 0, r + 1, 1.4, 5, 0.8);
+    }
+    p.barrel(service ? ceramic : brass, 16, 0, 0, 13, r, 7);
     p.barrel(glass, 23, 0, 0, 4, 6);
     for (const x of [-13, 9]) p.rim(graphite, x, 0, 0, r, 1.4);
     p.barrel(graphite, -22, 0, 0, 11, 9, 4);
@@ -721,9 +905,9 @@ function perimeter(p: Workshop, points: [number, number][], height: number) {
     p.disc(steel, x, y, height + 1.4, 1.6, 1.2);
   }
 }
-function livingDeck() {
-  return assembly('Odyssey cabin frame', (p) => {
-    const path = outline(designs[0]);
+function livingDeck(length: number) {
+  return assembly('Odyssey cabin frame' + length, (p) => {
+    const path = outline(designs[0], length);
     perimeter(p, path, 8);
     // Tapered pressure shell with an exposed pipe chase inside each gunwale.
     for (const [i, [x, y]] of path.entries()) {
@@ -783,44 +967,24 @@ function livingDeck() {
       p.line(steel, 2, [87, s * 69, 11], [87, s * 16, 11]);
       p.disc(brass, 87, 16 * s, 11, 3, 3);
       p.line(amber, 1, [91, s * 54, 15], [91, s * 40, 15]);
-      p.line(steel, 1.6, [-100, s * 42, 10], [-86, s * 13, 10]);
+      if (!length) p.line(steel, 1.6, [-100, s * 42, 10], [-86, s * 13, 10]);
       p.line(steel, 1.6, [-86, s * 13, 10], [87, s * 16, 10]);
       for (const x of [-71, -42, 42, 70]) {
         p.box(dark, x, 13 * s, 10, 19, 4, 5);
         p.box(amber, x, 13 * s, 13, 13, 1, 1);
       }
-      for (const x of [-143, -135, -127, -119, -111]) p.box(steel, x, s * 31, 7, 4, 10, 8);
+      for (const x of [-143, -135, -127, -119, -111]) p.box(steel, x - length, s * 31, 7, 4, 10, 8);
       p.line(
         rust,
         1.7,
-        [-150, s * 18, 9],
-        [-137, s * 25, 11],
-        [-107, s * 24, 11],
-        [-97, s * 14, 8],
+        [-150 - length, s * 18, 9],
+        [-137 - length, s * 25, 11],
+        [-107 - length, s * 24, 11],
+        [-97 - length, s * 14, 8],
       );
     }
-    for (const s of twoSides) {
-      const x = 29 + s * 14;
-      p.box(dark, x, 33, 6, 25, 29, 8);
-      p.box(ceramic, x, 33, 10, 23, 27, 4);
-      p.box(s > 0 ? rust : graphite, x, 28, 13, 22, 18, 5);
-      p.ball(wrapped, x, 43, 14, 9, 4, 3);
-      for (const side of twoSides) {
-        p.line(
-          steel,
-          1.1,
-          [x + side * 11.6, 19, 7],
-          [x + side * 11.6, 23, 15],
-          [x + side * 11.6, 45, 16],
-        );
-        p.box(steel, x + side * 9, 28, 15.8, 1, 18, 0.85);
-      }
-      for (let j = 0; j < 4; j++)
-        p.box(s > 0 ? brass : steel, x, 23 + 3.6 * j, 15.65, 15, 0.34, 0.43);
-      p.box(graphite, x, 47, 14, 20, 4, 9);
-      p.box(amber, x, 45, 18, 13, 1.6, 1.4);
-    }
-    for (const x of [-82, -64, -7]) {
+    quarters(p);
+    for (const x of [-82, -64]) {
       p.box(dark, x, 31, 6, 17, 22, 10);
       p.box(x === -64 ? rust : steel, x, 31, 12, 15, 19, 4);
       for (const s of twoSides) p.box(graphite, x + 4 * s, 31, 15, 1.5, 19, 2);
@@ -858,9 +1022,18 @@ function productionLine(id: Machine, level: number) {
     if (id === 'smelter') {
       for (let i = 0; i < level; i++) {
         const x = (i - (level - 1) / 2) * 12;
-        p.disc(steel, x, 0, 13, 6, 6);
-        p.disc(rust, x, 0, 16, 5, 2);
-        p.disc(amber, x, 0, 17, 3.7, 1);
+        p.disc(steel, x, 0, 13, 5.9, 7);
+        for (let j = 0; j < 3; j++)
+          p.disc(j === 1 ? brass : graphite, x, 0, 13 + j * 1.75, 6, 0.81);
+        p.disc(rust, x, 0, 17, 5.6, 1.4);
+        p.disc(dark, x, 0, 17.7, 4.9, 0.45);
+        p.disc(amber, x, 0, 18, 4, 0.35);
+        for (let k = 0; k < 8; k++) {
+          const a = (k * pi) / 4;
+          p.ball(steel, x + Math.cos(a) * 5, Math.sin(a) * 5, 18, 0.56);
+        }
+        for (const s of twoSides)
+          p.line(brass, 0.72, [x, s * 5, 14], [x, s * 9, 15], [x + 4, s * 10, 13]);
       }
     } else if (id === 'press') {
       for (const s of twoSides) {
@@ -895,8 +1068,16 @@ function productionLine(id: Machine, level: number) {
 
 export function machinery(level: Level, slots: (Room | null)[], bays: Bay[], design = 0) {
   const group = new Group();
+  group.add(stationFrame(bays, true));
   if (!design) {
-    group.add(livingDeck());
+    group.add(livingDeck(aftLength(bays)));
+    for (const name of ['Callum', 'Ellie'])
+      for (const occupied of [false, true]) {
+        const quilt = assembly(name + (occupied ? ' asleep' : ' awake'), (p) =>
+          quiltCover(p, name === 'Ellie', occupied));
+        quilt.visible = !occupied;
+        group.add(quilt);
+      }
     group.add(
       assembly('Reactor ' + level.reactor, (p) => {
         p.disc(dark, -126, 0, 6, 24, 9);
@@ -910,53 +1091,76 @@ export function machinery(level: Level, slots: (Room | null)[], bays: Bay[], des
         p.disc(cold, -126, 0, 18, 11, 2);
         p.disc(glass, -126, 0, 20, 9, 2);
         p.disc(cold, -126, 0, 22, 5, 3);
-      }),
+      }).translateX(-aftLength(bays)),
     );
   }
   for (const [i, id] of slots.entries()) {
     if (i < 2 && !id && !bays.slice(2).some((b) => b.root === i)) continue;
     const vertical = heldAbove(bays, i);
     const { x, y, z } = bayPoint(i, design, bays);
-    const room = assembly('Room ' + i + ' ' + vertical + ' ' + Math.sign(y), (p) => {
-      const s = Math.sign(y);
-      const half = i === 2 ? 22 : 19;
-      const outline: [number, number][] = [
-        [-24, -half],
-        [24, -half],
-        [32, -11],
-        [32, 11],
-        [24, half],
-        [-24, half],
-        [-32, 11],
-        [-32, -11],
-      ];
-      if (!vertical) p.box(graphite, 0, -s * 26, -2, 24, 42, 5);
-      p.box(dark, 0, 0, -2, 60, half * 2 - 4, 6);
-      perimeter(p, outline, 9);
-      if (vertical) {
-        for (const side of twoSides) {
-          for (const x of [-22, 22]) {
-            p.line(graphite, 2.1, [x, side * 15, -2], [x, side * 15, -53]);
-            p.line(brass, 0.7, [x - 2, side * 15, -2], [x - 2, side * 15, -53]);
+    const core = axial(bays[i]);
+    const link = bays[i]?.via !== undefined;
+    const room = assembly(
+      'Room ' + i + ' ' + id + ' ' + vertical + ' ' + Math.sign(y) + ' ' + core + ' ' + link,
+      (p) => {
+        const s = Math.sign(y) || 1;
+        const half = core ? 19 : i === 2 ? 22 : 19;
+        if (core) {
+          // The open inner doorway faces the unobstructed centre aisle.
+          p.box(dark, 0, 0, 0.32, 70, 38, 1.45);
+          for (const a of twoSides) {
+            p.line(steel, 1.6, [a * 34, -s * 18, 8], [a * 34, s * 18, 8]);
+            p.box(graphite, a * 34, 0, 4, 3, 38, 8);
+            p.box(graphite, a * 23, -s * 19, 6, 23, 4, 10);
+            p.box(steel, a * 23, -s * 19, 11, 22, 3, 1.3);
+            p.box(amber, a * 16, -s * 19, 12, 7, 1.3, 1);
+            p.disc(brass, a * 11, -s * 19, 6, 1.45, 11);
           }
-          p.line(steel, 1.1, [-22, side * 15, -49], [22, side * 15, -8]);
-          p.line(steel, 1.1, [22, side * 15, -49], [-22, side * 15, -8]);
-          p.box(amber, 0, side * 17, 8, 12, 1.3, 2);
+          p.box(steel, 0, -s * 19, 1.42, 18, 7, 0.45);
+          for (const j of [-6, -3, 0, 3, 6]) p.box(dark, j, -s * 19, 1.74, 1, 6, 0.31);
+          bayLife(p, id, s, half, false);
+          return;
         }
-        p.disc(steel, -23, 0, 2, 6, 2);
-        p.disc(dark, -23, 0, 3, 5, 2);
-        for (let j = -2; j <= 2; j++) p.box(brass, -23, j * 2, 4, 7, 0.8, 0.6);
-        return;
-      }
-      // Raised threshold bridges both coamings, with illuminated guide strips.
-      p.box(graphite, 0, -s * 24, 9.5, 20, 20, 3);
-      for (let y = 16; y <= 32; y += 4) p.box(dark, 0, -s * y, 11.25, 17, 1, 0.8);
-      for (const side of twoSides) p.box(amber, side * 9, -s * 24, 12, 1, 12, 1);
-      for (const side of twoSides) {
-        p.line(steel, 2.2, [side * 12, -s * half, 8], [side * 12, -s * 38, 8]);
-        p.box(amber, side * 20, s * (half - 1), 10, 8, 1.6, 1.8);
-      }
-    });
+        const outline: [number, number][] = [
+          [-24, -half],
+          [24, -half],
+          [32, -11],
+          [32, 11],
+          [24, half],
+          [-24, half],
+          [-32, 11],
+          [-32, -11],
+        ];
+        if (!vertical && !link) p.box(graphite, 0, -s * 26, -2, 24, 42, 5);
+        p.box(dark, 0, 0, -2, 60, half * 2 - 4, 6);
+        perimeter(p, outline, 9);
+        bayLife(p, id, s, half, !!vertical);
+        if (vertical) {
+          for (const side of twoSides) {
+            for (const x of [-22, 22]) {
+              p.line(graphite, 2.1, [x, side * 15, -2], [x, side * 15, -53]);
+              p.line(brass, 0.7, [x - 2, side * 15, -2], [x - 2, side * 15, -53]);
+            }
+            p.line(steel, 1.1, [-22, side * 15, -49], [22, side * 15, -8]);
+            p.line(steel, 1.1, [22, side * 15, -49], [-22, side * 15, -8]);
+            p.box(amber, 0, side * 17, 8, 12, 1.3, 2);
+          }
+          p.disc(steel, -23, 0, 2, 6, 2);
+          p.disc(dark, -23, 0, 3, 5, 2);
+          for (let j = -2; j <= 2; j++) p.box(brass, -23, j * 2, 4, 7, 0.8, 0.6);
+          return;
+        }
+        if (link) return;
+        // Raised threshold bridges both coamings, with illuminated guide strips.
+        p.box(graphite, 0, -s * 24, 9.5, 20, 20, 3);
+        for (let y = 16; y <= 32; y += 4) p.box(dark, 0, -s * y, 11.25, 17, 1, 0.8);
+        for (const side of twoSides) p.box(amber, side * 9, -s * 24, 12, 1, 12, 1);
+        for (const side of twoSides) {
+          p.line(steel, 2.2, [side * 12, -s * half, 8], [side * 12, -s * 38, 8]);
+          p.box(amber, side * 20, s * (half - 1), 10, 8, 1.6, 1.8);
+        }
+      },
+    );
     room.name = 'Room ' + i;
     room.position.set(x, y, z);
     room.userData.bay = i;
@@ -964,6 +1168,11 @@ export function machinery(level: Level, slots: (Room | null)[], bays: Bay[], des
     if (!id) continue;
     const device = machine(id) ? productionLine(id, level[id]) : facility(id, level[id], true);
     device.name = 'Machine ' + id;
+    if (id === 'garden')
+      for (const part of device.children)
+        if (part instanceof Mesh && part.material === materialLeaf) part.name = 'Crops';
+    const drive = device.getObjectByName('Drive ' + id);
+    if (drive) drive.userData.bay = i;
     device.position.set(x, y, z);
     device.userData.bay = i;
     group.add(device);
@@ -973,7 +1182,20 @@ export function machinery(level: Level, slots: (Room | null)[], bays: Bay[], des
 
 export function cockpit() {
   return assembly('Flight controls', (p) => {
+    bridgeLife(p);
     p.box(graphite, 151, 0, -2, 78, 69, 4);
+    // Ellie's booster with a brass footrest and a little star sewn into the headrest.
+    p.disc(steel, 128, -21, 5, 6, 9);
+    p.box(brass, 128, -21, 10, 12, 12, 2);
+    p.box(rust, 128, -21, 12, 11, 11, 3);
+    p.box(dark, 122, -21, 16, 3, 12, 14);
+    p.box(rust, 123, -21, 21, 3, 11, 6);
+    p.box(brass, 134, -21, 7, 6, 10, 1.6);
+    for (const s of twoSides) {
+      p.line(brass, 0.8, [131, -21 + s * 5, 8], [131, -21 + s * 5, 15], [124, -21 + s * 5, 15]);
+      p.box(cold, 131, -21 + s * 5, 15, 3, 1, 0.7);
+    }
+    p.disc(amber, 125, -21, 23, 1.3, 1.8);
     p.disc(dark, 126, 0, 6, 11, 10);
     p.box(rust, 125, 0, 11, 14, 18, 9);
     p.box(steel, 119, 0, 16, 4, 19, 12);
@@ -985,22 +1207,23 @@ export function cockpit() {
       p.box(cold, 134, s * 10, 19.5, 3, 1.5, 1);
       // Avionics cabinets and hard lines either side of the operator.
       const angle = -s * 0.39;
-      for (let j = 0; j < 3; j++) {
-        const x = 105 + j * 15,
-          y = s * (51 - j * 6);
-        p.add(graphite, new BoxGeometry(14, 14, 13).rotateZ(angle), x, y, 9);
-        p.add(steel, new BoxGeometry(12, 12, 2).rotateZ(angle), x, y, 16);
-        p.add(glass, new BoxGeometry(10, 9, 1.4).rotateZ(angle), x, y, 17.6);
-        for (let k = -1; k <= 1; k++) {
-          p.add(
-            k === 1 ? amber : cold,
-            new BoxGeometry(4 + ((j + k + 1) % 3), 0.74, 0.7).rotateZ(angle),
-            x + k * s,
-            y + k * 2.2,
-            18.6,
-          );
+      if (s < 0)
+        for (let j = 0; j < 3; j++) {
+          const x = 105 + j * 15,
+            y = s * (51 - j * 6);
+          p.add(graphite, new BoxGeometry(14, 14, 13).rotateZ(angle), x, y, 9);
+          p.add(steel, new BoxGeometry(12, 12, 2).rotateZ(angle), x, y, 16);
+          p.add(glass, new BoxGeometry(10, 9, 1.4).rotateZ(angle), x, y, 17.6);
+          for (let k = -1; k <= 1; k++) {
+            p.add(
+              k === 1 ? amber : cold,
+              new BoxGeometry(4 + ((j + k + 1) % 3), 0.74, 0.7).rotateZ(angle),
+              x + k * s,
+              y + k * 2.2,
+              18.6,
+            );
+          }
         }
-      }
       p.line(
         rust,
         1.5,

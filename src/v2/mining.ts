@@ -50,6 +50,9 @@ function collect(g: Game, item: Ore, count: number) {
   if (recent) recent.count += count;
   else g.receipts.push({ time: g.time, item, count });
 }
+import {
+  bonus,
+} from './bots.ts';
 function chip(g: Game, b: Body, requested: number, slot: number, tool: Miner | null) {
   if (!isOre(b.kind)) return 0;
   const before = remaining(g, b),
@@ -286,7 +289,9 @@ export function extract(g: Game, dt: number) {
         chip(g, b, special ? performance.bonus : performance.count, i - 1, id);
       }
     // Carry fractional reload time so very fast upgrades still change throughput at 30 Hz.
-    const delay = rocks.length ? performance.period + Math.max(left, -dt) : 0.2;
+    const delay = rocks.length
+      ? performance.period / (1 + bonus(g, 'miningDrone')) + Math.max(left, -dt)
+      : 0.2;
     if (i) g.timers[i] = delay;
     else g.cooldown = delay;
   }

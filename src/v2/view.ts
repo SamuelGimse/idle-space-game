@@ -34,6 +34,13 @@ import {
   exhaust,
 } from './exhaust.ts';
 import {
+  dayTime,
+  turnToward,
+} from './family.ts';
+import {
+  familyProps,
+} from './familyProps.ts';
+import {
   fracture,
 } from './fracture.ts';
 import {
@@ -48,10 +55,11 @@ import {
 } from './game.ts';
 import {
   goods,
+  lineKey,
   recipes,
 } from './industry.ts';
 import {
-  clearance,
+  aftLength,
   heldAbove,
   same,
   shown,
@@ -237,11 +245,13 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
   };
   frame.scale.setScalar(0.72);
   const workers: ReturnType<typeof createCrew>[] = [];
+  let previousBotTime = 0;
   const bots: Group[] = [];
   const scouts = [actor('mechanic'), actor('mechanic'), actor('mechanic')];
   scene.add(...scouts);
   let deck = buildShip(g);
-  frame.add(deck, crew, ellie, service, podBot, helper);
+  const props = familyProps();
+  frame.add(deck, crew, ellie, service, podBot, helper, props.group);
   scene.add(frame);
   const objects = new Map<string, Group>();
   let cameraRetreat = 1;
@@ -251,7 +261,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
   let width = 0,
     height = 0,
     scale = 1,
-    signature = g.design + JSON.stringify(g.level),
+    signature = g.design + JSON.stringify([g.level, g.slots, g.solarSides]),
     lastSector = '';
   const position = new Vector3();
   function screen(o: Group) {
@@ -350,6 +360,9 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     );
     camera.rotation.set(pitch, 0, azimuth, 'ZXY');
     camera.position.set(0, 0, orbitDistance).applyQuaternion(camera.quaternion);
+    const offset = aftLength(g.bays) * 0.36 * (1 - MathUtils.smoothstep(g.zoom, 1.05, 2.1));
+    camera.position.x -= offset * Math.cos(g.angle);
+    camera.position.y += offset * Math.sin(g.angle);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
   }
@@ -362,7 +375,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       turrets.clear();
       toolLayout = layout;
     }
-    const k = g.design + JSON.stringify(g.level);
+    const k = g.design + JSON.stringify([g.level, g.slots, g.solarSides]);
     if (k !== signature) {
       signature = k;
       frame.remove(deck);
@@ -390,36 +403,39 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       );
       scout.rotation.z = Math.atan2(y, x) + (mission.left < 3 ? Math.PI : 0);
     });
+    const father = watch(g, false),
+      daughter = watch(g, true);
     for (const member of [pilot, child]) {
       const kid = member === child;
-      const { walk, rest, t } = watch(g, kid);
-      const moving = g.design ? 0 : walk,
-        sleeping = g.design ? 0 : rest;
-      const visit = MathUtils.smoothstep(t, 39, 53);
+      const pose = kid ? daughter : father;
       const actor = member.model;
-      const station = kid
-        ? (g.design ? 28 : 16 + visit * 81) + 11 * Math.sin(t * 0.26)
-        : (g.design ? 131 : 141) + 5 * Math.sin(t * 0.24);
-      const lane = kid ? 5 : Math.sin(t * 0.21) * (g.design ? 24 : 10);
-      const heading = kid ? Math.cos(t * 0.26) : 1.25 + Math.sin(t * 0.23) * 0.4;
-      member.animate(g.time, sleeping ? 0 : moving ? 1 : Math.abs(Math.cos(t * 0.23)) * 0.52);
-      actor.position.set(
-        MathUtils.lerp(station, kid ? 15 : 43, moving),
-        MathUtils.lerp(lane, 12, moving) + sleeping * (kid ? 9 : 0),
-        1 + sleeping * (kid ? 19 : 21),
-      );
-      actor.rotation.set(
-        -sleeping * Math.PI * 0.5,
-        0,
-        MathUtils.lerp(heading, ((t < 125 ? -1 : 1) * Math.PI) / 2, moving) * (1 - sleeping),
-      );
+      if (g.design) {
+        actor.position.set(kid ? 28 : 131, kid ? 5 : 0, 1);
+        actor.rotation.set(0, 0, kid ? 0 : Math.PI / 2);
+        member.animate(g.time, 0);
+        continue;
+      }
+      const { x, y, z, rest, heading } = pose;
+      member.animate(g.time, pose.act === 'fly' || pose.act === 'run-circle' ? 1 : pose.pace, pose);
+      if (!roof) {
+        const tucked = deck.getObjectByName(actor.name + ' asleep'),
+          flat = deck.getObjectByName(actor.name + ' awake');
+        if (tucked && flat) {
+          tucked.visible = rest > 0.93;
+          flat.visible = !tucked.visible;
+        }
+      }
+      actor.position.set(x, y, z);
+      actor.rotation.set((-rest * Math.PI) / 2 - pose.cradle * 0.51, 0, heading * (1 - rest));
     }
+    props.group.visible = !roof && !g.design;
+    if (props.group.visible) props.update(father, daughter, g.time, crew, ellie);
     launchBay.update(g, !g.design);
     const task = g.order;
     service.visible = podBot.visible = helper.visible = !!task;
     if (task) {
       const approach = 1 - Math.min(1, (12 - task.left) / 3, task.left / 2);
-      service.position.set(-294 - 800 * approach, 74, 45);
+      service.position.set(-294 - aftLength(g.bays) - 800 * approach, 89, 55);
       const slot =
         room(task.id) || task.id === 'room'
           ? bayPoint(task.bay, g.design, g.bays, task.site)
@@ -432,24 +448,21 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
                 ? (points[task.bay] ?? primary)
                 : primary
               : task.id === 'solar' || task.id === 'cells'
-                ? g.design
-                  ? { x: -122, y: -119 }
-                  : panelCenter(
-                    task.id === 'solar' ? g.level.solar + 1 : 0,
-                    g.level.cells,
-                    clearance(g.bays),
-                  )
+                ? panelCenter(task.id === 'solar' ? g.level.solar + 1 : 0, g.level.cells, g.bays, [
+                  ...g.solarSides,
+                  task.bay < 0 ? -1 : 1,
+                ])
                 : {
                   x:
                     task.id === 'engine'
-                      ? -190
+                      ? -190 - aftLength(g.bays)
                       : task.id === 'bridge'
                         ? 158
                         : task.id === 'quarters'
                           ? 50
                           : task.id === 'pip'
                             ? 0
-                            : -126,
+                            : -126 - aftLength(g.bays),
                   y: 0,
                 };
       for (const [i, bot] of [podBot, helper].entries()) {
@@ -472,39 +485,48 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       }
     }
     const stock = { x: g.design ? -99 : -82, y: g.design ? 25 : 16, z: 0 };
-    const transferPath = (id: string) => {
+    const transferPath = (id: string, bay?: number) => {
       if (id === 'stock') return [stock];
       if (id === 'pod') return [{ x: -42, y: g.design ? -33 : -39, z: 0 }];
-      let i = g.slots.findIndex((slot) => slot === id);
+      let i = bay ?? g.slots.findIndex((slot) => slot === id);
       const path = [];
       while (i >= 0) {
         const pt = bayPoint(i, g.design, g.bays);
         path.unshift({ ...pt, y: pt.y - Math.sign(pt.y) * 19 });
         const b = g.bays[i];
         if (!b || (!b.deck && !b.row)) break;
+        if (b.via !== undefined) {
+          i = b.via;
+          continue;
+        }
         const prev = heldAbove(g.bays, i) ? { ...b, deck: b.deck - 1 } : { ...b, row: b.row - 1 };
         i = g.bays.findIndex((other) => same(other, prev));
       }
       return path;
     };
+    const half = 61 + aftLength(g.bays) * 0.5;
+    const botTurn = 1 - Math.exp(-Math.max(0, g.time - previousBotTime) * 22);
+    previousBotTime = g.time;
     for (let i = 0; i < g.bots.length; i++) {
       let bot = bots[i];
       if (!bot) {
-        const worker = createCrew('Pip');
+        const worker = createCrew('Pip', i);
         workers.push(worker);
         bot = worker.model;
-        bot.scale.setScalar(0.81);
+        bot.scale.setScalar(0.74);
         frame.add(bot);
         bots.push(bot);
       }
       const job = g.bots[i];
-      workers[i]?.animate(g.time + i, job ? 1 : 0);
-      const home = { x: -71 + 17 * (i % 5), y: i % 2 ? 4 : -4, z: 0 };
+      const travelSpan = half;
+      const patrol = ((g.patrol[i] ?? 0) * 22) / travelSpan + i * 2.4;
+      let direction = Math.cos(patrol) > 0 ? Math.PI / 2 : -Math.PI / 2;
+      const home = { x: 38 - travelSpan + travelSpan * Math.sin(patrol), y: i % 2 ? 6 : -6, z: 0 };
       let pos = home;
       bot.userData.carrying = false;
       if (job) {
-        const from = transferPath(job.from),
-          to = transferPath(job.to);
+        const from = transferPath(job.from, job.bay),
+          to = transferPath(job.to, job.bay);
         const lane = (x: number) => ({ x, y: home.y, z: 0 });
         const start = lane(from[0]?.x ?? 0),
           end = lane(to[0]?.x ?? 0);
@@ -535,12 +557,14 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
               y: a.y + ((b.y - a.y) * remaining) / len,
               z: a.z + ((b.z - a.z) * remaining) / len,
             };
-            bot.rotation.z = Math.PI / 2 + Math.atan2(b.y - a.y, b.x - a.x);
+            direction = Math.PI / 2 + Math.atan2(b.y - a.y, b.x - a.x);
             break;
           }
           remaining -= len;
         }
-      } else bot.rotation.z = -0.48;
+      }
+      bot.rotation.z = turnToward(bot.rotation.z, direction, botTurn);
+      workers[i]?.animate(g.time + i, job ? 1 : 0.54 * Math.abs(Math.cos(patrol)));
       bot.position.set(pos.x, pos.y, pos.z + 1.1);
     }
     const skin = deck.getObjectByName('Outer skin');
@@ -556,11 +580,31 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
         }
     }
     if (cabin && !covered) {
-      for (const id of g.slots) {
+      const plot = cabin.getObjectByName('Machine garden');
+      if (plot) {
+        const leaves = plot.getObjectByName('Crops');
+        if (leaves) {
+          const { phase, left } = g.garden;
+          const size =
+            phase === 'plant'
+              ? 0.08
+              : phase === 'water'
+                ? 0.24
+                : phase === 'harvest'
+                  ? 1
+                  : Math.max(0.24, 1 - (0.76 * left * g.level.garden) / 72);
+          leaves.scale.z = size;
+          leaves.position.z = 9 * (1 - size);
+        }
+      }
+      for (const [i, id] of g.slots.entries()) {
         if (!id) continue;
-        const actuator = cabin.getObjectByName('Drive ' + id);
+        const actuator = cabin
+          .getObjectByName('Room ' + i)
+          ?.parent?.children.find((o) => o.userData.bay === i && o.name === 'Machine ' + id)
+          ?.getObjectByName('Drive ' + id);
         if (!actuator) continue;
-        const batch = machine(id) ? g.batches[id] : undefined;
+        const batch = machine(id) ? g.batches[lineKey(g, id, i)] : undefined;
         const phase = batch ? batch.left * Math.PI * 4 : 0;
         if (id === 'assembly') actuator.rotation.z = phase;
         if (id === 'press') actuator.position.y = 5 * Math.sin(phase);
@@ -568,7 +612,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       }
     }
     crew.visible = !covered || (!g.design && crew.position.x > 112);
-    ellie.visible = !covered;
+    ellie.visible = !covered || (!g.design && ellie.position.x > 112);
     for (const bot of bots) bot.visible = !covered && bot.position.z < g.deck * 61 + 20;
     if (covered && g.design && !g.trip) pod.visible = false;
     for (const [i, id] of [null, ...g.mounts].entries()) {
@@ -717,6 +761,14 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       c.restore();
     }
     if (!roof) {
+      if (!g.design)
+        for (const [x, y] of [
+          [-44, 40],
+          [64, 41],
+        ] as const) {
+          const lamp = proj(x, y, 23);
+          glow(lamp.x, lamp.y, 13 * scale, '#ffc27756');
+        }
       for (const sign of [-1, 1])
         for (const x of [-42, 42]) {
           if (g.design) {
@@ -728,7 +780,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
         }
       for (const [i, id] of g.slots.entries()) {
         if (!id) continue;
-        const batch = machine(id) ? g.batches[id] : undefined;
+        const batch = machine(id) ? g.batches[lineKey(g, id, i)] : undefined;
         if (!shown(g.bays, i, g.deck)) continue;
         const pt = bayPoint(i, g.design, g.bays),
           p = proj(pt.x, pt.y + Math.sign(pt.y) * 14, 15 + pt.z);
@@ -746,12 +798,17 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
         }
       }
     }
-    const reactor = proj(-126, 0, 32);
+    const reactor = proj(-126 - aftLength(g.bays), 0, 32);
     if (!roof) glow(reactor.x, reactor.y, 31 * scale, '#80dbff53');
     g.bots.forEach((job, i) => {
       const bot = bots[i];
       if (!bot || !bot.visible) return;
       const p = screen(bot);
+      if (job?.to === 'garden' && bot.userData.carrying) {
+        c.fillStyle = '#9ad389';
+        c.fillText(g.garden.phase, p.x, p.y - 18 * scale);
+        return;
+      }
       if (job && bot.userData.carrying) {
         const items =
           job.to !== 'stock' && machine(job.to)
@@ -982,6 +1039,18 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
         '#010105';
       lastSector = id;
     }
+    if (!g.design) {
+      const t = dayTime(g.time).t;
+      const day = MathUtils.smoothstep(t, 0, 185) * (1 - MathUtils.smoothstep(t, 1190, 1540));
+      const twilight = Math.sin(day * Math.PI);
+      key.intensity = 1.02 + day * 1.23;
+      key.color.setRGB(
+        0.44 + 0.56 * day + 0.26 * twilight,
+        0.56 + 0.3 * day,
+        0.9 - 0.2 * day - 0.31 * twilight,
+      );
+      rim.intensity = 0.64 - 0.27 * day;
+    }
     stars.position.copy(camera.position);
     stars.rotation.z = 0.035 * Math.sin(g.position.x * 0.0004);
     stars.rotation.x = 0.035 * Math.sin(g.position.y * 0.0004);
@@ -1008,6 +1077,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     resetCamera,
     hit,
     dispose() {
+      props.dispose();
       drive.dispose();
       debris.dispose();
       launchBay.dispose();

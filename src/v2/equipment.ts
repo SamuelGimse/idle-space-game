@@ -8,7 +8,11 @@ export const equipment = {
     cost: 720,
     watts: 3,
     limit: 3,
-    info: ['Refine iron ore into bars', 'Unlock copper bars', 'Unlock titanium bars'],
+    info: [
+      'Refine iron ore into bars',
+      'Iron & copper · 2 per batch · +40% speed',
+      'All metals · 3 per batch · +80% speed',
+    ],
   },
   press: {
     name: 'Component press',
@@ -35,12 +39,27 @@ export const equipment = {
       '+150% research and 15 RP/min',
     ],
   },
+  garden: {
+    name: 'Hydroponic garden',
+    cost: 300,
+    watts: 2,
+    limit: 3,
+    info: [
+      'Bots grow food · family meals boost XP and speed',
+      'Double harvest · faster growth',
+      'Triple harvest · faster growth',
+    ],
+  },
   workshop: {
     name: 'Bot workshop',
     cost: 460,
     watts: 2,
     limit: 3,
-    info: ['Build one helper bot', 'Add a second helper', 'Add a third helper'],
+    info: [
+      'One specialist per workshop',
+      '2 specialists per workshop · +20% service speed',
+      '3 specialists per workshop · +40% service speed',
+    ],
   },
   observatory: {
     name: 'Observatory',
@@ -132,8 +151,8 @@ export const equipment = {
     name: 'Hull extension',
     cost: 85,
     watts: 0,
-    limit: 6,
-    info: ['Build along the hull, stack up or extend outward · 8 bays'],
+    limit: 48,
+    info: ['48 extensions · full-width sections add two rooms'],
   },
   pod: {
     name: 'Sales pod',
@@ -145,7 +164,14 @@ export const equipment = {
 } as const;
 export type Upgrade = keyof typeof equipment;
 export type Machine = 'smelter' | 'press' | 'assembly';
-export const facilities = ['lab', 'workshop', 'observatory', 'hangar', 'freight'] as const;
+export const facilities = [
+  'lab',
+  'workshop',
+  'observatory',
+  'hangar',
+  'freight',
+  'garden',
+] as const;
 export type Facility = (typeof facilities)[number];
 export type Room = Machine | Facility;
 export function room(id: Upgrade): id is Room {
@@ -160,15 +186,22 @@ import type {
   Bay,
 } from './layout.ts';
 export type Order = { site?: Bay; id: Upgrade; bay: number; left: number; refitLevel?: number };
-export function power(level: Level) {
+export const repeatable = (id: Upgrade) => id === 'smelter' || id === 'workshop';
+export function power(level: Level, slots: readonly (Room | null)[] = []) {
   const total = (1 + level.solar) * (4 + level.cells) + level.reactor * 6;
   const used = upgrades.reduce(
-    (sum, id) => sum + (level[id] > 0 ? Math.max(0, equipment[id].watts) : 0),
+    (sum, id) =>
+      sum +
+      (level[id] > 0
+        ? Math.max(0, equipment[id].watts) *
+          (repeatable(id) ? Math.max(1, slots.filter((s) => s === id).length) : 1)
+        : 0),
     0,
   );
   return { used, total, free: total - used };
 }
-export function price(level: Level, id: Upgrade) {
+export function price(level: Level, id: Upgrade, copy = false) {
+  if (copy && repeatable(id)) return equipment[id].cost * Math.max(1, level[id]);
   const n = level[id];
   const ramp = id === 'pod' ? 2200 : 160;
   const extra = equipment[id].limit > 10 ? Math.max(0, n - 4) ** 2 / ramp : 0;
@@ -182,15 +215,18 @@ export function available(
   slots: readonly (Room | null)[],
   id: Upgrade,
   credits: number,
+  copy = false,
 ) {
   const data = equipment[id];
-  if (level[id] >= data.limit) return 'Complete';
+  if (!copy && level[id] >= data.limit) return 'Complete';
   if (id === 'press' && level.smelter < 2) return 'Needs smelter II';
   if (id === 'assembly' && (!level.press || level.smelter < 3))
     return 'Needs press and smelter III';
-  if (!level[id] && data.watts > power(level).free) return 'Needs ' + data.watts + ' kW free';
-  if (room(id) && !level[id] && !slots.includes(null))
+  if ((!level[id] || copy) && data.watts > power(level, slots).free)
+    return 'Needs ' + data.watts + ' kW free';
+  if (room(id) && (!level[id] || copy) && !slots.includes(null))
     return level.room >= equipment.room.limit ? 'All bays occupied' : 'Build a hull extension';
-  if (credits < price(level, id)) return 'Need ' + (price(level, id) - credits) + ' more credits';
+  if (credits < price(level, id, copy))
+    return 'Need ' + (price(level, id, copy) - credits) + ' more credits';
   return '';
 }

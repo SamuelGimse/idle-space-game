@@ -23,17 +23,25 @@ import type {
 // Only the presentation layer remembers edges. Restores, visibility changes and
 // enabling audio all start with a fresh snapshot, even mid-flight.
 export function soundState(g: Game, inside: boolean) {
-  const smelter = g.slots.indexOf('smelter');
-  const walk = watch(g, false).walk;
+  const furnaces = Object.entries(g.batches).filter(
+    ([key, b]) => key.startsWith('smelter') && b.left > 0,
+  );
+  const adult = watch(g, false),
+    child = watch(g, true);
+  const walking = adult.pace > 0.25 || child.pace > 0.25 || child.act === 'run-circle';
   return {
     time: g.time,
     inside,
     thrust: Math.abs(g.thrust),
     movingShip: Math.hypot(g.velocity.x, g.velocity.y) > 15,
-    working: !!g.batches.smelter && g.batches.smelter.left > 0,
-    hot: smelter >= 0 && shown(g.bays, smelter, g.deck),
+    processed: g.processed,
+    working: furnaces.length > 0,
+    hot: furnaces.some(([, b]) => {
+      const i = b.bay ?? g.slots.indexOf('smelter');
+      return i >= 0 && shown(g.bays, i, g.deck);
+    }),
     moving: g.bots.some(Boolean),
-    foot: walk > 0 && walk < 1 ? Math.floor(walk * 13) : -1,
+    foot: walking && !g.design ? Math.floor(g.time * (adult.pace > 0.25 ? 2 : 3)) : -1,
     pod: g.trip > 0,
     sales: g.sales,
     flights: g.flights.map((f) => f.slot),

@@ -51,19 +51,38 @@ export const recipes: { id: Machine; min: number; input: Item[]; output: Item }[
   { id: 'smelter', min: 1, input: ['iron'], output: 'ironBar' },
 ];
 export type Delivery = {
-  to: Machine | 'pod' | 'stock';
+  to: Machine | 'pod' | 'stock' | 'garden';
+  bay?: number;
+  count?: number;
   item: Item;
   from: Machine | 'stock';
   left: number;
   total: number;
 };
-export type Batch = { output: Item; left: number };
+export type Batch = { output: Item; left: number; count?: number; bay?: number };
+import {
+  bonus,
+  botAt,
+} from './bots.ts';
+import {
+  aftLength,
+  type Bay,
+  bayPoint,
+} from './layout.ts';
 export type Factory = {
   level: Level;
   slots: (Room | null)[];
   career: Career;
   bots: (Delivery | null)[];
-  batches: Partial<Record<Machine, Batch>>;
+  patrol: number[];
+  bays: Bay[];
+  garden: {
+    phase: 'plant' | 'water' | 'grow' | 'harvest';
+    left: number;
+    meals: number;
+    buff: number;
+  };
+  batches: Record<string, Batch>;
   stock: Cargo;
   pod: Cargo;
   trip: number;
@@ -103,50 +122,82 @@ export function unlocked(f: Factory, i: Item) {
     f.stock[i] > 0
   );
 }
+export function lineKey(f: Factory, id: Machine, bay: number) {
+  return f.slots.indexOf(id) === bay ? id : id + '#' + bay;
+}
 function delivery(
   f: Factory,
+  n: number,
   to: Delivery['to'],
   item: Item,
   from: Delivery['from'] = 'stock',
+  bay = -1,
+  count = 1,
 ): Delivery {
+  const p = bay < 0 ? { x: -42, y: -39, z: 0 } : bayPoint(bay, 0, f.bays);
+  const speed =
+    1 +
+    trained('carrying', f.career.deliveries) * 0.1 +
+    f.level.pip * 0.15 +
+    stage(f.career.points.transport) * 0.1 +
+    Math.max(0, f.level.workshop - 1) * 0.2 +
+    (n && botAt(n).role === 'haulBot' ? 0.24 : 0);
+  // A long return trip from patrol also counts against the travel time.
+  const reach = aftLength(f.bays);
+  const half = 61 + reach * 0.5;
+  const patrolX = 38 - half + half * Math.sin(((f.patrol[n] ?? 0) * 22) / half + n * 2.4);
+  const walkBack = Math.max(0, Math.abs(patrolX + 82) - 100);
   const total =
-    1.13 /
-    (1 +
-      trained('carrying', f.career.deliveries) * 0.1 +
-      f.level.pip * 0.15 +
-      stage(f.career.points.transport) * 0.1);
-  return { to, item, from, total, left: total };
+    (2.2 + (Math.abs(p.x + 82) + Math.abs(p.y) + p.z + walkBack) / 60) /
+    (speed * (to === 'garden' ? 1 + bonus(f, 'utilityBot') : 1));
+  return { to, item, from, bay, count, total, left: total };
 }
-function transfer(f: Factory) {
-  // Reserve all ingredients as one load so two bots cannot claim the same bars.
-  for (const [id, batch] of Object.entries(f.batches)) {
-    if (batch.left <= 0) {
-      Reflect.deleteProperty(f.batches, id);
-      return delivery(f, 'stock', batch.output, id as Machine);
-    }
+function transfer(f: Factory, n: number) {
+  const patch = f.garden;
+  if (
+    f.level.garden &&
+    patch.meals < 6 &&
+    patch.left <= 0 &&
+    !f.bots.some((j) => j?.to === 'garden')
+  )
+    return delivery(f, n, 'garden', 'iron', 'stock', f.slots.indexOf('garden'));
+  // A batch stays on the line until a bot reserves the whole tray.
+  for (const [key, b] of Object.entries(f.batches)) {
+    if (b.left > 0) continue;
+    Reflect.deleteProperty(f.batches, key);
+    const id = key.split('#')[0] as Machine;
+    return delivery(f, n, 'stock', b.output, id, b.bay ?? f.slots.indexOf(id), b.count ?? 1);
   }
-  const active = recipes.filter(
-    (r) =>
-      f.level[r.id] >= r.min &&
-      !f.batches[r.id] &&
-      !f.bots.some((job) => job?.to === r.id) &&
-      r.input.every((i) => f.stock[i] > 0),
-  );
-  const next = active[f.turn % Math.max(1, active.length)];
-  const reserved = f.bots.filter((job) => job?.to === 'pod').length;
+  const reserved = f.bots.reduce((total, j) => total + (j?.to === 'pod' ? (j.count ?? 1) : 0), 0);
+  const space = dispatchLoad(f) - amount(f.pod) - reserved;
   const sellable = items.filter((i) => f.stock[i] > 0 && f.sell.includes(i));
   const sale = sellable[f.turn % Math.max(1, sellable.length)];
-  if (!f.trip && amount(f.pod) + reserved < dispatchLoad(f) && sale) {
-    f.stock[sale]--;
+  if (!f.trip && space > 0 && sale) {
+    const count = Math.min(3, space, f.stock[sale]);
+    f.stock[sale] -= count;
     f.turn++;
-    return delivery(f, 'pod', sale);
+    return delivery(f, n, 'pod', sale, 'stock', -1, count);
   }
-  if (next) {
-    for (const i of next.input) f.stock[i]--;
-    f.turn++;
-    return delivery(f, next.id, next.output);
-  }
-  return null;
+  // Each occupied socket has a separate input reservation, timer and output tray.
+  const active = recipes.flatMap((r) => {
+    if (f.level[r.id] < r.min || !r.input.every((i) => f.stock[i] > 0)) return [];
+    const bays = f.slots.flatMap((id, i) => (id === r.id ? [i] : []));
+    if (!bays.length) bays.push(-1); // older saves without physical bay assignments
+    return bays
+      .filter(
+        (i) =>
+          !f.batches[lineKey(f, r.id, i)] &&
+          !f.bots.some((j) => j?.to === r.id && (j.bay ?? bays[0]) === i),
+      )
+      .map((bay) => ({ r, bay }));
+  });
+  const next = active[f.turn % Math.max(1, active.length)];
+  if (!next) return null;
+  const { r, bay } = next;
+  const count = Math.min(f.level[r.id], ...r.input.map((i) => f.stock[i]));
+  for (const i of r.input) f.stock[i] -= count;
+  f.turn++;
+  return delivery(f, n, r.id, r.output, 'stock', bay, count);
 }
 export function manage(f: Factory, dt: number) {
   let paid = 0;
@@ -161,13 +212,20 @@ export function manage(f: Factory, dt: number) {
       f.pod = cargo();
     }
   }
-  for (const id of ['smelter', 'press', 'assembly'] as const) {
-    const batch = f.batches[id];
-    if (!batch) continue;
+  const garden = f.garden;
+  garden.buff = Math.max(0, garden.buff - dt);
+  garden.left = Math.max(0, garden.left - dt);
+  if (garden.phase === 'grow' && !garden.left) garden.phase = 'harvest';
+  for (const [key, batch] of Object.entries(f.batches)) {
+    const id = key.split('#')[0] as Machine;
     batch.left = Math.max(
       0,
       batch.left -
-        dt * (1 + 0.4 * Math.max(0, f.level[id] - 1) + 0.1 * stage(f.career.points.automation)),
+        dt *
+          (1 +
+            0.4 * Math.max(0, f.level[id] - 1) +
+            0.1 * stage(f.career.points.automation) +
+            (garden.buff > 0 ? 0.15 : 0)),
     );
   }
   for (let n = 0; n < f.bots.length; n++) {
@@ -175,19 +233,35 @@ export function manage(f: Factory, dt: number) {
     if (job) {
       job.left -= dt;
       if (job.left > 0) continue;
-      if (job.to === 'pod') {
-        if (!f.trip && f.sell.includes(job.item)) f.pod[job.item]++;
-        else f.stock[job.item]++;
+      const units = job.count ?? 1;
+      if (job.to === 'garden') {
+        if (garden.phase === 'plant') {
+          garden.phase = 'water';
+          garden.left = 10;
+        } else if (garden.phase === 'water') {
+          garden.phase = 'grow';
+          garden.left = 72 / (f.level.garden * (1 + bonus(f, 'utilityBot')));
+        } else if (garden.phase === 'harvest') {
+          garden.meals = Math.min(6, garden.meals + f.level.garden);
+          garden.phase = 'plant';
+        }
+      } else if (job.to === 'pod') {
+        if (!f.trip && f.sell.includes(job.item)) f.pod[job.item] += units;
+        else f.stock[job.item] += units;
       } else if (job.to === 'stock') {
-        f.stock[job.item]++;
-        f.processed++;
-        f.research++;
-      } else f.batches[job.to] = { output: job.item, left: 2.5 };
+        f.stock[job.item] += units;
+        f.processed += units;
+        f.research += units;
+      } else {
+        const bay = job.bay ?? f.slots.indexOf(job.to);
+        f.batches[lineKey(f, job.to, bay)] = { output: job.item, left: 2.5, count: units, bay };
+      }
       f.career.deliveries++;
       f.bots[n] = null;
     }
     if (amount(f.pod) >= dispatchLoad(f)) send(f);
-    f.bots[n] = transfer(f);
+    f.bots[n] = transfer(f, n);
+    if (!f.bots[n]) f.patrol[n] = (f.patrol[n] ?? 0) + dt;
   }
   return paid;
 }

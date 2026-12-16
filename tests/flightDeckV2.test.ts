@@ -121,7 +121,12 @@ it('keeps the Odyssey cutaway, modules and solar upgrades on the same frame', ()
       .getObjectByName('Solar wing')
       ?.children.filter((c) => c.name === 'Photovoltaic blanket 3') ?? [];
   expect(new Set(panels.map((p) => p.position.toArray().join(','))).size).toBe(7);
-  for (const part of ['Flight controls', 'Directional antenna', 'Freight lock 0']) {
+  for (const part of [
+    'Flight controls',
+    'Cockpit glazing',
+    'Directional antenna',
+    'Freight lock 0',
+  ]) {
     expect(ship.getObjectByName(part)).toBeDefined();
     expect(skin?.getObjectByName(part)).toBeUndefined();
     expect(cabin?.getObjectByName(part)).toBeUndefined();
@@ -152,16 +157,16 @@ it('starts with a compact array and unfolds it away from the same hinge as effic
     if (!panel) throw new Error('Panel missing');
     const box = new Box3().setFromObject(panel, true);
     const size = box.getSize(new Vector3());
-    expect(box.min.x).toBeCloseTo(-41, 0);
-    expect(size.x).toBeGreaterThan(width);
+    expect(box.min.y).toBeCloseTo(112.3, 0);
+    expect(size.y).toBeGreaterThan(width);
     if (!cells) {
-      expect(size.x).toBeLessThan(95);
-      expect(size.y).toBeLessThan(36);
+      expect(size.x).toBeLessThan(25);
+      expect(size.y).toBeLessThan(37);
     }
-    width = size.x;
+    width = size.y;
     release(ship);
   }
-  expect(width).toBeGreaterThan(250);
+  expect(width).toBeGreaterThan(140);
 });
 
 it('centres depth-tested flames inside the bell for single and twin drives', () => {
@@ -229,5 +234,56 @@ it('matches stacked and outboard pressure shells to their cutaways on every hull
     }
     expect(coords.size).toBe(8);
     release(ship);
+  }
+});
+
+import {
+  createCrew,
+} from '../src/v2/crew.ts';
+
+it('keeps two glazed windows in each module through fitting, stacking and changing the roof', () => {
+  const g = newGame();
+  g.bays.push({ root: 0, row: 0, deck: 1 }, { root: 0, row: 1, deck: 1 });
+  g.slots = ['lab', 'smelter', null, 'workshop'];
+  g.level.lab = g.level.smelter = g.level.workshop = 1;
+  const ship = buildShip(g);
+  for (const [i, b] of g.bays.entries()) {
+    for (const prefix of ['Room ', 'Lock ']) {
+      const room = ship.getObjectByName(prefix + i);
+      let panes = 0;
+      room?.traverse((o) => {
+        if (o instanceof Mesh && o.material.name === 'Extension glazing') {
+          panes += o.geometry.getAttribute('position').count / 6;
+        }
+      });
+      expect(panes).toBe(2);
+      expect(room?.position.z).toBe(b.deck * 61);
+      if (prefix === 'Room ') expect(room?.userData.bay).toBe(i);
+    }
+  }
+  release(ship);
+});
+it('shares detailed crew geometry but keeps each pose independent', () => {
+  for (const name of ['Callum', 'Ellie', 'Pip'] as const) {
+    const a = createCrew(name),
+      b = createCrew(name);
+    const pieces = (model: typeof a.model) => {
+      const parts: Mesh[] = [];
+      model.traverse((o) => {
+        if (o instanceof Mesh) parts.push(o);
+      });
+      return parts;
+    };
+    const before = pieces(b.model);
+    a.animate(16, 1);
+    const posed = pieces(a.model);
+    expect(posed.length).toBeGreaterThan(2);
+    for (const [i, m] of posed.entries()) {
+      expect(m.geometry).toBe(before[i]?.geometry);
+      expect(m).not.toBe(before[i]);
+      expect(m.geometry.getAttribute('uv').count).toBe(m.geometry.getAttribute('position').count);
+      m.geometry.computeBoundingSphere();
+      expect(m.geometry.boundingSphere?.radius).toBeGreaterThan(0);
+    }
   }
 });

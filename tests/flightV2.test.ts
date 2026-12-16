@@ -108,7 +108,7 @@ describe('V2 · continuous manual flight', () => {
     const loaded = restore(JSON.stringify(g));
     expect(loaded).toEqual(g);
     loaded.position = { x: b.x, y: b.y };
-    advance(loaded, 2);
+    advance(loaded, 4.5);
     expect(loaded.bots.length).toBe(1);
     expect(amount(loaded.pod)).toBe(1);
   });
@@ -139,7 +139,7 @@ describe('V2 · continuous manual flight', () => {
     expect(send(g)).toBe(true);
     g.research = 150;
     expect(quote(g)).toBe(5);
-    factory(g, 14);
+    factory(g, 16);
     expect(g.credits).toBe(5);
     expect(g.pod.iron).toBe(1);
   });
@@ -164,12 +164,12 @@ describe('V2 · continuous manual flight', () => {
     g.sell = ['ironBar'];
     g.stock.iron = 1;
     g.stock.copper = 1;
-    factory(g, 11);
+    factory(g, 15);
     expect(g.pod.ironBar).toBe(1);
     expect(g.stock.copper).toBe(1);
     g.sell = ['copper'];
     unload(g);
-    factory(g, 2);
+    factory(g, 4);
     expect(g.stock.ironBar).toBe(1);
     expect(g.pod.copper).toBe(1);
   });
@@ -635,20 +635,20 @@ describe('Odyssey progression', () => {
     expect(unit(g, 'core')).toBeGreaterThan(baseValue);
     expect(unit(g, 'iron')).toBe(2);
   });
-  it('builds eight working rooms to tier three and closes the production and contract loop', () => {
+  it('builds nine working rooms to tier three and closes the production and contract loop', () => {
     const g = newGame();
     g.credits = 200000;
     for (let i = 0; i < 5; i++) expect(order(g, 'reactor', 0)).toBe(true);
     const rooms: Room[] = ['smelter', 'press', 'assembly', ...facilities];
     for (const [i, id] of rooms.entries()) {
-      if (i >= 2) expect(order(g, 'room', i)).toBe(true);
+      if (i >= planned(g).slots.length) expect(order(g, 'room', i)).toBe(true);
       for (let n = 0; n < equipment[id].limit; n++) expect(order(g, id, i)).toBe(true);
     }
     expect(order(g, 'room', 8)).toBe(false);
-    advance(g, 430);
+    advance(g, 480);
     expect(g.slots).toEqual(rooms);
     expect(g.bots.length).toBe(4);
-    expect(g.career.installs).toBe(35);
+    expect(g.career.installs).toBe(37);
     expect(g.career.points.extraction).toBeGreaterThan(0);
     expect(g.sell).toEqual(['core']);
     g.visited.push('1,0', '2,0');

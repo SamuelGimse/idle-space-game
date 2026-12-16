@@ -15,7 +15,7 @@ Startskipet har én sentrert motor, to små maskinplasser, last og lugar. Kjøkk
 - Klikk en asteroide for å prioritere den innenfor rekkevidde. Ellers velger den lille Mining Cannon nærmeste mål. Malmen ligger igjen ved asteroiden til den er innenfor magnetfeltet. Den stiplede sirkelen viser feltet og tallet ved nærmeste malmhaug viser hvor mye nærmere du må fly. Startfeltet har 18 m radius. Magneten gir 2,5 m ekstra radius per nivå i 40 trinn uten å endre rekkevidden til gruveverktøyene. Malm på vei inn følger skipet. Malm som ligger igjen, lagres på stedet.
 - Klikk salgspoden i det egne rommet akter på styrbord side eller åpne Sales pod. Kryss av varene du vil selge. Som standard drar full pod selv. Når det er plass til mer enn seks varer, kan du også velge et fast antall under Auto-send. Send now sender den tidligere. Først ved retur får du betalt.
 
-- Odyssey er valgt ved første åpning av denne utgaven. Eldre V2-lagringer får dette utseendet én gang. Startpanelet har fem felt og gir 4 kW. Hver effektivitetsoppgradering folder ut tre felt til på hvert panel. Solcellevingene sitter på et felles stag, salgspoden har en egen sluse og nye maskiner og oppgraderinger vises på utsiden etter montering.
+- Odyssey er valgt ved første åpning av denne utgaven. Eldre V2-lagringer får dette utseendet én gang. Startpanelet har tre felt og gir 4 kW. Hver effektivitetsoppgradering folder ut to felt til på hvert panel. Nye paneler monteres vinkelrett på babord eller styrbord side. Salgspoden har gullfolie og egen sluse. Motorene har blått eksoslys.
 - Skroget åpnes ved 1,4× zoom og lukkes igjen ved 1,25×. V eller lagknappen bytter visning manuelt. I Build → Hull kan du bla gratis mellom ti spillbare visuelle stiler. Hver har egen 3D-geometri, materialer og lys. De deler lager, produksjon, oppgraderinger og lagring. Odyssey har egen romplan med glassbro og en utvendig sluse for hvert maskinrom. Valget endrer ingen verdier i økonomien.
 - Ti ekstra festepunkter kan fylles fra et utvalg på 18 gruveverktøy. Legg en montert kanon på lager med Store under Upgrade for å frigjøre festet og effekten. Mekanikerne kan montere den gratis på nytt fra Build. Hver type har egen rekkevidde, rytme og utvinning. Prioritert mål gjelder alle innen rekkevidde. Asteroiden krymper og avgir steinsplinter. Kun malmbitene som når skipet vises som plussmeldinger og går inn på lager.
 
@@ -44,11 +44,23 @@ Mass driver skyter enkeltprosjektiler. Ricochet spretter mellom opptil tre forsk
 
 Åpne Build, velg maskin og velg plass før bestilling. Bruk Upgrade for å forbedre utstyr du allerede har eller har bestilt. Du kan bestille flere ting på én gang. Mekanikerne tar én jobb om gangen i bestillingsrekkefølge. Hver bestilling tar 12 sekunder. Prisen, monteringsstedet og ledig effekt regnes med alle tidligere bestillinger i køen. Køen lagres når spillet lukkes. Et serviceskip følger deg. Mekanikerbotene monterer utstyret på turen. Betaling skjer ved bestilling, kapasiteten blir tilgjengelig ved ferdig montering. For lite ledig strøm blokkerer kjøpet. Spilleren kan utvide eller forbedre solcelleanlegget og oppgradere reaktor, motor, magnet, gruveutstyr og pod.
 
+### Livet om bord
+
+I Odyssey følger bregnene den buede vinduskarmen på broen. En belyst dyrkingshylle er bygget inn ved skrivebordet i lugaren. Rankene henger over hyllekanten. Plantene er en del av innredningen og krever ingen oppfølging.
+
+Lugaren har vevd løper, leselys, familiebilder og to køyer med hvert sitt lappeteppe. Ellie har med bamsen. Teppene følger døgnrytmen til Callum og Ellie. Påbyggene har vinduer som vises fra begge sider av skroget. Et ledig rom brukes til oppbevaring frem til maskiner blir montert.
+
+Ett døgn tar 36 minutter med aktiv simulering. Lys og familierutiner følger klokken i lagringen. Ny flyging starter kl. 08.00. Crew viser pågående aktivitet og de neste tre gjøremålene per person. Callum sitter ved spakene, går til arbeidsstedene, inspiserer reaktoren, spiser med Ellie og legger henne før han går siste runde og sover. Ellie har eget sete ved siden av piloten. De elleve lekene og de tre felles hendelsene fra V1 følger en dagsplan. Glassruten på broen er synlig med åpent tak.
+
 ### Rom og dekk
 
-I Build → Hull → Hull extension velger du Along hull for å feste et rom i skroget, Stack for å bygge oppå et eksisterende rom eller Outward for å fortsette utover på samme dekk. Det gule feltet i tverrsnittet viser den nye plassen. Også rom i kø kan være fundament. Plasseringen lagres med feste, rad og dekk. Skipet starter med to plasser og kan få åtte, fordelt over opptil tre dekk og fire rader per feste. V åpner interiøret. Deck viser valgt dekk og etasjene under.
+I Build → Hull → Hull extension viser gult på plantegningen hvor bestillingen havner. Lengthen flytter motorene og reaktoren akterover og føyer til en seksjon med gjennomgående midtgang og ett rom på hver side. Sju seksjoner gir 14 nye romplasser og mer enn dobbel lengde. Along hull bruker ledige sidefester. Outward bygger sidefløyer og Link forlenger en fløy på langs mellom stasjonsseksjoner. Stack gir opptil tre dekk. Du kan bestille 48 utvidelser og bruke rom i kø som fundament. V åpner interiøret. Deck viser valgt dekk og etasjene under.
 
 Rom kjøpes fra Build → Rooms. Alle kan forbedres til nivå tre fra Upgrade → Rooms. Smelteverk, presse og monteringsmaskin foredler varene. Laboratoriet øker forskningsfarten, verkstedet bygger én ekstra bot per nivå, observatoriet utvider rekkevidden, hangaren øker sondelasten og fraktterminalen gir større pod og bedre priser. Grunnskipet har også oppgraderinger av lugar, bro og transportboter.
+
+Flere smelteverk og verksteder kan bygges. Hver kopi krever en egen plass og egen strøm, og alle av samme type deler oppgraderingsnivå. Produksjonsmaskiner behandler opptil ett, to eller tre sett med råvarer av gangen. Smelteverk har separate køer. Verkstedene gir opptil tre boter hver og øker transportfarten.
+
+Pip og de andre botene patruljerer i ledige perioder. De kan frakte opptil tre varer per tur til poden. Crew → Bot roster viser de sju spesialitetene og gjeldende oppdrag. I Hydroponic garden sår, vanner og høster botene mat til måltidene. Et måltid gir 25 % ekstra XP og 15 % ekstra produksjonsfart i fire minutter.
 
 ### Langsiktige oppgraderinger
 
@@ -74,13 +86,13 @@ Radar og sektorkart beholdes. All flyging er manuell. V1s biomer og koordinatsys
 
 Trykk M eller bruk høyttaleren under zoomknappene. Lyd er av første gang. Volumkontrollen vises ved berøring, peker eller tastaturfokus. Volum og demping huskes separat fra spillet, og etter gjenåpning starter lyden først ved brukerhandling.
 
-Spillet bygger inn 19 av de opprinnelige OGG-filene og bruker den samme syntesen som V1 for utvinning og belønninger. Gruveverktøyene har i tillegg egne korte trefflyder. Du hører motorpådrag, innsamling, salg, sjeldne signaler, oppdrag, installasjoner, forskning og nivåer. Åpne Radar for manuell ping. I interiøret med V høres også skipet, skritt, botene, sveising, sluser og aktivt maskineri. Stjernene har ingen lydkulisse eller kontinuerlig musikk.
+Spillet bygger inn 19 av de opprinnelige OGG-filene og har nye stereolyder for utvinning og belønninger. Milepæler vises etter tur, og Crew → Recent rewards viser de siste 24 i økten. Gruveverktøyene har i tillegg egne korte trefflyder. Du hører motorpådrag, innsamling, salg, sjeldne signaler, oppdrag, installasjoner, forskning og nivåer. Åpne Radar for manuell ping. I interiøret med V høres også skipet, skritt, botene, sveising, sluser og aktivt maskineri. Stjernene har ingen lydkulisse eller kontinuerlig musikk.
 
-Ved bytte til en skjult fane stopper lydene. Ved retur starter bare løpende aktivitet på nytt. Korte lyder har en felles grense på to samtidige avspillinger. Det er ingen lydkø i lagrede spill.
+Ved bytte til en skjult fane stopper lydene. Ved retur starter bare løpende aktivitet på nytt. Korte lyder har en felles grense på tre samtidige avspillinger. Det er ingen lydkø i lagrede spill.
 
 ## Lagring og kjøring
 
-Eldre V2-lagringer beholder lager, kreditter og bestillinger. Ved første åpning beregnes XP og forskning fra tilgjengelig historikk. Lagringer uten romkoordinater beholder de tidligere festeplassene. Prisene og progresjonen må fortsatt vurderes i en lengre spilløkt.
+Eldre V2-lagringer beholder lager, kreditter og bestillinger. Ved første åpning beregnes XP og forskning fra tilgjengelig historikk. Tidligere rom på nesen flyttes til de nye seksjonene med innhold og bestillinger i behold. Prisene og progresjonen må fortsatt vurderes i en lengre spilløkt.
 
 Kjør `npm run dev` og åpne `/v2.html`. Kjør `npm run build:v2` for én lokal HTML-fil i `dist/v2/v2.html`. Standardbygget skriver til `dist` og kan rydde bort denne filen. V2 trenger WebGL 2. Fremdrift lagres i nettleseren under `idle-space-game.flight2.prototype.1`. Gjenåpne samme fil i samme nettleser. Det opptjenes ingenting mens spillet er lukket. Bruk én fane om gangen.
 

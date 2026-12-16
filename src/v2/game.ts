@@ -4,6 +4,7 @@ import {
   needsSlot,
   type Order,
   price,
+  repeatable,
   room,
   type Upgrade,
 } from './equipment.ts';
@@ -49,15 +50,21 @@ import {
   toolPerformance,
 } from './toolStats.ts';
 export { remaining, rockSize, targets } from './mining.ts';
+import {
+  bonus,
+  botAt,
+} from './bots.ts';
 type Mission = { target: Body; left: number; total: number };
 import {
   baseBay,
   type Bay,
   extensions,
+  pairRoot,
   same,
 } from './layout.ts';
 export type Game = Factory & {
   bays: Bay[];
+  solarSides: number[];
   deck: number;
   version: 2;
   position: Point;
@@ -126,6 +133,7 @@ export function newGame(): Game {
     zoom: 1,
     level: {
       smelter: 0,
+      garden: 0,
       lab: 0,
       workshop: 0,
       hangar: 0,
@@ -166,8 +174,11 @@ export function newGame(): Game {
     },
     slots: [null, null],
     bays: [baseBay(0), baseBay(1)],
+    solarSides: [1],
+    garden: { phase: 'plant', left: 0, meals: 0, buff: 0 },
     deck: 0,
     bots: [null],
+    patrol: [0],
     batches: {},
     stock: cargo(),
     pod: cargo(),
@@ -210,6 +221,38 @@ export function restore(raw: string | null) {
     game.stowed ??= [];
     game.bays ??= game.slots.map((_, i) => baseBay(i));
     game.deck ??= 0;
+    game.patrol ??= [];
+    if (!game.solarSides) {
+      game.solarSides = Array.from({ length: game.level.solar + 1 }, (_, i) => (i % 2 ? -1 : 1));
+      // Remap old bow sites and the indices in any outstanding installation orders.
+      const bases = [
+        ...game.bays,
+        ...[game.order, ...game.queue].flatMap((j) => (j?.site ? [j.site] : [])),
+      ];
+      const roots = [...new Set(bases.map((b) => b.root).filter((r) => r >= 5))].sort(
+        (a, b) => a - b,
+      );
+      for (const b of bases) if (b.root >= 5) b.root = 5 + roots.indexOf(b.root);
+      let offset = 0;
+      for (const b of [...game.bays]) {
+        const pair = pairRoot(b);
+        if (pair !== null) {
+          game.bays.push(baseBay(pair));
+          game.slots.push(null);
+          offset++;
+        }
+      }
+      const shift = new Map<number, number>();
+      for (const order of [game.order, ...game.queue]) {
+        if (!order) continue;
+        if (order.id === 'room') {
+          shift.set(order.bay, order.bay + offset);
+          order.bay += offset;
+          if (order.site && pairRoot(order.site) !== null) offset++;
+        } else if (room(order.id)) order.bay = shift.get(order.bay) ?? order.bay;
+      }
+    }
+    game.garden ??= { phase: 'plant', left: 0, meals: 0, buff: 0 };
     game.storedLevels ??= {};
     if (!game.career) {
       game.career = newCareer();
@@ -236,14 +279,24 @@ export function note(g: Game, text: string) {
   g.notice = text;
   g.until = g.time + 4;
 }
-type Layout = Pick<Game, 'level' | 'slots' | 'mounts' | 'bays'>;
+type Layout = Pick<Game, 'level' | 'slots' | 'mounts' | 'bays' | 'solarSides'>;
 function install(layout: Layout, { id, bay, refitLevel, site }: Order) {
   if (isMiner(id)) layout.mounts[bay] = id;
   if (id === 'room') {
     layout.slots.push(null);
-    layout.bays.push(site ?? baseBay(bay));
+    const target = site ?? baseBay(bay);
+    layout.bays.push(target);
+    const pair = pairRoot(target);
+    if (pair !== null) {
+      layout.slots.push(null);
+      layout.bays.push(baseBay(pair));
+    }
   }
-  if (room(id) && !layout.level[id]) layout.slots[bay] = id;
+  if (id === 'solar') layout.solarSides.push(bay < 0 ? -1 : 1);
+  if (room(id) && layout.slots[bay] === null) {
+    layout.slots[bay] = id;
+    if (layout.level[id]) return;
+  }
   layout.level[id] = refitLevel ?? layout.level[id] + 1;
 }
 // Reserve against the layout the mechanics will find on arrival. Only
@@ -253,6 +306,7 @@ export function planned(g: Game): Layout {
     level: { ...g.level },
     slots: [...g.slots],
     bays: [...g.bays],
+    solarSides: [...g.solarSides],
     mounts: [...g.mounts],
   };
   if (g.order) install(layout, g.order);
@@ -272,23 +326,27 @@ export function stow(g: Game, bay: number) {
 export function order(g: Game, id: Upgrade, bay: number, tune = false, site?: Bay) {
   const { level, slots, mounts, bays } = planned(g);
   const stored = isMiner(id) && g.stowed.includes(id);
-  if (available(level, slots, id, stored ? Infinity : g.credits)) return false;
+  const copy = repeatable(id) && level[id] > 0 && slots[bay] === null;
+  if (available(level, slots, id, stored ? Infinity : g.credits, copy)) return false;
   if (isMiner(id)) {
     if (level[id] ? !tune || mounts[bay] !== id : mounts[bay] !== null) return false;
-  } else if (needsSlot(level, id)) {
+  } else if (copy || needsSlot(level, id)) {
     if (id === 'room' ? bay !== slots.length : slots[bay] !== null) return false;
   } else if (room(id) && slots[bay] !== id) return false;
   const task: Order = { id, bay, left: 12 };
   if (id === 'room') {
-    const target = site ?? baseBay(bay);
-    if (!extensions(bays).some((o) => same(o.site, target))) return false;
-    task.site = { ...target };
+    const target =
+      site ?? extensions(bays).find((o) => o.mode === 'Along hull' || o.mode === 'Lengthen')?.site;
+    if (!target) return false;
+    const option = extensions(bays).find((o) => same(o.site, target) && o.site.via === target.via);
+    if (!option) return false;
+    task.site = { ...option.site };
   }
   if (stored && isMiner(id)) {
     task.refitLevel = g.storedLevels[id] ?? 1;
     Reflect.deleteProperty(g.storedLevels, id);
     g.stowed = g.stowed.filter((m) => m !== id);
-  } else g.credits -= price(level, id);
+  } else g.credits -= price(level, id, copy);
   if (g.order) {
     g.queue.push(task);
     note(g, 'Queued · ' + equipment[id].name);
@@ -329,7 +387,10 @@ export function launch(g: Game, b: Body) {
     return false;
   const total =
     (b.kind === 'field' ? 75 : b.kind === 'wreck' ? 38 : 20) /
-    (1 + g.level.bridge * 0.1 + 0.05 * trained('survey', expeditions(g.career)));
+    (1 +
+      g.level.bridge * 0.1 +
+      0.05 * trained('survey', expeditions(g.career)) +
+      (b.kind === 'wreck' ? bonus(g, 'salvageDrone') : 0));
   if (b.kind !== 'survey') g.remaining[b.id] = remaining(g, b) - 1;
   g.missions.push({ target: b, left: total, total });
   note(g, b.kind === 'field' ? 'Sector probe launched' : 'Survey bot dispatched');
@@ -344,7 +405,7 @@ function explore(g: Game, dt: number) {
     if (b.kind === 'wreck') {
       g.career.recovered++;
       g.bots.push(null);
-      note(g, 'Recovered a helper bot · Crew of ' + g.bots.length);
+      note(g, 'Recovered ' + botAt(g.bots.length - 1).name + ' · Crew of ' + g.bots.length);
     } else if (b.kind === 'field' || b.kind === 'planet') {
       g.career.probes++;
       const units = 6 + 2 * g.level.hangar;
@@ -371,25 +432,38 @@ export function surveyStatus(g: Game, b: Body) {
 }
 function production(g: Game, dt: number) {
   if (g.order) {
-    g.order.left -= dt;
+    g.order.left -=
+      dt * (1 + bonus(g, g.order.id === 'room' || room(g.order.id) ? 'buildBot' : 'repairBot'));
     if (g.order.left <= 0) {
       const { id } = g.order;
+      const copy = repeatable(id) && g.level[id] > 0 && g.slots[g.order.bay] === null;
       install(g, g.order);
       if (g.order.site) g.deck = g.order.site.deck;
       else if (room(id)) g.deck = g.bays[g.order.bay]?.deck ?? 0;
-      if (id === 'workshop') g.bots.push(null);
+      if (id === 'workshop') {
+        const count = copy ? g.level.workshop : g.slots.filter((id) => id === 'workshop').length;
+        for (let i = 0; i < count; i++) g.bots.push(null);
+      }
       if (!g.order.refitLevel) {
         g.career.installs++;
         gain(g, 10, 2);
       }
       const recipe = recipes.find((r) => r.id === id && r.min === g.level[id]);
-      if (recipe) g.sell = g.sell.filter((i) => !recipe.input.includes(i));
+      if (recipe && !copy) g.sell = g.sell.filter((i) => !recipe.input.includes(i));
       g.order = g.queue.shift() ?? null;
       unload(g);
       note(g, equipment[id].name + ' installed');
     }
   }
   const before = g.processed;
+  if (g.garden.meals > 0 && g.garden.buff === 0) {
+    const t = dayTime(g.time).t;
+    if ((t >= 212 && t < 232) || (t >= 668 && t < 692) || (t >= 1181 && t < 1200)) {
+      g.garden.meals--;
+      g.garden.buff = 240;
+      note(g, 'Garden meal · +25% XP and +15% production for 4 min');
+    }
+  }
   const paid = manage(g, dt);
   if (g.processed > before) gain(g, 3 * (g.processed - before), g.processed - before);
   if (paid) gain(g, 5, 1);
@@ -397,23 +471,10 @@ function production(g: Game, dt: number) {
 }
 export const maxTurnRate = 0.92;
 export type Controls = { turn: number; throttle: number; brake: boolean; heading?: number };
-// Crew routines use simulation time, including after a save is restored.
-export function watch(g: Game, child: boolean) {
-  const t = (g.time + (child ? 65 : 0)) % 164;
-  const walk = Math.min(1, Math.max(0, Math.min(t - 87, 156 - t) / 8));
-  const rest = Math.min(1, Math.max(0, Math.min(t - 96, 147 - t) / 2));
-  const activity =
-    rest > 0.95
-      ? 'Sleeping'
-      : walk
-        ? 'Off duty'
-        : child
-          ? t < 45
-            ? 'Watching Pip'
-            : 'Visiting the bridge'
-          : 'On watch';
-  return { walk, rest, activity, t };
-}
+import {
+  dayTime,
+} from './family.ts';
+export { watch } from './family.ts';
 export function tick(g: Game, input: Controls, dt: number) {
   const beforeLevel = rank(g.career.xp).level;
   g.time += dt;

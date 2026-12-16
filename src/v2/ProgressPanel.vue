@@ -137,8 +137,8 @@ const projects = computed(() =>
       <div
         class="item"
       >
-        <strong>Metallurgy · Mk {{ 1 + Math.min(3, Math.floor(game.research / 50)) }}</strong><small>Each 50 batches or five surveys replace refined goods with a better grade. +25% base
-          value per grade.</small>
+        <strong>Metallurgy · Mk {{ 1 + Math.min(3, Math.floor(game.research / 50)) }}</strong><small>Each 50 processed units or five surveys replace refined goods with a better grade. +25%
+          base value per grade.</small>
         <div
           class="bar"
         >

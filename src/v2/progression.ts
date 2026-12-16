@@ -110,12 +110,16 @@ export function research(g: Game, points: number) {
   if (c.points[c.focus] >= maxPoints)
     c.focus = fields.find((id) => c.points[id] < maxPoints) ?? c.focus;
 }
+import {
+  bonus,
+} from './bots.ts';
 export function gain(g: Game, xp: number, rp: number) {
   const c = g.career,
     previous = rank(c.xp).level;
-  c.xp += Math.round(xp * (1 + 0.15 * g.level.quarters) * 100) / 100;
+  c.xp +=
+    Math.round(xp * (1 + 0.15 * g.level.quarters + (g.garden.buff > 0 ? 0.25 : 0)) * 100) / 100;
   const levels = rank(c.xp).level - previous;
-  research(g, rp * (1 + g.level.lab * 0.5) + levels * 5);
+  research(g, rp * (1 + g.level.lab * 0.5 + bonus(g, 'researchBot')) + levels * 5);
 }
 type Goal = { name: string; hint: string; need: number; value: (g: Game) => number };
 export const goals: Goal[] = [

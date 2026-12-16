@@ -6,6 +6,7 @@ import {
   ExtrudeGeometry,
   Float32BufferAttribute,
   Group,
+  LatheGeometry,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
@@ -13,6 +14,7 @@ import {
   Shape,
   SphereGeometry,
   TubeGeometry,
+  Vector2,
   Vector3,
 } from 'three';
 import {
@@ -22,17 +24,43 @@ import {
   mergeGeometries,
 } from 'three/addons/utils/BufferGeometryUtils.js';
 
+import type {
+  LifePose,
+} from './family.ts';
+import {
+  metalFinish,
+  metalUV,
+} from './finish.ts';
 export type CrewId = 'Callum' | 'Ellie' | 'Pip';
 const padded = new RoundedBoxGeometry(1, 1, 1, 1, 0.23);
 const hard = new RoundedBoxGeometry(1, 1, 1, 1, 0.085);
 const face = new RoundedBoxGeometry(1, 1, 1, 2, 0.33);
 const orb = new SphereGeometry(0.5, 18, 12);
 const stitch = new SphereGeometry(0.5, 8, 5);
-const seam = 0x202631,
-  liner = 0x47515c,
-  trim = 0xb5b2a5,
-  boot = 0x292a30,
+const seam = 0x382d29,
+  boot = 0x71432e,
   trousers = 0x353844;
+// Tailored sections with a varying radius, from hem to shoulders.
+function profile(sections: [number, number][]) {
+  return new LatheGeometry(
+    sections.map(([r, z]) => new Vector2(r, z)),
+    28,
+  ).rotateX(Math.PI / 2);
+}
+const jumper = profile([
+  [0, 1],
+  [5.8, 1],
+  [6.45, 1.6],
+  [6.5, 2.8],
+  [7, 3.5],
+  [6.85, 4.2],
+  [7.2, 6],
+  [7.42, 10],
+  [7.17, 11.8],
+  [6.3, 12.8],
+  [4.4, 13.7],
+  [0, 13.7],
+]);
 function emblem() {
   const shape = new Shape();
   for (let i = 0; i < 10; i++) {
@@ -69,7 +97,12 @@ function curl(points: number[][], radius: number) {
 }
 const disc = new CylinderGeometry(0.5, 0.5, 1, 12).rotateX(Math.PI / 2);
 const fabric = new MeshStandardMaterial({ vertexColors: true, roughness: 0.76, metalness: 0.04 });
-const botAlloy = new MeshStandardMaterial({ vertexColors: true, roughness: 0.46, metalness: 0.61 });
+const botAlloy = metalFinish(0xffffff, 0.55, 0.54);
+botAlloy.vertexColors = true;
+const knit = metalFinish(0xffffff, 0, 0.96);
+knit.vertexColors = true;
+knit.bumpMap = knit.map;
+knit.bumpScale = 0.07;
 const indicators = new MeshBasicMaterial({ vertexColors: true });
 const night = 0x162335,
   slate = 0x334760,
@@ -110,7 +143,9 @@ function bone(
       pose.rotation.set(pitch, lean, yaw);
       pose.updateMatrix();
       piece.applyMatrix4(pose.matrix);
-      piece.deleteAttribute('uv');
+      metalUV(piece);
+      const uv = piece.getAttribute('uv');
+      for (let j = 0; j < uv.count; j++) uv.setXY(j, uv.getX(j) * 3, uv.getY(j) * 3);
       const count = piece.getAttribute('position').count;
       const tint = new Color(color);
       const colors = new Float32Array(count * 3);
@@ -124,16 +159,23 @@ function bone(
   }
   const mesh = new Mesh(
     geometry,
-    id === 'Pip lamp' || id === 'Pip eyes' ? indicators : id.startsWith('Pip') ? botAlloy : fabric,
+    id === 'Pip lamp' || id === 'Pip eyes'
+      ? indicators
+      : id.startsWith('Pip')
+        ? botAlloy
+        : /torso|boot|sleeve/.test(id)
+          ? knit
+          : fabric,
   );
+  mesh.name = id;
   mesh.castShadow = mesh.receiveShadow = true;
   return mesh;
 }
 
 function human(name: 'Callum' | 'Ellie') {
   const child = name === 'Ellie';
-  const suit = child ? 0x98512f : 0x495664,
-    accent = child ? 0xd0b489 : 0xb56136;
+  const wool = child ? 0xf0d4a2 : 0xd5b88f,
+    rib = child ? 0xc4946c : 0xab835d;
   const hair = child ? 0xd59b53 : 0x4f3024,
     highlight = child ? 0xf5c787 : 0x734733;
   const model = new Group(),
@@ -143,39 +185,36 @@ function human(name: 'Callum' | 'Ellie') {
   upper.position.z = hip;
   upper.add(
     bone(name + ' torso', (b) => {
-      // Tailored flight coveralls, raised seals, webbing and a zipped utility pocket.
-      b(trousers, 0, 0, 0, 10.8, 8.5, 5);
-      b(suit, 0, 0, 7, 13.6, 10, 14, face);
-      b(seam, 0, 0, 2, 13.6, 10.6, 2.3, padded);
-      b(trim, 0, -5.45, 2, 3.1, 0.8, 1.85, hard);
-      b(accent, 0, 0, 12.5, 13.7, 10.1, 3, padded);
-      b(seam, 0, 0, 13.6, 11.6, 10.6, 2.3, disc);
-      b(trim, 0, 0, 14.35, 11.8, 10.7, 0.74, disc);
-      b(skin, 0, 0, 14.4, 6.4, 6.5, 3, disc);
-      b(trim, 0, -5, 7.4, 0.4, 0.35, 8, hard);
-      b(liner, 0, 5.1, 8, 9, 3, 10, hard);
-      b(seam, 0, 6.7, 8, 7, 1, 8, hard);
-      for (let i = -2; i <= 2; i++) b(trim, 0, 7.3, 8 + i * 1.3, 5, 0.3, 0.45, hard);
-      for (const s of [-1, 1]) {
-        b(seam, s * 4.6, 0, 12.8, 1.9, 10.7, 2.8, padded);
-        b(seam, s * 4.6, -4.7, 8.4, 1.9, 1.3, 9.5, hard, s * 0.055);
-        b(trim, s * 4.65, -5.5, 10.5, 1.96, 0.54, 1.15, hard);
-        b(accent, s * 5.7, -2.9, 2.2, 2.9, 4.8, 3.2, hard);
-        b(liner, s * 5.7, -5, 2.2, 2.4, 0.9, 2, hard);
-      }
-      if (child) b(0xffd398, 0, -5.26, 8, 7, 1.2, 6.7, emblem());
-      else {
-        b(seam, 0, -5.2, 8, 6.4, 1.4, 4.3, hard);
-        b(liner, 0, -6.01, 8, 5.6, 0.4, 3.4, hard);
-        b(0x90cfdd, -0.6, -6.3, 8.6, 3.3, 0.35, 0.97, hard);
-        for (let i = -1; i <= 1; i++)
-          b(i === 1 ? brass : trim, i * 1.5, -6.3, 7.4, 0.85, 0.3, 0.5, hard);
-      }
+      b(trousers, 0, 0, 0, 11.3, 8.4, 5, orb);
+      b(wool, 0, 0, 0, 1, 0.73, 1, jumper);
+      b(skin, 0, 0, 14, 6.4, 6, 4, disc);
+      b(seam, 0, 0, 13.6, 9.8, 8.1, 1.7, disc);
+      for (const z of [1.62, 2.37, 13.1])
+        b(rib, 0, 0, z, z > 10 ? 10.9 : 13.15, z > 10 ? 8.5 : 9.78, 0.48, disc);
+      if (child) b(0x31435b, 0, -5.38, 8, 8.7, 2.0, 8.6, emblem());
+      else
+        for (let i = 0; i < 18; i++) {
+          const a = (i * Math.PI) / 9;
+          for (const s of [-1, 1])
+            b(
+              rib,
+              7.13 * Math.sin(a),
+              5.25 * Math.cos(a),
+              7.8 + s * 0.6,
+              1.1,
+              0.5,
+              1.94,
+              padded,
+              s * 0.67,
+              0,
+              -a,
+            );
+        }
     }),
   );
   const head = bone(name + ' head', (b) => {
     b(skin, 0, 0, 0, 15.8, 14, 15, new SphereGeometry(0.5, 32, 24));
-    b(skin, 0, -1.8, -1.2, 13.7, 11.6, 11, face);
+    b(skin, 0, -1.86, -1.2, 14.65, 12.1, 12.1, orb);
     b(hair, 0, 2.45, 2, 18.2, 14, 17, orb);
     for (const s of [-1, 1]) {
       b(skin, s * 7.1, -1, -1.3, 3.6, 3.5, 4.5, orb);
@@ -288,37 +327,10 @@ function human(name: 'Callum' | 'Ellie') {
           ),
         );
     }
-    // Ear cups and a curved communications band follow the crown in the overhead view.
-    b(
-      seam,
-      0,
-      0,
-      0,
-      1,
-      1,
-      1,
-      curl(
-        [
-          [-9.5, 1, 0],
-          [-9.5, 1, 6],
-          [-6, 1, 10.4],
-          [0, 1, 11.6],
-          [6, 1, 10.4],
-          [9.5, 1, 6],
-          [9.5, 1, 0],
-        ],
-        1.55,
-      ),
-    );
-    for (const s of [-1, 1]) {
-      b(seam, 9.1 * s, 0, -0.5, 8.2, 8.2, 3.4, disc, Math.PI / 2);
-      b(accent, 10.8 * s, 0, -0.5, 6.9, 6.9, 2, disc, Math.PI / 2);
-      b(liner, 11.94 * s, 0, -0.5, 4.6, 4.6, 0.65, disc, Math.PI / 2);
-      b(trim, 12.34 * s, 0, 0.1, 1, 3, 0.48, disc, Math.PI / 2);
-    }
-    if (!child) {
+    // A few broader swept locks break up the radial crown from the flight camera.
+    for (let i = -2; i <= 2; i++)
       b(
-        seam,
+        i === 1 ? highlight : hair,
         0,
         0,
         0,
@@ -327,16 +339,15 @@ function human(name: 'Callum' | 'Ellie') {
         1,
         curl(
           [
-            [10.9, -1, -1],
-            [10, -7, -2.2],
-            [7, -9, -3.5],
-            [4, -9, -3.5],
+            [6, 3 + i, 6],
+            [3, 1 + i * 1.8, 8.8],
+            [-1, -1 + i * 1.78, 10],
+            [-5, -3 + i * 1.55, 8.9],
+            [-9, -2 + i * 1.6, 5.4],
           ],
-          0.48,
+          1.6,
         ),
       );
-      b(boot, 3.9, -9, -3.5, 3.4, 1.8, 1.8, padded);
-    }
     b(0xf6a16e, 0, -7.66, -1.2, 1.6, 1.7, 1.3, orb);
     b(
       0x833e2c,
@@ -359,7 +370,7 @@ function human(name: 'Callum' | 'Ellie') {
     );
   });
   head.position.z = 20.5;
-  head.scale.setScalar(child ? 0.92 : 0.72);
+  head.scale.setScalar(child ? 0.91 : 0.69);
   upper.add(head);
   const eyes = bone(name + ' eyes', (b) => {
     for (const s of [-1, 1]) {
@@ -371,127 +382,359 @@ function human(name: 'Callum' | 'Ellie') {
   head.add(eyes);
   eyes.position.set(0, -7.54, 0.02);
   const limbs = [-1, 1].map((s) => {
-    const arm = bone(name + ' sleeve', (b) => {
-      b(suit, 0, 0, -2.3, 6.5, 8.2, 10, orb);
-      b(accent, 0, 0, 0.6, 6.8, 8.1, 5.4, padded);
-      b(trim, 0, 0, -1.2, 6.85, 8.17, 0.95, hard);
-      b(seam, s * 3.1, -0.5, 0.6, 0.8, 4, 3.7, hard);
-      b(child ? brass : trim, s * 3.61, -0.5, 0.6, 0.3, 2.8, 1.2, hard);
-      b(liner, 0, 0, -5.4, 6.15, 7.7, 4.5, padded);
-      b(seam, 0, 0, -7.4, 6.2, 7.4, 1.5, hard);
-      b(accent, 0, 0, -6.5, 6.3, 7.8, 0.67, hard);
-      const glove = child ? skin : boot;
-      b(glove, 0, -0.3, -9.5, 4, 5, 5, face);
-      for (let i = -1; i <= 1; i++) b(glove, i * 1.1, -1.28, -10.5, 1.3, 2.6, 2.9, orb);
-      b(glove, -s * 1.42, -2.25, -9.43, 2.25, 2.2, 2.86, orb);
+    const arm = bone(name + ' shoulder ' + s, (b) => {
+      b(wool, 0, 0, -1.76, 6.2, 7.4, 8.55, orb);
+      b(wool, 0, 0, -3.5, 5.3, 6.4, 3.2, disc);
+      b(rib, s * 2.46, 0.7, -3.44, 1.04, 3.84, 3.4, orb);
     });
-    arm.position.set(7.5 * s, 0, 10);
-    arm.rotation.y = -s * 0.13;
+    const elbow = bone(name + ' cuff ' + s, (b) => {
+      b(wool, 0, 0, -1.48, 5.58, 6.18, 6.17, orb);
+      for (const z of [-2.15, -2.73, -3.35])
+        b(z === -3.35 ? rib : wool, 0, 0, z, 5.18, 5.87, 0.63, disc);
+      b(skin, 0, -0.3, -5.45, 4.32, 4.81, 5, orb);
+      for (let j = -1; j <= 1; j++) b(skin, j * 1.1, -1.22, -6.8, 1.3, 2.64, 2.87, orb);
+      b(skin, -s * 1.54, -2.18, -5.67, 2.31, 2.17, 2.89, orb);
+    });
+    arm.position.set(s * 7.4, 0, 10.6);
+    elbow.position.z = -4.05;
+    if (s > 0) {
+      const grip = new Object3D();
+      grip.name = 'Grip';
+      grip.position.set(-1, -2.6, -5.55);
+      elbow.add(grip);
+    }
+    arm.add(elbow);
     upper.add(arm);
-    const leg = bone(name + ' boot', (b) => {
-      b(trousers, 0, 0, -5.5, 5.7, 7.4, 12, padded);
-      b(liner, 0, -3.4, -6.1, 4.8, 1.55, 4.1, face);
-      b(accent, 0, 0, -8.2, 6.1, 7.7, 0.85, hard);
-      b(seam, s * 2.6, 0, -3.9, 1.4, 5, 4.2, hard);
-      b(boot, 0, -0.24, -11, 6, 7.7, 5.5, padded);
-      b(0x181b24, 0, -0.24, -9.38, 6.1, 7.8, 0.98, hard);
-      b(0x454644, 0, -2.8, -12.2, 6.1, 7.4, 4.1, face);
-      for (let i = 0; i < 3; i++)
-        b(0x888578, 0, -4.4 - i * 0.32, -10.14 - i * 0.4, 3.6, 0.51, 0.48, padded, 0.12);
-      b(0x16191c, 0, -1.4, -14, 6.5, 10, 1, hard);
+    const leg = bone(name + ' thigh ' + s, (b) => {
+      b(trousers, 0, 0, -3.3, 5.95, 7.1, 6.63, disc);
+      b(trousers, 0, 0, -5.95, 6, 7.2, 5.8, orb);
+      b(0x53515a, s * 2.77, 0, -3.1, 0.51, 1.3, 6.2, orb);
+      b(0x986849, 0, -3.27, -6.1, 4, 1.4, 3.8, orb);
+      for (let i = 0; i < 11; i++) {
+        const a = (i / 11) * Math.PI * 2;
+        b(
+          0xcfa676,
+          1.55 * Math.sin(a),
+          -3.78,
+          -6.1 + 1.47 * Math.cos(a),
+          0.22,
+          0.3,
+          0.56,
+          stitch,
+          a,
+        );
+      }
     });
-    leg.position.set(3.05 * s, 0, hip);
-    leg.scale.z = hip / 14.5;
-    model.add(leg);
-    return { s, arm, leg };
+    const knee = bone(name + ' boot ' + s, (b) => {
+      b(trousers, 0, 0, -1.23, 5.21, 6.4, 3.4, disc);
+      b(boot, 0, -0.18, -4.7, 5.85, 7.18, 5, disc);
+      b(0x4b3229, 0, -0.18, -2.55, 6.04, 7.46, 1, disc);
+      b(boot, 0, -2.8, -5.6, 6.6, 8.76, 4.7, orb);
+      for (let i = 0; i < 3; i++)
+        b(0xb99d7b, 0, -4.4 - i * 0.32, -3.54 - i * 0.4, 3.6, 0.51, 0.48, padded, 0.12);
+      b(0x2d211d, 0, -1.6, -7.31, 6.5, 10.55, 1.46, disc);
+    });
+    knee.position.z = -6.6;
+    leg.add(knee);
+    leg.position.set(s * 3.12, 0, hip);
+    const hips = new Group();
+    hips.scale.z = hip / 14.5;
+    leg.position.z = 14.5;
+    hips.add(leg);
+    model.add(hips);
+    return { arm, elbow, leg, knee, s };
   });
   model.scale.setScalar(child ? 0.56 : 0.91);
-  const animate = (time: number, pace: number) => {
+  function animate(time: number, pace: number, pose?: LifePose) {
+    const rest = pose?.rest ?? 0,
+      sit = pose?.sit ?? 0,
+      act = pose?.act;
     const t = time + (child ? 1.5 : 0),
-      stride = Math.sin(t * 6.8) * pace;
-    upper.position.z = hip + 0.24 * Math.sin(2.65 * t) + Math.abs(stride) * 0.48;
-    head.rotation.z = Math.sin(t * 1.3) * 0.23;
-    head.rotation.x = -0.13 + Math.sin(t * 2.2) * 0.04;
-    eyes.scale.z = Math.max(0.09, Math.min(1, Math.abs(Math.sin(t * 0.84)) * 16));
-    for (const { s, arm, leg } of limbs) {
-      leg.rotation.x = stride * s * 0.41;
-      arm.rotation.x = -0.12 - stride * s * 0.32 + Math.sin(2 * t) * 0.06;
+      f = t * (child ? 9.7 : 6.28),
+      stride = Math.sin(f) * pace;
+    const wave = Math.sin(t * 4.7),
+      slow = Math.sin(t * 1.77);
+    const pilot = act === 'pilot';
+    const crouch =
+      act === 'kneel' || act === 'build' || act === 'play' || act === 'help' || act === 'pick';
+    const reading = act === 'read' || act === 'knit' || act === 'draw';
+    const handling =
+      act === 'work' ||
+      act === 'plant' ||
+      act === 'wash' ||
+      act === 'inspect' ||
+      act === 'water' ||
+      act === 'eat';
+    const dance = act === 'dance',
+      fly = act === 'fly';
+    const kick =
+      act === 'football' ? Math.pow(Math.max(0, Math.cos(((pose?.phase ?? 0) % 3) * 2.09)), 8) : 0;
+    const bend = sit > 0.5 ? 0 : crouch ? 0.8 : act === 'rest' ? 0.4 : handling ? 0.34 : 0;
+    const awake = 1 - rest;
+    const bob = (0.27 * Math.sin(t * 2.36) + 0.59 * Math.cos(f * 2) * pace) * awake;
+    upper.position.z = hip + bob - bend * 3.9;
+    upper.rotation.z = -stride * 0.128 + slow * (dance ? 0.34 : 0.075) * awake;
+    upper.rotation.y = (dance ? wave * 0.19 : stride * 0.084) + slow * 0.028;
+    upper.rotation.x = (pilot ? 0.09 : bend * 0.56) + (reading ? 0.16 : 0) + pace * 0.12;
+    head.rotation.z = awake * (0.17 * Math.sin(t * 1.13) + 0.12 * Math.sin(t * 0.41));
+    head.rotation.x =
+      awake * ((reading || handling ? 0.35 : act === 'rest' ? 0.51 : -0.11) + slow * 0.07);
+    head.rotation.y = awake * Math.cos(t * 1.3) * 0.09;
+    eyes.scale.z = Math.max(
+      0.075,
+      Math.min(act === 'rest' ? 0 : awake, Math.abs(Math.sin(t * 0.84)) * 17),
+    );
+    for (const { arm, elbow, leg, knee, s } of limbs) {
+      const flex = Math.max(0, s * Math.cos(f)) * pace;
+      leg.visible = rest < 0.93;
+      leg.rotation.z = s * (0.09 + sit * 0.07);
+      leg.rotation.x =
+        -sit * 1.52 - bend + stride * s * 0.53 - flex * 0.36 - (s > 0 ? kick * 1.1 : 0);
+      knee.rotation.x =
+        sit * (1.52 + (child ? 0.32 * wave * s : 0)) +
+        bend * 1.71 +
+        flex * 0.83 +
+        (pose?.hop ?? 0) * 0.054;
+      leg.position.z = 14.5 - bend * 3.9;
+      let reach = -0.04 - stride * s * 0.54,
+        spread = 0.1,
+        curlAmount = 0.22 + (1 - pace) * (s > 0 ? 0.23 : 0.08);
+      if (pilot) {
+        reach = -0.94 + wave * 0.08 * s;
+        curlAmount = 0.65 + s * 0.11 * slow;
+      }
+      if (
+        reading ||
+        act === 'drink' ||
+        act === 'bubbles' ||
+        act === 'sing' ||
+        act === 'friend' ||
+        act === 'teddy-tea'
+      ) {
+        reach = -0.53 + 0.1 * wave;
+        curlAmount = reading ? 1.21 : 1.74 + 0.31 * slow;
+        spread = -0.17;
+      }
+      if (handling || crouch) {
+        reach = -0.88 + wave * s * 0.37;
+        curlAmount = 0.81 + Math.cos(t * 4.7) * 0.46;
+        spread = -0.06;
+      }
+      if (
+        act === 'wave' ||
+        act === 'point' ||
+        act === 'paper-plane' ||
+        act === 'reach' ||
+        act === 'invite'
+      ) {
+        if (s > 0) {
+          reach = act === 'wave' ? -2.36 : -1.64;
+          spread = act === 'wave' ? 0.54 + 0.36 * wave : 0.12;
+          curlAmount = 0.25 + 0.1 * slow;
+        }
+      }
+      if (act === 'water' || act === 'plant') {
+        reach = -1.12 + slow * 0.23;
+        curlAmount = 0.46 + slow * 0.32;
+        spread = -0.23;
+      }
+      if (dance || fly) {
+        spread = fly ? 1.45 : 1.18 + wave * s * 0.69;
+        curlAmount = 0.12;
+        reach = 0;
+      }
+      if (act === 'lift' || act === 'carry' || (pose?.at === 1417 && !child && pose.phase < 1.6)) {
+        reach = -1.24;
+        curlAmount = 0.93;
+      }
+      arm.rotation.set(reach * awake, -s * spread, 0);
+      elbow.rotation.x = -curlAmount * awake;
     }
-  };
+  }
   return { model, animate };
 }
-
-function pip() {
-  const model = new Group();
-  model.add(
-    bone('Pip chassis', (b) => {
-      b(slate, 0, 0, 5, 13, 10, 9);
-      b(rust, 0, -4, 6, 8, 3, 5);
-      b(cream, 0, -5.8, 6, 4, 1, 1, hard);
-      b(0x76352b, 7, -0.3, 5.3, 5.2, 13.5, 2.6, padded);
-      for (const y of [-4.3, 4.3]) {
-        b(0x482724, 7, y, 2.6, 4.5, 4.5, 4.3, disc, Math.PI / 2);
-        b(cream, 9.3, y, 2.6, 2.1, 2.1, 0.62, disc, Math.PI / 2);
-      }
+// A low four-wheel cargo tug. The optics swivel independently of the sprung deck.
+import {
+  botAt,
+} from './bots.ts';
+function pip(index: number) {
+  const model = new Group(),
+    deck = new Group();
+  const enamel = 0xc9b995,
+    rubber = 0x211e1e;
+  model.add(deck);
+  const base = bone('Pip undercarriage', (b) => {
+    b(slate, 0, 0, 4, 13, 16, 4.4, padded);
+    for (const s of [-1, 1]) {
+      b(night, 0, s * 5.4, 3.2, 2.6, 2.6, 17, disc, Math.PI / 2);
+      b(rust, s * 6, 0, 6, 1.3, 16.8, 2.7, hard);
+      b(brass, s * 6.3, -7.2, 6, 2.1, 2.1, 1, disc);
+    }
+    b(0x665b4c, 0, 1, 6.1, 11.7, 14, 2.8, padded);
+    b(0x27262a, 0, 3.6, 7.8, 10.4, 8.5, 1, hard);
+    for (let i = -2; i <= 2; i++) b(0x807763, 2 * i, 4, 8.4, 0.61, 7, 0.55, hard);
+    b(slate, 0, -3.83, 8.3, 8, 8, 3, disc);
+    b(brass, 0, -3.83, 10.1, 6.8, 6.8, 1.1, disc);
+    b(night, 0, -3.83, 11.4, 4.7, 4.7, 2.4, disc);
+    for (const s of [-1, 1]) {
+      b(enamel, 0, s * 8.6, 5.3, 14.8, 1.4, 2, padded);
+      for (let i = -2; i <= 2; i++) b(0x463328, 2.5 * i, s * 9.33, 5.3, 1, 0.2, 2, hard, -0.4);
+    }
+  });
+  deck.add(base);
+  const wheels: Mesh[] = [];
+  const forks: { s: number; clamp: Mesh }[] = [];
+  for (const s of [-1, 1]) {
+    for (const y of [-5.4, 5.4]) {
+      const wheel = bone('Pip hub ' + s, (b) => {
+        b(rubber, 0, 0, 0, 6.38, 6.38, 3.1, disc, Math.PI / 2);
+        for (let i = 0; i < 14; i++) {
+          const a = (i * Math.PI) / 7;
+          b(0x302b2a, 0, 3.07 * Math.cos(a), 3.07 * Math.sin(a), 3.39, 0.53, 0.77, hard, 0, a);
+        }
+        b(enamel, s * 1.58, 0, 0, 4.91, 4.91, 0.6, disc, Math.PI / 2);
+        b(slate, s * 1.92, 0, 0, 3.72, 3.72, 0.3, disc, Math.PI / 2);
+        b(brass, s * 2.21, 0, 0, 1.86, 1.86, 0.64, disc, Math.PI / 2);
+      });
+      wheel.position.set(s * 7.56, y, 3.33);
+      model.add(wheel);
+      wheels.push(wheel);
+    }
+    const clamp = bone('Pip arm ' + s, (b) => {
+      b(0x595956, 0, 0, 2, 1.49, 1.4, 6.4, padded);
+      b(rust, -s * 0.91, 0, 5.4, 3.42, 6.4, 1.46, padded);
+      b(brass, 0, 0, 0, 2.91, 2.91, 1.96, disc, Math.PI / 2);
+    });
+    clamp.position.set(s * 5.38, 4.3, 7.6);
+    deck.add(clamp);
+    forks.push({ s, clamp });
+  }
+  const camera = bone('Pip survey head', (b) => {
+    b(0x3d4143, 0, 0, 0, 14, 10.6, 10.7, orb);
+    b(
+      enamel,
+      0,
+      0,
+      0,
+      1,
+      0.77,
+      1,
+      profile([
+        [0, -4.9],
+        [4, -4.9],
+        [6, -4],
+        [7.16, -2.4],
+        [7.13, 1.67],
+        [6.49, 3.48],
+        [5.01, 4.59],
+        [3.6, 5.1],
+        [0, 5.1],
+      ]),
+    );
+    b(0x302d2b, 0, -3.7, 0, 12.7, 5.7, 8.3, face);
+    for (const s of [-1, 1]) {
+      b(rust, s * 6.72, 0, 0, 7.23, 7.23, 1.8, disc, Math.PI / 2);
+      b(brass, s * 7.73, 0, 0, 4.33, 4.33, 0.63, disc, Math.PI / 2);
+      b(slate, s * 8.15, 0, 0, 2.2, 2.2, 0.47, disc, Math.PI / 2);
+    }
+    b(brass, -1.1, -6.2, 0, 8.1, 8.1, 2.6, disc, 0, Math.PI / 2);
+    b(night, -1.1, -7.6, 0, 7, 7, 1.44, disc, 0, Math.PI / 2);
+    b(0x195375, -1.1, -8.41, 0, 6.1, 1.54, 6.1, orb);
+    b(0x8b4626, 0, 0, 5, 5.92, 5, 0.77, disc);
+    b(cream, -0.55, 0, 5.41, 0.87, 4, 0.14, hard);
+    b(slate, -4.67, 1.52, 5.76, 0.56, 0.56, 6.41, disc);
+    for (let i = 0; i < 3; i++) b(slate, 4.02, -0.24 + i, 4.32, 1.62, 0.5, 0.42, hard, 0.54);
+  });
+  const lens = bone('Pip eyes', (b) => {
+    b(0x5ac8e2, 0, 0, 0, 3.48, 0.73, 3.48, orb);
+    b(0xf6fffe, -0.43, -0.27, 0.5, 1.81, 0.32, 1.81, orb);
+    b(0xe9fafe, 1.45, -0.22, 1.6, 0.64, 0.48, 0.64, orb);
+  });
+  lens.position.set(-1.1, -9, 0);
+  const light = bone('Pip lamp', (b) => {
+    b(0xffb25d, -4.67, 1.52, 9, 1.66, 1.66, 1.93, orb);
+    for (let i = 0; i < 3; i++)
+      b(i === 2 ? 0xffe699 : 0xff8e49, 4.21, -6.44, 1.38 - i * 1.3, 1.24, 0.36, 0.71, hard);
+  });
+  const role = botAt(index).role;
+  if (index > 0) {
+    const colors = {
+      haulBot: 0xd69b54,
+      repairBot: 0xdf6936,
+      salvageDrone: 0xb3cfd8,
+      researchBot: 0x77bed5,
+      utilityBot: 0x86bc80,
+      buildBot: 0xe8ac37,
+      miningDrone: 0xb891c4,
+    };
+    const paint = colors[role];
+    const kit = bone('Pip ' + role, (b) => {
       for (const s of [-1, 1]) {
-        if (s > 0) continue;
-        b(night, 7 * s, 0, 4, 8, 8, 4.2, disc, Math.PI / 2);
-        b(0x647491, 9 * s, 0, 4, 5, 5, 1.4, disc, Math.PI / 2);
-        b(brass, s * 9.8, 0, 4, 2.6, 2.6, 0.6, disc, Math.PI / 2);
+        b(paint, 6.2 * s, -2, 10, 2.3, 7, 4.2, padded);
+        if (role === 'salvageDrone' || role === 'miningDrone') {
+          b(slate, s * 9, 0, 12, 6, 7, 4, disc);
+          b(paint, s * 9, 0, 14, 5.2, 5.2, 2, disc);
+          b(cream, s * 9, 0, 15, 3, 3, 1, disc);
+          if (role === 'miningDrone') b(paint, s * 8, -5, 10, 3, 3, 8, disc, Math.PI / 2);
+        }
+        if (role === 'repairBot' || role === 'buildBot') {
+          b(paint, s * 8, -4, 10, 2, 2, 10, disc, 1.2);
+          b(
+            role === 'buildBot' ? brass : cream,
+            s * 8,
+            -9,
+            12,
+            role === 'buildBot' ? 5 : 2,
+            3,
+            4,
+            hard,
+          );
+        }
+        if (role === 'utilityBot' || role === 'haulBot') {
+          b(paint, s * 7, 5, 10, 3.5, 3.5, role === 'utilityBot' ? 9 : 4, disc);
+          b(brass, s * 7, 5, 14, 2.5, 2.5, 1, disc);
+        }
       }
-    }),
-  );
-  const head = bone('Pip head', (b) => {
-    b(0x47515d, 0, 0, 0, 16.5, 13, 12, padded);
-    b(0xb49a78, 0, 0, 3.9, 16.8, 13.3, 2.6, padded);
-    b(0x313a4b, 0, 0, 6.9, 7.7, 2, 1.7, hard);
-    for (const s of [-1, 1]) {
-      b(brass, 6.6 * s, -6.36, -3.35, 1.3, 0.85, 1.3, orb);
-      b(0x434c51, 3 * s, 0, 6.1, 1.5, 2, 2.4, hard);
-    }
-    b(0x777774, 0, 0, 5.25, 15, 12, 1.7, hard);
-    for (let i = -2; i <= 2; i++) b(night, 2 * i, 3, 6.2, 1, 3, 0.7, hard);
-    for (const s of [-1, 1]) {
-      b(0x989388, 6.5 * s, 0, 6.2, 1.2, 10, 0.9, hard);
-      b(brass, 6.5 * s, -4, 6.8, 1, 1, 0.5, disc);
-      b(slate, 8.5 * s, -5, -4, 2, 7, 2, hard);
-      b(brass, 8.5 * s, -8, -4, 2.5, 2.5, 2.5, disc);
-      b(0x969699, 7 * s, -9, -4, 4.5, 1.6, 2, hard);
-    }
-    for (const s of [-1, 1]) {
-      b(rust, 8.2 * s, 0, 0, 2.8, 10, 8, hard);
-      b(0xada996, 8.2 * s, 0, 4.7, 2.7, 10, 1.3, hard);
-      b(brass, 8.2 * s, 2, 5.5, 2.9, 2, 0.6, hard);
-    }
-    b(0x091622, 0, -5.8, 0, 14, 3.4, 9, padded);
-    b(slate, 5, 3, 8, 0.85, 0.85, 6, disc);
-    b(brass, 5, 3, 11, 3, 3, 3, orb);
-    for (const s of [-1, 1]) b(rust, 8 * s, 0, -1, 4.4, 4.4, 2, disc, Math.PI / 2);
+      if (role === 'researchBot') {
+        b(brass, 6, 4, 17, 1, 1, 11, disc);
+        b(paint, 6, 4, 22, 7, 7, 2, disc, 0.38);
+        b(cream, 6, 4, 24, 2, 2, 2, orb);
+      }
+    });
+    deck.add(kit);
+  }
+  camera.add(lens, light);
+  deck.add(camera);
+  const cargo = bone('Pip load', (b) => {
+    b(0x865032, 0, 0, 0, 8.5, 7.4, 6.73, padded);
+    for (const s of [-1, 1]) b(0xc09e6b, s * 2.74, 0, 0, 1.1, 7.62, 7.1, hard);
   });
-  head.position.z = 14;
-  model.add(head);
-  const eyes = bone('Pip eyes', (b) => {
-    for (const s of [-1, 1]) b(0xbceeff, s * 3, 0, 0, 2, 1, 5, padded);
-  });
-  const lamp = bone('Pip lamp', (b) => {
-    b(0xffb164, 5, 3, 12, 2.4, 2.4, 2.4, orb);
-    b(0xffca80, 0, -3.5, 6.5, 6, 1.15, 0.9, hard);
-    for (const s of [-1, 1]) b(0xbceaff, 3 * s, -6.95, 3.3, 2.2, 1.6, 1.1, hard);
-  });
-
-  head.add(eyes, lamp);
-  eyes.position.y = -7.65;
-  const animate = (time: number, pace: number) => {
-    head.rotation.z = 0.32 * Math.sin(time * 1.45);
-    head.rotation.y = Math.sin(time * 2.5) * 0.11;
-    head.rotation.x = -0.23;
-    head.position.z = 14 + 0.45 * Math.sin(time * (3 + pace * 4));
-    eyes.scale.z = Math.max(0.08, Math.min(1, Math.abs(Math.sin(time * 0.9)) * 17));
-  };
+  deck.add(cargo);
+  let previous = 0,
+    rotation = 0;
+  function animate(time: number, pace: number) {
+    const dt = Math.min(0.15, Math.max(0, time - previous));
+    previous = time;
+    const carrying = !!model.userData.carrying;
+    const lift = carrying ? 1 : 0;
+    cargo.visible = carrying;
+    cargo.position.set(0, 4.82, 12.27);
+    rotation += dt * pace * 14;
+    for (const wheel of wheels) wheel.rotation.x = rotation;
+    for (const { s, clamp } of forks)
+      clamp.rotation.x = carrying ? -0.16 : -1.13 + 0.13 * Math.sin(time * 2.2 + s);
+    camera.position.set(0, -3.82, 15.38 + 0.27 * Math.sin(time * 2.4) + lift * 0.64);
+    camera.rotation.z = (pace ? 0.15 : 0.63) * Math.sin(time * 1.62);
+    camera.rotation.x = -0.38 + 0.16 * Math.cos(time * 1.91) + pace * 0.24;
+    deck.position.z = 0.17 * Math.cos(rotation * 2) * pace;
+    lens.scale.setScalar(0.91 + 0.13 * Math.cos(time * 3.1));
+    light.visible = carrying || time % 2.4 < 2;
+  }
+  animate(0, 0);
   return { model, animate };
 }
-export function createCrew(id: CrewId) {
-  const figure = id === 'Pip' ? pip() : human(id);
+export function createCrew(id: CrewId, index = 0) {
+  const figure = id === 'Pip' ? pip(index) : human(id);
   figure.model.name = id;
   return figure;
 }

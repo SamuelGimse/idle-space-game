@@ -10,12 +10,14 @@ import type {
   Game,
 } from './game.ts';
 import {
+  aftLength,
+} from './layout.ts';
+import {
   engineMounts,
 } from './models.ts';
 import {
   exhaustX,
 } from './odyssey.ts';
-
 // Local +X points toward the bow. The hot end starts behind the lip of the bell.
 export function exhaust() {
   const group = new Group();
@@ -49,9 +51,9 @@ export function exhaust() {
       float edge=smoothstep(0.,.95,radial);
       float heat=(1.-smoothstep(.12,1.,along))*(.15+.85*edge);
       float ripple=.91+.09*sin(34.*along-25.*clock);
-      vec3 tint=mix(vec3(1.,.19,.028),vec3(1.,.65,.22),heat);
+      vec3 tint=mix(vec3(.04,.19,.95),vec3(.12,.75,1.),heat);
       tint=mix(tint,vec3(.87,.95,1.),smoothstep(.66,.91,heat));
-      gl_FragColor=vec4(tint,ripple*heat);
+      gl_FragColor=vec4(tint,ripple*heat*.86);
     }`,
   });
   const jets = [new Mesh(geometry, material), new Mesh(geometry, material)];
@@ -67,11 +69,15 @@ export function exhaust() {
         const y = mounts[i];
         jet.visible = y !== undefined;
         if (y === undefined) continue;
-        const radius = (g.design ? 13 : mounts.length === 1 ? 29 : 21) * Math.sqrt(g.thrust);
+        const radius = (g.design ? 13 : mounts.length === 1 ? 22 : 16) * Math.sqrt(g.thrust);
         const inset = g.design ? 3 : 17;
-        jet.position.set(g.design ? -218 + inset : exhaustX + inset, y, g.design ? -4 : 0);
+        jet.position.set(
+          (g.design ? -218 : exhaustX) - aftLength(g.bays) + inset,
+          y,
+          g.design ? -4 : 0,
+        );
         jet.scale.set(
-          inset + g.thrust * (124 + 6 * Math.sin(g.time * 34 + i) + 4 * Math.sin(g.time * 47)),
+          inset + g.thrust * (80 + 3 * Math.sin(g.time * 34 + i) + 4 * Math.sin(g.time * 47)),
           radius,
           radius,
         );

@@ -123,8 +123,8 @@ export function release(group: Group) {
 }
 export const engineMounts = (level: number) => (level > 0 ? [-39, 39] : [0]);
 import {
+  aftLength,
   bayPoint,
-  clearance as wingOffset,
 } from './layout.ts';
 export { bayPoint };
 function niceLight(
@@ -142,6 +142,7 @@ function niceLight(
 }
 import {
   antenna,
+  canopy,
   cargoLock,
   cockpit,
   machinery,
@@ -172,14 +173,15 @@ export function buildShip(g: Game) {
       0x9ac7ec,
     ][g.design] ?? gold;
   if (!g.design) {
-    p.group.add(deckFloor(design), machinery(g.level, g.slots, g.bays));
+    p.group.add(deckFloor(design, aftLength(g.bays)), machinery(g.level, g.slots, g.bays));
     const dish = antenna();
     if (g.bays.some((b) => b.root === 4)) dish.position.set(-7, -28, 0);
-    external.group.add(dish, cockpit(), cargoLock(g.level.pod));
+    external.group.add(dish, cockpit(), canopy(), cargoLock(g.level.pod));
     niceLight(external, 147, 8, 34, 0xff9a42, 1510, 76);
     niceLight(external, 162, -24, 29, 0xffad59, 790, 60);
     niceLight(p, -126, 0, 31, 0x83bed1, 460, 60);
-    niceLight(p, 32, 37, 29, 0xff9d4a, 880, 71);
+    niceLight(p, 60, 37, 32, 0xffb05e, 650, 61);
+    niceLight(p, -39, 38, 32, 0xffb466, 640, 69);
     niceLight(p, -58, -21, 26, 0xf5954c, 515, 59);
   } else {
     p.group.add(outerHull(design), deckFloor(design));
@@ -216,9 +218,11 @@ export function buildShip(g: Game) {
     }
   }
   b = external.part.bind(external);
-  if (!g.design)
-    external.group.add(propulsion(g.level.engine), solarWing(g.level, wingOffset(g.bays)));
-  else
+  if (!g.design) {
+    const engine = propulsion(g.level.engine);
+    engine.position.x = -aftLength(g.bays);
+    external.group.add(engine);
+  } else
     for (const y of engineMounts(g.level.engine)) {
       for (const [x, w, r, col] of [
         [-218, 19, 52, edge],
@@ -227,21 +231,29 @@ export function buildShip(g: Game) {
         [-251, 7, 38, black],
         [-256, 4, 32, cyan],
       ] as const)
-        b(x + 42, y, -4, r, r, w, col, drum).rotation.y = Math.PI / 2;
+        b(x + 42 - aftLength(g.bays), y, -4, r, r, w, col, drum).rotation.y = Math.PI / 2;
       for (const [x, r, w, col] of [
         [-224, 54, 4, 0x90969c],
         [-240, 49, 3, 0x424656],
         [-254, 42, 5, 0x707583],
         [-258, 34, 2, black],
       ] as const)
-        b(x + 42, y, -4, r, r, w, col, ring).rotation.y = Math.PI / 2;
-      b(-218, y, -4, 1, 27, 27, 0xffd7a8, lamp);
+        b(x + 42 - aftLength(g.bays), y, -4, r, r, w, col, ring).rotation.y = Math.PI / 2;
+      b(-218 - aftLength(g.bays), y, -4, 1, 27, 27, 0xffd7a8, lamp);
       for (let i = 0; i < 12; i++) {
         const a = (i * tau) / 12;
-        b(-190, y + 24 * Math.cos(a), -4 + 24 * Math.sin(a), 14, 3, 6, 0x424655, soft).rotation.x =
-          a;
+        b(
+          -190 - aftLength(g.bays),
+          y + 24 * Math.cos(a),
+          -4 + 24 * Math.sin(a),
+          14,
+          3,
+          6,
+          0x424655,
+          soft,
+        ).rotation.x = a;
       }
-      for (const k of [-1, 1]) b(-189, y + 12 * k, 13, 30, 4, 4, black);
+      for (const k of [-1, 1]) b(-189 - aftLength(g.bays), y + 12 * k, 13, 30, 4, 4, black);
     }
   b = p.part.bind(p);
   if (g.design) {
@@ -313,30 +325,9 @@ export function buildShip(g: Game) {
       b(x, 46, 15, 26, 27, 6, i ? 0xcc533a : 0xc7884e, soft);
       b(x, 69, 16, 20, 10, 6, 0xffedc9, soft);
     }
-    if (g.design)
-      for (let n = 0; n <= g.level.solar; n++) {
-        b =
-          n === 0 && g.design !== 0 && g.design !== 8
-            ? p.part.bind(p)
-            : external.part.bind(external);
-        const clearance = Math.max(
-          design.wing === 'freight' ? 47 : 0,
-          ...g.bays.map((_, i) => Math.abs(bayPoint(i, g.design, g.bays).y) - 79),
-        );
-        const row = Math.floor(n / 2),
-          x = -130 + (n % 2) * 110,
-          y = (n % 2 === 0 ? -1 : 1) * (131 + clearance + row * 47);
-        b(x, y - Math.sign(y) * (27 + clearance / 2), -11, 11, 41 + clearance, 9, metal);
-        if (row === 0) b(x, Math.sign(y) * 57, -11, 9, 76, 8, edge, soft);
-        b(x, y, -11, 105, 43, 6, copper, soft);
-        for (let j = -1; j <= 1; j++)
-          for (let i = -7; i <= 7; i++) b(x + i * 6.5, y + j * 12, -5.8, 0.45, 10, 0.3, 0x53616e);
-        for (let i = 0; i < 5; i++)
-          for (let j = 0; j < 3; j++)
-            b(x + (i - 2) * 20, y + (j - 1) * 12, -7, 19, 11, 2, 0x263548);
-      }
     p.group.add(machinery(g.level, g.slots, g.bays, g.design));
   }
+  external.group.add(solarWing(g.level, g.bays, g.solarSides));
   const pressure = p.finish();
   pressure.name = 'Cabin';
   const whole = external.finish();
