@@ -11,7 +11,10 @@ import type {
 import {
   fields,
   goals,
+  metallurgy,
+  projectName,
   rank,
+  skillEffect,
   skillList,
   stage,
   studies,
@@ -29,7 +32,7 @@ export function snapshot(g: Game) {
     level: rank(g.career.xp).level,
     skills: skillList(g).map((s) => s.tier),
     research: fields.map((k) => stage(g.career.points[k])),
-    grade: Math.min(3, Math.floor(g.research / 50)),
+    grade: metallurgy(g.research),
     recovered: g.career.recovered,
     archive: g.archive.length,
     probes: g.career.probes,
@@ -128,17 +131,17 @@ export function rewards(g: Game, before: ReturnType<typeof snapshot>, after = sn
     );
   for (const [i, s] of skillList(g).entries())
     if (s.tier > (before.skills[i] ?? 0))
-      add('Skill improved', s.name + ' ' + s.tier, s.effect, String(s.tier), 'ice');
+      add(
+        'Skill improved',
+        s.name + ' ' + s.tier,
+        skillEffect(s.id, s.tier),
+        String(s.tier),
+        'ice',
+      );
   for (const [i, id] of fields.entries()) {
     const n = after.research[i] ?? 0;
     if (n > (before.research[i] ?? 0))
-      add(
-        'Research complete',
-        studies[id].titles[n - 1] ?? studies[id].name,
-        studies[id].effect,
-        String(n),
-        'ice',
-      );
+      add('Research complete', projectName(id, n - 1), studies[id].effect, String(n), 'ice');
   }
   if (after.sales > before.sales && (after.sales === 1 || after.sales % 10 === 0))
     add(

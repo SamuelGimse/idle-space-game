@@ -23,13 +23,19 @@ import {
 } from './designs.ts';
 import {
   available,
+  batchSize,
   equipment,
+  gardenCapacity,
   type Level,
   needsSlot,
+  panelPower,
   power,
   price,
   repeatable,
   room,
+  roomStats,
+  scanBonus,
+  specialists,
   type Upgrade,
   upgrades,
 } from './equipment.ts';
@@ -296,7 +302,7 @@ const contacts = computed(() =>
     .filter(
       (b) =>
         distance(b, g.position) < Math.max(620, missionRange(g) + 100) &&
-        (b.kind !== 'wreck' || distance(b, g.position) < 330 + g.level.observatory * 120),
+        (b.kind !== 'wreck' || distance(b, g.position) < 330 + scanBonus(g.level.observatory)),
     )
     .sort((a, b) => distance(a, g.position) - distance(b, g.position)));
 const map = computed(() => {
@@ -397,6 +403,7 @@ function group(id: Upgrade) {
   return 'Ship';
 }
 function describeLevel(id: Upgrade, stats: Level) {
+  if (id === 'solar') return panelPower(stats.cells) + ' kW per panel';
   if (id === 'magnet') return magnetRadius(stats) / 10 + ' m pickup radius';
   if (id === 'pod')
     return (
@@ -404,7 +411,7 @@ function describeLevel(id: Upgrade, stats: Level) {
       ' slots · ' +
       duration(g, stats).toFixed(2) +
       ' s · +' +
-      premium(stats) +
+      premium(stats, g.sales) +
       '% sales'
     );
   if (id === 'cannon') return '+' + cycleBonus(stats.cannon) + '% reload rate for all tools';
@@ -412,7 +419,7 @@ function describeLevel(id: Upgrade, stats: Level) {
     const tool = id === 'drill' ? null : id;
     return toolSummary(tool, toolPerformance(g, tool, stats));
   }
-  return '';
+  return roomStats(id, stats[id]);
 }
 const choices = computed(() =>
   upgrades
@@ -434,7 +441,7 @@ const choices = computed(() =>
           : current,
       );
       const next =
-        stats && (tier || !isMiner(id)) && tier < e.limit
+        stats && id !== 'solar' && (tier || !isMiner(id)) && tier < e.limit
           ? describeLevel(id, { ...current, [id]: tier + 1 })
           : '';
       const info = next
@@ -466,7 +473,7 @@ const choices = computed(() =>
           ? 'New bay · ' +
             e.watts +
             ' kW · ' +
-            (id === 'smelter' ? tier + ' per batch' : tier + ' specialists')
+            (id === 'smelter' ? batchSize(tier) + ' per batch' : specialists(tier) + ' specialists')
           : info,
         reason,
         cost: cost(id),
@@ -924,8 +931,8 @@ onUnmounted(() => {
           }}</strong><b>⬡ {{ quote(g) }}</b>
         </div>
         <p>Choose what Pip loads. Clear a check to keep that item for production.</p>
-        <small>Auto-send · {{ duration(g).toFixed(1) }} s round trip · +{{ premium(g.level) }}% sale
-          premium</small>
+        <small>Auto-send · {{ duration(g).toFixed(1) }} s round trip · +{{ premium(g.level, g.sales) }}%
+          sale premium</small>
         <div
           v-if="capacity(g) > 6"
           class="switch"
@@ -1043,7 +1050,7 @@ onUnmounted(() => {
               @click="buy('solar', side)"
             >
               <span>{{ side > 0 ? 'Port' : 'Starboard'
-              }}<small>{{ plan.solarSides.filter((s) => s === side).length }} installed or queued</small></span><b>+{{ 4 + plan.level.cells }} kW</b>
+              }}<small>{{ plan.solarSides.filter((s) => s === side).length }} installed or queued</small></span><b>+{{ panelPower(plan.level.cells) }} kW</b>
             </button>
           </template>
           <div
@@ -1265,7 +1272,7 @@ onUnmounted(() => {
             {{
               panel === 'Build'
                 ? 'Select equipment to place in a free bay. Expand the ship under Hull.'
-                : 'Upgrades apply to every room of that type. Each tier adds another item per production cycle.'
+                : 'Upgrades apply to every room of that type. Production speed rises every tier. Batch size grows at milestones.'
             }}
           </p>
           <p
@@ -1556,7 +1563,7 @@ onUnmounted(() => {
           v-if="g.level.garden"
           class="line"
         >
-          <span>Garden · {{ g.garden.meals }} / 6 meals<small>{{ g.garden.phase }} {{ g.garden.left > 0 ? Math.ceil(g.garden.left) + 's' : '' }} ·
+          <span>Garden · {{ g.garden.meals }} / {{ gardenCapacity(g.level.garden) }} meals<small>{{ g.garden.phase }} {{ g.garden.left > 0 ? Math.ceil(g.garden.left) + 's' : '' }} ·
             Served at breakfast, lunch and supper</small>
             <small
               v-if="g.garden.buff > 0"

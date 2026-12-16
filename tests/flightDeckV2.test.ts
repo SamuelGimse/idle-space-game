@@ -287,3 +287,18 @@ it('shares detailed crew geometry but keeps each pose independent', () => {
     }
   }
 });
+
+it('keeps late upgrades within the deployed equipment footprint', () => {
+  const g = newGame();
+  g.slots = ['smelter', 'workshop'];
+  Object.assign(g.level, { solar: 14, engine: 5, cells: 3, reactor: 5, smelter: 3, workshop: 3 });
+  const initial = buildShip(g);
+  Object.assign(g.level, { engine: 30, cells: 25, reactor: 30, smelter: 25, workshop: 25 });
+  const upgraded = buildShip(g);
+  const size = (ship: typeof initial) =>
+    new Box3().setFromObject(ship, true).getSize(new Vector3());
+  expect(size(upgraded).toArray()).toEqual(size(initial).toArray());
+  expect(upgraded.getObjectByName('Solar wing')?.children).toHaveLength(16);
+  release(initial);
+  release(upgraded);
+});

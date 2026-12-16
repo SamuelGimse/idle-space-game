@@ -428,10 +428,11 @@ export function antenna() {
   });
 }
 
-// Every efficiency tier unfolds three more sections, keeping the root hinge on the mast.
+// Further upgrades improve cell output inside the deployed hardware envelope.
 const panelFolds = (cells: number) => 3 + 2 * cells;
 const spanLength = (cells: number) => panelFolds(cells) * 18 * (0.64 + cells * 0.08);
 export function panelCenter(index: number, cells: number, bays: Bay[] = [], sides: number[] = []) {
+  cells = Math.min(cells, 3);
   const side = sides[index] ?? (index % 2 ? -1 : 1);
   const n = Array.from({ length: index }, (_, i) => sides[i] ?? (i % 2 ? -1 : 1)).filter(
     (s) => s === side,
@@ -465,6 +466,7 @@ function blanket(cells: number) {
   });
 }
 export function solarWing(level: Level, bays: Bay[] = [], sides: number[] = []) {
+  const cells = Math.min(3, level.cells);
   const root = new Group();
   root.name = 'Solar wing';
   const mounts = Array.from({ length: level.solar + 1 }, (_, i) =>
@@ -473,7 +475,7 @@ export function solarWing(level: Level, bays: Bay[] = [], sides: number[] = []) 
     assembly('Array support ' + JSON.stringify(mounts), (p) => {
       for (const { x, y } of mounts) {
         const side = Math.sign(y),
-          hinge = y - (side * spanLength(level.cells)) / 2;
+          hinge = y - (side * spanLength(cells)) / 2;
         for (const s of twoSides)
           p.line(
             steel,
@@ -489,9 +491,9 @@ export function solarWing(level: Level, bays: Bay[] = [], sides: number[] = []) 
     }),
   );
   for (const { x, y } of mounts) {
-    const panel = blanket(level.cells);
+    const panel = blanket(cells);
     panel.rotation.z = (Math.sign(y) * pi) / 2;
-    panel.scale.set(0.64 + 0.08 * level.cells, 0.35 + 0.07 * level.cells, 0.55);
+    panel.scale.set(0.64 + 0.08 * cells, 0.35 + 0.07 * cells, 0.55);
     panel.position.set(x, y, 4);
     root.add(panel);
   }
@@ -500,7 +502,8 @@ export function solarWing(level: Level, bays: Bay[] = [], sides: number[] = []) 
 export const exhaustX = -239;
 const bell = dark.clone();
 bell.side = DoubleSide;
-export function propulsion(level: number) {
+export function propulsion(tier: number) {
+  const level = Math.min(5, tier);
   return assembly('Odyssey main drive ' + level, (p) => {
     const radius = level ? 21 + level : 32;
     const offsets = level ? [-39, 39] : [0];
@@ -754,7 +757,9 @@ export function plant(level: Level, slots: (Room | null)[], bays: Bay[], design 
     pod.position.set(x, y, z);
     group.add(pod);
     if (id) {
-      const m = machine(id) ? machineCover(id, level[id]) : facility(id, level[id], false);
+      const m = machine(id)
+        ? machineCover(id, Math.min(3, level[id]))
+        : facility(id, Math.min(3, level[id]), false);
       m.position.set(x, y, z + 2);
       group.add(m);
     }
@@ -764,7 +769,7 @@ export function plant(level: Level, slots: (Room | null)[], bays: Bay[], design 
       assembly(
         'Power unit ' + level.reactor + ' / ' + level.magnet + ' ' + aftLength(bays),
         (p) => {
-          for (let i = 0; i < level.reactor; i++) {
+          for (let i = 0; i < Math.min(5, level.reactor); i++) {
             const x = -124 + i * 8 - aftLength(bays);
             p.barrel(steel, x, 0, 36, 5, 13);
             p.rim(cold, x, 0, 36, 13, 0.7);
@@ -1166,7 +1171,9 @@ export function machinery(level: Level, slots: (Room | null)[], bays: Bay[], des
     room.userData.bay = i;
     group.add(room);
     if (!id) continue;
-    const device = machine(id) ? productionLine(id, level[id]) : facility(id, level[id], true);
+    const device = machine(id)
+      ? productionLine(id, Math.min(3, level[id]))
+      : facility(id, Math.min(3, level[id]), true);
     device.name = 'Machine ' + id;
     if (id === 'garden')
       for (const part of device.children)

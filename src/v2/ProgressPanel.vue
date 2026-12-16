@@ -10,8 +10,11 @@ import type {
 import {
   fields,
   goals,
+  gradeThresholds,
   maxPoints,
+  metallurgy,
   objective,
+  projectName,
   rank,
   skillList,
   stage,
@@ -25,6 +28,13 @@ const page = ref('Projects');
 const c = computed(() => props.game.career);
 const level = computed(() => rank(c.value.xp));
 const task = computed(() => objective(props.game));
+const quality = computed(() => {
+  const points = props.game.research;
+  const tier = metallurgy(points);
+  const last = gradeThresholds[tier - 1] ?? 0;
+  const next = gradeThresholds[tier];
+  return { mk: tier + 1, next, percent: next ? (100 * (points - last)) / (next - last) : 100 };
+});
 const projects = computed(() =>
   fields.map((id) => {
     const points = c.value.points[id],
@@ -110,14 +120,16 @@ const projects = computed(() =>
       <button
         v-for="s in projects"
         :key="s.id"
-        :disabled="s.tier === 4"
+        :disabled="s.tier === thresholds.length"
         class="project"
-        :class="{ selected: c.focus === s.id && s.tier < 4 }"
+        :class="{ selected: c.focus === s.id && s.tier < thresholds.length }"
         @click="$emit('focus', s.id)"
       >
         <span
           class="pair"
-        ><strong>{{ s.name }}<em>{{ s.tier }} / 4</em></strong><b>{{ s.tier === 4 ? 'COMPLETE' : c.focus === s.id ? 'IN RESEARCH' : 'FOCUS' }}</b></span>
+        ><strong>{{ s.name }}<em>{{ s.tier }} / {{ thresholds.length }}</em></strong><b>{{
+          s.tier === thresholds.length ? 'COMPLETE' : c.focus === s.id ? 'IN RESEARCH' : 'FOCUS'
+        }}</b></span>
         <small>{{ s.effect }} per tier</small>
         <span
           class="bar"
@@ -130,15 +142,14 @@ const projects = computed(() =>
             height="1"
           /></svg></span>
         <span
-          v-if="s.tier < 4"
+          v-if="s.tier < thresholds.length"
           class="pair"
-        ><small>{{ s.titles[s.tier] }}</small><small>{{ Math.floor(s.points) }} / {{ s.end }} RP</small></span>
+        ><small>{{ projectName(s.id, s.tier) }}</small><small>{{ Math.floor(s.points) }} / {{ s.end }} RP</small></span>
       </button>
       <div
         class="item"
       >
-        <strong>Metallurgy · Mk {{ 1 + Math.min(3, Math.floor(game.research / 50)) }}</strong><small>Each 50 processed units or five surveys replace refined goods with a better grade. +25%
-          base value per grade.</small>
+        <strong>Metallurgy · Mk {{ quality.mk }} / {{ gradeThresholds.length + 1 }}</strong><small>+1 per processed unit · +10 per survey · +25% base value per grade.</small>
         <div
           class="bar"
         >
@@ -147,12 +158,16 @@ const projects = computed(() =>
             preserveAspectRatio="none"
           >
             <rect
-              :width="Math.min(100, (100 * game.research) / 150) + '%'"
+              :width="quality.percent + '%'"
               height="1"
             />
           </svg>
         </div>
-        <small>{{ Math.min(game.research, 150) }} / 150</small>
+        <small>{{
+          quality.next
+            ? game.research + ' / ' + quality.next + ' to Mk ' + (quality.mk + 1)
+            : 'Mastered'
+        }}</small>
       </div>
     </template>
     <template

@@ -56,15 +56,17 @@ Ett døgn tar 36 minutter med aktiv simulering. Lys og familierutiner følger kl
 
 I Build → Hull → Hull extension viser gult på plantegningen hvor bestillingen havner. Lengthen flytter motorene og reaktoren akterover og føyer til en seksjon med gjennomgående midtgang og ett rom på hver side. Sju seksjoner gir 14 nye romplasser og mer enn dobbel lengde. Along hull bruker ledige sidefester. Outward bygger sidefløyer og Link forlenger en fløy på langs mellom stasjonsseksjoner. Stack gir opptil tre dekk. Du kan bestille 48 utvidelser og bruke rom i kø som fundament. V åpner interiøret. Deck viser valgt dekk og etasjene under.
 
-Rom kjøpes fra Build → Rooms. Alle kan forbedres til nivå tre fra Upgrade → Rooms. Smelteverk, presse og monteringsmaskin foredler varene. Laboratoriet øker forskningsfarten, verkstedet bygger én ekstra bot per nivå, observatoriet utvider rekkevidden, hangaren øker sondelasten og fraktterminalen gir større pod og bedre priser. Grunnskipet har også oppgraderinger av lugar, bro og transportboter.
+Rom kjøpes fra Build → Rooms. Alle kan forbedres til nivå 25 fra Upgrade → Rooms. Smelteverk, presse og monteringsmaskin foredler varene. Laboratoriet øker forskningsfarten, verkstedet bygger ekstra boter ved bestemte nivåer, observatoriet utvider rekkevidden, hangaren øker sondelasten og fraktterminalen gir større pod og bedre priser. Grunnskipet har også oppgraderinger av lugar, bro og transportboter.
 
-Flere smelteverk og verksteder kan bygges. Hver kopi krever en egen plass og egen strøm, og alle av samme type deler oppgraderingsnivå. Produksjonsmaskiner behandler opptil ett, to eller tre sett med råvarer av gangen. Smelteverk har separate køer. Verkstedene gir opptil tre boter hver og øker transportfarten.
+Flere smelteverk og verksteder kan bygges. Hver kopi krever en egen plass og egen strøm, og alle av samme type deler oppgraderingsnivå. Produksjonsmaskiner behandler ett, to eller tre sett med råvarer på de første nivåene. Deretter kommer et ekstra sett hvert tredje nivå og høyere fart ved hvert kjøp. Smelteverk har separate køer. Verkstedene gir opptil seks boter hver og øker transportfarten.
 
 Pip og de andre botene patruljerer i ledige perioder. De kan frakte opptil tre varer per tur til poden. Crew → Bot roster viser de sju spesialitetene og gjeldende oppdrag. I Hydroponic garden sår, vanner og høster botene mat til måltidene. Et måltid gir 25 % ekstra XP og 15 % ekstra produksjonsfart i fire minutter.
 
 ### Langsiktige oppgraderinger
 
-Upgrade → Mining viser ytelsen med bestillinger i kø og hva neste kjøp gir. Startkanonen går fra 0 til 30 og de 18 ekstraverktøyene fra 1 til 31. Verktøyene beholder nivået ved lagring og remontering. Mining cycle har 20 felles trinn. Prisene vokser raskere etter de første fem kjøpene.
+Motor, reaktor og botmotorer har 30 trinn. Solcelleeffektivitet, bro og lugar har 25. Med startpanelet er det mulig å ha 15 solcellepaneler. Senere oppgraderinger forbedrer ytelsen innenfor den eksisterende 3D-modellen. Verkstedene gir én bot per nivå til og med nivå 3 og videre ved nivå 10, 17 og 24. Hvert nivå etter det første øker også transportfarten.
+
+Upgrade → Mining viser ytelsen med bestillinger i kø og hva neste kjøp gir. Startkanonen går fra 0 til 30 og de 18 ekstraverktøyene fra 1 til 31. Verktøyene beholder nivået ved lagring og remontering. Mining cycle har 40 felles trinn. Prisene vokser raskere etter de første fem kjøpene.
 
 - Ricochet starter med to sprett og får ett nytt per nivå. Den velger først nye steiner og kan deretter sprette tilbake til steiner med malm igjen.
 - Seeker starter med én rakett, får én ekstra på nivå 2 og 3 og deretter hver tredje gang, opptil 12. De flyr i separate spiraler og søker nytt mål når en stein går tom.
@@ -74,9 +76,9 @@ Upgrade → Ship gir salgspoden 120 trinn. De første fire gir tre plasser hver 
 
 ## Nivåer og forskning
 
-Research → Projects har fem fagfelt med fire trinn. Utvinning, automatisering, logistikk, utforsking og handel har hver sin bonus. Velg hvilket felt som får poengene. Arbeidet fortsetter automatisk på neste uferdige felt. Laboratoriet gir ekstra poeng mens spillet går. Metallurgi forbedrer varene automatisk etter 50, 100 og 150 produksjonspoeng. Hver leverte produksjonsrunde gir ett poeng og hver fullført skanning gir ti.
+Research → Projects har fem fagfelt med 16 trinn. Det fjerde trinnet oppfyller fortsatt Odyssey-målet. Siste trinn krever 76 000 RP i feltet. Utvinning, automatisering, logistikk, utforsking og handel har hver sin bonus. Velg hvilket felt som får poengene. Arbeidet fortsetter automatisk på neste uferdige felt. Laboratoriet gir ekstra poeng mens spillet går. Metallurgi forbedrer varene automatisk etter 50, 100 og 150 produksjonspoeng og deretter med økende mellomrom til Mk 20 ved 130 000 poeng. Hver foredlet enhet gir ett poeng og hver fullført skanning gir ti.
 
-Skills viser fem ferdigheter som utvikles ved bruk. Flyging til nye sektorer, utvinning, produksjon, salg, installasjon og ekspedisjoner gir XP. Hvert nytt nivå gir fem forskningspoeng. Missions gir 15 mål i rekkefølge og tar hensyn til arbeid gjort før målet ble aktivt. Etter siste mål gir hver tjuende solgte drivkjerne utover de første ti en ny fraktbonus på 600 kreditter og 200 grunn-XP.
+Skills viser fem ferdigheter med 30 trinn hver. De gamle grensene beholdes som milepæler. Etter dem øker kravet per nivå. Handelsnivå 6–30 gir to prosentpoeng bedre salgspris per nivå. Flyging til nye sektorer, utvinning, produksjon, salg, installasjon og ekspedisjoner gir XP. Hvert nytt nivå gir fem forskningspoeng. Missions gir 15 mål i rekkefølge og tar hensyn til arbeid gjort før målet ble aktivt. Etter siste mål gir hver tjuende solgte drivkjerne utover de første ti en ny fraktbonus på 600 kreditter og 200 grunn-XP.
 
 ## Utforsking
 

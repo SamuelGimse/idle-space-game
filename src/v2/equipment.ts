@@ -7,7 +7,7 @@ export const equipment = {
     name: 'Smelter',
     cost: 720,
     watts: 3,
-    limit: 3,
+    limit: 25,
     info: [
       'Refine iron ore into bars',
       'Iron & copper · 2 per batch · +40% speed',
@@ -18,21 +18,21 @@ export const equipment = {
     name: 'Component press',
     cost: 2100,
     watts: 4,
-    limit: 3,
+    limit: 25,
     info: ['Iron bar + copper bar → circuit', '40% faster press', '80% faster press'],
   },
   assembly: {
     name: 'Assembler',
     cost: 3200,
     watts: 5,
-    limit: 3,
+    limit: 25,
     info: ['Circuit + titanium bar → drive core', '40% faster assembly', '80% faster assembly'],
   },
   lab: {
     name: 'Research lab',
     cost: 260,
     watts: 2,
-    limit: 3,
+    limit: 25,
     info: [
       '+50% research and 5 RP/min',
       'Double research and 10 RP/min',
@@ -43,7 +43,7 @@ export const equipment = {
     name: 'Hydroponic garden',
     cost: 300,
     watts: 2,
-    limit: 3,
+    limit: 25,
     info: [
       'Bots grow food · family meals boost XP and speed',
       'Double harvest · faster growth',
@@ -54,7 +54,7 @@ export const equipment = {
     name: 'Bot workshop',
     cost: 460,
     watts: 2,
-    limit: 3,
+    limit: 25,
     info: [
       'One specialist per workshop',
       '2 specialists per workshop · +20% service speed',
@@ -65,21 +65,21 @@ export const equipment = {
     name: 'Observatory',
     cost: 230,
     watts: 1,
-    limit: 3,
+    limit: 25,
     info: ['Scan and launch 12 m farther per level'],
   },
   hangar: {
     name: 'Probe hangar',
     cost: 350,
     watts: 2,
-    limit: 3,
+    limit: 25,
     info: ['+4 copper and +2 titanium per probe per level'],
   },
   freight: {
     name: 'Freight terminal',
     cost: 390,
     watts: 1,
-    limit: 3,
+    limit: 25,
     info: ['+2 pod slots and +5% sale value per level'],
   },
   drill: {
@@ -93,50 +93,50 @@ export const equipment = {
     name: 'Bot actuators',
     cost: 110,
     watts: 0,
-    limit: 4,
+    limit: 30,
     info: ['+15% carrying speed for every bot per level'],
   },
   quarters: {
     name: 'Crew quarters',
     cost: 160,
     watts: 0,
-    limit: 3,
+    limit: 25,
     info: ['+15% expedition XP per level'],
   },
   bridge: {
     name: 'Flight computer',
     cost: 135,
     watts: 0,
-    limit: 3,
+    limit: 25,
     info: ['10% faster probe, salvage and scan cycles per level'],
   },
   solar: {
     name: 'Solar array',
     cost: 35,
     watts: -4,
-    limit: 6,
-    info: ['Mount an extra panel · +4 kW'],
+    limit: 14,
+    info: ['Choose port or starboard'],
   },
   cells: {
     name: 'Solar efficiency',
     cost: 85,
     watts: 0,
-    limit: 3,
+    limit: 25,
     info: ['+1 kW from every panel'],
   },
-  reactor: { name: 'Reactor', cost: 54, watts: -6, limit: 5, info: ['+6 kW capacity'] },
+  reactor: { name: 'Reactor', cost: 54, watts: -6, limit: 30, info: ['+6 kW capacity'] },
   engine: {
     name: 'Engine',
     cost: 46,
     watts: 0,
-    limit: 5,
+    limit: 30,
     info: ['Install a second engine · +3 m/s', 'Faster travel and acceleration'],
   },
   cannon: {
     name: 'Mining cycle',
     cost: 38,
     watts: 0,
-    limit: 20,
+    limit: 40,
     info: ['Speed up all mining cannons'],
   },
   ...miners,
@@ -187,8 +187,95 @@ import type {
 } from './layout.ts';
 export type Order = { site?: Bay; id: Upgrade; bay: number; left: number; refitLevel?: number };
 export const repeatable = (id: Upgrade) => id === 'smelter' || id === 'workshop';
+// Production and ship upgrades keep the original first tiers. Later purchases
+// alternate capacity milestones with smaller improvements to throughput.
+export function batchSize(tier: number) {
+  return Math.min(tier, 3) + Math.floor(Math.max(0, tier - 3) / 3);
+}
+export function productionSpeed(tier: number) {
+  return 40 * Math.max(0, Math.min(tier, 3) - 1) + 8 * Math.max(0, tier - 3);
+}
+export function specialists(tier: number) {
+  return Math.min(tier, 3) + Math.floor(Math.max(0, tier - 3) / 7);
+}
+export function serviceSpeed(tier: number) {
+  return 20 * Math.max(0, Math.min(tier, 3) - 1) + 3 * Math.max(0, tier - 3);
+}
+export function actuatorSpeed(tier: number) {
+  return 15 * Math.min(tier, 4) + 3 * Math.max(0, tier - 4);
+}
+export function engineSpeed(tier: number) {
+  return 155 + Math.min(5, tier) * 30 + Math.max(0, tier - 5) * 6;
+}
+export function labBoost(tier: number) {
+  return 50 * Math.min(3, tier) + 10 * Math.max(0, tier - 3);
+}
+export function plantingRate(tier: number) {
+  return Math.min(3, tier) + Math.max(0, tier - 3) * 0.25;
+}
+export function gardenCapacity(tier: number) {
+  return 6 + Math.max(0, tier - 3);
+}
+export function crewBonus(tier: number) {
+  return 15 * Math.min(3, tier) + 3 * Math.max(0, tier - 3);
+}
+export function bridgeBonus(tier: number) {
+  return 10 * Math.min(3, tier) + 3 * Math.max(0, tier - 3);
+}
+export function scanBonus(tier: number) {
+  return 120 * Math.min(3, tier) + 30 * Math.max(0, tier - 3);
+}
+export function panelPower(tier: number) {
+  return 4 + Math.min(3, tier) + 0.25 * Math.max(0, tier - 3);
+}
+export function reactorPower(tier: number) {
+  return 6 * Math.min(5, tier) + 2 * Math.max(0, tier - 5);
+}
+export function roomStats(id: Upgrade, n: number) {
+  if (!n) return '';
+  if (machine(id)) {
+    const metals =
+      id !== 'smelter' ? '' : n === 1 ? 'Iron · ' : n === 2 ? 'Iron & copper · ' : 'All metals · ';
+    return metals + batchSize(n) + ' per batch · +' + productionSpeed(n) + '% speed';
+  }
+  switch (id) {
+    case 'workshop':
+      return specialists(n) + ' bots per workshop · +' + serviceSpeed(n) + '% service speed';
+    case 'garden':
+      return (
+        batchSize(n) +
+        ' meals · ' +
+        Math.round(72 / plantingRate(n)) +
+        ' s growth · ' +
+        gardenCapacity(n) +
+        ' stored'
+      );
+    case 'lab':
+      return '+' + labBoost(n) + '% RP · ' + 5 * n + ' RP/min';
+    case 'freight':
+      return '+' + 2 * n + ' slots · +' + n * 5 + '% sales';
+    case 'observatory':
+      return '+' + scanBonus(n) / 10 + ' m scan & launch range';
+    case 'hangar':
+      return '+' + 4 * n + ' copper · +' + 2 * n + ' titanium';
+    case 'engine':
+      return (engineSpeed(n) / 10).toFixed(1) + ' m/s · Twin drive';
+    case 'cells':
+      return panelPower(n) + ' kW per panel';
+    case 'reactor':
+      return '+' + reactorPower(n) + ' kW total';
+    case 'pip':
+      return '+' + actuatorSpeed(n) + '% carrying speed';
+    case 'quarters':
+      return '+' + crewBonus(n) + '% XP';
+    case 'bridge':
+      return '+' + bridgeBonus(n) + '% mission speed';
+    default:
+      return '';
+  }
+}
 export function power(level: Level, slots: readonly (Room | null)[] = []) {
-  const total = (1 + level.solar) * (4 + level.cells) + level.reactor * 6;
+  const total = (1 + level.solar) * panelPower(level.cells) + reactorPower(level.reactor);
   const used = upgrades.reduce(
     (sum, id) =>
       sum +
@@ -203,7 +290,13 @@ export function power(level: Level, slots: readonly (Room | null)[] = []) {
 export function price(level: Level, id: Upgrade, copy = false) {
   if (copy && repeatable(id)) return equipment[id].cost * Math.max(1, level[id]);
   const n = level[id];
-  const ramp = id === 'pod' ? 2200 : 160;
+  const ramp =
+    id === 'pod'
+      ? 2200
+      : room(id) ||
+          ['engine', 'cells', 'reactor', 'solar', 'quarters', 'pip', 'bridge'].includes(id)
+        ? 32
+        : 160;
   const extra = equipment[id].limit > 10 ? Math.max(0, n - 4) ** 2 / ramp : 0;
   return Math.round(equipment[id].cost * (n + 1) * (1 + extra));
 }

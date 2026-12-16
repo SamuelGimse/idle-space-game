@@ -28,6 +28,7 @@ import {
 } from './crew.ts';
 import {
   machine,
+  plantingRate,
   room,
 } from './equipment.ts';
 import {
@@ -592,7 +593,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
                 ? 0.24
                 : phase === 'harvest'
                   ? 1
-                  : Math.max(0.24, 1 - (0.76 * left * g.level.garden) / 72);
+                  : Math.max(0.24, 1 - (0.76 * left * plantingRate(g.level.garden)) / 72);
           leaves.scale.z = size;
           leaves.position.z = 9 * (1 - size);
         }

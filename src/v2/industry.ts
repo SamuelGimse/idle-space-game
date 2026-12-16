@@ -1,10 +1,18 @@
-import type {
-  Level,
-  Machine,
-  Room,
+import {
+  actuatorSpeed,
+  batchSize,
+  gardenCapacity,
+  type Level,
+  type Machine,
+  plantingRate,
+  productionSpeed,
+  type Room,
+  serviceSpeed,
 } from './equipment.ts';
 import {
   type Career,
+  metallurgy,
+  skills,
   stage,
   trained,
 } from './progression.ts';
@@ -100,11 +108,17 @@ export type Factory = {
 export const capacity = (f: Factory, level = f.level) =>
   6 + Math.min(4, level.pod) * 2 + level.pod + level.freight * 2;
 export const dispatchLoad = (f: Factory) => Math.min(f.dispatchAt || Infinity, capacity(f));
-export const premium = (level: Factory['level']) => 5 * level.freight + Math.max(0, level.pod - 4);
+export const premium = (level: Factory['level'], sales = 0) =>
+  5 * level.freight +
+  Math.max(0, level.pod - 4) +
+  2 * Math.max(0, trained('trading', sales) - skills.trading.basic);
 export function duration(f: Factory, level = f.level) {
   // Keep both airlock animations even with veteran traders.
   const time = level.pod <= 4 ? 12 - 2 * level.pod : 3.2 + 0.8 / (1 + (level.pod - 4) / 12);
-  return Math.max(3, time * (1 - 0.05 * trained('trading', f.sales)));
+  return Math.max(
+    3,
+    time * (1 - 0.05 * Math.min(skills.trading.basic, trained('trading', f.sales))),
+  );
 }
 export function send(f: Factory) {
   if (f.trip || !amount(f.pod)) return false;
@@ -138,9 +152,9 @@ function delivery(
   const speed =
     1 +
     trained('carrying', f.career.deliveries) * 0.1 +
-    f.level.pip * 0.15 +
+    actuatorSpeed(f.level.pip) / 100 +
     stage(f.career.points.transport) * 0.1 +
-    Math.max(0, f.level.workshop - 1) * 0.2 +
+    serviceSpeed(f.level.workshop) / 100 +
     (n && botAt(n).role === 'haulBot' ? 0.24 : 0);
   // A long return trip from patrol also counts against the travel time.
   const reach = aftLength(f.bays);
@@ -156,7 +170,7 @@ function transfer(f: Factory, n: number) {
   const patch = f.garden;
   if (
     f.level.garden &&
-    patch.meals < 6 &&
+    patch.meals < gardenCapacity(f.level.garden) &&
     patch.left <= 0 &&
     !f.bots.some((j) => j?.to === 'garden')
   )
@@ -194,7 +208,7 @@ function transfer(f: Factory, n: number) {
   const next = active[f.turn % Math.max(1, active.length)];
   if (!next) return null;
   const { r, bay } = next;
-  const count = Math.min(f.level[r.id], ...r.input.map((i) => f.stock[i]));
+  const count = Math.min(batchSize(f.level[r.id]), ...r.input.map((i) => f.stock[i]));
   for (const i of r.input) f.stock[i] -= count;
   f.turn++;
   return delivery(f, n, r.id, r.output, 'stock', bay, count);
@@ -223,7 +237,7 @@ export function manage(f: Factory, dt: number) {
       batch.left -
         dt *
           (1 +
-            0.4 * Math.max(0, f.level[id] - 1) +
+            productionSpeed(f.level[id]) / 100 +
             0.1 * stage(f.career.points.automation) +
             (garden.buff > 0 ? 0.15 : 0)),
     );
@@ -240,9 +254,12 @@ export function manage(f: Factory, dt: number) {
           garden.left = 10;
         } else if (garden.phase === 'water') {
           garden.phase = 'grow';
-          garden.left = 72 / (f.level.garden * (1 + bonus(f, 'utilityBot')));
+          garden.left = 72 / (plantingRate(f.level.garden) * (1 + bonus(f, 'utilityBot')));
         } else if (garden.phase === 'harvest') {
-          garden.meals = Math.min(6, garden.meals + f.level.garden);
+          garden.meals = Math.min(
+            gardenCapacity(f.level.garden),
+            garden.meals + batchSize(f.level.garden),
+          );
           garden.phase = 'plant';
         }
       } else if (job.to === 'pod') {
@@ -276,7 +293,7 @@ export function unload(f: Factory) {
 }
 
 export function grade(f: Factory, i: Item) {
-  return items.indexOf(i) < 3 ? 0 : Math.min(3, Math.floor(f.research / 50));
+  return items.indexOf(i) < 3 ? 0 : metallurgy(f.research);
 }
 export function unit(f: Factory, i: Item) {
   const refined = items.indexOf(i) >= 3;
@@ -289,7 +306,8 @@ export function quote(f: Factory) {
   return f.trip
     ? f.quote
     : Math.round(
-      items.reduce((n, i) => n + unit(f, i) * f.pod[i], 0) * (1 + premium(f.level) / 100),
+      items.reduce((n, i) => n + unit(f, i) * f.pod[i], 0) *
+          (1 + premium(f.level, f.sales) / 100),
     );
 }
 export function nameOf(f: Factory, i: Item) {

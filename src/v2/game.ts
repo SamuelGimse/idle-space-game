@@ -1,11 +1,15 @@
 import {
   available,
+  bridgeBonus,
+  engineSpeed,
   equipment,
   needsSlot,
   type Order,
   price,
   repeatable,
   room,
+  scanBonus,
+  specialists,
   type Upgrade,
 } from './equipment.ts';
 import {
@@ -361,7 +365,7 @@ export function wreckSignal(g: Game) {
   return sector(c.x, c.y).some((b) => b.kind === 'wreck' && remaining(g, b) > 0);
 }
 export function missionRange(g: Game) {
-  return 460 + 120 * g.level.observatory + 50 * stage(g.career.points.navigation);
+  return 460 + scanBonus(g.level.observatory) + 50 * stage(g.career.points.navigation);
 }
 export function fieldSite(g: Game): Body {
   const c = cell(g.position);
@@ -388,7 +392,7 @@ export function launch(g: Game, b: Body) {
   const total =
     (b.kind === 'field' ? 75 : b.kind === 'wreck' ? 38 : 20) /
     (1 +
-      g.level.bridge * 0.1 +
+      bridgeBonus(g.level.bridge) / 100 +
       0.05 * trained('survey', expeditions(g.career)) +
       (b.kind === 'wreck' ? bonus(g, 'salvageDrone') : 0));
   if (b.kind !== 'survey') g.remaining[b.id] = remaining(g, b) - 1;
@@ -441,7 +445,11 @@ function production(g: Game, dt: number) {
       if (g.order.site) g.deck = g.order.site.deck;
       else if (room(id)) g.deck = g.bays[g.order.bay]?.deck ?? 0;
       if (id === 'workshop') {
-        const count = copy ? g.level.workshop : g.slots.filter((id) => id === 'workshop').length;
+        const current = specialists(g.level.workshop);
+        const count = copy
+          ? current
+          : (current - specialists(g.level.workshop - 1)) *
+            g.slots.filter((id) => id === 'workshop').length;
         for (let i = 0; i < count; i++) g.bots.push(null);
       }
       if (!g.order.refitLevel) {
@@ -478,7 +486,7 @@ export { watch } from './family.ts';
 export function tick(g: Game, input: Controls, dt: number) {
   const beforeLevel = rank(g.career.xp).level;
   g.time += dt;
-  const speed = 155 + g.level.engine * 30;
+  const speed = engineSpeed(g.level.engine);
   const delta = (input.heading ?? g.angle) - g.angle;
   const steer =
     input.heading === undefined

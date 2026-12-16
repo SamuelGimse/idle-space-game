@@ -31,7 +31,55 @@ export const studies = {
 } as const;
 export type Study = keyof typeof studies;
 export const fields = Object.keys(studies) as Study[];
-export const thresholds = [25, 75, 175, 350] as const;
+import {
+  crewBonus,
+  labBoost,
+} from './equipment.ts';
+export const thresholds = [
+  25,
+  75,
+  175,
+  350,
+  650,
+  1100,
+  1800,
+  2900,
+  4600,
+  7200,
+  11000,
+  16500,
+  24500,
+  36000,
+  52500,
+  76000,
+] as const;
+export function projectName(id: Study, index: number) {
+  return studies[id].titles[index] ?? studies[id].name + ' · ' + (index + 1);
+}
+export const gradeThresholds = [
+  50,
+  100,
+  150,
+  250,
+  400,
+  650,
+  1000,
+  1500,
+  2250,
+  3400,
+  5100,
+  7600,
+  11400,
+  17100,
+  25700,
+  38500,
+  57800,
+  86700,
+  130000,
+] as const;
+export function metallurgy(points: number) {
+  return gradeThresholds.filter((n) => n <= points).length;
+}
 export const maxPoints = thresholds[thresholds.length - 1] ?? 350;
 export function newCareer() {
   return {
@@ -60,15 +108,31 @@ export function rank(xp: number) {
   return { level: 1 + n, within: xp - base, needed: 40 * (n + 2) };
 }
 export const skills = {
-  mining: { name: 'Mining', unit: 'ore mined', step: 100, cap: 8, effect: '+5% mining rate' },
-  carrying: { name: 'Hauling', unit: 'deliveries', step: 50, cap: 5, effect: '+10% bot speed' },
-  flight: { name: 'Piloting', unit: 'new sectors', step: 12, cap: 6, effect: '+5% acceleration' },
-  trading: { name: 'Trading', unit: 'sales', step: 10, cap: 5, effect: '−5% pod travel time' },
-  survey: { name: 'Surveying', unit: 'missions', step: 3, cap: 6, effect: '+5% mission speed' },
+  mining: { name: 'Mining', unit: 'ore mined', step: 100, basic: 8, effect: '+5% mining rate' },
+  carrying: { name: 'Hauling', unit: 'deliveries', step: 50, basic: 5, effect: '+10% bot speed' },
+  flight: { name: 'Piloting', unit: 'new sectors', step: 12, basic: 6, effect: '+5% acceleration' },
+  trading: { name: 'Trading', unit: 'sales', step: 10, basic: 5, effect: '−5% pod travel time' },
+  survey: { name: 'Surveying', unit: 'missions', step: 3, basic: 6, effect: '+5% mission speed' },
 } as const;
 export type Skill = keyof typeof skills;
+export const skillCap = 30;
+export function skillTarget(id: Skill, tier: number) {
+  const { basic, step } = skills[id];
+  const extra = Math.max(0, tier - basic);
+  return Math.round(step * (tier + (extra * (extra + 1) * (2 * extra + 1)) / 24));
+}
 export function trained(id: Skill, amount: number) {
-  return Math.min(skills[id].cap, Math.floor(amount / skills[id].step));
+  let lo = 0,
+    hi = skillCap;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (amount >= skillTarget(id, mid)) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo;
+}
+export function skillEffect(id: Skill, tier: number) {
+  return id === 'trading' && tier > skills.trading.basic ? '+2% sale value' : skills[id].effect;
 }
 export function skillList(g: Game) {
   const count = {
@@ -82,12 +146,17 @@ export function skillList(g: Game) {
     const data = skills[id],
       value = count[id],
       tier = trained(id, value);
+    const start = skillTarget(id, tier);
+    const step = skillTarget(id, tier + 1) - start;
     return {
       id,
       ...data,
       value,
       tier,
-      progress: tier === data.cap ? data.step : value % data.step,
+      step,
+      cap: skillCap,
+      effect: skillEffect(id, Math.min(skillCap, tier + 1)),
+      progress: tier === skillCap ? step : value - start,
     };
   });
 }
@@ -117,9 +186,11 @@ export function gain(g: Game, xp: number, rp: number) {
   const c = g.career,
     previous = rank(c.xp).level;
   c.xp +=
-    Math.round(xp * (1 + 0.15 * g.level.quarters + (g.garden.buff > 0 ? 0.25 : 0)) * 100) / 100;
+    Math.round(
+      xp * (1 + crewBonus(g.level.quarters) / 100 + (g.garden.buff > 0 ? 0.25 : 0)) * 100,
+    ) / 100;
   const levels = rank(c.xp).level - previous;
-  research(g, rp * (1 + g.level.lab * 0.5 + bonus(g, 'researchBot')) + levels * 5);
+  research(g, rp * (1 + labBoost(g.level.lab) / 100 + bonus(g, 'researchBot')) + levels * 5);
 }
 type Goal = { name: string; hint: string; need: number; value: (g: Game) => number };
 export const goals: Goal[] = [
@@ -194,8 +265,8 @@ export const goals: Goal[] = [
   },
   {
     name: 'Odyssey',
-    hint: 'Complete a research field',
-    need: maxPoints,
+    hint: 'Reach tier 4 in a research field',
+    need: thresholds[3],
     value: (g) => Math.max(...Object.values(g.career.points)),
   },
 ];

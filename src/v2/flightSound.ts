@@ -13,6 +13,7 @@ import type {
   Miner,
 } from './miners.ts';
 import {
+  metallurgy,
   rank,
   stage,
 } from './progression.ts';
@@ -55,8 +56,7 @@ export function soundState(g: Game, inside: boolean) {
     level: rank(g.career.xp).level,
     goals: g.career.completed + g.career.runs,
     research:
-      Object.values(g.career.points).reduce((n, x) => n + stage(x), 0) +
-      Math.min(3, Math.floor(g.research / 50)),
+      Object.values(g.career.points).reduce((n, x) => n + stage(x), 0) + metallurgy(g.research),
   };
 }
 type State = ReturnType<typeof soundState>;

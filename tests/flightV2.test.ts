@@ -521,6 +521,7 @@ import {
   rank,
   research,
   stage,
+  thresholds,
 } from '../src/v2/progression.ts';
 
 describe('Odyssey progression', () => {
@@ -628,10 +629,12 @@ describe('Odyssey progression', () => {
     g.career.focus = 'navigation';
     research(g, 355);
     expect(missionRange(g)).toBe(660);
+    expect(g.career.points.navigation).toBe(355);
+    research(g, maxPoints - 350);
     expect(g.career.points.extraction).toBe(30);
     const baseValue = unit(g, 'core');
-    research(g, 9999);
-    for (const id of fields) expect(stage(g.career.points[id])).toBe(4);
+    research(g, maxPoints * fields.length);
+    for (const id of fields) expect(stage(g.career.points[id])).toBe(thresholds.length);
     expect(unit(g, 'core')).toBeGreaterThan(baseValue);
     expect(unit(g, 'iron')).toBe(2);
   });
@@ -642,7 +645,7 @@ describe('Odyssey progression', () => {
     const rooms: Room[] = ['smelter', 'press', 'assembly', ...facilities];
     for (const [i, id] of rooms.entries()) {
       if (i >= planned(g).slots.length) expect(order(g, 'room', i)).toBe(true);
-      for (let n = 0; n < equipment[id].limit; n++) expect(order(g, id, i)).toBe(true);
+      for (let n = 0; n < 3; n++) expect(order(g, id, i)).toBe(true);
     }
     expect(order(g, 'room', 8)).toBe(false);
     advance(g, 480);
@@ -817,9 +820,108 @@ describe('V2 long-term mining and freight', () => {
     expect(g.credits).toBe(0);
     const s = restore(JSON.stringify(g));
     s.level.freight++;
-    expect(quote(s)).toBe(26);
+    // 12 base credits, +116% pod and +50% veteran trading bonus at dispatch.
+    expect(premium(g.level, g.sales)).toBe(166);
+    expect(quote(s)).toBe(32);
     factory(s, 4);
-    expect(s.credits).toBe(26);
+    expect(s.credits).toBe(32);
     expect(s.dispatchAt).toBe(6);
+  });
+});
+
+import {
+  batchSize,
+  engineSpeed,
+  panelPower,
+  roomStats,
+  specialists,
+} from '../src/v2/equipment.ts';
+import {
+  gradeThresholds,
+  metallurgy,
+  skillCap,
+  skillList,
+  skills,
+  skillTarget,
+  trained,
+} from '../src/v2/progression.ts';
+describe('Long-term ship progression', () => {
+  it('keeps each earned skill, then increases the effort per level', () => {
+    for (const key of Object.keys(skills) as (keyof typeof skills)[]) {
+      const old = skills[key];
+      expect(trained(key, old.step * old.basic)).toBe(old.basic);
+      let interval = old.step;
+      for (let n = old.basic + 1; n <= skillCap; n++) {
+        const need = skillTarget(key, n);
+        expect(need - skillTarget(key, n - 1)).toBeGreaterThan(interval);
+        interval = need - skillTarget(key, n - 1);
+        expect(trained(key, need - 1)).toBe(n - 1);
+        expect(trained(key, need)).toBe(n);
+      }
+    }
+    const g = newGame();
+    g.sales = skillTarget('trading', 6);
+    expect(premium(g.level, g.sales)).toBe(2);
+    expect(skillList(g).find((s) => s.id === 'trading')).toMatchObject({ tier: 6, progress: 0 });
+  });
+  it('keeps the old metallurgy grades, gives a later upgrade, and preserves a sale in flight', () => {
+    const g = newGame();
+    for (const [i, n] of gradeThresholds.entries()) {
+      expect(metallurgy(n - 1)).toBe(i);
+      expect(metallurgy(n)).toBe(i + 1);
+    }
+    g.research = 150;
+    g.pod.core = 1;
+    const departure = quote(g);
+    send(g);
+    const s = restore(JSON.stringify(g));
+    s.research = 250;
+    expect(unit(s, 'core')).toBeGreaterThan(departure);
+    expect(quote(s)).toBe(departure);
+    expect(unit(s, 'iron')).toBe(2);
+  });
+  it('keeps all room and ship tiers meaningful beyond the first three levels', () => {
+    for (const id of [
+      'smelter',
+      'assembly',
+      'press',
+      ...facilities,
+      'bridge',
+      'quarters',
+      'pip',
+      'cells',
+      'reactor',
+      'engine',
+    ] as const) {
+      const g = newGame();
+      let previousCost = 0,
+        previousStats = '';
+      for (let i = 1; i <= equipment[id].limit; i++) {
+        const cost = price(g.level, id);
+        const stats = roomStats(id, i);
+        expect(cost).toBeGreaterThan(previousCost);
+        expect(stats).not.toBe(previousStats);
+        previousCost = cost;
+        previousStats = stats;
+        g.level[id] = i;
+      }
+      expect(previousCost).toBeGreaterThan(100 * equipment[id].cost);
+    }
+    expect(batchSize(25)).toBe(10);
+    expect(specialists(25)).toBe(6);
+    expect(engineSpeed(30)).toBeGreaterThan(engineSpeed(5));
+    expect(panelPower(25)).toBeGreaterThan(panelPower(3));
+  });
+  it('queues past the previous workshop cap without adding a bot on every tier', () => {
+    const g = newGame();
+    g.credits = 1000000;
+    for (let i = 0; i < 10; i++) expect(order(g, 'workshop', 0)).toBe(true);
+    const copy = restore(JSON.stringify(g));
+    advance(copy, 121);
+    expect(copy.level.workshop).toBe(10);
+    expect(copy.bots).toHaveLength(5);
+    expect(order(copy, 'workshop', 1)).toBe(true);
+    advance(copy, 13);
+    expect(copy.bots).toHaveLength(9);
   });
 });
