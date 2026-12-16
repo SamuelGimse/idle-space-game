@@ -20,22 +20,27 @@ import {
   needsSlot,
   power,
   price,
+  room,
   type Upgrade,
   upgrades,
 } from './equipment.ts';
 import {
   type Controls,
+  fieldSite,
   launch,
+  missionRange,
   newGame,
   note,
   order,
   planned,
+  remaining,
   restore,
   saveKey,
   stow,
   surveyStatus,
   targets,
   tick,
+  watch,
   wreckSignal,
 } from './game.ts';
 import {
@@ -45,6 +50,7 @@ import {
   items,
   nameOf,
   quote,
+  recipes,
   send,
   unit,
   unload,
@@ -56,12 +62,22 @@ import {
   points,
 } from './miners.ts';
 import {
+  toolPerformance,
+} from './mining.ts';
+import {
+  objective,
+  rank,
+} from './progression.ts';
+import {
+  default as ProgressPanel,
+} from './ProgressPanel.vue';
+import {
   type Body,
   cell,
   distance,
   isOre,
   profile,
-  sector,
+  span,
 } from './space.ts';
 import {
   createView,
@@ -78,9 +94,10 @@ function load() {
   }
 }
 const g = reactive(load());
-const tabs = ['Radar', 'Sales pod', 'Build', 'Upgrade', 'Crew'] as const;
+const tabs = ['Radar', 'Sales pod', 'Build', 'Upgrade', 'Research', 'Crew'] as const;
 type Panel = (typeof tabs)[number];
 const paths = {
+  Research: 'M9 3h6M10 3v6l-6 10q-1 2 2 2h12q3 0 2-2L14 9V3M8 14h8M12 17v.1',
   Radar: 'M20 12a8 8 0 1 1-8-8 M16 12a4 4 0 1 1-4-4 M12 12 21 3 M17 3h4v4',
   'Sales pod': 'M3 7 12 2 21 7v10l-9 5-9-5z M3 7l9 5 9-5 M12 12v10 M8 5l9 5',
   Upgrade: 'M12 21V4m-7 7 7-7 7 7M5 18l7-7 7 7',
@@ -88,6 +105,42 @@ const paths = {
   Crew: 'M8 20h8a4 4 0 0 0 4-4v-6a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v6a4 4 0 0 0 4 4M12 6V2M9 12v2M15 12v2M2 12v3M22 12v3',
 };
 const panel = ref<Panel | null>(null);
+import {
+  baseBay,
+  type Bay,
+  bayName,
+  directions,
+  extensions,
+} from './layout.ts';
+const direction = ref<(typeof directions)[number]>('Along hull');
+const options = computed(() => extensions(plan.value.bays));
+const mountsAvailable = computed(() => options.value.filter((o) => o.mode === direction.value));
+const deckCount = computed(() => 1 + Math.max(...g.bays.map((b) => b.deck)));
+function address(i: number) {
+  return bayName(plan.value.bays[i] ?? baseBay(i));
+}
+function placeRoom(site: Bay) {
+  if (order(g, 'room', plan.value.slots.length, false, site)) placing.value = null;
+}
+const category = ref('Ship');
+const level = computed(() => rank(g.career.xp));
+const goal = computed(() => objective(g));
+const mapOffset = reactive({ x: 0, y: 0 });
+const mark = ref<{ x: number; y: number; title: string } | null>(null);
+const course = computed(() => {
+  const target = mark.value;
+  if (!target) return '';
+  const dx = target.x * span - g.position.x,
+    dy = target.y * span - g.position.y;
+  return (
+    target.title +
+    '  ·  ' +
+    Math.round(Math.hypot(dx, dy) / 10) +
+    ' m  ·  ' +
+    (Math.round(((Math.atan2(dy, dx) * 180) / Math.PI + 450) % 360) % 360) +
+    '°'
+  );
+});
 const revealZoom = 1.4;
 const inside = ref(g.zoom >= revealZoom);
 function resetView() {
@@ -122,28 +175,32 @@ const manifest = computed(() => items.filter((i) => unlocked(g, i)));
 const contacts = computed(() =>
   targets(g)
     .filter(
-      (b) => distance(b, g.position) < 620 && (b.kind !== 'wreck' || distance(b, g.position) < 330),
+      (b) =>
+        distance(b, g.position) < Math.max(620, missionRange(g) + 100) &&
+        (b.kind !== 'wreck' || distance(b, g.position) < 330 + g.level.observatory * 120),
     )
     .sort((a, b) => distance(a, g.position) - distance(b, g.position)));
 const map = computed(() => {
   const list = [];
   for (let i = 0; i < 25; i++) {
-    const x = here.value.x + (i % 5) - 2,
-      y = here.value.y + Math.floor(i / 5) - 2;
+    const x = here.value.x + mapOffset.x + (i % 5) - 2,
+      y = here.value.y + mapOffset.y + Math.floor(i / 5) - 2;
     const place = profile(x, y),
       visited = g.visited.includes(x + ',' + y);
+    const current = x === here.value.x && y === here.value.y;
     list.push({
       x,
       y,
       title: place.name,
-      current: i === 12,
+      current,
       visited,
-      label: i === 12 ? '◆' : visited ? '•' : place.name.slice(0, 2),
-      planet: sector(x, y).some((b) => b.kind === 'planet'),
+      label: current ? '◆' : visited ? '•' : place.name.slice(0, 2),
     });
   }
   return list;
 });
+const probe = computed(() =>
+  g.missions.find((m) => m.target.kind === 'field' || m.target.kind === 'planet'));
 const status = computed(() =>
   g.trip
     ? 'Returning in ' + Math.ceil(g.trip) + 's'
@@ -152,10 +209,11 @@ const selection = computed(() =>
   placing.value && isMiner(placing.value)
     ? points.flatMap((_, i) => (plan.value.mounts[i] ? [] : [i]))
     : placing.value === 'room'
-      ? [plan.value.slots.length]
+      ? []
       : plan.value.slots.flatMap((slot, i) => (slot ? [] : [i])));
 function toggle(tab: Panel | null) {
   panel.value = panel.value === tab ? null : tab;
+  category.value = tab === 'Build' ? 'Rooms' : 'Ship';
   placing.value = null;
 }
 function choose(i: Item) {
@@ -163,8 +221,14 @@ function choose(i: Item) {
   unload(g);
 }
 function buy(id: Upgrade, bay?: number) {
+  if (isMiner(id) && plan.value.level[id]) {
+    order(g, id, plan.value.mounts.indexOf(id), true);
+    return;
+  }
   if (needsSlot(plan.value.level, id) && bay === undefined) {
     cutaway(!isMiner(id));
+    if (id === 'room' && !mountsAvailable.value.length)
+      direction.value = options.value[0]?.mode ?? 'Along hull';
     placing.value = id;
     return;
   }
@@ -192,46 +256,61 @@ function interact(b: Body) {
     note(g, 'Priority · ' + b.name);
     toggle(null);
   } else if (launch(g, b)) toggle(null);
-  else note(g, 'Move within 46 m and wait for the bot to return');
+  else note(g, 'Move within ' + missionRange(g) / 10 + ' m and wait for the bot to return');
 }
 const action = (b: Body) =>
   isOre(b.kind)
     ? 'Target'
-    : b.kind === 'planet'
+    : b.kind === 'field'
       ? 'Send probe'
       : b.kind === 'wreck'
         ? 'Salvage'
         : 'Scan';
 const stored = (id: Upgrade) => isMiner(id) && g.stowed.includes(id);
 const cost = (id: Upgrade) => (stored(id) ? 0 : price(plan.value.level, id));
+function group(id: Upgrade) {
+  if (isMiner(id) || id === 'drill' || id === 'cannon') return 'Mining';
+  if (room(id)) return 'Rooms';
+  if (id === 'solar' || id === 'room') return 'Hull';
+  return 'Ship';
+}
 const choices = computed(() =>
-  [...upgrades]
-    .sort((a, b) => {
-      if (isMiner(a) && isMiner(b)) return cost(a) - cost(b);
-      return Number(isMiner(a)) - Number(isMiner(b));
-    })
+  upgrades
     .filter((id) => {
+      if (group(id) !== category.value) return false;
       const build =
-        isMiner(id) ||
-        id === 'solar' ||
-        id === 'room' ||
-        (['smelter', 'press', 'assembly'].includes(id) && !plan.value.level[id]);
-      return build === (panel.value === 'Build') && (!isMiner(id) || !plan.value.level[id]);
+        id === 'solar' || id === 'room' || ((isMiner(id) || room(id)) && !plan.value.level[id]);
+      return build === (panel.value === 'Build');
     })
+    .sort((a, b) => (isMiner(a) && isMiner(b) ? cost(a) - cost(b) : 0))
     .map((id) => {
       const e = equipment[id],
-        level = plan.value.level[id];
+        tier = plan.value.level[id];
+      const tool =
+        isMiner(id) || id === 'drill' ? toolPerformance(g, isMiner(id) ? id : null) : null;
+      const info =
+        (tool && (tier || id === 'drill')
+          ? '+3 m reach and +18% base cycle rate'
+          : (e.info[tier] ?? e.info.at(-1))) +
+        (e.watts > 0 && !tier ? ' · ' + e.watts + ' kW' : '');
+      const reason =
+        isMiner(id) && !tier && !plan.value.mounts.includes(null)
+          ? 'Store a cannon in Upgrade to free a mount'
+          : available(plan.value.level, plan.value.slots, id, stored(id) ? Infinity : g.credits);
+      const bay = isMiner(id) ? g.mounts.indexOf(id) : room(id) ? plan.value.slots.indexOf(id) : -1;
+      const position = bay < 0 ? '' : isMiner(id) ? points[bay]?.name : address(bay);
       return {
         id,
+        level: tier,
         name: e.name,
-        info:
-          (e.info[level] ?? e.info.at(-1)) + (e.watts > 0 && !level ? ' · ' + e.watts + ' kW' : ''),
+        limit: e.limit,
+        bay,
+        position,
+        info,
+        reason,
         cost: cost(id),
-        reason:
-          isMiner(id) && !plan.value.mounts.includes(null)
-            ? 'Store a cannon in Upgrade to free a mount'
-            : available(plan.value.level, plan.value.slots, id, stored(id) ? Infinity : g.credits),
-        level,
+        color: isMiner(id) ? miners[id].color : '',
+        stats: tool ? tool.reach / 10 + ' m · ' + tool.period.toFixed(2) + ' s cycle' : '',
       };
     }));
 let view: ReturnType<typeof createView> | undefined;
@@ -412,21 +491,22 @@ onUnmounted(() => {
         <svg
           viewBox="0 0 40 40"
         >
-          <circle
-            cx="20"
-            cy="20"
-            r="13"
-          />
-          <ellipse
-            cx="20"
-            cy="20"
-            rx="21"
-            ry="6"
-            transform="rotate(-35 20 20)"
+          <path
+            d="M20 3l14 8v18l-14 8-14-8V11zM12 24l6-10 10 9M6 11l6 5m22-5-6 5M20 37v-7"
           />
           <circle
-            cx="31"
-            cy="7"
+            cx="12"
+            cy="24"
+            r="2"
+          />
+          <circle
+            cx="18"
+            cy="14"
+            r="2"
+          />
+          <circle
+            cx="28"
+            cy="23"
             r="2"
           />
         </svg>
@@ -438,10 +518,37 @@ onUnmounted(() => {
       >
         <span><small>POWER</small>{{ watts.used }} / {{ watts.total }} kW</span><span><small>CREDITS</small><b>⬡</b> {{ g.credits.toLocaleString() }}</span>
       </button>
+      <button
+        v-if="!warning && g.until <= g.time && !wreckSignal(g)"
+        class="xp"
+        @click="toggle('Research')"
+      >
+        <small><b>LV {{ level.level }}</b> · {{ Math.floor(level.within) }} /
+          {{ level.needed }} XP</small>
+        <span
+          class="rail"
+        ><svg
+          viewBox="0 0 100 1"
+          preserveAspectRatio="none"
+        >
+          <rect
+            :width="(level.within / level.needed) * 100 + '%'"
+            height="1"
+          /></svg></span>
+        {{ goal.name }} · {{ Math.floor(goal.current) }} / {{ goal.need }}
+      </button>
     </header>
+    <button
+      v-if="course && !panel"
+      class="course"
+      @click="toggle('Radar')"
+    >
+      ◇ {{ course }}
+    </button>
     <div
       v-if="warning || g.until > g.time || wreckSignal(g)"
       class="message"
+      :class="{ open: panel }"
       role="status"
     >
       {{ warning || (g.until > g.time ? g.notice : 'Derelict signal · Search this sector') }}
@@ -503,13 +610,35 @@ onUnmounted(() => {
         −
       </button>
     </div>
+    <div
+      v-if="deckCount > 1 && inside"
+      class="decks"
+    >
+      <small>DECK</small>
+      <button
+        v-for="n in deckCount"
+        :key="n"
+        :class="{ active: g.deck === n - 1 }"
+        :aria-label="'Deck ' + n"
+        @click="g.deck = n - 1"
+      >
+        {{ n }}
+      </button>
+    </div>
     <aside
       v-if="panel"
+      :key="panel + category + (placing ?? '')"
     >
       <div
         class="row title"
       >
-        <h2>{{ panel }}</h2>
+        <h2>
+          <svg
+            viewBox="0 0 24 24"
+          ><path
+            :d="paths[panel]"
+          /></svg>{{ panel }}
+        </h2>
         <button
           aria-label="Close"
           @click="toggle(null)"
@@ -517,8 +646,13 @@ onUnmounted(() => {
           ×
         </button>
       </div>
+      <ProgressPanel
+        v-if="panel === 'Research'"
+        :game="g"
+        @focus="g.career.focus = $event"
+      />
       <template
-        v-if="panel === 'Sales pod'"
+        v-else-if="panel === 'Sales pod'"
       >
         <div
           class="row"
@@ -554,17 +688,60 @@ onUnmounted(() => {
         >
           {{ g.trip ? 'Returns in ' + Math.ceil(g.trip) + 's' : 'Send now' }}
         </button>
+        <p
+          v-if="g.level.freight"
+        >
+          Freight premium · +{{ 5 * g.level.freight }}% per shipment
+        </p>
+        <h3>Production</h3>
+        <div
+          v-for="r in recipes.slice().reverse()"
+          :key="r.output"
+          class="line"
+        >
+          <span>{{ nameOf(g, r.output)
+          }}<small>{{ r.input.map((i) => nameOf(g, i)).join(' + ') }}</small></span>
+          <small>{{
+            g.level[r.id] < r.min
+              ? equipment[r.id].name + ' ' + r.min
+              : g.batches[r.id]?.output === r.output
+                ? 'Processing'
+                : g.bots.some((j) => j?.item === r.output)
+                  ? 'In transfer'
+                  : r.input.every((i) => g.stock[i])
+                    ? 'Ready'
+                    : 'Awaiting input'
+          }}</small>
+        </div>
       </template>
       <template
         v-else-if="panel === 'Build' || panel === 'Upgrade'"
       >
-        <p>
-          {{
-            g.order
-              ? equipment[g.order.id].name + ' · Installing · ' + Math.ceil(g.order.left) + 's'
-              : watts.free + ' kW available · Mechanics install while you fly.'
-          }}
-        </p>
+        <div
+          class="metrics"
+        >
+          <span>Free power<b>{{ free }} kW</b></span><span>Rooms<b>{{ plan.slots.filter(Boolean).length }} / {{ plan.slots.length }}</b></span><span>Mounts<b>{{ plan.mounts.filter(Boolean).length }} / {{ plan.mounts.length }}</b></span>
+        </div>
+        <div
+          v-if="g.order"
+          class="install"
+        >
+          <div
+            class="row"
+          >
+            <span>{{ equipment[g.order.id].name }}</span><b>Installing · {{ Math.ceil(g.order.left) }}s</b>
+          </div>
+          <span
+            class="rail"
+          ><svg
+            viewBox="0 0 100 1"
+            preserveAspectRatio="none"
+          >
+            <rect
+              :width="100 * (1 - g.order.left / 12) + '%'"
+              height="1"
+            /></svg></span>
+        </div>
         <details
           v-if="g.order"
         >
@@ -604,6 +781,74 @@ onUnmounted(() => {
               {{ i + 1 }}
             </button>
           </div>
+          <template
+            v-if="placing === 'room'"
+          >
+            <div
+              class="switch"
+            >
+              <button
+                v-for="mode in directions"
+                :key="mode"
+                :disabled="!options.some((o) => o.mode === mode)"
+                :class="{ active: direction === mode }"
+                @click="direction = mode"
+              >
+                {{ mode }}
+              </button>
+            </div>
+            <p>
+              {{
+                direction === 'Stack'
+                  ? 'Add a deck above a bay. Switch decks in interior view.'
+                  : direction === 'Outward'
+                    ? 'Extend a bay sideways on the same deck.'
+                    : 'Attach directly to the hull.'
+              }}
+            </p>
+            <button
+              v-for="o in mountsAvailable"
+              :key="o.parent + bayName(o.site)"
+              class="line"
+              @click="placeRoom(o.site)"
+            >
+              <svg
+                class="cross"
+                viewBox="0 0 80 55"
+              >
+                <path
+                  d="M3 50H78M3 50V35H14V50"
+                />
+                <rect
+                  v-for="(placed, j) in plan.bays.filter((b) => b.root === o.site.root)"
+                  :key="j"
+                  :x="16 + placed.row * 15"
+                  :y="36 - placed.deck * 16"
+                  width="13"
+                  height="12"
+                />
+                <rect
+                  class="target"
+                  :x="16 + o.site.row * 15"
+                  :y="36 - o.site.deck * 16"
+                  width="13"
+                  height="12"
+                />
+              </svg>
+              <span
+                class="position"
+              >{{
+                 o.parent >= 0
+                   ? (direction === 'Stack' ? 'Above ' : 'Beside ') + 'bay ' + (o.parent + 1)
+                   : 'Bay ' + (plan.slots.length + 1)
+               }}<small>{{ bayName(o.site) }}</small>
+                <small
+                  v-if="o.parent >= 0"
+                >{{
+                  plan.slots[o.parent] ? equipment[plan.slots[o.parent]!].name : 'Empty bay'
+                }}</small> </span><b>⬡ {{ cost('room') }}</b>
+            </button>
+          </template>
           <button
             v-for="bay in selection"
             :key="bay"
@@ -615,12 +860,7 @@ onUnmounted(() => {
             >{{ bay + 1 }} · {{ points[bay]?.name }}</span>
             <span
               v-else
-            >Bay {{ bay + 1 }} ·
-              {{
-                (g.design
-                  ? ['Aft', 'Forward', 'Forward extension']
-                  : ['Port · Midship', 'Starboard · Forward', 'Starboard · Aft extension'])[bay]
-              }}</span>
+            >Bay {{ bay + 1 }} · {{ address(bay) }}</span>
             <b>⬡ {{ cost(placing) }}</b>
           </button>
           <button
@@ -634,7 +874,61 @@ onUnmounted(() => {
           v-else
         >
           <div
-            v-if="panel === 'Build'"
+            class="switch"
+          >
+            <button
+              v-for="cat in panel === 'Build'
+                ? ['Rooms', 'Mining', 'Hull']
+                : ['Ship', 'Rooms', 'Mining']"
+              :key="cat"
+              :class="{ active: category === cat }"
+              @click="category = cat"
+            >
+              {{ cat }}
+            </button>
+          </div>
+          <button
+            v-if="
+              category === 'Rooms' &&
+                panel === 'Build' &&
+                !plan.slots.includes(null) &&
+                plan.level.room < equipment.room.limit
+            "
+            class="line"
+            :disabled="g.credits < cost('room')"
+            @click="buy('room')"
+          >
+            <span>+ Hull extension<small>Stack or extend an existing bay</small></span><b>⬡ {{ cost('room') }}</b>
+          </button>
+          <p
+            v-if="category === 'Rooms'"
+          >
+            {{
+              panel === 'Build'
+                ? 'Select equipment to place in a free bay. Expand the ship under Hull.'
+                : 'Each room has three tiers. Mechanics install upgrades in place.'
+            }}
+          </p>
+          <p
+            v-if="category === 'Mining'"
+          >
+            {{
+              panel === 'Build'
+                ? 'Pick a mining tool, then select its mount.'
+                : 'All tools fire automatically. Store and refit for free without losing upgrades.'
+            }}
+          </p>
+          <p
+            v-if="!choices.length"
+          >
+            {{
+              panel === 'Build'
+                ? 'All installed. Visit Upgrade to improve them.'
+                : 'Build a room to unlock its upgrades.'
+            }}
+          </p>
+          <div
+            v-if="category === 'Hull'"
             class="hull"
           >
             <button
@@ -655,43 +949,71 @@ onUnmounted(() => {
             v-for="e in choices"
             :key="e.id"
           >
-            <h3
-              v-if="isMiner(e.id) && e.id === choices.find((row) => isMiner(row.id))?.id"
-            >
-              Mining cannons · {{ plan.mounts.filter((m) => !m).length }} mounts free
-            </h3>
             <button
-              class="line"
+              class="line shop"
               :disabled="!!e.reason"
               @click="buy(e.id)"
             >
-              <span>{{ e.name }}{{ stored(e.id) ? ' · Stored' : '' }}
-                <b
-                  v-if="e.level"
-                >· {{ e.level }}</b><small>{{ e.info }}</small><small
-                  v-if="e.reason"
-                >{{ e.reason }}</small></span><b
-                v-if="e.reason !== 'Complete'"
-              >⬡ {{ e.cost }}</b>
-            </button>
-          </template>
-          <template
-            v-if="panel === 'Upgrade' && g.mounts.some(Boolean)"
-          >
-            <h3>Installed cannons</h3>
-            <template
-              v-for="(id, index) in g.mounts"
-              :key="index"
-            >
-              <button
-                v-if="id"
-                class="line"
-                @click="stow(g, index)"
+              <span
+                class="detail"
               >
-                <span>{{ miners[id].name }}
-                  <small>{{ points[index]?.name }} · Refit free in Build</small></span><b>Store</b>
-              </button>
-            </template>
+                <span
+                  class="name"
+                ><svg
+                   v-if="e.color"
+                   class="swatch"
+                   viewBox="0 0 6 10"
+                 >
+                   <rect
+                     width="6"
+                     height="10"
+                     :fill="e.color"
+                   /></svg>{{ e.name }}
+                  <b
+                    v-if="stored(e.id) && isMiner(e.id)"
+                  >Stored · {{ g.storedLevels[e.id] ?? 1 }}</b></span>
+                <small
+                  v-if="e.position"
+                >{{ e.position }}</small>
+                <small
+                  v-if="e.stats"
+                >{{ e.stats }}</small>
+                <small
+                  v-if="e.reason !== 'Complete'"
+                >{{ e.info }}</small>
+                <small
+                  v-if="e.reason"
+                  class="reason"
+                >{{ e.reason }}</small>
+              </span>
+              <span
+                class="price"
+              >
+                <b
+                  v-if="e.reason !== 'Complete'"
+                >{{ stored(e.id) ? 'Refit' : '⬡ ' + e.cost }}</b>
+                <small
+                  v-if="e.level || panel === 'Upgrade'"
+                >{{ e.level !== g.level[e.id] ? g.level[e.id] + ' → ' : '' }}{{ e.level }} /
+                  {{ e.limit }}</small>
+                <span
+                  v-if="e.level || panel === 'Upgrade'"
+                  class="tiers"
+                ><i
+                  v-for="n in e.limit"
+                  :key="n"
+                  :class="{ lit: g.level[e.id] >= n, queued: e.level >= n }"
+                /></span>
+              </span>
+            </button>
+            <button
+              v-if="isMiner(e.id) && e.bay >= 0"
+              class="store"
+              :disabled="e.level !== g.level[e.id]"
+              @click="stow(g, e.bay)"
+            >
+              Store {{ e.name }}
+            </button>
           </template>
         </template>
       </template>
@@ -701,15 +1023,73 @@ onUnmounted(() => {
         <div
           class="map"
         >
-          <span
+          <button
             v-for="m in map"
             :key="m.x + ',' + m.y"
-            :class="{ current: m.current, seen: m.visited }"
+            :class="{
+              current: m.current,
+              seen: m.visited,
+              marked: mark?.x === m.x && mark?.y === m.y,
+            }"
             :title="m.title + ' · ' + m.x + ', ' + m.y"
-          >{{ m.label }} {{ m.planet ? '○' : '' }}</span>
+            @click="mark = m"
+          >
+            {{ m.label }}
+          </button>
         </div>
-        <p>◆ Your sector · ○ Planet · • Visited<br>{{ biome.description }}</p>
-        <h3>Nearby</h3>
+        <div
+          class="pan"
+        >
+          <button
+            @click="mapOffset.x -= 4"
+          >
+            ←
+          </button><button
+            @click="mapOffset.y -= 4"
+          >
+            ↑
+          </button><button
+            @click="mapOffset.x = mapOffset.y = 0"
+          >
+            Center
+          </button><button
+            @click="mapOffset.y += 4"
+          >
+            ↓
+          </button><button
+            @click="mapOffset.x += 4"
+          >
+            →
+          </button>
+        </div>
+        <button
+          v-if="mark"
+          class="line"
+          @click="mark = null"
+        >
+          <b>◇ {{ course }}</b> Clear
+        </button>
+        <p
+          v-else
+        >
+          Pick a sector to set a waypoint.
+        </p>
+        <p>◆ Your sector · • Visited<br>{{ biome.description }}</p>
+        <button
+          class="line"
+          :disabled="!!probe || !remaining(g, fieldSite(g))"
+          @click="interact(fieldSite(g))"
+        >
+          <span>Sector probe<small>Once per sector · {{ 12 + 4 * g.level.hangar }} copper +
+            {{ 6 + 2 * g.level.hangar }} titanium</small></span><b>{{
+            probe
+              ? Math.ceil(probe.left) + 's'
+              : remaining(g, fieldSite(g))
+                ? 'Send probe'
+                : 'Surveyed'
+          }}</b>
+        </button>
+        <h3>Nearby · {{ missionRange(g) / 10 }} m launch range</h3>
         <button
           v-for="b in contacts"
           :key="b.id"
@@ -736,6 +1116,13 @@ onUnmounted(() => {
       >
         <CrewPortrait />
         <div
+          v-if="!g.design"
+          class="row"
+        >
+          <p>Callum · {{ watch(g, false).activity }}</p>
+          <p>Ellie · {{ watch(g, true).activity }}</p>
+        </div>
+        <div
           class="line"
         >
           <span>Pip · {{ g.bots.length }} working bot{{ g.bots.length > 1 ? 's' : ''
@@ -743,20 +1130,17 @@ onUnmounted(() => {
             g.bots[0] ? 'Delivering to ' + g.bots[0].to : 'Ready for cargo'
           }}</small></span>
         </div>
-        <h3>Skills</h3>
-        <p>
-          Mining {{ 1 + Math.min(8, Math.floor(g.mined / 100)) }} · {{ g.mined }} ore mined<br>Logistics
-          {{ 1 + Math.min(5, Math.floor(g.processed / 50)) }} · {{ g.processed }} goods made
-        </p>
-        <h3>Research</h3>
-        <p>
-          Production and surveys improve all refined goods automatically.
-          {{
-            g.research >= 150
-              ? 'Maximum grade'
-              : 50 - (g.research % 50) + ' points to the next grade.'
-          }}
-        </p>
+        <div
+          class="metrics"
+        >
+          <span>Ore mined<b>{{ g.mined }}</b></span><span>Processed<b>{{ g.processed }}</b></span><span>Pod sales<b>{{ g.sales }}</b></span>
+        </div>
+        <button
+          class="line"
+          @click="toggle('Research')"
+        >
+          Level {{ level.level }} · Skills and research <b>→</b>
+        </button>
         <h3>Field log</h3>
         <p
           v-for="m in g.missions"
@@ -1047,7 +1431,7 @@ aside {
   position: absolute;
   right: 3%;
   top: 94px;
-  width: min(348px, calc(94% - 42px));
+  width: min(378px, calc(94% - 85px));
   padding: 0 20px 20px;
   max-height: calc(100dvh - 236px);
   overflow: auto;
@@ -1126,7 +1510,7 @@ p {
   grid-template-columns: repeat(5, 1fr);
   gap: 2px;
 }
-.map span {
+.map button {
   font-size: 11px;
   text-align: center;
   background: #0d111d;
@@ -1337,6 +1721,269 @@ summary {
   }
   nav button small {
     font-size: 8px;
+  }
+}
+
+.xp,
+.course {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  font-size: 12px;
+  text-shadow: 0 2px 5px black;
+  color: #d5e6ec;
+  white-space: nowrap;
+}
+.xp {
+  width: 204px;
+  padding: 4px 10px;
+  background: linear-gradient(90deg, transparent, #050c12cb, transparent);
+}
+.course {
+  top: 88px;
+  color: #f0c384;
+  background: #090f15cc;
+  padding: 6px 15px;
+}
+.rail {
+  display: block;
+  background: #344048;
+  margin: 6px 0;
+  height: 3px;
+}
+.rail svg {
+  width: 100%;
+  stroke: none;
+  display: block;
+  fill: #95d6df;
+  height: 100%;
+}
+nav button.active,
+.switch button.active {
+  color: #dbfcff;
+  background: #78d4ea12;
+  box-shadow: inset 0 -2px #8ecad6;
+}
+nav button {
+  padding-inline: 13px;
+}
+aside {
+  background: linear-gradient(145deg, #121c23fa, #080d12fa 70%);
+  scrollbar-color: #425660 #0c1117;
+}
+.title {
+  background: #172229;
+  border-bottom: var(--edge);
+}
+h2 {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.metrics,
+.pan,
+.switch {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.metrics {
+  padding: 6px 0 14px;
+}
+.metrics span {
+  flex: 1;
+  text-align: center;
+  font-size: 11px;
+  color: #abc0cc;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.metrics span + span {
+  border-left: var(--edge);
+}
+.metrics b {
+  display: block;
+  font-size: 17px;
+  letter-spacing: 0;
+  color: #e9f1f7;
+  margin-top: 2px;
+  text-transform: none;
+}
+.install {
+  padding: 10px 12px;
+  background: #b7894410;
+  font-size: 13px;
+}
+.install .rail svg {
+  fill: var(--gold);
+}
+details {
+  margin: 6px 0 12px;
+}
+.switch {
+  border-bottom: var(--edge);
+  margin: 0 0 10px;
+}
+.switch button,
+.pan button {
+  flex: 1;
+  text-align: center;
+  font-size: 13px;
+  padding: 11px 0;
+  color: #b5c8d2;
+}
+.shop {
+  padding: 12px 7px;
+}
+.price {
+  text-align: right;
+  flex-shrink: 0;
+  min-width: 55px;
+}
+.tiers {
+  display: flex;
+  gap: 2px;
+  justify-content: end;
+  margin-top: 4px;
+}
+.tiers i {
+  background: #35424b;
+  width: 9px;
+  height: 4px;
+}
+.tiers .queued {
+  background: var(--gold);
+}
+.tiers .lit {
+  background: #84c6ce;
+}
+.name {
+  font-size: 15px;
+  font-weight: 600;
+  color: #e6eef1;
+}
+.name .swatch {
+  stroke: none;
+  display: inline-block;
+  width: 6px;
+  height: 10px;
+  margin-right: 9px;
+}
+.detail .reason {
+  color: #cba983;
+  font-size: 11px;
+}
+.store {
+  padding: 7px 9px;
+  font-size: 12px;
+  border: var(--edge);
+  margin: 6px 0;
+  color: #b9d7e0;
+}
+.map button.marked {
+  box-shadow: inset 0 0 0 1px #d6a86f;
+}
+@media (max-width: 1020px) {
+  nav button {
+    padding-inline: 7px;
+    gap: 5px;
+  }
+  nav button:nth-child(2) {
+    min-width: 108px;
+  }
+}
+@media (max-width: 850px), (max-height: 550px) {
+  nav button:nth-child(2) {
+    min-width: 60px;
+  }
+  nav button {
+    padding-inline: 5px;
+  }
+  .course {
+    top: 66px;
+  }
+}
+@media (max-width: 650px) {
+  .xp {
+    display: none;
+  }
+  .cargo {
+    grid-template-columns: 32px 1fr 33px 31px 36px;
+    font-size: 12px;
+  }
+  aside {
+    padding-inline: 13px;
+    width: calc(94% - 75px);
+  }
+  .title {
+    margin-inline: -13px;
+  }
+  .price {
+    min-width: 48px;
+  }
+  .shop {
+    padding-inline: 1px;
+  }
+}
+@media (max-width: 430px) {
+  nav button {
+    padding-inline: 1px;
+  }
+}
+@media (max-width: 850px), (max-height: 550px) {
+  .message.open {
+    top: auto;
+    bottom: 86px;
+    z-index: 2;
+  }
+}
+@media (max-width: 555px) {
+  .message.open {
+    bottom: 165px;
+  }
+}
+.decks {
+  position: absolute;
+  left: 3%;
+  top: calc(40% - 10px);
+  transform: translateY(-100%);
+  background: var(--glass);
+  border: var(--edge);
+  text-align: center;
+}
+.decks small {
+  font-size: 9px;
+  padding: 4px 0;
+}
+.decks button {
+  display: block;
+  text-align: center;
+  width: 36px;
+  height: 30px;
+}
+.decks button.active {
+  background: #24616d;
+  color: white;
+}
+.cross {
+  width: 70px;
+  height: 50px;
+  stroke-width: 1;
+  fill: #395265;
+  stroke: #80a1b3;
+}
+.cross .target {
+  fill: #ddac61;
+  stroke: #ffe2a2;
+}
+.position {
+  flex: 1;
+}
+@media (max-height: 550px), (max-width: 555px) {
+  .decks {
+    top: calc(25% + 188px);
+    transform: none;
   }
 }
 </style>

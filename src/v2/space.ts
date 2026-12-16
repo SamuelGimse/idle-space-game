@@ -10,7 +10,7 @@ export type Point = { x: number; y: number };
 export type Ore = 'iron' | 'copper' | 'titanium';
 export type Body = Point & {
   id: string;
-  kind: Ore | 'wreck' | 'planet' | 'survey';
+  kind: Ore | 'wreck' | 'planet' | 'field' | 'survey';
   name: string;
   stock: number;
   radius: number;
@@ -74,8 +74,7 @@ function region(x: number, y: number) {
   if (home) {
     add('iron', 341, 105, 18, 49, 'Iron');
     add('copper', -330, -241, 12, 39, 'Copper');
-    // Keep the starting planet and survey IDs after retiring asteroids 2 and 3.
-    add('planet', -515, -148, 3, 437, 'Svale', 4);
+    // Reserve the old home IDs for saves with a survey in progress.
     add('survey', 105, -388, 1, 25, 'Signal anomaly', 5);
   } else {
     const { ironOre, copperOre, titaniumOre } = biome.resources;
@@ -95,15 +94,6 @@ function region(x: number, y: number) {
     }
     if (rand(41) < 0.023)
       add('wreck', (rand(42) - 0.5) * 800, (rand(43) - 0.5) * 800, 1, 46, 'Derelict');
-    if (rand(44) < 0.22)
-      add(
-        'planet',
-        350,
-        -320,
-        3,
-        340 + rand(53) * 190,
-        (biome.planetTypes[Math.floor(rand(45) * biome.planetTypes.length)] ?? 'ice') + ' world',
-      );
     // Reconstruct the old save's candidate here. surveySite below controls new sightings.
     if (rand(46) < 0.38)
       add(
@@ -117,6 +107,7 @@ function region(x: number, y: number) {
           : rand(47) < 0.64
             ? 'Signal anomaly'
             : (biome.fauna[0]?.replace(/([A-Z])/g, ' $1') ?? 'Space fauna'),
+        list.length + Number(rand(44) < 0.22), // Preserve the retired planet slot.
       );
   }
   // Assign legacy ids before thinning the field. Removed rocks cannot shift a
@@ -130,7 +121,7 @@ function region(x: number, y: number) {
       if (!home && (Math.abs(body.x - x * span) > 320 || Math.abs(body.y - y * span) > 320))
         continue;
       if (sparse.some((other) => distance(body, other) < 380)) continue;
-    } else if (body.kind === 'planet' && !home && !planetSite(x, y)) continue;
+    }
     if (body.kind === 'survey' && !surveySite(x, y)) {
       retired = body;
       continue;
@@ -141,16 +132,6 @@ function region(x: number, y: number) {
   const entry = { bodies: sparse, retired };
   cache.set(key, entry);
   return entry;
-}
-// Keep only the strongest candidate within three sectors in every direction.
-function planetSite(x: number, y: number) {
-  if (Math.max(Math.abs(x), Math.abs(y)) < 4) return false;
-  const score = spaceFraction(x, y, 8144);
-  for (let j = -3; j <= 3; j++)
-    for (let i = -3; i <= 3; i++) {
-      if (spaceFraction(x + i, y + j, 8144) < score) return false;
-    }
-  return true;
 }
 export function vicinity(p: Point, depth = 1, knownSurvey?: (id: string) => boolean) {
   const c = cell(p);

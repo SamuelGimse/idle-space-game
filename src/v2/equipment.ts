@@ -14,15 +14,82 @@ export const equipment = {
     name: 'Component press',
     cost: 2100,
     watts: 4,
-    limit: 1,
-    info: ['Iron bar + copper bar → circuit'],
+    limit: 3,
+    info: ['Iron bar + copper bar → circuit', '40% faster press', '80% faster press'],
   },
   assembly: {
     name: 'Assembler',
     cost: 3200,
     watts: 5,
-    limit: 1,
-    info: ['Circuit + titanium bar → drive core'],
+    limit: 3,
+    info: ['Circuit + titanium bar → drive core', '40% faster assembly', '80% faster assembly'],
+  },
+  lab: {
+    name: 'Research lab',
+    cost: 260,
+    watts: 2,
+    limit: 3,
+    info: [
+      '+50% research and 5 RP/min',
+      'Double research and 10 RP/min',
+      '+150% research and 15 RP/min',
+    ],
+  },
+  workshop: {
+    name: 'Bot workshop',
+    cost: 460,
+    watts: 2,
+    limit: 3,
+    info: ['Build one helper bot', 'Add a second helper', 'Add a third helper'],
+  },
+  observatory: {
+    name: 'Observatory',
+    cost: 230,
+    watts: 1,
+    limit: 3,
+    info: ['Scan and launch 12 m farther per level'],
+  },
+  hangar: {
+    name: 'Probe hangar',
+    cost: 350,
+    watts: 2,
+    limit: 3,
+    info: ['+4 copper and +2 titanium per probe per level'],
+  },
+  freight: {
+    name: 'Freight terminal',
+    cost: 390,
+    watts: 1,
+    limit: 3,
+    info: ['+2 pod slots and +5% sale value per level'],
+  },
+  drill: {
+    name: 'Mining Cannon',
+    cost: 58,
+    watts: 0,
+    limit: 4,
+    info: ['+3 m reach and faster starter shots per level'],
+  },
+  pip: {
+    name: 'Bot actuators',
+    cost: 110,
+    watts: 0,
+    limit: 4,
+    info: ['+15% carrying speed for every bot per level'],
+  },
+  quarters: {
+    name: 'Crew quarters',
+    cost: 160,
+    watts: 0,
+    limit: 3,
+    info: ['+15% expedition XP per level'],
+  },
+  bridge: {
+    name: 'Flight computer',
+    cost: 135,
+    watts: 0,
+    limit: 3,
+    info: ['10% faster probe, salvage and scan cycles per level'],
   },
   solar: {
     name: 'Solar array',
@@ -65,8 +132,8 @@ export const equipment = {
     name: 'Hull extension',
     cost: 85,
     watts: 0,
-    limit: 1,
-    info: ['Build an extra machine bay'],
+    limit: 6,
+    info: ['Build along the hull, stack up or extend outward · 8 bays'],
   },
   pod: {
     name: 'Sales pod',
@@ -78,12 +145,21 @@ export const equipment = {
 } as const;
 export type Upgrade = keyof typeof equipment;
 export type Machine = 'smelter' | 'press' | 'assembly';
+export const facilities = ['lab', 'workshop', 'observatory', 'hangar', 'freight'] as const;
+export type Facility = (typeof facilities)[number];
+export type Room = Machine | Facility;
+export function room(id: Upgrade): id is Room {
+  return machine(id) || facilities.some((k) => id === k);
+}
 export const upgrades = Object.keys(equipment) as Upgrade[];
 export function machine(id: Upgrade): id is Machine {
   return id === 'smelter' || id === 'press' || id === 'assembly';
 }
 export type Level = Record<Upgrade, number>;
-export type Order = { id: Upgrade; bay: number; left: number };
+import type {
+  Bay,
+} from './layout.ts';
+export type Order = { site?: Bay; id: Upgrade; bay: number; left: number; refitLevel?: number };
 export function power(level: Level) {
   const total = (1 + level.solar) * (4 + level.cells) + level.reactor * 6;
   const used = upgrades.reduce(
@@ -96,11 +172,11 @@ export function price(level: Level, id: Upgrade) {
   return equipment[id].cost * (level[id] + 1);
 }
 export function needsSlot(level: Level, id: Upgrade) {
-  return isMiner(id) || id === 'room' || (machine(id) && !level[id]);
+  return id === 'room' || ((room(id) || isMiner(id)) && !level[id]);
 }
 export function available(
   level: Level,
-  slots: readonly (Machine | null)[],
+  slots: readonly (Room | null)[],
   id: Upgrade,
   credits: number,
 ) {
@@ -110,7 +186,8 @@ export function available(
   if (id === 'assembly' && (!level.press || level.smelter < 3))
     return 'Needs press and smelter III';
   if (!level[id] && data.watts > power(level).free) return 'Needs ' + data.watts + ' kW free';
-  if (machine(id) && !level[id] && !slots.includes(null)) return 'Build a hull extension';
+  if (room(id) && !level[id] && !slots.includes(null))
+    return level.room >= equipment.room.limit ? 'All bays occupied' : 'Build a hull extension';
   if (credits < price(level, id)) return 'Need ' + (price(level, id) - credits) + ' more credits';
   return '';
 }

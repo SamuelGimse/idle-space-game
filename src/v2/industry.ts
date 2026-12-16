@@ -1,7 +1,13 @@
 import type {
   Level,
   Machine,
+  Room,
 } from './equipment.ts';
+import {
+  type Career,
+  stage,
+  trained,
+} from './progression.ts';
 import type {
   Ore,
   Point,
@@ -54,7 +60,8 @@ export type Delivery = {
 export type Batch = { output: Item; left: number };
 export type Factory = {
   level: Level;
-  slots: (Machine | null)[];
+  slots: (Room | null)[];
+  career: Career;
   bots: (Delivery | null)[];
   batches: Partial<Record<Machine, Batch>>;
   stock: Cargo;
@@ -70,8 +77,9 @@ export type Factory = {
   credits: number;
   fragments: (Point & { item: Ore })[];
 };
-export const capacity = (f: Factory) => 6 + f.level.pod * 3;
-export const duration = (f: Factory) => 12 - 2 * f.level.pod;
+export const capacity = (f: Factory) => 6 + f.level.pod * 3 + f.level.freight * 2;
+export const duration = (f: Factory) =>
+  (12 - 2 * f.level.pod) * (1 - 0.05 * trained('trading', f.sales));
 export function send(f: Factory) {
   if (f.trip || !amount(f.pod)) return false;
   f.quote = quote(f);
@@ -94,7 +102,12 @@ function delivery(
   item: Item,
   from: Delivery['from'] = 'stock',
 ): Delivery {
-  const total = 1.13 / (1 + Math.min(0.5, Math.floor(f.processed / 50) * 0.1));
+  const total =
+    1.13 /
+    (1 +
+      trained('carrying', f.career.deliveries) * 0.1 +
+      f.level.pip * 0.15 +
+      stage(f.career.points.transport) * 0.1);
   return { to, item, from, total, left: total };
 }
 function transfer(f: Factory) {
@@ -135,11 +148,21 @@ export function manage(f: Factory, dt: number) {
     if (!f.trip) {
       paid = f.quote;
       f.credits += paid;
+      f.career.cores += f.pod.core;
+      f.career.earned += paid;
       f.sales++;
       f.pod = cargo();
     }
   }
-  for (const batch of Object.values(f.batches)) batch.left = Math.max(0, batch.left - dt);
+  for (const id of ['smelter', 'press', 'assembly'] as const) {
+    const batch = f.batches[id];
+    if (!batch) continue;
+    batch.left = Math.max(
+      0,
+      batch.left -
+        dt * (1 + 0.4 * Math.max(0, f.level[id] - 1) + 0.1 * stage(f.career.points.automation)),
+    );
+  }
   for (let n = 0; n < f.bots.length; n++) {
     const job = f.bots[n];
     if (job) {
@@ -153,6 +176,7 @@ export function manage(f: Factory, dt: number) {
         f.processed++;
         f.research++;
       } else f.batches[job.to] = { output: job.item, left: 2.5 };
+      f.career.deliveries++;
       f.bots[n] = null;
     }
     if (amount(f.pod) >= capacity(f)) send(f);
@@ -174,10 +198,18 @@ export function grade(f: Factory, i: Item) {
   return items.indexOf(i) < 3 ? 0 : Math.min(3, Math.floor(f.research / 50));
 }
 export function unit(f: Factory, i: Item) {
-  return Math.round(goods[i].value * (1 + 0.25 * grade(f, i)));
+  const refined = items.indexOf(i) >= 3;
+  return Math.round(
+    goods[i].value *
+      (1 + 0.25 * grade(f, i) + (refined ? 0.08 * stage(f.career.points.commerce) : 0)),
+  );
 }
 export function quote(f: Factory) {
-  return f.trip ? f.quote : items.reduce((n, i) => n + unit(f, i) * f.pod[i], 0);
+  return f.trip
+    ? f.quote
+    : Math.round(
+      items.reduce((n, i) => n + unit(f, i) * f.pod[i], 0) * (1 + 0.05 * f.level.freight),
+    );
 }
 export function nameOf(f: Factory, i: Item) {
   return goods[i].name + (grade(f, i) ? ' Mk ' + (grade(f, i) + 1) : '');

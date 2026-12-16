@@ -197,3 +197,37 @@ it('renders magnet cargo as matte, non-emissive rock fragments', () => {
   expect(debris.mesh.material.emissive.getHex()).toBe(0);
   debris.dispose();
 });
+
+import {
+  baseBay,
+} from '../src/v2/layout.ts';
+it('matches stacked and outboard pressure shells to their cutaways on every hull', () => {
+  const g = newGame();
+  g.bays.push(
+    { root: 0, deck: 1, row: 0 },
+    { root: 0, deck: 1, row: 1 },
+    { root: 0, deck: 2, row: 1 },
+    baseBay(4),
+    baseBay(5),
+    baseBay(6),
+  );
+  g.slots = ['workshop', 'lab', 'observatory', 'smelter', 'press', 'hangar', 'assembly', 'freight'];
+  g.level.room = 6;
+  for (const id of g.slots) if (id) g.level[id] = 3;
+  for (let d = 0; d < designs.length; d++) {
+    g.design = d;
+    const ship = buildShip(g);
+    ship.updateMatrixWorld(true);
+    const coords = new Set<string>();
+    for (const [i, id] of g.slots.entries()) {
+      const { x, y, z } = bayPoint(i, d, g.bays);
+      coords.add([x, y, z].join(','));
+      for (const part of ['Lock ' + i, 'Room ' + i, 'Machine ' + id]) {
+        const location = ship.getObjectByName(part)?.getWorldPosition(new Vector3());
+        expect(location?.toArray()).toEqual([x, y, z]);
+      }
+    }
+    expect(coords.size).toBe(8);
+    release(ship);
+  }
+});

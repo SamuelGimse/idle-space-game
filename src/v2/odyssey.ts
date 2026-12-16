@@ -32,9 +32,12 @@ import {
   designs,
   outline,
 } from './designs.ts';
-import type {
-  Level,
-  Machine,
+import {
+  type Facility,
+  type Level,
+  type Machine,
+  machine,
+  type Room,
 } from './equipment.ts';
 import {
   metalFinish,
@@ -48,6 +51,11 @@ import {
   starter,
 } from './miners.ts';
 type P = [number, number, number];
+import {
+  type Bay,
+  bayPoint,
+  heldAbove,
+} from './layout.ts';
 const pi = Math.PI;
 const dark = metalFinish(0x252630, 0.6, 0.48);
 const graphite = metalFinish(0x46444a, 0.48, 0.55);
@@ -375,9 +383,12 @@ export function antenna() {
 
 // Every efficiency tier unfolds three more sections, keeping the root hinge on the mast.
 const panelFolds = (cells: number) => 5 + 3 * cells;
-export function panelCenter(index: number, cells: number) {
+export function panelCenter(index: number, cells: number, center = 131) {
   const halfWidth = panelFolds(cells) * 9;
-  return { x: -47 + (index % 2 ? -1 : 1) * (7 + halfWidth), y: 131 + Math.floor(index / 2) * 63 };
+  return {
+    x: -47 + (index % 2 ? -1 : 1) * (7 + halfWidth),
+    y: center + Math.floor(index / 2) * 63,
+  };
 }
 function blanket(cells: number) {
   return assembly('Photovoltaic blanket ' + cells, (p) => {
@@ -401,16 +412,16 @@ function blanket(cells: number) {
     for (const s of twoSides) p.line(steel, 0.96, [s * span * 9, -30, -2], [s * span * 9, 30, -2]);
   });
 }
-export function solarWing(level: Level) {
+export function solarWing(level: Level, center = 131) {
   const assemblyRoot = new Group();
   assemblyRoot.name = 'Solar wing';
-  const frame = assembly('Array support ' + level.solar, (p) => {
+  const frame = assembly('Array support ' + level.solar + ' ' + center, (p) => {
     for (const s of twoSides) {
-      p.line(steel, 1.9, [-49 + s * 17, 27, -8], [-47 + s * 5, 91, -8], [-47, 132, 4]);
+      p.line(steel, 1.9, [-49 + s * 17, 27, -8], [-47 + s * 5, 91, -8], [-47, center, 4]);
       p.line(dark, 1, [-49 + s * 10, 33, -9], [-47 + s * 5, 89, -9]);
     }
     for (let i = 0; i <= Math.floor(level.solar / 2); i++) {
-      const y = panelCenter(i * 2, level.cells).y;
+      const y = panelCenter(i * 2, level.cells, center).y;
       if (i) p.line(steel, 2.4, [-47, y - 63, 4], [-47, y, 4]);
       p.barrel(steel, -47, y, 4, 17, 4);
       p.box(graphite, -47, y, 5, 9, 11, 9);
@@ -420,7 +431,7 @@ export function solarWing(level: Level) {
   });
   assemblyRoot.add(frame);
   for (let i = 0; i <= level.solar; i++) {
-    const { x, y } = panelCenter(i, level.cells),
+    const { x, y } = panelCenter(i, level.cells, center),
       panel = blanket(level.cells);
     panel.scale.y = 0.55 + 0.15 * level.cells;
     panel.position.set(x, y, 4);
@@ -492,38 +503,101 @@ function machineCover(id: Machine, level: number) {
     }
   });
 }
-export function plant(level: Level, slots: (Machine | null)[]) {
+function facility(id: Facility, tier: number, inside: boolean) {
+  return assembly('Facility ' + id + ' ' + tier + ' ' + inside, (p) => {
+    const z = inside ? 4 : 20;
+    if (!inside) {
+      p.barrel(wrapped, 0, 0, 0, 49, 19);
+      for (const s of twoSides) {
+        p.ball(steel, s * 24, 0, 0, 8, 18.8, 18.8);
+        p.rim(graphite, s * 21, 0, 0, 19, 2.3);
+        p.rim(id === 'workshop' ? rust : brass, s * 17, 0, 0, 19, 0.7);
+      }
+    }
+    p.box(dark, 0, 0, z - 1, 43, 24, 4);
+    for (const s of twoSides) p.line(steel, 1, [-22, s * 12, z + 2], [22, s * 12, z + 2]);
+    for (let j = 0; j < tier; j++) p.box(amber, -15 + j * 5, 12, z + 3, 3, 1.7, 1);
+    if (id === 'lab') {
+      for (const x of [-13, 0, 13]) {
+        p.disc(steel, x, 0, z + 3, 6, 4);
+        p.disc(x === 0 ? amber : cold, x, 0, z + 8, 4.6, 7);
+        p.disc(graphite, x, 0, z + 12, 5.6, 2);
+        p.disc(glass, x, 0, z + 13, 3.8, 1);
+        for (const s of twoSides) p.disc(brass, x + s * 4.8, 0, z + 8, 0.5, 8);
+      }
+    } else if (id === 'workshop') {
+      p.barrel(steel, 0, 0, z + 5, 10, 6);
+      p.box(cold, 0, 0, z + 11, 7, 2, 1);
+      for (const s of twoSides) {
+        p.disc(rust, 16 * s, 4 * s, z + 4, 5, 5);
+        p.line(brass, 1.9, [16 * s, 4 * s, z + 5], [14 * s, -6 * s, z + 15], [6 * s, 0, z + 12]);
+        p.ball(graphite, 14 * s, -6 * s, z + 15, 3.2);
+        p.ball(amber, 6 * s, 0, z + 12, 1.4);
+      }
+    } else if (id === 'observatory') {
+      p.disc(steel, 0, 0, z + 4, 10, 7);
+      p.ball(graphite, 0, 0, z + 9, 13, 13, 4);
+      p.add(ceramic, new TorusGeometry(12, 1, 6, 32), 0, 0, z + 11);
+      for (const s of twoSides) p.line(steel, 0.6, [0, 12 * s, z + 11], [0, 0, z + 18]);
+      p.ball(cold, 0, 0, z + 18, 1.4);
+      for (const x of [-17, 17]) p.box(foil, x, 0, z + 4, 6, 19, 4);
+    } else if (id === 'hangar') {
+      p.barrel(ceramic, 0, 0, z + 7, 23, 5);
+      p.ball(foil, 12, 0, z + 7, 4, 5, 5);
+      for (const x of [-14, -7, 8]) p.rim(graphite, x, 0, z + 7, 5.3, 1.5);
+      for (const s of twoSides) p.box(steel, -3, s * 8, z + 7, 16, 4, 3);
+    } else {
+      for (const x of [-13, 0, 13])
+        for (const s of twoSides) {
+          p.box(x === 0 ? rust : brass, x, 5 * s, z + 5, 12, 9, 9);
+          for (const d of twoSides) p.box(graphite, x + 3 * d, 5 * s, z + 10, 1.2, 9, 1);
+        }
+    }
+  });
+}
+export function plant(level: Level, slots: (Room | null)[], bays: Bay[], design = 0) {
   const group = new Group();
   group.name = 'Service modules';
   for (const [i, id] of slots.entries()) {
-    if (i !== 2 && !id) continue;
-    const { x, y } = moduleCenter(i);
-    const pod = assembly('Lock ' + i, (p) => {
-      p.box(dark, 0, Math.sign(y) * -20, -3, 25, 36, 20);
-      for (const s of twoSides) p.line(steel, 2, [s * 20, 0, 0], [s * 17, -Math.sign(y) * 43, 0]);
-      if (i === 2) {
+    if (i < 2 && !id && !bays.slice(2).some((b) => b.root === i)) continue;
+    const vertical = heldAbove(bays, i);
+    const { x, y, z } = bayPoint(i, design, bays);
+    const pod = assembly('Lock ' + i + ' ' + !!id + ' ' + vertical + ' ' + Math.sign(y), (p) => {
+      if (vertical) {
+        for (const side of twoSides) {
+          for (const x of [-19, 19]) p.line(steel, 2.4, [x, side * 14, -10], [x, side * 14, -51]);
+          p.line(brass, 1.2, [-19, side * 14, -13], [19, side * 14, -46]);
+        }
+        p.disc(graphite, 0, 0, -30, 11, 38);
+      } else {
+        p.box(dark, 0, Math.sign(y) * -20, -3, 25, 36, 20);
+        for (const s of twoSides) p.line(steel, 2, [s * 20, 0, 0], [s * 17, -Math.sign(y) * 43, 0]);
+      }
+      if (!id) {
         p.barrel(wrapped, 0, 0, 0, 59, 22);
         for (const a of [-30, 30]) p.rim(steel, a, 0, 0, 22, 2);
       }
     });
-    pod.position.set(x, y, 0);
+    pod.name = 'Lock ' + i;
+    pod.position.set(x, y, z);
     group.add(pod);
     if (id) {
-      const m = machineCover(id, level[id]);
-      m.position.set(x, y, i === 2 ? 7 : 2);
+      const m = machine(id) ? machineCover(id, level[id]) : facility(id, level[id], false);
+      m.position.set(x, y, z + 2);
       group.add(m);
     }
   }
-  group.add(
-    assembly('Power unit ' + level.reactor + ' / ' + level.magnet, (p) => {
-      for (let i = 0; i < level.reactor; i++) {
-        const x = -124 + i * 8;
-        p.barrel(steel, x, 0, 36, 5, 13);
-        p.rim(cold, x, 0, 36, 13, 0.7);
-      }
-      for (let i = 0; i < level.magnet; i++) p.rim(rust, 210 + i * 4, 0, 0, 29 - i * 1.1, 1.7);
-    }),
-  );
+  if (!design)
+    group.add(
+      assembly('Power unit ' + level.reactor + ' / ' + level.magnet, (p) => {
+        for (let i = 0; i < level.reactor; i++) {
+          const x = -124 + i * 8;
+          p.barrel(steel, x, 0, 36, 5, 13);
+          p.rim(cold, x, 0, 36, 13, 0.7);
+        }
+        for (let i = 0; i < level.magnet; i++) p.rim(rust, 210 + i * 4, 0, 0, 29 - i * 1.1, 1.7);
+      }),
+    );
   return group;
 }
 
@@ -631,9 +705,6 @@ export function extractor(id: Miner | undefined, level: number) {
   });
 }
 
-export function moduleCenter(i: number) {
-  return i === 0 ? { x: -42, y: 75 } : i === 1 ? { x: 42, y: -76 } : { x: -114, y: -70 };
-}
 function perimeter(p: Workshop, points: [number, number][], height: number) {
   for (const [i, [x, y]] of points.entries()) {
     const next = points[(i + 1) % points.length];
@@ -818,28 +889,32 @@ function productionLine(id: Machine, level: number) {
   return machine;
 }
 
-export function machinery(level: Level, slots: (Machine | null)[]) {
+export function machinery(level: Level, slots: (Room | null)[], bays: Bay[], design = 0) {
   const group = new Group();
-  group.add(livingDeck());
-  group.add(
-    assembly('Reactor ' + level.reactor, (p) => {
-      p.disc(dark, -126, 0, 6, 24, 9);
-      p.disc(steel, -126, 0, 12, 21, 3);
-      for (let j = 0; j < 12; j++) {
-        const x = -126 + Math.cos((j * pi) / 6) * 18,
-          y = Math.sin((j * pi) / 6) * 18;
-        p.disc(j < level.reactor * 2 ? brass : graphite, x, y, 15, 4, 5);
-      }
-      p.disc(dark, -126, 0, 15, 14, 5);
-      p.disc(cold, -126, 0, 18, 11, 2);
-      p.disc(glass, -126, 0, 20, 9, 2);
-      p.disc(cold, -126, 0, 22, 5, 3);
-    }),
-  );
+  if (!design) {
+    group.add(livingDeck());
+    group.add(
+      assembly('Reactor ' + level.reactor, (p) => {
+        p.disc(dark, -126, 0, 6, 24, 9);
+        p.disc(steel, -126, 0, 12, 21, 3);
+        for (let j = 0; j < 12; j++) {
+          const x = -126 + Math.cos((j * pi) / 6) * 18,
+            y = Math.sin((j * pi) / 6) * 18;
+          p.disc(j < level.reactor * 2 ? brass : graphite, x, y, 15, 4, 5);
+        }
+        p.disc(dark, -126, 0, 15, 14, 5);
+        p.disc(cold, -126, 0, 18, 11, 2);
+        p.disc(glass, -126, 0, 20, 9, 2);
+        p.disc(cold, -126, 0, 22, 5, 3);
+      }),
+    );
+  }
   for (const [i, id] of slots.entries()) {
-    if (i !== 2 && !id) continue;
-    const room = assembly('Room ' + i, (p) => {
-      const s = i === 0 ? 1 : -1;
+    if (i < 2 && !id && !bays.slice(2).some((b) => b.root === i)) continue;
+    const vertical = heldAbove(bays, i);
+    const { x, y, z } = bayPoint(i, design, bays);
+    const room = assembly('Room ' + i + ' ' + vertical + ' ' + Math.sign(y), (p) => {
+      const s = Math.sign(y);
       const half = i === 2 ? 22 : 19;
       const outline: [number, number][] = [
         [-24, -half],
@@ -851,9 +926,24 @@ export function machinery(level: Level, slots: (Machine | null)[]) {
         [-32, 11],
         [-32, -11],
       ];
-      p.box(graphite, 0, -s * 26, -2, 24, 42, 5);
+      if (!vertical) p.box(graphite, 0, -s * 26, -2, 24, 42, 5);
       p.box(dark, 0, 0, -2, 60, half * 2 - 4, 6);
       perimeter(p, outline, 9);
+      if (vertical) {
+        for (const side of twoSides) {
+          for (const x of [-22, 22]) {
+            p.line(graphite, 2.1, [x, side * 15, -2], [x, side * 15, -53]);
+            p.line(brass, 0.7, [x - 2, side * 15, -2], [x - 2, side * 15, -53]);
+          }
+          p.line(steel, 1.1, [-22, side * 15, -49], [22, side * 15, -8]);
+          p.line(steel, 1.1, [22, side * 15, -49], [-22, side * 15, -8]);
+          p.box(amber, 0, side * 17, 8, 12, 1.3, 2);
+        }
+        p.disc(steel, -23, 0, 2, 6, 2);
+        p.disc(dark, -23, 0, 3, 5, 2);
+        for (let j = -2; j <= 2; j++) p.box(brass, -23, j * 2, 4, 7, 0.8, 0.6);
+        return;
+      }
       // Raised threshold bridges both coamings, with illuminated guide strips.
       p.box(graphite, 0, -s * 24, 9.5, 20, 20, 3);
       for (let y = 16; y <= 32; y += 4) p.box(dark, 0, -s * y, 11.25, 17, 1, 0.8);
@@ -863,13 +953,15 @@ export function machinery(level: Level, slots: (Machine | null)[]) {
         p.box(amber, side * 20, s * (half - 1), 10, 8, 1.6, 1.8);
       }
     });
-    const { x, y } = moduleCenter(i);
-    room.position.set(x, y, 0);
+    room.name = 'Room ' + i;
+    room.position.set(x, y, z);
+    room.userData.bay = i;
     group.add(room);
     if (!id) continue;
-    const device = productionLine(id, level[id]);
+    const device = machine(id) ? productionLine(id, level[id]) : facility(id, level[id], true);
     device.name = 'Machine ' + id;
-    device.position.set(x, y, 0);
+    device.position.set(x, y, z);
+    device.userData.bay = i;
     group.add(device);
   }
   return group;

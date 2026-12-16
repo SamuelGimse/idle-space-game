@@ -122,10 +122,11 @@ export function release(group: Group) {
   group.clear();
 }
 export const engineMounts = (level: number) => (level > 0 ? [-39, 39] : [0]);
-export function bayPoint(index: number, design = 0) {
-  if (!design) return moduleCenter(index);
-  return { x: index === 0 ? -42 : 42, y: index === 2 ? -133 : index === 0 ? 54 : -54 };
-}
+import {
+  bayPoint,
+  clearance as wingOffset,
+} from './layout.ts';
+export { bayPoint };
 function niceLight(
   p: Parts,
   x: number,
@@ -144,7 +145,6 @@ import {
   cargoLock,
   cockpit,
   machinery,
-  moduleCenter,
   plant,
   propulsion,
   solarWing,
@@ -172,8 +172,10 @@ export function buildShip(g: Game) {
       0x9ac7ec,
     ][g.design] ?? gold;
   if (!g.design) {
-    p.group.add(deckFloor(design), machinery(g.level, g.slots));
-    external.group.add(antenna(), cockpit(), cargoLock(g.level.pod));
+    p.group.add(deckFloor(design), machinery(g.level, g.slots, g.bays));
+    const dish = antenna();
+    if (g.bays.some((b) => b.root === 4)) dish.position.set(-7, -28, 0);
+    external.group.add(dish, cockpit(), cargoLock(g.level.pod));
     niceLight(external, 147, 8, 34, 0xff9a42, 1510, 76);
     niceLight(external, 162, -24, 29, 0xffad59, 790, 60);
     niceLight(p, -126, 0, 31, 0x83bed1, 460, 60);
@@ -214,7 +216,8 @@ export function buildShip(g: Game) {
     }
   }
   b = external.part.bind(external);
-  if (!g.design) external.group.add(propulsion(g.level.engine), solarWing(g.level));
+  if (!g.design)
+    external.group.add(propulsion(g.level.engine), solarWing(g.level, wingOffset(g.bays)));
   else
     for (const y of engineMounts(g.level.engine)) {
       for (const [x, w, r, col] of [
@@ -316,7 +319,10 @@ export function buildShip(g: Game) {
           n === 0 && g.design !== 0 && g.design !== 8
             ? p.part.bind(p)
             : external.part.bind(external);
-        const clearance = design.wing === 'freight' ? 47 : 0;
+        const clearance = Math.max(
+          design.wing === 'freight' ? 47 : 0,
+          ...g.bays.map((_, i) => Math.abs(bayPoint(i, g.design, g.bays).y) - 79),
+        );
         const row = Math.floor(n / 2),
           x = -130 + (n % 2) * 110,
           y = (n % 2 === 0 ? -1 : 1) * (131 + clearance + row * 47);
@@ -329,30 +335,13 @@ export function buildShip(g: Game) {
           for (let j = 0; j < 3; j++)
             b(x + (i - 2) * 20, y + (j - 1) * 12, -7, 19, 11, 2, 0x263548);
       }
-    b = p.part.bind(p);
-    for (let i = 0; i < g.slots.length; i++) {
-      const { x, y } = bayPoint(i, g.design);
-      if (i === 2) {
-        b(x, y, -10, 79, 72, 22, edge, soft);
-        b(x, y, 2, 68, 62, 3, 0x33323b, soft);
-        for (const s of [-1, 1]) b(x + 36 * s, y, 10, 6, 68, 21, metal, soft);
-        b(x, y - 33, 10, 78, 6, 21, copper, soft);
-      }
-      const id = g.slots[i];
-      if (!id) continue;
-      b(x, y, 5, 48, 45, 8, black, soft);
-      b(x, y, 18, 38, 36, 22, metal, soft);
-      const color = id === 'smelter' ? 0xff932b : id === 'press' ? 0x6effdc : 0xaf8bff;
-      b(x, y, 30, 30, 27, 6, edge, soft);
-      b(x, y, 34, 22, 18, 3, color, lamp);
-      for (const s of [-1, 1]) b(x + 17 * s, y, 28, 5, 32, 12, copper, soft);
-    }
+    p.group.add(machinery(g.level, g.slots, g.bays, g.design));
   }
   const pressure = p.finish();
   pressure.name = 'Cabin';
   const whole = external.finish();
   const skin = exterior(design);
-  if (!g.design) skin.add(plant(g.level, g.slots));
+  skin.add(plant(g.level, g.slots, g.bays, g.design));
   for (const [i, id] of [null, ...g.mounts].entries()) {
     if (i && !id) continue;
     const pt = points[i - 1] ?? primary;
@@ -464,6 +453,44 @@ export function spaceModel(body: Body) {
         shard,
         a + 1.4,
       ).rotation.x = y * -1.4;
+    }
+  } else if (body.name === 'Ancient ruins') {
+    for (let i = 0; i < 8; i++) {
+      const a = (i * tau) / 8,
+        x = 0.7 * Math.cos(a),
+        y = 0.7 * Math.sin(a);
+      b(x, y, 0, 0.24, 0.44, 0.45 + i * 0.04, i % 3 ? edge : metal, soft, a);
+      b(x, y, 0.29 + i * 0.02, 0.04, 0.31, 0.04, 0xceb384, lamp, a);
+    }
+    for (const x of [-0.2, 0.2]) b(x, 0, 0, 0.23, 0.56, 1.1, 0x826749, shard);
+  } else if (body.name !== 'Signal anomaly') {
+    b(0.12, 0, 0, 1.25, 0.46, 0.48, 0x4a656c, sphere);
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 7; i++) {
+        const u = i / 7;
+        b(
+          0.36 - u * 0.93,
+          s * (0.17 + u * 0.17),
+          0.13 * (1 - u),
+          0.2,
+          1.5 * (1 - u),
+          0.088,
+          i % 2 ? 0x628690 : 0x344b60,
+          sphere,
+          -0.6 * s,
+        );
+        b(
+          -0.36 - 0.14 * i,
+          s * (0.12 + Math.sin(u * 6) * 0.06),
+          0,
+          0.22,
+          0.09 - u * 0.06,
+          0.07,
+          0x768699,
+          sphere,
+        );
+      }
+      b(0.53, 0.12 * s, 0.15, 0.13, 0.07, 0.07, 0x92dce4, lamp);
     }
   } else {
     for (let i = 0; i < 12; i++) {

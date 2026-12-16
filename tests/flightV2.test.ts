@@ -8,6 +8,7 @@ import {
   power,
 } from '../src/v2/equipment.ts';
 import {
+  fieldSite,
   type Game,
   launch,
   newGame,
@@ -41,13 +42,6 @@ function advance(g: Game, s: number) {
 }
 function factory(g: Game, s: number) {
   for (let i = 0; i < s * 20; i++) manage(g, 0.05);
-}
-function find(g: Game, kind: Body['kind']) {
-  const b = targets(g)
-    .filter((body) => body.kind === kind)
-    .sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))[0];
-  if (!b) throw Error('Missing ' + kind);
-  return b;
 }
 describe('V2 · continuous manual flight', () => {
   it('accelerates, coasts and turns freely through arbitrary headings even during construction', () => {
@@ -83,7 +77,7 @@ describe('V2 · continuous manual flight', () => {
       expect(g.spin).toBeLessThan(0.001);
     }
   });
-  it('separates planets and leaves long clear stretches between ore fields', () => {
+  it('removes planets and leaves long clear stretches between ore fields', () => {
     const planets: Body[] = [];
     let rocks = 0,
       empty = 0;
@@ -98,12 +92,7 @@ describe('V2 · continuous manual flight', () => {
       }
     expect(empty).toBeGreaterThan(420);
     expect(rocks).toBeLessThan(1700);
-    expect(planets.length).toBeGreaterThan(10);
-    expect(planets.length).toBeLessThan(60);
-    for (const a of planets)
-      for (const b of planets)
-        if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(3 * span);
-    expect(sector(0, 0).find((b) => b.kind === 'planet')?.id).toBe('0,0/4');
+    expect(planets).toHaveLength(0);
   });
   it('prioritizes a selected asteroid, collects finite ore and restores without offline time', () => {
     const g = newGame();
@@ -228,10 +217,8 @@ describe('V2 · continuous manual flight', () => {
   });
   it('finds the ship after a sector change, even with missions mid-save', () => {
     const g = newGame();
-    const b = find(g, 'planet');
-    g.position = { x: b.x, y: b.y };
-    expect(launch(g, b)).toBe(true);
-    expect(launch(g, b)).toBe(false);
+    expect(launch(g, fieldSite(g))).toBe(true);
+    expect(launch(g, fieldSite(g))).toBe(false);
     g.position.x += span * 5;
     g.sell = [];
     const s = restore(JSON.stringify(g));
@@ -494,4 +481,180 @@ it('keeps new signals isolated and rare even across the expanded field of view',
   advance(g, 21);
   expect(surveyStatus(g, anomaly)).toBe('Surveyed');
   expect(g.research).toBe(10);
+});
+
+import {
+  equipment,
+  facilities,
+  type Room,
+} from '../src/v2/equipment.ts';
+import {
+  missionRange,
+} from '../src/v2/game.ts';
+import {
+  baseBay,
+  clearance,
+  shown,
+} from '../src/v2/layout.ts';
+import {
+  type Miner,
+} from '../src/v2/miners.ts';
+import {
+  toolPerformance,
+} from '../src/v2/mining.ts';
+import {
+  advanceCareer,
+  fields,
+  gain,
+  goals,
+  maxPoints,
+  rank,
+  research,
+  stage,
+} from '../src/v2/progression.ts';
+
+describe('Odyssey progression', () => {
+  it('translates an older flight once and safely completes a legacy planet probe', () => {
+    const g = newGame();
+    g.mined = 300;
+    g.sales = 5;
+    g.level.room = 1;
+    g.slots.push(null);
+    const old = {
+      ...g,
+      career: undefined,
+      bays: undefined,
+      storedLevels: undefined,
+      deck: undefined,
+      level: { room: 1 },
+      missions: [
+        {
+          target: {
+            id: '0,0/4',
+            x: -515,
+            y: -148,
+            stock: 3,
+            radius: 437,
+            name: 'Svale',
+            kind: 'planet',
+          },
+          left: 0.2,
+          total: 75,
+        },
+      ],
+    };
+    const loaded = restore(JSON.stringify(old));
+    expect(loaded.bays[2]).toEqual(baseBay(2));
+    expect(loaded.level.lab).toBe(0);
+    expect(rank(loaded.career.xp).level).toBeGreaterThan(1);
+    expect(restore(JSON.stringify(loaded)).career).toEqual(loaded.career);
+    expect(launch(loaded, fieldSite(loaded))).toBe(false);
+    loaded.sell = [];
+    advance(loaded, 1);
+    expect(loaded.stock.titanium).toBe(6);
+    expect(loaded.career.probes).toBe(1);
+    expect(launch(loaded, fieldSite(loaded))).toBe(true);
+  });
+  it('all mounted tools can queue individual tiers, stay powered once and retain the tier after refit', () => {
+    const ids = Object.keys(miners) as Miner[];
+    expect(ids).toHaveLength(18);
+    for (const id of ids) {
+      const g = newGame();
+      g.credits = 100000;
+      g.level.reactor = 2;
+      const start = toolPerformance(g, id);
+      expect(order(g, id, 1)).toBe(true);
+      for (let t = 1; t < 5; t++) expect(order(g, id, 1, true)).toBe(true);
+      expect(order(g, id, 1, true)).toBe(false);
+      expect(power(planned(g).level).used).toBe(miners[id].watts);
+      advance(g, 12.5);
+      stow(g, 1);
+      expect(g.mounts[1]).toBe(id);
+      advance(g, 49);
+      expect(g.level[id]).toBe(5);
+      expect(toolPerformance(g, id).reach).toBe(start.reach + 120);
+      expect(toolPerformance(g, id).period).toBeLessThan(start.period);
+      stow(g, 1);
+      const reload = restore(JSON.stringify(g));
+      const credits = reload.credits;
+      expect(order(reload, id, 3)).toBe(true);
+      expect(reload.credits).toBe(credits);
+      advance(reload, 13);
+      expect(reload.level[id]).toBe(5);
+      expect(reload.mounts[3]).toBe(id);
+    }
+  });
+  it('reserves supported stacked bays, rejects duplicate or floating sites and remembers them', () => {
+    const g = newGame();
+    g.credits = 10000;
+    const upper = { root: 0, row: 0, deck: 1 };
+    const outer = { ...upper, row: 1 };
+    expect(order(g, 'room', 2, false, outer)).toBe(false);
+    expect(order(g, 'room', 2, false, upper)).toBe(true);
+    expect(order(g, 'room', 3, false, upper)).toBe(false);
+    expect(order(g, 'room', 3, false, outer)).toBe(true);
+    expect(order(g, 'lab', 3)).toBe(true);
+    expect(order(g, 'workshop', 2)).toBe(true);
+    const flight = restore(JSON.stringify(g));
+    expect(flight.bays).toHaveLength(2);
+    advance(flight, 49);
+    expect(flight.bays).toEqual([baseBay(0), baseBay(1), upper, outer]);
+    expect(shown(flight.bays, 0, 1)).toBe(false);
+    expect(shown(flight.bays, 2, 0)).toBe(false);
+    expect(shown(flight.bays, 2, 1)).toBe(true);
+    expect(clearance(flight.bays)).toBeGreaterThan(180);
+    expect(flight.bots).toHaveLength(2);
+  });
+  it('rolls RP across capped studies, increasing reach, cycle speed, price and XP', () => {
+    const g = newGame();
+    const initial = toolPerformance(g, null);
+    g.level.quarters = 2;
+    g.level.lab = 2;
+    gain(g, 100, 10);
+    expect(g.career.xp).toBe(130);
+    expect(g.career.points.extraction).toBe(25);
+    expect(rank(200)).toEqual({ level: 3, within: 0, needed: 160 });
+    expect(toolPerformance(g, null).period).toBeLessThan(initial.period);
+    g.career.focus = 'navigation';
+    research(g, 355);
+    expect(missionRange(g)).toBe(660);
+    expect(g.career.points.extraction).toBe(30);
+    const baseValue = unit(g, 'core');
+    research(g, 9999);
+    for (const id of fields) expect(stage(g.career.points[id])).toBe(4);
+    expect(unit(g, 'core')).toBeGreaterThan(baseValue);
+    expect(unit(g, 'iron')).toBe(2);
+  });
+  it('builds eight working rooms to tier three and closes the production and contract loop', () => {
+    const g = newGame();
+    g.credits = 200000;
+    for (let i = 0; i < 5; i++) expect(order(g, 'reactor', 0)).toBe(true);
+    const rooms: Room[] = ['smelter', 'press', 'assembly', ...facilities];
+    for (const [i, id] of rooms.entries()) {
+      if (i >= 2) expect(order(g, 'room', i)).toBe(true);
+      for (let n = 0; n < equipment[id].limit; n++) expect(order(g, id, i)).toBe(true);
+    }
+    expect(order(g, 'room', 8)).toBe(false);
+    advance(g, 430);
+    expect(g.slots).toEqual(rooms);
+    expect(g.bots.length).toBe(4);
+    expect(g.career.installs).toBe(35);
+    expect(g.career.points.extraction).toBeGreaterThan(0);
+    expect(g.sell).toEqual(['core']);
+    g.visited.push('1,0', '2,0');
+    g.career.points.automation = maxPoints;
+    expect(launch(g, fieldSite(g))).toBe(true);
+    Object.assign(g.stock, { iron: 56, copper: 56, titanium: 56 });
+    advance(g, 480);
+    expect(g.career.cores).toBe(48);
+    expect(g.pod.core).toBe(8);
+    expect(send(g)).toBe(true);
+    advance(g, 13);
+    expect(g.career.cores).toBe(56);
+    expect(g.career.completed).toBe(goals.length);
+    expect(g.career.runs).toBe(2);
+    const paid = g.credits;
+    expect(advanceCareer(g, 0)).toBe('');
+    expect(g.credits).toBe(paid);
+  });
 });
