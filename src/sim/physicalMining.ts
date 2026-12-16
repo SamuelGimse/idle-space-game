@@ -813,7 +813,11 @@ export class PhysicalMining {
     if (
       (saved.version !== 1 && saved.version !== 2 && saved.version !== 3) ||
       (saved.cannon.version !== Math.min(saved.version, 2) &&
-        !(saved.version === 3 && this.collectorNorth && saved.cannon.version === 3)) ||
+        !(
+          saved.version === 3 &&
+          this.collectorNorth &&
+          (saved.cannon.version === 3 || saved.cannon.version === 4)
+        )) ||
       (saved.version === 1 && saved.oreCarrier !== undefined) ||
       (saved.ambient !== undefined && (!this.ambient || saved.version !== 3)) ||
       !Number.isInteger(saved.collectorLevel) ||

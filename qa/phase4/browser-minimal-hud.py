@@ -51,9 +51,11 @@ def run(browser, origin, width, height):
     menu = page.get_by_role('region', name='Ship menu')
     trigger = button(page, 'Menu')
     expect(menu).to_be_hidden()
-    expect(page.locator('button:visible')).to_have_count(2)
-    for item in page.locator('button:visible').all():
-        inside(page, item, touch=True)
+    expect(page.locator('button:visible')).to_have_count(5)
+    dock = page.get_by_role('navigation', name='Quick controls')
+    expect(dock.get_by_role('button')).to_have_count(5)
+    for name in ['Radar', 'Upgrades', 'Research', 'Skills', 'Menu']:
+        inside(page, dock.get_by_role('button', name=name, exact=True), touch=True)
     page.screenshot(path=OUTPUT / f'quiet-{width}x{height}.png')
 
     trigger.tap()

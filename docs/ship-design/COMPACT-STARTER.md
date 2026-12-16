@@ -285,6 +285,13 @@ Copper, titanium, core minerals, prism dust and deposits with at least 20 units
 have two health per unit of stock, roughly four times the previous durability. Ordinary
 small asteroids retain their earlier health. Existing expeditions keep fixed
 deposit positions, and recorded procedural contacts and active routes remain valid.
+Asteroids shed physical ore as they lose health: half health releases roughly half
+the available yield, rounded down to whole units. Small beam hits accumulate toward
+the next unit; destruction releases the remainder. Drops emerge from the impacted
+surface and still require magnetic collection and unloading. Earlier extraction by
+other miners reduces the same finite stock. Partial damage, loose and collected ore
+survive save/load without restarting the yield; older damaged saves release their
+accrued share on the next hit. Comet and wreck yields are unchanged.
 Drifting scrap is sparse between planets, with separate scrap rings around the
 worlds themselves. The regular planet pattern spans twice the previous distance. Uncharted outer worlds
 have larger silhouettes, with the largest giants up to 65% wider. Charted worlds

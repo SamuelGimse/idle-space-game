@@ -87,16 +87,25 @@ test('compact bow cannons fire three seconds apart and normalize an older rechar
   equal(cannon.snapshot().nextShotId, 2);
   advance(cannon, 1 / 30);
   equal(cannon.snapshot().nextShotId, 3);
-  const old = { ...cannon.snapshot(), version: 2 as const, cooldown: 7.5 };
-  const loaded = MiningCannon.fromSnapshot(universe, inventory, old, true);
+  // Older partial hits retained all ore inside the asteroid.
+  const oldUniverse = new Universe(true);
+  const old = {
+    ...cannon.snapshot(),
+    version: 2 as const,
+    cooldown: 7.5,
+    emitted: [],
+    fragments: [],
+  };
+  const loaded = MiningCannon.fromSnapshot(oldUniverse, inventory, old, true);
   equal(loaded.cooldownRemaining, 1.5);
   equal(loaded.recharge, 0.5);
   deepStrictEqual(
-    MiningCannon.fromSnapshot(universe, inventory, loaded.snapshot(), true).snapshot(),
+    MiningCannon.fromSnapshot(oldUniverse, inventory, loaded.snapshot(), true).snapshot(),
     loaded.snapshot(),
   );
-  throws(() => MiningCannon.fromSnapshot(universe, inventory, { ...old, cooldown: 15.01 }, true));
-  throws(() => MiningCannon.fromSnapshot(universe, inventory, { ...old, version: 3 }, true));
+  throws(() =>
+    MiningCannon.fromSnapshot(oldUniverse, inventory, { ...old, cooldown: 15.01 }, true));
+  throws(() => MiningCannon.fromSnapshot(oldUniverse, inventory, { ...old, version: 3 }, true));
   for (let level = 2; level <= 100; level++)
     ok(cannonLevel(level, true).cooldownSeconds < cannonLevel(level - 1, true).cooldownSeconds);
 });

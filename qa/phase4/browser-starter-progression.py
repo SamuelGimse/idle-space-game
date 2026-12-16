@@ -213,6 +213,16 @@ def run(page, origin, output, artifact, renderer=None):
 
     # The good coffin is already aboard; no mandatory tutorial wreck detour.
     mine_source(page, 'Iron asteroid', 8)
+    # Surface drops leave the ship farther west than the former central burst.
+    # Survey north through the public controls to bring silicates into radar range.
+    button(page, 'Navigation').click()
+    page.get_by_label('Heading (\u00b0)', exact=True).fill('0')
+    page.get_by_label('Speed (m/s)', exact=True).fill('6')
+    control(page, 'Engage cruise').click()
+    page.clock.run_for(15000)
+    control(page, 'Brake / stop (Space)').click()
+    page.clock.run_for(4000)
+    close(page)
     mine_source(page, 'Silicate outcrop', 16)
 
     # Scrap commissions Workshop/Pip; silicates repair the furnace lining.

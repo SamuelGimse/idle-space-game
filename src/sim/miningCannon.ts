@@ -73,7 +73,7 @@ function forwardProjection(direction: FiringDirection, x: number, y: number): nu
 }
 
 export type CannonSnapshot = {
-  readonly version: 1 | 2 | 3;
+  readonly version: 1 | 2 | 3 | 4;
   readonly level: number;
   readonly automatic: boolean;
   readonly cooldown: number;
@@ -372,18 +372,20 @@ export class MiningCannon {
     return this.nextShotId;
   }
 
-  /** Drop individual identities only after every fragment of this source was delivered. */
+  /** Compact delivered batches, retaining their ordinal prefix for later hits. */
   retireDelivered(id: string, delivered: ReadonlySet<string>): readonly string[] {
     const parent = fragmentSource(id);
     if (!parent) return [];
     const quantity = this.emitted.get(parent);
     if (!quantity) return [];
-    const ids = Array.from({ length: quantity }, (_, ordinal) => fragmentId(parent, ordinal));
+    const retired = this.retired.get(parent) ?? 0;
+    const ids = Array.from({ length: quantity - retired }, (_, ordinal) =>
+      fragmentId(parent, retired + ordinal));
     if (!ids.every((entry) => this.collected.has(entry) && delivered.has(entry))) return [];
     for (const entry of ids) this.collected.delete(entry);
     this.emitted.delete(parent);
     this.retired.set(parent, quantity);
-    this.retiredTotal += quantity;
+    this.retiredTotal += quantity - retired;
     return ids;
   }
 
@@ -532,8 +534,9 @@ export class MiningCannon {
     if (!this.canHit(target) || this.universe.hasExtractionReservation(target.id)) return;
     const health = this.targetHealth(target);
     if (health <= 0) return;
-    const remainingHealth = Math.max(0, health - shot.damage);
-    if (remainingHealth > 0) {
+    const remainingHealth = health - shot.damage > epsilon ? health - shot.damage : 0;
+    const progressive = this.expanded && target.kind === 'asteroid';
+    if (remainingHealth > 0 && !progressive) {
       this.damage.set(target.id, remainingHealth);
       return;
     }
@@ -541,25 +544,47 @@ export class MiningCannon {
       this.breakComet(target.id, impact);
       return;
     }
-    const quantity = this.universe.remaining(target.id);
-    // If the persistent registry is full, defer destruction; never discard ore.
+    const stock = this.universe.remaining(target.id);
+    const emitted = this.emitted.get(target.id) ?? this.retired.get(target.id) ?? 0;
+    const fraction = 1 - remainingHealth / maximumHealth(target, this.expanded);
+    // Include earlier drops, but exclude ore taken by other miners. Whole units accrue
+    // with lost health; keep the final unit inside until the asteroid is destroyed.
+    const quantity =
+      remainingHealth === 0
+        ? stock
+        : Math.max(
+          0,
+          Math.min(stock - 1, Math.floor((stock + emitted) * fraction + epsilon) - emitted),
+        );
+    // Defer the entire hit if its drops will not fit; never damage away unregistered ore.
     if (this.debris.length + this.collected.size + quantity > maxFragments) return;
-    for (let ordinal = 0; ordinal < quantity; ordinal++) {
-      const angle = (hashCoordinates(shot.id, ordinal, 430) / 4294967296) * Math.PI * 2;
+    const dx = impact.x - target.position.x;
+    const dy = impact.y - target.position.y;
+    const bearing = Math.atan2(dy, dx);
+    for (let index = 0; index < quantity; index++) {
+      const ordinal = emitted + index;
+      const spread = hashCoordinates(shot.id, ordinal, 430) / 4294967296;
+      const angle = progressive ? bearing + (spread - 0.5) * Math.PI : spread * Math.PI * 2;
       const speed = 20 + (hashCoordinates(shot.id, ordinal, 431) / 4294967296) * 30;
       if (!this.universe.consume(target.id)) throw new Error('Inconsistent asteroid stock');
       this.emitFragment(
         target.id,
         ordinal,
-        { ...target.position },
+        progressive
+          ? {
+            x: target.position.x + Math.cos(bearing) * (target.radius + 4),
+            y: target.position.y + Math.sin(bearing) * (target.radius + 4),
+          }
+          : { ...target.position },
         {
           x: Math.cos(angle) * speed,
           y: Math.sin(angle) * speed,
         },
       );
     }
-    this.damage.delete(target.id);
-    this.emitted.set(target.id, quantity);
+    if (remainingHealth > 0) this.damage.set(target.id, remainingHealth);
+    else this.damage.delete(target.id);
+    if (quantity > 0) this.emitted.set(target.id, emitted + quantity);
   }
 
   private advanceShot(shot: Projectile, dt: number): Projectile | null {
@@ -798,7 +823,7 @@ export class MiningCannon {
 
   snapshot(): CannonSnapshot {
     return {
-      version: this.expanded ? 3 : 2,
+      version: this.expanded ? 4 : 2,
       level: this.level,
       automatic: this.automatic,
       cooldown: this.cooldown,
@@ -826,12 +851,14 @@ export class MiningCannon {
     const cannon = new MiningCannon(universe, inventory, expanded);
     const settings = cannonLevel(saved.level, expanded);
     const cooldownLimit =
-      expanded && saved.version !== 3
+      expanded && saved.version < 3
         ? (cannonLevels[saved.level - 1]?.cooldownSeconds ??
           2 + 1 / (1 + (saved.level - cannonLevels.length) * 0.12))
         : settings.cooldownSeconds;
     if (
-      (saved.version !== 1 && saved.version !== 2 && (saved.version !== 3 || !expanded)) ||
+      (saved.version !== 1 &&
+        saved.version !== 2 &&
+        (!expanded || (saved.version !== 3 && saved.version !== 4))) ||
       (saved.version === 1 && saved.retired !== undefined) ||
       (saved.version !== 1 && !Array.isArray(saved.retired)) ||
       (saved.retired?.length ?? 0) > 100_000 ||
@@ -865,17 +892,33 @@ export class MiningCannon {
         throw new Error('Invalid mining target health');
       cannon.damage.set(id, health);
     }
-    for (const [id, quantity] of saved.retired ?? []) {
+    const validEmission = (id: SpaceTargetId, quantity: number): boolean => {
       const target = universe.target(id);
       if (
         !target ||
         !cannon.yieldsFragments(target) ||
-        universe.remaining(id) !== 0 ||
-        cannon.retired.has(id) ||
         !Number.isSafeInteger(quantity) ||
         quantity <= 0 ||
         quantity > fragmentYield(target)
       )
+        return false;
+      const remaining = universe.remaining(id);
+      if (remaining === 0) return true;
+      return (
+        saved.version === 4 &&
+        expanded &&
+        target.kind === 'asteroid' &&
+        cannon.damage.has(id) &&
+        quantity + remaining <= target.stock &&
+        quantity <=
+          Math.floor(
+            target.stock * (1 - cannon.targetHealth(target) / maximumHealth(target, expanded)) +
+              epsilon,
+          )
+      );
+    };
+    for (const [id, quantity] of saved.retired ?? []) {
+      if (!validEmission(id, quantity) || cannon.retired.has(id))
         throw new Error('Invalid retired fragments');
       cannon.retired.set(id, quantity);
       cannon.retiredTotal += quantity;
@@ -883,26 +926,23 @@ export class MiningCannon {
     let total = 0;
     for (const [id, quantity] of saved.emitted) {
       const target = universe.target(id);
+      const retired = cannon.retired.get(id) ?? 0;
       if (
-        !target ||
-        !cannon.yieldsFragments(target) ||
-        universe.remaining(id) !== 0 ||
+        !validEmission(id, quantity) ||
         cannon.emitted.has(id) ||
-        cannon.retired.has(id) ||
-        !Number.isSafeInteger(quantity) ||
-        quantity <= 0 ||
-        quantity > fragmentYield(target)
+        (retired > 0 && (saved.version !== 4 || target?.kind !== 'asteroid')) ||
+        quantity <= retired
       )
         throw new Error('Invalid emitted ore');
       cannon.emitted.set(id, quantity);
-      total += quantity;
+      total += quantity - retired;
     }
     const fragmentIds = new Set<string>();
     for (const fragment of saved.fragments) {
       if (
         fragment.quantity !== 1 ||
         !Number.isSafeInteger(fragment.ordinal) ||
-        fragment.ordinal < 0 ||
+        fragment.ordinal < (cannon.retired.get(fragment.parentId) ?? 0) ||
         fragment.ordinal >= (cannon.emitted.get(fragment.parentId) ?? 0) ||
         fragment.id !== fragmentId(fragment.parentId, fragment.ordinal) ||
         fragmentIds.has(fragment.id) ||
@@ -920,7 +960,7 @@ export class MiningCannon {
       const ordinal = Number(match?.[2]);
       if (
         !Number.isSafeInteger(ordinal) ||
-        ordinal < 0 ||
+        ordinal < (cannon.retired.get(parentId) ?? 0) ||
         ordinal >= (cannon.emitted.get(parentId) ?? 0) ||
         id !== fragmentId(parentId, ordinal) ||
         fragmentIds.has(id)
