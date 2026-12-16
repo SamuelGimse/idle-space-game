@@ -32,6 +32,7 @@ import {
   planned,
   restore,
   saveKey,
+  stow,
   surveyStatus,
   targets,
   tick,
@@ -201,9 +202,14 @@ const action = (b: Body) =>
       : b.kind === 'wreck'
         ? 'Salvage'
         : 'Scan';
+const stored = (id: Upgrade) => isMiner(id) && g.stowed.includes(id);
+const cost = (id: Upgrade) => (stored(id) ? 0 : price(plan.value.level, id));
 const choices = computed(() =>
   [...upgrades]
-    .sort((a, b) => Number(isMiner(a)) - Number(isMiner(b)))
+    .sort((a, b) => {
+      if (isMiner(a) && isMiner(b)) return cost(a) - cost(b);
+      return Number(isMiner(a)) - Number(isMiner(b));
+    })
     .filter((id) => {
       const build =
         isMiner(id) ||
@@ -220,8 +226,11 @@ const choices = computed(() =>
         name: e.name,
         info:
           (e.info[level] ?? e.info.at(-1)) + (e.watts > 0 && !level ? ' · ' + e.watts + ' kW' : ''),
-        cost: price(plan.value.level, id),
-        reason: available(plan.value.level, plan.value.slots, id, g.credits),
+        cost: cost(id),
+        reason:
+          isMiner(id) && !plan.value.mounts.includes(null)
+            ? 'Store a cannon in Upgrade to free a mount'
+            : available(plan.value.level, plan.value.slots, id, stored(id) ? Infinity : g.credits),
         level,
       };
     }));
@@ -611,7 +620,7 @@ onUnmounted(() => {
                   ? ['Aft', 'Forward', 'Forward extension']
                   : ['Port · Midship', 'Starboard · Forward', 'Starboard · Aft extension'])[bay]
               }}</span>
-            <b>⬡ {{ price(plan.level, placing) }}</b>
+            <b>⬡ {{ cost(placing) }}</b>
           </button>
           <button
             class="primary"
@@ -655,11 +664,12 @@ onUnmounted(() => {
               :disabled="!!e.reason"
               @click="buy(e.id)"
             >
-              <span>{{ e.name }} <b
-                v-if="e.level"
-              >· {{ e.level }}</b><small>{{ e.info }}</small><small
-                v-if="e.reason"
-              >{{ e.reason }}</small></span><b
+              <span>{{ e.name }}{{ stored(e.id) ? ' · Stored' : '' }}
+                <b
+                  v-if="e.level"
+                >· {{ e.level }}</b><small>{{ e.info }}</small><small
+                  v-if="e.reason"
+                >{{ e.reason }}</small></span><b
                 v-if="e.reason !== 'Complete'"
               >⬡ {{ e.cost }}</b>
             </button>
@@ -672,12 +682,14 @@ onUnmounted(() => {
               v-for="(id, index) in g.mounts"
               :key="index"
             >
-              <div
+              <button
                 v-if="id"
                 class="line"
+                @click="stow(g, index)"
               >
-                {{ miners[id].name }} <small>{{ points[index]?.name }}</small>
-              </div>
+                <span>{{ miners[id].name }}
+                  <small>{{ points[index]?.name }} · Refit free in Build</small></span><b>Store</b>
+              </button>
             </template>
           </template>
         </template>

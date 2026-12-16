@@ -19,9 +19,12 @@ import {
   emptyMounts,
   isMiner,
   type Miner,
-  miners,
-  starter,
 } from './miners.ts';
+import {
+  extract,
+  type MiningFlight,
+  remaining,
+} from './mining.ts';
 import type {
   Ore,
 } from './space.ts';
@@ -32,8 +35,8 @@ import {
   isOre,
   type Point,
   sector,
-  vicinity,
 } from './space.ts';
+export { remaining, rockSize, targets } from './mining.ts';
 type Mission = { target: Body; left: number; total: number };
 export type Game = Factory & {
   version: 2;
@@ -55,8 +58,10 @@ export type Game = Factory & {
   design: number;
   odysseyEdition?: boolean;
   mounts: (Miner | null)[];
+  stowed: Miner[];
+  flights: MiningFlight[];
   timers: number[];
-  hits: { body: Body; time: number; slot: number; before: number; count: number }[];
+  hits: { tool?: Miner; body: Body; time: number; slot: number; before: number; count: number }[];
   receipts: { time: number; item: Ore; count: number }[];
   notice: string;
   until: number;
@@ -87,6 +92,8 @@ export function newGame(): Game {
     design: 0,
     odysseyEdition: true,
     mounts: emptyMounts(),
+    flights: [],
+    stowed: [],
     timers: Array<number>(emptyMounts().length + 1).fill(0),
     hits: [],
     receipts: [],
@@ -103,6 +110,14 @@ export function newGame(): Game {
       reactor: 0,
       engine: 0,
       cannon: 0,
+      pellet: 0,
+      bounce: 0,
+      bomb: 0,
+      seeker: 0,
+      drone: 0,
+      dart: 0,
+      saw: 0,
+      vortex: 0,
       beam: 0,
       lance: 0,
       splitter: 0,
@@ -157,6 +172,8 @@ export function restore(raw: string | null) {
       if (game.order?.id === 'beam') game.order.bay = 0;
     }
     game.timers ??= Array<number>(game.mounts.length + 1).fill(0);
+    game.flights ??= [];
+    game.stowed ??= [];
     game.hits ??= [];
     game.receipts ??= [];
     game.spin = Math.max(-maxTurnRate, Math.min(maxTurnRate, game.spin));
@@ -183,15 +200,26 @@ export function planned(g: Game): Layout {
   for (const task of g.queue) install(layout, task);
   return layout;
 }
+export function stow(g: Game, bay: number) {
+  const id = g.mounts[bay];
+  if (!id) return;
+  g.stowed.push(id);
+  g.mounts[bay] = null;
+  g.level[id] = 0;
+  g.timers[bay + 1] = 0;
+  note(g, equipment[id].name + ' stored · Refit for free in Build');
+}
 export function order(g: Game, id: Upgrade, bay: number) {
   const { level, slots, mounts } = planned(g);
-  if (available(level, slots, id, g.credits)) return false;
+  const stored = isMiner(id) && g.stowed.includes(id);
+  if (available(level, slots, id, stored ? Infinity : g.credits)) return false;
   if (isMiner(id)) {
     if (mounts[bay] !== null) return false;
   } else if (needsSlot(level, id)) {
     if (id === 'room' ? bay !== slots.length : slots[bay] !== null) return false;
   } else if (machine(id) && slots[bay] !== id) return false;
-  g.credits -= price(level, id);
+  if (stored) g.stowed = g.stowed.filter((m) => m !== id);
+  else g.credits -= price(level, id);
   const task = { id, bay, left: 12 };
   if (g.order) {
     g.queue.push(task);
@@ -202,7 +230,6 @@ export function order(g: Game, id: Upgrade, bay: number) {
   }
   return true;
 }
-export const remaining = (g: Game, b: Body) => g.remaining[b.id] ?? b.stock;
 export function wreckSignal(g: Game) {
   const c = cell(g.position);
   return sector(c.x, c.y).some((b) => b.kind === 'wreck' && remaining(g, b) > 0);
@@ -249,83 +276,6 @@ export function surveyStatus(g: Game, b: Body) {
   if (mission) return 'Scanning · ' + Math.ceil(mission.left) + 's';
   return remaining(g, b) === 0 ? 'Surveyed' : '';
 }
-export function targets(g: Game) {
-  return vicinity(g.position).filter((b) => b.kind === 'survey' || remaining(g, b) > 0);
-}
-export function rockSize(fraction: number) {
-  return fraction > 0 ? 0.12 + 0.88 * Math.pow(fraction, 0.64) : 0;
-}
-function extract(g: Game, dt: number) {
-  g.hits = g.hits.filter((h) => g.time - h.time < 0.82);
-  g.receipts = g.receipts.filter((h) => g.time - h.time < 1.65);
-  let nearby: Body[] | undefined;
-  for (const [i, id] of [null, ...g.mounts].entries()) {
-    if (i && !id) continue;
-    const left = (i ? (g.timers[i] ?? 0) : g.cooldown) - dt;
-    if (i) g.timers[i] = left;
-    else g.cooldown = left;
-    if (left > 0) continue;
-    const tool = id ? miners[id] : starter;
-    nearby ??= targets(g)
-      .filter((b) => isOre(b.kind))
-      .sort(
-        (a, b) =>
-          Number(b.id === g.priority) - Number(a.id === g.priority) ||
-          distance(g.position, a) - distance(g.position, b),
-      );
-    const rocks = nearby
-      .filter(
-        (b) => remaining(g, b) > 0 && distance(g.position, b) <= tool.reach + g.level.magnet * 55,
-      )
-      .slice(0, id === 'rift' ? 3 : id === 'arc' ? 2 : 1);
-    if (!i) g.aim = rocks[0] ?? null;
-    for (const b of rocks) {
-      if (!isOre(b.kind)) continue;
-      const special =
-        (id === 'ferrous' && b.kind === 'iron') ||
-        (id === 'induction' && b.kind === 'copper') ||
-        (id === 'prism' && b.kind === 'titanium');
-      const requested = special
-        ? 4
-        : tool.count + (id === 'flare' ? Math.floor(g.level.solar / 2) : 0);
-      const before = remaining(g, b);
-      const count = Math.min(before, requested);
-      g.hits.push({ body: b, time: g.time, slot: i - 1, before, count });
-      g.remaining[b.id] = before - count;
-      g.mined += count;
-      for (let n = 0; n < count; n++) {
-        const angle = n * 2.4 + g.time,
-          r = b.radius * 0.61 * rockSize(before / b.stock);
-        g.fragments.push({
-          item: b.kind,
-          x: b.x + r * Math.cos(angle),
-          y: b.y + r * Math.sin(angle),
-        });
-      }
-    }
-    const delay = rocks.length
-      ? tool.period / (1 + 0.2 * g.level.cannon + Math.min(0.4, Math.floor(g.mined / 100) * 0.05))
-      : 0.2;
-    if (i) g.timers[i] = delay;
-    else g.cooldown = delay;
-  }
-  for (let i = g.fragments.length - 1; i >= 0; i--) {
-    const bit = g.fragments[i];
-    if (!bit) continue;
-    const d = distance(g.position, bit);
-    if (d < 10 + dt * 530) {
-      g.stock[bit.item]++;
-      const recent = g.receipts.find((r) => r.item === bit.item && g.time - r.time < 0.32);
-      if (recent) recent.count++;
-      else g.receipts.push({ time: g.time, item: bit.item, count: 1 });
-      g.fragments.splice(i, 1);
-    } else {
-      bit.x += ((g.position.x - bit.x) * 530 * dt) / d;
-      bit.y += ((g.position.y - bit.y) * 530 * dt) / d;
-    }
-  }
-}
-
 function production(g: Game, dt: number) {
   if (g.order) {
     g.order.left -= dt;

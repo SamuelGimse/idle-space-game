@@ -6,7 +6,7 @@ Spillprøven bygger på avklaringene med eieren 16. desember 2026. Den har en eg
 
 Du velger hvor du flyr, hva du selger og hvordan du bygger ut skipet. Pip er i drift fra starten og fordeler senere arbeidet med botene du finner. Callum og Ellie har sitt eget hverdagsliv om bord. Søvn, måltider, installasjoner og oppdrag skal aldri ta styringen fra spilleren.
 
-Startskipet har én sentrert motor, to små maskinplasser, last og lugar. Kjøkkenet er fjernet. Den første motoroppgraderingen gir to motorer når mekanikerne er ferdige. Skipet er en åpen 3D-modell i Three.js. Kameraet ser rett ned på skipet. Visningen kan roteres i planet uavhengig av skipet. Skroget kan svinge jevnt gjennom 360 grader. Interiøret, glassbroen, reaktoren og personene vises i samme perspektiv. Skjermbildet eieren sendte er stilreferanse for lesbarhet, varme arbeidslys og kalde flater. Spillet bruker ingen pikselgrafikk eller ferdigtegnede retninger.
+Startskipet har én sentrert motor, to små maskinplasser, last og lugar. Kjøkkenet er fjernet. Den første motoroppgraderingen gir to motorer når mekanikerne er ferdige. Skipet er en åpen 3D-modell i Three.js. Kameraet ser rett ned på skroget under flyging og vipper 27 grader når dekket åpnes. Visningen kan roteres i planet uavhengig av skipet. Skroget kan svinge jevnt gjennom 360 grader. Interiøret, glassbroen, reaktoren og personene vises i samme perspektiv. Skjermbildet eieren sendte er stilreferanse for lesbarhet, varme arbeidslys og kalde flater. Spillet bruker ingen pikselgrafikk eller ferdigtegnede retninger.
 
 - W gir skyv fremover. S gir revers. A og D svinger. Slipper du, fortsetter skipet av egen fart. Hold mellomrom eller Brake for å stoppe helt.
 - Dra i verdensrommet med mus eller finger for å styre mot en retning. Kort drag gir lite skyv. Hjulet eller pluss og minus justerer zoom.
@@ -17,7 +17,7 @@ Startskipet har én sentrert motor, to små maskinplasser, last og lugar. Kjøkk
 
 - Odyssey er valgt ved første åpning av denne utgaven. Eldre V2-lagringer får dette utseendet én gang. Startpanelet har fem felt og gir 4 kW. Hver effektivitetsoppgradering folder ut tre felt til på hvert panel. Solcellevingene sitter på et felles stag, salgspoden har en egen sluse og nye maskiner og oppgraderinger vises på utsiden etter montering.
 - Skroget åpnes ved 1,4× zoom og lukkes igjen ved 1,25×. V eller lagknappen bytter visning manuelt. I Build kan du bla gratis mellom ti spillbare visuelle stiler. Hver har egen 3D-geometri, materialer og lys. De deler lager, produksjon, oppgraderinger og lagring. Odyssey har egen romplan med glassbro og en utvendig sluse for hvert maskinrom. Valget endrer ingen verdier i økonomien.
-- Ti ekstra festepunkter kan fylles med ulike gruvekanoner. Hver type har egen rekkevidde, rytme og utvinning. Prioritert mål gjelder alle innen rekkevidde. Asteroiden krymper og avgir steinsplinter. Kun malmbitene som når skipet vises som plussmeldinger og går inn på lager.
+- Ti ekstra festepunkter kan fylles fra et utvalg på 18 gruveverktøy. Legg en montert kanon på lager med Store under Upgrade for å frigjøre festet og effekten. Mekanikerne kan montere den gratis på nytt fra Build. Hver type har egen rekkevidde, rytme og utvinning. Prioritert mål gjelder alle innen rekkevidde. Asteroiden krymper og avgir steinsplinter. Kun malmbitene som når skipet vises som plussmeldinger og går inn på lager.
 
 ## Fra malm til salg
 
@@ -35,6 +35,10 @@ I starten selges rå malm til faste priser. Målet er 10–15 minutter med aktiv
 Hver råvare følger én produksjonslinje. Forskning forbedrer utgaven og verdien automatisk med samme innsatsvarer. Utvinning og varetransport gir bedre ferdigheter ved bruk. I prøven øker forskning verdien på alle foredlede varer i tre trinn, også varer på lager. Prisen for en utsendt pod er låst.
 
 Siste avklaring om salg gjelder hele lageret. Prøven fjerner automatisk salgskrysset for innsatsvarer når en ny oppskrift blir tilgjengelig. Du kan krysse dem av igjen. Lasting prioriteres når det er plass i en tilkoblet pod. Ledige materialer kan fortsatt brukes mens poden er borte. Uten kobber blir usolgte jernstenger liggende til pressen kan bruke dem.
+
+## Gruveverktøy i bevegelse
+
+Mass driver skyter enkeltprosjektiler. Ricochet spretter mellom opptil tre forskjellige asteroider. Quarry bomb har lang pause og påvirker også stein i nærheten. Seeker rocket søker nytt mål hvis den første asteroiden er tom. Prospector bay sender en egen gruvebot som henter inntil fem malmbiter og følger etter skipet til lasten er levert. Delay dart teller ned tre sekunder fra treff. Orbit saw går i bane og kutter fire ganger. Gravity well trekker ut malm i tre pulser fra opptil fire asteroider. Verktøyene følger automatisk målvalg og prioritering. Flyging, nedtelling og botlast lagres når spillet lukkes.
 
 ## Bygging og strøm
 

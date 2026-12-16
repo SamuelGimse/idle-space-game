@@ -13,6 +13,7 @@ import {
   newGame,
   order,
   restore,
+  stow,
   surveyStatus,
   targets,
   tick,
@@ -260,6 +261,7 @@ import {
   rockSize,
 } from '../src/v2/game.ts';
 import {
+  type FlightTool,
   miners,
   points,
 } from '../src/v2/miners.ts';
@@ -268,7 +270,8 @@ describe('V2 mining mounts and receipts', () => {
   it('installs on the selected free mount and remembers it through save and load', () => {
     const g = newGame();
     expect(g.mounts).toHaveLength(10);
-    expect(Object.keys(miners)).toHaveLength(points.length);
+    expect(points).toHaveLength(10);
+    expect(Object.keys(miners)).toHaveLength(18);
     g.credits = 500;
     g.sell = [];
     expect(order(g, 'beam', 10)).toBe(false);
@@ -361,4 +364,89 @@ it('reserves future capacity, mounts, levels and escalating prices in a persiste
   expect(s.level.smelter).toBe(2);
   expect(s.mounts[1]).toBe('beam');
   expect(s.credits).toBe(g.credits);
+});
+
+describe('V2 mining flights', () => {
+  function ready(id: FlightTool) {
+    const g = newGame();
+    g.cooldown = 100;
+    g.sell = [];
+    g.level[id] = 1;
+    g.mounts[0] = id;
+    tick(g, rest, 1 / 30);
+    expect(g.flights[0]?.kind).toBe(id);
+    expect(g.mined).toBe(0);
+    return g;
+  }
+  it('consumes ore on impact and not during a projectile flight', () => {
+    const g = ready('pellet');
+    advance(g, 0.15);
+    expect(g.mined).toBe(0);
+    advance(g, 1.2);
+    expect(g.stock.iron).toBe(2);
+  });
+  it('makes the occasional bomb a heavy hit with a long recharge', () => {
+    const g = ready('bomb');
+    advance(g, 10);
+    expect(g.mined).toBe(10);
+    expect(g.stock.iron).toBe(10);
+    expect(g.flights).toHaveLength(0);
+  });
+  it('bounces to a different asteroid and never double counts a depleted one', () => {
+    const g = ready('bounce');
+    advance(g, 2.8);
+    expect(g.remaining['0,0/0']).toBe(16);
+    // Two closer neighbours in the adjacent sector are reached before the copper at home.
+    expect(Object.keys(g.remaining)).toHaveLength(3);
+    expect(g.mined).toBe(6);
+    expect(g.flights).toHaveLength(0);
+  });
+  it('seeks a new target when the original rock is gone', () => {
+    const g = ready('seeker');
+    advance(g, 0.15);
+    g.remaining['0,0/0'] = 0;
+    advance(g, 0.1);
+    expect(g.flights[0]?.body.kind).toBe('copper');
+    advance(g, 2);
+    expect(g.mined).toBe(4);
+    expect(g.remaining['0,0/0']).toBe(0);
+  });
+  it('keeps the full three seconds on the rock, including across reload', () => {
+    const g = ready('dart');
+    for (let i = 0; i < 45 && g.flights[0]?.phase === 'out'; i++) tick(g, rest, 1 / 30);
+    expect(g.flights[0]?.phase).toBe('work');
+    advance(g, 1);
+    const loaded = restore(JSON.stringify(g));
+    for (let i = 0; i < 59; i++) tick(loaded, rest, 1 / 30);
+    expect(loaded.mined).toBe(0);
+    tick(loaded, rest, 1 / 30);
+    expect(loaded.mined).toBe(7);
+  });
+  it('keeps cargo on the drone until it catches the moving ship, even after a refit', () => {
+    const g = ready('drone');
+    for (let i = 0; i < 150 && g.flights[0]?.phase !== 'home'; i++) tick(g, rest, 1 / 30);
+    expect(g.flights[0]?.cargo).toBe(5);
+    expect(amount(g.stock)).toBe(0);
+    expect(g.fragments).toHaveLength(0);
+    stow(g, 0);
+    const loaded = restore(JSON.stringify(g));
+    loaded.velocity.x = -145;
+    advance(loaded, 3);
+    expect(loaded.stock.iron).toBe(5);
+    expect(loaded.receipts.length).toBeLessThanOrEqual(1);
+    expect(order(loaded, 'drone', 2)).toBe(true);
+    expect(order(loaded, 'drone', 1)).toBe(false);
+    expect(loaded.credits).toBe(0);
+    advance(loaded, 12.2);
+    expect(loaded.mounts[2]).toBe('drone');
+  });
+  it.each([
+    ['saw', 4],
+    ['vortex', 6],
+  ] as const)('runs the complete %s sequence', (id, quantity) => {
+    const g = ready(id);
+    advance(g, 3.8);
+    expect(g.mined).toBe(quantity);
+    expect(g.flights).toHaveLength(0);
+  });
 });

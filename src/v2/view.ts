@@ -46,6 +46,7 @@ import {
   recipes,
 } from './industry.ts';
 import {
+  flies,
   isMiner,
   miners,
   points,
@@ -64,6 +65,7 @@ import {
   cargoCraft,
   exhaustX,
   extractor,
+  flyingModel,
   panelCenter,
 } from './odyssey.ts';
 import {
@@ -117,8 +119,12 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
   generator.dispose();
   scene.environment = reflections.texture;
   scene.environmentIntensity = 0.16;
-  // Keep the optical axis perpendicular to the flight plane, including while turning the map.
-  let azimuth = 0;
+  // Turn around the same focal point. Only opening the deck tilts the camera.
+  let azimuth = 0,
+    pitch = 0,
+    changedAt = 0,
+    previousPitch = 0;
+  const cabinPitch = MathUtils.degToRad(27);
   function orbit(horizontal: number) {
     azimuth += horizontal;
   }
@@ -127,7 +133,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     g.zoom = 1;
   }
   function bearing(dx: number, dy: number) {
-    return Math.atan2(dy, dx) - azimuth;
+    return Math.atan2(dy / Math.cos(pitch), dx) - azimuth;
   }
   const key = new DirectionalLight(0xf1f3ff, 2.5);
   key.position.set(200, 360, 205);
@@ -159,10 +165,47 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     helper = actor('mechanic');
   service.scale.setScalar(1.85);
   const turrets = new Map<number, Group>();
+  const airborne = new Map<number, Group>();
+  function updateFlights() {
+    for (const [slot, obj] of airborne) {
+      if (g.flights.some((f) => f.slot === slot && f.kind === obj.userData.kind)) continue;
+      scene.remove(obj);
+      airborne.delete(slot);
+    }
+    for (const f of g.flights) {
+      let obj = airborne.get(f.slot);
+      if (!obj) {
+        obj = flyingModel(f.kind);
+        obj.userData.kind = f.kind;
+        airborne.set(f.slot, obj);
+        scene.add(obj);
+      }
+      const r = bodyScale(f.body);
+      const approach =
+        f.phase === 'home'
+          ? Math.min(1, distance(f, g.position) / 250)
+          : f.phase === 'work' || (f.visited.length && f.kind === 'bounce')
+            ? 1
+            : Math.min(1, f.elapsed / f.duration);
+      const z = 50 + (-104 + r + 14 - 50) * approach;
+      obj.position.set(f.x - g.position.x, g.position.y - f.y, z);
+      obj.rotation.z = -f.heading;
+      if (f.kind === 'saw' || f.kind === 'vortex') obj.rotation.z += g.time * 10;
+      if (f.kind === 'bomb' || f.kind === 'bounce') obj.rotation.y = g.time * 5;
+      if (f.kind === 'drone' && f.phase === 'work') {
+        obj.position.x += r * 0.68 * Math.cos(g.time * 4);
+        obj.position.y += r * 0.68 * Math.sin(g.time * 4);
+        obj.rotation.z = g.time * 4 + Math.PI;
+      }
+    }
+  }
   const debris = fracture();
   scene.add(debris.mesh);
   let roof = true;
   const setRoof = (visible: boolean) => {
+    if (roof === visible) return;
+    changedAt = g.time;
+    previousPitch = pitch;
     roof = visible;
   };
   frame.scale.setScalar(0.72);
@@ -256,17 +299,23 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     const orbitDistance = 715;
     camera.fov = (2 * Math.atan(height / (2 * scale * orbitDistance)) * 180) / Math.PI;
     camera.aspect = width / height;
-    camera.position.set(0, 0, orbitDistance);
-    camera.rotation.set(0, 0, azimuth);
+    pitch = MathUtils.lerp(
+      previousPitch,
+      roof ? 0 : cabinPitch,
+      MathUtils.smoothstep(g.time - changedAt, 0, 0.42),
+    );
+    camera.rotation.set(pitch, 0, azimuth, 'ZXY');
+    camera.position.set(0, 0, orbitDistance).applyQuaternion(camera.quaternion);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
   }
-  let miningLevel = -1;
+  let toolLayout = '';
   function animateShip() {
-    if (miningLevel !== g.level.cannon) {
+    const layout = g.level.cannon + '/' + g.mounts.join(',');
+    if (toolLayout !== layout) {
       for (const gun of turrets.values()) frame.remove(gun);
       turrets.clear();
-      miningLevel = g.level.cannon;
+      toolLayout = layout;
     }
     const k = g.design + JSON.stringify(g.level);
     if (k !== signature) {
@@ -422,15 +471,20 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
         frame.add(turret);
         turrets.set(slot, turret);
       }
+      // Roof equipment disappears with the roof, but its world position still anchors effects.
+      turret.visible = covered || !!g.design;
       const pt = points[slot] ?? primary;
       const mount = skin?.getObjectByName('Pad ' + slot);
       const h = mount?.position.z ?? 45;
       turret.position.set(
         covered || !g.design ? (mount?.position.x ?? pt.x) : pt.x,
         covered || !g.design ? (mount?.position.y ?? pt.y) : pt.y,
-        covered || !g.design ? h : 23,
+        covered ? h : 14,
       );
-      const aim = g.hits.findLast((h) => h.slot === slot)?.body ?? g.aim;
+      const aim =
+        g.flights.find((f) => f.slot === slot)?.body ??
+        g.hits.findLast((h) => h.slot === slot)?.body ??
+        g.aim;
       if (aim) {
         turret.getWorldPosition(position);
         turret.rotation.z =
@@ -562,9 +616,93 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       c.fillStyle = '#ffefd6';
       c.fillRect(u.x - 2, u.y - 2, 4, 4);
     }
+    for (const f of g.flights) {
+      const obj = airborne.get(f.slot);
+      if (!obj) continue;
+      const p = screen(obj),
+        color = miners[f.kind].color;
+      c.save();
+      c.strokeStyle = color;
+      c.fillStyle = color;
+      c.lineWidth = 1.6;
+      c.shadowBlur = 5;
+      c.shadowColor = color;
+      if (f.phase === 'out' || f.phase === 'home') {
+        const tail = f.kind === 'seeker' ? 49 : f.kind === 'pellet' ? 31 : 20;
+        const q = point(
+          { x: f.x - Math.cos(f.heading) * tail, y: f.y - Math.sin(f.heading) * tail },
+          obj.position.z,
+        );
+        const fade = c.createLinearGradient(p.x, p.y, q.x, q.y);
+        fade.addColorStop(0, color);
+        fade.addColorStop(1, color + '00');
+        c.strokeStyle = fade;
+        c.beginPath();
+        c.moveTo(p.x, p.y);
+        c.lineTo(q.x, q.y);
+        c.stroke();
+        glow(p.x, p.y, 14, color + '78');
+      }
+      if (f.kind === 'dart' && f.phase === 'work') {
+        const left = Math.max(0, 3 - f.elapsed);
+        const pulse = 0.5 + Math.sin(f.elapsed * 18) * 0.5;
+        glow(p.x, p.y, 15 + pulse * 16, color + 'c0');
+        c.beginPath();
+        c.arc(p.x, p.y, 18, -Math.PI / 2, (2 * Math.PI * left) / 3 - Math.PI / 2);
+        c.stroke();
+        c.textAlign = 'center';
+        c.font = 'bold 13px system-ui';
+        c.fillStyle = '#fff2e3';
+        c.shadowColor = '#09090c';
+        c.fillText(left.toFixed(1) + ' s', p.x, p.y - 25);
+      }
+      if (f.kind === 'drone') {
+        if (f.phase === 'work') {
+          const b = projectBody(f.body);
+          c.beginPath();
+          c.moveTo(p.x, p.y);
+          c.lineTo(b.x, b.y);
+          c.stroke();
+          glow(b.x, b.y, 9 + Math.sin(42 * g.time) * 4, color);
+        } else if (f.phase === 'home' && f.cargo) {
+          c.font = 'bold 12px system-ui';
+          c.textAlign = 'center';
+          c.fillText('◆ ' + f.cargo, p.x, p.y - 17);
+        }
+      }
+      if (f.kind === 'vortex' && f.phase === 'work') {
+        const b = projectBody(f.body);
+        for (let j = 0; j < 3; j++) {
+          const arc = (j / 3 + f.elapsed / 0.72) % 1;
+          c.globalAlpha = arc;
+          c.beginPath();
+          c.arc(p.x, p.y, 8 + (1 - arc) * (b.r + 58), 0, 2 * Math.PI);
+          c.stroke();
+        }
+      }
+      c.restore();
+    }
     for (const h of g.hits) {
       const elapsed = g.time - h.time;
       if (elapsed > 0.33) continue;
+      if (h.tool && flies(h.tool)) {
+        const p = projectBody(h.body),
+          color = miners[h.tool].color;
+        if (!p.visible) continue;
+        const blast = h.tool === 'bomb' || h.tool === 'dart',
+          t = elapsed / 0.33;
+        c.save();
+        c.globalAlpha = 1 - t;
+        c.strokeStyle = color;
+        c.lineWidth = blast ? 3 : 1.4;
+        const radius = 8 + t * (blast ? 110 : 24) * scale;
+        c.beginPath();
+        c.arc(p.x, p.y, radius, 0, Math.PI * 2);
+        c.stroke();
+        glow(p.x, p.y, blast ? 80 * scale : 23, color);
+        c.restore();
+        continue;
+      }
       const turret = turrets.get(h.slot);
       if (!turret) continue;
       const t = screen(turret),
@@ -688,6 +826,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       (b) => distance(g.position, b) < (b.kind === 'planet' ? 1490 : 930),
     );
     animateShip();
+    updateFlights();
     debris.update(g);
     updateBodies(list);
     renderer.render(scene, camera);

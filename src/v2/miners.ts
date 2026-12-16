@@ -20,6 +20,65 @@ export const starter = tool(
   420,
   1,
 );
+export const flightTools = {
+  pellet: tool('Mass driver', 85, 1, 'Fast projectile · 2 ore on impact', '#ffdf9c', 2, 485, 2),
+  bounce: tool('Ricochet', 220, 2, 'Bounces between up to 3 rocks', '#72e8ff', 3.5, 510, 2),
+  bomb: tool(
+    'Quarry bomb',
+    310,
+    3,
+    'Rare blast · 10 ore plus nearby rocks',
+    '#ff8055',
+    14,
+    485,
+    10,
+  ),
+  seeker: tool(
+    'Seeker rocket',
+    385,
+    3,
+    'Curves toward a target · finds another if lost',
+    '#ffa35c',
+    3.6,
+    710,
+    4,
+  ),
+  drone: tool(
+    'Prospector bay',
+    460,
+    2,
+    'Mining bot brings 5 ore back to the ship',
+    '#8ee6b2',
+    4.8,
+    695,
+    5,
+  ),
+  dart: tool(
+    'Delay dart',
+    530,
+    3,
+    'Sticks to rock · blasts 7 ore after 3 s',
+    '#ff6d85',
+    5.5,
+    555,
+    7,
+  ),
+  saw: tool('Orbit saw', 640, 3, 'Circles the rock · cuts 4 times', '#c6b5ff', 4.3, 510, 1),
+  vortex: tool(
+    'Gravity well',
+    890,
+    4,
+    'Three pulses pull ore from a cluster',
+    '#69cfde',
+    6.4,
+    615,
+    1,
+  ),
+};
+export type FlightTool = keyof typeof flightTools;
+export function flies(id: string): id is FlightTool {
+  return Object.hasOwn(flightTools, id);
+}
 export const miners = {
   beam: tool('Pulse miner', 125, 2, 'Rapid single pulses', '#9ec8df', 1.25, 420, 1),
   lance: tool('Horizon lance', 180, 2, 'Long reach · 68 m', '#dbe6ff', 2.2, 680, 1),
@@ -76,6 +135,7 @@ export const miners = {
     620,
     2,
   ),
+  ...flightTools,
 };
 export type Miner = keyof typeof miners;
 export function isMiner(id: string): id is Miner {

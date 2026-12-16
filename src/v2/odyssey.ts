@@ -41,6 +41,8 @@ import {
   metalUV,
 } from './finish.ts';
 import {
+  flies,
+  type FlightTool,
   type Miner,
   miners,
   starter,
@@ -109,9 +111,10 @@ const solarGlass = Array.from(
       color: i % 2 ? 0xd2d7eb : 0x656b87,
       map: cellMap,
       metalness: 0.35,
-      roughness: 0.39 - Math.floor(i / 2) * 0.069,
-      clearcoat: 0.32,
-      clearcoatRoughness: 0.28,
+      roughness: 0.66 - Math.floor(i / 2) * 0.025,
+      clearcoat: 0.06,
+      clearcoatRoughness: 0.57,
+      specularIntensity: 0.18,
       envMapIntensity: 0.33 + Math.floor(i / 2) * 0.08,
       side: DoubleSide,
     }),
@@ -562,6 +565,46 @@ export function extractor(id: Miner | undefined, level: number) {
     const glow = new MeshBasicMaterial({ color: tool.color });
     p.disc(graphite, 0, 0, 1, 14, 4);
     p.disc(steel, 0, 0, 4, 11, 3);
+    if (id && flies(id)) {
+      for (let i = 0; i < level; i++) p.disc(brass, -8, -6 + i * 3, 15, 0.95, 2);
+      if (id === 'drone' || id === 'bomb') {
+        p.disc(dark, 0, 0, 9, 11, 7);
+        for (const s of twoSides) {
+          p.box(steel, 2, s * 10, 12, 21, 4, 8);
+          p.box(glow, 6, s * 10, 16.2, 7, 1, 1);
+        }
+        if (id === 'bomb') {
+          p.ball(rust, 0, 0, 12, 8);
+          p.rim(brass, 0, 0, 12, 8, 1.2);
+        } else for (const s of twoSides) p.box(foil, 0, 4 * s, 13, 13, 5, 4);
+      } else if (id === 'saw' || id === 'vortex') {
+        p.disc(graphite, 0, 0, 10, 12, 9);
+        p.add(steel, new TorusGeometry(10, 1.5, 6, 32), 0, 0, 15);
+        for (let i = 0; i < 8; i++) {
+          const a = (i * pi) / 4;
+          p.disc(id === 'saw' ? brass : glow, 11 * Math.cos(a), 11 * Math.sin(a), 17, 2, 3);
+        }
+        p.disc(glow, 0, 0, 16, 5, 3);
+      } else {
+        const spread = id === 'seeker' ? 7 : id === 'bounce' ? 5 : 4;
+        p.box(graphite, -3, 0, 10, 16, 19, 9);
+        for (const s of twoSides) {
+          p.barrel(
+            id === 'dart' ? rust : steel,
+            9,
+            s * spread,
+            12,
+            id === 'dart' ? 32 : 24,
+            id === 'seeker' ? 4.9 : 2.5,
+          );
+          p.rim(brass, 12, s * spread, 12, id === 'seeker' ? 5 : 2.7, 1);
+          p.barrel(glow, 17, s * spread, 12, 3, id === 'seeker' ? 5 : 2.7);
+        }
+        if (id === 'bounce') p.ball(glow, 12, 0, 12, 4);
+        if (id === 'pellet') p.barrel(brass, 16, 0, 12, 19, 2);
+      }
+      return;
+    }
     p.barrel(wrapped, 1, 0, 10, 16, 8);
     p.rim(dark, 7, 0, 10, 8, 1);
     p.ball(foil, -7, 0, 10, 6, 7, 7);
@@ -778,5 +821,63 @@ export function cockpit() {
     p.box(steel, 181, 0, 12, 11, 17, 4);
     p.box(glass, 181, 0, 15, 9, 14, 3);
     for (let j = -2; j <= 2; j++) p.box(cold, 181, j * 2.3, 17, j % 2 ? 4 : 7, 0.75, 1);
+  });
+}
+
+export function flyingModel(kind: FlightTool) {
+  return assembly('Mining flight ' + kind, (p) => {
+    const glow = new MeshBasicMaterial({ color: miners[kind].color });
+    switch (kind) {
+      case 'drone':
+        p.disc(graphite, 0, 0, 0, 9, 10);
+        p.disc(steel, 0, 0, 5, 7, 2);
+        p.disc(dark, 0, 0, 7, 5, 2);
+        p.disc(glow, 2, 0, 9, 2.8, 2);
+        for (const s of twoSides) {
+          p.barrel(wrapped, -2, s * 8, 0, 14, 3);
+          p.barrel(glow, -10, s * 8, 0, 3, 2);
+          p.line(brass, 1.4, [3, s * 6, 3], [11, s * 9, 3], [15, s * 4, 3]);
+          p.ball(cold, 15, s * 4, 3, 1.6);
+        }
+        break;
+      case 'saw':
+      case 'vortex':
+        p.disc(graphite, 0, 0, 0, 10, 4);
+        for (let i = 0; i < 12; i++) {
+          const a = (i * pi) / 6;
+          p.line(
+            kind === 'saw' ? steel : glow,
+            1.6,
+            [9 * Math.cos(a), 9 * Math.sin(a), 0],
+            [14 * Math.cos(a + 0.2), 14 * Math.sin(a + 0.2), 0],
+          );
+        }
+        p.disc(glow, 0, 0, 3, 6, 2);
+        p.disc(dark, 0, 0, 5, 3, 3);
+        break;
+      case 'bomb':
+      case 'bounce': {
+        const r = kind === 'bomb' ? 10 : 6;
+        p.ball(kind === 'bomb' ? rust : glow, 0, 0, 0, r);
+        for (const s of twoSides)
+          p.rim(kind === 'bomb' ? glow : steel, s * r * 0.42, 0, 0, r * 0.94, 1.15);
+        break;
+      }
+      case 'dart':
+        p.barrel(glow, 0, 0, 0, 17, 1.6);
+        p.barrel(brass, 10, 0, 0, 9, 4, 0.3);
+        for (const s of twoSides) p.line(glow, 1.3, [-6, 0, 0], [-13, s * 4, 1]);
+        break;
+      case 'seeker':
+        p.barrel(ceramic, 0, 0, 0, 19, 4, 3);
+        p.barrel(rust, 11, 0, 0, 7, 3, 0.35);
+        p.barrel(glow, -15, 0, 0, 12, 0.4, 3.5);
+        for (const s of twoSides) p.line(steel, 1.6, [-4, s * 2, 1], [-10, s * 7, 1]);
+        break;
+      case 'pellet':
+        p.barrel(brass, 0, 0, 0, 10, 3);
+        p.ball(glow, 5, 0, 0, 3);
+        p.barrel(glow, -12, 0, 0, 15, 0.1, 2);
+    }
   });
 }
