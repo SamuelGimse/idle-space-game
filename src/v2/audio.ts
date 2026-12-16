@@ -4,6 +4,7 @@ import type {
 import {
   type Loop,
   minimumInterval,
+  rewardCue,
   type Sample,
   soundFrame,
   soundState,
@@ -70,6 +71,7 @@ export class FlightAudio {
   private mix: Mixer | null = null;
   private active = false;
   private chain = 0;
+  private showing: { category: string } | undefined;
   private readonly sounds = new Map<string, AudioBuffer>();
   private readonly loops = new Map<Bus, Voice & { id: Loop }>();
   private readonly shots = new Set<Voice>();
@@ -206,7 +208,10 @@ export class FlightAudio {
   private feedback(kind: FeedbackKind) {
     if (!this.mix) return;
     const major = !['hit', 'shatter', 'capture', 'craft'].includes(kind);
-    if (major) for (const v of this.shots) this.stop(v);
+    if (major && this.shots.size >= 3) {
+      const oldest = this.shots.values().next().value;
+      if (oldest) this.stop(oldest);
+    }
     if (this.shots.size >= 3) return;
     const { context } = this.mix;
     const key = 'cue-' + kind;
@@ -229,7 +234,13 @@ export class FlightAudio {
           : 1;
     this.start(this.mix, buffer, false, 1, pitch);
   }
-  update(g: Game, inside: boolean, visible: (b: Body) => boolean) {
+  update(
+    g: Game,
+    inside: boolean,
+    visible: (b: Body) => boolean,
+    card?: { category: string },
+    earned = false,
+  ) {
     if (!this.mix || !this.ready()) {
       if (this.previous) this.reset();
       return;
@@ -237,6 +248,10 @@ export class FlightAudio {
     const now = soundState(g, inside),
       prev = this.previous;
     const frame = soundFrame(g, now, prev, visible);
+    // Play the fanfare when its card reaches the front, even if several arrived together.
+    if (card && card !== this.showing) frame.feedback = rewardCue(card.category);
+    else if (earned) delete frame.feedback;
+    this.showing = card;
     this.previous = now;
     this.loop('cabin', frame.cabin ? 'amb_cabin_24s' : null);
     if (now.thrust > 0.04 && !inside)
@@ -252,7 +267,7 @@ export class FlightAudio {
     this.loop('robot', frame.rolling ? 'robot_roll_loop_4s' : null, 0.48);
     const context = this.mix.context;
     const t = context.currentTime;
-    if (prev && !frame.feedback && g.processed > prev.processed) this.feedback('craft');
+    if (prev && !card && !frame.feedback && g.processed > prev.processed) this.feedback('craft');
     const minor =
       frame.feedback === 'hit' || frame.feedback === 'shatter' || frame.feedback === 'capture';
     if (frame.feedback && (!minor || t >= this.nextContact)) {

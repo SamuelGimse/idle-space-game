@@ -42,7 +42,7 @@ export function soundState(g: Game, inside: boolean) {
       return i >= 0 && shown(g.bays, i, g.deck);
     }),
     moving: g.bots.some(Boolean),
-    foot: walking && !g.design ? Math.floor(g.time * (adult.pace > 0.25 ? 2 : 3)) : -1,
+    foot: walking ? Math.floor(g.time * (adult.pace > 0.25 ? 2 : 3)) : -1,
     pod: g.trip > 0,
     sales: g.sales,
     flights: g.flights.map((f) => f.slot),
@@ -81,6 +81,37 @@ const intervals = [
 ] as const;
 export type Sample = (typeof intervals)[number][0];
 export const minimumInterval = new Map<Sample, number>(intervals);
+export function rewardCue(category: string): FeedbackKind {
+  switch (category) {
+    case 'Salvage complete':
+      return 'salvage';
+    case 'Level up':
+      return 'level';
+    case 'Family memory':
+    case 'Family meal':
+      return 'family';
+    case 'First delivery':
+      return 'robot';
+    case 'First batch':
+      return 'craft';
+    case 'Freight contract':
+      return 'harvest';
+    case 'Skill improved':
+      return 'branch';
+    case 'Installation complete':
+      return 'upgrade';
+    case 'Quality improved':
+    case 'Research complete':
+      return 'research';
+    case 'Objective complete':
+      return 'analysis';
+    case 'Survey complete':
+    case 'Probe returned':
+      return 'expedition';
+    default:
+      return 'harvest';
+  }
+}
 export type SoundFrame = {
   cabin: boolean;
   machine: Loop | null;

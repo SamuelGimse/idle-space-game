@@ -79,6 +79,10 @@ it('builds ten separate hulls around a dedicated internal launch room', () => {
     g.design = i;
     const ship = buildShip(g);
     expect(ship.getObjectByName('Outer skin')?.visible, d.name).toBe(true);
+    for (const who of ['Callum', 'Ellie'])
+      for (const state of ['awake', 'asleep']) {
+        expect(ship.getObjectByName(who + ' ' + state), d.name).toBeDefined();
+      }
     const box = new Box3().setFromObject(ship, true);
     expect(box.containsPoint(new Vector3(podPort.x, podPort.y, 14))).toBe(true);
     boxes.add(JSON.stringify(box));

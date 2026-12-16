@@ -1,12 +1,15 @@
 import {
   botAt,
+  frameAt,
+  frames,
   specialties,
 } from './bots.ts';
 import {
   equipment,
 } from './equipment.ts';
-import type {
-  Game,
+import {
+  type Game,
+  wreckTitanium,
 } from './game.ts';
 import {
   fields,
@@ -22,6 +25,7 @@ import {
 
 export type Reward = {
   category: string;
+  story?: string;
   title: string;
   detail: string;
   badge: string;
@@ -34,6 +38,9 @@ export function snapshot(g: Game) {
     research: fields.map((k) => stage(g.career.points[k])),
     grade: metallurgy(g.research),
     recovered: g.career.recovered,
+    trips: g.firstTrips.length,
+    moments: g.moments.length,
+    wreckCargo: wreckTitanium(g),
     archive: g.archive.length,
     probes: g.career.probes,
     completed: g.career.completed,
@@ -57,14 +64,21 @@ export function rewards(g: Game, before: ReturnType<typeof snapshot>, after = sn
     cards.push({ category, title, detail, badge, tone });
   }
   if (after.recovered > before.recovered) {
-    const bot = botAt(g.bots.length - 1);
+    const i = g.bots.length - 1;
+    const bot = botAt(i),
+      frame = frameAt(i);
+    const salvage = before.wreckCargo ? ' · +' + before.wreckCargo + ' titanium' : '';
     add(
       'Salvage complete',
       bot.name + ' joined the crew',
-      bot.origin + ' · ' + specialties[bot.role][0] + ' · ' + specialties[bot.role][1],
+      specialties[bot.role].join(' · ') +
+        (frame ? ' · ' + frames[frame].join(' · ') : '') +
+        salvage,
       bot.serial,
       'mint',
     );
+    const find = cards.at(-1);
+    if (find) find.story = bot.origin + '  /  “' + bot.history + '”';
   }
   if (after.level > before.level)
     add(
@@ -73,11 +87,11 @@ export function rewards(g: Game, before: ReturnType<typeof snapshot>, after = sn
       '+' + (after.level - before.level) * 5 + ' research points · Applied automatically',
       String(after.level),
     );
-  if (after.completed > before.completed)
+  for (let i = before.completed; i < after.completed; i++)
     add(
       'Objective complete',
-      goals[before.completed]?.name ?? 'Odyssey',
-      '+' + (20 + 10 * before.completed) + ' base XP · Research awarded',
+      goals[i]?.name ?? 'Odyssey',
+      '+' + (20 + 10 * i) + ' base XP · Research awarded',
       '✓',
     );
   if (after.runs > before.runs)
@@ -112,6 +126,17 @@ export function rewards(g: Game, before: ReturnType<typeof snapshot>, after = sn
           : equipment[id].name + ' · Tier ' + g.level[id];
     add('Installation complete', equipment[id].name, detail + ' · Online', '✓', 'mint');
   }
+  for (const m of g.moments.slice(before.moments))
+    add('Family memory', m.title, 'Callum & Ellie · Day ' + m.day + ' · ' + m.clock, '♥', 'gold');
+  const arrivals = g.firstTrips.slice(before.trips);
+  if (arrivals.length)
+    add(
+      'First delivery',
+      arrivals.map((n) => botAt(n).name).join(' & '),
+      'First cargo delivered · Medal added to the crew log',
+      '★',
+      'mint',
+    );
   if (!before.fed && after.fed)
     add(
       'Family meal',
@@ -151,4 +176,7 @@ export function rewards(g: Game, before: ReturnType<typeof snapshot>, after = sn
       '⬡',
     );
   return cards;
+}
+export function remember(g: Game, cards: Reward[]) {
+  if (cards.length) g.log = [...cards, ...g.log].slice(0, 48);
 }

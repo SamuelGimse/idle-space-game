@@ -55,14 +55,15 @@ import {
   rockSize,
 } from './game.ts';
 import {
+  botRoute,
+  gardenStop,
   goods,
   lineKey,
+  patrolPoint,
   recipes,
 } from './industry.ts';
 import {
   aftLength,
-  heldAbove,
-  same,
   shown,
 } from './layout.ts';
 import {
@@ -410,12 +411,6 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       const kid = member === child;
       const pose = kid ? daughter : father;
       const actor = member.model;
-      if (g.design) {
-        actor.position.set(kid ? 28 : 131, kid ? 5 : 0, 1);
-        actor.rotation.set(0, 0, kid ? 0 : Math.PI / 2);
-        member.animate(g.time, 0);
-        continue;
-      }
       const { x, y, z, rest, heading } = pose;
       member.animate(g.time, pose.act === 'fly' || pose.act === 'run-circle' ? 1 : pose.pace, pose);
       if (!roof) {
@@ -429,8 +424,9 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       actor.position.set(x, y, z);
       actor.rotation.set((-rest * Math.PI) / 2 - pose.cradle * 0.51, 0, heading * (1 - rest));
     }
-    props.group.visible = !roof && !g.design;
-    if (props.group.visible) props.update(father, daughter, g.time, crew, ellie);
+    props.group.visible = !roof;
+    if (props.group.visible)
+      props.update(father, daughter, g.time, crew, ellie, g.firstTrips.length);
     launchBay.update(g, !g.design);
     const task = g.order;
     service.visible = podBot.visible = helper.visible = !!task;
@@ -485,27 +481,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
         bot.visible = approach === 0;
       }
     }
-    const stock = { x: g.design ? -99 : -82, y: g.design ? 25 : 16, z: 0 };
-    const transferPath = (id: string, bay?: number) => {
-      if (id === 'stock') return [stock];
-      if (id === 'pod') return [{ x: -42, y: g.design ? -33 : -39, z: 0 }];
-      let i = bay ?? g.slots.findIndex((slot) => slot === id);
-      const path = [];
-      while (i >= 0) {
-        const pt = bayPoint(i, g.design, g.bays);
-        path.unshift({ ...pt, y: pt.y - Math.sign(pt.y) * 19 });
-        const b = g.bays[i];
-        if (!b || (!b.deck && !b.row)) break;
-        if (b.via !== undefined) {
-          i = b.via;
-          continue;
-        }
-        const prev = heldAbove(g.bays, i) ? { ...b, deck: b.deck - 1 } : { ...b, row: b.row - 1 };
-        i = g.bays.findIndex((other) => same(other, prev));
-      }
-      return path;
-    };
-    const half = 61 + aftLength(g.bays) * 0.5;
+    let tending = false;
     const botTurn = 1 - Math.exp(-Math.max(0, g.time - previousBotTime) * 22);
     previousBotTime = g.time;
     for (let i = 0; i < g.bots.length; i++) {
@@ -519,40 +495,31 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
         bots.push(bot);
       }
       const job = g.bots[i];
-      const travelSpan = half;
-      const patrol = ((g.patrol[i] ?? 0) * 22) / travelSpan + i * 2.4;
+      const { home, phase: patrol } = patrolPoint(g, i);
       let direction = Math.cos(patrol) > 0 ? Math.PI / 2 : -Math.PI / 2;
-      const home = { x: 38 - travelSpan + travelSpan * Math.sin(patrol), y: i % 2 ? 6 : -6, z: 0 };
       let pos = home;
       bot.userData.carrying = false;
+      bot.userData.tending = false;
       if (job) {
-        const from = transferPath(job.from, job.bay),
-          to = transferPath(job.to, job.bay);
-        const lane = (x: number) => ({ x, y: home.y, z: 0 });
-        const start = lane(from[0]?.x ?? 0),
-          end = lane(to[0]?.x ?? 0);
-        const route = [
-          home,
-          start,
-          ...from,
-          ...from.slice(0, -1).reverse(),
-          start,
-          end,
-          ...to,
-          ...to.slice(0, -1).reverse(),
-          end,
-          home,
-        ];
-        const lengths = route.slice(1).map((p, n) => {
-          const a = route[n] ?? home;
-          return Math.hypot(p.x - a.x, p.y - a.y, p.z - a.z);
-        });
-        let remaining = (1 - job.left / job.total) * lengths.reduce((a, b) => a + b, 0);
+        const { route, lengths, distance, pickup, drop } = botRoute(g, i, job);
+        const stop = job.to === 'garden' ? Math.min(gardenStop, job.total * 0.5) : 0;
+        const travel = job.total - stop;
+        const elapsed = job.total - job.left;
+        let moving = elapsed;
+        if (stop && distance) {
+          const arrive = (travel * lengths.slice(0, drop).reduce((a, b) => a + b, 0)) / distance;
+          moving -= MathUtils.clamp(elapsed - arrive, 0, stop);
+          if (elapsed >= arrive && elapsed < arrive + stop) {
+            tending = true;
+            bot.userData.tending = true;
+          }
+        }
+        let remaining = (moving / travel) * distance;
         for (const [n, len] of lengths.entries()) {
           const a = route[n],
             b = route[n + 1];
           if (len > remaining && a && b) {
-            bot.userData.carrying = n >= 1 + from.length && n < 2 * from.length + to.length + 2;
+            bot.userData.carrying = n >= pickup && n < drop;
             pos = {
               x: a.x + ((b.x - a.x) * remaining) / len,
               y: a.y + ((b.y - a.y) * remaining) / len,
@@ -564,8 +531,15 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
           remaining -= len;
         }
       }
+      if (bot.userData.tending) {
+        direction = pos.y > 0 ? Math.PI : 0;
+        bot.userData.carrying = false;
+      }
       bot.rotation.z = turnToward(bot.rotation.z, direction, botTurn);
-      workers[i]?.animate(g.time + i, job ? 1 : 0.54 * Math.abs(Math.cos(patrol)));
+      workers[i]?.animate(
+        g.time + i,
+        bot.userData.tending ? 0 : job ? 1 : 0.54 * Math.abs(Math.cos(patrol)),
+      );
       bot.position.set(pos.x, pos.y, pos.z + 1.1);
     }
     const skin = deck.getObjectByName('Outer skin');
@@ -583,6 +557,13 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     if (cabin && !covered) {
       const plot = cabin.getObjectByName('Machine garden');
       if (plot) {
+        const water = plot.getObjectByName('Irrigation');
+        if (water) {
+          water.visible = tending && g.garden.phase === 'water';
+          water.position.z = -6 * ((g.time * 2.5) % 1);
+        }
+        const fruit = plot.getObjectByName('Tomatoes');
+        if (fruit) fruit.visible = g.garden.phase === 'harvest';
         const leaves = plot.getObjectByName('Crops');
         if (leaves) {
           const { phase, left } = g.garden;
@@ -626,7 +607,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
         turrets.set(slot, turret);
       }
       // Roof equipment disappears with the roof, but its world position still anchors effects.
-      turret.visible = covered || !!g.design;
+      turret.visible = covered;
       const pt = points[slot] ?? primary;
       const mount = skin?.getObjectByName('Pad ' + slot);
       const h = mount?.position.z ?? 45;
@@ -805,7 +786,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       const bot = bots[i];
       if (!bot || !bot.visible) return;
       const p = screen(bot);
-      if (job?.to === 'garden' && bot.userData.carrying) {
+      if (job?.to === 'garden' && (bot.userData.carrying || bot.userData.tending)) {
         c.fillStyle = '#9ad389';
         c.fillText(g.garden.phase, p.x, p.y - 18 * scale);
         return;
@@ -1029,7 +1010,6 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
         0xeaf4ff,
       ];
       key.color.setHex(lights[g.design] ?? 0xffffff);
-      key.intensity = [2.25, 2.7, 1.7, 3.1, 2.7, 2.05, 2.7, 3.6, 2.9, 3][g.design] ?? 2.5;
       scene.environmentIntensity = g.design === 9 ? 0.36 : g.design === 0 ? 0.14 : 0.17;
       canvas.style.background =
         'radial-gradient(ellipse at 12% 15%, ' +
@@ -1040,16 +1020,20 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
         '#010105';
       lastSector = id;
     }
-    if (!g.design) {
+    {
       const t = dayTime(g.time).t;
       const day = MathUtils.smoothstep(t, 0, 185) * (1 - MathUtils.smoothstep(t, 1190, 1540));
       const twilight = Math.sin(day * Math.PI);
-      key.intensity = 1.02 + day * 1.23;
-      key.color.setRGB(
-        0.44 + 0.56 * day + 0.26 * twilight,
-        0.56 + 0.3 * day,
-        0.9 - 0.2 * day - 0.31 * twilight,
-      );
+      if (!g.design) {
+        key.intensity = 1.02 + day * 1.23;
+        key.color.setRGB(
+          0.44 + 0.56 * day + 0.26 * twilight,
+          0.56 + 0.3 * day,
+          0.9 - 0.2 * day - 0.31 * twilight,
+        );
+      } else
+        key.intensity =
+          ([0, 2.7, 1.7, 3.1, 2.7, 2.05, 2.7, 3.6, 2.9, 3][g.design] ?? 2.5) * (0.45 + day * 0.55);
       rim.intensity = 0.64 - 0.27 * day;
     }
     stars.position.copy(camera.position);

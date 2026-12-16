@@ -57,6 +57,7 @@ export { remaining, rockSize, targets } from './mining.ts';
 import {
   bonus,
   botAt,
+  frameBonus,
 } from './bots.ts';
 type Mission = { target: Body; left: number; total: number };
 import {
@@ -81,6 +82,8 @@ export type Game = Factory & {
   queue: Order[];
   missions: Mission[];
   archive: string[];
+  log: import('./rewards.ts').Reward[];
+  moments: import('./family.ts').Moment[];
   remaining: Record<string, number>;
   priority: string;
   aim: Body | null;
@@ -183,6 +186,9 @@ export function newGame(): Game {
     deck: 0,
     bots: [null],
     patrol: [0],
+    firstTrips: [],
+    log: [],
+    moments: [],
     batches: {},
     stock: cargo(),
     pod: cargo(),
@@ -226,6 +232,9 @@ export function restore(raw: string | null) {
     game.bays ??= game.slots.map((_, i) => baseBay(i));
     game.deck ??= 0;
     game.patrol ??= [];
+    game.firstTrips ??= [];
+    game.log ??= [];
+    game.moments ??= [];
     if (!game.solarSides) {
       game.solarSides = Array.from({ length: game.level.solar + 1 }, (_, i) => (i % 2 ? -1 : 1));
       // Remap old bow sites and the indices in any outstanding installation orders.
@@ -394,11 +403,14 @@ export function launch(g: Game, b: Body) {
     (1 +
       bridgeBonus(g.level.bridge) / 100 +
       0.05 * trained('survey', expeditions(g.career)) +
-      (b.kind === 'wreck' ? bonus(g, 'salvageDrone') : 0));
+      (b.kind === 'wreck' ? bonus(g, 'salvageDrone') : frameBonus(g, 'survey')));
   if (b.kind !== 'survey') g.remaining[b.id] = remaining(g, b) - 1;
   g.missions.push({ target: b, left: total, total });
   note(g, b.kind === 'field' ? 'Sector probe launched' : 'Survey bot dispatched');
   return true;
+}
+export function wreckTitanium(g: Game) {
+  return Math.round(25 * frameBonus(g, 'restored'));
 }
 function explore(g: Game, dt: number) {
   for (const mission of g.missions) {
@@ -407,6 +419,7 @@ function explore(g: Game, dt: number) {
     const b = mission.target;
     gain(g, 35, 10);
     if (b.kind === 'wreck') {
+      g.stock.titanium += wreckTitanium(g);
       g.career.recovered++;
       g.bots.push(null);
       note(g, 'Recovered ' + botAt(g.bots.length - 1).name + ' · Crew of ' + g.bots.length);
@@ -481,11 +494,13 @@ export const maxTurnRate = 0.92;
 export type Controls = { turn: number; throttle: number; brake: boolean; heading?: number };
 import {
   dayTime,
+  rememberFamily,
 } from './family.ts';
 export { watch } from './family.ts';
 export function tick(g: Game, input: Controls, dt: number) {
   const beforeLevel = rank(g.career.xp).level;
   g.time += dt;
+  rememberFamily(g);
   const speed = engineSpeed(g.level.engine);
   const delta = (input.heading ?? g.angle) - g.angle;
   const steer =

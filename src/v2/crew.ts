@@ -499,6 +499,12 @@ function human(name: 'Callum' | 'Ellie') {
       let reach = -0.04 - stride * s * 0.54,
         spread = 0.1,
         curlAmount = 0.22 + (1 - pace) * (s > 0 ? 0.23 : 0.08);
+      if (act === 'eat') {
+        const bite = 0.5 + 0.5 * Math.sin(t * 2);
+        reach = s > 0 ? -0.84 + 0.6 * bite : -0.74;
+        curlAmount = s > 0 ? 0.6 + 1.55 * bite : 0.81;
+        spread = -0.13;
+      }
       if (pilot) {
         reach = -0.94 + wave * 0.08 * s;
         curlAmount = 0.65 + s * 0.11 * slow;
@@ -515,7 +521,7 @@ function human(name: 'Callum' | 'Ellie') {
         curlAmount = reading ? 1.21 : 1.74 + 0.31 * slow;
         spread = -0.17;
       }
-      if (handling || crouch) {
+      if ((handling && act !== 'eat') || crouch) {
         reach = -0.88 + wave * s * 0.37;
         curlAmount = 0.81 + Math.cos(t * 4.7) * 0.46;
         spread = -0.06;
@@ -556,6 +562,7 @@ function human(name: 'Callum' | 'Ellie') {
 // A low four-wheel cargo tug. The optics swivel independently of the sprung deck.
 import {
   botAt,
+  frameAt,
 } from './bots.ts';
 function pip(index: number) {
   const model = new Group(),
@@ -703,6 +710,36 @@ function pip(index: number) {
     });
     deck.add(kit);
   }
+  const frame = frameAt(index);
+  if (frame) {
+    const module = bone('Pip frame ' + frame, (b) => {
+      for (const s of [-1, 1]) {
+        if (frame === 'maintenance') {
+          b(rust, s * 8, 4, 9, 3, 5, 9, hard);
+          for (let j = 0; j < 3; j++) b(brass, s * 9.6, 4, 7 + j * 2, 0.5, 4, 0.8, hard);
+        } else if (frame === 'survey') {
+          b(cream, s * 9, 4, 19, 1, 1, 12, disc);
+          b(0x78deff, s * 9, 4, 25, 2, 2, 2, orb);
+        } else if (frame === 'courier') {
+          b(slate, s * 9, 3, 9, 4, 13, 7, hard);
+          b(brass, s * 9, 3, 13, 4, 12, 1, hard);
+          b(cream, s * 9, -4, 10, 3, 1, 2, hard);
+        } else if (frame === 'restored') {
+          b(rust, s * 8, 5, 12, 3, 6, 5, padded);
+          b(cream, s * 8, 5, 15, 3, 1.4, 1, hard);
+        } else if (frame === 'universal') {
+          b(slate, s * 9, -3, 10, 3, 9, 3, padded);
+          b(brass, s * 9, -8, 10, 3, 3, 3, orb);
+          b(0x79cc99, s * 9, -9, 10, 2, 4, 1, hard);
+        } else {
+          b(slate, s * 10, 1, 10, 5, 9, 8, disc);
+          b(brass, s * 10, 1, 14, 6, 6, 1.5, disc);
+          b(0x97ccea, s * 10, 1, 15, 3, 3, 1, disc);
+        }
+      }
+    });
+    deck.add(module);
+  }
   camera.add(lens, light);
   deck.add(camera);
   const cargo = bone('Pip load', (b) => {
@@ -723,6 +760,10 @@ function pip(index: number) {
     for (const wheel of wheels) wheel.rotation.x = rotation;
     for (const { s, clamp } of forks)
       clamp.rotation.x = carrying ? -0.16 : -1.13 + 0.13 * Math.sin(time * 2.2 + s);
+    if (model.userData.tending)
+      for (const { s, clamp } of forks) {
+        clamp.rotation.x = -0.45 + 0.42 * Math.sin(time * 7 + s);
+      }
     camera.position.set(0, -3.82, 15.38 + 0.27 * Math.sin(time * 2.4) + lift * 0.64);
     camera.rotation.z = (pace ? 0.15 : 0.63) * Math.sin(time * 1.62);
     camera.rotation.x = -0.38 + 0.16 * Math.cos(time * 1.91) + pace * 0.24;

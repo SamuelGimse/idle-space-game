@@ -179,19 +179,14 @@ export function buildShip(g: Game) {
     external.group.add(dish, cockpit(), canopy(), cargoLock(g.level.pod));
     niceLight(external, 147, 8, 34, 0xff9a42, 1510, 76);
     niceLight(external, 162, -24, 29, 0xffad59, 790, 60);
-    niceLight(p, -126, 0, 31, 0x83bed1, 460, 60);
+    niceLight(p, -126 - aftLength(g.bays), 0, 31, 0x83bed1, 460, 60);
     niceLight(p, 60, 37, 32, 0xffb05e, 650, 61);
     niceLight(p, -39, 38, 32, 0xffb466, 640, 69);
     niceLight(p, -58, -21, 26, 0xf5954c, 515, 59);
   } else {
-    p.group.add(outerHull(design), deckFloor(design));
-    for (const pt of [primary, ...points]) {
-      b(pt.x, pt.y, 17, 21, 21, 7, black, drum);
-      b(pt.x, pt.y, 21, 15, 15, 2, metal, drum);
-      b(pt.x, pt.y, 22.3, 11, 11, 1, edge, drum);
-    }
+    p.group.add(outerHull(design), deckFloor(design, aftLength(g.bays)));
     for (const sign of [-1, 1]) {
-      for (const x of [-84, 0, 84]) {
+      for (const x of [-84, 84]) {
         b(x, sign * 51, 9, 5, 68, 18, design.paint, soft);
         b(x, sign * 51, 17, 6, 68, 4, white, soft);
         b(x, sign * 19, 11, 8, 8, 22, edge, drum);
@@ -199,12 +194,6 @@ export function buildShip(g: Game) {
         b(x, sign * 19, 23.7, 4, 4, 1, gold, drum);
       }
       for (const x of [-42, 42]) {
-        for (const s of [-1, 1]) {
-          b(x + s * 27, sign * 17, 7, 26, 5, 12, 0x6f777a, soft);
-          b(x + s * 27, sign * 17, 13, 26, 5.5, 3.1, white, soft);
-          b(x + s * 14, sign * 17, 9, 5, 5, 17, edge, drum);
-          b(x + s * 14, sign * 17, 18, 4, 4, 3, copper, drum);
-        }
         if (x === -42 && sign < 0) continue;
         b(x, sign * 82, 19, 22, 4, 2, workLight, lamp);
         b(x, sign * 17, 1.1, 21, 6, 1, black);
@@ -213,8 +202,8 @@ export function buildShip(g: Game) {
         b(x, sign * 80, 14, 20, 2, 4, workLight, lamp);
         niceLight(p, x, sign * 70, 17, workLight, 410, 68);
       }
-      b(-172, sign * 45, 8, 9, 87, 25, edge, soft);
-      b(-172, sign * 45, 21, 9, 87, 3, metal);
+      b(-172 - aftLength(g.bays), sign * 45, 8, 9, 87, 25, edge, soft);
+      b(-172 - aftLength(g.bays), sign * 45, 21, 9, 87, 3, metal);
     }
   }
   b = external.part.bind(external);
@@ -239,7 +228,7 @@ export function buildShip(g: Game) {
         [-258, 34, 2, black],
       ] as const)
         b(x + 42 - aftLength(g.bays), y, -4, r, r, w, col, ring).rotation.y = Math.PI / 2;
-      b(-218 - aftLength(g.bays), y, -4, 1, 27, 27, 0xffd7a8, lamp);
+      b(-218 - aftLength(g.bays), y, -4, 1, 27, 27, 0x81daff, lamp);
       for (let i = 0; i < 12; i++) {
         const a = (i * tau) / 12;
         b(
@@ -291,39 +280,43 @@ export function buildShip(g: Game) {
           a,
         );
     }
-    b(118, 0, 6, 18, 19, 11, black, drum);
-    b(111, 0, 13, 6, 19, 20, metal, soft).rotation.y = -0.18;
+    // Both seats use the same attachment points as the family animation.
+    for (const [x, y, w] of [
+      [126, 0, 17],
+      [128, -21, 12],
+    ] as const) {
+      b(x, y, 6, w - 1, w, 10, black, drum);
+      b(x, y, 12, w, w, 4, 0x904834, soft);
+      b(x - 7, y, 17, 5, w, 14, 0x773725, soft);
+      b(x + 5, y, 7, 7, w, 2, copper, soft);
+      for (const side of [-1, 1]) b(x, y + (side * w) / 2, 15, w, 1.4, 2, gold, soft);
+    }
+    const aft = aftLength(g.bays);
+    const reactor = -126 - aft;
     // Reactor and coolant lines
     for (const sign of [-1, 1]) {
-      b(-126, sign * 48, 5, 10, 55, 8, black, soft);
-      b(-126, sign * 48, 8, 6, 55, 5, 0x268f9c, soft);
-      b(-126, sign * 65, 10, 36, 26, 17, edge, soft);
-      for (let i = -1; i <= 1; i++) b(-126 + i * 8, sign * 65, 19, 4, 17, 1, black);
+      b(reactor, sign * 48, 5, 10, 55, 8, black, soft);
+      b(reactor, sign * 48, 8, 6, 55, 5, 0x268f9c, soft);
+      b(reactor, sign * 65, 10, 36, 26, 17, edge, soft);
+      for (let i = -1; i <= 1; i++) b(reactor + i * 8, sign * 65, 19, 4, 17, 1, black);
     }
-    b(-126, 0, 7, 60, 60, 13, black, drum);
-    b(-126, 0, 15, 49, 49, 7, 0x339eae, drum);
+    b(reactor, 0, 7, 60, 60, 13, black, drum);
+    b(reactor, 0, 15, 49, 49, 7, 0x339eae, drum);
     for (let i = 0; i < 12; i++) {
       const a = (i * tau) / 12;
-      b(-126 + 22 * Math.cos(a), 22 * Math.sin(a), 18, 12, 8, 10, metal, soft, a);
+      b(reactor + 22 * Math.cos(a), 22 * Math.sin(a), 18, 12, 8, 10, metal, soft, a);
     }
-    b(-126, 0, 19, 34, 34, 5, black, drum);
-    b(-126, 0, 22, 26, 26, 4, cyan, drum);
-    b(-126, 0, 25, 19, 19, 11, 0x42c2d7, sphere);
-    b(-126, 0, 30, 11, 11, 1, 0x95faff, lamp);
-    niceLight(p, -126, 0, 33, 0x69b5dc, 505, 83);
+    b(reactor, 0, 19, 34, 34, 5, black, drum);
+    b(reactor, 0, 22, 26, 26, 4, cyan, drum);
+    b(reactor, 0, 25, 19, 19, 11, 0x42c2d7, sphere);
+    b(reactor, 0, 30, 11, 11, 1, 0x95faff, lamp);
+    niceLight(p, reactor, 0, 33, 0x69b5dc, 505, 83);
     // Compact vertical storage alongside the reactor.
     for (const side of [-1, 1]) {
       for (let k = 0; k < 3; k++) {
-        b(-99, side * (35 + k * 17), 12, 17, 16, 21, k === 1 ? copper : edge, soft);
-        b(-99, side * (35 + k * 17), 23, 12, 6, 1, metal);
+        b(-99 - aft, side * (35 + k * 17), 12, 17, 16, 21, k === 1 ? copper : edge, soft);
+        b(-99 - aft, side * (35 + k * 17), 23, 12, 6, 1, metal);
       }
-    }
-    for (let i = 0; i < 2; i++) {
-      const x = 20 + i * 35;
-      b(x, 54, 5, 28, 48, 9, 0x5c3431, soft);
-      b(x, 54, 11, 25, 44, 6, white, soft);
-      b(x, 46, 15, 26, 27, 6, i ? 0xcc533a : 0xc7884e, soft);
-      b(x, 69, 16, 20, 10, 6, 0xffedc9, soft);
     }
     p.group.add(machinery(g.level, g.slots, g.bays, g.design));
   }

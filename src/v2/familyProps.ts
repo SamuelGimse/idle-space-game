@@ -72,7 +72,23 @@ export function familyProps() {
     tub = stage(),
     notes = stage(),
     bun = stage(),
+    medals = stage(),
+    recording = stage(),
     friend = stage();
+  medals.name = 'First delivery medals';
+  recording.name = 'Ellie’s flight recorder';
+  for (let j = 0; j < 6; j++) {
+    const token = new Group();
+    medals.add(token);
+    part(token, 0xc58c44, 0, 0, 0, 4.5, 4.5, 1.2, disc);
+    part(token, 0xffdd84, 0, 0, 0.7, 3.7, 3.7, 0.5, ring);
+    part(token, 0x2b5669, 0, 0, 0.65, 1.6, 1.6, 0.5, disc);
+    token.position.set(22 + (j % 3) * 5, 2 - 5 * Math.floor(j / 3), 3);
+  }
+  part(recording, 0x122c3d, 142, -21, 17, 2, 15, 10);
+  part(recording, 0x22617a, 140.8, -21, 17, 0.5, 13, 8, box, true);
+  for (let j = 0; j < 5; j++)
+    part(recording, 0x9ef6ef, 140.4, -25 + 2 * j, 17, 0.4, 1, 2, disc, true);
   const cream = 0xe7cda1,
     navy = 0x293444,
     honey = 0xe3a443,
@@ -148,7 +164,7 @@ export function familyProps() {
   const visible = (p: LifePose) => p.act !== 'walk';
   return {
     group,
-    update(f: LifePose, e: LifePose, time: number, adult: Group, child: Group) {
+    update(f: LifePose, e: LifePose, time: number, adult: Group, child: Group, trips = 0) {
       const t = e.phase,
         a = e.act;
       for (const g of group.children) g.visible = false;
@@ -219,6 +235,19 @@ export function familyProps() {
             18 + 13 * k + 2 * (i % 2),
           );
         });
+      }
+      if (e.at === 940 && a === 'inspect' && trips) {
+        medals.visible = true;
+        medals.children.forEach((token, i) => {
+          token.visible = i < trips;
+          token.rotation.y = 0.32 * Math.sin(time * 2 + i);
+        });
+      }
+      if (e.at === 410 && a === 'point') {
+        recording.visible = true;
+        recording.children
+          .slice(2)
+          .forEach((bar, i) => (bar.scale.z = 2 + 4 * Math.abs(Math.sin(time * 2 + i))));
       }
       if (a === 'build' || f.at === 990 || f.at === 1018) {
         at(toys, 28, -1, 2.7);

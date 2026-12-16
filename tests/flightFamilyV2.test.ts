@@ -17,6 +17,7 @@ import {
   agenda,
   daySeconds,
   dayTime,
+  rememberFamily,
   shipClock,
   watch,
 } from '../src/v2/family.ts';
@@ -103,4 +104,39 @@ describe('Odyssey family day', () => {
       expect(load?.visible).toBe(carrying);
     }
   });
+});
+
+it('records each shared event only after both arrive and never duplicates it on another day', () => {
+  const g = newGame();
+  for (let time = 0; time < daySeconds; time++) {
+    g.time = time;
+    rememberFamily(g);
+  }
+  const saved = restore(JSON.stringify(g));
+  expect(saved.moments.map((m) => m.id)).toEqual(Object.keys(familyEvents));
+  for (let time = daySeconds; time < daySeconds * 2; time++) {
+    saved.time = time;
+    rememberFamily(saved);
+  }
+  expect(saved.moments).toEqual(g.moments);
+});
+it('stages Ellie in her own seat watching a survey and admiring the medals during play', () => {
+  const g = newGame();
+  g.archive.push('Aurora Ray · 3,4');
+  g.firstTrips = [0];
+  const stage = familyProps(),
+    dad = createCrew('Callum'),
+    kid = createCrew('Ellie');
+  for (const [at, name, activity] of [
+    [425, 'Ellie’s flight recorder', 'Aurora Ray'],
+    [957, 'First delivery medals', 'medals'],
+  ] as const) {
+    g.time = at - 240;
+    const e = watch(g, true);
+    expect(e.activity).toContain(activity);
+    if (at === 425) expect(e).toMatchObject({ sit: 1, x: 128, y: -21 });
+    stage.update(watch(g, false), e, g.time, dad.model, kid.model, g.firstTrips.length);
+    expect(stage.group.getObjectByName(name)?.visible).toBe(true);
+  }
+  stage.dispose();
 });

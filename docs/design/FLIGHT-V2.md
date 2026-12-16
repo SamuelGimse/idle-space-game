@@ -15,7 +15,7 @@ Startskipet har én sentrert motor, to små maskinplasser, last og lugar. Kjøkk
 - Klikk en asteroide for å prioritere den innenfor rekkevidde. Ellers velger den lille Mining Cannon nærmeste mål. Malmen ligger igjen ved asteroiden til den er innenfor magnetfeltet. Den stiplede sirkelen viser feltet og tallet ved nærmeste malmhaug viser hvor mye nærmere du må fly. Startfeltet har 18 m radius. Magneten gir 2,5 m ekstra radius per nivå i 40 trinn uten å endre rekkevidden til gruveverktøyene. Malm på vei inn følger skipet. Malm som ligger igjen, lagres på stedet.
 - Klikk salgspoden i det egne rommet akter på styrbord side eller åpne Sales pod. Kryss av varene du vil selge. Som standard drar full pod selv. Når det er plass til mer enn seks varer, kan du også velge et fast antall under Auto-send. Send now sender den tidligere. Først ved retur får du betalt.
 
-- Odyssey er valgt ved første åpning av denne utgaven. Eldre V2-lagringer får dette utseendet én gang. Startpanelet har tre felt og gir 4 kW. Hver effektivitetsoppgradering folder ut to felt til på hvert panel. Nye paneler monteres vinkelrett på babord eller styrbord side. Salgspoden har gullfolie og egen sluse. Motorene har blått eksoslys.
+- Odyssey er valgt ved første åpning av denne utgaven. Eldre V2-lagringer får dette utseendet én gang. Startpanelet har tre felt og gir 4 kW. De tre første effektivitetsoppgraderingene folder ut to felt til på hvert panel. Build → Hull → Starter panel flytter startpanelet gratis mellom sidene. Nye paneler monteres vinkelrett på babord eller styrbord side. Salgspoden har gullfolie og egen sluse. Motorene har blått eksoslys.
 - Skroget åpnes ved 1,4× zoom og lukkes igjen ved 1,25×. V eller lagknappen bytter visning manuelt. I Build → Hull kan du bla gratis mellom ti spillbare visuelle stiler. Hver har egen 3D-geometri, materialer og lys. De deler lager, produksjon, oppgraderinger og lagring. Odyssey har egen romplan med glassbro og en utvendig sluse for hvert maskinrom. Valget endrer ingen verdier i økonomien.
 - Ti ekstra festepunkter kan fylles fra et utvalg på 18 gruveverktøy. Legg en montert kanon på lager med Store under Upgrade for å frigjøre festet og effekten. Mekanikerne kan montere den gratis på nytt fra Build. Hver type har egen rekkevidde, rytme og utvinning. Prioritert mål gjelder alle innen rekkevidde. Asteroiden krymper og avgir steinsplinter. Kun malmbitene som når skipet vises som plussmeldinger og går inn på lager.
 
@@ -42,7 +42,7 @@ Mass driver skyter enkeltprosjektiler. Ricochet spretter mellom opptil tre forsk
 
 ## Bygging og strøm
 
-Åpne Build, velg maskin og velg plass før bestilling. Bruk Upgrade for å forbedre utstyr du allerede har eller har bestilt. Du kan bestille flere ting på én gang. Mekanikerne tar én jobb om gangen i bestillingsrekkefølge. Hver bestilling tar 12 sekunder. Prisen, monteringsstedet og ledig effekt regnes med alle tidligere bestillinger i køen. Køen lagres når spillet lukkes. Et serviceskip følger deg. Mekanikerbotene monterer utstyret på turen. Betaling skjer ved bestilling, kapasiteten blir tilgjengelig ved ferdig montering. For lite ledig strøm blokkerer kjøpet. Spilleren kan utvide eller forbedre solcelleanlegget og oppgradere reaktor, motor, magnet, gruveutstyr og pod.
+Åpne Build, velg maskin og velg plass før bestilling. Bruk Upgrade for å forbedre utstyr du allerede har eller har bestilt. Du kan bestille flere ting på én gang. Mekanikerne tar én jobb om gangen i bestillingsrekkefølge. Hver bestilling tar 12 sekunder før bonuser fra mekanikere og byggere. Prisen, monteringsstedet og ledig effekt regnes med alle tidligere bestillinger i køen. Køen lagres når spillet lukkes. Et serviceskip følger deg. Mekanikerbotene monterer utstyret på turen. Betaling skjer ved bestilling, kapasiteten blir tilgjengelig ved ferdig montering. For lite ledig strøm blokkerer kjøpet. Spilleren kan utvide eller forbedre solcelleanlegget og oppgradere reaktor, motor, magnet, gruveutstyr og pod.
 
 ### Livet om bord
 
@@ -50,7 +50,7 @@ I Odyssey følger bregnene den buede vinduskarmen på broen. En belyst dyrkingsh
 
 Lugaren har vevd løper, leselys, familiebilder og to køyer med hvert sitt lappeteppe. Ellie har med bamsen. Teppene følger døgnrytmen til Callum og Ellie. Påbyggene har vinduer som vises fra begge sider av skroget. Et ledig rom brukes til oppbevaring frem til maskiner blir montert.
 
-Ett døgn tar 36 minutter med aktiv simulering. Lys og familierutiner følger klokken i lagringen. Ny flyging starter kl. 08.00. Crew viser pågående aktivitet og de neste tre gjøremålene per person. Callum sitter ved spakene, går til arbeidsstedene, inspiserer reaktoren, spiser med Ellie og legger henne før han går siste runde og sover. Ellie har eget sete ved siden av piloten. De elleve lekene og de tre felles hendelsene fra V1 følger en dagsplan. Glassruten på broen er synlig med åpent tak.
+Ett døgn tar 36 minutter med aktiv simulering. Lys og familierutiner følger klokken i lagringen. Ny flyging starter kl. 08.00. Crew viser pågående aktivitet og de neste tre gjøremålene per person. Callum sitter ved spakene, går til arbeidsstedene, inspiserer reaktoren, spiser med Ellie og legger henne før han går siste runde og sover. Ellie har eget sete ved siden av piloten. Alle ti skrogene følger døgnrytmen med elleve leker og tre felles hendelser fra V1. Crew → Family memories lagrer første gang de leker sammen, vasker hendene sammen og leser ved leggetid. Ellie ser på opptak fra skanninger i sitt eget sete og beundrer botenes medaljer når hun bygger lekemuseum. Glassruten på broen er synlig med åpent tak.
 
 ### Rom og dekk
 
@@ -60,7 +60,7 @@ Rom kjøpes fra Build → Rooms. Alle kan forbedres til nivå 25 fra Upgrade →
 
 Flere smelteverk og verksteder kan bygges. Hver kopi krever en egen plass og egen strøm, og alle av samme type deler oppgraderingsnivå. Produksjonsmaskiner behandler ett, to eller tre sett med råvarer på de første nivåene. Deretter kommer et ekstra sett hvert tredje nivå og høyere fart ved hvert kjøp. Smelteverk har separate køer. Verkstedene gir opptil seks boter hver og øker transportfarten.
 
-Pip og de andre botene patruljerer i ledige perioder. De kan frakte opptil tre varer per tur til poden. Crew → Bot roster viser de sju spesialitetene og gjeldende oppdrag. I Hydroponic garden sår, vanner og høster botene mat til måltidene. Et måltid gir 25 % ekstra XP og 15 % ekstra produksjonsfart i fire minutter.
+Pip og de andre botene patruljerer i ledige perioder. Tiden regnes ut fra hele reisen, inkludert etasjeskift og returen til patruljeruten. De kan frakte opptil tre varer per tur til poden, kurérer tar seks. Crew → Bot roster viser sju spesialiteter, gjeldende oppdrag og medaljer for første vellykkede levering. Boter etter Pip får også ett av seks understell i fast rekkefølge. Vedlikeholdsboten øker produksjonsfarten, kartleggingsdronen korter ned undersøkelser, kuréren øker nyttelasten, restaurerte boter henter titan fra vrak, universalboten frakter raskere og kombidronen hjelper til med både gruvedrift og berging. I Hydroponic garden sår, vanner og høster botene mat til måltidene. Et måltid gir 25 % ekstra XP og 15 % ekstra produksjonsfart i fire minutter.
 
 ### Langsiktige oppgraderinger
 
@@ -88,7 +88,7 @@ Radar og sektorkart beholdes. All flyging er manuell. V1s biomer og koordinatsys
 
 Trykk M eller bruk høyttaleren under zoomknappene. Lyd er av første gang. Volumkontrollen vises ved berøring, peker eller tastaturfokus. Volum og demping huskes separat fra spillet, og etter gjenåpning starter lyden først ved brukerhandling.
 
-Spillet bygger inn 19 av de opprinnelige OGG-filene og har nye stereolyder for utvinning og belønninger. Milepæler vises etter tur, og Crew → Recent rewards viser de siste 24 i økten. Gruveverktøyene har i tillegg egne korte trefflyder. Du hører motorpådrag, innsamling, salg, sjeldne signaler, oppdrag, installasjoner, forskning og nivåer. Åpne Radar for manuell ping. I interiøret med V høres også skipet, skritt, botene, sveising, sluser og aktivt maskineri. Stjernene har ingen lydkulisse eller kontinuerlig musikk.
+Spillet bygger inn 19 av de opprinnelige OGG-filene og har nye stereolyder for utvinning og belønninger. Milepæler får lyd når det aktuelle kortet vises. Berging viser serienummer, opphav, egenskaper og en kort historie. Crew → Recent rewards lagrer de siste 48 kortene. De kan åpnes igjen uten å gi dobbel belønning. Gruveverktøyene har i tillegg egne korte trefflyder. Du hører motorpådrag, innsamling, salg, sjeldne signaler, oppdrag, installasjoner, forskning og nivåer. Åpne Radar for manuell ping. I interiøret med V høres også skipet, skritt, botene, sveising, sluser og aktivt maskineri. Stjernene har ingen lydkulisse eller kontinuerlig musikk.
 
 Ved bytte til en skjult fane stopper lydene. Ved retur starter bare løpende aktivitet på nytt. Korte lyder har en felles grense på tre samtidige avspillinger. Det er ingen lydkø i lagrede spill.
 

@@ -4,6 +4,9 @@ import type {
 
 // One cached stereo voice per cue, including its transients and tail.
 const chords: Partial<Record<FeedbackKind, number[]>> = {
+  family: [329.63, 493.88, 440, 659.25],
+  robot: [392, 523.25, 783.99, 1046.5],
+  branch: [293.66, 440, 587.33, 880],
   level: [196, 294, 392, 494, 587, 784],
   salvage: [146.83, 220, 330, 440, 659.25],
   harvest: [392, 587, 784],
@@ -17,6 +20,7 @@ const chords: Partial<Record<FeedbackKind, number[]>> = {
   discovery: [220, 329.63, 440],
 };
 export function soundLength(kind: FeedbackKind) {
+  if (kind === 'level' || kind === 'salvage') return 2.35;
   return kind === 'capture' || kind === 'hit'
     ? 0.23
     : kind === 'shatter'
@@ -84,6 +88,36 @@ export function renderCue(kind: FeedbackKind, out: Float32Array, rate: number, c
           ((j + channel) % 2 ? 0.8 : 1);
       }
     }
+    if (kind === 'level' || kind === 'salvage') {
+      const root = kind === 'level' ? 98 : 73.415;
+      // A stereo swell supports the last note, with two quiet echoes off the cabin.
+      const bloom = Math.min(1, t * 2.7) * Math.exp(-1.7 * Math.max(0, t - 0.51));
+      const a = tau * root * t;
+      v +=
+        bloom *
+        (0.046 * Math.sin(a) +
+          0.022 * Math.sin(1.5 * a) +
+          0.019 * Math.sin((2.003 - channel * 0.006) * a));
+      for (let j = 0; j < 2; j++) {
+        const q = t - 0.56 - j * 0.19 - 0.037 * channel;
+        if (q > 0)
+          v +=
+            0.032 *
+            Math.sin(tau * root * (j ? 8 : 6) * q) *
+            Math.min(1, 32 * q) *
+            Math.exp(-3.8 * q);
+      }
+      if (kind === 'salvage') {
+        const q = t - 0.39;
+        if (q > 0)
+          v +=
+            0.11 *
+            (low + Math.sin(2 * Math.PI * 65 * q)) *
+            Math.min(1, 160 * q) *
+            Math.exp(-18 * q);
+      }
+    }
+    if (kind === 'capture') v += 0.037 * Math.sin(tau * (185 * t + 13 * t * t)) * Math.exp(-35 * t);
     out[i] = Math.tanh(v * edge);
   }
 }

@@ -71,18 +71,24 @@ export type Batch = { output: Item; left: number; count?: number; bay?: number }
 import {
   bonus,
   botAt,
+  frameAt,
+  frameBonus,
 } from './bots.ts';
 import {
   aftLength,
   type Bay,
   bayPoint,
+  heldAbove,
+  same,
 } from './layout.ts';
 export type Factory = {
   level: Level;
+  design?: number;
   slots: (Room | null)[];
   career: Career;
   bots: (Delivery | null)[];
   patrol: number[];
+  firstTrips: number[];
   bays: Bay[];
   garden: {
     phase: 'plant' | 'water' | 'grow' | 'harvest';
@@ -139,6 +145,64 @@ export function unlocked(f: Factory, i: Item) {
 export function lineKey(f: Factory, id: Machine, bay: number) {
   return f.slots.indexOf(id) === bay ? id : id + '#' + bay;
 }
+export const gardenStop = 1.8;
+export function patrolPoint(f: Factory, n: number) {
+  const half = 61 + aftLength(f.bays) * 0.5;
+  const phase = ((f.patrol[n] ?? 0) * 22) / half + n * 2.4;
+  return { home: { x: 38 - half + half * Math.sin(phase), y: n % 2 ? 6 : -6, z: 0 }, phase };
+}
+export function botRoute(f: Factory, n: number, job: Pick<Delivery, 'from' | 'to' | 'bay'>) {
+  const { home } = patrolPoint(f, n);
+  const { design = 0, bays } = f;
+  function approach(id: string) {
+    if (id === 'stock')
+      return [{ x: design ? -99 - aftLength(bays) : -82, y: design ? 25 : 16, z: 0 }];
+    if (id === 'pod') return [{ x: -42, y: design ? -33 : -39, z: 0 }];
+    let i = job.bay ?? f.slots.findIndex((slot) => slot === id);
+    const path = [];
+    while (i >= 0 && path.length < bays.length) {
+      const pt = bayPoint(i, design, bays);
+      path.unshift({ ...pt, y: pt.y - Math.sign(pt.y) * 19 });
+      const b = bays[i];
+      if (!b || (!b.deck && !b.row)) break;
+      if (b.via !== undefined) {
+        i = b.via;
+        continue;
+      }
+      const prev = heldAbove(bays, i) ? { ...b, deck: b.deck - 1 } : { ...b, row: b.row - 1 };
+      i = bays.findIndex((other) => same(other, prev));
+    }
+    return path;
+  }
+  const from = approach(job.from),
+    to = approach(job.to);
+  const lane = (x: number) => ({ x, y: home.y, z: 0 });
+  const start = lane(from[0]?.x ?? 0),
+    end = lane(to[0]?.x ?? 0);
+  const route = [
+    home,
+    start,
+    ...from,
+    ...from.slice(0, -1).reverse(),
+    start,
+    end,
+    ...to,
+    ...to.slice(0, -1).reverse(),
+    end,
+    home,
+  ];
+  const lengths = route.slice(1).map((p, i) => {
+    const a = route[i] ?? home;
+    return Math.hypot(p.x - a.x, p.y - a.y, p.z - a.z);
+  });
+  return {
+    route,
+    lengths,
+    distance: lengths.reduce((a, b) => a + b, 0),
+    pickup: 1 + from.length,
+    drop: 2 * from.length + to.length + 2,
+  };
+}
 function delivery(
   f: Factory,
   n: number,
@@ -155,15 +219,17 @@ function delivery(
     actuatorSpeed(f.level.pip) / 100 +
     stage(f.career.points.transport) * 0.1 +
     serviceSpeed(f.level.workshop) / 100 +
+    (frameAt(n) === 'universal' ? 0.3 : 0) +
     (n && botAt(n).role === 'haulBot' ? 0.24 : 0);
-  // A long return trip from patrol also counts against the travel time.
-  const reach = aftLength(f.bays);
-  const half = 61 + reach * 0.5;
-  const patrolX = 38 - half + half * Math.sin(((f.patrol[n] ?? 0) * 22) / half + n * 2.4);
-  const walkBack = Math.max(0, Math.abs(patrolX + 82) - 100);
+  // Use the actual round trip, including deck changes and the return to patrol.
+  const route = botRoute(f, n, { from, to, bay });
+  const efficiency = speed * (to === 'garden' ? 1 + bonus(f, 'utilityBot') : 1);
   const total =
-    (2.2 + (Math.abs(p.x + 82) + Math.abs(p.y) + p.z + walkBack) / 60) /
-    (speed * (to === 'garden' ? 1 + bonus(f, 'utilityBot') : 1));
+    (to === 'garden' ? gardenStop : 0) +
+    Math.max(
+      (2.2 + (Math.abs(p.x + 82) + Math.abs(p.y) + p.z) / 60) / efficiency,
+      route.distance / (94 * Math.pow(efficiency, 0.29)),
+    );
   return { to, item, from, bay, count, total, left: total };
 }
 function transfer(f: Factory, n: number) {
@@ -187,7 +253,7 @@ function transfer(f: Factory, n: number) {
   const sellable = items.filter((i) => f.stock[i] > 0 && f.sell.includes(i));
   const sale = sellable[f.turn % Math.max(1, sellable.length)];
   if (!f.trip && space > 0 && sale) {
-    const count = Math.min(3, space, f.stock[sale]);
+    const count = Math.min(frameAt(n) === 'courier' ? 6 : 3, space, f.stock[sale]);
     f.stock[sale] -= count;
     f.turn++;
     return delivery(f, n, 'pod', sale, 'stock', -1, count);
@@ -238,6 +304,7 @@ export function manage(f: Factory, dt: number) {
         dt *
           (1 +
             productionSpeed(f.level[id]) / 100 +
+            frameBonus(f, 'maintenance') +
             0.1 * stage(f.career.points.automation) +
             (garden.buff > 0 ? 0.15 : 0)),
     );
@@ -273,6 +340,12 @@ export function manage(f: Factory, dt: number) {
         const bay = job.bay ?? f.slots.indexOf(job.to);
         f.batches[lineKey(f, job.to, bay)] = { output: job.item, left: 2.5, count: units, bay };
       }
+      if (
+        job.to !== 'garden' &&
+        (job.to !== 'pod' || (!f.trip && f.sell.includes(job.item))) &&
+        !f.firstTrips.includes(n)
+      )
+        f.firstTrips.push(n);
       f.career.deliveries++;
       f.bots[n] = null;
     }

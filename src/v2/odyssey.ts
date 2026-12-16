@@ -505,7 +505,7 @@ bell.side = DoubleSide;
 export function propulsion(tier: number) {
   const level = Math.min(5, tier);
   return assembly('Odyssey main drive ' + level, (p) => {
-    const radius = level ? 21 + level : 32;
+    const radius = level ? 18 + level : 26;
     const offsets = level ? [-39, 39] : [0];
     for (const y of offsets) {
       p.barrel(graphite, -166, y, 0, 43, 19, 23);
@@ -608,7 +608,7 @@ function facility(id: Facility, tier: number, inside: boolean) {
               2.9,
             );
           }
-          if (j % 2) p.ball(rust, x + 1, s * 6, z + 11, 1.6);
+          if (!inside && j % 2) p.ball(rust, x + 1, s * 6, z + 11, 1.6);
         }
       }
     } else if (id === 'lab') {
@@ -1074,15 +1074,15 @@ function productionLine(id: Machine, level: number) {
 export function machinery(level: Level, slots: (Room | null)[], bays: Bay[], design = 0) {
   const group = new Group();
   group.add(stationFrame(bays, true));
+  group.add(design ? assembly('Crew quarters', quarters) : livingDeck(aftLength(bays)));
+  for (const name of ['Callum', 'Ellie'])
+    for (const occupied of [false, true]) {
+      const quilt = assembly(name + (occupied ? ' asleep' : ' awake'), (p) =>
+        quiltCover(p, name === 'Ellie', occupied));
+      quilt.visible = !occupied;
+      group.add(quilt);
+    }
   if (!design) {
-    group.add(livingDeck(aftLength(bays)));
-    for (const name of ['Callum', 'Ellie'])
-      for (const occupied of [false, true]) {
-        const quilt = assembly(name + (occupied ? ' asleep' : ' awake'), (p) =>
-          quiltCover(p, name === 'Ellie', occupied));
-        quilt.visible = !occupied;
-        group.add(quilt);
-      }
     group.add(
       assembly('Reactor ' + level.reactor, (p) => {
         p.disc(dark, -126, 0, 6, 24, 9);
@@ -1175,9 +1175,31 @@ export function machinery(level: Level, slots: (Room | null)[], bays: Bay[], des
       ? productionLine(id, Math.min(3, level[id]))
       : facility(id, Math.min(3, level[id]), true);
     device.name = 'Machine ' + id;
-    if (id === 'garden')
+    if (id === 'garden') {
+      device.add(
+        assembly('Tomatoes', (p) => {
+          for (const side of twoSides)
+            for (const x of [-9, 4, 17]) p.ball(rust, x, side * 6, 15, 1.6);
+        }),
+      );
+      device.add(
+        assembly('Irrigation', (p) => {
+          for (const side of twoSides)
+            for (let j = 0; j < 12; j++)
+              p.ball(
+                cold,
+                j * 3 - 16,
+                side * (6 + Math.cos(j)),
+                17 + Math.sin(j * 5) * 1.45,
+                0.38,
+                0.38,
+                0.85,
+              );
+        }),
+      );
       for (const part of device.children)
         if (part instanceof Mesh && part.material === materialLeaf) part.name = 'Crops';
+    }
     const drive = device.getObjectByName('Drive ' + id);
     if (drive) drive.userData.bay = i;
     device.position.set(x, y, z);

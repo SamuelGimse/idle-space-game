@@ -2,10 +2,13 @@ import {
   type EllieGame,
   ellieGames,
 } from '../sim/elliePlay.ts';
-import type {
-  FamilyEventId,
+import {
+  type FamilyEventId,
+  familyEvents,
 } from '../sim/family.ts';
 
+export type Moment = { id: FamilyEventId; day: number; clock: string; title: string };
+type Home = { time: number; bays?: Bay[]; archive?: string[]; firstTrips?: number[] };
 export const daySeconds = 36 * 60;
 // The first view is breakfast's end, with the pilot in his chair and Ellie already playing.
 const start = 240;
@@ -308,7 +311,7 @@ function seated(c: Cue) {
     (c.place === 'bunk' && c.act !== 'sleep' && c.act !== 'jump-bunk')
   );
 }
-function solo(g: { time: number; bays?: Bay[] }, child: boolean) {
+function solo(g: Home, child: boolean) {
   const { day, t } = dayTime(g.time);
   const length = g.bays ? aftLength(g.bays) : 0;
   const { cue, prev, path, duration, until } = entry(
@@ -373,6 +376,14 @@ function solo(g: { time: number; bays?: Bay[] }, child: boolean) {
     }
     if (act === 'dance') heading += Math.sin(cycles * 3.2) * 0.92;
   }
+  if (child && !onFoot && cue.at === 410 && g.archive?.length) {
+    activity = 'Watching the recording of ' + g.archive.at(-1)?.split(' · ')[0];
+    act = 'point';
+  }
+  if (child && !onFoot && cue.at === 940 && g.firstTrips?.length) {
+    activity = 'Admiring the first delivery medals';
+    act = 'inspect';
+  }
   if (cue.at === 1200 && child && day > 1) activity = 'Catching the yarn before it rolls';
   if (day > 1 && cue.at === 205) activity = 'An extra breakfast';
   if (day > 1 && cue.at === 1288) activity = 'Visiting the pocket friend';
@@ -436,7 +447,7 @@ function solo(g: { time: number; bays?: Bay[] }, child: boolean) {
   };
 }
 // Anchor Ellie to Callum through the turn and the whole walk, then ease her down onto the bunk.
-export function watch(g: { time: number; bays?: Bay[] }, child: boolean) {
+export function watch(g: Home, child: boolean) {
   const pose = solo(g, child);
   let cradle = 0;
   if (child && (pose.at === 1404 || pose.at === 1417)) {
@@ -453,5 +464,17 @@ export function watch(g: { time: number; bays?: Bay[] }, child: boolean) {
     }
   }
   return { ...pose, cradle };
+}
+// Both actors must have arrived. The second bedtime cue belongs to the same memory.
+export function rememberFamily(g: Home & { moments: Moment[] }) {
+  if (g.moments.length >= Object.keys(familyEvents).length) return;
+  const { day, t } = dayTime(g.time);
+  const event = kid[indexAt(kid, t)]?.event;
+  if (!event || g.moments.some((m) => m.id === event)) return;
+  const dad = watch(g, false),
+    ellie = watch(g, true);
+  if (dad.event === event && Math.min(dad.phase, ellie.phase) >= familyEvents[event].duration) {
+    g.moments.push({ id: event, day, clock: shipClock(t), title: ellie.activity });
+  }
 }
 export type LifePose = ReturnType<typeof watch>;

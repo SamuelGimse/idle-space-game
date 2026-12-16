@@ -111,8 +111,8 @@ export function outline(d: Design, extension = 0): [number, number][] {
     return [...edge.map(([x, y]): [number, number] => [x, -y]), ...edge.reverse()];
   }
   return [
-    [-183, -56],
-    [-151, -86],
+    [-183 - extension, -56],
+    [-151 - extension, -86],
     [-71, -86],
     [-13, -86],
     [81, -86],
@@ -123,7 +123,7 @@ export function outline(d: Design, extension = 0): [number, number][] {
     [d.reach - 32, d.neck - 6],
     [127, d.neck],
     [81, 86],
-    [-151, 86],
-    [-183, 56],
+    [-151 - extension, 86],
+    [-183 - extension, 56],
   ];
 }

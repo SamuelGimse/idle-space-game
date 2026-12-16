@@ -12,6 +12,8 @@ import {
 } from './audio.ts';
 import {
   botAt,
+  frameAt,
+  frames,
   specialties,
 } from './bots.ts';
 import {
@@ -116,13 +118,22 @@ function load() {
 }
 const g = reactive(load());
 import {
+  remember,
   type Reward,
   rewards,
   snapshot,
 } from './rewards.ts';
 let previous = snapshot(g);
 const pending = ref<Reward[]>([]);
-const history = ref<Reward[]>([]);
+function botFrame(i: number) {
+  const frame = frameAt(i);
+  return frame ? frames[frame].join(' · ') : 'First crew member';
+}
+function replay(r: Reward) {
+  panel.value = null;
+  pending.value.unshift(r);
+  revealTime = g.time;
+}
 let revealTime = 0;
 function dismiss() {
   pending.value.shift();
@@ -135,9 +146,11 @@ function milestones() {
   if (batch.length) {
     if (!pending.value.length) revealTime = g.time;
     pending.value.push(...batch);
-    history.value = [...batch, ...history.value].slice(0, 24);
+    remember(g, batch);
   }
-  if (pending.value.length && g.time - revealTime > (pending.value.length > 1 ? 3.4 : 5)) dismiss();
+  const hold = pending.value[0]?.story ? 7 : pending.value.length > 1 ? 3.4 : 5;
+  if (pending.value.length && g.time - revealTime > hold) dismiss();
+  return batch.length > 0;
 }
 const audio = new FlightAudio();
 const soundKey = 'idle-space-game.flight2.sound';
@@ -276,6 +289,11 @@ function resetView() {
 function cutaway(value: boolean) {
   inside.value = value;
   view?.setRoof(!value);
+}
+function moveStarter() {
+  g.solarSides[0] = g.solarSides[0] === 1 ? -1 : 1;
+  audio.play('solar_panel_deploy');
+  note(g, 'Starter panel · ' + (g.solarSides[0] === 1 ? 'Port' : 'Starboard'));
 }
 function designStep(delta: number) {
   g.design = (g.design + delta + designs.length) % designs.length;
@@ -623,9 +641,10 @@ function draw(now: number) {
       remaining -= dt;
     }
     last = now;
-    milestones();
+    const earned = milestones();
     view?.render();
-    if (view && audible.value && !pageAway) audio.update(g, inside.value, view.onScreen);
+    if (view && audible.value && !pageAway)
+      audio.update(g, inside.value, view.onScreen, pending.value[0], earned);
     if (g.time - savedAt > 3) save();
   }
   raf = window.requestAnimationFrame(draw);
@@ -682,7 +701,10 @@ onUnmounted(() => {
       v-if="pending[0]"
       :key="pending[0].category + pending[0].title"
       class="reward"
-      :class="pending[0].tone"
+      :class="[
+        pending[0].tone,
+        { milestone: pending[0].story || pending[0].category === 'Level up' },
+      ]"
       role="dialog"
       :aria-label="pending[0].category"
       aria-live="polite"
@@ -691,6 +713,31 @@ onUnmounted(() => {
         class="medal"
       >
         <svg
+          v-if="pending[0].story"
+          viewBox="0 0 100 100"
+          aria-hidden="true"
+        >
+          <path
+            d="M13 71V45L22 32H78L87 45V71L73 82H27Z M21 60V44H79V60L72 66H28Z M35 32V23H65V32 M50 23V12 M8 47V68 M92 47V68 M34 75H66"
+          />
+          <circle
+            cx="50"
+            cy="11"
+            r="3"
+          />
+          <circle
+            cx="38"
+            cy="54"
+            r="5"
+          />
+          <circle
+            cx="62"
+            cy="54"
+            r="5"
+          />
+        </svg>
+        <svg
+          v-else
           viewBox="0 0 100 100"
           aria-hidden="true"
         >
@@ -711,6 +758,14 @@ onUnmounted(() => {
       </div>
       <div>
         <small>{{ pending[0].category }}</small><strong>{{ pending[0].title }}</strong><span>{{ pending[0].detail }}</span>
+        <em
+          v-if="pending[0].story"
+        >{{ pending[0].story }}</em>
+        <div
+          v-if="pending[0].category === 'Level up'"
+          class="rays"
+          aria-hidden="true"
+        />
       </div>
       <button
         aria-label="Dismiss reward"
@@ -1311,6 +1366,15 @@ onUnmounted(() => {
               ›
             </button>
           </div>
+          <button
+            v-if="category === 'Hull' && panel === 'Build'"
+            class="line"
+            @click="moveStarter"
+          >
+            <span>Starter panel<small>{{ g.solarSides[0] === 1 ? 'Port' : 'Starboard' }} ·
+              {{ panelPower(g.level.cells) }} kW</small></span>
+            <b>Move to {{ g.solarSides[0] === 1 ? 'starboard' : 'port' }}</b>
+          </button>
           <template
             v-for="e in choices"
             :key="e.id"
@@ -1495,47 +1559,58 @@ onUnmounted(() => {
       >
         <CrewPortrait />
         <details
-          v-if="history.length"
+          v-if="g.log.length"
         >
           <summary>Recent rewards</summary>
-          <div
-            v-for="(r, i) in history"
+          <button
+            v-for="(r, i) in g.log"
             :key="i"
             class="line"
+            @click="replay(r)"
           >
-            <span>{{ r.title }}<small>{{ r.detail }}</small></span>
-          </div>
+            <span>{{ r.title }}<small>{{ r.detail }}</small></span><b>View</b>
+          </button>
         </details>
-        <template
-          v-if="!g.design"
+        <div
+          v-for="who in ['Callum', 'Ellie']"
+          :key="who"
+          class="line"
         >
+          <span>{{ who }}<small>{{ watch(g, who === 'Ellie').activity }}</small></span>
+          <b>{{ watch(g, who === 'Ellie').act === 'walk' ? 'Walking' : '●' }}</b>
+        </div>
+        <details>
+          <summary>Family memories · {{ g.moments.length }} / 3</summary>
+          <p
+            v-if="!g.moments.length"
+          >
+            Shared moments are saved as Callum and Ellie spend time together.
+          </p>
           <div
-            v-for="who in ['Callum', 'Ellie']"
-            :key="who"
+            v-for="m in g.moments"
+            :key="m.id"
             class="line"
           >
-            <span>{{ who }}<small>{{ watch(g, who === 'Ellie').activity }}</small></span>
-            <b>{{ watch(g, who === 'Ellie').act === 'walk' ? 'Walking' : '●' }}</b>
+            <span>{{ m.title }}<small>Day {{ m.day }} · {{ m.clock }}</small></span><b>♥</b>
           </div>
-          <details>
-            <summary>Coming up</summary>
-            <template
-              v-for="who in ['Callum', 'Ellie']"
-              :key="who"
+        </details>
+        <details>
+          <summary>Coming up</summary>
+          <template
+            v-for="who in ['Callum', 'Ellie']"
+            :key="who"
+          >
+            <h3>{{ who }}</h3>
+            <div
+              v-for="item in agenda(g.time, who === 'Ellie').slice(1)"
+              :key="item.clock + item.label"
+              class="row"
             >
-              <h3>{{ who }}</h3>
-              <div
-                v-for="item in agenda(g.time, who === 'Ellie').slice(1)"
-                :key="item.clock + item.label"
-                class="row"
-              >
-                <small>{{ item.label }}</small><b>{{ item.clock }}</b>
-              </div>
-            </template>
-          </details>
-        </template>
+              <small>{{ item.label }}</small><b>{{ item.clock }}</b>
+            </div>
+          </template>
+        </details>
         <div
-          v-if="!g.design"
           class="row"
         >
           <strong>Day {{ onboard.day }}</strong><b>{{ shipClock(onboard.t) }} · Ship time</b>
@@ -1548,14 +1623,17 @@ onUnmounted(() => {
             {{ g.bots.filter((b) => !b).length }} patrolling</small></span>
         </div>
         <details>
-          <summary>Bot roster</summary>
+          <summary>Bot roster · {{ g.firstTrips.length }} first deliveries</summary>
           <div
             v-for="(job, i) in g.bots"
             :key="i"
             class="line"
           >
             <span>{{ botAt(i).name }} · {{ specialties[botAt(i).role][0]
-            }}<small>{{ specialties[botAt(i).role][1] }}</small></span>
+            }}<small>{{ specialties[botAt(i).role][1] }}</small><small>{{ botFrame(i) }}</small><small
+              v-if="g.firstTrips.includes(i)"
+              class="earned"
+            >★ First delivery · {{ botAt(i).serial }}</small></span>
             <b>{{ job ? (job.to === 'garden' ? g.garden.phase : '→ ' + job.to) : 'Patrol' }}</b>
           </div>
         </details>
@@ -1644,6 +1722,7 @@ onUnmounted(() => {
 
 <style scoped>
 .reward {
+  box-sizing: border-box;
   --hue: #f7c479;
   position: absolute;
   z-index: 12;
@@ -1664,6 +1743,67 @@ onUnmounted(() => {
   box-shadow: 0 12px 45px #000b;
   pointer-events: none;
   animation: reveal 0.38s ease-out;
+}
+.line .earned {
+  color: #e9bd80;
+}
+.reward.milestone {
+  width: min(490px, 95vw);
+  overflow: hidden;
+  border: 1px solid var(--hue);
+  padding: 20px 14px;
+  background:
+    radial-gradient(ellipse at 0 70%, #273d47, transparent 64%),
+    linear-gradient(118deg, #121c2a, #060b14);
+}
+.reward.milestone::after {
+  pointer-events: none;
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(113deg, transparent 35%, #e2faff20 50%, transparent 65%);
+  transform: translateX(105%);
+  animation: sweep 1.25s ease-out;
+}
+.milestone strong {
+  font-size: clamp(19px, 3vw, 27px);
+}
+.milestone em {
+  display: block;
+  color: #ccdedc;
+  margin-top: 9px;
+  font:
+    italic 13px/1.4 Georgia,
+    serif;
+}
+.milestone .serial {
+  margin-top: 78px;
+  font: 700 11px monospace;
+  letter-spacing: 1px;
+}
+.milestone .medal svg {
+  stroke-width: 2.2;
+}
+.rays {
+  position: absolute;
+  left: -42px;
+  top: 50%;
+  width: 190px;
+  height: 190px;
+  transform: translateY(-50%);
+  background: repeating-conic-gradient(#fbbf5338 0deg 1deg, transparent 1deg 12deg);
+  mask-image: radial-gradient(transparent 31%, black 32%, transparent 65%);
+  animation: spin-medal 8s linear infinite;
+}
+@keyframes spin-medal {
+  to {
+    transform: translateY(-50%) rotate(90deg);
+  }
+}
+@keyframes sweep {
+  from {
+    transform: translateX(-105%);
+  }
 }
 .reward.mint {
   --hue: #75eac9;
@@ -1742,6 +1882,8 @@ onUnmounted(() => {
 }
 @media (prefers-reduced-motion: reduce) {
   .reward,
+  .reward.milestone::after,
+  .rays,
   .medal svg {
     animation: none;
   }

@@ -77,7 +77,7 @@ export function bayPoint(
       ? -132
       : root.x;
   const y = design
-    ? Math.sign(root.y) * (site.root < 2 ? 54 : 108)
+    ? Math.sign(root.y) * (site.root < 2 ? 76 : 108)
     : (site.root === 2 || site.root === 4) && aftLength(bays)
       ? Math.sign(root.y) * 93
       : root.y;

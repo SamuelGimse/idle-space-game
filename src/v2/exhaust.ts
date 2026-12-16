@@ -69,7 +69,7 @@ export function exhaust() {
         const y = mounts[i];
         jet.visible = y !== undefined;
         if (y === undefined) continue;
-        const radius = (g.design ? 13 : mounts.length === 1 ? 22 : 16) * Math.sqrt(g.thrust);
+        const radius = (g.design ? 13 : mounts.length === 1 ? 17 : 13) * Math.sqrt(g.thrust);
         const inset = g.design ? 3 : 17;
         jet.position.set(
           (g.design ? -218 : exhaustX) - aftLength(g.bays) + inset,
@@ -77,7 +77,7 @@ export function exhaust() {
           g.design ? -4 : 0,
         );
         jet.scale.set(
-          inset + g.thrust * (80 + 3 * Math.sin(g.time * 34 + i) + 4 * Math.sin(g.time * 47)),
+          inset + g.thrust * (56 + 3 * Math.sin(g.time * 34 + i) + 4 * Math.sin(g.time * 47)),
           radius,
           radius,
         );

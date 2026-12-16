@@ -8,13 +8,24 @@ import {
 } from 'vitest';
 
 import {
+  bonus,
   botAt,
+  frameAt,
+  frames,
   specialties,
 } from '../src/v2/bots.ts';
+import {
+  createCrew,
+} from '../src/v2/crew.ts';
 import {
   power,
 } from '../src/v2/equipment.ts';
 import {
+  rewardCue,
+} from '../src/v2/flightSound.ts';
+import {
+  fieldSite,
+  launch,
   newGame,
   order,
   planned,
@@ -22,6 +33,7 @@ import {
   tick,
 } from '../src/v2/game.ts';
 import {
+  botRoute,
   capacity,
   manage,
 } from '../src/v2/industry.ts';
@@ -36,6 +48,7 @@ import {
   release,
 } from '../src/v2/models.ts';
 import {
+  remember,
   rewards,
   snapshot,
 } from '../src/v2/rewards.ts';
@@ -193,4 +206,83 @@ it('queues simultaneous salvage and level rewards once and synthesizes distinct,
     fingerprints.add(energy);
   }
   expect(fingerprints.size).toBe(8);
+});
+
+it('adds all six V1 chassis to the original crew specialties with working bonuses', () => {
+  const g = newGame();
+  const basic = newGame();
+  g.bots = Array(7).fill(null);
+  const kits = g.bots.map((_, i) => frameAt(i)).slice(1);
+  expect(kits).toEqual(Object.keys(frames));
+  for (const [i, frame] of kits.entries()) {
+    expect(createCrew('Pip', i + 1).model.getObjectByName('Pip frame ' + frame)).toBeDefined();
+  }
+  expect(botAt(42).serial).not.toEqual(botAt(0).serial);
+  expect(bonus(g, 'miningDrone')).toBeGreaterThan(0);
+  expect(bonus(g, 'salvageDrone')).toBeGreaterThan(0.18);
+  for (const f of [g, basic]) {
+    launch(f, fieldSite(f));
+    f.level.smelter = 1;
+    f.batches.smelter = { left: 2, output: 'ironBar' };
+    manage(f, 0.1);
+  }
+  expect(g.missions[0]?.total).toBeLessThan(75);
+  expect(g.batches.smelter?.left).toBeLessThan(basic.batches.smelter?.left ?? 0);
+  g.stock.iron = 30;
+  g.level.pod = 16;
+  manage(g, 0.1);
+  expect(g.bots[3]?.count).toBe(6);
+  expect(g.bots[5]?.total).toBeLessThan(g.bots[0]?.total ?? 0);
+});
+it('uses the complete path to the far end of a long hull for bot travel', () => {
+  const g = newGame();
+  for (let i = 0; i < 7; i++) {
+    g.bays.push(baseBay(5 + i), baseBay(12 + i));
+    g.slots.push(null, null);
+  }
+  g.level.smelter = 1;
+  g.slots[15] = 'smelter';
+  g.sell = [];
+  g.stock.iron = 1;
+  manage(g, 0.1);
+  const job = g.bots[0];
+  if (!job) throw Error('missing bot');
+  const path = botRoute(g, 0, job);
+  expect(path.route.at(-1)).toEqual(path.route[0]);
+  expect(path.distance).toBeGreaterThan(900);
+  expect(job.total).toBeGreaterThan(9);
+  expect(path.distance / job.total).toBeLessThanOrEqual(94.01);
+});
+it('persists first delivery medals and the reward log, without replaying credit or XP', () => {
+  const g = newGame();
+  g.stock.iron = 10;
+  const before = snapshot(g);
+  manage(g, 0.1);
+  manage(g, 6);
+  const cards = rewards(g, before);
+  expect(cards.map((r) => r.category)).toContain('First delivery');
+  remember(g, cards);
+  const saved = restore(JSON.stringify(g));
+  expect(saved.log).toEqual(g.log);
+  expect(saved.firstTrips).toEqual([0]);
+  expect(rewards(saved, snapshot(saved))).toEqual([]);
+  manage(saved, 6);
+  expect(saved.firstTrips).toEqual([0]);
+  const old = restore(
+    JSON.stringify({ ...g, log: undefined, moments: undefined, firstTrips: undefined }),
+  );
+  expect(old).toMatchObject({ log: [], moments: [], firstTrips: [] });
+});
+it('shows a wreck find with its backstory and plays each simultaneous reward in order', () => {
+  const g = newGame();
+  g.bots = Array(5).fill(null);
+  g.career.xp = 75;
+  const before = snapshot(g);
+  g.missions.push({ target: { ...fieldSite(g), kind: 'wreck' }, total: 10, left: 0.01 });
+  tick(g, pilot, 0.05);
+  const cards = rewards(g, before);
+  expect(cards[0]?.story).toContain(botAt(5).history);
+  expect(cards[0]?.detail).toContain('+3 titanium');
+  expect(g.stock.titanium).toBe(3);
+  expect(cards.map((c) => rewardCue(c.category)).slice(0, 2)).toEqual(['salvage', 'level']);
 });
