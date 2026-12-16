@@ -1,5 +1,18 @@
 # Published builds
 
+## Asteroid ore follows health loss — 16 December 2026
+
+Asteroids release whole ore units as their health drops, then release the remainder
+when destroyed. Ore emerges outside the impacted surface and still passes through
+the magnet, collector and physical unloading. Early deliveries, beams, repeated hits,
+other miners and save/load share the same finite stock without replaying drops.
+Older damaged saves retain their state and release the accrued share on the next hit.
+
+Merged source `4c618a91fd18c16ba10bd2218660b74220889acd`. Owner approved publication of PR #130.
+Full verify passed with 561 tests and 88 smoke checks; the
+[handoff](ASTEROID-HEALTH-DROPS-HANDOFF-2026-12-15.md) and
+[metadata](starter-deck-build.json) record exact-artifact and live validation.
+
 ## Strategic gameplay flow - 15 December 2026
 
 Crafting previews the required solid-material chain and queues it after approval.
