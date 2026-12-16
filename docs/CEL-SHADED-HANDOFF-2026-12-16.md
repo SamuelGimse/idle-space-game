@@ -17,8 +17,11 @@ Base: `d6bbdf02d9819a63d5e766d432e7147f43884951`. Branch: `codex/cel-shaded-grap
 
 - Focused unit checks cover odd-sized atlas boundaries, cache memory, additional furnace/exhibit identity, actor foot anchoring and cannon muzzle anchoring.
 - `browser-cel-art.py`: Canvas and WebGL at 320×568, 390×844, 844×390 and 1440×900; real machine selection, save export, retained layout, zoom, GPU recovery to Canvas and preserved modular art selection passed. Logs/screenshots: `qa-output/cel-final/`.
-- `browser-gpu-game.py`: automatic GPU rendering, native Canvas, unavailable-GPU fallback and forced context loss passed. GPU rendering performs no recurring Canvas readbacks; the 64 startup reads trim the illustrated atlas cells.
-- Full verify, roof preference/cutaway/persistence and advanced-lighting checks are recorded below when complete.
+- `browser-gpu-game.py`: automatic GPU rendering, native Canvas, unavailable-GPU fallback and forced context loss passed. GPU rendering performs no recurring Canvas readbacks. A follow-up reduces atlas trimming from 64 startup reads to four full-sheet reads and only decodes illustrated art for the compact edition.
+- Full `npm run verify` passed: format, lint, types, 566 tests in 81 files, build and 88 checks across 13 smoke suites. The first concurrent run hit three simulation wall-time limits; six affected tests passed alone, then the complete sequential run passed.
+- `browser-ship-roof.py --artifact dist/index.html`: both backends, desktop/mobile, automatic cutaway, persisted roof selection, picking through cutaway, forced GPU recovery and blocked-storage session preference passed.
+- `browser-vue.py`: HTTP saves, aborted IndexedDB backup, single writer, catch-up, portable saves and atomic rejection passed locally.
+- Final cold-start and advanced-lighting checks follow the atlas load optimization. The first CI head had a startup wait failure in the GPU harness and a save-toast timing failure in the Vue harness; latest-head CI is required before integration.
 
 The single-file build grows from about 24.04 MB to 31.10 MB with embedded illustrated assets. Tests use desktop Chromium and emulated mobile viewports, not physical phones or Safari/iOS. No pixel-perfect equivalence or full visual approval is claimed: the reference artwork is adapted to the existing playable room geometry, and some secondary approved assets remain.
 

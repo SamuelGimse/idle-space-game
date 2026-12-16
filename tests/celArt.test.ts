@@ -88,8 +88,12 @@ test('odd-sized generated sheets trim all sixteen cells without reading outside 
     expect(x + width).toBeLessThanOrEqual(1254);
     expect(y + height).toBeLessThanOrEqual(1254);
     const data = new Uint8ClampedArray(width * height * 4);
-    data[(20 * width + 10) * 4 + 3] = 255;
-    data[(40 * width + 30) * 4 + 3] = 255;
+    for (let index = 0; index < 16; index++) {
+      const cellX = Math.min(940, Math.round(((index % 4) * 1254) / 4));
+      const cellY = Math.min(940, Math.round((Math.floor(index / 4) * 1254) / 4));
+      data[((cellY + 20) * width + cellX + 10) * 4 + 3] = 255;
+      data[((cellY + 40) * width + cellX + 30) * 4 + 3] = 255;
+    }
     return { data };
   });
   const image = {
@@ -102,6 +106,7 @@ test('odd-sized generated sheets trim all sixteen cells without reading outside 
   expect(new Set(cells.map(([id]) => id)).size).toBe(16);
   expect(cells.every(([, cell]) => cell.width === 21 && cell.height === 21)).toBe(true);
   expect(draw).toHaveBeenCalledTimes(16);
+  expect(read).toHaveBeenCalledTimes(1);
 });
 
 test('illustrated cannon aiming retains the real projectile origin at every heading', () => {

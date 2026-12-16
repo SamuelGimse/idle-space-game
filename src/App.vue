@@ -27,7 +27,11 @@ onMounted(async () => {
   resize();
   window.addEventListener('resize', resize);
   try {
-    sprites.value = await loadSprites();
+    const query = new window.URLSearchParams(window.location.search);
+    const layout = window.document.documentElement.dataset.layout;
+    const legacy = window.location.hash === '#legacy' || layout === 'legacy';
+    const starter = !legacy && (query.get('starter') === '1' || layout === 'starter');
+    sprites.value = await loadSprites(starter || query.get('humanoidPreview') === '1');
   } catch (error) {
     window.console.error('Could not load game sprites.', error);
     failed.value = true;
@@ -46,12 +50,18 @@ onUnmounted(() => window.removeEventListener('resize', resize));
     <p
       v-if="failed"
     >
-      Could not load the sprites. Reload the game to try again.
+      Could not open the ship. Reload to try again.
     </p>
     <DeckView
       v-else-if="sprites"
       :sprites="sprites"
     />
+    <p
+      v-else
+      role="status"
+    >
+      Preparing ship…
+    </p>
   </main>
 </template>
 
@@ -98,6 +108,11 @@ main :deep(canvas),
 main :deep(img) {
   image-rendering: pixelated;
   user-select: none;
+}
+
+main :deep(canvas.deck[data-art-style='cel-shaded']),
+main :deep(canvas.deck[data-art-style='cel-shaded'] + canvas.gpu-fallback) {
+  image-rendering: auto;
 }
 
 :global(:where(main button)) {

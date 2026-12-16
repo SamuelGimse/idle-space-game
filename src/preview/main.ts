@@ -126,8 +126,8 @@ async function start(): Promise<void> {
   const zoomIn = element<HTMLButtonElement>('zoom-in');
   const zoomOut = element<HTMLButtonElement>('zoom-out');
   const fit = element<HTMLButtonElement>('fit');
-  const art = await loadSprites();
   const world = createSelectedHome();
+  const art = await loadSprites(world.starterDeck === true);
   const stations = stationsFor(world);
   const stationFor = (id: Station['id']) => findStation(id, world);
   const mealsEnabled = new URLSearchParams(window.location.search).get('meals') === '1';

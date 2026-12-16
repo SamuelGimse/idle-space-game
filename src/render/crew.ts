@@ -48,7 +48,7 @@ function portrait(art: EquipmentArt, actor: CrewActor): string {
   return c.canvas.toDataURL();
 }
 
-export async function loadSprites(): Promise<SpriteSet> {
+export async function loadSprites(illustrated = false): Promise<SpriteSet> {
   const entries = await Promise.all([
     ...manifest.files.map(async (f) => [f.id, await loadImage(f.file)] as const),
     loadImage('approved crew atlas', crewAtlasUrl).then(
@@ -66,14 +66,18 @@ export async function loadSprites(): Promise<SpriteSet> {
     loadImage('industry/rooms-home-v2.png').then((image) => ['industryRooms', image] as const),
   ]);
   const equipment = Object.fromEntries(entries);
-  for (const [file, prefix] of [
-    ['deck-v1.png', 'celDeck'],
-    ['furniture-v1.png', 'celFurniture'],
-    ['callum-v1.png', 'celCrew'],
-    ['structure-v1.png', 'celStructure'],
-  ] as const) {
-    const image = await loadImage('cel/' + file);
-    Object.assign(equipment, Object.fromEntries(celAtlasCells(image, prefix)));
+  if (illustrated) {
+    const sheets = await Promise.all(
+      (
+        [
+          ['deck-v1.png', 'celDeck'],
+          ['furniture-v1.png', 'celFurniture'],
+          ['callum-v1.png', 'celCrew'],
+          ['structure-v1.png', 'celStructure'],
+        ] as const
+      ).map(async ([file, prefix]) => celAtlasCells(await loadImage('cel/' + file), prefix)),
+    );
+    Object.assign(equipment, Object.fromEntries(sheets.flat()));
   }
   const humanoid = await loadImage('robots/humanoid-v1.png');
   for (const [direction, frames] of Object.entries(humanoidFrames)) {

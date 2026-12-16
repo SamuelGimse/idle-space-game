@@ -48,18 +48,19 @@ export function celAtlasCells(
     throw new Error('Cel atlas must have four equal square cells per row');
   const source = image.getContext('2d');
   if (!source) throw new Error('Cel atlas cannot be read');
+  // One full-sheet read avoids sixteen synchronous GPU readbacks per atlas.
+  const { data } = source.getImageData(0, 0, image.width, image.height);
   const result: [string, HTMLCanvasElement][] = [];
   for (let index = 0; index < 16; index++) {
     const x = Math.min(image.width - size, Math.round(((index % 4) * image.width) / 4));
     const y = Math.min(image.height - size, Math.round((Math.floor(index / 4) * image.height) / 4));
-    const { data } = source.getImageData(x, y, size, size);
     let left = size,
       top = size,
       right = 0,
       bottom = 0;
     for (let py = 0; py < size; py++)
       for (let px = 0; px < size; px++) {
-        if ((data[(py * size + px) * 4 + 3] ?? 0) < 40) continue;
+        if ((data[((y + py) * image.width + x + px) * 4 + 3] ?? 0) < 40) continue;
         left = Math.min(left, px);
         top = Math.min(top, py);
         right = Math.max(right, px + 1);

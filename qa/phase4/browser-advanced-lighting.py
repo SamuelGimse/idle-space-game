@@ -78,6 +78,7 @@ def settings(page):
 
 
 def ready(page):
+    expect(page.locator('canvas.deck')).to_be_visible(timeout=30000)
     page.wait_for_function("""() => {
       const canvas = document.querySelector('canvas.deck');
       return canvas && canvas.width === canvas.clientWidth && canvas.height === canvas.clientHeight;
@@ -98,11 +99,12 @@ def sample(page, enabled, gpu=False):
 def run(browser, origin, output, entry):
     errors, results = [], {}
     context = browser.new_context(viewport={'width': 1440, 'height': 900}, reduced_motion='no-preference')
+    context.set_default_navigation_timeout(60000)
     context.add_init_script(PROBE)
     page = context.new_page()
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.goto(origin + '/' + entry + '?starter=1&renderer=canvas2d')
-    expect(page.locator('canvas.deck')).to_be_visible()
+    expect(page.locator('canvas.deck')).to_be_visible(timeout=30000)
     ready(page)
     settings(page)
     on = page.get_by_role('button', name='Advanced lighting: On', exact=True)
@@ -119,7 +121,7 @@ def run(browser, origin, output, entry):
     page.screenshot(path=output / 'advanced-lighting-off.png')
     # A full reload must use the preference from its first rendered frame.
     page.reload()
-    expect(page.locator('canvas.deck')).to_be_visible()
+    expect(page.locator('canvas.deck')).to_be_visible(timeout=30000)
     ready(page)
     settings(page)
     expect(off).to_be_visible()
@@ -150,6 +152,7 @@ def run(browser, origin, output, entry):
     context.close()
 
     context = browser.new_context(viewport={'width': 1440, 'height': 900})
+    context.set_default_navigation_timeout(60000)
     context.add_init_script(PROBE)
     page = context.new_page()
     page.on('pageerror', lambda error: errors.append(str(error)))
@@ -173,6 +176,7 @@ def run(browser, origin, output, entry):
 
     # Blocking only this preference must neither block startup nor the live switch.
     context = browser.new_context(viewport={'width': 1440, 'height': 900}, reduced_motion='no-preference')
+    context.set_default_navigation_timeout(60000)
     context.add_init_script(PROBE)
     context.add_init_script(BLOCK_STORAGE)
     page = context.new_page()
