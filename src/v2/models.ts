@@ -28,15 +28,15 @@ import {
 import {
   designAt,
 } from './designs.ts';
+import {
+  oreTint,
+} from './fracture.ts';
 import type {
   Game,
 } from './game.ts';
 import {
   outerHull,
 } from './hull.ts';
-import {
-  goods,
-} from './industry.ts';
 import {
   points,
   primary,
@@ -46,6 +46,12 @@ import {
   isOre,
 } from './space.ts';
 
+const mineral = new MeshStandardMaterial({
+  metalness: 0,
+  roughness: 1,
+  flatShading: true,
+  envMapIntensity: 0.07,
+});
 const shard = new IcosahedronGeometry(0.58, 0);
 const cube = new BoxGeometry();
 const soft = new RoundedBoxGeometry(1, 1, 1, 2, 0.145);
@@ -91,7 +97,11 @@ class Parts {
   }
   finish() {
     for (const [geometry, parts] of this.pieces) {
-      const mesh = new InstancedMesh(geometry, geometry === lamp ? lit : steel, parts.length);
+      const mesh = new InstancedMesh(
+        geometry,
+        geometry === lamp ? lit : geometry === shard ? mineral : steel,
+        parts.length,
+      );
       parts.forEach((p, i) => {
         p.updateMatrix();
         mesh.setMatrixAt(i, p.matrix);
@@ -437,7 +447,7 @@ export function spaceModel(body: Body) {
     }
     geo.computeVertexNormals();
     p.group.add(new Mesh(geo, stone));
-    const ore = new Color(goods[body.kind].color);
+    const ore = new Color(oreTint[body.kind]);
     for (let i = 0; i < 16; i++) {
       const a = i * 2.4,
         rad = 0.12 + i * 0.045;

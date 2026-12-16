@@ -60,7 +60,9 @@ describe('V2 · continuous manual flight', () => {
     expect(g.position.y).toBeGreaterThan(0);
     const v = { ...g.velocity };
     advance(g, 1);
-    expect(g.velocity).toEqual(v);
+    const coastSpeed = Math.hypot(g.velocity.x, g.velocity.y);
+    expect(coastSpeed).toBeGreaterThan(0);
+    expect(coastSpeed).toBeLessThan(Math.hypot(v.x, v.y) * 0.6);
     for (let i = 0; i < 50; i++) tick(g, { ...rest, brake: true }, 0.025);
     expect(Math.hypot(g.velocity.x, g.velocity.y)).toBe(0);
     expect(g.order).not.toBeNull();
@@ -198,7 +200,17 @@ describe('V2 · continuous manual flight', () => {
   });
   it('keeps anomalies visible throughout a scan, including after a save and return', () => {
     const g = newGame();
-    const b = find(g, 'survey');
+    const b: Body = {
+      id: '0,0/5',
+      x: 105,
+      y: -388,
+      kind: 'survey',
+      stock: 1,
+      radius: 25,
+      name: 'Signal anomaly',
+    };
+    // A bot sent by an older version must complete its mission even after signal thinning.
+    expect(targets(g).some((t) => t.id === b.id)).toBe(false);
     expect(launch(g, b)).toBe(true);
     expect(launch(g, b)).toBe(false);
     advance(g, 6);
@@ -449,4 +461,37 @@ describe('V2 mining flights', () => {
     expect(g.mined).toBe(quantity);
     expect(g.flights).toHaveLength(0);
   });
+});
+
+it('damps lateral slip under power and comes to rest after a short coast at every engine tier', () => {
+  for (const engine of [0, 5]) {
+    const g = newGame();
+    g.level.engine = engine;
+    for (let i = 0; i < 180; i++) tick(g, { ...rest, throttle: 1, turn: 1 }, 1 / 60);
+    expect(Math.abs(g.angle - Math.atan2(g.velocity.y, g.velocity.x))).toBeLessThan(0.16);
+    expect(Math.hypot(g.velocity.x, g.velocity.y)).toBeGreaterThan((155 + engine * 30) * 0.9);
+    advance(g, 4);
+    expect(Math.hypot(g.velocity.x, g.velocity.y)).toBe(0);
+  }
+});
+it('keeps new signals isolated and rare even across the expanded field of view', () => {
+  const g = newGame();
+  expect(targets(g, 3).some((b) => b.kind === 'survey')).toBe(false);
+  expect(targets(g, 3).length).toBeGreaterThan(targets(g).length);
+  const signals: Body[] = [];
+  for (let i = -50; i < 50; i++)
+    for (let j = -50; j < 50; j++) {
+      const b = sector(i, j).find((o) => o.kind === 'survey');
+      if (b) signals.push(b);
+    }
+  expect(signals.length).toBeGreaterThan(10);
+  expect(signals.length).toBeLessThan(80);
+  const anomaly = signals.find((b) => b.name === 'Signal anomaly');
+  if (!anomaly) throw Error('Expected a rare anomaly');
+  g.position = { x: anomaly.x, y: anomaly.y };
+  expect(targets(g, 5).filter((b) => b.kind === 'survey')).toHaveLength(1);
+  expect(launch(g, anomaly)).toBe(true);
+  advance(g, 21);
+  expect(surveyStatus(g, anomaly)).toBe('Surveyed');
+  expect(g.research).toBe(10);
 });

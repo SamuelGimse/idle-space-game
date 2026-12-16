@@ -1,4 +1,5 @@
 import {
+  Mesh,
   Raycaster,
   Vector3,
 } from 'three';
@@ -8,6 +9,12 @@ import {
   it,
 } from 'vitest';
 
+import {
+  exhaust,
+} from '../src/v2/exhaust.ts';
+import {
+  fracture,
+} from '../src/v2/fracture.ts';
 import {
   newGame,
   order,
@@ -19,7 +26,9 @@ import {
   engineMounts,
   release,
 } from '../src/v2/models.ts';
-
+import {
+  exhaustX,
+} from '../src/v2/odyssey.ts';
 describe('V2 deck and engine layout', () => {
   it('has a single floor height with no competing deck faces under the bridge or bays', () => {
     const ship = buildShip(newGame());
@@ -153,4 +162,38 @@ it('starts with a compact array and unfolds it away from the same hinge as effic
     release(ship);
   }
   expect(width).toBeGreaterThan(250);
+});
+
+it('centres depth-tested flames inside the bell for single and twin drives', () => {
+  const g = newGame(),
+    drive = exhaust();
+  drive.update(g);
+  expect(drive.group.visible).toBe(false);
+  for (const engine of [0, 1, 5]) {
+    g.level.engine = engine;
+    g.thrust = 1;
+    drive.update(g);
+    const jets = drive.group.children.filter((o) => o.visible);
+    expect(jets.map((o) => o.position.y)).toEqual(engineMounts(engine));
+    for (const jet of jets) {
+      expect(jet.position.z).toBe(0);
+      expect(jet.position.x).toBeGreaterThan(exhaustX);
+      const box = new Box3().setFromObject(jet, true);
+      expect(box.min.x).toBeLessThan(exhaustX);
+      expect(box.max.x).toBeGreaterThan(exhaustX);
+      expect(jet instanceof Mesh && jet.material.depthTest).toBe(true);
+    }
+  }
+  drive.dispose();
+});
+it('renders magnet cargo as matte, non-emissive rock fragments', () => {
+  const g = newGame(),
+    debris = fracture();
+  g.fragments.push({ item: 'iron', x: 210, y: 110 }, { item: 'copper', x: 183, y: 100 });
+  debris.update(g);
+  expect(debris.mesh.count).toBe(2);
+  expect(debris.mesh.material.roughness).toBe(1);
+  expect(debris.mesh.material.metalness).toBe(0);
+  expect(debris.mesh.material.emissive.getHex()).toBe(0);
+  debris.dispose();
 });

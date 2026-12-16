@@ -303,7 +303,7 @@ export function tick(g: Game, input: Controls, dt: number) {
       ? input.turn
       : Math.max(-1, Math.min(1, Math.atan2(Math.sin(delta), Math.cos(delta)) * 2));
   // Ease into a turn, then settle promptly when the player lets go.
-  const response = steer === 0 || Math.sign(steer) !== Math.sign(g.spin) ? 8 : 4.5;
+  const response = steer === 0 || Math.sign(steer) !== Math.sign(g.spin) ? 12 : 4.5;
   g.spin += (steer * maxTurnRate - g.spin) * (1 - Math.exp(-dt * response));
   g.spin = Math.max(-maxTurnRate, Math.min(maxTurnRate, g.spin));
   g.angle += g.spin * dt;
@@ -313,10 +313,22 @@ export function tick(g: Game, input: Controls, dt: number) {
     const factor = v > 0 ? Math.max(0, 1 - (speed * 1.7 * dt) / v) : 0;
     g.velocity.x *= factor;
     g.velocity.y *= factor;
-  } else if (g.thrust) {
-    const gain = 1 - Math.exp(-dt * 1.65);
-    g.velocity.x += (speed * g.thrust * Math.cos(g.angle) - g.velocity.x) * gain;
-    g.velocity.y += (speed * g.thrust * Math.sin(g.angle) - g.velocity.y) * gain;
+  } else {
+    // Damp sideways slip faster than forward motion, including while coasting through a turn.
+    const c = Math.cos(g.angle),
+      s = Math.sin(g.angle);
+    const forward = c * g.velocity.x + s * g.velocity.y;
+    const sideways = (c * g.velocity.y - s * g.velocity.x) * Math.exp(-dt * 6.5);
+    const along = g.thrust
+      ? forward + (speed * g.thrust - forward) * (1 - Math.exp(-dt * 2.25))
+      : Math.sign(forward) *
+        Math.max(0, Math.abs(forward) * Math.exp(-dt * 0.65) - speed * dt * 0.07);
+    g.velocity.x = along * c - sideways * s;
+    g.velocity.y = along * s + sideways * c;
+    if (!g.thrust && Math.hypot(g.velocity.x, g.velocity.y) < 0.05) {
+      g.velocity.x = 0;
+      g.velocity.y = 0;
+    }
   }
   g.position.x += g.velocity.x * dt;
   g.position.y += g.velocity.y * dt;

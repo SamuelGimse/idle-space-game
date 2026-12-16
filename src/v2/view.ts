@@ -30,6 +30,9 @@ import {
   machine,
 } from './equipment.ts';
 import {
+  exhaust,
+} from './exhaust.ts';
+import {
   fracture,
 } from './fracture.ts';
 import {
@@ -57,13 +60,11 @@ import {
   actor,
   bayPoint,
   buildShip,
-  engineMounts,
   release,
   spaceModel,
 } from './models.ts';
 import {
   cargoCraft,
-  exhaustX,
   extractor,
   flyingModel,
   panelCenter,
@@ -79,6 +80,7 @@ import {
   isOre,
   type Point,
   profile,
+  span,
 } from './space.ts';
 function dust() {
   const points = [];
@@ -165,6 +167,8 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     helper = actor('mechanic');
   service.scale.setScalar(1.85);
   const turrets = new Map<number, Group>();
+  const drive = exhaust();
+  frame.add(drive.group);
   const airborne = new Map<number, Group>();
   function updateFlights() {
     for (const [slot, obj] of airborne) {
@@ -217,6 +221,10 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
   frame.add(deck, crew, ellie, service, podBot, helper);
   scene.add(frame);
   const objects = new Map<string, Group>();
+  let cameraRetreat = 1;
+  let drawRange = 930,
+    planetRange = 1490;
+  let visibleBodies: Body[] = [];
   let width = 0,
     height = 0,
     scale = 1,
@@ -235,11 +243,14 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     if (b.kind !== 'planet') return out.set(x, y, -104);
     const u = x * Math.cos(azimuth) - y * Math.sin(azimuth);
     const v = y * Math.cos(azimuth) + x * Math.sin(azimuth);
-    return out.set(u, v, -1660).applyMatrix4(camera.matrixWorld);
+    return out.set(u, v, -1660 * cameraRetreat).applyMatrix4(camera.matrixWorld);
   }
   function bodyScale(b: Body) {
     if (b.kind === 'planet')
-      return b.radius * (1 - MathUtils.smoothstep(distance(g.position, b), 1130, 1490));
+      return (
+        b.radius *
+        (1 - MathUtils.smoothstep(distance(g.position, b), planetRange - 360, planetRange))
+      );
     let size = 1;
     if (isOre(b.kind)) {
       let amount = remaining(g, b);
@@ -248,7 +259,11 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
           amount += h.count * (1 - MathUtils.smoothstep(g.time - h.time, 0, 0.2));
       size = rockSize(amount / b.stock);
     }
-    return b.radius * size * (1 - MathUtils.smoothstep(distance(g.position, b), 730, 930));
+    return (
+      b.radius *
+      size *
+      (1 - MathUtils.smoothstep(distance(g.position, b), drawRange - 200, drawRange))
+    );
   }
   function point(b: Point, z = 0) {
     position.set(b.x - g.position.x, g.position.y - b.y, z).project(camera);
@@ -276,7 +291,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
   function hit(p: Point) {
     if (!g.trip && (!roof || !g.design) && distance(p, screen(pod)) < Math.max(19, 26 * scale))
       return 'pod';
-    return targets(g)
+    return visibleBodies
       .filter((b) => {
         if (!objects.has(b.id)) return false;
         const u = projectBody(b);
@@ -296,7 +311,13 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     scale = Math.min(width / 830, height / 540) * g.zoom;
-    const orbitDistance = 715;
+    // Expand the visible sectors separately from extraction, radar and probe ranges.
+    drawRange = MathUtils.clamp((Math.hypot(width, height) * 0.58) / scale + 200, 930, 3600);
+    planetRange = Math.max(1490, drawRange + 160);
+    cameraRetreat = Math.max(1, 0.65 / g.zoom);
+    const orbitDistance = 715 * cameraRetreat;
+    stars.scale.setScalar(cameraRetreat);
+    camera.far = 7000 * cameraRetreat;
     camera.fov = (2 * Math.atan(height / (2 * scale * orbitDistance)) * 180) / Math.PI;
     camera.aspect = width / height;
     pitch = MathUtils.lerp(
@@ -336,7 +357,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       const t = Math.min(1, mission.left / 3, (mission.total - mission.left) / 3);
       worldPosition(mission.target, position);
       if (mission.target.kind === 'planet')
-        position.addScaledVector(camera.position, mission.target.radius / 715);
+        position.addScaledVector(camera.position, mission.target.radius / camera.position.length());
       const { x, y, z } = position;
       scout.position.set(
         x * t + Math.cos(g.time * 3) * 15,
@@ -538,9 +559,6 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
   }
   function paint(list: Body[]) {
     c.clearRect(0, 0, width, height);
-    const cameraX = position
-      .copy(camera.position)
-      .applyMatrix4(frame.matrixWorld.clone().invert()).x;
     const proj = (x: number, y: number, z: number) => {
       position.set(x, y, z).applyMatrix4(frame.matrixWorld).project(camera);
       return { x: ((1 + position.x) * width) / 2, y: ((1 - position.y) * height) / 2 };
@@ -574,17 +592,6 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
         }
       }
     }
-    for (const y of engineMounts(g.level.engine)) {
-      const aft = g.design ? -218 : exhaustX;
-      const nozzle = proj(aft, y, -4);
-      if (g.thrust > 0) glow(nozzle.x, nozzle.y, scale * 20, '#ffb4779a');
-      if (g.thrust > 0 && cameraX < 100) {
-        for (let i = 1; i < 8; i++) {
-          const t = proj(aft - i * (9 + Math.sin(g.time * 28)), y, -4);
-          glow(t.x, t.y, (23 - i * 2) * scale, '#ffac615d');
-        }
-      }
-    }
     const reactor = proj(-126, 0, 32);
     if (!roof) glow(reactor.x, reactor.y, 31 * scale, '#80dbff53');
     g.bots.forEach((job, i) => {
@@ -608,13 +615,6 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     if (helper.visible) {
       const p = screen(helper);
       glow(p.x, p.y, 15 + Math.sin(g.time * 41) * 6, '#ffcc55');
-    }
-    for (const bit of g.fragments) {
-      const u = point(bit, -Math.min(104, distance(g.position, bit) * 0.36));
-      if (!u.visible) continue;
-      glow(u.x, u.y, 13, goods[bit.item].color);
-      c.fillStyle = '#ffefd6';
-      c.fillRect(u.x - 2, u.y - 2, 4, 4);
     }
     for (const f of g.flights) {
       const obj = airborne.get(f.slot);
@@ -699,7 +699,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
         c.beginPath();
         c.arc(p.x, p.y, radius, 0, Math.PI * 2);
         c.stroke();
-        glow(p.x, p.y, blast ? 80 * scale : 23, color);
+        glow(p.x, p.y, blast ? 55 * scale : Math.min(10, p.r * 0.36), color);
         c.restore();
         continue;
       }
@@ -714,13 +714,13 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       c.globalAlpha = Math.min(1, (0.33 - elapsed) * 5);
       c.shadowColor = color;
       c.shadowBlur = 7;
-      c.lineWidth = 1.7;
+      c.lineWidth = Math.min(1.7, 0.6 + scale);
       c.strokeStyle = color;
       c.beginPath();
       c.moveTo(t.x, t.y);
       c.lineTo(p.x, p.y);
       c.stroke();
-      glow(p.x, p.y, 27, color);
+      glow(p.x, p.y, Math.min(11, p.r * 0.36), color);
       c.restore();
     }
     c.save();
@@ -822,15 +822,16 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     stars.position.copy(camera.position);
     stars.rotation.z = 0.035 * Math.sin(g.position.x * 0.0004);
     stars.rotation.x = 0.035 * Math.sin(g.position.y * 0.0004);
-    const list = targets(g).filter(
-      (b) => distance(g.position, b) < (b.kind === 'planet' ? 1490 : 930),
+    visibleBodies = targets(g, Math.ceil(planetRange / span)).filter(
+      (b) => distance(g.position, b) < (b.kind === 'planet' ? planetRange : drawRange),
     );
     animateShip();
+    drive.update(g);
     updateFlights();
     debris.update(g);
-    updateBodies(list);
+    updateBodies(visibleBodies);
     renderer.render(scene, camera);
-    paint(list);
+    paint(visibleBodies);
   }
   return {
     render,
@@ -840,6 +841,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     resetCamera,
     hit,
     dispose() {
+      drive.dispose();
       debris.dispose();
       launchBay.dispose();
       reflections.dispose();

@@ -200,8 +200,11 @@ function updateFlight(g: Game, f: MiningFlight, dt: number) {
   }
   return f.pulses < 3;
 }
-export function targets(g: Game) {
-  return vicinity(g.position).filter((b) => b.kind === 'survey' || remaining(g, b) > 0);
+export function targets(g: Game, depth = 1) {
+  const scanning = g.missions.find((m) => m.target.kind === 'survey')?.target.id;
+  return vicinity(g.position, depth, (id) => id === scanning || g.remaining[id] === 0).filter(
+    (b) => b.kind === 'survey' || remaining(g, b) > 0,
+  );
 }
 export function rockSize(fraction: number) {
   return fraction > 0 ? 0.12 + 0.88 * Math.pow(fraction, 0.64) : 0;

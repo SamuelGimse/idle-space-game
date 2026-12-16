@@ -322,7 +322,8 @@ function controls(): Controls {
   };
 }
 function zoom(delta: number) {
-  g.zoom = Math.round(Math.min(2.6, Math.max(0.55, g.zoom + delta)) * 100) / 100;
+  const step = delta * (g.zoom < 0.6 || (g.zoom === 0.6 && delta < 0) ? 0.5 : 1);
+  g.zoom = Math.round(Math.min(2.6, Math.max(0.25, g.zoom + step)) * 100) / 100;
   if (delta > 0 && g.zoom >= revealZoom) cutaway(true);
   else if (delta < 0 && g.zoom <= 1.25) cutaway(false);
 }

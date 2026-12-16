@@ -28,8 +28,23 @@ export function profile(x: number, y: number) {
 export function isOre(kind: Body['kind']): kind is Ore {
   return kind === 'iron' || kind === 'copper' || kind === 'titanium';
 }
-const cache = new Map<string, Body[]>();
+type Sector = { bodies: Body[]; retired: Body | undefined };
+const cache = new Map<string, Sector>();
 export function sector(x: number, y: number) {
+  return region(x, y).bodies;
+}
+// Keep a subset of the old survey sites so saved coordinates and IDs stay valid.
+// Only the rarest signal in a five-sector neighbourhood can appear.
+function surveySite(x: number, y: number) {
+  const score = spaceFraction(x, y, 8146);
+  if (Math.max(Math.abs(x), Math.abs(y)) <= 3 || score >= 0.006) return false;
+  for (let j = -5; j <= 5; j++)
+    for (let i = -5; i <= 5; i++) {
+      if (spaceFraction(x + i, y + j, 8146) < score) return false;
+    }
+  return true;
+}
+function region(x: number, y: number) {
   const key = x + ',' + y;
   const cached = cache.get(key);
   if (cached) return cached;
@@ -89,6 +104,7 @@ export function sector(x: number, y: number) {
         340 + rand(53) * 190,
         (biome.planetTypes[Math.floor(rand(45) * biome.planetTypes.length)] ?? 'ice') + ' world',
       );
+    // Reconstruct the old save's candidate here. surveySite below controls new sightings.
     if (rand(46) < 0.38)
       add(
         'survey',
@@ -106,6 +122,7 @@ export function sector(x: number, y: number) {
   // Assign legacy ids before thinning the field. Removed rocks cannot shift a
   // previous save's depleted stock or completed survey to another contact.
   const sparse: Body[] = [];
+  let retired: Body | undefined;
   const budget = home ? 2 : rand(55) < 0.32 ? 0 : rand(56) < 0.52 ? 1 : 2;
   for (const body of list) {
     if (isOre(body.kind)) {
@@ -114,11 +131,16 @@ export function sector(x: number, y: number) {
         continue;
       if (sparse.some((other) => distance(body, other) < 380)) continue;
     } else if (body.kind === 'planet' && !home && !planetSite(x, y)) continue;
+    if (body.kind === 'survey' && !surveySite(x, y)) {
+      retired = body;
+      continue;
+    }
     sparse.push(body);
   }
   if (cache.size > 256) cache.clear();
-  cache.set(key, sparse);
-  return sparse;
+  const entry = { bodies: sparse, retired };
+  cache.set(key, entry);
+  return entry;
 }
 // Keep only the strongest candidate within three sectors in every direction.
 function planetSite(x: number, y: number) {
@@ -130,10 +152,14 @@ function planetSite(x: number, y: number) {
     }
   return true;
 }
-export function vicinity(p: Point) {
+export function vicinity(p: Point, depth = 1, knownSurvey?: (id: string) => boolean) {
   const c = cell(p);
   const result: Body[] = [];
-  for (let j = -1; j <= 1; j++)
-    for (let i = -1; i <= 1; i++) result.push(...sector(c.x + i, c.y + j));
+  for (let j = -depth; j <= depth; j++)
+    for (let i = -depth; i <= depth; i++) {
+      const { bodies, retired } = region(c.x + i, c.y + j);
+      result.push(...bodies);
+      if (retired && knownSurvey?.(retired.id)) result.push(retired);
+    }
   return result;
 }

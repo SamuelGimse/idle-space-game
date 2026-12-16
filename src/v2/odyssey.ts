@@ -429,6 +429,8 @@ export function solarWing(level: Level) {
   return assemblyRoot;
 }
 export const exhaustX = -239;
+const bell = dark.clone();
+bell.side = DoubleSide;
 export function propulsion(level: number) {
   return assembly('Odyssey main drive ' + level, (p) => {
     const radius = level ? 29 + level : 44;
@@ -443,7 +445,14 @@ export function propulsion(level: number) {
         p.line(steel, 2, [-189, y + s * 12, 0], [-166, y + s * 26, 5], [-145, y * 0.6 + s * 19, 8]);
         p.ball(steel, -169, y + s * 17, 13, 8);
       }
-      p.barrel(dark, -212, y, 0, 54, radius, 14);
+      p.add(
+        bell,
+        new CylinderGeometry(14, radius, 54, 48, 1, true).rotateZ(-pi / 2),
+        exhaustX + 27,
+        y,
+        0,
+      );
+      p.barrel(dark, -185, y, 0, 2, 14);
       for (let i = 0; i <= 19; i++) {
         const a = i / 19;
         p.rim(
@@ -641,6 +650,47 @@ function livingDeck() {
   return assembly('Odyssey cabin frame', (p) => {
     const path = outline(designs[0]);
     perimeter(p, path, 8);
+    // Tapered pressure shell with an exposed pipe chase inside each gunwale.
+    for (const [i, [x, y]] of path.entries()) {
+      const next = path[(i + 1) % path.length];
+      if (!next) continue;
+      const [u, v] = next;
+      const length = Math.hypot(x - u, y - v),
+        angle = Math.atan2(v - y, u - x);
+      p.add(graphite, new BoxGeometry(length, 3, 8).rotateZ(angle), (x + u) / 2, (y + v) / 2, 5.4);
+      if (x > 95 || u > 95) continue;
+      p.line(brass, 0.72, [x, y, 10.5], [u, v, 10.5]);
+    }
+    for (const s of twoSides) {
+      const y = 51 * s;
+      for (const x of [-16, 12, 40, 66]) {
+        p.line(steel, 1.6, [x, y - 6 * s, 4], [x, y, 14], [x + 3, y, 16]);
+        p.box(graphite, x, y, 15, 8, 4, 4);
+        p.box(amber, x, y, 17.2, 4, 1.7, 0.6);
+      }
+      p.line(
+        rust,
+        1.2,
+        [-59, 47 * s, 9],
+        [-24, y, 11],
+        [31, y, 12],
+        [69, 54 * s, 14],
+        [83, 61 * s, 14],
+      );
+      p.line(
+        steel,
+        1.05,
+        [-59, 47 * s, 12],
+        [-24, y, 15],
+        [31, y, 16],
+        [69, 54 * s, 18],
+        [83, 61 * s, 18],
+      );
+      for (const x of [-71, -15, 12, 69]) {
+        p.box(graphite, x, s * 15, 6, 14, 5, 9);
+        for (let j = -2; j <= 2; j++) p.box(steel, x + 2.4 * j, s * 15, 10.8, 0.7, 4, 1);
+      }
+    }
     for (const s of twoSides) {
       // Reinforced bridge, pilot instruments and the rear service rack.
       p.line(
@@ -680,11 +730,28 @@ function livingDeck() {
       p.box(ceramic, x, 33, 10, 23, 27, 4);
       p.box(s > 0 ? rust : graphite, x, 28, 13, 22, 18, 5);
       p.ball(wrapped, x, 43, 14, 9, 4, 3);
+      for (const side of twoSides) {
+        p.line(
+          steel,
+          1.1,
+          [x + side * 11.6, 19, 7],
+          [x + side * 11.6, 23, 15],
+          [x + side * 11.6, 45, 16],
+        );
+        p.box(steel, x + side * 9, 28, 15.8, 1, 18, 0.85);
+      }
+      for (let j = 0; j < 4; j++)
+        p.box(s > 0 ? brass : steel, x, 23 + 3.6 * j, 15.65, 15, 0.34, 0.43);
+      p.box(graphite, x, 47, 14, 20, 4, 9);
+      p.box(amber, x, 45, 18, 13, 1.6, 1.4);
     }
     for (const x of [-82, -64, -7]) {
       p.box(dark, x, 31, 6, 17, 22, 10);
       p.box(x === -64 ? rust : steel, x, 31, 12, 15, 19, 4);
       for (const s of twoSides) p.box(graphite, x + 4 * s, 31, 15, 1.5, 19, 2);
+      p.box(dark, x, 31, 15, 6, 9, 2);
+      p.box(steel, x, 31, 16, 4, 6, 1);
+      p.box(brass, x, 24, 15.5, 5, 2, 1);
     }
     p.line(steel, 1.7, [-67, -23, 13], [-16, -23, 13]);
     for (const s of twoSides)
@@ -693,6 +760,13 @@ function livingDeck() {
     p.barrel(foil, 7, -32, 8, 17, 9);
     p.ball(foil, -1, -32, 8, 6, 9, 9);
     p.ball(foil, 15, -32, 8, 6, 9, 9);
+    for (const x of [1, 13]) p.rim(graphite, x, -32, 8, 9.4, 1.4);
+    for (const x of [61, 73]) {
+      p.barrel(steel, x, -33, 10, 10, 13);
+      for (const s of twoSides) p.rim(graphite, x + s * 3, -33, 10, 13.4, 1);
+      p.box(amber, x, -34, 24, 3, 6, 1);
+    }
+    p.line(rust, 1.6, [17, -34, 9], [22, -45, 11], [41, -48, 10], [62, -48, 15], [68, -41, 17]);
   });
 }
 // Cutaway view of the working parts inside each pressure vessel.
@@ -807,6 +881,56 @@ export function cockpit() {
     p.disc(dark, 126, 0, 6, 11, 10);
     p.box(rust, 125, 0, 11, 14, 18, 9);
     p.box(steel, 119, 0, 16, 4, 19, 12);
+    p.box(dark, 121, 0, 17, 4, 18, 14);
+    p.box(rust, 122, 0, 22, 5, 13, 7);
+    for (const s of twoSides) {
+      p.box(graphite, 128, 10 * s, 10, 18, 3, 14);
+      p.box(steel, 130, s * 10, 18, 13, 3, 2);
+      p.box(cold, 134, s * 10, 19.5, 3, 1.5, 1);
+      // Avionics cabinets and hard lines either side of the operator.
+      const angle = -s * 0.39;
+      for (let j = 0; j < 3; j++) {
+        const x = 105 + j * 15,
+          y = s * (51 - j * 6);
+        p.add(graphite, new BoxGeometry(14, 14, 13).rotateZ(angle), x, y, 9);
+        p.add(steel, new BoxGeometry(12, 12, 2).rotateZ(angle), x, y, 16);
+        p.add(glass, new BoxGeometry(10, 9, 1.4).rotateZ(angle), x, y, 17.6);
+        for (let k = -1; k <= 1; k++) {
+          p.add(
+            k === 1 ? amber : cold,
+            new BoxGeometry(4 + ((j + k + 1) % 3), 0.74, 0.7).rotateZ(angle),
+            x + k * s,
+            y + k * 2.2,
+            18.6,
+          );
+        }
+      }
+      p.line(
+        rust,
+        1.5,
+        [93, 32 * s, 9],
+        [102, 40 * s, 11],
+        [126, 31 * s, 11],
+        [153, 25 * s, 9],
+        [167, 19 * s, 9],
+      );
+      p.line(
+        steel,
+        1.25,
+        [93, 28 * s, 9],
+        [102, 36 * s, 11],
+        [126, 27 * s, 11],
+        [153, 21 * s, 9],
+        [167, 15 * s, 9],
+      );
+      p.line(graphite, 4, [158, s * 33, 9], [172, s * 25, 11], [185, s * 11, 9]);
+      p.line(steel, 1.8, [158, s * 33, 14], [172, s * 25, 15], [185, s * 11, 13]);
+    }
+    for (let j = 0; j < 5; j++) {
+      const x = 192 + j * 5;
+      p.box(graphite, x, 0, 5, 4, 35 - j * 4, 6);
+      p.box(steel, x, 0, 8.4, 1.2, 28 - j * 4, 1);
+    }
     for (const s of twoSides) {
       p.line(wrapped, 2.5, [117, s * 44, 9], [170, s * 28, 9], [191, s * 22, 9]);
       p.line(amber, 1.2, [126, s * 38, 12], [157, s * 30, 12]);

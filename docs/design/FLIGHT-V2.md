@@ -8,8 +8,8 @@ Du velger hvor du flyr, hva du selger og hvordan du bygger ut skipet. Pip er i d
 
 Startskipet har én sentrert motor, to små maskinplasser, last og lugar. Kjøkkenet er fjernet. Den første motoroppgraderingen gir to motorer når mekanikerne er ferdige. Skipet er en åpen 3D-modell i Three.js. Kameraet ser rett ned på skroget under flyging og vipper 27 grader når dekket åpnes. Visningen kan roteres i planet uavhengig av skipet. Skroget kan svinge jevnt gjennom 360 grader. Interiøret, glassbroen, reaktoren og personene vises i samme perspektiv. Skjermbildet eieren sendte er stilreferanse for lesbarhet, varme arbeidslys og kalde flater. Spillet bruker ingen pikselgrafikk eller ferdigtegnede retninger.
 
-- W gir skyv fremover. S gir revers. A og D svinger. Slipper du, fortsetter skipet av egen fart. Hold mellomrom eller Brake for å stoppe helt.
-- Dra i verdensrommet med mus eller finger for å styre mot en retning. Kort drag gir lite skyv. Hjulet eller pluss og minus justerer zoom.
+- W gir skyv fremover. S gir revers. A og D svinger. Sideveis drift dempes i svingene. Når du slipper gassen, glir skipet et kort stykke og stanser. Hold mellomrom eller Brake for å stoppe helt.
+- Dra i verdensrommet med mus eller finger for å styre mot en retning. Kort drag gir lite skyv. Hjulet eller pluss og minus justerer zoom mellom 0,25× og 2,6×. Utvidet sikt endrer ikke rekkevidden for gruvedrift og sonder.
 - Hold høyre museknapp og dra sidelengs for å rotere kartet. Q og E roterer, og R tilbakestiller kamera og zoom. På berøringsskjerm kan kameraknappen velges før du drar. Trykk igjen for å styre skipet.
 - Maksimal svingfart er omtrent 53°/s. Skipet bruker nær sju sekunder på en hel runde. Vanlige sektorer har null til to asteroider. Bare den sterkeste planetkandidaten i et område på 7 × 7 sektorer får en planet. Svale er fast i startsektoren.
 - Klikk en asteroide for å prioritere den innenfor rekkevidde. Ellers velger den lille Mining Cannon nærmeste mål. Synlige fragmenter trekkes inn med magnet og går rett på lager.
@@ -46,7 +46,7 @@ Mass driver skyter enkeltprosjektiler. Ricochet spretter mellom opptil tre forsk
 
 ## Utforsking
 
-Radar og sektorkart beholdes. All flyging er manuell. V1s biomer og koordinatsystem gir varierende råvarer og planettyper. Planetene er landemerker. En sonde kan hente mineraler mens du flyr videre. Et sjeldent vraksignal gjelder sektoren, og du leter selv etter vraket. Send en bergingsbot når du finner det. Andre signaler kan undersøkes med skanning og oppdrag. Anomalier vises underveis med gjenværende tid, og etterpå merkes de som undersøkt. Hvert signal gir forskningspoeng én gang. Arbeid utenfor skipet utføres av boter. Oppdrag finner tilbake til skipet selv etter sektorbytte.
+Radar og sektorkart beholdes. All flyging er manuell. V1s biomer og koordinatsystem gir varierende råvarer og planettyper. Planetene er landemerker. En sonde kan hente mineraler mens du flyr videre. Et sjeldent vraksignal gjelder sektoren, og du leter selv etter vraket. Send en bergingsbot når du finner det. Anomalier, romdyr og ruiner er svært sjeldne. Bare én kandidat i en radius på fem sektorer kan bli synlig. Startområdet har ingen nye signaler. Eldre skanninger og undersøkte signaler beholdes. Anomalier vises underveis med gjenværende tid, og etterpå merkes de som undersøkt. Hvert signal gir forskningspoeng én gang. Arbeid utenfor skipet utføres av boter. Oppdrag finner tilbake til skipet selv etter sektorbytte.
 
 ## Hva prøven dekker
 

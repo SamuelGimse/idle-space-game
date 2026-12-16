@@ -44,11 +44,31 @@ function deckFinish() {
       const border = v > 10 && v < 11 && x < 265;
       const hatch = Math.abs(Math.hypot(x - 58, y - 86) - 33) < 0.72;
       const grain = Math.sin(i * 47 + j * 0.04) * 1.8 + Math.cos(j * 82 + i * 2.73) * 1.4;
-      const tint = grain + (border || ring ? 37 : hatch ? -19 : 0);
+      // Etched mesh, flush fasteners and recessed strips stay on a single floor surface.
+      const tread = walkway && x > 88 && v < 8;
+      const grooves = tread && (x + v * 0.52) % 3.2 < 1.18;
+      const threshold = walkway && x > 88 && Math.abs((x - 89) % 43) < 1.7;
+      const track = x > 272 && x < 355 && Math.abs(v - 9) < 1;
+      const bolt = v > 8 && v < 9 && x % 8 < 1;
+      const landing = Math.hypot((x - 310) * 0.8, v);
+      const seal = Math.abs(landing - 16) < 1.2 || Math.abs(landing - 18.5) < 0.4;
+      const tint =
+        grain +
+        (border || ring || bolt
+          ? 39
+          : hatch || seal || track
+            ? -24
+            : threshold
+              ? 11
+              : grooves
+                ? -18
+                : tread
+                  ? 4
+                  : 0);
       const index = 4 * (j * width + i);
-      rgba[index] = (walkway ? 83 : 62) + tint;
-      rgba[index + 1] = (walkway ? 80 : 70) + tint;
-      rgba[index + 2] = (walkway ? 86 : 82) + tint;
+      rgba[index] = (walkway ? 71 : 45) + tint;
+      rgba[index + 1] = (walkway ? 73 : 51) + tint;
+      rgba[index + 2] = (walkway ? 77 : 58) + tint;
       rgba[index + 3] = 255;
     }
   }

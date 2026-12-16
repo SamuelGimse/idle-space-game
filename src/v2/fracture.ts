@@ -11,15 +11,19 @@ import {
   rockSize,
 } from './game.ts';
 import {
-  goods,
-} from './industry.ts';
-import {
+  distance,
   isOre,
 } from './space.ts';
+export const oreTint = { iron: 0x89959e, copper: 0xb56e49, titanium: 0x93879f };
 export function fracture() {
   const mesh = new InstancedMesh(
     new IcosahedronGeometry(1, 0),
-    new MeshStandardMaterial({ flatShading: true, roughness: 0.85 }),
+    new MeshStandardMaterial({
+      flatShading: true,
+      roughness: 1,
+      metalness: 0,
+      envMapIntensity: 0.07,
+    }),
     480,
   );
   mesh.frustumCulled = false;
@@ -29,6 +33,21 @@ export function fracture() {
     mesh,
     update(g: Game) {
       let next = 0;
+      // Magnet cargo is real, depth-tested stone, using the same finish as the impact debris.
+      for (const [i, bit] of g.fragments.entries()) {
+        if (next >= mesh.instanceMatrix.count) break;
+        const d = distance(g.position, bit);
+        matrix.position.set(
+          bit.x - g.position.x,
+          g.position.y - bit.y,
+          25 - Math.min(112, d * 0.4),
+        );
+        matrix.rotation.set(g.time * 2 + i, g.time * 3, bit.x * 0.02);
+        matrix.scale.set(6, 4.3, 5.2);
+        matrix.updateMatrix();
+        mesh.setMatrixAt(next, matrix.matrix);
+        mesh.setColorAt(next++, color.set(oreTint[bit.item]));
+      }
       for (const h of g.hits) {
         const b = h.body,
           t = (g.time - h.time) / 0.82;
@@ -49,7 +68,7 @@ export function fracture() {
           matrix.scale.set(w * 1.6, w, w * 0.8);
           matrix.updateMatrix();
           mesh.setMatrixAt(next, matrix.matrix);
-          mesh.setColorAt(next++, color.set(i % 3 ? 0x8b8075 : goods[b.kind].color));
+          mesh.setColorAt(next++, color.set(i % 3 ? 0x8b8075 : oreTint[b.kind]));
         }
       }
       mesh.count = next;
