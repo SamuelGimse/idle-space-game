@@ -2279,19 +2279,29 @@ async function start(): Promise<void> {
   window.addEventListener(
     'keydown',
     (event) => {
-      if (
-        event.code === 'Space' &&
-        event.target instanceof HTMLButtonElement &&
-        event.target.closest('.radar-map')
-      )
-        return;
+      if (event.defaultPrevented) return;
+      const target = event.target;
+      const editing =
+        target instanceof window.HTMLElement &&
+        (target.isContentEditable || target.matches('input, textarea, select'));
+      const nativeControl =
+        target instanceof window.Element &&
+        target.closest('button, a[href], summary, audio[controls], video[controls]');
+      const widget =
+        target instanceof window.Element &&
+        target.closest(
+          '[role="button"], [role="link"], [role="textbox"], [role="combobox"], ' +
+            '[role="listbox"], [role="option"], [role="menuitem"], [role="menuitemcheckbox"], ' +
+            '[role="menuitemradio"], [role="checkbox"], [role="radio"], [role="switch"], ' +
+            '[role="slider"], [role="spinbutton"]',
+        );
       if (
         event.altKey ||
         event.ctrlKey ||
         event.metaKey ||
-        event.target instanceof HTMLInputElement ||
-        event.target instanceof HTMLTextAreaElement ||
-        event.target instanceof HTMLSelectElement
+        editing ||
+        (nativeControl && (event.code === 'Space' || event.code === 'Enter')) ||
+        (widget && event.code !== 'Escape')
       )
         return;
       if (session.setFlightKey(event.code, true)) {
@@ -2366,14 +2376,15 @@ async function start(): Promise<void> {
   );
   window.addEventListener(
     'pagehide',
-    () => {
+    (event) => {
+      if (event.persisted) return;
       scene.stop();
       stopSimulation?.();
       persistence.dispose();
       window.clearTimeout(noteTimer);
       abort.abort();
     },
-    { signal, once: true },
+    { signal },
   );
   updateStatus();
   if (resumed) inform('Saved game resumed');

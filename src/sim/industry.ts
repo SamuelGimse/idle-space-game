@@ -553,13 +553,20 @@ export class Industry {
     return true;
   }
 
-  private stockTargetReached(machine: Machine, recipeId: RecipeId): boolean {
+  stockTargetReached(id: string, recipeId: RecipeId): boolean {
+    const machine = this.machine(id);
     const output = recipeFor(recipeId).output;
-    if (!machine.autoStockTarget || !output || fluidMaterials.includes(output.material))
+    if (!machine?.autoStockTarget || !output || fluidMaterials.includes(output.material))
       return false;
+    // Delivered units are already in inventory; count only the remainder of each pending batch.
     const incoming = this.production.pending.reduce((total, order) => {
       const produced = productionRecipe(order).output;
-      return total + (produced?.material === output.material ? produced.quantity : 0);
+      return (
+        total +
+        (produced?.material === output.material
+          ? produced.quantity - (order.deliveredOutput ?? 0)
+          : 0)
+      );
     }, 0);
     return this.inventory.view(output.material).total + incoming >= machine.autoStockTarget;
   }
@@ -575,10 +582,7 @@ export class Industry {
     if (!machine.enabled || machine.health <= 0) return 'Machine offline';
     if (!(this.production.canServiceBackground?.() ?? true)) return 'Waiting for Work queue';
     if (order?.status === 'ready-output') return 'Output ready';
-    if (
-      machine.autoRecipeId !== 'available' &&
-      this.stockTargetReached(machine, machine.autoRecipeId)
-    )
+    if (machine.autoRecipeId !== 'available' && this.stockTargetReached(id, machine.autoRecipeId))
       return 'Stock target reached';
     return machine.autoRecipeId === 'available' ? 'Auto · available materials' : 'Auto · when idle';
   }
@@ -602,7 +606,7 @@ export class Industry {
           !recipe ||
           !isRecipeId(recipe.id) ||
           !this.compatible(machine, recipe.id) ||
-          this.stockTargetReached(machine, recipe.id)
+          this.stockTargetReached(machine.id, recipe.id)
         )
           continue;
         const planned: ProductionOrder = {

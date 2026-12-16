@@ -224,6 +224,8 @@ export class CrewDirector {
     ];
     if (
       !scalars.every((value) => Number.isFinite(value) && value >= 0) ||
+      !Number.isSafeInteger(saved.nextId) ||
+      saved.nextId < 1 ||
       !Number.isSafeInteger(saved.computerLevel) ||
       saved.computerLevel < 1 ||
       saved.computerLevel > computer.maxLevel ||
@@ -258,6 +260,17 @@ export class CrewDirector {
       ) {
         throw new Error('Invalid saved work order');
       }
+    }
+    const manualOrders = [...orders, ...(activeJob?.source === 'manual' ? [activeJob.order] : [])];
+    const manualIds = new Set<number>();
+    for (const order of manualOrders) {
+      if (order.id < 1 || order.id >= saved.nextId || manualIds.has(order.id)) {
+        throw new Error('Invalid saved work order counter or duplicate ID');
+      }
+      manualIds.add(order.id);
+    }
+    if (pausedBackground.some(([, job]) => job.source === 'manual')) {
+      throw new Error('Invalid saved paused manual work order');
     }
     if (activeJob?.order.paused) throw new Error('Invalid paused active work order');
     if (saved.activeTransport && !this.production?.restoreTransport(saved.activeTransport))
@@ -494,6 +507,7 @@ export class CrewDirector {
   }
 
   enqueue(stationId: Station['id'], priority: OrderPriority = 'normal'): boolean {
+    if (this.nextId >= Number.MAX_SAFE_INTEGER) return false;
     if (!terminalAvailable(this.travel.ship, stationId)) return false;
     const station = stationFor(stationId, this.travel.ship);
     if (
