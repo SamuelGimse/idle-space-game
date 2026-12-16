@@ -59,3 +59,29 @@ The prior main's browser job also contained a stale two-button HUD expectation.
 Its check now requires the approved five named dock controls; all four viewport
 cases passed locally. No runtime behavior was changed for either test correction.
 The asteroid browser script accepts an artifact path or live URL for release QA.
+
+## Accepted compact publication
+
+PR #130 merged as `4c618a91fd18c16ba10bd2218660b74220889acd`. The release is
+built from that exact main source. Its runtime, tests and build configuration
+match the verified `42bd88d` source; the follow-up only adjusts QA and this handoff.
+The compact wrapper adds the existing starter/live flags, renderer-auto bootstrap
+and source meta tags. The normal save namespace and other published editions remain.
+
+- Artifact: 24,043,222 bytes.
+- SHA-256: `953b4c94762be3178dfa50c38a6986404fccbe3f196c0f0c5c0818dc95b311d2`.
+- Git blob: `1f0122ea784c16a81074675d8311803aad9cca70`.
+- The exact release passed asteroid impact, surface drop and portable-save checks
+  in Canvas 2D and WebGL2 at 390×844 and 844×390.
+- Exact-release dock, instant payment, research lock and save/load checks passed
+  320×568, 390×844, 568×320, 844×390 and 1440×900.
+
+Publication files are `docs/starter-deck.html`, `docs/starter-deck-build.json`,
+its pin in `scripts/format.mjs`, `docs/RELEASES.md` and this handoff. The source
+follow-up CI is [49836369727](https://github.com/SamuelGimse/idle-space-game/actions/runs/49836369727);
+its completed code jobs passed, while the broader browser jobs were still running
+when the artifact was prepared. Deployment and live hash/browser verification
+follow the publication push and are reported in the owner chat.
+
+Next owner step: playtest extraction pacing on a physical phone. No balancing
+change to asteroid health or total resource stock is included.
