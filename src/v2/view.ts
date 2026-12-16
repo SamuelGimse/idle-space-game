@@ -924,6 +924,10 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
   }
   return {
     render,
+    onScreen(b: Body) {
+      const p = projectBody(b);
+      return p.visible && p.x >= -p.r && p.x <= width + p.r && p.y >= -p.r && p.y <= height + p.r;
+    },
     setRoof,
     orbit,
     bearing,

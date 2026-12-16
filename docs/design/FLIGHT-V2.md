@@ -62,10 +62,18 @@ Skills viser fem ferdigheter som utvikles ved bruk. Flyging til nye sektorer, ut
 
 Radar og sektorkart beholdes. All flyging er manuell. V1s biomer og koordinatsystem gir varierende råvarer. Flytt kartutsnittet med pilene og velg en sektor for å vise retning og avstand til sentrum. Radar → Send probe henter 12 kobbermalm og 6 titanmalm én gang per sektor. Sonden er ute i 75 sekunder før ferdighetsbonuser. Du kan fly videre. Sonder som allerede var på vei til en planet får fullføre i eldre lagringer. Et sjeldent vraksignal gjelder sektoren, og du leter selv etter vraket. Send en bergingsbot når du finner det. Anomalier, romdyr og ruiner er svært sjeldne. Bare én kandidat i en radius på fem sektorer kan bli synlig. Startområdet har ingen nye signaler. Eldre skanninger og undersøkte signaler beholdes. Anomalier vises underveis med gjenværende tid, og etterpå merkes de som undersøkt. Hvert signal gir forskningspoeng én gang. Arbeid utenfor skipet utføres av boter. Oppdrag finner tilbake til skipet selv etter sektorbytte.
 
+## Lyd i V2
+
+Trykk M eller bruk høyttaleren under zoomknappene. Lyd er av første gang. Volumkontrollen vises ved berøring, peker eller tastaturfokus. Volum og demping huskes separat fra spillet, og etter gjenåpning starter lyden først ved brukerhandling.
+
+Spillet bygger inn 19 av de opprinnelige OGG-filene og bruker den samme syntesen som V1 for utvinning og belønninger. Gruveverktøyene har i tillegg egne korte trefflyder. Du hører motorpådrag, innsamling, salg, sjeldne signaler, oppdrag, installasjoner, forskning og nivåer. Åpne Radar for manuell ping. I interiøret med V høres også skipet, skritt, botene, sveising, sluser og aktivt maskineri. Stjernene har ingen lydkulisse eller kontinuerlig musikk.
+
+Ved bytte til en skjult fane stopper lydene. Ved retur starter bare løpende aktivitet på nytt. Korte lyder har en felles grense på to samtidige avspillinger. Det er ingen lydkø i lagrede spill.
+
 ## Lagring og kjøring
 
 Eldre V2-lagringer beholder lager, kreditter og bestillinger. Ved første åpning beregnes XP og forskning fra tilgjengelig historikk. Lagringer uten romkoordinater beholder de tidligere festeplassene. Prisene og progresjonen må fortsatt vurderes i en lengre spilløkt.
 
 Kjør `npm run dev` og åpne `/v2.html`. Kjør `npm run build:v2` for én lokal HTML-fil i `dist/v2/v2.html`. Standardbygget skriver til `dist` og kan rydde bort denne filen. V2 trenger WebGL 2. Fremdrift lagres i nettleseren under `idle-space-game.flight2.prototype.1`. Gjenåpne samme fil i samme nettleser. Det opptjenes ingenting mens spillet er lukket. Bruk én fane om gangen.
 
-Kjør `npm test -- tests/flightV2.test.ts tests/flightDeckV2.test.ts` for den isolerte simuleringen.
+Kjør `npm test -- tests/flightV2.test.ts tests/flightDeckV2.test.ts tests/flightSound.test.ts tests/shipAudio.test.ts` for den isolerte simuleringen.

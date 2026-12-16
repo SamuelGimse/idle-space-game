@@ -8,6 +8,9 @@ import {
 } from 'vue';
 
 import {
+  FlightAudio,
+} from './audio.ts';
+import {
   default as CrewPortrait,
 } from './CrewPortrait.vue';
 import {
@@ -94,6 +97,57 @@ function load() {
   }
 }
 const g = reactive(load());
+const audio = new FlightAudio();
+const soundKey = 'idle-space-game.flight2.sound';
+const audible = ref(false),
+  volume = ref(80);
+let resumeOnGesture = false;
+try {
+  const saved = Number(localStorage.getItem(soundKey));
+  if (Number.isInteger(saved) && Math.abs(saved) > 0 && Math.abs(saved) <= 100) {
+    volume.value = Math.abs(saved);
+    resumeOnGesture = saved > 0;
+  }
+} catch {
+  /* Storage can be unavailable on a local file. */
+}
+function storeSound() {
+  try {
+    localStorage.setItem(soundKey, String((audible.value ? 1 : -1) * volume.value));
+  } catch {
+    /* Keep session controls working. */
+  }
+}
+function setSound(enabled: boolean) {
+  resumeOnGesture = false;
+  audible.value = enabled;
+  if (enabled) {
+    audio.setVolume(volume.value / 100);
+    void audio.enable().catch(() => {
+      audible.value = false;
+      audio.mute();
+      storeSound();
+      note(g, 'Sound unavailable in this browser');
+    });
+  } else audio.mute();
+  storeSound();
+}
+function unlock() {
+  if (resumeOnGesture) setSound(true);
+}
+function changeVolume(event: Event) {
+  const value = (event.target as InstanceType<typeof window.HTMLInputElement>).valueAsNumber;
+  if (!value) {
+    setSound(false);
+    return;
+  }
+  volume.value = value;
+  if (!audible.value) setSound(true);
+  else {
+    audio.setVolume(value / 100);
+    storeSound();
+  }
+}
 const tabs = ['Radar', 'Sales pod', 'Build', 'Upgrade', 'Research', 'Crew'] as const;
 type Panel = (typeof tabs)[number];
 const paths = {
@@ -213,6 +267,7 @@ const selection = computed(() =>
       : plan.value.slots.flatMap((slot, i) => (slot ? [] : [i])));
 function toggle(tab: Panel | null) {
   panel.value = panel.value === tab ? null : tab;
+  if (panel.value === 'Radar') audio.play('radar_ping');
   category.value = tab === 'Build' ? 'Rooms' : 'Ship';
   placing.value = null;
 }
@@ -320,7 +375,19 @@ let drag: { x: number; y: number; id: number; orbit: boolean } | null = null;
 let heading: number | undefined;
 let throttle = 0;
 function key(e: KeyboardEvent) {
+  if (
+    e.target instanceof window.HTMLInputElement &&
+    e.target.type === 'range' &&
+    (e.code.startsWith('Arrow') || e.code === 'Space') &&
+    e.type === 'keydown'
+  )
+    return;
   if (e.type === 'keydown' && !e.repeat) {
+    if (e.code === 'KeyM' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      setSound(!audible.value);
+      return;
+    }
+    unlock();
     if (e.code === 'KeyV') cutaway(!inside.value);
     if (e.code === 'BracketLeft') designStep(-1);
     if (e.code === 'BracketRight') designStep(1);
@@ -418,7 +485,13 @@ function save() {
     warning.value = 'Storage unavailable · this flight is temporary';
   }
 }
+let pageAway = false;
+function pageState(event: Event) {
+  pageAway = event.type === 'pagehide';
+  if (pageAway) visibility();
+}
 function visibility() {
+  audio.reset();
   reset();
   last = 0;
   save();
@@ -436,6 +509,7 @@ function draw(now: number) {
     }
     last = now;
     view?.render();
+    if (view && audible.value && !pageAway) audio.update(g, inside.value, view.onScreen);
     if (g.time - savedAt > 3) save();
   }
   raf = window.requestAnimationFrame(draw);
@@ -453,22 +527,27 @@ onMounted(() => {
   window.addEventListener('keyup', key);
   window.addEventListener('blur', reset);
   window.document.addEventListener('visibilitychange', visibility);
-  window.addEventListener('pagehide', save);
+  window.addEventListener('pagehide', pageState);
+  window.addEventListener('pageshow', pageState);
   raf = window.requestAnimationFrame(draw);
 });
 onUnmounted(() => {
   save();
   window.cancelAnimationFrame(raf);
+  audio.dispose();
   view?.dispose();
   window.removeEventListener('keydown', key);
   window.removeEventListener('keyup', key);
   window.removeEventListener('blur', reset);
   window.document.removeEventListener('visibilitychange', visibility);
-  window.removeEventListener('pagehide', save);
+  window.removeEventListener('pagehide', pageState);
+  window.removeEventListener('pageshow', pageState);
 });
 </script>
 <template>
-  <main>
+  <main
+    @pointerdown="unlock"
+  >
     <canvas
       ref="canvas"
       aria-label="Flight deck. Drag to steer or use WASD. Space brakes."
@@ -609,6 +688,39 @@ onUnmounted(() => {
       >
         −
       </button>
+    </div>
+    <div
+      class="sound"
+    >
+      <button
+        :aria-pressed="audible"
+        aria-label="Sound"
+        :title="audible ? 'Mute sound · M' : 'Enable sound · M'"
+        @pointerdown.stop
+        @click="setSound(!audible)"
+      >
+        <svg
+          viewBox="0 0 24 24"
+        >
+          <path
+            d="M3 9h4l5-5v16l-5-5H3Z"
+          />
+          <path
+            :d="audible ? 'M16 8q4 4 0 8M19 5q7 7 0 14' : 'M16 9l6 6m0-6-6 6'"
+          />
+        </svg>
+      </button>
+      <label><small>{{ audible ? 'VOLUME' : 'MUTED' }}</small>
+        <input
+          aria-label="Volume"
+          type="range"
+          min="0"
+          max="100"
+          :value="audible ? volume : 0"
+          @pointerdown.stop
+          @input="changeVolume"
+        >
+        <small>{{ audible ? volume : 0 }}%</small></label>
     </div>
     <div
       v-if="deckCount > 1 && inside"
@@ -1198,7 +1310,7 @@ onUnmounted(() => {
     >
       W / S &nbsp; Thrust &nbsp; · &nbsp; A / D &nbsp; Turn &nbsp; · &nbsp; Space &nbsp; Brake
       &nbsp; · &nbsp; Right drag &nbsp; Turn map &nbsp; · &nbsp; R &nbsp; Reset view &nbsp; · &nbsp;
-      V &nbsp; Interior
+      V &nbsp; Interior &nbsp; · &nbsp; M &nbsp; Sound
     </div>
   </main>
 </template>
@@ -1984,6 +2096,84 @@ details {
   .decks {
     top: calc(25% + 188px);
     transform: none;
+  }
+}
+
+.sound {
+  position: absolute;
+  left: 3%;
+  top: calc(40% + 189px);
+  display: flex;
+  background: var(--glass);
+  border: var(--edge);
+  z-index: 3;
+}
+.sound button {
+  width: 36px;
+  height: 36px;
+  text-align: center;
+}
+.sound svg {
+  width: 19px;
+  vertical-align: middle;
+}
+.sound button[aria-pressed='true'] svg {
+  color: #9ee3e4;
+}
+.sound label {
+  display: none;
+  align-items: center;
+  padding: 0 12px;
+  gap: 10px;
+  touch-action: none;
+}
+.sound:hover label,
+.sound:focus-within label {
+  display: flex;
+}
+.sound input {
+  width: 108px;
+  accent-color: #94ccd5;
+  margin: 0;
+}
+.sound label small:last-child {
+  width: 30px;
+  text-align: right;
+}
+@media (max-width: 555px) and (min-height: 551px) {
+  .sound label {
+    position: fixed;
+    top: 106px;
+    left: 50%;
+    transform: translateX(-50%);
+    height: 38px;
+    background: var(--glass);
+    border: var(--edge);
+  }
+}
+@media (max-width: 555px) {
+  .sound {
+    top: calc(25% + 189px);
+  }
+  .decks {
+    top: calc(25% + 235px);
+  }
+}
+@media (max-height: 550px) {
+  .zoom {
+    top: 110px;
+  }
+  .sound {
+    top: 68px;
+  }
+  .decks {
+    top: 68px;
+    left: calc(3% + 42px);
+    display: flex;
+    align-items: center;
+  }
+  .decks small {
+    display: none;
   }
 }
 </style>
