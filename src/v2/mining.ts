@@ -14,8 +14,7 @@ import {
   flies,
   type FlightTool,
   type Miner,
-  points,
-  primary,
+  mountPoint,
   starter,
 } from './miners.ts';
 import {
@@ -24,6 +23,12 @@ import {
 import {
   gain,
 } from './progression.ts';
+import {
+  arc,
+  openBearing,
+  prospect,
+  workPoint,
+} from './prospectors.ts';
 import {
   type Body,
   distance,
@@ -50,6 +55,7 @@ export type MiningFlight = Point & {
   slot: number;
   tier?: number;
   lane?: number;
+  bearing?: number;
   lift?: number;
   body: Body;
   start: Point;
@@ -123,13 +129,15 @@ function flyTo(f: MiningFlight, b: Body) {
   f.duration = Math.max(0.24, distance(f, b) / (speeds[f.kind] * speed)) + (f.lane ?? 0) * 0.055;
   f.heading = Math.atan2(b.y - f.y, b.x - f.x);
 }
-function fire(g: Game, kind: FlightTool, slot: number, body: Body, tier: number, lane: number) {
-  const mount = slot === -1 ? primary : points[slot];
-  if (!mount) return;
-  const dx = mount.x * 0.72 * (g.design ? 0.75 : 0.84),
-    dy = -mount.y * 0.72 * (g.design ? 0.46 : 0.51);
+export function dockPoint(g: Game, slot: number) {
+  const mount = mountPoint(slot, g.design);
+  const dx = mount.x * 0.72,
+    dy = -mount.y * 0.72;
   const c = Math.cos(g.angle),
     s = Math.sin(g.angle);
+  return { x: g.position.x + c * dx - s * dy, y: g.position.y + s * dx + c * dy };
+}
+function fire(g: Game, kind: FlightTool, slot: number, body: Body, tier: number, lane: number) {
   const f: MiningFlight = {
     kind,
     slot,
@@ -144,9 +152,9 @@ function fire(g: Game, kind: FlightTool, slot: number, body: Body, tier: number,
     pulses: 0,
     cargo: 0,
     heading: 0,
-    x: g.position.x + c * dx - s * dy,
-    y: g.position.y + s * dx + c * dy,
+    ...dockPoint(g, slot),
   };
+  if (kind === 'drone') f.bearing = openBearing(g, body, slot);
   flyTo(f, body);
   g.flights.push(f);
 }
@@ -170,13 +178,15 @@ function updateFlight(g: Game, f: MiningFlight, dt: number) {
     if (kind === 'drone') f.phase = 'home';
     else if (kind !== 'seeker') return false;
   }
+  if (kind === 'drone' && !remaining(g, f.body)) f.phase = 'home';
   if (f.phase === 'home') {
-    const d = distance(f, g.position);
+    const dock = dockPoint(g, slot);
+    const d = distance(f, dock);
     if (d < 12 + dt * 480) {
       if (isOre(f.body.kind)) collect(g, f.body.kind, f.cargo);
       return false;
     }
-    f.heading = Math.atan2(g.position.y - f.y, g.position.x - f.x);
+    f.heading = Math.atan2(dock.y - f.y, dock.x - f.x) + arc(f) * Math.min(1, d / 100);
     f.x += Math.cos(f.heading) * dt * 480;
     f.y += Math.sin(f.heading) * dt * 480;
     return true;
@@ -208,11 +218,12 @@ function updateFlight(g: Game, f: MiningFlight, dt: number) {
       kind === 'seeker'
         ? envelope * (0.105 * Math.cos(phase) + (lane % 2 ? -1 : 1) * 0.12)
         : kind === 'drone'
-          ? -0.1 * envelope
+          ? arc(f) * envelope
           : 0;
     if (kind === 'seeker') f.lift = 42 * envelope * Math.sin(phase);
-    const x = a.x + (b.x - a.x) * t - (b.y - a.y) * curve,
-      y = a.y + (b.y - a.y) * t + (b.x - a.x) * curve;
+    const target = kind === 'drone' ? workPoint(f, g.time + f.duration - f.elapsed) : b;
+    const x = a.x + (target.x - a.x) * t - (target.y - a.y) * curve,
+      y = a.y + (target.y - a.y) * t + (target.x - a.x) * curve;
     f.heading = Math.atan2(y - f.y, x - f.x);
     f.x = x;
     f.y = y;
@@ -247,7 +258,11 @@ function updateFlight(g: Game, f: MiningFlight, dt: number) {
     return false;
   }
   if (kind === 'drone') {
-    if (f.elapsed < stats.interval && remaining(g, b) > 0) return true;
+    const p = workPoint(f, g.time);
+    f.x = p.x;
+    f.y = p.y;
+    f.heading = Math.atan2(b.y - f.y, b.x - f.x);
+    if (f.elapsed < stats.interval) return true;
     f.cargo = chip(g, b, stats.count, slot, kind, f.tier ?? 0);
     f.phase = 'home';
     f.elapsed = 0;
@@ -294,6 +309,12 @@ export function extract(g: Game, dt: number) {
     if (i) g.timers[i] = left;
     else g.cooldown = left;
     if (left > 0 || (flies(id) && g.flights.some((f) => f.slot === i - 1))) continue;
+    // Leave a small gap between launches even if several bays reload together.
+    if (
+      id === 'drone' &&
+      g.flights.some((f) => f.kind === 'drone' && f.phase === 'out' && f.elapsed < 0.12)
+    )
+      continue;
     const performance = toolPerformance(g, id);
     const needed = Math.ceil(performance.reach / span);
     if (!nearby || needed > depth) {
@@ -306,14 +327,16 @@ export function extract(g: Game, dt: number) {
             distance(g.position, a) - distance(g.position, b),
         );
     }
-    const rocks = nearby
-      .filter(
-        (b) =>
-          canTarget(g, id, performance.n + 1, b.kind) &&
-          remaining(g, b) > 0 &&
-          distance(g.position, b) <= performance.reach,
-      )
-      .slice(0, Math.max(performance.targets, performance.shots));
+    const candidates = nearby.filter(
+      (b) =>
+        canTarget(g, id, performance.n + 1, b.kind) &&
+        remaining(g, b) > 0 &&
+        distance(g.position, b) <= performance.reach,
+    );
+    const rocks =
+      id === 'drone'
+        ? prospect(g, candidates, i - 1)
+        : candidates.slice(0, Math.max(performance.targets, performance.shots));
     if (!i) g.aim = rocks[0] ?? null;
     if (flies(id)) {
       for (let lane = 0; lane < performance.shots && rocks.length; lane++) {

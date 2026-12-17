@@ -84,8 +84,9 @@ import {
   primary,
   starter,
 } from './miners.ts';
-import type {
-  MiningFlight,
+import {
+  dockPoint,
+  type MiningFlight,
 } from './mining.ts';
 import {
   actor,
@@ -111,6 +112,9 @@ import {
   dock,
   podPort,
 } from './pod.ts';
+import {
+  orbitRadius,
+} from './prospectors.ts';
 import {
   repairCrew,
 } from './repair.ts';
@@ -229,11 +233,14 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       const r = bodyScale(f.body);
       const approach =
         f.phase === 'home'
-          ? Math.min(1, distance(f, g.position) / 250)
+          ? Math.min(1, distance(f, dockPoint(g, f.slot)) / 250)
           : f.phase === 'work' || (f.visited.length && f.kind === 'bounce')
             ? 1
             : Math.min(1, f.elapsed / f.duration);
-      const z = 50 + (-104 + r + 14 - 50) * approach + (f.lift ?? 0);
+      // Prospectors hover beside the rock. Keep their work ring near its
+      // depth so perspective doesn't stack the near side over the surface.
+      const clearance = f.kind === 'drone' ? 14 + r * Math.sin(Math.PI * approach) : r + 14;
+      const z = 50 + (-104 + clearance - 50) * approach + (f.lift ?? 0);
       if (f.kind === 'seeker') {
         const trail = trails.get(f) ?? [];
         if (g.time - (trail[0]?.time ?? -1) >= 0.013) {
@@ -246,11 +253,6 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       obj.rotation.z = -f.heading;
       if (f.kind === 'saw' || f.kind === 'vortex') obj.rotation.z += g.time * 10;
       if (f.kind === 'bomb' || f.kind === 'bounce') obj.rotation.y = g.time * 5;
-      if (f.kind === 'drone' && f.phase === 'work') {
-        obj.position.x += r * 0.68 * Math.cos(g.time * 4);
-        obj.position.y += r * 0.68 * Math.sin(g.time * 4);
-        obj.rotation.z = g.time * 4 + Math.PI;
-      }
     }
   }
   const debris = fracture();
@@ -971,11 +973,14 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       if (f.kind === 'drone') {
         if (f.phase === 'work') {
           const b = projectBody(f.body);
+          const offset = (0.52 * b.r) / Math.max(1, distance(p, b));
+          const x = b.x + (p.x - b.x) * offset,
+            y = b.y + (p.y - b.y) * offset;
           c.beginPath();
           c.moveTo(p.x, p.y);
-          c.lineTo(b.x, b.y);
+          c.lineTo(x, y);
           c.stroke();
-          glow(b.x, b.y, 9 + Math.sin(42 * g.time) * 4, color);
+          glow(x, y, 9 + Math.sin(42 * g.time + f.slot * 2.4) * 4, color);
         } else if (f.phase === 'home' && f.cargo) {
           c.font = 'bold 12px system-ui';
           c.textAlign = 'center';
@@ -1087,6 +1092,14 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
         c.beginPath();
         c.arc(0, 0, r, 0.5 + (i * Math.PI) / 2, 1.05 + (i * Math.PI) / 2);
         c.stroke();
+      }
+      if (
+        selected &&
+        g.flights.some((f) => f.kind === 'drone' && f.body.id === b.id && f.phase !== 'home')
+      ) {
+        // Keep the ore label clear of the drones, even as the rock shrinks.
+        const gap = ((orbitRadius(b) + 24) * p.r) / bodyScale(b);
+        c.translate(0, p.y > gap + 50 ? r - gap : gap + r + 50);
       }
       c.fillStyle = '#f1edf1';
       c.font = '600 12px system-ui';
