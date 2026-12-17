@@ -99,6 +99,7 @@ import {
   extractor,
   flyingModel,
   panelCenter,
+  Prospector,
 } from './odyssey.ts';
 import {
   paintSprite,
@@ -239,7 +240,9 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
             : Math.min(1, f.elapsed / f.duration);
       // Prospectors hover beside the rock. Keep their work ring near its
       // depth so perspective doesn't stack the near side over the surface.
-      const clearance = f.kind === 'drone' ? 14 + r * Math.sin(Math.PI * approach) : r + 14;
+      const overRock =
+        f.kind === 'drone' ? 1 - MathUtils.smoothstep(distance(f, f.body), r * 0.75, r + 30) : 1;
+      const clearance = 14 + r * Math.max(overRock, Math.sin(Math.PI * approach));
       const z = 50 + (-104 + clearance - 50) * approach + (f.lift ?? 0);
       if (f.kind === 'seeker') {
         const trail = trails.get(f) ?? [];
@@ -251,6 +254,15 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       }
       obj.position.set(f.x - g.position.x, g.position.y - f.y, z);
       obj.rotation.z = -f.heading;
+      if (obj instanceof Prospector) {
+        if (f.phase === 'out') {
+          const facing = Math.atan2(f.y - f.body.y, f.body.x - f.x);
+          const angle = facing - obj.rotation.z;
+          obj.rotation.z +=
+            Math.atan2(Math.sin(angle), Math.cos(angle)) * MathUtils.smoothstep(approach, 0.79, 1);
+        }
+        obj.animate(f.phase, f.elapsed, f.cargo, g.time + f.slot * 1.7);
+      }
       if (f.kind === 'saw' || f.kind === 'vortex') obj.rotation.z += g.time * 10;
       if (f.kind === 'bomb' || f.kind === 'bounce') obj.rotation.y = g.time * 5;
     }
@@ -932,7 +944,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       c.lineWidth = 1.6;
       c.shadowBlur = 5;
       c.shadowColor = color;
-      if (f.phase === 'out' || f.phase === 'home') {
+      if (f.kind !== 'drone' && (f.phase === 'out' || f.phase === 'home')) {
         const tail = f.kind === 'seeker' ? 49 : f.kind === 'pellet' ? 31 : 20;
         const trail = trails.get(f);
         const end = trail && trail.length > 1 ? trail.at(-1) : undefined;
@@ -970,21 +982,27 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
         c.shadowColor = '#09090c';
         c.fillText(left.toFixed(1) + ' s', p.x, p.y - 25);
       }
-      if (f.kind === 'drone') {
+      if (obj instanceof Prospector) {
         if (f.phase === 'work') {
           const b = projectBody(f.body);
           const offset = (0.52 * b.r) / Math.max(1, distance(p, b));
           const x = b.x + (p.x - b.x) * offset,
             y = b.y + (p.y - b.y) * offset;
-          c.beginPath();
-          c.moveTo(p.x, p.y);
-          c.lineTo(x, y);
-          c.stroke();
-          glow(x, y, 9 + Math.sin(42 * g.time + f.slot * 2.4) * 4, color);
+          c.lineWidth = 1.15;
+          for (const tip of obj.tips) {
+            const muzzle = screen(tip);
+            c.beginPath();
+            c.moveTo(muzzle.x, muzzle.y);
+            c.lineTo(x, y);
+            c.stroke();
+          }
+          glow(x, y, 8 + Math.sin(42 * g.time + f.slot * 2.4) * 3, color);
         } else if (f.phase === 'home' && f.cargo) {
           c.font = 'bold 12px system-ui';
           c.textAlign = 'center';
-          c.fillText('◆ ' + f.cargo, p.x, p.y - 17);
+          c.fillStyle = '#ffcf86';
+          c.shadowColor = '#09090c';
+          c.fillText('◆ ' + f.cargo, p.x, p.y - Math.max(17, 23 * scale));
         }
       }
       if (f.kind === 'vortex' && f.phase === 'work') {

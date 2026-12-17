@@ -1338,22 +1338,89 @@ export function cockpit() {
   });
 }
 
+// Both nacelles, their exhaust and the sliding cutter sled share local X as forward.
+export class Prospector extends Group {
+  readonly tips = [new Group(), new Group()];
+  private readonly sled = assembly('Prospector cutters', (p) => {
+    const lens = new MeshBasicMaterial({ color: miners.drone.color });
+    for (const side of twoSides) {
+      const y = side * 5;
+      p.box(graphite, 5, y, 0, 11, 2.4, 3);
+      p.box(brass, 7, y, 1.55, 6, 1.4, 0.65);
+      p.barrel(steel, 11, y, 0, 4, 2, 1.65);
+      p.barrel(dark, 13, y, 0, 2, 2.1);
+      p.barrel(lens, 14.15, y, 0, 1.4, 1.7, 1.25);
+    }
+  });
+  private readonly jets = assembly('Prospector jets', (p) => {
+    const blue = new MeshBasicMaterial({
+      color: 0x418fff,
+      transparent: true,
+      opacity: 0.6,
+      depthWrite: false,
+    });
+    for (const s of twoSides) {
+      p.barrel(blue, -6, 10 * s, 0, 12, 0.08, 2.35);
+      p.barrel(cold, -3, 10 * s, 0, 6, 0.1, 1.48);
+    }
+  });
+  private readonly load = assembly('Prospector sample case', (p) => {
+    p.box(foil, -3, 0, 6.2, 9, 8, 3);
+    for (const x of [-6, 0]) p.box(dark, x, 0, 7.8, 1, 8.3, 0.7);
+    p.box(amber, -3, 0, 7.9, 2, 5, 0.5);
+  });
+  constructor() {
+    super();
+    this.add(
+      assembly('Prospector hull', (p) => {
+        // Tapered pressure shell, hooded forward scanner and recessed sample rack.
+        p.barrel(graphite, -2, 0, 0, 17, 6, 7);
+        p.barrel(brass, 8, 0, 0, 6, 7, 4);
+        p.barrel(glass, 11, 0, 0, 3.5, 4, 2.5);
+        p.box(cold, 11, 0, 3.6, 1.2, 4, 1.4);
+        p.box(dark, -3, 0, 5.9, 11, 9, 1.8);
+        for (let i = 0; i < 5; i++) p.box(steel, -7 + i * 2, 0, 6.95, 1, 6, 0.55);
+        p.barrel(steel, -11, 0, 0, 2, 5, 6);
+        p.barrel(dark, -12.5, 0, 0, 2, 3.5, 4.5);
+        for (const s of twoSides) {
+          const y = 10 * s;
+          p.box(graphite, -3, 7 * s, 0, 13, 7, 4);
+          p.barrel(dark, -6, y, 0, 15, 4.1, 3.6);
+          p.barrel(foil, -4, y, 0, 10, 4.25, 3.7);
+          p.barrel(steel, 3, y, 0, 5, 3.7, 1.5);
+          p.barrel(graphite, -13, y, 0, 6, 3.65, 3);
+          p.barrel(steel, -15.6, y, 0, 1.1, 3.85);
+          p.barrel(cold, -16.45, y, 0, 1, 2.45);
+          p.box(dark, -5, y, 4, 6, 2.7, 0.9);
+          p.box(amber, -5, y, 4.6, 4, 0.88, 0.5);
+          p.line(steel, 0.85, [-10, s * 4, 4], [1, s * 5, 5], [7, s * 4, 4], [10, s * 2, 3]);
+          p.line(brass, 0.85, [-10, y, 3], [-9, s * 6, 4], [-3, s * 5, 5]);
+        }
+      }),
+    );
+    this.rotation.order = 'ZXY';
+    this.jets.position.x = -16.8;
+    this.tips.forEach((tip, i) => {
+      tip.position.set(14.9, i === 0 ? -5 : 5, 0);
+      this.sled.add(tip);
+    });
+    this.add(this.load, this.jets, this.sled);
+  }
+
+  animate(phase: 'out' | 'work' | 'home', elapsed: number, cargo: number, time: number) {
+    const working = phase === 'work';
+    this.sled.position.x = working ? 5 * Math.min(1, elapsed * 6) : 0;
+    this.load.visible = cargo > 0;
+    this.jets.scale.x = working ? 0.14 : 0.86 + 0.14 * Math.sin(time * 28);
+    this.rotation.x = working ? 0 : 0.1 * Math.sin(time * 4);
+  }
+}
+
 export function flyingModel(kind: FlightTool) {
+  if (kind === 'drone') return new Prospector();
   return assembly('Mining flight ' + kind, (p) => {
     const glow = new MeshBasicMaterial({ color: miners[kind].color });
     switch (kind) {
-      case 'drone':
-        p.disc(graphite, 0, 0, 0, 9, 10);
-        p.disc(steel, 0, 0, 5, 7, 2);
-        p.disc(dark, 0, 0, 7, 5, 2);
-        p.disc(glow, 2, 0, 9, 2.8, 2);
-        for (const s of twoSides) {
-          p.barrel(wrapped, -2, s * 8, 0, 14, 3);
-          p.barrel(glow, -10, s * 8, 0, 3, 2);
-          p.line(brass, 1.4, [3, s * 6, 3], [11, s * 9, 3], [15, s * 4, 3]);
-          p.ball(cold, 15, s * 4, 3, 1.6);
-        }
-        break;
       case 'saw':
       case 'vortex':
         p.disc(graphite, 0, 0, 0, 10, 4);

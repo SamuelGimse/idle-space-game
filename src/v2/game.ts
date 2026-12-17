@@ -95,6 +95,7 @@ export type Game = Factory & {
   priority: string;
   aim: Body | null;
   cooldown: number;
+  deployDelay?: number;
   mined: number;
   design: number;
   odysseyEdition?: boolean;

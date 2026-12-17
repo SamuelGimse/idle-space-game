@@ -22,6 +22,15 @@ import {
 const turn = Math.PI * 2;
 const drift = 0.72;
 
+// Leave room for each bay in a reload cycle, even on fast late-game ships.
+export function stagger(g: Game, slot: number, period: number) {
+  const bays = 1 + g.mounts.filter((id) => id === 'drone').length;
+  if (bays === 1) return period;
+  const frame = Math.round(g.time * 30);
+  g.deployDelay = Math.min(1, period / bays) * (0.36 + 0.34 * spaceFraction(slot, frame, 9431));
+  return period * (0.96 + 0.08 * spaceFraction(slot, frame, 9432));
+}
+
 function assigned(g: Game, rock: Body) {
   return g.flights.filter((f) => f.kind === 'drone' && f.phase !== 'home' && f.body.id === rock.id);
 }

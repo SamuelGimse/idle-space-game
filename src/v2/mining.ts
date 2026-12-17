@@ -27,6 +27,7 @@ import {
   arc,
   openBearing,
   prospect,
+  stagger,
   workPoint,
 } from './prospectors.ts';
 import {
@@ -182,13 +183,14 @@ function updateFlight(g: Game, f: MiningFlight, dt: number) {
   if (f.phase === 'home') {
     const dock = dockPoint(g, slot);
     const d = distance(f, dock);
-    if (d < 12 + dt * 480) {
+    const step = dt * 480 * (g.mounts.includes('drone') ? 1 + 0.12 * Math.cos(f.bearing ?? 0) : 1);
+    if (d < 12 + step) {
       if (isOre(f.body.kind)) collect(g, f.body.kind, f.cargo);
       return false;
     }
     f.heading = Math.atan2(dock.y - f.y, dock.x - f.x) + arc(f) * Math.min(1, d / 100);
-    f.x += Math.cos(f.heading) * dt * 480;
-    f.y += Math.sin(f.heading) * dt * 480;
+    f.x += Math.cos(f.heading) * step;
+    f.y += Math.sin(f.heading) * step;
     return true;
   }
   if (f.phase === 'out') {
@@ -301,6 +303,7 @@ export function extract(g: Game, dt: number) {
   if (g.flights.length) g.flights = g.flights.filter((f) => updateFlight(g, f, dt));
   g.hits = g.hits.filter((h) => g.time - h.time < 0.82);
   g.receipts = g.receipts.filter((h) => g.time - h.time < 1.65);
+  if (g.deployDelay) g.deployDelay = Math.max(0, g.deployDelay - dt);
   let nearby: Body[] | undefined;
   let depth = 0;
   for (const [i, id] of [starter, ...g.mounts].entries()) {
@@ -309,12 +312,7 @@ export function extract(g: Game, dt: number) {
     if (i) g.timers[i] = left;
     else g.cooldown = left;
     if (left > 0 || (flies(id) && g.flights.some((f) => f.slot === i - 1))) continue;
-    // Leave a small gap between launches even if several bays reload together.
-    if (
-      id === 'drone' &&
-      g.flights.some((f) => f.kind === 'drone' && f.phase === 'out' && f.elapsed < 0.12)
-    )
-      continue;
+    if (id === 'drone' && g.deployDelay) continue;
     const performance = toolPerformance(g, id);
     const needed = Math.ceil(performance.reach / span);
     if (!nearby || needed > depth) {
@@ -354,9 +352,11 @@ export function extract(g: Game, dt: number) {
         chip(g, b, special ? performance.bonus : performance.count, i - 1, id, performance.n);
       }
     // Carry fractional reload time so very fast upgrades still change throughput at 30 Hz.
-    const delay = rocks.length
-      ? performance.period / (1 + bonus(g, 'miningDrone')) + Math.max(left, -dt)
-      : 0.2;
+    let delay = 0.2;
+    if (rocks.length) {
+      const period = performance.period / (1 + bonus(g, 'miningDrone'));
+      delay = (id === 'drone' ? stagger(g, i - 1, period) : period) + Math.max(left, -dt);
+    }
     if (i) g.timers[i] = delay;
     else g.cooldown = delay;
   }
