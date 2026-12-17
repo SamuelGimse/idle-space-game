@@ -2550,17 +2550,7 @@ export class CrewSession {
       condition,
       state,
       automaticMaterial: this.automaticSmeltingMaterial,
-      idleAutomatic: this.starterDeck
-        ? {
-          recipeId:
-            this.industry.machine('furnace')?.autoRecipeId === 'smeltIron'
-              ? 'R06'
-              : (this.industry.machine('furnace')?.autoRecipeId ?? null),
-          choices: this.industry.automaticRecipesFor('furnace'),
-          target: this.industry.machine('furnace')?.autoStockTarget ?? null,
-          status: this.industry.automaticStatus('furnace'),
-        }
-        : null,
+      idleAutomatic: this.starterDeck ? this.furnaceAutomaticReadout : null,
       orderRequirement: this.smeltIronRequirement,
       level: this.equipmentLevels.smelter,
       batch: equipmentBatch(this.equipmentLevels.smelter),
@@ -2727,6 +2717,65 @@ export class CrewSession {
     );
   }
 
+  private get furnaceAutomaticReadout() {
+    const machine = this.industry.machine('furnace');
+    const legacy = !machine?.autoRecipeId && this.machinePriority !== 'off';
+    const selected =
+      machine?.autoRecipeId ??
+      (legacy
+        ? this.automaticSmeltingMaterial === 'auto'
+          ? 'available'
+          : this.automaticSmeltingMaterial
+        : null);
+    const recipeId = selected === 'smeltIron' ? 'R06' : selected;
+    const choices = this.industry.automaticRecipesFor('furnace');
+    if (recipeId && recipeId !== 'available' && !choices.some((recipe) => recipe.id === recipeId))
+      choices.push(recipeFor(recipeId));
+    return {
+      recipeId,
+      choices,
+      target: machine?.autoStockTarget ?? null,
+      status: legacy ? this.legacyFurnaceAutomaticStatus : this.industry.automaticStatus('furnace'),
+    };
+  }
+
+  private get legacyFurnaceAutomaticStatus(): string {
+    if (!this.furnaceRestored || this.systems.furnaceDamaged) return 'Machine offline';
+    const order = this.production.pending.find(
+      (entry) =>
+        entry.stationId === 'furnace' &&
+        isAutomaticOrder(entry.id) &&
+        !isMachineAutomaticOrder(entry.id),
+    );
+    if (order?.status === 'smelting')
+      return this.furnaceHasPower ? 'Producing' : 'Waiting for power';
+    if (order?.status === 'carrying-ore' || order?.status === 'carrying-bar') return 'Delivering';
+    if (order?.status === 'ready-output') return 'Output ready';
+    if (order) return productionStatusLabel(order);
+    const recipes = this.automaticRecipes.filter(
+      (recipe) =>
+        this.automaticSmeltingMaterial === 'auto' || recipe.id === this.automaticSmeltingMaterial,
+    );
+    if (
+      recipes.length &&
+      recipes.every((recipe) => this.industry.stockTargetReached('furnace', recipe.id))
+    )
+      return 'Stock target reached';
+    if (!this.furnaceHasPower) return 'Waiting for power';
+    if (this.legacySmeltingWaitsForWork) return 'Waiting for Work queue';
+    return `Auto · ${this.machinePriority} priority`;
+  }
+
+  private get legacySmeltingWaitsForWork(): boolean {
+    return (
+      this.machinePriority === 'low' &&
+      (this.production.manualPendingCount > 0 ||
+        this.director.queue.length > 0 ||
+        this.director.activeOrderId !== null ||
+        this.construction.active)
+    );
+  }
+
   setAutomaticSmeltingMaterial(material: AutomaticSmeltingMaterial): void {
     if (
       !this.furnaceRestored ||
@@ -2765,18 +2814,12 @@ export class CrewSession {
       )
     )
       return;
-    if (
-      this.machinePriority === 'low' &&
-      (this.production.manualPendingCount ||
-        this.director.queue.length ||
-        this.director.activeOrderId !== null ||
-        this.construction.active)
-    )
-      return;
+    if (this.legacySmeltingWaitsForWork) return;
     const material = this.automaticSmeltingMaterial;
     const recipe = this.automaticRecipes.find(
       (candidate) =>
         (material === 'auto' || candidate.id === material) &&
+        !this.industry.stockTargetReached('furnace', candidate.id) &&
         this.inventory.view(candidate.input.material).available >= candidate.input.quantity,
     );
     if (!recipe) return;

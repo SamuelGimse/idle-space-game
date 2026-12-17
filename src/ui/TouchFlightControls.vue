@@ -32,7 +32,9 @@ function release(event: globalThis.PointerEvent): void {
   if (code && ![...pointers.values()].includes(code)) emit('flightKey', code, false);
 }
 function turnClick(event: globalThis.MouseEvent, direction: -1 | 1): void {
-  if (event.detail === 0) emit('turn', direction);
+  // Touch clicks can also have detail 0; their pointerdown already turned the ship.
+  const pointer = event instanceof window.PointerEvent && event.pointerType !== '';
+  if (event.detail === 0 && !pointer) emit('turn', direction);
 }
 function brake(): void {
   releaseAll();

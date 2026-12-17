@@ -121,11 +121,17 @@ export class SessionPersistence {
   private record: Checkpoint | null = null;
   private release: (() => void) | undefined;
   private lockTask: Promise<unknown> | undefined;
+  private retiring: Promise<void> = Promise.resolve();
+  private opening: Promise<boolean> | undefined;
   private timer: number | undefined;
   private pending: Promise<void> = Promise.resolve();
   private owner = false;
   private disposed = false;
-  private automatic = false;
+  private suspended = false;
+  private ready = false;
+  private preserveReader = false;
+  private listening = false;
+  private generation = 0;
   private readonly session: CrewSession;
   private readonly slot: string;
   private readonly journal: string;
@@ -157,16 +163,41 @@ export class SessionPersistence {
   }
 
   get writable(): boolean {
-    return this.owner && !this.disposed;
+    return this.owner && this.ready && !this.disposed && !this.suspended;
   }
 
   async open(): Promise<boolean> {
-    if (this.disposed || !this.persistent) return false;
+    if (this.disposed || this.suspended || !this.persistent) return false;
+    if (this.opening) return this.opening;
+    if (this.ready) return false;
+    if (!this.listening) {
+      window.addEventListener('pagehide', this.onPageHide);
+      window.addEventListener('pageshow', this.onPageShow);
+      document.addEventListener('visibilitychange', this.onVisibility);
+      this.listening = true;
+    }
+    const opening = this.activate(this.generation);
+    this.opening = opening;
+    try {
+      return await opening;
+    } finally {
+      if (this.opening === opening) this.opening = undefined;
+    }
+  }
+
+  private current(generation: number): boolean {
+    return !this.disposed && !this.suspended && this.generation === generation;
+  }
+
+  private async activate(generation: number): Promise<boolean> {
+    // A frozen page can return before its previous database writes and lease finish.
+    await this.retiring;
+    if (!this.current(generation)) return false;
     if (navigator.locks) {
       await new Promise<void>((resolve) => {
         this.lockTask = navigator.locks
           .request(this.lock, { ifAvailable: true }, async (lock) => {
-            if (!lock || this.disposed) {
+            if (!lock || !this.current(generation)) {
               resolve();
               return;
             }
@@ -181,31 +212,53 @@ export class SessionPersistence {
           });
       });
     }
-    const loaded = await this.load();
+    if (!this.current(generation)) return false;
+    // Readers can play/export their own divergent game. Only adopting a writer lease
+    // requires replacing that game with the latest checkpoint from another tab.
+    const loaded = this.owner || !this.preserveReader ? await this.load() : false;
+    if (!this.current(generation)) return false;
+    this.ready = true;
     if (this.writable) {
-      this.automatic = true;
       this.timer = window.setInterval(() => {
         void this.save().catch(() => {
           /* File export remains available. */
         });
       }, autosaveInterval);
-      window.addEventListener('pagehide', this.onPageHide);
-      document.addEventListener('visibilitychange', this.onVisibility);
     }
     return loaded;
   }
 
-  private readonly onPageHide = (): void => {
-    this.dispose();
+  private readonly onPageHide = (event: PageTransitionEvent): void => {
+    if (!event.persisted) {
+      this.dispose();
+      return;
+    }
+    if (this.disposed || this.suspended) return;
+    // An unfinished resume must retain the last completed activation's intent.
+    if (this.ready) this.preserveReader = !this.owner;
+    if (this.writable) {
+      // Keep the normal cached-page path synchronous; an active IDB transaction can evict it.
+      const { record, journal } = this.capture();
+      if (!journal) void this.commit(record).catch(() => {});
+    }
+    this.suspended = true;
+    this.deactivate();
+  };
+  private readonly onPageShow = (event: PageTransitionEvent): void => {
+    if (!event.persisted || this.disposed || !this.suspended) return;
+    this.suspended = false;
+    // Reacquire ownership and load a newer writer's checkpoint before allowing any save.
+    void this.open().catch(() => {});
   };
   private readonly onVisibility = (): void => {
-    if (document.hidden && this.automatic && this.writable) {
+    if (document.hidden && this.writable) {
       void this.save().catch(() => {});
     }
   };
 
   async load(): Promise<boolean> {
-    if (!this.persistent) return false;
+    if (!this.persistent || this.disposed || this.suspended) return false;
+    const generation = this.generation;
     const candidates: Checkpoint[] = [];
     try {
       const raw = localStorage.getItem(this.journal);
@@ -228,6 +281,7 @@ export class SessionPersistence {
         /* No compatible local checkpoint. */
       }
     }
+    if (!this.current(generation)) return false;
     const loaded = restoreCheckpoint(this.session, candidates);
     if (!loaded) return false;
     this.record = loaded;
@@ -252,15 +306,19 @@ export class SessionPersistence {
     if (!this.writable)
       throw new Error('Local save is locked or unavailable in this tab. Use Save file.');
     const { record, journal } = this.capture();
+    try {
+      await this.commit(record);
+    } catch (error: unknown) {
+      if (!journal) throw error;
+    }
+  }
+
+  private commit(record: Checkpoint): Promise<void> {
     const commit = this.pending
       .catch(() => {})
       .then(() => writeDatabase(record, this.slot, this.database));
     this.pending = commit;
-    try {
-      await commit;
-    } catch (error: unknown) {
-      if (!journal) throw error;
-    }
+    return commit;
   }
 
   dispose(): void {
@@ -270,13 +328,33 @@ export class SessionPersistence {
       this.capture();
     }
     this.disposed = true;
-    this.automatic = false;
-    window.clearInterval(this.timer);
+    this.deactivate();
+    this.listening = false;
     window.removeEventListener('pagehide', this.onPageHide);
+    window.removeEventListener('pageshow', this.onPageShow);
     document.removeEventListener('visibilitychange', this.onVisibility);
-    // Keep the lease until in-flight database writes are done. The browser also releases it on close.
-    void this.pending.catch(() => {}).finally(() => this.release?.());
-    void this.lockTask;
+  }
+
+  private deactivate(): void {
+    this.generation++;
+    this.ready = false;
+    this.opening = undefined;
+    window.clearInterval(this.timer);
+    this.timer = undefined;
+    this.owner = false;
+    const release = this.release;
+    const lockTask = this.lockTask;
+    const pending = this.pending;
+    this.release = undefined;
+    this.lockTask = undefined;
+    const retiring = this.retiring;
+    this.retiring = (async () => {
+      await retiring;
+      await pending.catch(() => {});
+      // Capture this lease's release; a late completion must never release a new lease.
+      release?.();
+      await lockTask?.catch(() => {});
+    })();
   }
 }
 
