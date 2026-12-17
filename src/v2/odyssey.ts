@@ -271,34 +271,53 @@ import {
   items,
 } from './survivalGear.ts';
 // Fill the forward cap and dorsal collar before using either canopy rail.
-export function socket(index: number, compact: boolean) {
-  const n = compact ? 7 : 3;
-  if (index < n) {
-    const y = (index % 2 ? 1 : -1) * Math.ceil(index / 2) * (compact ? 7 : 16);
-    return { x: 202, y, z: Math.sqrt(31 ** 2 - y * y) + 4, size: compact ? 0.76 : 1.65 };
-  }
-  const j = index - n;
-  if (j < (compact ? 15 : 7)) {
-    const y = (j % 2 ? 1 : -1) * Math.ceil(j / 2) * (compact ? 7.5 : 16);
-    return { x: 103, y, z: Math.sqrt(74 ** 2 - y * y) + 5, size: compact ? 0.8 : 1.7 };
-  }
-  const k = j - (compact ? 15 : 7),
+function socket(index: number, compact: boolean) {
+  const nose = compact ? 7 : 3,
+    collar = compact ? 15 : 7;
+  const side = (i: number) => (i % 2 ? 1 : -1) * Math.ceil(i / 2);
+  if (index < nose)
+    return {
+      x: 202,
+      a: side(index) * (compact ? 0.24 : 0.55),
+      r: radius(202),
+      size: compact ? 0.76 : 1.65,
+    };
+  const j = index - nose;
+  if (j < collar)
+    return { x: 103, a: side(j) * (compact ? 0.11 : 0.235), r: 73.4, size: compact ? 0.8 : 1.7 };
+  const k = j - collar,
     slots = compact ? 14 : 5;
   const x = 124 + (Math.floor(k / 2) % slots) * (compact ? 4.7 : 14);
-  const y = radius(x) * 0.82 + (compact ? Math.floor(k / (2 * slots)) * 7 : 2);
-  return { x, y: (k % 2 ? 1 : -1) * y, z: radius(x) * 0.64 + 5, size: compact ? 0.46 : 1.27 };
+  const a = (k % 2 ? 1 : -1) * (1.01 + (compact ? Math.floor(k / (2 * slots)) * 0.18 : 0));
+  return { x, a, r: radius(x), size: compact ? 0.46 : 1.27 };
+}
+// Bend a small metal wire to the item's outline. Separate paths must not
+// leave a bridge between the disconnected pieces of an icon.
+function wireEmblem(p: Workshop, id: ItemId) {
+  const path = window.document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', items[id].path);
+  const length = path.getTotalLength();
+  const metal =
+    items[id].rarity === 'Rare' ? brass : items[id].rarity === 'Uncommon' ? steel : ceramic;
+  let line: P[] = [];
+  function finish() {
+    if (line.length > 1) {
+      p.line(graphite, 0.72, ...line);
+      p.line(metal, 0.47, ...line.map(([x, y, z]): P => [x, y, z + 0.46]));
+    }
+    line = [];
+  }
+  for (let i = 0; i <= Math.ceil(length); i++) {
+    const { x, y } = path.getPointAtLength(Math.min(i, length));
+    const pt: P = [(x - 12) * 0.39, (12 - y) * 0.39, 1.6];
+    const last = line.at(-1);
+    if (last && Math.hypot(last[0] - pt[0], last[1] - pt[1]) > 0.55) finish();
+    line.push(pt);
+  }
+  finish();
 }
 export function podFitting(id: ItemId, index: number, compact: boolean) {
   const part = assembly('Pod fitting ' + id, (p) => {
-    p.box(dark, 0, 0, 0, 9.5, 7.5, 2);
-    p.box(brass, 0, 0, 1, 9.4, 7.9, 1);
-    const stripe =
-      items[id].rarity === 'Common'
-        ? cold
-        : items[id].rarity === 'Rare'
-          ? amber
-          : new MeshBasicMaterial({ color: 0x73ffd2 });
-    for (const s of twoSides) p.box(stripe, 0, s * 3.7, 1.8, 7.9, 0.7, 0.7);
     switch (id) {
       case 'shades':
         p.box(brass, 0, 0, 2, 10, 1, 1);
@@ -335,15 +354,14 @@ export function podFitting(id: ItemId, index: number, compact: boolean) {
         p.box(steel, 0, 0, 4.2, 1, 4, 0.45);
         break;
       default:
-        for (const y of [-2, 2]) {
-          p.barrel(graphite, 0, y, 2.8, 8, 1.6);
-          p.barrel(brass, 2, y, 2.8, 2, 1.8);
-          p.box(steel, -1, y, 4.4, 2.6, 1.4, 0.7);
-        }
+        wireEmblem(p, id);
     }
   });
-  const { x, y, z, size } = socket(index, compact);
-  part.position.set(x, y, z);
+  const { x, a, r, size } = socket(index, compact);
+  const collar = x === 103;
+  part.rotation.set(-a, collar ? 0.12 : 0.42, 0);
+  const surface = r - size * (id === 'shades' ? 1.4 : 0.9);
+  part.position.set(x, Math.sin(a) * surface, Math.cos(a) * surface);
   part.scale.setScalar(size);
   return part;
 }
