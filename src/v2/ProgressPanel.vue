@@ -132,11 +132,13 @@ const projects = computed(() =>
     >
       <p>
         Choose a focus. Mining, trade, production and exploration fund it automatically.
-        {{
+        <span
+          v-if="!game.survival"
+        >{{
           game.level.lab
             ? 'Lab adds ' + game.level.lab * 5 * copies(game.slots, 'lab') + ' RP/min.'
             : 'Build a lab to earn extra RP.'
-        }}
+        }}</span>
       </p>
       <button
         v-for="s in projects"

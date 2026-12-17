@@ -41,6 +41,7 @@ import {
   price,
   productionSpeed,
   repeatable,
+  type Room,
   room,
   roomStats,
   scanBonus,
@@ -111,11 +112,16 @@ import {
   mineralById,
 } from './minerals.ts';
 import {
+  botMilestones,
+  botsPerTower,
   isMiner,
   miners,
   mountPoint,
   points,
   starter,
+  towerCount,
+  towerLimit,
+  towerName,
 } from './miners.ts';
 import {
   allowed,
@@ -216,6 +222,7 @@ function pauseRun(value: boolean) {
   save();
 }
 function purchaseWeapon(id: WeaponId) {
+  if (g.survival && !g.survival.weapons[id]) return beginAddition({ kind: 'weapon', id });
   if (!buyWeapon(g, id)) return;
   audio.play('solar_panel_deploy');
   save();
@@ -382,8 +389,70 @@ const decks = computed(() => [...new Set(g.bays.map((b) => b.deck))].sort((a, b)
 function address(i: number) {
   return bayName(plan.value.bays[i] ?? baseBay(i));
 }
+type Addition =
+  | { kind: 'weapon'; id: WeaponId }
+  | { kind: 'tower'; drill: boolean }
+  | { kind: 'machine'; id: Room };
+const addition = ref<Addition | null>(null);
+const placement = computed(() => {
+  const a = addition.value;
+  if (a?.kind === 'weapon' && g.survival)
+    return { name: arsenal[a.id].name, cost: weaponPrice(g.survival, a.id) };
+  if (a?.kind === 'tower') return { name: towerName(a.drill), cost: cost(starter) };
+  const id = a?.kind === 'machine' ? a.id : (placing.value ?? 'room');
+  return { name: equipment[id].name, cost: cost(id) };
+});
+function beginAddition(a: Addition) {
+  addition.value = a;
+  placing.value = 'room';
+  compactBuild.value = false;
+  cutaway(false);
+  chooseDirection(options.value[0]?.mode ?? 'Along hull');
+}
+function cancelPlacement() {
+  placing.value = null;
+  addition.value = null;
+}
 function placeRoom(site: Bay) {
-  if (order(g, 'room', plan.value.slots.length, false, site)) placing.value = null;
+  const a = addition.value;
+  const placed =
+    a?.kind === 'weapon'
+      ? buyWeapon(g, a.id, site)
+      : a?.kind === 'tower'
+        ? order(g, starter, plan.value.mounts.indexOf(null), false, site, a.drill)
+        : order(g, a?.id ?? 'room', plan.value.slots.length, false, site);
+  if (!placed) return;
+  if (a) {
+    audio.play('solar_panel_deploy');
+    g.deck = site.deck;
+  }
+  cancelPlacement();
+  save();
+}
+function sectionLabel(i: number) {
+  const b = plan.value.bays[i];
+  if (b?.weapon) return arsenal[b.weapon].name;
+  if (b?.tower !== undefined) return towerName(g.survival?.drillers.includes(b.tower));
+  const id = plan.value.slots[i];
+  return id ? equipment[id].name : 'Empty bay';
+}
+function towerLocation(slot: number) {
+  if (slot === -1) return 'Starter tower';
+  const i = g.bays.findIndex((b) => b.tower === slot);
+  return i < 0 ? points[slot]?.name : address(i);
+}
+function botStats(drill: boolean, stats: Level) {
+  const t = toolPerformance(g, starter, stats, drill);
+  return (
+    (t.reach / 10).toFixed(1) +
+    ' m · ' +
+    (drill ? '3 cuts' : '1 cut') +
+    ' × ' +
+    t.count +
+    ' force · ' +
+    t.interval.toFixed(2) +
+    ' s per cut'
+  );
 }
 const category = ref('Ship');
 const level = computed(() => rank(g.career.xp));
@@ -614,13 +683,15 @@ function toggle(tab: Panel | null) {
   }
   cargoQuery.value = '';
   category.value = tab === 'Build' ? 'Rooms' : g.survival && tab === 'Upgrade' ? 'Combat' : 'Ship';
-  placing.value = null;
+  cancelPlacement();
 }
 function choose(i: Item) {
   g.sell = g.sell.includes(i) ? g.sell.filter((x) => x !== i) : [...g.sell, i];
   unload(g);
 }
 function buy(id: Upgrade, bay?: number) {
+  if (g.survival && panel.value === 'Build' && room(id))
+    return beginAddition({ kind: 'machine', id });
   if (panel.value === 'Upgrade' && isMiner(id) && plan.value.level[id]) {
     order(g, id, id === starter ? -1 : plan.value.mounts.indexOf(id), true);
     return;
@@ -710,6 +781,8 @@ function describeLevel(id: Upgrade, stats: Level) {
     );
   if (id === 'cannon') return '+' + cycleBonus(stats.cannon) + '% reload rate for all tools';
   if (isMiner(id)) {
+    if (g.survival && id === starter)
+      return botsPerTower(stats.drone) + ' per tower · ' + botStats(false, stats);
     return toolSummary(id, toolPerformance(g, id, stats));
   }
   if (g.survival && lineMachine(id))
@@ -774,7 +847,12 @@ const choices = computed(() =>
       return {
         id,
         level: tier,
-        name: copyOf(id) ? 'Additional ' + e.name.toLowerCase() : e.name,
+        name:
+          g.survival && id === starter
+            ? 'Bot towers'
+            : copyOf(id)
+              ? 'Additional ' + e.name.toLowerCase()
+              : e.name,
         limit: unlimited ? Infinity : e.limit,
         bay,
         position:
@@ -798,7 +876,7 @@ const choices = computed(() =>
         cost: cost(id),
         color: isMiner(id) ? miners[id].color : '',
         stats,
-        milestone: isMiner(id) && tier ? milestone(id, tier) : '',
+        milestone: !g.survival && isMiner(id) && tier ? milestone(id, tier) : '',
       };
     }));
 let view: ReturnType<typeof createView> | undefined;
@@ -1502,7 +1580,7 @@ onUnmounted(() => {
           premium(g.level, g.sales, g.career, g.slots)
         }}% sale premium</small>
         <small
-          v-if="saleMultiplier(g) > 1"
+          v-if="!g.survival && saleMultiplier(g) > 1"
         >Fleet &amp; prestige · ×{{ saleMultiplier(g).toFixed(2) }} on new departures</small>
         <div
           class="switch"
@@ -1597,7 +1675,15 @@ onUnmounted(() => {
         <div
           class="metrics"
         >
-          <span>Free power<b>{{ free }} kW</b></span><span>Rooms<b>{{ plan.slots.filter(Boolean).length }} / {{ plan.slots.length }}</b></span><span>Mounts<b>{{ plan.mounts.filter(Boolean).length }} / {{ plan.mounts.length }}</b></span>
+          <span>Free power<b>{{ free }} kW</b></span><template
+            v-if="g.survival"
+          >
+            <span>Sections<b>{{ plan.bays.length }}</b></span><span>Towers<b>{{ towerCount(plan.mounts) }} / {{ towerLimit }}</b></span>
+          </template><template
+            v-else
+          >
+            <span>Rooms<b>{{ plan.slots.filter(Boolean).length }} / {{ plan.slots.length }}</b></span><span>Mounts<b>{{ plan.mounts.filter(Boolean).length }} / {{ plan.mounts.length }}</b></span>
+          </template>
         </div>
         <div
           v-for="job in placing ? [] : crews"
@@ -1607,7 +1693,8 @@ onUnmounted(() => {
           <div
             class="row"
           >
-            <span>#{{ (job.ship ?? 0) + 1 }} · {{ equipment[job.id].name }}</span><b>Installing · {{ Math.ceil(job.left) }}s</b>
+            <span>#{{ (job.ship ?? 0) + 1 }} ·
+              {{ job.drill === undefined ? equipment[job.id].name : towerName(job.drill) }}</span><b>Installing · {{ Math.ceil(job.left) }}s</b>
           </div>
           <span
             class="rail"
@@ -1630,14 +1717,18 @@ onUnmounted(() => {
             v-for="(job, i) in waiting"
             :key="i"
           >
-            {{ i + 1 }} · {{ equipment[job.id].name }}
+            {{ i + 1 }} ·
+            {{ job.drill === undefined ? equipment[job.id].name : towerName(job.drill) }}
           </p>
         </details>
         <template
           v-if="placing"
         >
-          <h3>Place {{ equipment[placing].name }} · ⬡ {{ cost(placing) }}</h3>
-          <p>Click a marker on the ship or pick a location below.</p>
+          <h3>Place {{ placement.name }} · ⬡ {{ placement.cost }}</h3>
+          <p>
+            {{ addition ? 'Hull section included. ' : '' }}Click a marker on the ship or pick a
+            location below.
+          </p>
           <button
             class="line"
             @click="compactBuild = true"
@@ -1823,9 +1914,7 @@ onUnmounted(() => {
                }}</small>
                 <small
                   v-if="o.parent >= 0"
-                >{{
-                  plan.slots[o.parent] ? equipment[plan.slots[o.parent]!].name : 'Empty bay'
-                }}</small> </span><b>⬡ {{ cost('room') }}</b>
+                >{{ sectionLabel(o.parent) }}</small> </span><b>⬡ {{ placement.cost }}</b>
             </button>
           </template>
           <button
@@ -1844,7 +1933,7 @@ onUnmounted(() => {
           </button>
           <button
             class="primary"
-            @click="placing = null"
+            @click="cancelPlacement"
           >
             Back
           </button>
@@ -1859,7 +1948,7 @@ onUnmounted(() => {
               v-for="cat in panel === 'Build'
                 ? ['Rooms', 'Mining', 'Hull']
                 : g.survival
-                  ? ['Combat', 'Ship', 'Rooms', 'Mining', 'Fleet']
+                  ? ['Combat', 'Ship', 'Rooms', 'Mining']
                   : ['Ship', 'Rooms', 'Mining', 'Fleet']"
               :key="cat"
               :class="{ active: category === cat }"
@@ -1872,6 +1961,7 @@ onUnmounted(() => {
             v-if="
               category === 'Rooms' &&
                 panel === 'Build' &&
+                !g.survival &&
                 !plan.slots.includes(null) &&
                 plan.level.room < equipment.room.limit
             "
@@ -1887,7 +1977,7 @@ onUnmounted(() => {
             {{
               panel === 'Build'
                 ? g.survival
-                  ? 'One smelter, one press, one assembler. Upgrade each without a tier limit. Expand under Hull.'
+                  ? 'Each machine adds a hull section. Choose its location, then upgrade it without a level limit.'
                   : 'Select equipment to place in a free bay. Expand the ship under Hull.'
                 : 'Upgrades improve production speed. Batch size grows at milestones.'
             }}
@@ -1905,54 +1995,26 @@ onUnmounted(() => {
           >
             {{
               g.survival
-                ? 'Mining bots fly up to 69.5 m. Drill bots work within 42 m and cut three times per trip. All bays share upgrades.'
+                ? 'Shared level · MK ' +
+                  botMilestones[0] +
+                  ' unlocks 2 bots per tower · MK ' +
+                  botMilestones[1] +
+                  ' unlocks 3. ' +
+                  g.flights.length +
+                  ' / ' +
+                  towerCount(g.mounts) * botsPerTower(g.level.drone) +
+                  ' bots deployed.'
                 : panel === 'Build'
                   ? 'Upgrade your Prospector Bay first. New weapons cost much more than upgrades.'
                   : 'The built-in Prospector Bay returns ore directly. Upgrades improve every matching weapon and penetrate harder minerals. Refit stored weapons for free.'
             }}
           </p>
           <template
-            v-if="g.survival && category === 'Mining' && panel === 'Upgrade'"
-          >
-            <div
-              v-for="slot in [-1, ...g.mounts.flatMap((id, i) => (id === starter ? [i] : []))]"
-              :key="slot"
-              class="line"
-            >
-              <span>{{ slot === -1 ? 'Built-in bay' : points[slot]?.name
-              }}<small>{{
-                g.flights.some((f) => f.slot === slot) ? 'Change applies next trip' : 'Ready'
-              }}</small></span>
-              <div
-                class="switch bot-mode"
-              >
-                <button
-                  :class="{ active: !g.survival.drillers.includes(slot) }"
-                  @click="
-                    setDrill(g, slot, false);
-                    save();
-                  "
-                >
-                  Mining bot
-                </button>
-                <button
-                  :class="{ active: g.survival.drillers.includes(slot) }"
-                  @click="
-                    setDrill(g, slot, true);
-                    save();
-                  "
-                >
-                  Drill bot
-                </button>
-              </div>
-            </div>
-          </template>
-          <template
             v-if="g.survival && category === 'Combat'"
           >
             <p>
-              Sell cargo for weapons. All installed weapons fire together. Damage shown before item
-              bonuses.
+              Choose a hull location for each new weapon. Upgrades keep its position. All weapons
+              fire together.
             </p>
             <button
               v-for="(weapon, id) in arsenal"
@@ -1999,7 +2061,7 @@ onUnmounted(() => {
             </button>
           </template>
           <LegacyPanel
-            v-else-if="category === 'Fleet'"
+            v-else-if="!g.survival && category === 'Fleet'"
             :game="g"
             fleet
             @hire="hire"
@@ -2044,7 +2106,32 @@ onUnmounted(() => {
             v-for="e in choices"
             :key="e.id"
           >
+            <template
+              v-if="g.survival && panel === 'Build' && e.id === starter"
+            >
+              <button
+                v-for="drill in [false, true]"
+                :key="Number(drill)"
+                class="line shop"
+                :disabled="!!e.reason"
+                @click="beginAddition({ kind: 'tower', drill })"
+              >
+                <span
+                  class="detail"
+                ><span
+                   class="name"
+                 >{{ towerName(drill) }}</span>
+                  <small>{{ botStats(drill, plan.level) }}</small>
+                  <small>{{ botsPerTower(plan.level.drone) }} per tower · {{ equipment.drone.watts }} kW
+                    · Hull included</small>
+                  <small
+                    v-if="e.reason"
+                  >{{ e.reason }}</small></span>
+                <b>{{ stored(starter) ? 'Refit' : '⬡ ' + e.cost }}</b>
+              </button>
+            </template>
             <button
+              v-else
               class="line shop"
               :disabled="!!e.reason"
               @click="buy(e.id)"
@@ -2130,9 +2217,44 @@ onUnmounted(() => {
                 :disabled="g.order?.id === e.id || g.queue.some((job) => job.id === e.id)"
                 @click="stow(g, i)"
               >
-                Store {{ e.name }} · {{ points[i]?.name }}
+                Store {{ g.survival ? 'tower' : e.name }} ·
+                {{ g.survival ? towerLocation(i) : points[i]?.name }}
               </button>
             </template>
+          </template>
+          <template
+            v-if="g.survival && category === 'Mining' && panel === 'Upgrade'"
+          >
+            <div
+              v-for="slot in [-1, ...g.mounts.flatMap((id, i) => (id === starter ? [i] : []))]"
+              :key="slot"
+              class="line"
+            >
+              <span>{{ towerLocation(slot)
+              }}<small>{{ botStats(g.survival.drillers.includes(slot), g.level) }}</small></span>
+              <div
+                class="switch bot-mode"
+              >
+                <button
+                  :class="{ active: !g.survival.drillers.includes(slot) }"
+                  @click="
+                    setDrill(g, slot, false);
+                    save();
+                  "
+                >
+                  Mining bot
+                </button>
+                <button
+                  :class="{ active: g.survival.drillers.includes(slot) }"
+                  @click="
+                    setDrill(g, slot, true);
+                    save();
+                  "
+                >
+                  Drill bot
+                </button>
+              </div>
+            </div>
           </template>
         </template>
       </template>

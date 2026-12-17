@@ -326,7 +326,7 @@ export function buildShip(g: Game) {
   const skin = exterior(design);
   skin.add(plant(g.level, g.slots, g.bays, g.design));
   for (const [i, id] of [null, ...g.mounts].entries()) {
-    if (i && !id) continue;
+    if (i && (!id || (g.survival && g.bays.some((b) => b.tower === i - 1)))) continue;
     const { x, y } = mountPoint(i - 1, g.design);
     const ray = new Raycaster(new Vector3(x, y, 255), new Vector3(0, 0, -1));
     skin.updateMatrixWorld(true);

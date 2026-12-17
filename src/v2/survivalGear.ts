@@ -1,6 +1,10 @@
 import type {
   Game,
 } from './game.ts';
+import {
+  addSection,
+  type Bay,
+} from './layout.ts';
 import type {
   Run,
 } from './survival.ts';
@@ -17,6 +21,30 @@ function item(
 }
 // Preserve the IDs from the first Survival saves and their pending choices.
 export const items = {
+  miningSpeed: item(
+    'Carbide teeth',
+    'Common',
+    'M3 3h18v5H3ZM5 8v5l3 6 4-6 4 6 3-6V8M12 8v5',
+    (n) => 'Mining and drill bots cut and reload ' + 25 * n + '% faster.',
+  ),
+  botSpeed: item(
+    'Ion impeller',
+    'Common',
+    'M3 7h9M2 12h6M3 17h9M12 3l9 9-9 9 4-9Z',
+    (n) => 'Bots fly ' + 25 * n + '% faster on both legs of every mining trip.',
+  ),
+  botReach: item(
+    'Beacon array',
+    'Uncommon',
+    'M9 20l3-10 3 10M6 16a8 8 0 1 1 12 0M9 13a4 4 0 1 1 6 0M7 21h10',
+    (n) => 'All mining and drill bots gain ' + 10 * n + ' m of range.',
+  ),
+  botForce: item(
+    'Diamond bit',
+    'Rare',
+    'M2 9l5-6h10l5 6-10 12ZM2 9h20M7 3l5 18 5-18',
+    (n) => 'Every mining or drilling cut gains +' + n + ' force.',
+  ),
   rail: item(
     'Tungsten core',
     'Common',
@@ -114,6 +142,7 @@ export const items = {
   ),
 };
 export type ItemId = keyof typeof items;
+export const miningItems: ItemId[] = ['miningSpeed', 'botSpeed', 'botReach', 'botForce'];
 export const emptyItems = () =>
   Object.fromEntries(Object.keys(items).map((k) => [k, 0])) as Record<ItemId, number>;
 
@@ -199,11 +228,12 @@ export function weaponPrice(r: Run, id: WeaponId) {
   const rank = r.weapons[id] - (id === 'coil' ? 1 : 0);
   return Math.round(arsenal[id].price * (1 + rank * 0.7 + rank * rank * 0.22));
 }
-export function buyWeapon(g: Game, id: WeaponId) {
+export function buyWeapon(g: Game, id: WeaponId, site?: Bay) {
   const r = g.survival;
   if (!r || r.hp <= 0 || r.offers.length || r.weapons[id] >= maxRank) return false;
   const cost = weaponPrice(r, id);
   if (g.credits < cost) return false;
+  if (!r.weapons[id] && addSection(g, site, { weapon: id }) < 0) return false;
   g.credits -= cost;
   r.weapons[id]++;
   return true;

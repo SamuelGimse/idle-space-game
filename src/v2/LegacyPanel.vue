@@ -102,11 +102,7 @@ const rate = computed(() =>
       <p
         v-if="!game.level.smelter"
       >
-        {{
-          game.survival
-            ? 'Install a smelter to open trade routes. Assign mining and drill bots in Upgrade → Mining.'
-            : 'Install your first smelter to hire belt drones and open trade routes.'
-        }}
+        Install your first smelter to hire belt drones and open trade routes.
       </p>
       <p
         v-else-if="!game.survival"

@@ -21,6 +21,13 @@ function tool(
   } as const;
 }
 export const starter = 'drone' as const;
+export const towerLimit = 5;
+export const towerCount = (mounts: readonly (string | null)[]) =>
+  1 + mounts.filter((id) => id === starter).length;
+export const botMilestones = [4, 9] as const;
+export const botsPerTower = (level: number) =>
+  1 + botMilestones.filter((tier) => level >= tier).length;
+export const towerName = (drill = false) => (drill ? 'Drill bot tower' : 'Mining bot tower');
 export const flightTools = {
   pellet: tool('Mass driver', 85, 1, 'Fast projectile · 2 force on impact', '#ffdf9c', 2, 485, 2),
   bounce: tool('Ricochet', 220, 2, 'Bounces between up to 3 rocks', '#72e8ff', 3.5, 510, 2),

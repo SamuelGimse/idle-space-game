@@ -122,16 +122,26 @@ export function profile(id: Miner, n: number) {
   }
   return { rate, reach, count, shots, targets, hops, radius, splash, pulses, interval, bonus };
 }
-export function toolPerformance(g: Game, id: Miner, level = g.level) {
+export function botProfile(g: Game, tier: number, drill = false) {
+  const stats = profile('drone', tier);
+  const perks = g.survival?.levels;
+  const speed = 1 + 0.25 * (perks?.miningSpeed ?? 0);
+  stats.count += perks?.botForce ?? 0;
+  stats.reach = (drill ? 420 : stats.reach) + 100 * (perks?.botReach ?? 0);
+  stats.interval *= (drill ? 0.72 : 1) / speed;
+  return stats;
+}
+export function toolPerformance(g: Game, id: Miner, level = g.level, drill = false) {
   const n = Math.max(0, level[id] - 1);
-  const stats = profile(id, n);
+  const stats = id === 'drone' ? botProfile(g, n, drill) : profile(id, n);
   if (id === 'flare') stats.count += Math.floor(level.solar / 2) * stats.bonus;
   const rate =
     stats.rate +
     cycleBonus(level.cannon) +
     trained('mining', g.mined, g.career) * 5 +
     stage(g.career.points.extraction) * 5;
-  return { ...stats, n, period: miners[id].period / (1 + rate / 100) };
+  const speed = id === 'drone' ? 1 + 0.25 * (g.survival?.levels.miningSpeed ?? 0) : 1;
+  return { ...stats, n, period: miners[id].period / (1 + rate / 100) / speed };
 }
 export function toolSummary(id: Miner, s: ReturnType<typeof toolPerformance>) {
   const power = s.count + ' force';

@@ -4,6 +4,7 @@ import {
   copies,
   engineSpeed,
   equipment,
+  facilities,
   needsSlot,
   type Order,
   power,
@@ -26,6 +27,8 @@ import {
   isMiner,
   type Miner,
   starter,
+  towerCount,
+  towerLimit,
 } from './miners.ts';
 import {
   extract,
@@ -64,6 +67,7 @@ import {
 } from './bots.ts';
 type Mission = { target: Body; left: number; total: number };
 import {
+  addSection,
   baseBay,
   type Bay,
   extensions,
@@ -121,6 +125,7 @@ export type Game = Factory & {
   zoom: number;
 };
 import {
+  fleetCost,
   newFleet,
   newLegacy,
   settle,
@@ -133,6 +138,8 @@ import {
 export const saveKey = 'idle-space-game.flight2.prototype.1';
 export function survivalGame(previous?: Game): Game {
   const g = newGame();
+  g.slots = [];
+  g.bays = [];
   g.survival = newRun(previous?.survival);
   if (previous) g.design = previous.design;
   g.zoom = 0.59;
@@ -389,6 +396,50 @@ export function restore(raw: string | null) {
       for (const job of [game.order, ...game.queue]) {
         if (job && isMiner(job.id)) job.id = starter;
       }
+      // Legacy runs used two invisible starter slots and allowed extra towers.
+      if (
+        !game.order &&
+        game.bays.length === 2 &&
+        game.bays.every((b, i) => !b.built && b.root === i && !game.slots[i])
+      ) {
+        game.slots = [];
+        game.bays = [];
+      }
+      while (game.fleet.routes > 0) {
+        game.fleet.routes--;
+        game.credits += fleetCost(game, 'routes');
+      }
+      for (const id of facilities) {
+        while (game.level[id] > 0) {
+          game.level[id]--;
+          game.credits += price(game.level, id, false, true);
+        }
+        game.slots.forEach((slot, i) => {
+          if (slot === id) game.slots[i] = null;
+        });
+      }
+      let towers = towerCount(game.mounts);
+      for (let i = game.mounts.length - 1; towers > towerLimit && i >= 0; i--) {
+        if (!game.mounts[i]) continue;
+        game.mounts[i] = null;
+        game.stowed.push(starter);
+        towers--;
+      }
+      const jobs = [...(game.order ? [game.order] : []), ...game.queue].filter((job) => {
+        if (facilities.some((id) => id === job.id)) {
+          game.credits += price(game.level, job.id, false, true);
+          return false;
+        }
+        if (job.id === 'room' && !job.reserved && addSection(game, job.site) >= 0)
+          job.reserved = true;
+        if (job.id === starter && job.bay >= 0 && !game.mounts[job.bay] && ++towers > towerLimit) {
+          game.stowed.push(starter);
+          return false;
+        }
+        return true;
+      });
+      game.order = jobs.shift() ?? null;
+      game.queue = jobs;
       game.stowed = game.stowed.map(() => starter);
       game.flights = game.flights.filter((f) => f.kind === starter);
     }
@@ -405,12 +456,12 @@ export function note(g: Game, text: string) {
   g.until = g.time + 4;
 }
 type Layout = Pick<Game, 'level' | 'slots' | 'mounts' | 'bays' | 'solarSides'>;
-function install(layout: Layout, { id, bay, refitLevel, site }: Order) {
+function install(layout: Layout, { id, bay, refitLevel, site, reserved }: Order) {
   if (isMiner(id) && layout.mounts[bay] === null) {
     layout.mounts[bay] = id;
     if (layout.level[id]) return;
   }
-  if (id === 'room') {
+  if (id === 'room' && !reserved) {
     layout.slots.push(null);
     const target = site ?? baseBay(bay);
     layout.bays.push(target);
@@ -476,6 +527,7 @@ function dispatch(g: Game) {
     if (room(id) && g.slots[bay] === undefined) continue;
     if (
       id === 'room' &&
+      !task.reserved &&
       (blockedHull ||
         (target &&
           !extensions(g.bays).some((o) => same(o.site, target) && o.site.via === target.via)))
@@ -509,19 +561,25 @@ export function stow(g: Game, bay: number) {
   g.stowed.push(id);
   setDrill(g, bay, false);
   g.mounts[bay] = null;
+  const section = g.bays.find((b) => b.tower === bay);
+  if (section) Reflect.deleteProperty(section, 'tower');
   if (id !== starter && !g.mounts.includes(id)) g.level[id] = 0;
   g.timers[bay + 1] = 0;
   note(g, equipment[id].name + ' stored · Refit for free in Build');
 }
-export function order(g: Game, id: Upgrade, bay: number, tune = false, site?: Bay) {
+export function order(g: Game, id: Upgrade, bay: number, tune = false, site?: Bay, drill = false) {
   const { level, slots, mounts, bays } = planned(g);
   const stored = isMiner(id) && !tune && g.stowed.includes(id);
-  const copy = level[id] > 0 && (isMiner(id) ? !tune : room(id) && slots[bay] === null);
+  const expand = !!g.survival && room(id) && !tune && (!!site || bay === slots.length);
+  const copy = level[id] > 0 && (isMiner(id) ? !tune : room(id) && (expand || slots[bay] === null));
   if (available(level, slots, id, stored ? Infinity : g.credits, copy, mounts, !!g.survival))
     return false;
   if (isMiner(id)) {
     if (tune ? (bay === -1 ? starter : mounts[bay]) !== id : mounts[bay] !== null) return false;
+  } else if (expand) {
+    bay = slots.length;
   } else if (copy || needsSlot(level, id)) {
+    if (g.survival && room(id)) return false;
     if (id === 'room' ? bay !== slots.length : slots[bay] !== null) return false;
   } else if (room(id) && slots[bay] !== id) return false;
   const task: Order = { id, bay, left: 12 };
@@ -532,6 +590,14 @@ export function order(g: Game, id: Upgrade, bay: number, tune = false, site?: Ba
     const option = extensions(bays).find((o) => same(o.site, target) && o.site.via === target.via);
     if (!option) return false;
     task.site = { ...option.site };
+  }
+  if (g.survival && (expand || id === 'room' || (id === starter && !tune))) {
+    const section = addSection(g, task.site ?? site, id === starter ? { tower: bay } : {});
+    if (section < 0) return false;
+    const target = g.bays[section];
+    if (target) task.site = target;
+    if (id === 'room') task.reserved = true;
+    if (id === starter) task.drill = drill;
   }
   if (stored && isMiner(id)) {
     task.refitLevel = level[id] || g.storedLevels[id] || 1;
@@ -642,6 +708,7 @@ function production(g: Game, dt: number) {
       const { id } = job;
       const copy = room(id) && g.level[id] > 0 && g.slots[job.bay] === null;
       install(g, job);
+      if (job.drill !== undefined) setDrill(g, job.bay, job.drill);
       if (job.site) g.deck = job.site.deck;
       else if (room(id)) g.deck = g.bays[job.bay]?.deck ?? 0;
       if (id === 'workshop') {

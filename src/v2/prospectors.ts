@@ -8,6 +8,10 @@ import {
   mineralById,
   miningDamage,
 } from './minerals.ts';
+import {
+  botsPerTower,
+  towerCount,
+} from './miners.ts';
 import type {
   MiningFlight,
 } from './mining.ts';
@@ -16,18 +20,18 @@ import {
   isOre,
 } from './space.ts';
 import {
-  profile,
+  botProfile,
 } from './toolStats.ts';
-
 const turn = Math.PI * 2;
 const drift = 0.72;
 
 // Leave room for each bay in a reload cycle, even on fast late-game ships.
 export function stagger(g: Game, slot: number, period: number) {
-  const bays = 1 + g.mounts.filter((id) => id === 'drone').length;
+  const bays = towerCount(g.mounts) * (g.survival ? botsPerTower(g.level.drone) : 1);
   if (bays === 1) return period;
   const frame = Math.round(g.time * 30);
-  g.deployDelay = Math.min(1, period / bays) * (0.36 + 0.34 * spaceFraction(slot, frame, 9431));
+  const spacing = g.survival ? Math.min(period, 2.6) : period;
+  g.deployDelay = Math.min(1, spacing / bays) * (0.36 + 0.34 * spaceFraction(slot, frame, 9431));
   return period * (0.96 + 0.08 * spaceFraction(slot, frame, 9432));
 }
 
@@ -38,7 +42,8 @@ function assigned(g: Game, rock: Body) {
 // The list is already filtered for range, ore selection and tool level.
 // Spread the fleet before doubling up. A clicked target gets first claim.
 export function prospect(g: Game, candidates: Body[], slot: number) {
-  if (!g.mounts.includes('drone')) return candidates.slice(0, 1);
+  if (!g.mounts.includes('drone') && (!g.survival || botsPerTower(g.level.drone) === 1))
+    return candidates.slice(0, 1);
   let best: Body | undefined;
   let score = Infinity;
   for (const [i, b] of candidates.entries()) {
@@ -48,7 +53,7 @@ export function prospect(g: Game, candidates: Body[], slot: number) {
     for (const f of crew) {
       const tier = f.tier ?? 0;
       needed -=
-        miningDamage(b.kind, profile('drone', tier).count, tier) * (f.drill ? 3 - f.pulses : 1);
+        miningDamage(b.kind, botProfile(g, tier).count, tier) * (f.drill ? 3 - f.pulses : 1);
     }
     if (needed <= 0) continue;
     if (b.id === g.priority) return [b];

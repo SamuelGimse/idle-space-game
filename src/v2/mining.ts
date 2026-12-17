@@ -15,11 +15,13 @@ import {
   survivalOre,
 } from './minerals.ts';
 import {
+  botsPerTower,
   flies,
   type FlightTool,
   type Miner,
   mountPoint,
   starter,
+  towerLimit,
 } from './miners.ts';
 import {
   canTarget,
@@ -44,6 +46,7 @@ import {
   vicinity,
 } from './space.ts';
 import {
+  botProfile,
   magnetRadius,
   profile,
   toolPerformance,
@@ -62,6 +65,8 @@ export const remaining = (g: Game, b: Body) => g.remaining[b.id] ?? b.stock;
 export type MiningFlight = Point & {
   kind: FlightTool;
   drill?: boolean;
+  launching?: number;
+  landing?: number;
   slot: number;
   tier?: number;
   lane?: number;
@@ -139,10 +144,16 @@ function flyTo(f: MiningFlight, b: Body) {
   f.duration = Math.max(0.24, distance(f, b) / (speeds[f.kind] * speed)) + (f.lane ?? 0) * 0.055;
   f.heading = Math.atan2(b.y - f.y, b.x - f.x);
 }
+import {
+  sectionOrigin,
+} from './layout.ts';
 export function dockPoint(g: Game, slot: number) {
   const mount = mountPoint(slot, g.design);
-  const dx = mount.x * 0.72,
-    dy = -mount.y * 0.72;
+  const index = g.survival ? g.bays.findIndex((b) => b.tower === slot) : -1;
+  if (index >= 0) return sectionOrigin(g, index);
+  const factor = g.survival ? 1 : 0.72;
+  const dx = mount.x * factor,
+    dy = -mount.y * factor;
   const c = Math.cos(g.angle),
     s = Math.sin(g.angle);
   return { x: g.position.x + c * dx - s * dy, y: g.position.y + s * dx + c * dy };
@@ -164,9 +175,13 @@ function fire(g: Game, kind: FlightTool, slot: number, body: Body, tier: number,
     heading: 0,
     ...dockPoint(g, slot),
   };
-  if (g.survival?.drillers.includes(slot)) f.drill = true;
+  if (g.survival?.drillers.includes(slot)) {
+    f.drill = true;
+    f.launching = 0;
+  }
   if (kind === 'drone') f.bearing = openBearing(g, body, slot);
   flyTo(f, body);
+  if (g.survival) f.duration /= 1 + 0.25 * g.survival.levels.botSpeed;
   g.flights.push(f);
 }
 function rocksNear(g: Game, origin: Point, radius: number, f: MiningFlight) {
@@ -181,9 +196,19 @@ function rocksNear(g: Game, origin: Point, radius: number, f: MiningFlight) {
     .sort((a, b) => distance(origin, a) - distance(origin, b));
 }
 function updateFlight(g: Game, f: MiningFlight, dt: number) {
-  f.elapsed += dt;
   const { kind, slot } = f;
-  const stats = profile(kind, f.tier ?? 0);
+  // Hold the bot in the moving lock until the shutters have cleared the opening.
+  if (f.launching !== undefined) {
+    f.launching += dt;
+    const dock = dockPoint(g, slot);
+    f.x = dock.x;
+    f.y = dock.y;
+    f.start = dock;
+    if (f.launching < 0.44) return true;
+    Reflect.deleteProperty(f, 'launching');
+  }
+  f.elapsed += dt;
+  const stats = kind === 'drone' ? botProfile(g, f.tier ?? 0, f.drill) : profile(kind, f.tier ?? 0);
   const eligible = canTarget(g, kind, (f.tier ?? 0) + 1, f.body.kind);
   if (f.phase !== 'home' && !eligible) {
     if (kind === 'drone') f.phase = 'home';
@@ -193,8 +218,18 @@ function updateFlight(g: Game, f: MiningFlight, dt: number) {
   if (f.phase === 'home') {
     const dock = dockPoint(g, slot);
     const d = distance(f, dock);
-    const step = dt * 480 * (g.mounts.includes('drone') ? 1 + 0.12 * Math.cos(f.bearing ?? 0) : 1);
-    if (d < 12 + step) {
+    const step =
+      dt *
+      480 *
+      (1 + 0.25 * (g.survival?.levels.botSpeed ?? 0)) *
+      (g.mounts.includes('drone') ? 1 + 0.12 * Math.cos(f.bearing ?? 0) : 1);
+    if (d < 12 + step || f.landing !== undefined) {
+      if (f.drill) {
+        f.x = dock.x;
+        f.y = dock.y;
+        f.landing = (f.landing ?? 0) + dt;
+        if (f.landing < 0.25) return true;
+      }
       if (isOre(f.body.kind)) collect(g, f.body.kind, f.cargo);
       return false;
     }
@@ -274,7 +309,7 @@ function updateFlight(g: Game, f: MiningFlight, dt: number) {
     f.x = p.x;
     f.y = p.y;
     f.heading = Math.atan2(b.y - f.y, b.x - f.x);
-    if (f.elapsed < stats.interval * (f.drill ? 0.72 : 1)) return true;
+    if (f.elapsed < stats.interval) return true;
     f.cargo += chip(g, b, stats.count, slot, kind, f.tier ?? 0);
     if (f.drill && ++f.pulses < 3 && remaining(g, b)) {
       f.elapsed = 0;
@@ -323,15 +358,30 @@ export function extract(g: Game, dt: number) {
   if (g.deployDelay) g.deployDelay = Math.max(0, g.deployDelay - dt);
   let nearby: Body[] | undefined;
   let depth = 0;
-  for (const [i, id] of [starter, ...g.mounts].entries()) {
+  const towers = [starter, ...g.mounts];
+  // Each lane has its own cooldown. Keep lane zero at the original save indices.
+  const lanes = g.survival ? botsPerTower(g.level.drone) : 1;
+  const capacity = towers.length * lanes;
+  const start = g.survival?.nextBot ?? 0;
+  while (g.timers.length < capacity) g.timers.push(0);
+  for (let j = 0; j < capacity; j++) {
+    const clock = (start + j) % capacity;
+    const i = clock % towers.length,
+      lane = Math.floor(clock / towers.length),
+      id = towers[i];
     if (!id || (g.survival && id !== starter) || (!i && !prospectorReady(g))) continue;
-    const left = (i ? (g.timers[i] ?? 0) : g.cooldown) - dt;
-    if (i) g.timers[i] = left;
+    const left = (clock ? (g.timers[clock] ?? 0) : g.cooldown) - dt;
+    if (clock) g.timers[clock] = left;
     else g.cooldown = left;
-    if (left > 0 || (flies(id) && g.flights.some((f) => f.slot === i - 1))) continue;
+    if (
+      left > 0 ||
+      (flies(id) &&
+        g.flights.some((f) => f.slot === i - 1 && (!g.survival || (f.lane ?? 0) === lane)))
+    )
+      continue;
     if (id === 'drone' && g.deployDelay) continue;
-    const performance = toolPerformance(g, id);
-    if (g.survival?.drillers.includes(i - 1)) performance.reach = 420;
+    if (g.survival && g.flights.length >= towerLimit * lanes) continue;
+    const performance = toolPerformance(g, id, g.level, g.survival?.drillers.includes(i - 1));
     const needed = Math.ceil(performance.reach / span);
     if (!nearby || needed > depth) {
       depth = needed;
@@ -353,11 +403,11 @@ export function extract(g: Game, dt: number) {
       id === 'drone'
         ? prospect(g, candidates, i - 1)
         : candidates.slice(0, Math.max(performance.targets, performance.shots));
-    if (!i) g.aim = rocks[0] ?? null;
+    if (!clock) g.aim = rocks[0] ?? null;
     if (flies(id)) {
-      for (let lane = 0; lane < performance.shots && rocks.length; lane++) {
-        const rock = rocks[lane % rocks.length];
-        if (rock) fire(g, id, i - 1, rock, performance.n, lane);
+      for (let shot = 0; shot < performance.shots && rocks.length; shot++) {
+        const rock = rocks[shot % rocks.length];
+        if (rock) fire(g, id, i - 1, rock, performance.n, g.survival ? lane : shot);
       }
     } else
       for (const b of rocks) {
@@ -372,10 +422,11 @@ export function extract(g: Game, dt: number) {
     // Carry fractional reload time so very fast upgrades still change throughput at 30 Hz.
     let delay = 0.2;
     if (rocks.length) {
+      if (g.survival) g.survival.nextBot = (clock + 1) % capacity;
       const period = performance.period / (1 + bonus(g, 'miningDrone'));
       delay = (id === 'drone' ? stagger(g, i - 1, period) : period) + Math.max(left, -dt);
     }
-    if (i) g.timers[i] = delay;
+    if (clock) g.timers[clock] = delay;
     else g.cooldown = delay;
   }
   for (let i = g.fragments.length - 1; i >= 0; i--) {

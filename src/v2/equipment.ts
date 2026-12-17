@@ -6,6 +6,8 @@ import {
   isMiner,
   miners,
   starter,
+  towerCount,
+  towerLimit,
 } from './miners.ts';
 export const equipment = {
   smelter: {
@@ -212,6 +214,8 @@ export type Order = {
   bay: number;
   left: number;
   refitLevel?: number;
+  drill?: boolean;
+  reserved?: boolean;
 };
 export const repeatable = (id: Upgrade) => room(id) || isMiner(id);
 export function copies(slots: readonly (Room | null)[], id: Room) {
@@ -372,8 +376,7 @@ export function survivalEquipment(id: Upgrade) {
     (!isMiner(id) || id === starter) &&
     id !== 'cannon' &&
     id !== 'magnet' &&
-    id !== 'hangar' &&
-    (!machine(id) || lineMachine(id))
+    (!room(id) || lineMachine(id))
   );
 }
 export function available(
@@ -386,6 +389,8 @@ export function available(
   survival = false,
 ) {
   const data = equipment[id];
+  if (survival && id === starter && copy && towerCount(mounts) >= towerLimit)
+    return 'All five towers installed or queued';
   if (survival && !survivalEquipment(id)) return 'Unavailable in Survival';
   if (survival && machine(id)) {
     if (copy) return 'Already installed';
@@ -400,7 +405,7 @@ export function available(
   if (id === 'forge' && !level.chamber) return 'Needs ion chamber';
   if ((!level[id] || copy) && data.watts > power(level, slots, mounts).free)
     return 'Needs ' + data.watts + ' kW free';
-  if (room(id) && (!level[id] || copy) && !slots.includes(null))
+  if (!survival && room(id) && (!level[id] || copy) && !slots.includes(null))
     return level.room >= equipment.room.limit ? 'All bays occupied' : 'Build a hull extension';
   if (credits < price(level, id, copy, survival))
     return 'Need ' + (price(level, id, copy, survival) - credits) + ' more credits';

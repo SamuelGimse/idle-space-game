@@ -741,13 +741,28 @@ export function plant(level: Level, slots: (Room | null)[], bays: Bay[], design 
   group.name = 'Service modules';
   group.add(stationFrame(bays, false));
   for (const [i, id] of slots.entries()) {
-    if (i < 2 && !id && !bays.slice(2).some((b) => b.root === i)) continue;
+    if (i < 2 && !bays[i]?.built && !id && !bays.slice(2).some((b) => b.root === i)) continue;
     const vertical = hasLift(bays, i) ? Math.sign(bays[i]?.deck ?? 0) : 0;
     const { x, y, z } = bayPoint(i, design, bays);
     const core = axial(bays[i]);
     const link = bays[i]?.via !== undefined;
+    const section = bays[i];
+    const mount = section?.weapon ? 'weapon' : section?.tower !== undefined ? 'tower' : '';
     const pod = assembly(
-      'Lock ' + i + ' ' + !!id + ' ' + vertical + ' ' + Math.sign(y) + ' ' + core + ' ' + link,
+      'Lock ' +
+        mount +
+        ' ' +
+        i +
+        ' ' +
+        !!id +
+        ' ' +
+        vertical +
+        ' ' +
+        Math.sign(y) +
+        ' ' +
+        core +
+        ' ' +
+        link,
       (p) => {
         if (vertical) {
           for (const side of twoSides) {
@@ -763,8 +778,36 @@ export function plant(level: Level, slots: (Room | null)[], bays: Bay[], design 
         }
         bayWindows(p, Math.sign(y) || 1, false, !id);
         if (!id) {
-          p.barrel(wrapped, 0, 0, 0, 59, 22);
+          p.barrel(mount ? graphite : wrapped, 0, 0, 0, 59, 22);
           for (const a of [-30, 30]) p.rim(steel, a, 0, 0, 22, 2);
+          if (mount) {
+            if (mount === 'weapon') {
+              // A low armored gun deck with a recessed traverse ring and two heat sinks.
+              p.add(dark, new CylinderGeometry(25, 31, 13, 8).rotateX(pi / 2), 0, 0, 15);
+              p.add(graphite, new CylinderGeometry(22, 25, 6, 8).rotateX(pi / 2), 0, 0, 24);
+              p.add(rust, new TorusGeometry(18, 2, 8, 48), 0, 0, 27);
+              p.disc(steel, 0, 0, 29, 14, 6);
+              for (const side of twoSides) {
+                p.box(dark, side * 25, 0, 15, 12, 35, 14);
+                p.box(rust, side * 25, 0, 23, 11, 31, 3);
+                for (let j = -3; j <= 3; j++) p.box(graphite, side * 25, j * 4, 25, 8, 2, 1.5);
+                for (const x of [-8, 0, 8]) p.box(amber, x, side * 21, 25, 5, 1, 1);
+              }
+              return;
+            }
+            const trim = brass;
+            p.disc(dark, 0, 0, 23, 19, 12);
+            p.disc(trim, 0, 0, 29, 18, 2);
+            p.disc(graphite, 0, 0, 31, 16, 2);
+            for (const side of twoSides) {
+              p.rim(dark, side * 23, 0, 0, 22, 2.2);
+              p.rim(trim, side * 27, 0, 0, 22, 1.2);
+              p.box(steel, side * 22, 0, 22, 7, 27, 4);
+              for (let j = -2; j <= 2; j++) p.box(dark, side * 22, j * 4, 24, 6, 2, 1);
+              p.box(cold, side * 22, Math.sign(y) * 15, 23, 6, 1.5, 2);
+              p.line(trim, 1.2, [side * 26, -12, 17], [side * 17, -12, 23], [side * 12, -9, 26]);
+            }
+          }
         }
       },
     );
@@ -884,6 +927,67 @@ export function lightCannon() {
     p.rim(steel, 26, 0, 9, 2.8, 0.5);
     p.box(amber, -8, 0, 14.2, 1, 6, 0.6);
   });
+}
+// The launch rail is fixed relative to the hull. Each lane has its own
+// cradle, while drill bots use a shared circular airlock with sliding shutters.
+export function botTower(drill: boolean, count: number) {
+  const tower = assembly('Bot dock ' + drill + ' ' + count, (p) => {
+    if (drill) {
+      p.disc(steel, 0, 0, 1, 19, 4);
+      p.disc(dark, 0, 0, 4, 17, 4);
+      p.add(brass, new TorusGeometry(15, 1.6, 7, 48), 0, 0, 6);
+      p.add(amber, new TorusGeometry(12, 0.6, 6, 36), 0, 0, 6.5);
+      for (let i = 0; i < 12; i++) {
+        const angle = (pi * i) / 6;
+        p.disc(steel, 17 * Math.cos(angle), 17 * Math.sin(angle), 5, 1, 3);
+      }
+      for (const side of twoSides) {
+        p.barrel(steel, 0, side * 14, 10, 48, 1.5);
+        for (const x of [-21, 21]) p.barrel(rust, x, side * 14, 10, 6, 2.5);
+      }
+      for (let i = 0; i < count; i++) p.box(amber, (i - (count - 1) / 2) * 5, -18, 8, 3, 1.5, 2);
+    } else {
+      p.box(graphite, 0, 0, 2, 36, 31, 6);
+      for (const side of twoSides) {
+        p.barrel(brass, 0, side * 15, 7, 39, 3.1);
+        for (const x of [-13, 13]) p.rim(dark, x, side * 15, 7, 3.4, 1);
+      }
+      for (let i = 0; i < count; i++) {
+        const y = (i - (count - 1) / 2) * 9;
+        p.box(dark, 0, y, 6, 41, 8, 5);
+        for (const side of twoSides) p.box(steel, 0, y + side * 3, 9, 41, 1, 2);
+        p.box(cold, 3, y, 9, 27, 1.3, 1);
+        p.box(foil, -15, y, 10, 8, 6, 6);
+        p.box(cold, 20, y, 9, 2, 5, 1);
+      }
+    }
+  });
+  if (drill)
+    for (const side of twoSides) {
+      const leaf = assembly('Shutter ' + side, (p) => {
+        p.add(
+          graphite,
+          new CylinderGeometry(14, 14, 3, 24, 1, false, side === 1 ? 0 : pi, pi).rotateX(pi / 2),
+          0,
+          0,
+          10,
+        );
+        for (const x of [3, 7, 11]) {
+          const h = Math.sqrt(14 * 14 - x * x);
+          p.box(x === 7 ? brass : steel, side * x, 0, 12, 3.5, h * 1.86, 1.5);
+        }
+        p.box(dark, side * 1, 0, 13, 1.3, 24, 1);
+        p.box(amber, side * 1, 0, 14, 0.9, 9, 0.7);
+      });
+      tower.add(leaf);
+    }
+  return tower;
+}
+export function setShutters(tower: Group, opening: number) {
+  for (const side of twoSides) {
+    const leaf = tower.getObjectByName('Shutter ' + side);
+    if (leaf) leaf.position.x = side * (0.15 + 13 * opening);
+  }
 }
 export function extractor(id: Miner, tier: number) {
   const level = Math.min(4, tier);
@@ -1187,7 +1291,7 @@ export function machinery(level: Level, slots: (Room | null)[], bays: Bay[], des
     );
   }
   for (const [i, id] of slots.entries()) {
-    if (i < 2 && !id && !bays.slice(2).some((b) => b.root === i)) continue;
+    if (i < 2 && !bays[i]?.built && !id && !bays.slice(2).some((b) => b.root === i)) continue;
     const vertical = hasLift(bays, i) ? Math.sign(bays[i]?.deck ?? 0) : 0;
     const { x, y, z } = bayPoint(i, design, bays);
     const core = axial(bays[i]);

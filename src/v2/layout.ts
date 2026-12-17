@@ -1,6 +1,19 @@
+import type {
+  Game,
+} from './game.ts';
+import type {
+  WeaponId,
+} from './survivalGear.ts';
+type Attachment = { tower?: number; weapon?: WeaponId };
 // A column is attached to a hardpoint on the hull. Rows extend away
 // from the centreline. Decks are numbered from zero in the simulation.
-export type Bay = { root: number; row: number; deck: number; via?: number };
+export type Bay = Attachment & {
+  built?: boolean;
+  root: number;
+  row: number;
+  deck: number;
+  via?: number;
+};
 export const roots = [
   { x: -42, y: 75, name: 'Port midship' },
   { x: 42, y: -76, name: 'Starboard forward' },
@@ -112,4 +125,30 @@ export function shown(bays: Bay[], i: number, top: number) {
     (b.deck <= top &&
       !bays.some((o) => o.root === b.root && o.row === b.row && o.deck > b.deck && o.deck <= top))
   );
+}
+
+// Survival purchases reserve the physical hull immediately. Mechanics can then
+// work in parallel without changing the indices of later purchases.
+export function addSection(g: Game, site?: Bay, gear: Attachment = {}) {
+  const options = extensions(g.bays);
+  const option = site
+    ? options.find((o) => same(o.site, site) && site.via === o.site.via)
+    : options[0];
+  if (!option) return -1;
+  const index = g.bays.length;
+  g.bays.push({ ...option.site, built: true, ...gear });
+  g.slots.push(null);
+  const pair = pairRoot(option.site);
+  if (pair !== null) {
+    g.bays.push({ ...baseBay(pair), built: true });
+    g.slots.push(null);
+  }
+  return index;
+}
+export function sectionOrigin(g: Game, index: number) {
+  if (index < 0) return g.position;
+  const { x, y } = bayPoint(index, g.design, g.bays);
+  const c = Math.cos(g.angle),
+    s = Math.sin(g.angle);
+  return { x: g.position.x + c * x + s * y, y: g.position.y + s * x - c * y };
 }

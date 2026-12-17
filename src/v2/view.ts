@@ -76,6 +76,7 @@ import {
   mineralById,
 } from './minerals.ts';
 import {
+  botsPerTower,
   flies,
   isMiner,
   miners,
@@ -97,11 +98,13 @@ import {
   spaceModel,
 } from './models.ts';
 import {
+  botTower,
   extractor,
   flyingModel,
   lightCannon,
   panelCenter,
   Prospector,
+  setShutters,
 } from './odyssey.ts';
 import {
   paintSprite,
@@ -231,6 +234,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
         ['mortar', 'bomb', -41, -24],
         ['tesla', 'arc', 42, 23],
         ['lance', 'lance', 42, -23],
+        ['saw', 'saw', 0, 25],
       ] as const
     ).map(([id, tool, x, y]) => {
       const part = extractor(tool, 1);
@@ -270,7 +274,14 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       const overRock =
         f.kind === 'drone' ? 1 - MathUtils.smoothstep(distance(f, f.body), r * 0.75, r + 30) : 1;
       const clearance = 14 + r * Math.max(overRock, Math.sin(Math.PI * approach));
-      const z = 50 + (-104 + clearance - 50) * approach + (f.lift ?? 0);
+      const dock = g.survival && f.kind === 'drone' ? turrets.get(f.slot) : undefined;
+      const emerge =
+        f.launching !== undefined
+          ? MathUtils.smoothstep(f.launching, 0.23, 0.44)
+          : 1 - MathUtils.smoothstep(f.landing ?? 0, 0, 0.25);
+      const height = dock ? dock.position.z + 8 + 27 * emerge : 50;
+      obj.visible = emerge > 0;
+      const z = height + (-104 + clearance - height) * approach + (f.lift ?? 0);
       if (f.kind === 'seeker') {
         const trail = trails.get(f) ?? [];
         if (g.time - (trail[0]?.time ?? -1) >= 0.013) {
@@ -321,7 +332,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
   let width = 0,
     height = 0,
     scale = 1,
-    signature = g.design + JSON.stringify([g.level, g.slots, g.solarSides]),
+    signature = g.design + JSON.stringify([g.level, g.slots, g.bays, g.solarSides]),
     lastSector = '';
   const position = new Vector3();
   function screen(o: Group) {
@@ -443,13 +454,17 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
   let toolLayout = '';
   function animateShip() {
     const layout =
-      g.level[starter] + '/' + g.mounts.map((id) => (id ? id + g.level[id] : '')).join(',');
+      (g.survival?.drillers.join(',') ?? '') +
+      '|' +
+      g.level[starter] +
+      '/' +
+      g.mounts.map((id) => (id ? id + g.level[id] : '')).join(',');
     if (toolLayout !== layout) {
       for (const gun of turrets.values()) frame.remove(gun);
       turrets.clear();
       toolLayout = layout;
     }
-    const k = g.design + JSON.stringify([g.level, g.slots, g.solarSides]);
+    const k = g.design + JSON.stringify([g.level, g.slots, g.bays, g.solarSides]);
     if (k !== signature) {
       signature = k;
       frame.remove(deck);
@@ -504,33 +519,38 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     for (const task of jobs) {
       const index = task.ship ?? 0;
       const repairs = (fleet[index] ??= repairCrew(frame, index));
+      const tower = isMiner(task.id) ? g.bays.findIndex((b) => b.tower === task.bay) : -1;
       const slot =
-        room(task.id) || task.id === 'room'
-          ? bayPoint(task.bay, g.design, g.bays, task.site)
-          : task.id === 'pod'
-            ? g.design
-              ? podPort
-              : { x: -42, y: -67 }
-            : task.id === 'cannon' || isMiner(task.id)
-              ? mountPoint(isMiner(task.id) ? task.bay : -1, g.design)
-              : task.id === 'solar' || task.id === 'cells'
-                ? panelCenter(task.id === 'solar' ? g.level.solar + 1 : 0, g.level.cells, g.bays, [
-                  ...g.solarSides,
-                  task.bay < 0 ? -1 : 1,
-                ])
-                : {
-                  x:
-                    task.id === 'engine'
-                      ? -190 - aftLength(g.bays)
-                      : task.id === 'bridge'
-                        ? 158
-                        : task.id === 'quarters'
-                          ? 50
-                          : task.id === 'pip'
-                            ? 0
-                            : -126 - aftLength(g.bays),
-                  y: 0,
-                };
+        tower >= 0
+          ? bayPoint(tower, g.design, g.bays)
+          : room(task.id) || task.id === 'room'
+            ? bayPoint(task.bay, g.design, g.bays, task.site)
+            : task.id === 'pod'
+              ? g.design
+                ? podPort
+                : { x: -42, y: -67 }
+              : task.id === 'cannon' || isMiner(task.id)
+                ? mountPoint(isMiner(task.id) ? task.bay : -1, g.design)
+                : task.id === 'solar' || task.id === 'cells'
+                  ? panelCenter(
+                    task.id === 'solar' ? g.level.solar + 1 : 0,
+                    g.level.cells,
+                    g.bays,
+                    [...g.solarSides, task.bay < 0 ? -1 : 1],
+                  )
+                  : {
+                    x:
+                      task.id === 'engine'
+                        ? -190 - aftLength(g.bays)
+                        : task.id === 'bridge'
+                          ? 158
+                          : task.id === 'quarters'
+                            ? 50
+                            : task.id === 'pip'
+                              ? 0
+                              : -126 - aftLength(g.bays),
+                    y: 0,
+                  };
       repairs.update(g, slot, roof, task, jobs.length);
     }
     fleet.forEach((crew, index) => {
@@ -599,10 +619,17 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     }
     const skin = deck.getObjectByName('Outer skin');
     const covered = roof;
+    function onSection(part: Group, i: number) {
+      const pt = bayPoint(i, g.design, g.bays);
+      part.position.set(pt.x, pt.y, pt.z + (covered ? 32 : 7));
+      part.visible = shown(g.bays, i, covered ? Infinity : g.deck);
+    }
     if (defense && g.survival) {
       for (const { part, id } of battery) {
         const rank = g.survival.weapons[id];
         part.visible = covered && rank > 0;
+        const i = g.bays.findIndex((b) => b.weapon === id);
+        if (rank && i >= 0) onSection(part, i);
         part.rotation.z = g.angle - g.survival.bearing;
         part.scale.setScalar(0.8 + 0.035 * rank);
       }
@@ -678,7 +705,10 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       if (!id) continue;
       let turret = turrets.get(slot);
       if (!turret) {
-        turret = extractor(id, g.level[id] - 1);
+        turret = g.survival
+          ? botTower(g.survival.drillers.includes(slot), botsPerTower(g.level.drone))
+          : extractor(id, g.level[id] - 1);
+        if (g.survival && slot === -1) turret.scale.setScalar(0.76);
         frame.add(turret);
         turrets.set(slot, turret);
       }
@@ -692,6 +722,30 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
         covered || !g.design ? (mount?.position.y ?? pt.y) : pt.y,
         covered ? h : 14,
       );
+      if (g.survival && slot >= 0) {
+        const section = g.bays.findIndex((b) => b.tower === slot);
+        if (section >= 0) onSection(turret, section);
+      }
+      if (g.survival) {
+        if (g.survival.drillers.includes(slot)) {
+          const dock = dockPoint(g, slot);
+          let opening = 0;
+          for (const f of g.flights) {
+            if (f.slot !== slot) continue;
+            if (f.launching !== undefined)
+              opening = Math.max(opening, MathUtils.smoothstep(f.launching, 0, 0.28));
+            else if (
+              (f.phase === 'out' && f.elapsed < 0.14) ||
+              (f.phase === 'home' && distance(f, dock) < 170)
+            )
+              opening = 1;
+          }
+          if (opening >= 1) turret.userData.openedAt = g.time;
+          const age = g.time - Number(turret.userData.openedAt ?? -1);
+          setShutters(turret, Math.max(opening, 1 - MathUtils.smoothstep(age, 0.07, 0.43)));
+        }
+        continue;
+      }
       const aim =
         g.flights.find((f) => f.slot === slot)?.body ??
         g.hits.findLast((h) => h.slot === slot)?.body ??

@@ -194,6 +194,7 @@ export function paintBattle(
   }
   for (const shell of r.shells) {
     const p = at(shell),
+      source = shell.origin ? at(shell.origin) : center,
       size = scale * shell.radius;
     c.lineWidth = 1.4;
     c.setLineDash([8, 7]);
@@ -201,10 +202,10 @@ export function paintBattle(
     c.setLineDash([]);
     circle(p, (size * shell.delay) / 0.65, '#ffd891');
     const q = {
-      x: p.x + ((center.x - p.x) * shell.delay) / 0.65,
+      x: p.x + ((source.x - p.x) * shell.delay) / 0.65,
       y:
         p.y +
-        ((center.y - p.y) * shell.delay) / 0.65 -
+        ((source.y - p.y) * shell.delay) / 0.65 -
         70 * Math.sin((Math.PI * shell.delay) / 0.65),
     };
     circle(q, 5, '#ff9a50', true);

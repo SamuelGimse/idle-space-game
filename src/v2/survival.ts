@@ -5,6 +5,9 @@ import type {
   Game,
 } from './game.ts';
 import {
+  sectionOrigin,
+} from './layout.ts';
+import {
   distance,
   type Point,
 } from './space.ts';
@@ -15,6 +18,7 @@ import {
   emptyItems,
   type ItemId,
   items,
+  miningItems,
   newWeapons,
   type WeaponId,
 } from './survivalGear.ts';
@@ -64,9 +68,10 @@ export type Run = {
   bearing: number;
   reload: number;
   drillers: number[];
+  nextBot: number;
   weapons: Record<WeaponId, number>;
   timers: Partial<Record<WeaponId, number>>;
-  shells: (Point & { delay: number; radius: number; damage: number })[];
+  shells: (Point & { origin?: Point; delay: number; radius: number; damage: number })[];
   strikes: number;
   surge: number;
   fired: number;
@@ -97,6 +102,7 @@ export function newRun(previous?: Run): Run {
     bearing: 0,
     reload: 0,
     drillers: [],
+    nextBot: 0,
     weapons: newWeapons(),
     timers: {},
     shells: [],
@@ -115,7 +121,12 @@ export function newRun(previous?: Run): Run {
 }
 export const wave = (r: Run) => 1 + Math.floor(r.time / 30);
 export const hull = (r: Run) => 100 + 25 * r.levels.hull;
-export const needed = (r: Run) => 4 + Math.floor((r.level - 1) * 1.65);
+// Keep the opening four kills. Each subsequent level increases the cost
+// by two more XP than the previous increase as the swarm grows.
+export function needed(r: Run) {
+  const n = r.level - 1;
+  return 4 + n * (n + 3);
+}
 export const clock = (t: number) =>
   Math.floor(t / 60)
     .toString()
@@ -134,15 +145,22 @@ function levelUp(r: Run) {
   );
   // A reliable damage option before the first shipment, then weighted salvage.
   if (r.level <= 3) r.offers.push(...pool.splice(pool.indexOf('rail'), 1));
+  if (r.level === 2) r.offers.push(...pool.splice(pool.indexOf('miningSpeed'), 1));
   const weights = { Common: 6, Uncommon: 4, Rare: 2 };
   while (r.offers.length < 3) {
+    // One mining option at most, with a guaranteed one every third level.
+    const mining = r.offers.some((id) => miningItems.includes(id));
+    const guarantee = !mining && r.level % 3 === 2 && r.offers.length === 2;
+    const candidates = pool.filter((id) =>
+      mining ? !miningItems.includes(id) : !guarantee || miningItems.includes(id));
     let roll =
       spaceFraction(r.seed, r.level, 452 + r.offers.length) *
-      pool.reduce((sum, id) => sum + weights[items[id].rarity], 0);
-    const i = pool.findIndex((id) => (roll -= weights[items[id].rarity]) < 0);
-    const pick = pool.splice(i, 1)[0];
+      candidates.reduce((sum, id) => sum + weights[items[id].rarity], 0);
+    const i = candidates.findIndex((id) => (roll -= weights[items[id].rarity]) < 0);
+    const pick = candidates[i];
     if (!pick) break;
     r.offers.push(pick);
+    pool.splice(pool.indexOf(pick), 1);
   }
 }
 export function equip(r: Run, id: ItemId) {
@@ -163,6 +181,7 @@ export const warningTime = 0.72;
 export function restoreSwarm(r: Run) {
   r.levels = { ...emptyItems(), ...r.levels };
   r.drillers ??= [];
+  r.nextBot ??= 0;
   r.weapons ??= newWeapons();
   r.timers ??= {};
   r.shells ??= [];
@@ -310,8 +329,12 @@ function attack(g: Game, r: Run, dt: number) {
     const wait = Math.max(0, (r.timers[id] ?? 0) - dt);
     r.timers[id] = wait;
     if (wait > 0) continue;
+    const origin = sectionOrigin(
+      g,
+      g.bays.findIndex((b) => b.weapon === id),
+    );
     const range = arsenal[id].range + extra;
-    const targets = live.filter((e) => e.hp > 0 && distance(e, p) < range);
+    const targets = live.filter((e) => e.hp > 0 && distance(e, origin) < range);
     const first = targets[0];
     if (!first) continue;
     r.timers[id] = cadence(r, id);
@@ -322,8 +345,8 @@ function attack(g: Game, r: Run, dt: number) {
         const side = i % 2 ? 1 : -1,
           a = g.angle + side * (1.6 + 0.18 * i);
         r.shots.push({
-          x: p.x + 45 * Math.cos(a),
-          y: p.y + 45 * Math.sin(a),
+          x: origin.x + 9 * Math.cos(a),
+          y: origin.y + 9 * Math.sin(a),
           vx: 300 * Math.cos(a),
           vy: 300 * Math.sin(a),
           life: 3 + extra / 450,
@@ -334,18 +357,21 @@ function attack(g: Game, r: Run, dt: number) {
         });
       }
     } else if (id === 'lance') {
-      const a = Math.atan2(first.y - p.y, first.x - p.x),
+      const a = Math.atan2(first.y - origin.y, first.x - origin.x),
         c = Math.cos(a),
         s = Math.sin(a);
-      effect(r, p, 'beam', 10 + 4 * rank, { x: p.x + range * c, y: p.y + range * s });
+      effect(r, origin, 'beam', 10 + 4 * rank, {
+        x: origin.x + range * c,
+        y: origin.y + range * s,
+      });
       for (const e of targets) {
-        const dx = e.x - p.x,
-          dy = e.y - p.y;
+        const dx = e.x - origin.x,
+          dy = e.y - origin.y;
         if (dx * c + dy * s >= 0 && Math.abs(dx * s - dy * c) < e.radius + 10 + 4 * rank)
           impact(r, e, 13 + 7 * rank);
       }
     } else if (id === 'tesla') {
-      let prev: Point = p;
+      let prev: Point = origin;
       const used = new Set<number>();
       for (let i = 0; i < rank + 2; i++) {
         const last = prev;
@@ -369,6 +395,7 @@ function attack(g: Game, r: Run, dt: number) {
       const x = group.x + Math.cos(group.heading) * 50,
         y = group.y + Math.sin(group.heading) * 50;
       r.shells.push({
+        origin: { ...origin },
         x,
         y,
         radius: 140 + 15 * rank,

@@ -84,7 +84,7 @@ export function fleetCost(f: Factory, id: FleetItem) {
   return Math.round(id === 'drones' ? 240 * 1.45 ** f.fleet.drones : 1200 * 1.32 ** f.fleet.routes);
 }
 export function buyFleet(f: Factory, id: FleetItem) {
-  if (f.survival && id === 'drones') return false;
+  if (f.survival) return false;
   const price = fleetCost(f, id);
   if (!f.level.smelter || !Number.isFinite(price) || f.credits < price) return false;
   f.credits -= price;
@@ -95,6 +95,7 @@ export function routeMultiplier(n: number) {
   return 1.1 ** n * 1.5 ** Math.floor(n / 10);
 }
 export function saleMultiplier(f: Factory) {
+  if (f.survival) return 1;
   return routeMultiplier(f.fleet.routes) * (1 + legacyBonus(f.legacy) / 100);
 }
 
