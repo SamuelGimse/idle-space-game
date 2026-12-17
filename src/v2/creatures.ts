@@ -5,7 +5,6 @@ import {
   IcosahedronGeometry,
   type Material,
   MeshBasicMaterial,
-  MeshStandardMaterial,
   SphereGeometry,
   TubeGeometry,
   Vector3,
@@ -24,26 +23,14 @@ import {
 } from './survival.ts';
 
 export const colors = {
-  hound: '#ff694c',
-  ray: '#ed75ff',
-  brood: '#ff4679',
-  ram: '#ffbb54',
-  warden: '#ff9d46',
+  hound: '#d88865',
+  ray: '#a8c3c4',
+  brood: '#d88865',
+  ram: '#dbaf74',
+  warden: '#e7a463',
 };
 const templates = new Map<EnemyType, Group>();
 type Joint = [number, number, number];
-function bulb(
-  p: Workshop,
-  m: Material,
-  x: number,
-  y: number,
-  z: number,
-  w: number,
-  h: number,
-  d: number,
-) {
-  p.add(m, new SphereGeometry(1, 10, 7).scale(w, h, d), x, y, z);
-}
 // Taper each ring of a curved horn or tendril, including the terminal spine.
 function taper(p: Workshop, m: Material, r: number, ...joints: Joint[]) {
   const path = new CatmullRomCurve3(joints.map((pt) => new Vector3(...pt)));
@@ -61,36 +48,88 @@ function taper(p: Workshop, m: Material, r: number, ...joints: Joint[]) {
   tube.computeVertexNormals();
   p.add(m, tube);
 }
+// A keeled, overlapping plate. The swept rear edge breaks up the outline
+// and leaves a narrow gap between the costal ridges.
+function plate(p: Workshop, m: Material, center: Joint, size: Joint, yaw = 0) {
+  const geo = new SphereGeometry(1, 14, 9);
+  const pos = geo.getAttribute('position');
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i),
+      y = pos.getY(i),
+      z = pos.getZ(i);
+    const edge = Math.abs(y);
+    pos.setXYZ(
+      i,
+      x - 0.72 * edge * edge,
+      y * (1 + x * 0.24),
+      z * (1 - 0.48 * edge) + 0.26 * (1 - edge) - 0.17 * x,
+    );
+  }
+  geo
+    .scale(...size)
+    .rotateZ(yaw)
+    .computeVertexNormals();
+  p.add(m, geo, ...center);
+}
 function creature(kind: EnemyType) {
   const ray = kind === 'ray',
     mother = kind === 'brood';
-  const shell = metalFinish(ray ? 0x945498 : mother ? 0xab334c : 0xc45837, 0.15, 0.49);
-  const hide = new MeshStandardMaterial({ color: ray ? 0x362645 : 0x421e2d, roughness: 0.48 });
-  const tooth = metalFinish(0xe7c7a0, 0.1, 0.52);
-  const blood = new MeshBasicMaterial({ color: colors[kind] });
+  const shell = metalFinish(ray ? 0x70858a : mother ? 0x897060 : 0x9a6850, 0.17, 0.67);
+  const hide = metalFinish(0x382f30, 0.05, 0.66);
+  const bone = metalFinish(ray ? 0xb8c5bd : 0xcab498, 0.07, 0.73);
+  const ember = new MeshBasicMaterial({ color: mother ? 0xff8954 : 0xeab171 });
   const head = new Workshop();
-  bulb(head, hide, 0, 0, 0, 12, 8, 6);
-  for (let i = 0; i < 4; i++) {
-    const s = 1 - i * 0.15;
-    bulb(head, shell, 2 - 4 * i, 0, 2, 5 * s, 8 * s, 6 * s);
-    bulb(head, blood, 1 - 4 * i, 0, 2 + 6 * s, 1.15 * s, 2.6 * s, 0.6);
-  }
-  bulb(head, hide, 8, 0, 2, 5, 6, 5);
-  for (const side of [-1, 1]) {
-    bulb(head, blood, 10, side * 3, 5.5, 2.6, 1.3, 1.25);
-    taper(head, tooth, 1.75, [8, side * 4, 0], [14, side * 6, 1], [18, side * 2, 2]);
-    taper(head, shell, 2.5, [5, side * 5, 0], [8, side * 9, 2], [15, side * 10, 4]);
-    if (mother) {
-      for (let j = 0; j < 4; j++) {
+  plate(head, hide, [0, 0, 0], [12, 6, 4]);
+  for (let i = 0; i < 5; i++) {
+    const x = 4 - i * 3.6,
+      s = 1 - i * 0.12;
+    plate(head, shell, [x, 0, 2], [3.7 * s, 8 * s, 5 * s]);
+    taper(
+      head,
+      bone,
+      0.75 * s,
+      [x + 1, 0, 2 + 5.6 * s],
+      [x - 1.5, 0, 2 + 6.5 * s],
+      [x - 5, 0, 2 + 7.4 * s],
+    );
+    for (const side of [-1, 1]) {
+      taper(
+        head,
+        i === 0 ? bone : shell,
+        1.45 * s,
+        [x, side * 4 * s, 4],
+        [x - 2, side * 7 * s, 3.5],
+        [x - 6, side * 10 * s, 5],
+      );
+      if (i < 4)
         taper(
           head,
-          tooth,
-          1.2,
-          [7 - j * 4, side * 5, 3],
-          [5 - j * 4, side * 9, 7],
-          [1 - j * 4, side * 11, 9],
+          ember,
+          0.48,
+          [x - 2, side * 3 * s, 2 + 3.7 * s],
+          [x - 3, side * 5 * s, 2 + 2 * s],
+          [x - 5, side * 7 * s, 2],
         );
-        bulb(head, blood, 6 - j * 4, side * 5, 6, 1, 1, 1);
+    }
+  }
+  plate(head, hide, [9, 0, 1], [5, 4, 3]);
+  for (const side of [-1, 1]) {
+    // Recessed sensory slit between the brow and articulated jaw.
+    plate(head, shell, [8, side * 2.4, 3], [5.8, 2.7, 2.7], -side * 0.26);
+    taper(head, ember, 0.72, [12, side * 2.4, 4.2], [10, side * 4.6, 4.9], [7, side * 5.4, 4]);
+    taper(head, bone, 1.55, [9, side * 3, 1], [14, side * 4, 2], [18, side * 1, 3]);
+    taper(head, shell, 2.2, [5, side * 5, 1], [10, side * 7, 1], [15, side * 6, 3]);
+    if (mother) {
+      for (let i = 0; i < 6; i++) {
+        const x = 7 - i * 3;
+        taper(
+          head,
+          bone,
+          1.05,
+          [x, side * 4, 3],
+          [x - 2, side * 8, 7],
+          [x - 7, side * (13 - i * 0.8), 10 - i],
+        );
       }
     }
   }
@@ -98,122 +137,144 @@ function creature(kind: EnemyType) {
   for (const side of [-1, 1]) {
     const limb = new Workshop();
     if (ray || mother) {
-      for (let i = 0; i < 5; i++) {
-        const len = 16 - 1.95 * i;
-        taper(
+      // Swept, fluted fins with a bony leading edge.
+      for (let i = 0; i < 6; i++) {
+        const len = (ray ? 21 : 17) - 1.85 * i;
+        const x = 6 - i * 2.7;
+        plate(
           limb,
-          i === 0 ? shell : hide,
-          3.1,
-          [5 - i * 3, 0, 0],
-          [1 - i * 3, side * len * 0.62, 1.5],
-          [-11 - i * 1.6, side * len, 3],
+          i % 2 ? hide : shell,
+          [x - 6, side * len * 0.42, 0],
+          [len * 0.65, 2.7, 1.6],
+          -side * 0.94,
         );
         taper(
           limb,
-          blood,
-          0.62,
-          [5 - i * 3, 0, 3],
-          [1 - i * 3, side * len * 0.62, 3.3],
-          [-11 - i * 1.6, side * len, 3],
+          i % 3 ? shell : bone,
+          1.12,
+          [x, 0, 1],
+          [x - 4, side * len * 0.54, 2],
+          [x - 13, side * len, 1],
         );
       }
     } else {
-      for (let i = 0; i < 3; i++) {
-        const x = 3 - i * 4;
+      for (let i = 0; i < 4; i++) {
+        const x = 5 - i * 3.5,
+          y = side * (7 - i * 0.95);
         taper(
           limb,
           shell,
-          1.6,
-          [x, 0, 0],
-          [x - 2, side * (8 - i), 1],
-          [x - 9, side * (11 - i * 2), -1],
+          1.7,
+          [x, 0, 1],
+          [x + 2 - i, y * 0.68, 2],
+          [x - 2 - i, y, 0],
+          [x - 6 - i, y * 1.13, -3],
         );
-        bulb(limb, blood, x - 2, side * (8 - i), 1, 1, 1, 1);
+        taper(
+          limb,
+          bone,
+          0.63,
+          [x + 2 - i, y * 0.68, 3.3],
+          [x - 2 - i, y, 0.7],
+          [x - 9 - i, y * 1.3, -3],
+        );
       }
     }
     const fin = limb.finish();
-    fin.position.y = side * 5;
+    fin.position.y = side * 4;
     root.add(fin);
   }
   const tail = new Workshop();
-  for (let i = 0; i < (mother ? 9 : 3); i++) {
-    const t = mother ? i - 4 : (i - 1) * 1.5;
-    const len = mother ? 23 + (i % 3) * 3 : ray ? 19 : 13;
+  const count = mother ? 11 : ray ? 3 : 5;
+  for (let i = 0; i < count; i++) {
+    const t = i - (count - 1) / 2;
+    const len = (mother ? 28 : ray ? 22 : 14) - Math.abs(t) * 2 + Math.sin(i * 8) * 2;
     taper(
       tail,
-      i % 2 ? shell : hide,
-      mother ? 1.7 : 1.28,
+      i % 2 ? hide : shell,
+      mother ? 1.1 : 0.92,
       [0, t, 0],
-      [-len * 0.32, t * 1.6, 1],
-      [-len * 0.65, 2 * t + 2, 0],
-      [-len, 2.5 * t - 1, -2],
+      [-len * 0.34, t * 1.35, 1],
+      [-len * 0.7, t * 2 + 2, 0],
+      [-len, t * 2 - 1, -2],
     );
-    bulb(tail, blood, -len * 0.65, 2 * t + 2, 0, 0.95, 0.75, 0.8);
   }
   const fan = tail.finish();
-  fan.position.x = -8;
+  fan.position.x = -9;
   root.add(fan);
   return root;
 }
 
 function guardian(kind: EnemyType) {
   const giant = kind === 'warden';
-  const basalt = metalFinish(0x554c55, 0.06, 0.94);
-  const sand = metalFinish(0xb08a61, 0.09, 0.88);
-  const gold = new MeshBasicMaterial({ color: colors[kind] });
+  const basalt = metalFinish(0x494846, 0.12, 0.86);
+  const shale = metalFinish(0x807975, 0.14, 0.8);
+  const ash = metalFinish(0xbaa687, 0.08, 0.81);
+  const ember = new MeshBasicMaterial({ color: 0xe89048 });
   const heart = new Workshop();
-  heart.add(basalt, new DodecahedronGeometry(11, 0).rotateY(0.6));
-  const ember = new MeshStandardMaterial({
-    color: 0xffab35,
-    emissive: 0xc84b15,
-    roughness: 0.5,
-    flatShading: true,
-  });
-  heart.add(ember, new IcosahedronGeometry(5.6, 1), 0, 0, 9);
-  bulb(heart, basalt, 0, 0, 14.3, 1.35, 3.7, 0.75);
-  bulb(heart, gold, 0.3, 1.4, 15, 0.55, 1, 0.35);
-  for (let i = 0; i < 6; i++) {
-    const a = (i * Math.PI) / 3;
-    heart.add(
-      i % 2 ? sand : basalt,
-      new DodecahedronGeometry(4).scale(1.2, 0.7, 0.9).rotateZ(a + 0.35),
-      8 * Math.cos(a),
-      8 * Math.sin(a),
-      7,
-    );
-  }
+  heart.add(basalt, new DodecahedronGeometry(10, 1).scale(1.05, 0.9, 0.8));
+  // Opposing fault faces around a recessed seam of heat.
   for (const side of [-1, 1]) {
-    taper(heart, sand, 3.4, [5, side * 6, 0], [11, side * 9, 1], [18, side * 4, 4]);
-    taper(heart, gold, 0.72, [4, side * 6, 3], [10, side * 9, 3], [15, side * 6, 4]);
+    for (let i = 0; i < 6; i++) {
+      const x = 9 - i * 3.2,
+        w = 1 - Math.abs(2 - i) * 0.11;
+      const y = side * (4.2 * w + 0.8 + 0.5 * Math.cos(i * 5));
+      heart.add(
+        i % 3 ? shale : basalt,
+        new IcosahedronGeometry(1, 1)
+          .scale(2.9, 4.6 * w, 4 * w)
+          .rotateX(side * 0.46)
+          .rotateZ(-side * 0.42),
+        x,
+        y,
+        6,
+      );
+      taper(
+        heart,
+        ash,
+        0.68,
+        [x + 1, y * 0.68, 6 + 3.5 * w],
+        [x, y, 6 + 4.1 * w],
+        [x - 4, y * 2, 5],
+      );
+      taper(heart, basalt, 1.6, [x, y, 4], [x - 2, y * 1.7, 6], [x - 6, y * 2.4, 7]);
+    }
+    taper(heart, shale, 3.6, [5, side * 4, 1], [12, side * 7, 2], [19, side * 3, 5]);
+    taper(heart, ash, 1.15, [9, side * 6, 5], [13, side * 7, 4], [19, side * 3, 5]);
   }
+  taper(heart, ember, 1.06, [9, 0, 6], [5, 0.4, 8.5], [1, -0.3, 8.2], [-3, 0.6, 8.2], [-9, 0, 6]);
   const root = heart.finish();
   const shards = new Workshop();
-  const count = giant ? 10 : 5;
+  const count = giant ? 21 : 8;
   for (let i = 0; i < count; i++) {
     const a = (i * Math.PI * 2) / count;
-    const radius = giant ? 16 : 13;
+    const radius = (giant ? 16 : 14) + Math.sin(i * 3.4) * 1.6;
     const x = Math.cos(a) * radius,
       y = Math.sin(a) * radius;
-    const glyph = (dx: number, dy: number): Joint => [
-      x + Math.cos(a) * dx - Math.sin(a) * dy,
-      y + Math.sin(a) * dx + Math.cos(a) * dy,
-      7.55,
-    ];
+    const k = 1 + Math.cos(i * 8) * 0.34;
     shards.add(
-      i % 3 ? basalt : sand,
-      new DodecahedronGeometry(4).scale(0.86, 1.22, 1.6).rotateZ(a),
+      i % 3 ? basalt : shale,
+      new DodecahedronGeometry(1)
+        .scale(2 * k, 2.5 * k, 4.6 * k)
+        .rotateY(0.5)
+        .rotateZ(a + 0.55),
       x,
       y,
-      1,
+      Math.sin(i * 4) * 2,
     );
-    shards.line(gold, 0.42, glyph(1.1, -2), glyph(-1.1, 0), glyph(1.1, 2));
     if (giant) {
-      shards.add(sand, new IcosahedronGeometry(1.55).rotateX(a), x * 1.36, y * 1.36, 1);
+      shards.add(
+        i % 4 ? shale : ash,
+        new IcosahedronGeometry(1).scale(0.78, 1.5, 2).rotateZ(a),
+        x * 1.23,
+        y * 1.23,
+        2,
+      );
       shards.add(
         basalt,
-        new DodecahedronGeometry(1.2),
-        x * 1.14 - 3 * Math.sin(a),
-        y * 1.14 + 3 * Math.cos(a),
+        new DodecahedronGeometry(0.78),
+        x * 1.12 - 2 * Math.sin(a),
+        y * 1.12 + 2 * Math.cos(a),
         4,
       );
     }
@@ -230,7 +291,7 @@ export function alien(kind: EnemyType) {
   return model.clone();
 }
 export function animateAlien(model: Group, e: Enemy, time: number) {
-  const phase = e.id * 2.4 + time * (e.kind === 'brood' ? 3 : 6.5);
+  const phase = e.id * 2.4 + time * (e.kind === 'brood' ? 2.2 : 4.9);
   const size = e.radius / (e.kind === 'warden' ? 21 : 18);
   model.rotation.set(0.1 * Math.sin(phase), 0, -e.heading, 'ZXY');
   model.scale.setScalar(size);
@@ -243,10 +304,10 @@ export function animateAlien(model: Group, e: Enemy, time: number) {
   } else {
     const left = model.children.at(-3),
       right = model.children.at(-2);
-    const beat = 0.34 + 0.53 * Math.sin(phase);
+    const beat = 0.17 + 0.39 * Math.sin(phase);
     if (left) left.rotation.x = -beat;
     if (right) right.rotation.x = beat;
-    tail.rotation.z = 0.34 * Math.sin(phase - 0.9);
+    tail.rotation.z = 0.23 * Math.sin(phase - 0.9);
     model.scale.y *= 1 + 0.08 * Math.cos(phase);
   }
 }

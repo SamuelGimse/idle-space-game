@@ -43,7 +43,55 @@ it('keeps old flights peaceful while survival fires automatically and grants cre
   expect(friendly.time).toBeGreaterThan(5);
   expect(r.kills).toBeGreaterThan(0);
   expect(g.credits).toBeGreaterThan(0);
-  expect(r.enemies.length).toBeGreaterThan(0);
+  expect(r.serial).toBe(1);
+  expect(r.enemies).toHaveLength(0);
+  expect(g.flights).toHaveLength(0);
+});
+it('starts with one weak cannon, then introduces mining, pairs and combat modules in stages', () => {
+  const { g, r } = game();
+  expect(Object.values(r.levels).every((n) => n === 0)).toBe(true);
+  const firstHunterHp = new Set<number>();
+  for (let i = 0; i < 30 * 30 && !r.offers.length; i++) {
+    tick(g, stop, 1 / 30);
+    expect(r.enemies.length).toBeLessThanOrEqual(1);
+    expect(r.shots.length).toBeLessThanOrEqual(1);
+    if (r.shots.length) expect(r.shots[0]?.damage).toBe(3);
+    if (!r.kills && r.enemies[0]) firstHunterHp.add(r.enemies[0].hp);
+    if (r.level === 1) expect(g.aim).toBeNull();
+  }
+  expect([...firstHunterHp]).toEqual([8, 5, 2]);
+  expect(r.level).toBe(2);
+  expect(r.time).toBeGreaterThan(20);
+  expect(r.kills).toBe(4);
+  expect(g.aim).not.toBeNull();
+  expect(r.offers).toContain('rail');
+  expect(r.offers).not.toContain('split');
+  equip(r, 'rail');
+  g.credits = 1000;
+  expect(buyModule(g, 'split')).toBe(false);
+  expect(g.credits).toBe(1000);
+  r.time = 30;
+  r.spawn = 0;
+  tick(g, stop, 1 / 30);
+  expect(r.enemies).toHaveLength(2);
+  r.level = 4;
+  expect(buyModule(g, 'split')).toBe(true);
+  expect(buyModule(g, 'chain')).toBe(false);
+  r.level = 5;
+  expect(buyModule(g, 'chain')).toBe(true);
+  expect(buyModule(g, 'blast')).toBe(false);
+  r.level = 6;
+  expect(buyModule(g, 'blast')).toBe(true);
+});
+it('enables early mining on request and leaves automatic mining intact in Friendly', () => {
+  const friendly = newGame();
+  const { g } = game();
+  tick(friendly, stop, 1 / 30);
+  expect(friendly.aim).toBeTruthy();
+  if (!friendly.aim) throw Error('No starting asteroid');
+  g.priority = friendly.aim.id;
+  tick(g, stop, 1 / 30);
+  expect(g.aim?.id).toBe(friendly.aim.id);
 });
 it('freezes the whole flight for a persistent, single-use choice of three upgrades', () => {
   const { g, r } = game();
@@ -68,10 +116,10 @@ it('freezes the whole flight for a persistent, single-use choice of three upgrad
 });
 it('telegraphs an ancient guardian charge and commits to its line without shooting', () => {
   const { g, r } = game();
-  r.time = 59.99;
+  r.time = 179.99;
   r.spawn = 99;
   tick(g, stop, 0.02);
-  expect(wave(r)).toBe(4);
+  expect(wave(r)).toBe(7);
   const boss = r.enemies[0];
   if (!boss) throw Error('Missing Warden');
   expect(boss.kind).toBe('warden');
@@ -86,7 +134,7 @@ it('telegraphs an ancient guardian charge and commits to its line without shooti
   expect(boss.heading).toBe(heading);
   expect(boss.x).toBeLessThan(270);
   expect(r.shots).toEqual([]);
-  expect(r.nextBoss).toBe(120);
+  expect(r.nextBoss).toBe(240);
 });
 it('shields absorb hits, prevent stacked damage, and recharge after combat', () => {
   const { g, r } = game();
@@ -185,7 +233,7 @@ it('spends kill and pod credits on the same upgrades and installs orders during 
   const payout = g.quote;
   g.trip = 0.01;
   r.spawn = 100;
-  r.enemies.push({ ...contact(1), x: 240 });
+  r.enemies.push({ ...contact(1), x: 240, hp: 3 });
   for (let i = 0; i < 14; i++) tick(g, stop, 1 / 30);
   expect(g.credits).toBe(payout + 12);
   const cost = price(g.level, 'drone');

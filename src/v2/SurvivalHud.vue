@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import {
   computed,
+  ref,
+  watch,
 } from 'vue';
 
 import {
@@ -17,6 +19,13 @@ import {
 } from './survival.ts';
 const props = defineProps<{ run: Run; paused: boolean; credits: string }>();
 defineEmits<{ pause: []; resume: []; retry: []; shop: []; friendly: []; choose: [id: ModuleId] }>();
+const restarting = ref(false);
+watch(
+  () => props.paused,
+  () => {
+    restarting.value = false;
+  },
+);
 const boss = computed(() => props.run.enemies.find((e) => isBoss(e.kind)));
 </script>
 <template>
@@ -107,7 +116,14 @@ const boss = computed(() => props.run.enemies.find((e) => isBoss(e.kind)));
         v-if="run.offers.length && run.hp > 0"
       >
         <h1>Combat level {{ run.level }}</h1>
-        <p>Choose one upgrade for this run. The battle is paused.</p>
+        <p>
+          {{
+            run.level === 2
+              ? 'Prospector online. Mining is now automatic.'
+              : 'The battle is paused.'
+          }}
+          Choose one upgrade.
+        </p>
         <div
           class="choices"
         >
@@ -160,8 +176,8 @@ const boss = computed(() => props.run.enemies.find((e) => isBoss(e.kind)));
         <p
           v-else-if="!run.time"
         >
-          Evade the swarm. Your guns fire automatically. Fly near cyan cores to level up and choose
-          upgrades. A living boss arrives every minute. Spend credits in Build or Upgrade.
+          One light cannon. Three hits to kill the first hunter. Collect cyan cores to upgrade.
+          Mining starts at level 2. Select an asteroid to start mining early.
         </p>
         <p
           v-else
@@ -219,6 +235,13 @@ const boss = computed(() => props.run.enemies.find((e) => isBoss(e.kind)));
         @click="$emit('friendly')"
       >
         ← Back to Friendly
+      </button>
+      <button
+        v-if="paused && run.time && run.hp > 0 && !run.offers.length"
+        class="leave"
+        @click="restarting ? $emit('retry') : (restarting = true)"
+      >
+        {{ restarting ? 'Discard this run and restart?' : 'New run' }}
       </button>
     </div>
   </div>

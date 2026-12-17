@@ -839,6 +839,19 @@ export function cargoCraft(tier: number) {
     for (let i = 0; i < level; i++) p.rim(brass, -8 + i * 4, 0, 0, r, 0.9);
   });
 }
+export function lightCannon() {
+  return assembly('Light coil cannon', (p) => {
+    p.disc(graphite, 0, 0, 1, 11, 5);
+    p.disc(steel, 0, 0, 4, 9, 2);
+    p.box(graphite, -3, 0, 9, 16, 12, 8);
+    p.box(steel, -5, 0, 13, 9, 10, 2);
+    p.barrel(steel, 13, 0, 9, 23, 3.2, 2.2);
+    for (const x of [6, 9, 12]) p.rim(brass, x, 0, 9, 3.2, 0.75);
+    p.barrel(graphite, 23, 0, 9, 6, 3);
+    p.rim(steel, 26, 0, 9, 2.8, 0.5);
+    p.box(amber, -8, 0, 14.2, 1, 6, 0.6);
+  });
+}
 export function extractor(id: Miner, tier: number) {
   const level = Math.min(4, tier);
   const tool = miners[id];

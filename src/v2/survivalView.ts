@@ -142,10 +142,10 @@ export function paintBattle(
   for (const s of r.shots) {
     const p = at(s),
       q = at({ x: s.x - s.vx * 0.048, y: s.y - s.vy * 0.048 });
-    const color = '#8aeaff';
+    const color = '#bbdfeb';
     c.shadowColor = color;
-    c.shadowBlur = 10;
-    line(p, q, color, 3);
+    c.shadowBlur = 5;
+    line(p, q, color, Math.min(3, 1.45 + 0.14 * r.levels.rail));
     circle(p, 2, '#fffadc', true);
   }
   c.shadowBlur = 0;

@@ -145,6 +145,7 @@ import {
   type ModuleId,
   modules,
   newRun,
+  unlockLevel,
 } from './survival.ts';
 import {
   default as SurvivalHud,
@@ -219,7 +220,7 @@ function chooseModule(id: ModuleId) {
   pauseRun(false);
 }
 function retry() {
-  if (!g.survival || g.survival.hp > 0) return;
+  if (!g.survival || (g.survival.hp > 0 && !paused.value)) return;
   replaceFlight({ ...newGame(), zoom: 0.59, design: g.design, survival: newRun(g.survival) });
 }
 const crews = computed(() => workingOrders(g));
@@ -1874,14 +1875,22 @@ onUnmounted(() => {
               v-for="(part, id) in modules"
               :key="id"
               class="line shop"
-              :disabled="maxed(g.survival, id) || g.credits < combatPrice(g.survival, id)"
+              :disabled="
+                g.survival.level < unlockLevel(id) ||
+                  maxed(g.survival, id) ||
+                  g.credits < combatPrice(g.survival, id)
+              "
               @click="purchaseModule(id)"
             >
               <span
                 class="detail"
               >{{ part[0] }} · {{ g.survival.levels[id] }}<small>{{ part[1] }}</small></span>
               <b>{{
-                maxed(g.survival, id) ? 'Max' : '⬡ ' + amountText(combatPrice(g.survival, id))
+                g.survival.level < unlockLevel(id)
+                  ? 'Lv ' + unlockLevel(id)
+                  : maxed(g.survival, id)
+                    ? 'Max'
+                    : '⬡ ' + amountText(combatPrice(g.survival, id))
               }}</b>
             </button>
           </template>

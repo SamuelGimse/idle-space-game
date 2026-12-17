@@ -299,6 +299,9 @@ export function rockSize(fraction: number) {
   return fraction > 0 ? 0.12 + 0.88 * Math.pow(fraction, 0.64) : 0;
 }
 export { toolPerformance };
+export function prospectorReady(g: Game) {
+  return !g.survival || g.survival.level >= 2 || !!g.priority || g.level[starter] > 1;
+}
 export function extract(g: Game, dt: number) {
   if (g.flights.length) g.flights = g.flights.filter((f) => updateFlight(g, f, dt));
   g.hits = g.hits.filter((h) => g.time - h.time < 0.82);
@@ -307,7 +310,7 @@ export function extract(g: Game, dt: number) {
   let nearby: Body[] | undefined;
   let depth = 0;
   for (const [i, id] of [starter, ...g.mounts].entries()) {
-    if (!id) continue;
+    if (!id || (!i && !prospectorReady(g))) continue;
     const left = (i ? (g.timers[i] ?? 0) : g.cooldown) - dt;
     if (i) g.timers[i] = left;
     else g.cooldown = left;

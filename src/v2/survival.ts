@@ -12,7 +12,7 @@ import {
 export const modules = {
   rail: [
     'Coil accelerator',
-    '+6 damage per hit',
+    '+3 damage per hit',
     'M3 17 17 3l4 4-14 14Z M5 5h5M5 5v5M19 19h-5M19 19v-5',
   ],
   reload: ['Flux capacitor', 'Fire 22% faster', 'M14 2 4 14h7l-1 8 10-12h-7Z'],
@@ -117,7 +117,7 @@ export function newRun(previous?: Run): Run {
     bearing: 0,
     reload: 0,
     pulse: 0,
-    nextBoss: 60,
+    nextBoss: 180,
     levels: {
       rail: 0,
       reload: 0,
@@ -136,7 +136,7 @@ export function newRun(previous?: Run): Run {
     effects: [],
   };
 }
-export const wave = (r: Run) => 1 + Math.floor(r.time / 20);
+export const wave = (r: Run) => 1 + Math.floor(r.time / 30);
 export const hull = (r: Run) => 100 + 25 * r.levels.hull;
 export const needed = (r: Run) => 4 + Math.floor((r.level - 1) * 1.65);
 export const clock = (t: number) =>
@@ -148,12 +148,19 @@ export const clock = (t: number) =>
     .toString()
     .padStart(2, '0');
 export const blocked = (r: Run) => r.hp <= 0 || !!r.offers.length;
+export function unlockLevel(id: ModuleId) {
+  return id === 'split' ? 4 : id === 'chain' ? 5 : id === 'blast' ? 6 : 1;
+}
 function levelUp(r: Run) {
   if (r.xp < needed(r) || blocked(r)) return;
   r.xp -= needed(r);
   r.level++;
-  const pool = (Object.keys(modules) as ModuleId[]).filter((id) => !maxed(r, id));
-  for (let i = 0; i < 3; i++) {
+  const pool = (Object.keys(modules) as ModuleId[]).filter(
+    (id) => r.level >= unlockLevel(id) && !maxed(r, id),
+  );
+  // Always give the pilot a way to improve single-target damage early on.
+  if (r.level <= 3) r.offers.push(...pool.splice(pool.indexOf('rail'), 1));
+  for (let i = r.offers.length; i < 3; i++) {
     const index = Math.floor(pool.length * spaceFraction(r.seed, r.level, 452 + i));
     const pick = pool.splice(index, 1)[0];
     if (pick) r.offers.push(pick);
@@ -175,7 +182,7 @@ export function combatPrice(r: Run, id: ModuleId) {
 }
 export function buyModule(g: Game, id: ModuleId) {
   const r = g.survival;
-  if (!r || blocked(r) || maxed(r, id)) return false;
+  if (!r || blocked(r) || r.level < unlockLevel(id) || maxed(r, id)) return false;
   const cost = combatPrice(r, id);
   if (g.credits < cost) return false;
   g.credits -= cost;
@@ -200,8 +207,8 @@ export function restoreSwarm(r: Run) {
   for (const e of r.enemies) if (String(e.kind) === 'lancer') e.kind = 'ray';
 }
 const anatomy = {
-  hound: { radius: 18, hp: 8, speed: 112, damage: 8, xp: 1 },
-  ray: { radius: 23, hp: 11, speed: 139, damage: 10, xp: 1 },
+  hound: { radius: 18, hp: 8, speed: 71, damage: 8, xp: 1 },
+  ray: { radius: 23, hp: 11, speed: 96, damage: 10, xp: 1 },
   ram: { radius: 32, hp: 35, speed: 65, damage: 18, xp: 3 },
   warden: { radius: 65, hp: 183, speed: 83, damage: 25, xp: 12 },
   brood: { radius: 56, hp: 165, speed: 86, damage: 21, xp: 12 },
@@ -209,7 +216,7 @@ const anatomy = {
 function spawn(r: Run, p: Point, kind: EnemyType, angle: number, d: number) {
   const id = ++r.serial;
   const form = anatomy[kind];
-  const hp = Math.round(form.hp * (1 + 0.13 * (wave(r) - 1)));
+  const hp = Math.round(form.hp * (1 + 0.075 * (wave(r) - 1)));
   const radius = form.radius * (isBoss(kind) ? 1 : 0.89 + 0.22 * spaceFraction(r.seed, id, 920));
   r.enemies.push({
     id,
@@ -226,21 +233,23 @@ function spawn(r: Run, p: Point, kind: EnemyType, angle: number, d: number) {
 }
 
 function pack(r: Run, p: Point) {
-  const first = r.serial === 0;
   const axis = spaceFraction(r.seed, r.serial, 919) * Math.PI * 2;
-  const count = first ? 4 : Math.min(11, 5 + Math.floor(wave(r) / 4));
-  // Fan out in loose groups, keeping each flank readable at normal zoom.
-  for (let packIndex = 0; packIndex < (first ? 3 : 1); packIndex++) {
-    const center = axis + (packIndex * Math.PI * 2) / 3;
-    for (let i = 0; i < count && r.enemies.length < 78; i++) {
-      const roll = spaceFraction(r.seed, r.serial, 915);
-      const kind = i === 0 && wave(r) >= 2 && roll < 0.35 ? 'ram' : roll < 0.28 ? 'ray' : 'hound';
-      const angle =
-        center + (i - (count - 1) / 2) * 0.105 + 0.052 * spaceFraction(r.seed, r.serial, 916);
-      const range = (first ? 470 : 680) + (i % 2) * 55 + spaceFraction(r.seed, r.serial, 917) * 76;
-      spawn(r, p, kind, angle, range);
-    }
+  const count = Math.min(11, wave(r));
+  for (let i = 0; i < count && r.enemies.length < 78; i++) {
+    const roll = spaceFraction(r.seed, r.serial, 915);
+    const kind =
+      i === 0 && r.time >= 105 && roll < 0.32
+        ? 'ram'
+        : r.time >= 35 && roll < 0.27
+          ? 'ray'
+          : 'hound';
+    const angle =
+      axis + (i - (count - 1) / 2) * 0.135 + 0.052 * spaceFraction(r.seed, r.serial, 916);
+    const range =
+      (r.serial === 0 ? 410 : 540) + (i % 2) * 55 + spaceFraction(r.seed, r.serial, 917) * 65;
+    spawn(r, p, kind, angle, range);
   }
+  r.spawn = Math.max(0.65, 6.5 / (1 + 0.007 * r.time));
 }
 function effect(r: Run, p: Point, kind: Effect['kind'], radius: number, end?: Point) {
   r.effects.push({
@@ -260,14 +269,15 @@ function hurt(g: Game, r: Run, damage: number) {
   r.hurt = 4;
   effect(r, g.position, 'hit', 135);
 }
+const muzzleSpeed = 610;
 function fire(r: Run, p: Point, a: number, target: number) {
   r.shots.push({
     x: p.x + Math.cos(a) * 24,
     y: p.y + Math.sin(a) * 24,
-    vx: 850 * Math.cos(a),
-    vy: 850 * Math.sin(a),
-    life: 1.1 + 0.08 * r.levels.field,
-    damage: 12 + r.levels.rail * 6,
+    vx: muzzleSpeed * Math.cos(a),
+    vy: muzzleSpeed * Math.sin(a),
+    life: 1.1 + 0.12 * r.levels.field,
+    damage: 3 + r.levels.rail * 3,
     target,
   });
 }
@@ -279,7 +289,7 @@ function attack(g: Game, r: Run) {
   const p = g.position;
   if (r.reload <= 0) {
     const targets = r.enemies
-      .filter((e) => e.hp > 0 && distance(e, p) < 445 + 60 * r.levels.field)
+      .filter((e) => e.hp > 0 && distance(e, p) < 355 + 60 * r.levels.field)
       .sort((a, b) => distance(a, p) - distance(b, p))
       .slice(0, 1 + r.levels.split);
     for (const e of targets) {
@@ -287,7 +297,7 @@ function attack(g: Game, r: Run) {
       if (targets[0] === e) r.bearing = a;
       fire(r, p, a, e.id);
     }
-    if (targets.length) r.reload = 0.37 / (1 + 0.22 * r.levels.reload);
+    if (targets.length) r.reload = 0.88 / (1 + 0.22 * r.levels.reload);
   }
   if (r.levels.blast && r.pulse <= 0) {
     const range = 230 + 40 * r.levels.blast;
@@ -375,8 +385,8 @@ function bolts(r: Run, dt: number) {
       const lock = r.enemies.find((e) => e.id === s.target && e.hp > 0);
       if (lock) {
         const a = Math.atan2(lock.y - s.y, lock.x - s.x);
-        s.vx = 850 * Math.cos(a);
-        s.vy = 850 * Math.sin(a);
+        s.vx = muzzleSpeed * Math.cos(a);
+        s.vy = muzzleSpeed * Math.sin(a);
       }
     }
     s.x += dt * s.vx;
@@ -413,10 +423,7 @@ export function survivalTick(g: Game, r: Run, dt: number) {
     spawn(r, p, nextBossType(r.nextBoss), spaceFraction(r.seed, r.serial, 928) * Math.PI * 2, 710);
     r.nextBoss += 60;
   }
-  if (r.spawn <= 0) {
-    pack(r, p);
-    r.spawn = Math.max(0.55, 2 / (1 + 0.075 * (wave(r) - 1)));
-  }
+  if (r.spawn <= 0) pack(r, p);
   for (const e of r.enemies) moveEnemy(g, r, e, dt);
   spread(r);
   attack(g, r);

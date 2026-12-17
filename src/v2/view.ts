@@ -87,6 +87,7 @@ import {
 import {
   dockPoint,
   type MiningFlight,
+  prospectorReady,
 } from './mining.ts';
 import {
   actor,
@@ -98,6 +99,7 @@ import {
 import {
   extractor,
   flyingModel,
+  lightCannon,
   panelCenter,
   Prospector,
 } from './odyssey.ts';
@@ -221,11 +223,10 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
   const turrets = new Map<number, Group>();
   const drive = exhaust();
   frame.add(drive.group);
-  const defense = g.survival ? extractor('pellet', 1) : undefined;
+  const defense = g.survival ? lightCannon() : undefined;
   if (defense) {
     frame.add(defense);
     defense.position.z = 70;
-    defense.scale.setScalar(1.46);
   }
   const airborne = new Map<MiningFlight, Group>();
   const trails = new WeakMap<MiningFlight, (Point & { z: number; time: number })[]>();
@@ -585,6 +586,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     const covered = roof;
     if (defense && g.survival) {
       defense.visible = covered;
+      defense.scale.setScalar(1 + 0.07 * Math.min(5, g.survival.levels.rail));
       defense.rotation.z = g.angle - g.survival.bearing;
     }
     const lower = !covered && g.deck < 0;
@@ -660,7 +662,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
         turrets.set(slot, turret);
       }
       // Roof equipment disappears with the roof, but its world position still anchors effects.
-      turret.visible = covered;
+      turret.visible = covered && (i > 0 || prospectorReady(g));
       const pt = points[slot] ?? primary;
       const mount = skin?.getObjectByName('Pad ' + slot);
       const h = mount?.position.z ?? 45;
