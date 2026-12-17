@@ -10,6 +10,8 @@ import {
   survivalEquipment,
 } from '../src/v2/equipment.ts';
 import {
+  addCargoBot,
+  cargoBotPrice,
   fieldSite,
   launch,
   newGame,
@@ -19,10 +21,13 @@ import {
   survivalGame,
   targets,
   tick,
+  watch,
 } from '../src/v2/game.ts';
 import {
+  duration,
   manage,
   productionPath,
+  quote,
   recipesFor,
   send,
   unit,
@@ -62,6 +67,8 @@ import {
 } from '../src/v2/survival.ts';
 import {
   buyWeapon,
+  cadence,
+  items,
   miningItems,
   newWeapons,
   weaponIds,
@@ -81,7 +88,7 @@ function game() {
 it('keeps old flights peaceful while survival awards XP but no credits for kills', () => {
   const friendly = restore(JSON.stringify(newGame()));
   const { g, r } = game();
-  for (let i = 0; i < 160; i++) {
+  for (let i = 0; i < 390; i++) {
     tick(friendly, stop, 1 / 30);
     tick(g, stop, 1 / 30);
   }
@@ -98,7 +105,7 @@ it('starts with one weak cannon and auto-mining, then introduces pairs and stack
   const { g, r } = game();
   expect(Object.values(r.levels).every((n) => n === 0)).toBe(true);
   const firstHunterHp = new Set<number>();
-  for (let i = 0; i < 30 * 30 && !r.offers.length; i++) {
+  for (let i = 0; i < 30 * 65 && !r.offers.length; i++) {
     tick(g, stop, 1 / 30);
     expect(r.enemies.length).toBeLessThanOrEqual(1);
     expect(r.shots.length).toBeLessThanOrEqual(1);
@@ -108,7 +115,7 @@ it('starts with one weak cannon and auto-mining, then introduces pairs and stack
   }
   expect([...firstHunterHp]).toEqual([8, 5, 2]);
   expect(r.level).toBe(2);
-  expect(r.time).toBeGreaterThan(20);
+  expect(r.time).toBeGreaterThan(40);
   expect(r.kills).toBe(4);
   expect(g.aim).not.toBeNull();
   expect(r.offers).toContain('rail');
@@ -116,7 +123,7 @@ it('starts with one weak cannon and auto-mining, then introduces pairs and stack
   equip(r, 'rail');
   expect(r.weapons).toEqual(newWeapons());
   expect(buyWeapon(g, 'rockets')).toBe(false);
-  r.time = 30;
+  r.time = 70;
   r.spawn = 0;
   tick(g, stop, 1 / 30);
   expect(r.enemies).toHaveLength(2);
@@ -166,7 +173,7 @@ it('freezes the whole flight for a persistent, single-use choice of three upgrad
 });
 it('telegraphs an ancient guardian charge and commits to its line without shooting', () => {
   const { g, r } = game();
-  r.time = 179.99;
+  r.time = 419.99;
   r.spawn = 99;
   tick(g, stop, 0.02);
   expect(wave(r)).toBe(7);
@@ -184,7 +191,7 @@ it('telegraphs an ancient guardian charge and commits to its line without shooti
   expect(boss.heading).toBe(heading);
   expect(boss.x).toBeLessThan(270);
   expect(r.shots).toEqual([]);
-  expect(r.nextBoss).toBe(240);
+  expect(r.nextBoss).toBe(480);
 });
 it('shields absorb hits, prevent stacked damage, and recharge after combat', () => {
   const { g, r } = game();
@@ -302,23 +309,26 @@ it('spends pod credits on weapons and mining and installs orders during flight',
 });
 it('requires a second automatic ore sale for rockets and resets weapons on death', () => {
   const { g, r } = game();
-  for (let i = 0; i < 30 * 70 && !g.sales; i++) {
+  for (let i = 0; i < 30 * 85 && !g.sales; i++) {
     tick(g, stop, 1 / 30);
     if (r.offers.length) equip(r, 'rail');
     if (!g.sales) expect(g.credits).toBe(0);
   }
   expect(g.sales).toBe(1);
   expect(g.credits).toBe(72);
-  expect(g.time).toBeGreaterThan(20);
-  expect(g.time).toBeLessThan(30);
+  expect(g.time).toBeGreaterThan(70);
+  expect(g.time).toBeLessThan(75);
+  expect(r.serial).toBeLessThanOrEqual(7);
+  expect(r.hp).toBe(100);
+  expect(r.flow.reduce((n, d) => n + d.sold, 0)).toBe(6);
   expect(weaponPrice(r, 'coil')).toBeLessThanOrEqual(g.credits);
   expect(buyWeapon(g, 'rockets')).toBe(false);
-  for (let i = 0; i < 900 && g.sales < 2; i++) {
+  for (let i = 0; i < 2100 && g.sales < 2; i++) {
     tick(g, stop, 1 / 30);
     if (r.offers.length) equip(r, r.offers[0] ?? 'rail');
   }
   expect(g.sales).toBe(2);
-  expect(g.credits).toBe(144);
+  expect(g.credits).toBe(162); // three Fe and three Cu on the second trip
   expect(buyWeapon(g, 'rockets')).toBe(true);
   expect(survivalGame(g).survival?.weapons).toEqual(newWeapons());
 });
@@ -737,4 +747,69 @@ it('keeps five open edges for repeated side builds in Survival and all hull mode
   expect(extensions(newGame().bays).map((o) => o.mode)).toEqual(
     expect.arrayContaining(['Stack', 'Below', 'Lengthen']),
   );
+});
+
+it('holds both crew at their controls and suppresses research for the entire run', () => {
+  const { g, r } = game();
+  r.spawn = 120;
+  for (const t of [0, 14, 221, 479, 700, 1190, 1417, 2000]) {
+    g.time = t;
+    expect(watch(g, false)).toMatchObject({ place: 'helm', sit: 1, act: 'pilot', pace: 0 });
+    expect(watch(g, true)).toMatchObject({ place: 'booster', sit: 1, act: 'pilot', pace: 0 });
+  }
+  for (let i = 0; i < 300; i++) tick(g, stop, 1 / 30);
+  expect(g.moments).toEqual([]);
+  expect(g.career.xp).toBe(0);
+  expect(g.research).toBe(0);
+  expect(Object.values(g.career.points).every((v) => v === 0)).toBe(true);
+});
+it('hires independent cargo bots without consuming mining towers or resurrecting the workshop', () => {
+  const { g } = game();
+  g.credits = cargoBotPrice(g);
+  expect(addCargoBot(g)).toBe(true);
+  expect(addCargoBot(g)).toBe(false);
+  expect(g.credits).toBe(0);
+  expect(g.mounts.filter(Boolean)).toHaveLength(0);
+  expect(g.level.workshop).toBe(0);
+  g.stock.iron = 6;
+  manage(g, 0.01);
+  expect(g.bots.filter(Boolean)).toHaveLength(2);
+  expect(restore(JSON.stringify(g)).bots).toHaveLength(2);
+  expect(addCargoBot(newGame())).toBe(false);
+});
+it('keeps one fitting per stacked item, including earlier saves, and locks in pod terms', () => {
+  const { g, r } = game();
+  expect(Object.keys(items)).toHaveLength(76);
+  expect(duration(g)).toBe(60);
+  expect(cadence(r, 'coil')).toBe(1.5);
+  g.pod.iron = 6;
+  send(g);
+  for (const id of ['spring', 'spring', 'powder', 'shades', 'stamp', 'polish'] as const) {
+    r.offers = [id];
+    equip(r, id);
+  }
+  expect(cadence(r, 'coil')).toBeCloseTo(1.5 / 1.1);
+  r.rush = 1;
+  expect(cadence(r, 'coil')).toBeCloseTo(1.5 / 1.25);
+  expect(r.fittings).toEqual(['spring', 'powder', 'shades', 'stamp', 'polish']);
+  expect(duration(g)).toBeLessThan(60);
+  expect(g.travelTime).toBe(60);
+  expect(quote(g)).toBe(72);
+  const restored = restore(JSON.stringify(g));
+  expect(restored.survival?.fittings).toEqual(r.fittings);
+  const old = restore(
+    JSON.stringify(g, (k, v) => (k === 'fittings' || k === 'flow' ? undefined : v)),
+  );
+  expect(old.survival?.fittings).toHaveLength(5);
+  expect(old.survival?.levels.spring).toBe(2);
+  expect(old.survival?.flow).toEqual([]);
+});
+it('drops old mining and sales samples only when 60 seconds of play have passed', () => {
+  const { g, r } = game();
+  r.spawn = 100;
+  r.flow.push({ time: 0, mined: 3, sold: 0 }, { time: 1, mined: 0, sold: 6 });
+  r.time = 59.98;
+  tick(g, stop, 0.03);
+  expect(r.flow).toEqual([{ time: 1, mined: 0, sold: 6 }]);
+  expect(restore(JSON.stringify(g)).survival?.flow).toEqual(r.flow);
 });

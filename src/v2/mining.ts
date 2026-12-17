@@ -104,6 +104,7 @@ function chip(g: Game, b: Body, requested: number, slot: number, tool: Miner, up
   if (!count) return 0;
   g.remaining[b.id] = before - count;
   g.mined += count;
+  if (g.survival) g.survival.flow.push({ time: g.survival.time, mined: count, sold: 0 });
   gain(g, count, count * 0.1);
   if (tool !== 'drone') {
     // A single recoverable stack per asteroid keeps uncollected fields compact in saves.

@@ -193,6 +193,7 @@ export function expeditions(c: Career) {
   return c.probes + c.recovered + c.surveys;
 }
 export function research(g: Game, points: number) {
+  if (g.survival) return;
   const c = g.career;
   for (let i = 0; i < fields.length && points > 0; i++) {
     if (c.points[c.focus] >= maxPoints) {
@@ -212,6 +213,7 @@ import {
   bonus,
 } from './bots.ts';
 export function gain(g: Game, xp: number, rp: number) {
+  if (g.survival) return;
   const c = g.career,
     previous = rank(c.xp).level;
   c.xp +=
@@ -401,7 +403,10 @@ export function advanceCareer(g: Game, dt: number) {
   if (goal && goal.value(g) >= goal.need) {
     gain(g, 20 + c.completed * 10, 3);
     c.completed++;
-    if (g.survival && c.completed === list.length) return 'All Survival missions complete';
+    if (g.survival)
+      return c.completed === list.length
+        ? 'All Survival missions complete'
+        : goal.name + ' complete';
     return c.completed === list.length
       ? 'Odyssey complete · Deep-range contracts available'
       : goal.name + ' complete · +' + (10 + c.completed * 10) + ' XP';

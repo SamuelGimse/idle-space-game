@@ -239,7 +239,7 @@ import {
   saleMultiplier,
 } from './legacy.ts';
 export type Factory = {
-  survival?: object;
+  survival?: import('./survival.ts').Run;
   legacy: Legacy;
   fleet: Fleet;
   level: Level;
@@ -273,7 +273,11 @@ export type Factory = {
   fragments: (Point & { item: Ore; caught?: boolean; source?: string; count?: number })[];
 };
 export const capacity = (f: Factory, level = f.level) =>
-  18 + Math.min(4, level.pod) * 2 + level.pod + level.freight * 2 * copies(f.slots, 'freight');
+  18 +
+  3 * (f.survival?.levels.crate ?? 0) +
+  Math.min(4, level.pod) * 2 +
+  level.pod +
+  level.freight * 2 * copies(f.slots, 'freight');
 export const dispatchLoad = (f: Factory) => Math.min(f.dispatchAt || Infinity, capacity(f));
 export const premium = (
   level: Factory['level'],
@@ -285,11 +289,14 @@ export const premium = (
   Math.max(0, level.pod - 4) +
   2 * Math.max(0, trained('trading', sales, career) - skills.trading.basic);
 export function duration(f: Factory, level = f.level) {
-  // Early refits save three seconds each. Spread the rest over the full upgrade path.
+  // Early refits save three seconds in Friendly and 4.5 in Survival. Spread the rest over the full upgrade path.
   const time =
     level.pod <= 4 ? 40 - 3 * level.pod : 28 - (8 * (level.pod - 4)) / (equipment.pod.limit - 4);
   const trading = Math.min(skills.trading.basic, trained('trading', f.sales, f.career));
-  return Math.max(15, time * (1 - 0.05 * trading)) * (f.survival ? 0.35 : 1);
+  return (
+    Math.max(15, time * (1 - 0.05 * trading)) *
+    (f.survival ? 1.5 / (1 + 0.1 * f.survival.levels.stamp) : 1)
+  );
 }
 export function send(f: Factory) {
   if (f.trip || !amount(f.pod)) return false;
@@ -398,7 +405,7 @@ function delivery(
   const route = botRoute(f, n, { from, to, bay });
   const efficiency = speed * (to === 'garden' ? 1 + bonus(f, 'utilityBot') : 1);
   const total =
-    (f.survival ? 0.42 : 1) *
+    (f.survival ? 0.42 / (1 + 0.12 * f.survival.levels.belt) : 1) *
     ((to === 'garden' ? gardenStop : 0) +
       Math.max(
         (2.2 + (Math.abs(p.x + 82) + Math.abs(p.y) + p.z) / 60) / efficiency,
@@ -430,7 +437,11 @@ function transfer(f: Factory, n: number, loaded: number) {
   const sellable = f.sell.filter((i) => f.stock[i] > 0);
   const sale = sellable[f.turn % Math.max(1, sellable.length)];
   if (!f.trip && space > 0 && sale) {
-    const count = Math.min(frameAt(n) === 'courier' ? 6 : 3, space, f.stock[sale]);
+    const count = Math.min(
+      (frameAt(n) === 'courier' ? 6 : 3) + (f.survival?.levels.basket ?? 0),
+      space,
+      f.stock[sale],
+    );
     f.stock[sale] -= count;
     f.turn++;
     return delivery(f, n, 'pod', sale, 'stock', -1, count);
@@ -464,6 +475,8 @@ export function manage(f: Factory, dt: number) {
   if (f.trip > 0) {
     f.trip = Math.max(0, f.trip - dt);
     if (!f.trip) {
+      if (f.survival)
+        f.survival.flow.push({ time: f.survival.time, sold: amount(f.pod), mined: 0 });
       paid = f.quote;
       f.credits += paid;
       f.career.cores += f.pod.core + f.pod.coil + f.pod.ion + f.pod.jump;
@@ -484,6 +497,11 @@ export function manage(f: Factory, dt: number) {
         dt *
           (1 +
             productionSpeed(f.level[id]) / 100 +
+            0.1 * (f.survival?.levels.oil ?? 0) +
+            0.2 *
+              (f.survival?.levels[
+                id === 'smelter' ? 'kiln' : id === 'press' ? 'roller' : 'glove'
+              ] ?? 0) +
             0.15 * f.legacy.perks.industry +
             frameBonus(f, 'maintenance') +
             0.1 * stage(f.career.points.automation) +
@@ -523,7 +541,7 @@ export function manage(f: Factory, dt: number) {
       } else if (job.to === 'stock') {
         f.stock[job.item] += units;
         f.processed += units;
-        f.research += units;
+        if (!f.survival) f.research += units;
       } else {
         const bay = job.bay ?? f.slots.indexOf(job.to);
         f.batches[lineKey(f, job.to, bay)] = {
@@ -564,12 +582,16 @@ export function unload(f: Factory) {
 }
 
 export function grade(f: Factory, i: Item) {
-  return isOre(i) ? 0 : metallurgy(f.research);
+  return f.survival || isOre(i) ? 0 : metallurgy(f.research);
 }
 export function unit(f: Factory, i: Item) {
   const refined = !isOre(i);
   return Math.round(
-    (f.survival ? (survivalValues[i] ?? goods[i].value) : goods[i].value) *
+    (f.survival
+      ? (survivalValues[i] ?? goods[i].value) +
+        2 * f.survival.levels.coupon +
+        (refined ? 0 : 3 * f.survival.levels.copperWire)
+      : goods[i].value) *
       (1 + 0.25 * grade(f, i) + (refined ? 0.08 * stage(f.career.points.commerce) : 0)),
   );
 }
@@ -579,7 +601,8 @@ export function quote(f: Factory) {
     : Math.round(
       items.reduce((n, i) => n + unit(f, i) * f.pod[i], 0) *
           (1 + premium(f.level, f.sales, f.career, f.slots) / 100) *
-          saleMultiplier(f),
+          saleMultiplier(f) *
+          (1 + 0.05 * (f.survival?.levels.polish ?? 0)),
     );
 }
 export function nameOf(f: Factory, i: Item) {

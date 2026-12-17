@@ -103,6 +103,7 @@ import {
   flyingModel,
   lightCannon,
   panelCenter,
+  podFitting,
   Prospector,
   setShutters,
 } from './odyssey.ts';
@@ -324,6 +325,8 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     roof = visible;
   };
   frame.scale.setScalar(0.72);
+  const fittings = new Group();
+  frame.add(fittings);
   const workers: ReturnType<typeof createCrew>[] = [];
   let previousBotTime = 0;
   const bots: Group[] = [];
@@ -419,6 +422,14 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
   }
   let pixelPass: ReturnType<typeof pixelView> | undefined;
   let overlayDpr = 0;
+  type Inspection = {
+    right: number;
+    bottom: number;
+    items: boolean;
+    open: boolean;
+    extent: number;
+  };
+  let inspection: Inspection | undefined;
   function resize(pixel: boolean) {
     const dpr = Math.min(2, window.devicePixelRatio);
     const ratio = pixel ? pixelRatio(canvas.clientWidth, canvas.clientHeight) : dpr;
@@ -438,10 +449,17 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     scale = Math.min(width / 830, height / 540) * g.zoom;
+    if (inspection) {
+      const w = width - inspection.right - 38,
+        h = height - inspection.bottom - 48;
+      scale = inspection.items
+        ? Math.min(w / 153, h / 133)
+        : Math.min(w / (397 + aftLength(g.bays)), h / inspection.extent);
+    }
     // Expand the visible sectors separately from extraction, radar and probe ranges.
     drawRange = MathUtils.clamp((Math.hypot(width, height) * 0.58) / scale + 200, 930, 3600);
     planetRange = Math.max(1490, drawRange + 160);
-    cameraRetreat = Math.max(1, 0.65 / g.zoom);
+    cameraRetreat = inspection ? 1 : Math.max(1, 0.65 / g.zoom);
     const orbitDistance = 715 * cameraRetreat;
     stars.scale.setScalar(cameraRetreat);
     camera.far = 7000 * cameraRetreat;
@@ -452,9 +470,22 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       roof ? 0 : cabinPitch,
       MathUtils.smoothstep(g.time - changedAt, 0, 0.42),
     );
-    camera.rotation.set(pitch, 0, azimuth, 'ZXY');
+    if (inspection) pitch = inspection.open ? cabinPitch : 0;
+    camera.rotation.set(pitch, 0, inspection ? -g.angle : azimuth, 'ZXY');
     camera.position.set(0, 0, orbitDistance).applyQuaternion(camera.quaternion);
-    const offset = aftLength(g.bays) * 0.36 * (1 - MathUtils.smoothstep(g.zoom, 1.05, 2.1));
+    const offset = inspection?.items
+      ? -108
+      : aftLength(g.bays) * 0.36 * (1 - MathUtils.smoothstep(g.zoom, 1.05, 2.1));
+    if (inspection)
+      camera.setViewOffset(
+        width,
+        height,
+        inspection.right / 2,
+        inspection.bottom / 2,
+        width,
+        height,
+      );
+    else if (camera.view?.enabled) camera.clearViewOffset();
     camera.position.x -= offset * Math.cos(g.angle);
     camera.position.y += offset * Math.sin(g.angle);
     camera.updateProjectionMatrix();
@@ -480,6 +511,11 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       release(deck);
       deck = buildShip(g);
       frame.add(deck);
+    }
+    if (g.survival && fittings.children.length !== g.survival.fittings.length) {
+      fittings.clear();
+      const compact = g.survival.fittings.length > 28;
+      g.survival.fittings.forEach((id, i) => fittings.add(podFitting(id, i, compact)));
     }
     frame.rotation.order = 'ZYX';
     frame.rotation.z = -g.angle;
@@ -642,7 +678,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
         part.rotation.z = g.angle - g.survival.bearing;
         part.scale.setScalar(0.8 + 0.035 * rank);
       }
-      defense.visible = covered;
+      defense.visible = covered || !!inspection?.open;
       defense.scale.setScalar(1 + 0.07 * Math.min(5, g.survival.weapons.coil - 1));
       defense.rotation.z = g.angle - g.survival.bearing;
     }
@@ -722,7 +758,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
         turrets.set(slot, turret);
       }
       // Roof equipment disappears with the roof, but its world position still anchors effects.
-      turret.visible = covered;
+      turret.visible = covered || !!inspection?.open;
       const pt = points[slot] ?? primary;
       const mount = skin?.getObjectByName('Pad ' + slot);
       const h = mount?.position.z ?? 45;
@@ -956,7 +992,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     }
     const reactor = proj(-126 - aftLength(g.bays), 0, 32);
     if (!roof && g.deck >= 0) glow(reactor.x, reactor.y, 31 * scale, '#80dbff53');
-    const headingOffset = g.angle + azimuth;
+    const headingOffset = inspection ? 0 : g.angle + azimuth;
     const unit = scale * frame.scale.x;
     if (sprites) {
       for (const [person, pose] of [
@@ -1261,7 +1297,9 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       c.restore();
     }
   }
-  function render(pixel: boolean) {
+  function render(pixel: boolean, context?: Inspection) {
+    if (inspection && !context) pitch = roof ? 0 : cabinPitch;
+    inspection = context;
     resize(pixel);
     const here = cell(g.position),
       id = here.x + ',' + here.y + ',' + g.design;

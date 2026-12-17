@@ -8,7 +8,13 @@ import {
 } from '../sim/family.ts';
 
 export type Moment = { id: FamilyEventId; day: number; clock: string; title: string };
-type Home = { time: number; bays?: Bay[]; archive?: string[]; firstTrips?: number[] };
+type Home = {
+  survival?: object;
+  time: number;
+  bays?: Bay[];
+  archive?: string[];
+  firstTrips?: number[];
+};
 export const daySeconds = 36 * 60;
 // The first view is breakfast's end, with the pilot in his chair and Ellie already playing.
 const start = 240;
@@ -313,6 +319,28 @@ function seated(c: Cue) {
 }
 function solo(g: Home, child: boolean) {
   const { day, t } = dayTime(g.time);
+  if (g.survival) {
+    const place: 'booster' | 'helm' = child ? 'booster' : 'helm';
+    return {
+      ...point(place),
+      z: places[place][3] + (child ? 6 : 4.5),
+      heading: east,
+      place,
+      act: 'pilot' as Act,
+      activity: child ? 'Co-pilot' : 'At the controls',
+      event: undefined,
+      walk: 0,
+      pace: 0,
+      rest: 0,
+      sit: 1,
+      phase: g.time,
+      day,
+      t,
+      hop: 0,
+      at: 0,
+      travel: 1,
+    };
+  }
   const length = g.bays ? aftLength(g.bays) : 0;
   const { cue, prev, path, duration, until } = entry(
     child ? childRoute : entry(routes, length / 72),

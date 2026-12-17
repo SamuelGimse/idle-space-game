@@ -266,6 +266,67 @@ export function canopy() {
     }
   });
 }
+import type {
+  ItemId,
+} from './survivalGear.ts';
+// Each distinct find clips to a socket along the canopy rim. Stacks share one fitting.
+export function podFitting(id: ItemId, index: number, compact: boolean) {
+  const part = assembly('Pod fitting ' + id, (p) => {
+    p.box(dark, 0, 0, 0, 9.5, 7.5, 2);
+    p.box(steel, 0, 0, 1, 8.8, 6.6, 0.8);
+    switch (id) {
+      case 'shades':
+        p.box(brass, 0, 0, 2, 10, 1, 1);
+        for (const x of [-2.6, 2.6]) {
+          p.disc(brass, x, 0, 2.1, 2.55, 1.2);
+          p.disc(glass, x, 0, 2.9, 2.14, 0.65);
+          p.box(cold, x - 0.6, 0.65, 3.27, 1.25, 0.4, 0.2);
+        }
+        break;
+      case 'spring':
+      case 'reload':
+      case 'surge': {
+        const coil: P[] = [];
+        for (let j = 0; j < 44; j++)
+          coil.push([j / 5 - 4.3, 2 * Math.sin(j * 0.72), 3.4 + 2 * Math.cos(j * 0.72)]);
+        p.line(id === 'spring' ? brass : rust, 0.52, ...coil);
+        break;
+      }
+      case 'powder':
+      case 'canteen':
+      case 'oil':
+      case 'siphon':
+        p.barrel(id === 'powder' ? wrapped : id === 'oil' ? brass : steel, 0, 0, 3.6, 7, 2.5);
+        p.barrel(dark, 3.6, 0, 3.6, 2, 1.6);
+        p.rim(id === 'powder' ? rust : brass, -1, 0, 3.6, 2.5, 0.66);
+        break;
+      case 'pickup':
+      case 'polish':
+      case 'critical':
+      case 'field':
+      case 'shield':
+        p.disc(brass, 0, 0, 2.5, 3.7, 2.2);
+        p.disc(id === 'polish' ? foil : glass, 0, 0, 3.7, 2.8, 0.7);
+        p.box(steel, 0, 0, 4.2, 1, 4, 0.45);
+        break;
+      default:
+        for (const y of [-2, 2]) {
+          p.barrel(graphite, 0, y, 2.8, 8, 1.6);
+          p.barrel(brass, 2, y, 2.8, 2, 1.8);
+          p.box(steel, -1, y, 4.4, 2.6, 1.4, 0.7);
+        }
+    }
+  });
+  const rowSize = compact ? 13 : 7;
+  const row = Math.floor(index / (2 * rowSize));
+  const a = (index % 2 ? 1 : -1) * (0.95 + (compact ? 0.17 : 0.29) * row);
+  part.scale.setScalar(compact ? 0.52 : 1);
+  part.position.set(
+    ...polar(123 + (Math.floor(index / 2) % rowSize) * (compact ? 5.25 : 10.5), a, 2),
+  );
+  part.rotation.set(-a, 0.42, 0);
+  return part;
+}
 function bridgeShell(p: Workshop) {
   span(p, wrapped, 109, 118, 0, pi * 2);
   span(p, wrapped, 118, 191, 0.85, 2 * pi - 0.85);

@@ -21,6 +21,351 @@ function item(
 }
 // Preserve the IDs from the first Survival saves and their pending choices.
 export const items = {
+  caliber: item(
+    'Match ammo',
+    'Common',
+    'M3 12h18M13 4l8 8-8 8M3 6l6 6-6 6',
+    (n) => `+${5 * n}% direct hit damage.`,
+  ),
+  eye: item(
+    'Glass eye',
+    'Uncommon',
+    'M3 12Q12 1 21 12Q12 23 3 12ZM10 12h4',
+    (n) => `Critical hits deal an extra ${25 * n}% of base damage.`,
+  ),
+  first: item(
+    'Fresh paint',
+    'Common',
+    'M3 7h18v6H3ZM10 13v8h4v-8M5 4h14',
+    (n) => `+${3 * n} damage on direct hits against full-health targets.`,
+  ),
+  hammer: item(
+    'Rock hammer',
+    'Common',
+    'M4 8l6-5 11 3-6 6-4-2-5 11-3-2 5-11',
+    (n) => `+${6 * n} direct damage against stone creatures.`,
+  ),
+  leash: item(
+    'Dog whistle',
+    'Common',
+    'M3 14l6-5 5 4 6-6M4 18l5-4 6 4 6-6',
+    (n) => `+${2 * n} direct damage against hounds.`,
+  ),
+  net: item(
+    'Butterfly net',
+    'Common',
+    'M3 3l18 18M16 3v18M8 3v18M3 8h18M3 16h18',
+    (n) => `+${4 * n} direct damage against rays.`,
+  ),
+  giant: item(
+    'Tiny slingshot',
+    'Rare',
+    'M4 3l8 11 8-11M12 14v8M5 5h14',
+    (n) => `+${20 * n}% direct damage against bosses.`,
+  ),
+  frost: item(
+    'Ice pick',
+    'Uncommon',
+    'M2 10l9-7 10 4-8 1-5 13-4-2 5-12',
+    (n) => `+${4 * n} direct damage to chilled enemies.`,
+  ),
+  confetti: item(
+    'Party popper',
+    'Uncommon',
+    'M4 20l4-13 9 9ZM12 6l2-4m3 7 4-4m-2 8h3',
+    (n) => `+${15 * n}% explosion damage.`,
+  ),
+  cone: item(
+    'Traffic cone',
+    'Common',
+    'M3 20h18L12 3ZM7 12h10M5 16h14',
+    (n) => `+${10 * n}% explosion radius.`,
+  ),
+  mint: item(
+    'Mint condition',
+    'Common',
+    'M12 3l8 3v6l-8 9-8-9V6ZM8 11h8M12 7v8',
+    (n) => `+${12 * n}% attack speed at full hull.`,
+  ),
+  crowd: item(
+    'Mosh pit',
+    'Uncommon',
+    'M3 7h18v13H3ZM9 7V4h6v3M3 12h18M12 11v3',
+    (n) => `+${20 * n}% attack speed against groups of six or more.`,
+  ),
+  scope: item(
+    'Reading glasses',
+    'Common',
+    'M3 12h18M12 3v18M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0',
+    (n) => `+${3 * n} m targeting range for ranged weapons.`,
+  ),
+  sabot: item(
+    'Hot brass',
+    'Common',
+    'M3 12h18M13 4l8 8-8 8M3 6l6 6-6 6',
+    (n) => `+${2 * n} coil cannon damage.`,
+  ),
+  zip: item(
+    'Zip ties',
+    'Common',
+    'M3 12Q12 1 21 12Q12 23 3 12ZM10 12h4',
+    (n) => `+${10 * n}% coil cannon fire rate.`,
+  ),
+  tube: item(
+    'Spare launch tube',
+    'Rare',
+    'M3 7h18v6H3ZM10 13v8h4v-8M5 4h14',
+    (n) => `Launch ${1 * n} extra rockets per volley.`,
+    6,
+  ),
+  tail: item(
+    'Shark fins',
+    'Common',
+    'M4 8l6-5 11 3-6 6-4-2-5 11-3-2 5-11',
+    (n) => `Rockets turn ${25 * n}% faster.`,
+  ),
+  flare: item(
+    'Birthday candles',
+    'Uncommon',
+    'M3 14l6-5 5 4 6-6M4 18l5-4 6 4 6-6',
+    (n) => `+${4 * n} rocket damage.`,
+  ),
+  focus: item(
+    'Prism',
+    'Uncommon',
+    'M3 3l18 18M16 3v18M8 3v18M3 8h18M3 16h18',
+    (n) => `Widen the lance beam by ${1 * n} m.`,
+  ),
+  filament: item(
+    'Bulb filament',
+    'Common',
+    'M4 3l8 11 8-11M12 14v8M5 5h14',
+    (n) => `+${6 * n} lance damage.`,
+  ),
+  socket: item(
+    'Fork in a socket',
+    'Uncommon',
+    'M2 10l9-7 10 4-8 1-5 13-4-2 5-12',
+    (n) => `Tesla jumps to ${1 * n} extra targets.`,
+  ),
+  cable: item(
+    'Jumper cables',
+    'Common',
+    'M4 20l4-13 9 9ZM12 6l2-4m3 7 4-4m-2 8h3',
+    (n) => `Tesla arcs jump ${5 * n} m farther.`,
+  ),
+  grit: item(
+    'Sandpaper',
+    'Common',
+    'M3 20h18L12 3ZM7 12h10M5 16h14',
+    (n) => `+${4 * n} orbital blade damage.`,
+  ),
+  teeth: item(
+    'Pizza cutter',
+    'Common',
+    'M12 3l8 3v6l-8 9-8-9V6ZM8 11h8M12 7v8',
+    (n) => `Orbital blades hit ${15 * n}% faster.`,
+  ),
+  shovel: item(
+    'Trench shovel',
+    'Common',
+    'M3 7h18v13H3ZM9 7V4h6v3M3 12h18M12 11v3',
+    (n) => `+${9 * n} mortar damage.`,
+  ),
+  fuse: item(
+    'Short fuse',
+    'Uncommon',
+    'M3 12h18M12 3v18M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0',
+    (n) => `Mortar shells land ${15 * n}% faster.`,
+  ),
+  cushion: item(
+    'Bubble wrap',
+    'Common',
+    'M3 12h18M13 4l8 8-8 8M3 6l6 6-6 6',
+    (n) => `Below half hull, block ${2 * n} more collision damage.`,
+  ),
+  spike: item(
+    'Cactus',
+    'Uncommon',
+    'M3 12Q12 1 21 12Q12 23 3 12ZM10 12h4',
+    (n) => `When hit, deal ${5 * n} damage in a 16 m blast.`,
+  ),
+  lunch: item(
+    'Emergency sandwich',
+    'Uncommon',
+    'M3 7h18v6H3ZM10 13v8h4v-8M5 4h14',
+    (n) => `Restore ${6 * n} hull each time the sales pod returns.`,
+  ),
+  heart: item(
+    'Spare heart',
+    'Rare',
+    'M4 8l6-5 11 3-6 6-4-2-5 11-3-2 5-11',
+    (n) => `Heal ${20 * n} hull after killing a boss.`,
+  ),
+  capacitor: item(
+    'Nine-volt battery',
+    'Common',
+    'M3 14l6-5 5 4 6-6M4 18l5-4 6 4 6-6',
+    (n) => `Recover ${3 * n} extra shield per second during recharge.`,
+  ),
+  bypass: item(
+    'Paper clip',
+    'Rare',
+    'M3 3l18 18M16 3v18M8 3v18M3 8h18M3 16h18',
+    (n) => `Regain ${2 * n} shield per kill, up to the shield limit.`,
+  ),
+  glue: item(
+    'Superglue',
+    'Uncommon',
+    'M4 3l8 11 8-11M12 14v8M5 5h14',
+    (n) => `Heal ${1 * n} hull for every XP core collected.`,
+  ),
+  hook: item(
+    'Fishing hook',
+    'Common',
+    'M2 10l9-7 10 4-8 1-5 13-4-2 5-12',
+    (n) => `Pull XP cores in ${20 * n}% faster.`,
+  ),
+  pocket: item(
+    'Trouser pocket',
+    'Common',
+    'M4 20l4-13 9 9ZM12 6l2-4m3 7 4-4m-2 8h3',
+    (n) => `XP cores remain in space ${10 * n} seconds longer.`,
+  ),
+  crown: item(
+    'Paper crown',
+    'Rare',
+    'M3 20h18L12 3ZM7 12h10M5 16h14',
+    (n) => `Boss cores grant ${5 * n} additional XP.`,
+  ),
+  tap: item(
+    'Double espresso',
+    'Common',
+    'M12 3l8 3v6l-8 9-8-9V6ZM8 11h8M12 7v8',
+    (n) => `+${10 * n}% steering speed.`,
+    8,
+  ),
+  clutch: item(
+    'Fuzzy dice',
+    'Common',
+    'M3 7h18v13H3ZM9 7V4h6v3M3 12h18M12 11v3',
+    (n) => `+${10 * n}% engine acceleration.`,
+  ),
+  drillBit: item(
+    'Diamond tip',
+    'Common',
+    'M3 12h18M12 3v18M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0',
+    (n) => `Drill bots cut ${15 * n}% faster.`,
+  ),
+  basket: item(
+    'Shopping basket',
+    'Uncommon',
+    'M3 12h18M13 4l8 8-8 8M3 6l6 6-6 6',
+    (n) => `Cargo bots take ${1 * n} more units per pod delivery.`,
+  ),
+  kiln: item(
+    'Oven mitt',
+    'Common',
+    'M3 12Q12 1 21 12Q12 23 3 12ZM10 12h4',
+    (n) => `+${20 * n}% smelter speed.`,
+  ),
+  roller: item(
+    'Rolling pin',
+    'Common',
+    'M3 7h18v6H3ZM10 13v8h4v-8M5 4h14',
+    (n) => `+${20 * n}% press speed.`,
+  ),
+  glove: item(
+    'Rubber gloves',
+    'Common',
+    'M4 8l6-5 11 3-6 6-4-2-5 11-3-2 5-11',
+    (n) => `+${20 * n}% assembler speed.`,
+  ),
+  wrench: item(
+    'Ratchet',
+    'Common',
+    'M3 14l6-5 5 4 6-6M4 18l5-4 6 4 6-6',
+    (n) => `+${15 * n}% installation speed for all repair crews.`,
+  ),
+  coupon: item(
+    'Loyalty card',
+    'Uncommon',
+    'M3 3l18 18M16 3v18M8 3v18M3 8h18M3 16h18',
+    (n) => `+${2 * n} credits per unit on new shipments.`,
+  ),
+  copperWire: item(
+    'Lucky horseshoe',
+    'Uncommon',
+    'M4 3l8 11 8-11M12 14v8M5 5h14',
+    (n) => `+${3 * n} credits per unrefined ore sold.`,
+  ),
+  crate: item(
+    'False bottom',
+    'Common',
+    'M2 10l9-7 10 4-8 1-5 13-4-2 5-12',
+    (n) => `+${3 * n} maximum pod slots. Select Full to use all of them.`,
+  ),
+  spring: item(
+    'Trigger spring',
+    'Common',
+    'M6 3h12L6 7l12 4-12 4 12 4-12 2',
+    (n) => '+' + 5 * n + '% attack speed for all weapons.',
+  ),
+  shades: item(
+    'Sunglasses',
+    'Common',
+    'M2 8h8v4a4 4 0 0 1-8 0ZM14 8h8v4a4 4 0 0 1-8 0ZM10 10h4M4 11l2-1M16 11l2-1',
+    (n) => '+' + 5 * n + '% critical chance on direct hits. Critical hits deal triple damage.',
+    12,
+  ),
+  powder: item(
+    'Space Cocaine',
+    'Uncommon',
+    'M6 3h12v4l2 12-8 2-8-2L6 7ZM6 7h12M8 16l4-5 4 5Z',
+    (n) => '+' + 15 * n + '% attack speed for 4 seconds after a kill. Kills refresh the timer.',
+  ),
+  patch: item(
+    'Duct tape',
+    'Common',
+    'M4 7l13-4 3 14-13 4ZM7 12l10-3M8 15l10-3',
+    (n) => 'Block ' + n + ' damage per collision, down to a minimum of 1.',
+  ),
+  canteen: item(
+    'Vacuum flask',
+    'Uncommon',
+    'M9 2h6v5l3 4v10H6V11l3-4ZM9 6h6M6 13h12',
+    (n) => 'Recover ' + n + ' hull per second after 4 seconds without a hit.',
+  ),
+  pickup: item(
+    'Lost keyring',
+    'Common',
+    'M14 10a5 5 0 1 0-4 4l-6 6h4v-2h2v-2l4-4ZM13 7h2',
+    (n) => 'Attract XP cores from ' + 10 * n + ' m farther away.',
+  ),
+  belt: item(
+    'Roller skates',
+    'Common',
+    'M3 4h7v6l10 3v3H3ZM5 20h1m5 0h1m5 0h1',
+    (n) => 'Cargo bots complete deliveries ' + 12 * n + '% faster.',
+  ),
+  oil: item(
+    'Machine oil',
+    'Common',
+    'M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13ZM8 15l2 3',
+    (n) => '+' + 10 * n + '% crafting speed across all machines.',
+  ),
+  stamp: item(
+    'Priority mail',
+    'Rare',
+    'M3 6h18v13H3ZM3 6l9 8 9-8M2 3h9',
+    (n) => 'Sales pod travels ' + 10 * n + '% faster on new trips.',
+  ),
+  polish: item(
+    'Lucky penny',
+    'Uncommon',
+    'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM9 9l3-2v10m-3 0h6',
+    (n) => '+' + 5 * n + '% credits on new sales pod departures.',
+  ),
   miningSpeed: item(
     'Carbide teeth',
     'Common',
@@ -142,7 +487,13 @@ export const items = {
   ),
 };
 export type ItemId = keyof typeof items;
-export const miningItems: ItemId[] = ['miningSpeed', 'botSpeed', 'botReach', 'botForce'];
+export const miningItems: ItemId[] = [
+  'miningSpeed',
+  'botSpeed',
+  'botReach',
+  'botForce',
+  'drillBit',
+];
 export const emptyItems = () =>
   Object.fromEntries(Object.keys(items).map((k) => [k, 0])) as Record<ItemId, number>;
 
@@ -150,7 +501,7 @@ export const arsenal = {
   coil: {
     name: 'Coil cannon',
     price: 70,
-    period: 0.88,
+    period: 1.5,
     range: 355,
     sound: 'pellet',
     color: '#a5d4e4',
@@ -221,6 +572,27 @@ export const arsenal = {
   },
 } as const;
 export type WeaponId = keyof typeof arsenal;
+const specialized: Partial<Record<ItemId, WeaponId>> = {
+  tube: 'rockets',
+  tail: 'rockets',
+  flare: 'rockets',
+  focus: 'lance',
+  filament: 'lance',
+  socket: 'tesla',
+  cable: 'tesla',
+  grit: 'saw',
+  teeth: 'saw',
+  shovel: 'mortar',
+  fuse: 'mortar',
+};
+export function canOffer(r: Run, id: ItemId) {
+  if (id === 'drillBit' && !r.drillers.length) return false;
+  const weapon = specialized[id];
+  if (weapon && !r.weapons[weapon]) return false;
+  if (id === 'capacitor' || id === 'bypass') return !!r.levels.shield;
+  if (id === 'frost') return !!r.levels.chill;
+  return true;
+}
 export const weaponIds = Object.keys(arsenal) as WeaponId[];
 export const newWeapons = () => ({ coil: 1, rockets: 0, lance: 0, saw: 0, tesla: 0, mortar: 0 });
 export const maxRank = 10;
@@ -249,6 +621,11 @@ export function buyWeapon(g: Game, id: WeaponId, site?: Bay) {
 export function cadence(r: Run, id: WeaponId) {
   const speed =
     1 +
+    (r.hp >= 100 + r.levels.hull * 25 ? 0.12 * r.levels.mint : 0) +
+    (r.enemies.length >= 6 ? 0.2 * r.levels.crowd : 0) +
+    (id === 'coil' ? 0.1 * r.levels.zip : id === 'saw' ? 0.15 * r.levels.teeth : 0) +
+    0.05 * r.levels.spring +
+    (r.rush > 0 ? 0.15 * r.levels.powder : 0) +
     0.22 * r.levels.reload +
     (r.hp < (100 + r.levels.hull * 25) / 2 ? 0.6 * r.levels.rage : 0) +
     (r.surge > 0 ? 0.45 * r.levels.surge : 0);

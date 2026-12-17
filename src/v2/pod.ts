@@ -44,8 +44,9 @@ export function dock(frame: Group) {
   pod.add(fire);
   fire.position.set(-28, 0, 1);
   const light = new PointLight(0xff9439, 0, 96, 1.6);
-  fire.add(light);
-  light.position.x = -8;
+  // Three compiles a new shader variant for every lit material when the
+  // visible light count changes. Keep the lamp in the scene even in transit.
+  frame.add(light);
   for (const [size, length, color, opacity] of [
     [9, 60, 0xff5918, 0.48],
     [7, 43, 0xffa024, 0.78],
@@ -85,6 +86,9 @@ export function dock(frame: Group) {
       const flicker = 0.91 + 0.09 * Math.sin(g.time * 58);
       fire.visible = thrust > 0;
       fire.scale.set(thrust * flicker, thrust, thrust);
+      light.position.copy(pod.position);
+      light.position.y += 28 + 8 * thrust * flicker;
+      light.position.z += 1;
       light.intensity = pod.visible ? thrust * flicker * 1400 : 0;
     },
     dispose() {

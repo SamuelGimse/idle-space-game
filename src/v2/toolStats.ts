@@ -128,7 +128,7 @@ export function botProfile(g: Game, tier: number, drill = false) {
   const speed = 1 + 0.25 * (perks?.miningSpeed ?? 0);
   stats.count += perks?.botForce ?? 0;
   stats.reach = (drill ? 420 : stats.reach) + 100 * (perks?.botReach ?? 0);
-  stats.interval *= (drill ? 1.45 : 1) / speed;
+  stats.interval *= (drill ? 1.45 / (1 + 0.15 * (perks?.drillBit ?? 0)) : 1) / speed;
   return stats;
 }
 export function toolPerformance(g: Game, id: Miner, level = g.level, drill = false) {

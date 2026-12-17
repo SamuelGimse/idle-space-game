@@ -76,6 +76,7 @@ import {
 } from './layout.ts';
 import {
   blocked,
+  hull,
   newRun,
   restoreSwarm,
   type Run,
@@ -385,6 +386,8 @@ export function restore(raw: string | null) {
     game.hits ??= [];
     game.receipts ??= [];
     if (game.survival) {
+      game.research = 0;
+      game.career.points = newCareer().points;
       if (oldRun) migrateSurvivalLine(game);
       // Retire mining guns in existing runs without taking away purchased bays.
       for (const [i, id] of game.mounts.entries()) {
@@ -458,7 +461,9 @@ export function restore(raw: string | null) {
       game.stowed = game.stowed.map(() => starter);
       game.flights = game.flights.filter((f) => f.kind === starter);
     }
-    const maxSpin = maxTurnRate * (1 + 0.12 * (game.survival?.levels.drive ?? 0));
+    const maxSpin =
+      maxTurnRate *
+      (1 + 0.12 * (game.survival?.levels.drive ?? 0) + 0.1 * (game.survival?.levels.tap ?? 0));
     game.spin = Math.max(-maxSpin, Math.min(maxSpin, game.spin));
     if (game.aim && !canTarget(game, starter, game.level[starter], game.aim.kind)) game.aim = null;
     dispatch(game);
@@ -704,7 +709,7 @@ function explore(g: Game, dt: number) {
     } else {
       g.remaining[b.id] = 0;
       g.career.surveys++;
-      g.research += 10;
+      if (!g.survival) g.research += 10;
       g.archive.push(b.name + ' · ' + b.id.split('/')[0]);
       note(g, 'Survey complete · ' + b.name);
     }
@@ -722,7 +727,11 @@ export function surveyStatus(g: Game, b: Body) {
 function production(g: Game, dt: number) {
   let completed = false;
   for (const job of workingOrders(g)) {
-    job.left -= dt * (1 + bonus(g, job.id === 'room' || room(job.id) ? 'buildBot' : 'repairBot'));
+    job.left -=
+      dt *
+      (1 +
+        0.15 * (g.survival?.levels.wrench ?? 0) +
+        bonus(g, job.id === 'room' || room(job.id) ? 'buildBot' : 'repairBot'));
     if (job.left <= 0) {
       const { id } = job;
       const copy = room(id) && g.level[id] > 0 && g.slots[job.bay] === null;
@@ -766,7 +775,20 @@ function production(g: Game, dt: number) {
   const paid = manage(g, dt);
   if (g.processed > before) gain(g, 3 * (g.processed - before), g.processed - before);
   if (paid) gain(g, 5, 1);
+  if (paid && g.survival?.levels.lunch && g.survival.hp > 0)
+    g.survival.hp = Math.min(hull(g.survival), g.survival.hp + 6 * g.survival.levels.lunch);
   if (paid) note(g, 'Pod returned  ·  +' + paid + ' credits');
+}
+export function cargoBotPrice(g: Game) {
+  return Math.round(110 * 1.65 ** (g.bots.length - 1));
+}
+export function addCargoBot(g: Game) {
+  const cost = cargoBotPrice(g);
+  if (!g.survival || blocked(g.survival) || g.credits < cost) return false;
+  g.credits -= cost;
+  g.bots.push(null);
+  g.patrol[g.bots.length - 1] = 0;
+  return true;
 }
 export const maxTurnRate = 0.92;
 export type Controls = { turn: number; throttle: number; brake: boolean; heading?: number };
@@ -779,10 +801,10 @@ export function tick(g: Game, input: Controls, dt: number) {
   if (g.survival && blocked(g.survival)) return;
   const beforeLevel = rank(g.career.xp).level;
   g.time += dt;
-  rememberFamily(g);
+  if (!g.survival) rememberFamily(g);
   const drive = g.survival?.levels.drive ?? 0;
   const speed = engineSpeed(g.level.engine) * (1 + 0.14 * drive);
-  const turnRate = maxTurnRate * (1 + 0.12 * drive);
+  const turnRate = maxTurnRate * (1 + 0.12 * drive + 0.1 * (g.survival?.levels.tap ?? 0));
   const delta = (input.heading ?? g.angle) - g.angle;
   const steer =
     input.heading === undefined
@@ -809,7 +831,13 @@ export function tick(g: Game, input: Controls, dt: number) {
       ? forward +
         (speed * g.thrust - forward) *
           (1 -
-            Math.exp(-dt * 2.25 * (1 + 0.05 * trained('flight', g.visited.length - 1, g.career))))
+            Math.exp(
+              -dt *
+                2.25 *
+                (1 +
+                  0.1 * (g.survival?.levels.clutch ?? 0) +
+                  0.05 * trained('flight', g.visited.length - 1, g.career)),
+            ))
       : Math.sign(forward) *
         Math.max(0, Math.abs(forward) * Math.exp(-dt * 0.65) - speed * dt * 0.07);
     g.velocity.x = along * c - sideways * s;
@@ -835,6 +863,6 @@ export function tick(g: Game, input: Controls, dt: number) {
   const completed = advanceCareer(g, dt);
   if (completed) note(g, completed);
   const newLevel = rank(g.career.xp).level;
-  if (newLevel > beforeLevel)
+  if (!g.survival && newLevel > beforeLevel)
     note(g, 'Level ' + newLevel + ' · +' + (newLevel - beforeLevel) * 5 + ' research points');
 }
