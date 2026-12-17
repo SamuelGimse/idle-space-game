@@ -54,6 +54,10 @@ import {
   upgrades,
 } from './equipment.ts';
 import {
+  chooseFaction,
+  type Faction,
+} from './factions.ts';
+import {
   addCargoBot,
   cargoBotPrice,
   type Controls,
@@ -247,6 +251,9 @@ function changeMode(survival: boolean) {
   reset();
   save();
   window.location.hash = survival ? 'survival' : 'friendly';
+}
+function selectFaction(faction: Faction) {
+  if (paused.value && g.survival && chooseFaction(g.survival, faction)) save();
 }
 function pauseRun(value: boolean) {
   reset();
@@ -1458,6 +1465,7 @@ onUnmounted(() => {
       :paused="paused"
       :credits="amountText(g.credits)"
       :mining="miningStatus"
+      @faction="selectFaction"
       @shop="toggle('Upgrade')"
       @choose="chooseItem"
       @pause="pauseRun(true)"

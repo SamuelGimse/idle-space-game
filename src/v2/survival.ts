@@ -1,6 +1,15 @@
 import {
   spaceFraction,
 } from '../sim/spaceCoordinates.ts';
+import {
+  drift,
+  type EnemyType,
+  type Faction,
+  factions,
+  followRoute,
+  nextRole,
+  type Route,
+} from './factions.ts';
 import type {
   Game,
 } from './game.ts';
@@ -32,7 +41,7 @@ export type LevelChoice = ItemId | WeaponId;
 export function isWeaponChoice(id: LevelChoice): id is WeaponId {
   return Object.hasOwn(arsenal, id);
 }
-export type EnemyType = 'hound' | 'ray' | 'ram' | 'warden' | 'brood';
+export type { EnemyType };
 export type Enemy = Point & {
   id: number;
   kind: EnemyType;
@@ -44,6 +53,8 @@ export type Enemy = Point & {
   flash: number;
   chilled?: number;
   bladeHit?: number;
+  route?: Route;
+  turn?: number;
 };
 type Shot = Point & {
   vx: number;
@@ -62,6 +73,8 @@ type Effect = Point & {
   end?: Point;
 };
 export type Run = {
+  faction: Faction;
+  arrivals: number;
   time: number;
   kills: number;
   best: number;
@@ -100,6 +113,8 @@ export type Run = {
 };
 export function newRun(previous?: Run): Run {
   return {
+    faction: previous?.faction ?? 'Orra',
+    arrivals: 0,
     time: 0,
     kills: 0,
     best: previous?.best ?? 0,
@@ -202,14 +217,15 @@ export function equip(r: Run, id: LevelChoice) {
   levelUp(r);
 }
 export const isBoss = (kind: EnemyType) => kind === 'warden' || kind === 'brood';
-export const stone = (kind: EnemyType) => kind === 'ram' || kind === 'warden';
+export const heavy = (kind: EnemyType) => kind === 'ram' || kind === 'warden';
 export const nextBossType = (at: number) => (at % 120 === 0 ? 'brood' : 'warden');
-export const bossName = (kind: EnemyType) => (kind === 'brood' ? 'BROOD MOTHER' : 'STONE WARDEN');
 export const swarmLimit = 78;
 export const warningTime = 0.72;
 
 // Keep existing runs, including player shots in transit, when retiring the armed vessels.
 export function restoreSwarm(r: Run) {
+  if (!factions.includes(r.faction)) r.faction = 'Orra';
+  r.arrivals ??= r.serial;
   r.levels = { ...emptyItems(), ...r.levels };
   r.fittings ??= (Object.keys(items) as ItemId[]).filter((id) => r.levels[id] > 0);
   r.drillers ??= [];
@@ -228,8 +244,11 @@ export function restoreSwarm(r: Run) {
 }
 const anatomy = {
   hound: { radius: 18, hp: 8, speed: 71, damage: 8, xp: 1 },
-  ray: { radius: 23, hp: 11, speed: 96, damage: 10, xp: 1 },
-  ram: { radius: 32, hp: 35, speed: 65, damage: 18, xp: 3 },
+  scout: { radius: 18, hp: 8, speed: 74, damage: 8, xp: 1 },
+  ray: { radius: 21, hp: 11, speed: 88, damage: 10, xp: 1 },
+  pattern: { radius: 21, hp: 8, speed: 50, damage: 7, xp: 1 },
+  wander: { radius: 19, hp: 6, speed: 43, damage: 6, xp: 1 },
+  ram: { radius: 25, hp: 35, speed: 48, damage: 14, xp: 3 },
   warden: { radius: 65, hp: 183, speed: 83, damage: 25, xp: 12 },
   brood: { radius: 56, hp: 165, speed: 86, damage: 21, xp: 12 },
 };
@@ -247,7 +266,8 @@ function spawn(
   const form = anatomy[kind];
   // After the first boss, scale durability to the combined fire of the paid weapons.
   const stage = wave(r) - 1;
-  const hp = Math.round(form.hp * (1 + 0.075 * stage + 0.1 * Math.max(0, stage - 6) ** 2));
+  const baseHp = kind === 'ram' && r.time < 245 ? 12 : kind === 'ray' && r.time < 105 ? 8 : form.hp;
+  const hp = Math.round(baseHp * (1 + 0.075 * stage + 0.1 * Math.max(0, stage - 6) ** 2));
   const radius = form.radius * (isBoss(kind) ? 1 : 0.89 + 0.22 * spaceFraction(r.seed, id, 920));
   const d = Math.max(range, edge?.(angle, radius) ?? 0) + spacing;
   r.enemies.push({
@@ -270,13 +290,7 @@ function pack(r: Run, p: Point, edge?: SpawnDistance) {
   // Give the starter cannon time to switch targets when pairs first appear.
   const spacing = count === 2 ? 125 : 55;
   for (let i = 0; i < count && r.enemies.length < swarmLimit; i++) {
-    const roll = spaceFraction(r.seed, r.serial, 915);
-    const kind =
-      i === 0 && r.time >= 245 && roll < 0.32
-        ? 'ram'
-        : r.time >= 105 && roll < 0.27
-          ? 'ray'
-          : 'hound';
+    const kind = nextRole(r);
     const angle =
       axis + (i - (count - 1) / 2) * 0.135 + 0.052 * spaceFraction(r.seed, r.serial, 916);
     const offset = (i % 2) * spacing + spaceFraction(r.seed, r.serial, 917) * 65;
@@ -310,9 +324,9 @@ function impact(r: Run, e: Enemy, base: number) {
   const l = r.levels;
   let damage = base + 3 * l.rail + (e.hp < e.max / 2 ? 7 * l.execution : 0);
   if (e.hp === e.max) damage += 3 * l.first;
-  if (stone(e.kind)) damage += 6 * l.hammer;
-  if (e.kind === 'hound') damage += 2 * l.leash;
-  if (e.kind === 'ray') damage += 4 * l.net;
+  if (heavy(e.kind)) damage += 6 * l.hammer;
+  if (e.kind === 'hound' || e.kind === 'scout') damage += 2 * l.leash;
+  if (e.kind === 'ray' || e.kind === 'pattern' || e.kind === 'wander') damage += 4 * l.net;
   if (e.chilled && e.chilled > 0) damage += 4 * l.frost;
   damage *= 1 + 0.05 * l.caliber + (isBoss(e.kind) ? 0.2 * l.giant : 0);
   const crit = 0.12 * l.critical + 0.05 * l.shades;
@@ -485,13 +499,14 @@ function moveEnemy(g: Game, r: Run, e: Enemy, dt: number, edge?: SpawnDistance) 
   const a = Math.atan2(p.y - e.y, p.x - e.x);
   const form = anatomy[e.kind];
   e.flash = Math.max(0, e.flash - dt);
-  const rhythm = r.time * (e.kind === 'ray' ? 2.3 : 3.8) + e.id * 2.4;
-  let speed = form.speed + Math.min(180, wave(r) * 5);
-  if (e.kind === 'hound') speed *= Math.min(1, 0.67 + (0.33 * r.time) / 155);
+  const roaming = e.kind === 'wander' || e.kind === 'pattern';
+  let speed = form.speed + (roaming ? 0 : Math.min(180, wave(r) * 5));
+  if (e.kind === 'hound' || e.kind === 'scout') speed *= Math.min(1, 0.67 + (0.33 * r.time) / 155);
+  if (e.kind === 'scout') speed *= r.faction === 'Vael' ? 1.18 : 0.82;
   // Wide screens can put the entry point several thousand units out.
   // Ease back to ordinary movement before the pack reaches combat range.
   const catchup = isBoss(e.kind) ? Math.max(0, d - 465) * 0.65 : Math.max(0, d - 620) * 0.45;
-  if (stone(e.kind)) {
+  if (e.kind === 'warden') {
     // Commit to the direction before lunging so a pilot can dodge across it.
     if (e.cool > warningTime) e.heading = a;
     if (d < 470 || e.cool <= warningTime) e.cool -= dt;
@@ -506,24 +521,29 @@ function moveEnemy(g: Game, r: Run, e: Enemy, dt: number, edge?: SpawnDistance) 
         spawn(r, p, 'hound', a + (i * Math.PI) / 3, 410, edge);
       e.cool = 4;
     }
+  } else if (e.kind === 'wander' && (e.turn !== undefined || d < 370)) {
+    e.turn ??= e.heading;
+    drift(r, e, dt);
   } else {
-    const flank = e.kind === 'ray' ? (e.id % 2 ? 1 : -1) * Math.min(0.94, d / 420) : 0;
-    e.heading = a + flank + 0.32 * Math.sin(rhythm);
-    speed *= 1 + 0.19 * Math.sin(rhythm * 0.67);
+    e.heading = a;
   }
   if (e.chilled && e.chilled > 0) {
     e.chilled -= dt;
     speed *= 1 - 0.15 * r.levels.chill;
   }
-  e.x += dt * (speed + catchup) * Math.cos(e.heading);
-  e.y += dt * (speed + catchup) * Math.sin(e.heading);
+  const travel =
+    e.kind === 'pattern' && (e.route || d < 365)
+      ? followRoute(g, r, e, dt * speed)
+      : dt * (speed + (e.turn === undefined ? catchup : 0));
+  e.x += travel * Math.cos(e.heading);
+  e.y += travel * Math.sin(e.heading);
   if (d < contact(g, a) + e.radius) {
     const stage = wave(r);
     const relief = Math.max(0, 3 - stage);
     hurt(g, r, form.damage + Math.floor(stage * 0.7) - relief);
     e.x -= Math.cos(a) * 95;
     e.y -= Math.sin(a) * 95;
-    if (stone(e.kind)) e.cool = 2.4;
+    if (e.kind === 'warden') e.cool = 2.4;
   }
 }
 

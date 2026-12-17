@@ -43,19 +43,19 @@ export const items = {
     'Rock hammer',
     'Common',
     'M4 8l6-5 11 3-6 6-4-2-5 11-3-2 5-11',
-    (n) => `+${6 * n} direct damage against stone creatures.`,
+    (n) => `+${6 * n} direct damage against heavies and charging bosses.`,
   ),
   leash: item(
     'Dog whistle',
     'Common',
     'M3 14l6-5 5 4 6-6M4 18l5-4 6 4 6-6',
-    (n) => `+${2 * n} direct damage against hounds.`,
+    (n) => `+${2 * n} direct damage against basic hunters and scouts.`,
   ),
   net: item(
     'Butterfly net',
     'Common',
     'M3 3l18 18M16 3v18M8 3v18M3 8h18M3 16h18',
-    (n) => `+${4 * n} direct damage against rays.`,
+    (n) => `+${4 * n} direct damage against flankers, patrols and drifters.`,
   ),
   giant: item(
     'Tiny slingshot',

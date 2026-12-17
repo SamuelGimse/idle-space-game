@@ -7,6 +7,10 @@ import {
 
 import {
   bossName,
+  type Faction,
+  factions,
+} from './factions.ts';
+import {
   clock,
   hull,
   isBoss,
@@ -25,6 +29,9 @@ import {
   weaponStats,
   weaponUpgradePrice,
 } from './survivalGear.ts';
+import {
+  artwork,
+} from './swarmArt.ts';
 const props = defineProps<{
   mounts: ReturnType<typeof weaponMounts>;
   run: Run;
@@ -36,6 +43,7 @@ defineEmits<{
   pause: [];
   resume: [];
   retry: [];
+  faction: [faction: Faction];
   shop: [];
   friendly: [];
   choose: [id: LevelChoice];
@@ -142,7 +150,7 @@ const boss = computed(() => props.run.enemies.find((e) => isBoss(e.kind)));
         v-if="boss"
         class="boss"
       >
-        {{ bossName(boss.kind) }}
+        {{ bossName(run.faction, boss.kind) }}
         <progress
           :value="boss.hp"
           :max="boss.max"
@@ -152,7 +160,7 @@ const boss = computed(() => props.run.enemies.find((e) => isBoss(e.kind)));
         v-else-if="run.nextBoss - run.time < 6"
         class="boss"
       >
-        {{ bossName(nextBossType(run.nextBoss)) }} INBOUND ·
+        {{ bossName(run.faction, nextBossType(run.nextBoss)) }} INBOUND ·
         {{ Math.ceil(run.nextBoss - run.time) }}s
       </div>
       <div
@@ -184,7 +192,8 @@ const boss = computed(() => props.run.enemies.find((e) => isBoss(e.kind)));
       <div
         class="eyebrow"
       >
-        <i /> ODYSSEY &nbsp; / &nbsp; SURVIVAL &nbsp; · &nbsp; RUN {{ run.round }} <i />
+        <i /> {{ run.time ? run.faction.toUpperCase() : 'ODYSSEY' }} &nbsp; / &nbsp; SURVIVAL &nbsp;
+        · &nbsp; RUN {{ run.round }} <i />
       </div>
       <template
         v-if="run.offers.length && run.hp > 0"
@@ -219,6 +228,7 @@ const boss = computed(() => props.run.enemies.find((e) => isBoss(e.kind)));
         v-else
       >
         <svg
+          v-if="run.time"
           class="crest"
           viewBox="0 0 100 100"
         >
@@ -249,7 +259,7 @@ const boss = computed(() => props.run.enemies.find((e) => isBoss(e.kind)));
           v-else-if="!run.time"
         >
           Your bot mines automatically. Click an asteroid to prioritize it. Collect cyan cores for
-          items. Buy weapons in Build → Combat. Improve them in Upgrade → Combat.
+          items. Buy weapons in Build → Combat.
         </p>
         <p
           v-else
@@ -263,6 +273,29 @@ const boss = computed(() => props.run.enemies.find((e) => isBoss(e.kind)));
         >
           ⬡ {{ credits }} · Open upgrades →
         </button>
+        <fieldset
+          v-if="!run.time && !run.serial && run.hp > 0"
+          class="factions"
+        >
+          <legend>Enemy faction · one per run</legend>
+          <div>
+            <button
+              v-for="f in factions"
+              :key="f"
+              type="button"
+              :aria-pressed="f === run.faction"
+              @click="$emit('faction', f)"
+            >
+              <img
+                :src="artwork[f].sheet"
+                alt=""
+                width="1536"
+                height="1024"
+              >
+              <strong>{{ f }}</strong>
+            </button>
+          </div>
+        </fieldset>
         <div
           class="stats"
         >
@@ -523,6 +556,52 @@ p,
   color: #adbecb;
   margin: 6px auto 20px;
 }
+.factions {
+  border: none;
+  padding: 0;
+  margin: 14px 0;
+  min-width: 0;
+}
+.factions legend {
+  color: #b2c7d3;
+  font: 600 11px/1.3 monospace;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin: 0 auto 10px;
+}
+.factions div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.factions button {
+  background: #050a10;
+  border: 1px solid #384553;
+  border-radius: 6px;
+  padding: 5px 2px 9px;
+  color: #c2d1dd;
+  font-size: 14px;
+}
+.factions img {
+  display: block;
+  width: 100%;
+  height: auto;
+  mix-blend-mode: screen;
+  margin-bottom: 5px;
+}
+.factions button:hover {
+  background: #152432;
+}
+.factions button[aria-pressed='true'] {
+  background: #221a18;
+  border-color: #ffa871;
+  box-shadow: inset 0 -2px #ffa871;
+  color: #ffba87;
+}
+.factions button[aria-pressed='true'] strong::before {
+  content: '✓ ';
+}
+
 .stats {
   display: flex;
   justify-content: space-around;
@@ -710,6 +789,27 @@ p,
   }
   .choices svg {
     width: 23px;
+  }
+}
+@media (min-width: 550px) and (max-height: 510px) {
+  .console:has(.factions) {
+    display: grid;
+    width: min(730px, 100%);
+    grid-template-columns: 1fr 1.1fr;
+    column-gap: 18px;
+    align-items: center;
+  }
+  .factions {
+    grid-column: 2;
+    grid-row: 1 / 4;
+    margin: 0;
+  }
+  .factions ~ .stats {
+    width: 100%;
+  }
+  .factions ~ .leave {
+    grid-column: 1 / -1;
+    margin: 0 auto;
   }
 }
 </style>

@@ -8,9 +8,8 @@ import {
 } from 'three';
 
 import {
-  alien,
   animateAlien,
-  colors,
+  swarmArt,
 } from './creatures.ts';
 import type {
   Bay,
@@ -26,7 +25,6 @@ import {
   type EnemyType,
   isBoss,
   type Run,
-  stone,
   swarmLimit,
   warningTime,
 } from './survival.ts';
@@ -34,8 +32,12 @@ import {
   bladeAngle,
   bladeCount,
 } from './survivalGear.ts';
+import {
+  artwork,
+} from './swarmArt.ts';
+
 // Intersect a ship-relative ray at flight height with the actual camera planes.
-// Leave room for the whole animated silhouette, including tails and fins.
+// Leave room for the whole animated silhouette, including the boss satellites.
 export function entryDistance(frustum: Frustum, angle: number, radius: number) {
   const x = Math.cos(angle),
     y = -Math.sin(angle);
@@ -50,19 +52,24 @@ export function entryDistance(frustum: Frustum, angle: number, radius: number) {
 }
 
 // Keep one articulated model per species or projectile and copy each part's
-// transform into a batch. Only the larger bosses need to cast shadows.
+// transform into a batch. Sprite geometry is shared by all instances.
 type ModelKind = EnemyType | 'saw' | 'seeker';
-function swarmBatch(scene: Scene, kind: ModelKind, capacity: number) {
-  const pose = kind === 'saw' ? razorRotor() : kind === 'seeker' ? flyingModel(kind) : alien(kind);
-  const shadow = kind !== 'saw' && kind !== 'seeker' && isBoss(kind);
+function swarmBatch(
+  scene: Scene,
+  kind: ModelKind,
+  capacity: number,
+  art: ReturnType<typeof swarmArt>,
+) {
+  const pose =
+    kind === 'saw' ? razorRotor() : kind === 'seeker' ? flyingModel(kind) : art.model(kind);
   if (kind === 'saw' || kind === 'seeker') pose.scale.setScalar(kind === 'saw' ? 1.95 : 1.1);
   const parts: { source: Mesh; batch: InstancedMesh }[] = [];
   pose.traverse((source) => {
     if (!(source instanceof Mesh)) return;
     const batch = new InstancedMesh(source.geometry, source.material, capacity);
+    batch.name = source.name;
     batch.instanceMatrix.setUsage(DynamicDrawUsage);
     batch.frustumCulled = false; // individuals are culled before posing
-    batch.castShadow = shadow && source.castShadow;
     batch.receiveShadow = source.receiveShadow;
     scene.add(batch);
     parts.push({ source, batch });
@@ -96,21 +103,32 @@ function swarmBatch(scene: Scene, kind: ModelKind, capacity: number) {
 export function enemyView(scene: Scene) {
   const batches = new Map<ModelKind, ReturnType<typeof swarmBatch>>();
   const bounds = new Sphere();
-  function batchFor(kind: ModelKind, needed: number) {
+  let art: ReturnType<typeof swarmArt> | undefined;
+  function dispose() {
+    for (const group of batches.values()) group.dispose();
+    batches.clear();
+    art?.dispose();
+    art = undefined;
+  }
+  function batchFor(kind: ModelKind, needed: number, atlas: ReturnType<typeof swarmArt>) {
     let group = batches.get(kind);
     if (!group || group.capacity < needed) {
       const capacity = Math.max(swarmLimit, needed, (group?.capacity ?? 0) * 2);
       group?.dispose();
-      group = swarmBatch(scene, kind, capacity);
+      group = swarmBatch(scene, kind, capacity, atlas);
       batches.set(kind, group);
     }
     return group;
   }
   function update(r: Run, ship: Point, bays: Bay[], frustum: Frustum) {
+    if (art?.faction !== r.faction) {
+      dispose();
+      art = swarmArt(r.faction);
+    }
     const count = bladeCount(r, bays);
     for (let i = 0; i < count; i++) {
       const a = bladeAngle(r.time, i, count);
-      const group = batchFor('saw', count);
+      const group = batchFor('saw', count, art);
       group.pose.position.set(175 * Math.cos(a), -175 * Math.sin(a), 18);
       group.pose.rotation.z = r.time * 12;
       group.append();
@@ -120,7 +138,7 @@ export function enemyView(scene: Scene) {
       bounds.center.set(shot.x - ship.x, ship.y - shot.y, 18);
       bounds.radius = 32;
       if (!frustum.intersectsSphere(bounds)) continue;
-      const group = batchFor('seeker', r.shots.length);
+      const group = batchFor('seeker', r.shots.length, art);
       group.pose.position.copy(bounds.center);
       group.pose.rotation.z = -Math.atan2(shot.vy, shot.vx);
       group.append();
@@ -129,19 +147,14 @@ export function enemyView(scene: Scene) {
       bounds.center.set(e.x - ship.x, ship.y - e.y, 15 + 4 * Math.sin(r.time * 3 + e.id));
       bounds.radius = e.radius * 2.4;
       if (!frustum.intersectsSphere(bounds)) continue;
-      const group = batchFor(e.kind, r.enemies.length);
+      const group = batchFor(e.kind, r.enemies.length, art);
       group.pose.position.copy(bounds.center);
-      animateAlien(group.pose, e, r.time);
+      animateAlien(group.pose, e, r.time, art.faction);
       group.append();
     }
     for (const group of batches.values()) group.upload();
   }
-  return {
-    update,
-    dispose() {
-      for (const group of batches.values()) group.dispose();
-    },
-  };
+  return { update, dispose };
 }
 
 export function paintBattle(
@@ -210,7 +223,7 @@ export function paintBattle(
   for (const e of r.enemies) {
     const p = at(e),
       size = e.radius * scale,
-      color = colors[e.kind];
+      color = artwork[r.faction].tint;
     if (p.x < 15 || p.y < 15 || p.x > width - 15 || p.y > height - 15) {
       const a = Math.atan2(p.y - height / 2, p.x - width / 2);
       const radius = Math.min(
@@ -231,7 +244,7 @@ export function paintBattle(
     }
     if (e.chilled && e.chilled > 0) circle(p, size, '#75d6ff44', true);
     if (e.flash > 0) circle(p, size, '#fff4bb88', true);
-    if (stone(e.kind) && e.cool > 0 && e.cool <= warningTime) {
+    if (e.kind === 'warden' && e.cool > 0 && e.cool <= warningTime) {
       const end = at({ x: e.x + Math.cos(e.heading) * 427, y: e.y + Math.sin(e.heading) * 427 });
       c.setLineDash([6, 7]);
       line(p, end, color + '99', 2);
@@ -328,7 +341,7 @@ export function paintBattle(
     const t = 1 - fx.life / 0.38;
     c.globalAlpha = 1 - t;
     c.lineWidth = 2;
-    const tint = fx.source ? colors[fx.source] : '#ff7f47';
+    const tint = fx.source ? artwork[r.faction].tint : '#ff7f47';
     circle(p, fx.radius * scale * t, fx.kind === 'pulse' ? '#75efff' : tint);
     if (fx.kind === 'critical') {
       c.font = 'bold 12px monospace';
