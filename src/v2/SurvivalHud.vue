@@ -20,7 +20,7 @@ import {
   type ItemId,
   items,
 } from './survivalGear.ts';
-const props = defineProps<{ run: Run; paused: boolean; credits: string }>();
+const props = defineProps<{ run: Run; paused: boolean; credits: string; mining: string }>();
 defineEmits<{ pause: []; resume: []; retry: []; shop: []; friendly: []; choose: [id: ItemId] }>();
 const restarting = ref(false);
 watch(
@@ -74,6 +74,11 @@ const boss = computed(() => props.run.enemies.find((e) => isBoss(e.kind)));
           :max="needed(run)"
         />
       </div>
+      <div
+        class="mining-status"
+      >
+        <span>AUTO-MINE</span><em>{{ mining }}</em>
+      </div>
       <button
         class="mobile-shop"
         @click="$emit('shop')"
@@ -119,14 +124,7 @@ const boss = computed(() => props.run.enemies.find((e) => isBoss(e.kind)));
         v-if="run.offers.length && run.hp > 0"
       >
         <h1>Combat level {{ run.level }}</h1>
-        <p>
-          {{
-            run.level === 2
-              ? 'Prospector online. Mining is now automatic.'
-              : 'The battle is paused.'
-          }}
-          Take one item. Copies stack.
-        </p>
+        <p>The battle is paused. Take one item. Copies stack.</p>
         <div
           class="choices"
         >
@@ -182,8 +180,8 @@ const boss = computed(() => props.run.enemies.find((e) => isBoss(e.kind)));
         <p
           v-else-if="!run.time"
         >
-          One cannon. Collect cyan cores for items. Sell ore for weapons in Upgrade → Combat. Select
-          an asteroid to mine early or wait for level 2.
+          Your bot mines automatically. Click an asteroid to prioritize it. Collect cyan cores for
+          items and spend pod credits in Upgrade → Combat.
         </p>
         <p
           v-else
@@ -349,6 +347,11 @@ button:focus-visible {
 }
 .rail progress::-webkit-progress-value {
   background: #fe8954;
+}
+.meter .mining-status {
+  font-size: 10px;
+  color: #afbfca;
+  margin-top: 6px;
 }
 .meter .xp {
   height: 3px;

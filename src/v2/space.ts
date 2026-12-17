@@ -6,6 +6,7 @@ import {
   spaceFraction,
 } from '../sim/spaceCoordinates.ts';
 
+export const bodySpin = 0.06;
 export type Point = { x: number; y: number };
 import {
   isOre,

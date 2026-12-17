@@ -149,7 +149,7 @@ export const emptyItems = () =>
 export const arsenal = {
   coil: {
     name: 'Coil cannon',
-    price: 48,
+    price: 70,
     period: 0.88,
     range: 355,
     sound: 'pellet',
@@ -159,7 +159,7 @@ export const arsenal = {
   },
   rockets: {
     name: 'Hornet rack',
-    price: 96,
+    price: 140,
     period: 3.6,
     range: 540,
     sound: 'seeker',
@@ -170,7 +170,7 @@ export const arsenal = {
   },
   lance: {
     name: 'Aurora lance',
-    price: 130,
+    price: 165,
     period: 2.8,
     range: 650,
     sound: 'lance',
@@ -185,7 +185,7 @@ export const arsenal = {
   },
   saw: {
     name: 'Razor halo',
-    price: 160,
+    price: 190,
     period: 0.6,
     range: 175,
     sound: 'saw',
@@ -199,7 +199,7 @@ export const arsenal = {
   },
   tesla: {
     name: 'Storm coil',
-    price: 190,
+    price: 225,
     period: 2.25,
     range: 390,
     sound: 'arc',
@@ -210,7 +210,7 @@ export const arsenal = {
   },
   mortar: {
     name: 'Caldera mortar',
-    price: 245,
+    price: 260,
     period: 4.8,
     range: 510,
     sound: 'bomb',
@@ -225,8 +225,16 @@ export const weaponIds = Object.keys(arsenal) as WeaponId[];
 export const newWeapons = () => ({ coil: 1, rockets: 0, lance: 0, saw: 0, tesla: 0, mortar: 0 });
 export const maxRank = 10;
 export function weaponPrice(r: Run, id: WeaponId) {
-  const rank = r.weapons[id] - (id === 'coil' ? 1 : 0);
-  return Math.round(arsenal[id].price * (1 + rank * 0.7 + rank * rank * 0.22));
+  const rank = r.weapons[id];
+  const base = arsenal[id].price;
+  if (!rank) {
+    // Adding simultaneous fire is a larger power spike than advancing one gun.
+    const extras = weaponIds.filter((k) => k !== 'coil' && r.weapons[k] > 0).length;
+    return Math.round(base * (1 + 0.09 * extras * (extras + 3)));
+  }
+  const n = rank - 1;
+  const initial = id === 'coil' ? 1 : 1.35;
+  return Math.round(base * (initial + 0.7 * n + 0.24 * n * n));
 }
 export function buyWeapon(g: Game, id: WeaponId, site?: Bay) {
   const r = g.survival;

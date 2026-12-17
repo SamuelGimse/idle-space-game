@@ -8,6 +8,9 @@ import type {
   Game,
 } from './game.ts';
 import {
+  unit,
+} from './industry.ts';
+import {
   metalName,
   metals,
   minerals,
@@ -119,7 +122,8 @@ const matches = computed(() =>
           <span>{{ metalName(m.id)
           }}<small
             v-if="game.survival"
-          >{{ m.minerals[0][1] }} · {{ survivalRarity[m.minerals[0][0]] }}</small><small
+          >{{ m.minerals[0][1] }} · {{ survivalRarity[m.minerals[0][0]] }} · ⬡
+            {{ unit(game, m.minerals[0][0]) }}</small><small
             v-if="!available"
           >{{
             requirementText(items[0] ?? m.minerals[0][0], !!game.survival)

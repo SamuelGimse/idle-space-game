@@ -28,8 +28,11 @@ export function requirement(item: Ore) {
     tier <= 2 ? 1 : tier <= 18 ? 2 + Math.floor((tier - 3) * 0.7) : 14 + 2 * (tier - 19);
   return { tools, level };
 }
+function botTier(item: Ore) {
+  return item === 'gibbsite' ? 3 : requirement(item).level;
+}
 export function requirementText(item: Ore, survival = false) {
-  if (survival) return 'Prospector Bay Mk ' + requirement(item).level;
+  if (survival) return 'Bot tower Mk ' + botTier(item);
   const { tools, level } = requirement(item);
   return (
     'Lv ' +
@@ -43,6 +46,7 @@ export function supportsOre(tool: Miner, level: number, item: Ore) {
   return level >= req.level && (!req.tools || req.tools.includes(tool));
 }
 export function unlocked(g: Game, item: Ore) {
+  if (g.survival) return survivalOres.includes(item) && g.level.drone >= botTier(item);
   return (
     supportsOre(starter, g.level[starter], item) ||
     g.mounts.some((id) => id && supportsOre(id, g.level[id], item))
@@ -54,10 +58,10 @@ export function allowed(g: Game, item: Ore) {
 export function canTarget(g: Game, id: Miner, level: number, kind: string) {
   return (
     isOre(kind) &&
-    (!g.survival || id === starter) &&
-    (!g.survival || survivalOres.includes(kind)) &&
     !g.ignoredOres.includes(kind) &&
-    supportsOre(id, level, kind)
+    (g.survival
+      ? id === starter && survivalOres.includes(kind) && level >= botTier(kind)
+      : supportsOre(id, level, kind))
   );
 }
 export function filterOres(g: Game, items: Ore[], action: 'on' | 'off' | 'only') {
@@ -77,7 +81,11 @@ export function probeOres(g: Game) {
   return (['copper', 'titanium'] as const).filter((id) => allowed(g, id));
 }
 export function yieldHint(tool: Miner, level: number, survival = false) {
-  const catalog = survival ? survivalMinerals : minerals;
+  if (survival) {
+    const next = survivalMinerals.find((m) => botTier(m.id) > level);
+    return next ? 'Mk ' + botTier(next.id) + ' unlocks ' + next.symbol : 'All four ores unlocked';
+  }
+  const catalog = minerals;
   const next = catalog.find((m) => !supportsOre(tool, level, m.id) && supportsOre(tool, 31, m.id));
   if (!next) return 'All compatible ores unlocked';
   const threshold = requirement(next.id).level;

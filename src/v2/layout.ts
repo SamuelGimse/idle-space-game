@@ -54,12 +54,23 @@ export function bayName(b: Bay) {
   );
 }
 export const directions = ['Along hull', 'Lengthen', 'Stack', 'Below', 'Outward', 'Link'] as const;
-export function extensions(bays: Bay[]) {
+export function extensions(bays: Bay[], sidesOnly = false) {
   const options = roots.slice(0, 5).map((_, root) => ({
     site: baseBay(root),
     parent: -1,
     mode: directions[0] as (typeof directions)[number],
   }));
+  if (sidesOnly) {
+    // Each column has exactly one exposed edge, on the original flight deck.
+    for (const [parent, section] of bays.entries()) {
+      const edge = options[section.root];
+      if (!edge || section.deck !== 0 || section.row < edge.site.row) continue;
+      edge.parent = parent;
+      edge.site.row = section.row + 1;
+      edge.mode = 'Outward';
+    }
+    return options;
+  }
   const root = 5 + aftLength(bays) / 72;
   if (root < 12) options.push({ site: baseBay(root), parent: -1, mode: 'Lengthen' });
   for (const [parent, b] of bays.entries()) {
@@ -130,7 +141,7 @@ export function shown(bays: Bay[], i: number, top: number) {
 // Survival purchases reserve the physical hull immediately. Mechanics can then
 // work in parallel without changing the indices of later purchases.
 export function addSection(g: Game, site?: Bay, gear: Attachment = {}) {
-  const options = extensions(g.bays);
+  const options = extensions(g.bays, !!g.survival);
   const option = site
     ? options.find((o) => same(o.site, site) && site.via === o.site.via)
     : options[0];

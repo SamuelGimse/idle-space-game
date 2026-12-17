@@ -19,7 +19,7 @@ import {
 } from './LegacyPanel.vue';
 import {
   fields,
-  goals,
+  goalsFor,
   gradeThresholds,
   maxPoints,
   metallurgy,
@@ -37,6 +37,7 @@ defineEmits<{ focus: [id: Study]; depart: []; unlock: [id: Perk] }>();
 const page = ref('Projects');
 const c = computed(() => props.game.career);
 const level = computed(() => rank(c.value.xp));
+const goals = computed(() => goalsFor(props.game));
 const task = computed(() => objective(props.game));
 const quality = computed(() => {
   const points = props.game.research;
@@ -229,7 +230,12 @@ const projects = computed(() =>
     <template
       v-else
     >
-      <p>{{ c.completed }} / {{ goals.length }} objectives · {{ c.runs }} freight contracts</p>
+      <p>
+        {{ c.completed }} / {{ goals.length }} objectives<span
+          v-if="!game.survival"
+        >
+          · {{ c.runs }} freight contracts</span>
+      </p>
       <div
         v-for="(goal, index) in goals"
         :key="goal.name"

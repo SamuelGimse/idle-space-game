@@ -342,10 +342,39 @@ export const lineInfo = {
   press: '2 · Bars → plates',
   assembly: '3 · Plates → finished parts',
 };
-const lineCost = { smelter: 96, press: 180, assembly: 320 };
-export function price(level: Level, id: Upgrade, copy = false, survival = false): number {
+// Survival uses a single wallet. A standard opening pod earns 72 credits.
+// Compare utility upgrades with a load of ore, not a discount on Friendly prices.
+const lineCost = { smelter: 135, press: 330, assembly: 650 };
+const refits: Partial<Record<Upgrade, number>> = {
+  solar: 60,
+  engine: 105,
+  cells: 110,
+  pod: 80,
+  room: 65,
+};
+export function price(
+  level: Level,
+  id: Upgrade,
+  copy = false,
+  survival = false,
+  mounts: readonly (string | null)[] = [],
+): number {
   if (survival && lineMachine(id)) return Math.round(lineCost[id] * 1.75 ** level[id]);
-  if (survival && id === starter && copy) return 180 + 40 * level[id];
+  if (survival && id === starter) {
+    if (copy) {
+      const extra = towerCount(mounts) - 1;
+      return 240 + 120 * extra + 60 * extra ** 2;
+    }
+    const n = Math.max(0, level.drone - 1);
+    // All towers gain a lane at Mk 4 and Mk 9.
+    return 95 + 65 * n + 12 * n * n + (n >= 2 ? 75 : 0) + (n >= 7 ? 250 : 0);
+  }
+  const base = refits[id];
+  if (survival && base) {
+    const n = level[id];
+    return Math.round(base * (1 + 0.7 * n + 0.2 * n * n));
+  }
+  // Legacy facilities use their original purchase price for migration refunds.
   if (survival && !isMiner(id)) return Math.max(1, Math.round(price(level, id, copy) * 0.15));
   if (isMiner(id)) {
     const tier = level[id];
@@ -371,12 +400,20 @@ export function price(level: Level, id: Upgrade, copy = false, survival = false)
 export function needsSlot(level: Level, id: Upgrade) {
   return id === 'room' || ((room(id) || isMiner(id)) && !level[id]);
 }
+export const retiredSurvivalUpgrades = [
+  ...facilities,
+  'pip',
+  'quarters',
+  'bridge',
+  'reactor',
+] as const;
 export function survivalEquipment(id: Upgrade) {
   return (
     (!isMiner(id) || id === starter) &&
     id !== 'cannon' &&
     id !== 'magnet' &&
-    (!room(id) || lineMachine(id))
+    !retiredSurvivalUpgrades.some((k) => k === id) &&
+    (!machine(id) || lineMachine(id))
   );
 }
 export function available(
@@ -407,7 +444,7 @@ export function available(
     return 'Needs ' + data.watts + ' kW free';
   if (!survival && room(id) && (!level[id] || copy) && !slots.includes(null))
     return level.room >= equipment.room.limit ? 'All bays occupied' : 'Build a hull extension';
-  if (credits < price(level, id, copy, survival))
-    return 'Need ' + (price(level, id, copy, survival) - credits) + ' more credits';
+  const cost = price(level, id, copy, survival, mounts);
+  if (credits < cost) return 'Need ' + (cost - credits) + ' more credits';
   return '';
 }

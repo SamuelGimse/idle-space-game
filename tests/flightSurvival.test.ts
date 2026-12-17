@@ -4,6 +4,7 @@ import {
 } from 'vitest';
 
 import {
+  available,
   facilities,
   price,
   survivalEquipment,
@@ -46,6 +47,13 @@ import {
   extract,
 } from '../src/v2/mining.ts';
 import {
+  canTarget,
+  filterOres,
+  requirementText,
+  unlocked,
+  yieldHint,
+} from '../src/v2/oreFilter.ts';
+import {
   blocked,
   equip,
   needed,
@@ -84,9 +92,9 @@ it('keeps old flights peaceful while survival awards XP but no credits for kills
   expect(r.xp).toBe(1);
   expect(r.serial).toBe(1);
   expect(r.enemies).toHaveLength(0);
-  expect(g.flights).toHaveLength(0);
+  expect(g.mined).toBeGreaterThan(0);
 });
-it('starts with one weak cannon, then introduces mining, pairs and stacking items in stages', () => {
+it('starts with one weak cannon and auto-mining, then introduces pairs and stacking items', () => {
   const { g, r } = game();
   expect(Object.values(r.levels).every((n) => n === 0)).toBe(true);
   const firstHunterHp = new Set<number>();
@@ -96,7 +104,7 @@ it('starts with one weak cannon, then introduces mining, pairs and stacking item
     expect(r.shots.length).toBeLessThanOrEqual(1);
     if (r.shots.length) expect(r.shots[0]?.damage).toBe(3);
     if (!r.kills && r.enemies[0]) firstHunterHp.add(r.enemies[0].hp);
-    if (r.level === 1) expect(g.aim).toBeNull();
+    if (i === 0) expect(g.flights[0]?.kind).toBe('drone');
   }
   expect([...firstHunterHp]).toEqual([8, 5, 2]);
   expect(r.level).toBe(2);
@@ -117,15 +125,23 @@ it('starts with one weak cannon, then introduces mining, pairs and stacking item
   expect(r.levels.rail).toBe(2);
   expect(r.weapons).toEqual(newWeapons());
 });
-it('enables early mining on request and leaves automatic mining intact in Friendly', () => {
-  const friendly = newGame();
+it('mines automatically from launch, respects filters and accepts an optional priority', () => {
+  for (const g of [newGame(), survivalGame()]) {
+    tick(g, stop, 1 / 30);
+    expect(g.flights[0]?.body.kind).toBe('iron');
+    expect(g.priority).toBe('');
+  }
   const { g } = game();
-  tick(friendly, stop, 1 / 30);
-  expect(friendly.aim).toBeTruthy();
-  if (!friendly.aim) throw Error('No starting asteroid');
-  g.priority = friendly.aim.id;
+  filterOres(g, ['iron', 'copper'], 'off');
   tick(g, stop, 1 / 30);
-  expect(g.aim?.id).toBe(friendly.aim.id);
+  expect(g.flights).toHaveLength(0);
+  filterOres(g, ['copper'], 'on');
+  for (let i = 0; i < 10; i++) tick(g, stop, 1 / 30);
+  expect(g.flights[0]?.body.kind).toBe('copper');
+  const chosen = survivalGame();
+  chosen.priority = '0,0/1';
+  tick(chosen, stop, 1 / 30);
+  expect(chosen.flights[0]?.body.id).toBe(chosen.priority);
 });
 it('freezes the whole flight for a persistent, single-use choice of three upgrades', () => {
   const { g, r } = game();
@@ -262,7 +278,7 @@ it('converts earlier ships and cancels hostile ammunition on restore', () => {
 });
 it('spends pod credits on weapons and mining and installs orders during flight', () => {
   const { g, r } = game();
-  g.pod.iron = 10;
+  g.pod.iron = 12;
   expect(send(g)).toBe(true);
   const payout = g.quote;
   g.trip = 0.01;
@@ -270,7 +286,7 @@ it('spends pod credits on weapons and mining and installs orders during flight',
   r.enemies.push({ ...contact(1), x: 240, hp: 3 });
   for (let i = 0; i < 14; i++) tick(g, stop, 1 / 30);
   expect(g.credits).toBe(payout);
-  const cost = price(g.level, 'drone');
+  const cost = price(g.level, 'drone', false, true);
   g.credits += cost;
   expect(order(g, 'drone', -1, true)).toBe(true);
   expect(g.credits).toBe(payout);
@@ -284,7 +300,7 @@ it('spends pod credits on weapons and mining and installs orders during flight',
   expect(restore(JSON.stringify(g)).survival?.weapons.rockets).toBe(1);
   expect(buyWeapon(newGame(), 'rockets')).toBe(false);
 });
-it('pays for the first rocket volley with a real automatic shipment and resets weapons on death', () => {
+it('requires a second automatic ore sale for rockets and resets weapons on death', () => {
   const { g, r } = game();
   for (let i = 0; i < 30 * 70 && !g.sales; i++) {
     tick(g, stop, 1 / 30);
@@ -292,7 +308,17 @@ it('pays for the first rocket volley with a real automatic shipment and resets w
     if (!g.sales) expect(g.credits).toBe(0);
   }
   expect(g.sales).toBe(1);
-  expect(g.credits).toBe(96);
+  expect(g.credits).toBe(72);
+  expect(g.time).toBeGreaterThan(20);
+  expect(g.time).toBeLessThan(30);
+  expect(weaponPrice(r, 'coil')).toBeLessThanOrEqual(g.credits);
+  expect(buyWeapon(g, 'rockets')).toBe(false);
+  for (let i = 0; i < 900 && g.sales < 2; i++) {
+    tick(g, stop, 1 / 30);
+    if (r.offers.length) equip(r, r.offers[0] ?? 'rail');
+  }
+  expect(g.sales).toBe(2);
+  expect(g.credits).toBe(144);
   expect(buyWeapon(g, 'rockets')).toBe(true);
   expect(survivalGame(g).survival?.weapons).toEqual(newWeapons());
 });
@@ -387,18 +413,28 @@ it('only deploys mining or drill bots, even when an old save had a mining cannon
   tick(restored, stop, 1 / 30);
   expect(restored.flights.every((f) => f.kind === 'drone')).toBe(true);
 });
-it('drills three times in one sortie and carries all three loads home across save and resume', () => {
+it('drills more slowly, stays anchored through a save and returns the whole deposit across sectors', () => {
   const { g, r } = game();
-  r.level = 2;
-  r.spawn = 60;
+  r.spawn = 90;
   setDrill(g, -1, true);
-  for (let i = 0; i < 75; i++) tick(g, stop, 1 / 30);
+  expect(toolPerformance(g, 'drone', g.level, true).interval).toBeCloseTo(
+    toolPerformance(g, 'drone').interval * 1.45,
+  );
+  for (let i = 0; i < 30 * 8; i++) tick(g, stop, 1 / 30);
   const f = g.flights[0];
-  expect(f?.drill).toBe(true);
+  expect(f?.phase).toBe('work');
+  expect(f?.cargo).toBe(9);
+  expect(g.stock.iron).toBe(0);
   const loaded = restore(JSON.stringify(g));
   setDrill(loaded, -1, false);
-  for (let i = 0; i < 120 && !loaded.receipts.length; i++) tick(loaded, stop, 1 / 30);
-  expect(loaded.receipts[0]?.count).toBe(9);
+  loaded.position.x = 2800;
+  for (let i = 0; i < 30 * 7; i++) tick(loaded, stop, 1 / 30);
+  expect(loaded.remaining['0,0/0']).toBe(0);
+  expect(loaded.flights[0]?.phase).toBe('home');
+  expect(loaded.flights[0]?.cargo).toBe(18);
+  expect(loaded.stock.iron).toBe(0);
+  for (let i = 0; i < 30 * 10 && !loaded.receipts.length; i++) tick(loaded, stop, 1 / 30);
+  expect(loaded.receipts[0]?.count).toBe(18);
   expect(loaded.fragments).toHaveLength(0);
   expect(loaded.survival?.drillers).toEqual([]);
 });
@@ -459,7 +495,8 @@ it.each([
 it('reserves four new towers including both bot types and blocks the sixth even before installation', () => {
   const { g, r } = game();
   g.credits = 5000;
-  g.level.reactor = 3;
+  g.level.solar = 1;
+  g.solarSides.push(-1);
   r.spawn = 90;
   for (let i = 0; i < 4; i++)
     expect(order(g, 'drone', i, false, baseBay(4 - i), i % 2 === 0)).toBe(true);
@@ -478,29 +515,36 @@ it('reserves four new towers including both bot types and blocks the sixth even 
 it('anchors weapons and machines at selected hull sites and leaves them there on upgrades', () => {
   const { g } = game();
   g.credits = 9999;
-  g.level.reactor = 4;
+  g.level.solar = 1;
+  g.solarSides.push(-1);
   expect(order(g, 'smelter', 0, false, baseBay(3))).toBe(true);
   expect(buyWeapon(g, 'lance', baseBay(3))).toBe(false);
   const above = extensions(g.bays).find((o) => o.mode === 'Stack')?.site;
   if (!above) throw Error('Missing stack site');
-  expect(buyWeapon(g, 'lance', above)).toBe(true);
+  expect(buyWeapon(g, 'lance', above)).toBe(false);
+  const side = extensions(g.bays, true).find((o) => o.parent === 0)?.site;
+  if (!side) throw Error('Missing side site');
+  expect(buyWeapon(g, 'lance', side)).toBe(true);
   expect(buyWeapon(g, 'lance')).toBe(true);
   expect(order(g, 'smelter', 0)).toBe(true);
   const priceBefore = g.credits;
   expect(order(g, 'press', 2, false, above)).toBe(false);
   expect(g.credits).toBe(priceBefore);
-  expect(order(g, 'press', 2, false, baseBay(5))).toBe(true);
-  expect(g.bays.map((b) => [b.root, b.deck])).toEqual([
-    [3, 0],
-    [3, 1],
-    [5, 0],
-    [12, 0],
+  expect(order(g, 'press', 2, false, baseBay(5))).toBe(false);
+  expect(order(g, 'room', 2, false, baseBay(5))).toBe(false);
+  expect(order(g, 'drone', 0, false, { ...baseBay(3), deck: -1 })).toBe(false);
+  expect(g.credits).toBe(priceBefore);
+  expect(order(g, 'press', 2, false, baseBay(1))).toBe(true);
+  expect(g.bays.map((b) => [b.root, b.row, b.deck])).toEqual([
+    [3, 0, 0],
+    [3, 1, 0],
+    [1, 0, 0],
   ]);
   expect(g.bays[1]?.weapon).toBe('lance');
   const saved = restore(JSON.stringify(g));
   expect(saved.bays).toEqual(g.bays);
   for (let i = 0; i < 765; i++) tick(saved, stop, 1 / 30);
-  expect(saved.slots).toEqual(['smelter', null, 'press', null]);
+  expect(saved.slots).toEqual(['smelter', null, 'press']);
   expect(saved.level.smelter).toBe(2);
 });
 it('offers mining at the first level and every third level, with actual speed, range and force bonuses', () => {
@@ -590,9 +634,107 @@ it('keeps a drill bot in its moving hatch during launch and lowers it before unl
   expect(g.flights[0]?.launching).toBeCloseTo(0.2);
   expect(g.flights[0]).toMatchObject(dockPoint(g, -1));
   const saved = restore(JSON.stringify(g));
-  for (let i = 0; i < 240 && saved.flights[0]?.landing === undefined; i++) extract(saved, 1 / 30);
+  for (let i = 0; i < 600 && saved.flights[0]?.landing === undefined; i++) extract(saved, 1 / 30);
   expect(saved.flights[0]?.landing).toBeGreaterThan(0);
   expect(saved.stock.iron).toBe(0);
   for (let i = 0; i < 9; i++) extract(saved, 1 / 30);
-  expect(saved.stock.iron).toBe(9);
+  expect(saved.stock.iron).toBe(18);
+});
+
+it('charges for extra firepower without inflating prices of installed weapons', () => {
+  const { g, r } = game();
+  g.credits = 9999;
+  const mk2 = weaponPrice(r, 'coil'),
+    lance = weaponPrice(r, 'lance');
+  expect(mk2).toBe(70);
+  expect(buyWeapon(g, 'rockets')).toBe(true);
+  expect(weaponPrice(r, 'coil')).toBe(mk2);
+  const second = weaponPrice(r, 'lance');
+  expect(second).toBeGreaterThan(lance);
+  expect(buyWeapon(g, 'rockets')).toBe(true);
+  expect(weaponPrice(r, 'lance')).toBe(second);
+  expect(weaponPrice(r, 'rockets')).toBeGreaterThan(140);
+  expect(weaponPrice(restore(JSON.stringify(g)).survival ?? newRun(), 'lance')).toBe(second);
+});
+it('counts queued towers in the price and rejects unaffordable purchases before placement', () => {
+  const { g } = game();
+  g.credits = 659;
+  expect(order(g, 'drone', 0)).toBe(true);
+  expect(g.credits).toBe(419);
+  expect(order(g, 'drone', 1)).toBe(false);
+  expect(g.bays).toHaveLength(1);
+  g.credits++;
+  expect(order(g, 'drone', 1)).toBe(true);
+  expect(g.credits).toBe(0);
+  expect(price(g.level, 'solar', false, true)).toBe(60);
+  expect(available(g.level, g.slots, 'engine', 72, false, g.mounts, true)).toBe(
+    'Need 33 more credits',
+  );
+  const ranks = Array.from({ length: 30 }, (_, i) =>
+    price({ ...g.level, drone: i + 1 }, 'drone', false, true));
+  expect(new Set(ranks).size).toBe(30);
+  expect(ranks).toEqual([...ranks].sort((x, y) => x - y));
+});
+it('rewards ore rarity, with distinct bot tiers and a locked quote for a pod in transit', () => {
+  const { g } = game();
+  expect(survivalOres.map((id) => unit(g, id))).toEqual([12, 18, 30, 45]);
+  expect(unit(g, 'ironBar')).toBe(24);
+  expect(unit(g, 'ironPlate')).toBe(42);
+  expect(unit(g, 'armor')).toBe(78);
+  g.level.drone = 2;
+  expect(unlocked(g, 'titanium')).toBe(true);
+  expect(unlocked(g, 'gibbsite')).toBe(false);
+  expect(requirementText('gibbsite', true)).toContain('3');
+  expect(yieldHint('drone', 2, true)).toContain('Al');
+  expect(canTarget(g, 'drone', 3, 'gibbsite')).toBe(true);
+  expect(unit(newGame(), 'iron')).toBe(2);
+  g.pod.iron = 6;
+  send(g);
+  g.quote = 96;
+  const loaded = restore(JSON.stringify(g));
+  manage(loaded, loaded.trip);
+  expect(loaded.credits).toBe(96);
+});
+
+it('uses solar power alone and retires old ship refits without stranding the production line', () => {
+  const { g } = game();
+  g.credits = 2000;
+  for (const id of ['pip', 'bridge', 'quarters', 'reactor'] as const) {
+    expect(survivalEquipment(id)).toBe(false);
+    expect(order(g, id, 0)).toBe(false);
+  }
+  g.level.reactor = 1;
+  g.level.pip = 1;
+  g.level.smelter = 1;
+  g.slots = ['smelter'];
+  g.bays = [baseBay(0)];
+  expect(order(g, 'press', 1)).toBe(true);
+  g.queue.push({ id: 'bridge', bay: 0, left: 12 });
+  const loaded = restore(JSON.stringify(g));
+  expect(loaded.level.reactor + loaded.level.pip).toBe(0);
+  expect(loaded.level.solar).toBe(1);
+  expect(loaded.solarSides).toHaveLength(2);
+  expect(loaded.credits).toBe(g.credits + 8 + 17 + 20);
+  expect(loaded.queue).toHaveLength(0);
+  const saved = restore(JSON.stringify(loaded));
+  expect(saved.credits).toBe(loaded.credits);
+  for (let i = 0; i < 370; i++) tick(saved, stop, 1 / 30);
+  expect(saved.level.press).toBe(1);
+});
+
+it('keeps five open edges for repeated side builds in Survival and all hull modes in Friendly', () => {
+  const { g } = game();
+  g.credits = 99999;
+  for (let row = 0; row < 5; row++) {
+    const sites = extensions(g.bays, true);
+    expect(sites).toHaveLength(5);
+    expect(sites.every((o) => o.site.deck === 0 && o.site.root < 5)).toBe(true);
+    expect(order(g, 'room', row, false, sites[2]?.site)).toBe(true);
+    expect(g.bays[row]?.row).toBe(row);
+  }
+  const restored = restore(JSON.stringify(g));
+  expect(restored.bays).toEqual(g.bays);
+  expect(extensions(newGame().bays).map((o) => o.mode)).toEqual(
+    expect.arrayContaining(['Stack', 'Below', 'Lengthen']),
+  );
 });

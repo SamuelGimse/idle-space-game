@@ -66,6 +66,7 @@ import {
   lineKey,
   patrolPoint,
   recipes,
+  unit as salePrice,
 } from './industry.ts';
 import {
   aftLength,
@@ -88,7 +89,6 @@ import {
 import {
   dockPoint,
   type MiningFlight,
-  prospectorReady,
 } from './mining.ts';
 import {
   actor,
@@ -126,6 +126,7 @@ import {
 } from './repair.ts';
 import {
   type Body,
+  bodySpin,
   cell,
   distance,
   isOre,
@@ -298,6 +299,14 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
           const angle = facing - obj.rotation.z;
           obj.rotation.z +=
             Math.atan2(Math.sin(angle), Math.cos(angle)) * MathUtils.smoothstep(approach, 0.79, 1);
+        }
+        if (f.drill && f.phase === 'work') {
+          // Follow the interpolated surface as chips break off.
+          obj.position.set(
+            f.body.x - g.position.x - (r + 19) * Math.cos(f.heading),
+            g.position.y - f.body.y + (r + 19) * Math.sin(f.heading),
+            -104 + Math.min(10, r * 0.3),
+          );
         }
         obj.animate(f.phase, f.elapsed, f.cargo, g.time + f.slot * 1.7);
       }
@@ -713,7 +722,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
         turrets.set(slot, turret);
       }
       // Roof equipment disappears with the roof, but its world position still anchors effects.
-      turret.visible = covered && (i > 0 || prospectorReady(g));
+      turret.visible = covered;
       const pt = points[slot] ?? primary;
       const mount = skin?.getObjectByName('Pad ' + slot);
       const h = mount?.position.z ?? 45;
@@ -780,7 +789,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       }
       worldPosition(b, group.position);
       group.scale.setScalar(bodyScale(b));
-      group.rotation.z = g.time * 0.06 + b.x;
+      group.rotation.z = g.time * bodySpin + b.x;
     }
     for (const [id, group] of objects)
       if (!active.has(id)) {
@@ -1078,8 +1087,9 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
         if (f.phase === 'work') {
           const b = projectBody(f.body);
           const offset = (0.52 * b.r) / Math.max(1, distance(p, b));
-          const x = b.x + (p.x - b.x) * offset,
-            y = b.y + (p.y - b.y) * offset;
+          const { x, y } = obj.contact
+            ? screen(obj.contact)
+            : { x: b.x + (p.x - b.x) * offset, y: b.y + (p.y - b.y) * offset };
           c.lineWidth = 1.15;
           if (f.drill) {
             for (let i = 0; i < 8; i++) {
@@ -1238,7 +1248,11 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
         c.fillRect(-55, -r - 43, 110, 20);
         c.fillStyle = '#f2c07e';
         c.font = '11px system-ui';
-        c.fillText('⬡ ' + m.value + '   ' + (m.effort - (g.work[b.id] ?? 0)) + ' HP', 0, -r - 30);
+        c.fillText(
+          '⬡ ' + salePrice(g, b.kind) + '   ' + (m.effort - (g.work[b.id] ?? 0)) + ' HP',
+          0,
+          -r - 30,
+        );
         c.fillStyle = '#40505b';
         c.fillRect(-55, -r - 25, 110, 3);
         c.fillStyle = '#82ded7';

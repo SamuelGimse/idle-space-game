@@ -17,13 +17,15 @@ import type {
 } from './mining.ts';
 import {
   type Body,
+  bodySpin,
   isOre,
 } from './space.ts';
 import {
   botProfile,
 } from './toolStats.ts';
 const turn = Math.PI * 2;
-const drift = 0.72;
+// World Y increases downwards, opposite the rendered model's rotation.
+const drift = (drill?: boolean) => (drill ? -bodySpin : 0.72);
 
 // Leave room for each bay in a reload cycle, even on fast late-game ships.
 export function stagger(g: Game, slot: number, period: number) {
@@ -52,8 +54,8 @@ export function prospect(g: Game, candidates: Body[], slot: number) {
     let needed = (g.remaining[b.id] ?? b.stock) * mineralById[b.kind].effort - (g.work[b.id] ?? 0);
     for (const f of crew) {
       const tier = f.tier ?? 0;
-      needed -=
-        miningDamage(b.kind, botProfile(g, tier).count, tier) * (f.drill ? 3 - f.pulses : 1);
+      // Reserve only the next cut so idle bots can help on a large deposit.
+      needed -= miningDamage(b.kind, botProfile(g, tier).count, tier);
     }
     if (needed <= 0) continue;
     if (b.id === g.priority) return [b];
@@ -74,9 +76,9 @@ function bearing(f: MiningFlight) {
 
 // Take the midpoint of the widest gap in a slowly rotating ring. Existing
 // workers keep their positions as others join and leave.
-export function openBearing(g: Game, b: Body, slot: number) {
+export function openBearing(g: Game, b: Body, slot: number, drill?: boolean) {
   const angles = assigned(g, b)
-    .map(bearing)
+    .map((f) => (((bearing(f) + g.time * (drift(f.drill) - drift(drill))) % turn) + turn) % turn)
     .sort((a, b) => a - b);
   const first = angles[0];
   if (first === undefined) return turn * spaceFraction(slot, Math.round(g.time * 30), 9412);
@@ -94,9 +96,9 @@ export function openBearing(g: Game, b: Body, slot: number) {
 
 export const orbitRadius = (b: Body) => Math.max(54, b.radius + 30);
 
-export function workPoint(f: MiningFlight, time: number) {
-  const a = bearing(f) + time * drift;
-  const radius = f.drill ? f.body.radius + 19 : orbitRadius(f.body);
+export function workPoint(f: MiningFlight, time: number, rockRadius = f.body.radius) {
+  const a = bearing(f) + time * drift(f.drill);
+  const radius = f.drill ? rockRadius + 19 : orbitRadius(f.body);
   return { x: f.body.x + Math.cos(a) * radius, y: f.body.y + Math.sin(a) * radius };
 }
 

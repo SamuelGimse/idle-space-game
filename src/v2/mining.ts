@@ -179,7 +179,7 @@ function fire(g: Game, kind: FlightTool, slot: number, body: Body, tier: number,
     f.drill = true;
     f.launching = 0;
   }
-  if (kind === 'drone') f.bearing = openBearing(g, body, slot);
+  if (kind === 'drone') f.bearing = openBearing(g, body, slot, f.drill);
   flyTo(f, body);
   if (g.survival) f.duration /= 1 + 0.25 * g.survival.levels.botSpeed;
   g.flights.push(f);
@@ -218,11 +218,13 @@ function updateFlight(g: Game, f: MiningFlight, dt: number) {
   if (f.phase === 'home') {
     const dock = dockPoint(g, slot);
     const d = distance(f, dock);
-    const step =
-      dt *
+    const speed =
       480 *
       (1 + 0.25 * (g.survival?.levels.botSpeed ?? 0)) *
       (g.mounts.includes('drone') ? 1 + 0.12 * Math.cos(f.bearing ?? 0) : 1);
+    // A drill can be several sectors away by the time the seam runs out.
+    const step =
+      dt * (f.drill ? Math.max(speed, 1.25 * Math.hypot(g.velocity.x, g.velocity.y)) : speed);
     if (d < 12 + step || f.landing !== undefined) {
       if (f.drill) {
         f.x = dock.x;
@@ -237,6 +239,10 @@ function updateFlight(g: Game, f: MiningFlight, dt: number) {
     f.x += Math.cos(f.heading) * step;
     f.y += Math.sin(f.heading) * step;
     return true;
+  }
+  function drillRadius() {
+    const b = f.body;
+    return f.drill ? b.radius * rockSize(remaining(g, b) / b.stock) : b.radius;
   }
   if (f.phase === 'out') {
     if (
@@ -268,7 +274,8 @@ function updateFlight(g: Game, f: MiningFlight, dt: number) {
           ? arc(f) * envelope
           : 0;
     if (kind === 'seeker') f.lift = 42 * envelope * Math.sin(phase);
-    const target = kind === 'drone' ? workPoint(f, g.time + f.duration - f.elapsed) : b;
+    const target =
+      kind === 'drone' ? workPoint(f, g.time + f.duration - f.elapsed, drillRadius()) : b;
     const x = a.x + (target.x - a.x) * t - (target.y - a.y) * curve,
       y = a.y + (target.y - a.y) * t + (target.x - a.x) * curve;
     f.heading = Math.atan2(y - f.y, x - f.x);
@@ -305,14 +312,14 @@ function updateFlight(g: Game, f: MiningFlight, dt: number) {
     return false;
   }
   if (kind === 'drone') {
-    const p = workPoint(f, g.time);
+    const p = workPoint(f, g.time, drillRadius());
     f.x = p.x;
     f.y = p.y;
     f.heading = Math.atan2(b.y - f.y, b.x - f.x);
     if (f.elapsed < stats.interval) return true;
     f.cargo += chip(g, b, stats.count, slot, kind, f.tier ?? 0);
-    if (f.drill && ++f.pulses < 3 && remaining(g, b)) {
-      f.elapsed = 0;
+    if (f.drill && remaining(g, b)) {
+      f.elapsed -= stats.interval;
       return true;
     }
     f.phase = 'home';
@@ -348,9 +355,6 @@ export function rockSize(fraction: number) {
   return fraction > 0 ? 0.12 + 0.88 * Math.pow(fraction, 0.64) : 0;
 }
 export { toolPerformance };
-export function prospectorReady(g: Game) {
-  return !g.survival || g.survival.level >= 2 || !!g.priority || g.level[starter] > 1;
-}
 export function extract(g: Game, dt: number) {
   if (g.flights.length) g.flights = g.flights.filter((f) => updateFlight(g, f, dt));
   g.hits = g.hits.filter((h) => g.time - h.time < 0.82);
@@ -369,7 +373,7 @@ export function extract(g: Game, dt: number) {
     const i = clock % towers.length,
       lane = Math.floor(clock / towers.length),
       id = towers[i];
-    if (!id || (g.survival && id !== starter) || (!i && !prospectorReady(g))) continue;
+    if (!id || (g.survival && id !== starter)) continue;
     const left = (clock ? (g.timers[clock] ?? 0) : g.cooldown) - dt;
     if (clock) g.timers[clock] = left;
     else g.cooldown = left;

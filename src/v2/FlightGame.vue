@@ -110,6 +110,7 @@ import {
   baseOres,
   metalName,
   mineralById,
+  survivalOres,
 } from './minerals.ts';
 import {
   botMilestones,
@@ -363,8 +364,9 @@ import {
   pairRoot,
 } from './layout.ts';
 const direction = ref<(typeof directions)[number]>('Along hull');
-const options = computed(() => extensions(plan.value.bays));
-const mountsAvailable = computed(() => options.value.filter((o) => o.mode === direction.value));
+const options = computed(() => extensions(plan.value.bays, !!g.survival));
+const mountsAvailable = computed(() =>
+  g.survival ? options.value : options.value.filter((o) => o.mode === direction.value));
 const preview = ref<Bay | null>(null);
 const mapSite = computed(
   () =>
@@ -402,8 +404,9 @@ const placement = computed(() => {
   const id = a?.kind === 'machine' ? a.id : (placing.value ?? 'room');
   return { name: equipment[id].name, cost: cost(id) };
 });
-function beginAddition(a: Addition) {
+function beginAddition(a: Addition | null) {
   addition.value = a;
+  g.deck = 0;
   placing.value = 'room';
   compactBuild.value = false;
   cutaway(false);
@@ -446,12 +449,11 @@ function botStats(drill: boolean, stats: Level) {
   return (
     (t.reach / 10).toFixed(1) +
     ' m · ' +
-    (drill ? '3 cuts' : '1 cut') +
-    ' × ' +
     t.count +
     ' force · ' +
     t.interval.toFixed(2) +
-    ' s per cut'
+    ' s per cut · ' +
+    (drill ? 'Returns when depleted' : 'Returns after one cut')
   );
 }
 const category = ref('Ship');
@@ -590,9 +592,20 @@ const map = computed(() => {
 });
 const probe = computed(() =>
   g.missions.find((m) => m.target.kind === 'field' || m.target.kind === 'planet'));
+const miningStatus = computed(() => {
+  const active = g.flights.length;
+  const working = g.flights.filter((f) => f.drill && f.phase === 'work');
+  if (working.length)
+    return working.length + ' drilling · ' + working.reduce((sum, f) => sum + f.cargo, 0) + ' held';
+  if (active)
+    return active + ' / ' + towerCount(g.mounts) * botsPerTower(g.level.drone) + ' deployed';
+  if (g.cooldown > 0.2) return 'Reloading';
+  if (!survivalOres.some((i) => allowed(g, i))) return 'Check ore filter';
+  return 'Seeking ore';
+});
 const status = computed(() =>
   g.trip
-    ? 'Returning in ' + Math.ceil(g.trip) + 's'
+    ? (g.survival ? '+' + amountText(quote(g)) + ' in ' : 'Returning in ') + Math.ceil(g.trip) + 's'
     : loadCount.value +
       ' / ' +
       (g.dispatchAt ? Math.min(g.dispatchAt, capacity(g)) : capacity(g)) +
@@ -690,6 +703,7 @@ function choose(i: Item) {
   unload(g);
 }
 function buy(id: Upgrade, bay?: number) {
+  if (g.survival && id === 'room') return beginAddition(null);
   if (g.survival && panel.value === 'Build' && room(id))
     return beginAddition({ kind: 'machine', id });
   if (panel.value === 'Upgrade' && isMiner(id) && plan.value.level[id]) {
@@ -760,7 +774,7 @@ const copyOf = (id: Upgrade) =>
   repeatable(id) &&
   plan.value.level[id] > 0;
 const cost = (id: Upgrade) =>
-  stored(id) ? 0 : price(plan.value.level, id, copyOf(id), !!g.survival);
+  stored(id) ? 0 : price(plan.value.level, id, copyOf(id), !!g.survival, plan.value.mounts);
 function group(id: Upgrade) {
   if (isMiner(id) || id === 'cannon') return 'Mining';
   if (room(id)) return 'Rooms';
@@ -822,12 +836,14 @@ const choices = computed(() =>
           ? describeLevel(id, { ...current, [id]: tier + 1 })
           : '';
       const info =
-        g.survival && lineMachine(id) && !tier
-          ? lineInfo[id] + ' · ' + e.watts + ' kW'
-          : next
-            ? 'Next · ' + next
-            : (e.info[tier] ?? e.info.at(-1)) +
-              (e.watts > 0 && !tier ? ' · ' + e.watts + ' kW' : '');
+        g.survival && id === 'room'
+          ? 'Extend either side of the main deck'
+          : g.survival && lineMachine(id) && !tier
+            ? lineInfo[id] + ' · ' + e.watts + ' kW'
+            : next
+              ? 'Next · ' + next
+              : (e.info[tier] ?? e.info.at(-1)) +
+                (e.watts > 0 && !tier ? ' · ' + e.watts + ' kW' : '');
       const reason =
         isMiner(id) && panel.value === 'Build' && !plan.value.mounts.includes(null)
           ? g.survival
@@ -1164,6 +1180,7 @@ onUnmounted(() => {
       :run="g.survival"
       :paused="paused"
       :credits="amountText(g.credits)"
+      :mining="miningStatus"
       @shop="toggle('Upgrade')"
       @choose="chooseItem"
       @pause="pauseRun(true)"
@@ -1572,7 +1589,11 @@ onUnmounted(() => {
         <p>
           {{
             g.survival
-              ? 'Each sale funds weapons and equipment. Clear a check to reserve cargo for the production line.'
+              ? 'Prices are per unit. Six Fe ore pay ' +
+                6 * unit(g, 'iron') +
+                ' credits. Six Fe bars pay ' +
+                6 * unit(g, 'ironBar') +
+                ' before pod bonuses. Uncheck goods to reserve them for processing.'
               : 'Choose what Pip loads. Clear a check to keep that item for production.'
           }}
         </p>
@@ -1776,6 +1797,7 @@ onUnmounted(() => {
             v-if="placing === 'room'"
           >
             <div
+              v-if="!g.survival"
               class="switch"
             >
               <button
@@ -1788,7 +1810,14 @@ onUnmounted(() => {
                 {{ mode === 'Stack' ? 'Above' : mode === 'Outward' ? 'Beside' : mode }}
               </button>
             </div>
-            <p>
+            <p
+              v-if="g.survival"
+            >
+              Choose a port or starboard marker. Each section extends that side outward.
+            </p>
+            <p
+              v-else
+            >
               {{
                 direction === 'Stack'
                   ? 'Add a deck above a bay. Switch decks in interior view.'
@@ -2003,7 +2032,7 @@ onUnmounted(() => {
                   g.flights.length +
                   ' / ' +
                   towerCount(g.mounts) * botsPerTower(g.level.drone) +
-                  ' bots deployed.'
+                  ' bots deployed. Each extra tower costs more.'
                 : panel === 'Build'
                   ? 'Upgrade your Prospector Bay first. New weapons cost much more than upgrades.'
                   : 'The built-in Prospector Bay returns ore directly. Upgrades improve every matching weapon and penetrate harder minerals. Refit stored weapons for free.'
@@ -2013,8 +2042,8 @@ onUnmounted(() => {
             v-if="g.survival && category === 'Combat'"
           >
             <p>
-              Choose a hull location for each new weapon. Upgrades keep its position. All weapons
-              fire together.
+              Each new weapon raises the price of the next one. Upgrading a weapon only affects its
+              own price.
             </p>
             <button
               v-for="(weapon, id) in arsenal"

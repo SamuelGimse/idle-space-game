@@ -128,12 +128,19 @@ export const recipes: Recipe[] = [
   ...extra.reverse(),
 ];
 const shortRecipes: Recipe[] = [];
-for (const [ore, ingot, plate, part] of [
-  ['iron', 'ironBar', 'ironPlate', 'armor'],
-  ['copper', 'copperBar', 'copperPlate', 'inductor'],
-  ['titanium', 'titaniumBar', 'titaniumPlate', 'turbine'],
-  ['gibbsite', 'aluminiumBar', 'aluminiumPlate', 'radiator'],
+// Survival pays for each unit moved. The later stages require more hauling,
+// so their premiums must cover the extra time as well as the installation.
+const survivalValues: Partial<Record<Item, number>> = {};
+for (const [ore, ingot, plate, part, raw] of [
+  ['iron', 'ironBar', 'ironPlate', 'armor', 12],
+  ['copper', 'copperBar', 'copperPlate', 'inductor', 18],
+  ['titanium', 'titaniumBar', 'titaniumPlate', 'turbine', 30],
+  ['gibbsite', 'aluminiumBar', 'aluminiumPlate', 'radiator', 45],
 ] as const) {
+  survivalValues[ore] = raw;
+  survivalValues[ingot] = raw * 2;
+  survivalValues[plate] = Math.round(raw * 3.5);
+  survivalValues[part] = Math.round(raw * 6.5);
   shortRecipes.push(
     { id: 'assembly', min: 1, input: [plate], output: part },
     { id: 'press', min: 1, input: [ingot], output: plate },
@@ -562,8 +569,7 @@ export function grade(f: Factory, i: Item) {
 export function unit(f: Factory, i: Item) {
   const refined = !isOre(i);
   return Math.round(
-    goods[i].value *
-      (f.survival ? 8 : 1) *
+    (f.survival ? (survivalValues[i] ?? goods[i].value) : goods[i].value) *
       (1 + 0.25 * grade(f, i) + (refined ? 0.08 * stage(f.career.points.commerce) : 0)),
   );
 }

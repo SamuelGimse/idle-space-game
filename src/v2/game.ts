@@ -4,11 +4,11 @@ import {
   copies,
   engineSpeed,
   equipment,
-  facilities,
   needsSlot,
   type Order,
   power,
   price,
+  retiredSurvivalUpgrades,
   room,
   scanBonus,
   specialists,
@@ -409,7 +409,8 @@ export function restore(raw: string | null) {
         game.fleet.routes--;
         game.credits += fleetCost(game, 'routes');
       }
-      for (const id of facilities) {
+      const priorLevel = { ...game.level };
+      for (const id of retiredSurvivalUpgrades) {
         while (game.level[id] > 0) {
           game.level[id]--;
           game.credits += price(game.level, id, false, true);
@@ -426,8 +427,9 @@ export function restore(raw: string | null) {
         towers--;
       }
       const jobs = [...(game.order ? [game.order] : []), ...game.queue].filter((job) => {
-        if (facilities.some((id) => id === job.id)) {
-          game.credits += price(game.level, job.id, false, true);
+        if (retiredSurvivalUpgrades.some((id) => id === job.id)) {
+          game.credits += price(priorLevel, job.id, false, true);
+          priorLevel[job.id]++;
           return false;
         }
         if (job.id === 'room' && !job.reserved && addSection(game, job.site) >= 0)
@@ -440,6 +442,19 @@ export function restore(raw: string | null) {
       });
       game.order = jobs.shift() ?? null;
       game.queue = jobs;
+      if (priorLevel.reactor) {
+        // Preserve installed and pending equipment on old ships. Replace only
+        // the power shortfall with panels, leaving space for future arrays.
+        const required = planned(game);
+        while (
+          power(required.level, required.slots, required.mounts).free < 0 &&
+          required.level.solar < equipment.solar.limit
+        ) {
+          game.level.solar++;
+          required.level.solar++;
+          game.solarSides.push(game.level.solar % 2 ? -1 : 1);
+        }
+      }
       game.stowed = game.stowed.map(() => starter);
       game.flights = game.flights.filter((f) => f.kind === starter);
     }
@@ -584,10 +599,14 @@ export function order(g: Game, id: Upgrade, bay: number, tune = false, site?: Ba
   } else if (room(id) && slots[bay] !== id) return false;
   const task: Order = { id, bay, left: 12 };
   if (id === 'room') {
+    const locations = extensions(bays, !!g.survival);
     const target =
-      site ?? extensions(bays).find((o) => o.mode === 'Along hull' || o.mode === 'Lengthen')?.site;
+      site ??
+      (g.survival
+        ? locations[0]?.site
+        : locations.find((o) => o.mode === 'Along hull' || o.mode === 'Lengthen')?.site);
     if (!target) return false;
-    const option = extensions(bays).find((o) => same(o.site, target) && o.site.via === target.via);
+    const option = locations.find((o) => same(o.site, target) && o.site.via === target.via);
     if (!option) return false;
     task.site = { ...option.site };
   }
@@ -603,7 +622,7 @@ export function order(g: Game, id: Upgrade, bay: number, tune = false, site?: Ba
     task.refitLevel = level[id] || g.storedLevels[id] || 1;
     g.stowed.splice(g.stowed.indexOf(id), 1);
     if (!g.stowed.includes(id)) Reflect.deleteProperty(g.storedLevels, id);
-  } else g.credits -= price(level, id, copy, !!g.survival);
+  } else g.credits -= price(level, id, copy, !!g.survival, mounts);
   if (g.order) g.queue.push(task);
   else g.order = task;
   dispatch(g);

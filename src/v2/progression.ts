@@ -304,6 +304,56 @@ export const goals: Goal[] = [
     value: (g) => Math.max(...Object.values(g.career.points)),
   },
 ];
+// Survival has no probes, facility rooms or freight contracts. Keep the
+// early milestone order so existing runs can continue at the same index.
+const survivalGoals: Goal[] = [
+  { name: 'First contact', hint: 'Mine ten ore units with bots', need: 10, value: (g) => g.mined },
+  { name: 'A paying run', hint: 'Let a loaded sales pod return', need: 1, value: (g) => g.sales },
+  { name: 'Beyond home', hint: 'Visit three sectors', need: 3, value: (g) => g.visited.length },
+  { name: 'New capacity', hint: 'Build a solar array', need: 1, value: (g) => g.level.solar },
+  { name: 'First light', hint: 'Install a smelter', need: 1, value: (g) => g.level.smelter },
+  { name: 'Ironworks', hint: 'Refine ten units of cargo', need: 10, value: (g) => g.processed },
+  {
+    name: 'Titanium access',
+    hint: 'Upgrade bot towers to Mk 2',
+    need: 2,
+    value: (g) => g.level.drone,
+  },
+  {
+    name: 'Crossfire',
+    hint: 'Install two additional combat weapons',
+    need: 2,
+    value: (g) => Object.values(g.survival?.weapons ?? {}).filter(Boolean).length - 1,
+  },
+  { name: 'Side by side', hint: 'Build four side sections', need: 4, value: (g) => g.bays.length },
+  { name: 'Plate mill', hint: 'Build a component press', need: 1, value: (g) => g.level.press },
+  {
+    name: 'Parallel mining',
+    hint: 'Install a second mining or drill tower',
+    need: 1,
+    value: (g) => g.mounts.filter(Boolean).length,
+  },
+  { name: 'Final assembly', hint: 'Build an assembler', need: 1, value: (g) => g.level.assembly },
+  {
+    name: 'Double shift',
+    hint: 'Upgrade bot towers to Mk 4',
+    need: 4,
+    value: (g) => g.level.drone,
+  },
+  {
+    name: 'Full crew',
+    hint: 'Reach five bot towers including the starter',
+    need: 4,
+    value: (g) => g.mounts.filter(Boolean).length,
+  },
+  {
+    name: 'Maximum deployment',
+    hint: 'Upgrade bot towers to Mk 9',
+    need: 9,
+    value: (g) => g.level.drone,
+  },
+];
+export const goalsFor = (g: Game) => (g.survival ? survivalGoals : goals);
 export function freight(runs: number) {
   const extra = Math.max(0, runs - 1);
   const need = 20 + extra * 5;
@@ -311,9 +361,17 @@ export function freight(runs: number) {
 }
 export function objective(g: Game) {
   const index = g.career.completed;
-  const goal = goals[index];
+  const goal = goalsFor(g)[index];
   if (goal)
     return { ...goal, current: Math.min(goal.need, goal.value(g)), reward: 20 + index * 10 };
+  if (g.survival)
+    return {
+      name: 'All missions complete',
+      hint: 'Survive the swarm',
+      need: survivalGoals.length,
+      current: survivalGoals.length,
+      reward: 0,
+    };
   const contract = freight(g.career.runs);
   return {
     name: 'Freight ' + (g.career.runs + 1),
@@ -338,15 +396,17 @@ export function advanceCareer(g: Game, dt: number) {
       research(g, earned);
     }
   }
-  const goal = goals[c.completed];
+  const list = goalsFor(g);
+  const goal = list[c.completed];
   if (goal && goal.value(g) >= goal.need) {
     gain(g, 20 + c.completed * 10, 3);
     c.completed++;
-    return c.completed === goals.length
+    if (g.survival && c.completed === list.length) return 'All Survival missions complete';
+    return c.completed === list.length
       ? 'Odyssey complete · Deep-range contracts available'
       : goal.name + ' complete · +' + (10 + c.completed * 10) + ' XP';
   }
-  if (!goal) {
+  if (!goal && !g.survival) {
     const contract = freight(c.runs);
     if (c.cores >= 10 + c.freightCores + contract.need) {
       c.runs++;

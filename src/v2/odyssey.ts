@@ -1488,6 +1488,72 @@ export function cockpit() {
   });
 }
 
+// The outer rails hold the rig against the rock while the inner spindle feeds forward.
+class DrillRig extends Group {
+  readonly contact = new Group();
+  private readonly spindle = assembly('Carbide twin helix', (p) => {
+    p.barrel(dark, 9, 0, 0, 10, 5.3);
+    p.rim(steel, 12, 0, 0, 5, 1);
+    p.barrel(steel, 18, 0, 0, 12, 4.5, 0.75);
+    for (const s of twoSides) {
+      const thread: P[] = [];
+      for (let i = 0; i <= 28; i++) {
+        const a = i * 0.46,
+          r = 4.7 - i * 0.14;
+        thread.push([12 + i * 0.42, s * r * Math.cos(a), s * r * Math.sin(a)]);
+      }
+      p.line(brass, 0.94, ...thread);
+    }
+  });
+  private readonly anchors = assembly('Hydraulic rock shoes', (p) => {
+    for (const s of twoSides) {
+      const y = s * 12;
+      p.barrel(steel, 11, y, 0, 13, 1.6);
+      p.barrel(brass, 16, y, 0, 5, 2.2);
+      p.disc(graphite, 18, y, 0, 2.8, 5);
+      p.disc(steel, 18, y, 2.6, 1.35, 0.6);
+      p.line(graphite, 1.9, [18, y, 0], [23, s * 10, -3], [24, s * 6, -6]);
+      p.line(steel, 1.25, [24, s * 6, -6], [23, s * 4, -9]);
+      p.box(amber, 21, y * 0.9, 0, 2, 2, 1.2);
+    }
+  });
+  constructor() {
+    super();
+    this.contact.position.x = 20;
+    this.spindle.add(this.contact);
+    this.add(
+      this.spindle,
+      this.anchors,
+      assembly('Drill pressure housing', (p) => {
+        p.barrel(dark, -3, 0, 0, 22, 7, 9);
+        p.barrel(rust, -4, 0, 0, 14, 8, 9);
+        for (const x of [-11, -8, 1, 4]) p.rim(steel, x, 0, 0, 8.2, 0.8);
+        p.barrel(brass, 6, 0, 0, 6, 9, 6.5);
+        p.rim(dark, 9, 0, 0, 6, 1);
+        p.box(graphite, -3, 0, 8.4, 12, 9, 1.5);
+        for (let i = 0; i < 5; i++) p.box(steel, -7 + 2 * i, 0, 9.3, 0.85, 6, 0.65);
+        for (const s of twoSides) {
+          const y = s * 12;
+          p.barrel(graphite, -6, y, 0, 18, 4.6, 4);
+          p.barrel(steel, -14, y, 0, 5, 4.2, 4.6);
+          p.barrel(cold, -16.7, y, 0, 1, 2.8);
+          p.barrel(brass, 1, y, 0, 15, 4.8, 3.1);
+          for (const x of [-5, -2, 7]) p.rim(dark, x, y, 0, x === 7 ? 3.2 : 4.6, 0.75);
+          p.box(dark, 2, y, 4, 6, 2.8, 1.1);
+          p.box(amber, 2, y, 4.65, 4.6, 1.2, 0.45);
+          p.line(steel, 0.85, [-12, y, 3], [-10, s * 7, 6], [0, s * 6, 7], [5, y, 3]);
+        }
+      }),
+    );
+  }
+  animate(working: boolean, elapsed: number, cargo: number, time: number) {
+    const grip = working ? (cargo ? 1 : Math.min(1, elapsed * 5)) : 0;
+    this.anchors.position.x = -14 * (1 - grip);
+    this.spindle.rotation.x = working ? time * 18 : 0;
+    this.spindle.position.x = -9 + grip * (10 + Math.sin(time * 21));
+  }
+}
+
 // Both nacelles, their exhaust and the sliding cutter sled share local X as forward.
 export class Prospector extends Group {
   readonly tips = [new Group(), new Group()];
@@ -1519,69 +1585,59 @@ export class Prospector extends Group {
     for (const x of [-6, 0]) p.box(dark, x, 0, 7.8, 1, 8.3, 0.7);
     p.box(amber, -3, 0, 7.9, 2, 5, 0.5);
   });
-  private readonly drill?: Group;
+  private readonly drill?: DrillRig;
+  get contact() {
+    return this.drill?.contact;
+  }
   constructor(driller = false) {
     super();
     if (driller) {
-      this.drill = assembly('Core auger', (p) => {
-        p.barrel(graphite, 10, 0, 0, 11, 6, 5);
-        p.rim(brass, 13, 0, 0, 5, 1.2);
-        p.barrel(steel, 19, 0, 0, 13, 4.5, 0.4);
-        for (const s of twoSides) {
-          const thread: P[] = [];
-          for (let i = 0; i < 30; i++) {
-            const a = i * 0.45,
-              r = 5 - i * 0.14;
-            thread.push([13 + i * 0.43, s * r * Math.cos(a), s * r * Math.sin(a)]);
-          }
-          p.line(brass, 0.82, ...thread);
-        }
-      });
+      this.drill = new DrillRig();
       this.add(this.drill);
-      this.sled.visible = false;
-    }
-    this.add(
-      assembly('Prospector hull', (p) => {
-        // Tapered pressure shell, hooded forward scanner and recessed sample rack.
-        p.barrel(graphite, -2, 0, 0, 17, 6, 7);
-        p.barrel(brass, 8, 0, 0, 6, 7, 4);
-        p.barrel(glass, 11, 0, 0, 3.5, 4, 2.5);
-        p.box(cold, 11, 0, 3.6, 1.2, 4, 1.4);
-        p.box(dark, -3, 0, 5.9, 11, 9, 1.8);
-        for (let i = 0; i < 5; i++) p.box(steel, -7 + i * 2, 0, 6.95, 1, 6, 0.55);
-        p.barrel(steel, -11, 0, 0, 2, 5, 6);
-        p.barrel(dark, -12.5, 0, 0, 2, 3.5, 4.5);
-        for (const s of twoSides) {
-          const y = 10 * s;
-          p.box(graphite, -3, 7 * s, 0, 13, 7, 4);
-          p.barrel(dark, -6, y, 0, 15, 4.1, 3.6);
-          p.barrel(foil, -4, y, 0, 10, 4.25, 3.7);
-          p.barrel(steel, 3, y, 0, 5, 3.7, 1.5);
-          p.barrel(graphite, -13, y, 0, 6, 3.65, 3);
-          p.barrel(steel, -15.6, y, 0, 1.1, 3.85);
-          p.barrel(cold, -16.45, y, 0, 1, 2.45);
-          p.box(dark, -5, y, 4, 6, 2.7, 0.9);
-          p.box(amber, -5, y, 4.6, 4, 0.88, 0.5);
-          p.line(steel, 0.85, [-10, s * 4, 4], [1, s * 5, 5], [7, s * 4, 4], [10, s * 2, 3]);
-          p.line(brass, 0.85, [-10, y, 3], [-9, s * 6, 4], [-3, s * 5, 5]);
-        }
-      }),
-    );
+      this.load.position.z = 3.1;
+      this.jets.scale.y = 1.2;
+    } else
+      this.add(
+        assembly('Prospector hull', (p) => {
+          // Tapered pressure shell, hooded forward scanner and recessed sample rack.
+          p.barrel(graphite, -2, 0, 0, 17, 6, 7);
+          p.barrel(brass, 8, 0, 0, 6, 7, 4);
+          p.barrel(glass, 11, 0, 0, 3.5, 4, 2.5);
+          p.box(cold, 11, 0, 3.6, 1.2, 4, 1.4);
+          p.box(dark, -3, 0, 5.9, 11, 9, 1.8);
+          for (let i = 0; i < 5; i++) p.box(steel, -7 + i * 2, 0, 6.95, 1, 6, 0.55);
+          p.barrel(steel, -11, 0, 0, 2, 5, 6);
+          p.barrel(dark, -12.5, 0, 0, 2, 3.5, 4.5);
+          for (const s of twoSides) {
+            const y = 10 * s;
+            p.box(graphite, -3, 7 * s, 0, 13, 7, 4);
+            p.barrel(dark, -6, y, 0, 15, 4.1, 3.6);
+            p.barrel(foil, -4, y, 0, 10, 4.25, 3.7);
+            p.barrel(steel, 3, y, 0, 5, 3.7, 1.5);
+            p.barrel(graphite, -13, y, 0, 6, 3.65, 3);
+            p.barrel(steel, -15.6, y, 0, 1.1, 3.85);
+            p.barrel(cold, -16.45, y, 0, 1, 2.45);
+            p.box(dark, -5, y, 4, 6, 2.7, 0.9);
+            p.box(amber, -5, y, 4.6, 4, 0.88, 0.5);
+            p.line(steel, 0.85, [-10, s * 4, 4], [1, s * 5, 5], [7, s * 4, 4], [10, s * 2, 3]);
+            p.line(brass, 0.85, [-10, y, 3], [-9, s * 6, 4], [-3, s * 5, 5]);
+          }
+        }),
+      );
     this.rotation.order = 'ZXY';
     this.jets.position.x = -16.8;
     this.tips.forEach((tip, i) => {
       tip.position.set(14.9, i === 0 ? -5 : 5, 0);
       this.sled.add(tip);
     });
-    this.add(this.load, this.jets, this.sled);
+    this.add(this.load, this.jets);
+    if (!this.drill) this.add(this.sled);
   }
 
   animate(phase: 'out' | 'work' | 'home', elapsed: number, cargo: number, time: number) {
     const working = phase === 'work';
-    if (this.drill) {
-      this.drill.rotation.x = time * (working ? 17 : 1);
-      this.drill.position.x = working ? 5 + Math.sin(time * 18) : 0;
-    }
+    this.drill?.animate(working, elapsed, cargo, time);
+    this.jets.visible = !(working && this.drill);
     this.sled.position.x = working ? 5 * Math.min(1, elapsed * 6) : 0;
     this.load.visible = cargo > 0;
     this.jets.scale.x = working ? 0.14 : 0.86 + 0.14 * Math.sin(time * 28);

@@ -218,7 +218,9 @@ const rows = computed(() =>
         </div>
         <small>Hold {{ g.stock[m.id] }} · Pod {{ g.pod[m.id] }} ·
           {{
-            g.level.smelter >= m.tier ? 'Refining enabled' : 'Needs smelter level ' + m.tier
+            g.level.smelter >= (g.survival ? 1 : m.tier)
+              ? 'Refining enabled'
+              : 'Needs smelter level ' + (g.survival ? 1 : m.tier)
           }}</small>
       </details>
     </article>
