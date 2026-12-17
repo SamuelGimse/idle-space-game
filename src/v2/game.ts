@@ -80,6 +80,7 @@ import {
   newRun,
   restoreSwarm,
   type Run,
+  type SpawnDistance,
   survivalTick,
 } from './survival.ts';
 export type Game = Factory & {
@@ -797,7 +798,7 @@ import {
   rememberFamily,
 } from './family.ts';
 export { watch } from './family.ts';
-export function tick(g: Game, input: Controls, dt: number) {
+export function tick(g: Game, input: Controls, dt: number, edge?: SpawnDistance) {
   if (g.survival && blocked(g.survival)) return;
   const beforeLevel = rank(g.career.xp).level;
   g.time += dt;
@@ -855,7 +856,7 @@ export function tick(g: Game, input: Controls, dt: number) {
     g.visited.push(key);
     gain(g, 3, 0.5);
   }
-  if (g.survival) survivalTick(g, g.survival, dt);
+  if (g.survival) survivalTick(g, g.survival, dt, edge);
   extract(g, dt);
   supply(g, dt);
   production(g, dt);

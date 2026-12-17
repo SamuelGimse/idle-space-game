@@ -596,32 +596,61 @@ export function canOffer(r: Run, id: ItemId) {
 export const weaponIds = Object.keys(arsenal) as WeaponId[];
 export const newWeapons = () => ({ coil: 1, rockets: 0, lance: 0, saw: 0, tesla: 0, mortar: 0 });
 export const maxRank = 10;
-export const weaponLimit = 3;
-export const weaponCount = (r: Run) => weaponIds.filter((id) => r.weapons[id] > 0).length;
+export const weaponLimit = 5;
+
+// Bays own the physical installations. A rank without a bay belongs to a legacy run.
+export function weaponMounts(r: Run, bays: readonly Bay[]) {
+  const mounts: { id: WeaponId; bay: number; timer: WeaponId | number }[] = [];
+  for (const id of weaponIds) {
+    if (!r.weapons[id]) continue;
+    let first = true;
+    if (id === 'coil' || r.legacyWeapons?.includes(id)) {
+      mounts.push({ id, bay: -1, timer: id });
+      first = false;
+    }
+    for (const [bay, site] of bays.entries()) {
+      if (site.weapon !== id) continue;
+      mounts.push({ id, bay, timer: first ? id : bay });
+      first = false;
+    }
+    if (first) mounts.push({ id, bay: -1, timer: id });
+  }
+  return mounts;
+}
+export function bladeCount(r: Run, bays: readonly Bay[]) {
+  if (!r.weapons.saw) return 0;
+  const copies = weaponMounts(r, bays).filter((mount) => mount.id === 'saw').length;
+  return copies * Math.min(8, r.weapons.saw + 1);
+}
 export const weaponMenu = (r: Run, building: boolean) =>
-  weaponIds.filter((id) => (building ? !r.weapons[id] : r.weapons[id] > 0));
-export function weaponPrice(r: Run, id: WeaponId) {
+  weaponIds.filter((id) => building || r.weapons[id] > 0);
+export function weaponBuildPrice(r: Run, id: WeaponId, bays: readonly Bay[]) {
+  const extras = weaponMounts(r, bays).length - 1;
+  return Math.round(arsenal[id].price * (1 + 0.09 * extras * (extras + 3)));
+}
+export function weaponUpgradePrice(r: Run, id: WeaponId) {
   const rank = r.weapons[id];
   const base = arsenal[id].price;
-  if (!rank) {
-    // Adding simultaneous fire is a larger power spike than advancing one gun.
-    const extras = weaponIds.filter((k) => k !== 'coil' && r.weapons[k] > 0).length;
-    return Math.round(base * (1 + 0.09 * extras * (extras + 3)));
-  }
   const n = rank - 1;
   const initial = id === 'coil' ? 1 : 1.35;
   return Math.round(base * (initial + 0.7 * n + 0.24 * n * n));
 }
 export function buyWeapon(g: Game, id: WeaponId, site?: Bay) {
   const r = g.survival;
-  if (!r || r.hp <= 0 || r.offers.length || r.weapons[id] >= maxRank) return false;
-  // Older runs may already own more than the limit. Keep upgrades available.
-  if (!r.weapons[id] && weaponCount(r) >= weaponLimit) return false;
-  const cost = weaponPrice(r, id);
+  if (!r || r.hp <= 0 || r.offers.length) return false;
+  const building = !!site || !r.weapons[id];
+  if (building ? weaponMounts(r, g.bays).length >= weaponLimit : r.weapons[id] >= maxRank)
+    return false;
+  const cost = building ? weaponBuildPrice(r, id, g.bays) : weaponUpgradePrice(r, id);
   if (g.credits < cost) return false;
-  if (!r.weapons[id] && addSection(g, site, { weapon: id }) < 0) return false;
+  if (building) {
+    // Keep the original gun from pre-bay saves when its first physical copy is built.
+    const legacy = id !== 'coil' && r.weapons[id] && !g.bays.some((b) => b.weapon === id);
+    if (addSection(g, site, { weapon: id }) < 0) return false;
+    if (legacy) (r.legacyWeapons ??= []).push(id);
+  }
   g.credits -= cost;
-  r.weapons[id]++;
+  r.weapons[id] = building ? Math.max(1, r.weapons[id]) : r.weapons[id] + 1;
   return true;
 }
 export function weaponDamage(r: Run, id: WeaponId, n = r.weapons[id]) {

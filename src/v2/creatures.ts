@@ -32,15 +32,16 @@ export const colors = {
 const templates = new Map<EnemyType, Group>();
 type Joint = [number, number, number];
 // Taper each ring of a curved horn or tendril, including the terminal spine.
-function taper(p: Workshop, m: Material, r: number, ...joints: Joint[]) {
+function horn(detailed: boolean, p: Workshop, m: Material, r: number, ...joints: Joint[]) {
   const path = new CatmullRomCurve3(joints.map((pt) => new Vector3(...pt)));
-  const n = joints.length * 3;
-  const tube = new TubeGeometry(path, n, r, 6);
+  const n = joints.length * (detailed ? 3 : 1);
+  const sides = detailed ? 6 : 4;
+  const tube = new TubeGeometry(path, n, r, sides);
   const pos = tube.getAttribute('position');
   for (let i = 0; i <= n; i++) {
     const center = path.getPointAt(i / n);
-    for (let j = 0; j <= 6; j++) {
-      const index = i * 7 + j;
+    for (let j = 0; j <= sides; j++) {
+      const index = i * (sides + 1) + j;
       const v = new Vector3().fromBufferAttribute(pos, index).lerp(center, (0.94 * i) / n);
       pos.setXYZ(index, v.x, v.y, v.z);
     }
@@ -50,8 +51,15 @@ function taper(p: Workshop, m: Material, r: number, ...joints: Joint[]) {
 }
 // A keeled, overlapping plate. The swept rear edge breaks up the outline
 // and leaves a narrow gap between the costal ridges.
-function plate(p: Workshop, m: Material, center: Joint, size: Joint, yaw = 0) {
-  const geo = new SphereGeometry(1, 14, 9);
+function shellPlate(
+  detailed: boolean,
+  p: Workshop,
+  m: Material,
+  center: Joint,
+  size: Joint,
+  yaw = 0,
+) {
+  const geo = new SphereGeometry(1, detailed ? 14 : 7, detailed ? 9 : 4);
   const pos = geo.getAttribute('position');
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i),
@@ -74,6 +82,8 @@ function plate(p: Workshop, m: Material, center: Joint, size: Joint, yaw = 0) {
 function creature(kind: EnemyType) {
   const ray = kind === 'ray',
     mother = kind === 'brood';
+  const taper = horn.bind(null, mother);
+  const plate = shellPlate.bind(null, mother);
   const shell = metalFinish(ray ? 0x70858a : mother ? 0x897060 : 0x9a6850, 0.17, 0.67);
   const hide = metalFinish(0x382f30, 0.05, 0.66);
   const bone = metalFinish(ray ? 0xb8c5bd : 0xcab498, 0.07, 0.73);
@@ -207,6 +217,7 @@ function creature(kind: EnemyType) {
 
 function guardian(kind: EnemyType) {
   const giant = kind === 'warden';
+  const taper = horn.bind(null, giant);
   const basalt = metalFinish(0x494846, 0.12, 0.86);
   const shale = metalFinish(0x807975, 0.14, 0.8);
   const ash = metalFinish(0xbaa687, 0.08, 0.81);

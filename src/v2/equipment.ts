@@ -333,6 +333,7 @@ export function power(
   );
   return { used, total, free: total - used };
 }
+export const machineLimit = 5;
 export const survivalLine = ['smelter', 'press', 'assembly'] as const;
 export function lineMachine(id: Upgrade): id is (typeof survivalLine)[number] {
   return survivalLine.some((x) => x === id);
@@ -430,7 +431,8 @@ export function available(
     return 'All five towers installed or queued';
   if (survival && !survivalEquipment(id)) return 'Unavailable in Survival';
   if (survival && machine(id)) {
-    if (copy) return 'Already installed';
+    if (copy && slots.filter((slot) => slot === id).length >= machineLimit)
+      return 'Five installed or queued';
     if (id === 'press' && !level.smelter) return 'Needs smelter';
     if (id === 'assembly' && !level.press) return 'Needs component press';
   } else if (!copy && level[id] >= data.limit) return 'Complete';

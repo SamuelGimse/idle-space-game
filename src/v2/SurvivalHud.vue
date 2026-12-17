@@ -21,10 +21,17 @@ import {
 import {
   arsenal,
   items,
-  weaponPrice,
+  type weaponMounts,
   weaponStats,
+  weaponUpgradePrice,
 } from './survivalGear.ts';
-const props = defineProps<{ run: Run; paused: boolean; credits: string; mining: string }>();
+const props = defineProps<{
+  mounts: ReturnType<typeof weaponMounts>;
+  run: Run;
+  paused: boolean;
+  credits: string;
+  mining: string;
+}>();
 defineEmits<{
   pause: [];
   resume: [];
@@ -53,7 +60,7 @@ const choices = computed(() => {
         rarity: 'refit',
         label: 'Free upgrade',
         name: arsenal[id].name,
-        detail: 'MK ' + rank + ' → ' + (rank + 1) + ' · Save ⬡ ' + weaponPrice(r, id),
+        detail: 'MK ' + rank + ' → ' + (rank + 1) + ' · Save ⬡ ' + weaponUpgradePrice(r, id),
         changes: Object.keys(after)
           .filter((k) => before[k] !== after[k])
           .map((k) => k + ' ' + before[k] + ' → ' + after[k]),
@@ -292,7 +299,8 @@ const boss = computed(() => props.run.enemies.find((e) => isBoss(e.kind)));
           <span
             v-if="rank"
             class="gun"
-          >{{ arsenal[key].name }} · MK {{ rank }}</span>
+          >{{ arsenal[key].name }} ×{{ mounts.filter((m) => m.id === key).length }} · MK
+            {{ rank }}</span>
         </template>
         <template
           v-for="(count, id) in run.levels"

@@ -1,6 +1,10 @@
-import type {
-  Group,
-  Scene,
+import {
+  DynamicDrawUsage,
+  type Frustum,
+  InstancedMesh,
+  Mesh,
+  type Scene,
+  Sphere,
 } from 'three';
 
 import {
@@ -8,6 +12,9 @@ import {
   animateAlien,
   colors,
 } from './creatures.ts';
+import type {
+  Bay,
+} from './layout.ts';
 import {
   flyingModel,
   razorRotor,
@@ -16,63 +23,124 @@ import type {
   Point,
 } from './space.ts';
 import {
+  type EnemyType,
   isBoss,
   type Run,
   stone,
+  swarmLimit,
   warningTime,
 } from './survival.ts';
 import {
   bladeAngle,
+  bladeCount,
 } from './survivalGear.ts';
-export function enemyView(scene: Scene) {
-  const active = new Map<number, Group>();
-  const blades: Group[] = [],
-    rockets: Group[] = [];
-  function modelAt(pool: Group[], i: number, kind: 'seeker' | 'saw') {
-    let model = pool[i];
-    if (!model) {
-      model = kind === 'saw' ? razorRotor() : flyingModel(kind);
-      model.scale.setScalar(kind === 'saw' ? 1.95 : 1.1);
-      pool.push(model);
-      scene.add(model);
-    }
-    model.visible = true;
-    return model;
+// Intersect a ship-relative ray at flight height with the actual camera planes.
+// Leave room for the whole animated silhouette, including tails and fins.
+export function entryDistance(frustum: Frustum, angle: number, radius: number) {
+  const x = Math.cos(angle),
+    y = -Math.sin(angle);
+  let exit = Infinity;
+  for (const plane of frustum.planes) {
+    const n = plane.normal;
+    const outward = -(x * n.x + y * n.y);
+    if (outward > 0)
+      exit = Math.min(exit, (plane.constant + 15 * n.z + radius * 2.4 + 20) / outward);
   }
-  return (r: Run, ship: Point) => {
-    for (const model of blades) model.visible = false;
-    for (const model of rockets) model.visible = false;
-    const count = r.weapons.saw ? Math.min(8, r.weapons.saw + 1) : 0;
+  return exit;
+}
+
+// Keep one articulated model per species or projectile and copy each part's
+// transform into a batch. Only the larger bosses need to cast shadows.
+type ModelKind = EnemyType | 'saw' | 'seeker';
+function swarmBatch(scene: Scene, kind: ModelKind, capacity: number) {
+  const pose = kind === 'saw' ? razorRotor() : kind === 'seeker' ? flyingModel(kind) : alien(kind);
+  const shadow = kind !== 'saw' && kind !== 'seeker' && isBoss(kind);
+  if (kind === 'saw' || kind === 'seeker') pose.scale.setScalar(kind === 'saw' ? 1.95 : 1.1);
+  const parts: { source: Mesh; batch: InstancedMesh }[] = [];
+  pose.traverse((source) => {
+    if (!(source instanceof Mesh)) return;
+    const batch = new InstancedMesh(source.geometry, source.material, capacity);
+    batch.instanceMatrix.setUsage(DynamicDrawUsage);
+    batch.frustumCulled = false; // individuals are culled before posing
+    batch.castShadow = shadow && source.castShadow;
+    batch.receiveShadow = source.receiveShadow;
+    scene.add(batch);
+    parts.push({ source, batch });
+  });
+  return {
+    pose,
+    capacity,
+    count: 0,
+    append() {
+      pose.updateMatrixWorld();
+      for (const { source, batch } of parts) batch.setMatrixAt(this.count, source.matrixWorld);
+      this.count++;
+    },
+    upload() {
+      for (const { batch } of parts) {
+        batch.count = this.count;
+        batch.visible = this.count > 0;
+        if (batch.visible) batch.instanceMatrix.needsUpdate = true;
+      }
+      this.count = 0;
+    },
+    dispose() {
+      for (const { batch } of parts) {
+        scene.remove(batch);
+        batch.dispose();
+      }
+    },
+  };
+}
+
+export function enemyView(scene: Scene) {
+  const batches = new Map<ModelKind, ReturnType<typeof swarmBatch>>();
+  const bounds = new Sphere();
+  function batchFor(kind: ModelKind, needed: number) {
+    let group = batches.get(kind);
+    if (!group || group.capacity < needed) {
+      const capacity = Math.max(swarmLimit, needed, (group?.capacity ?? 0) * 2);
+      group?.dispose();
+      group = swarmBatch(scene, kind, capacity);
+      batches.set(kind, group);
+    }
+    return group;
+  }
+  function update(r: Run, ship: Point, bays: Bay[], frustum: Frustum) {
+    const count = bladeCount(r, bays);
     for (let i = 0; i < count; i++) {
       const a = bladeAngle(r.time, i, count);
-      const model = modelAt(blades, i, 'saw');
-      model.position.set(175 * Math.cos(a), -175 * Math.sin(a), 18);
-      model.rotation.z = r.time * 12;
+      const group = batchFor('saw', count);
+      group.pose.position.set(175 * Math.cos(a), -175 * Math.sin(a), 18);
+      group.pose.rotation.z = r.time * 12;
+      group.append();
     }
-    let i = 0;
-    for (const shot of r.shots)
-      if (shot.rocket) {
-        const model = modelAt(rockets, i++, 'seeker');
-        model.position.set(shot.x - ship.x, ship.y - shot.y, 18);
-        model.rotation.z = -Math.atan2(shot.vy, shot.vx);
-      }
-    const alive = new Set<number>();
+    for (const shot of r.shots) {
+      if (!shot.rocket) continue;
+      bounds.center.set(shot.x - ship.x, ship.y - shot.y, 18);
+      bounds.radius = 32;
+      if (!frustum.intersectsSphere(bounds)) continue;
+      const group = batchFor('seeker', r.shots.length);
+      group.pose.position.copy(bounds.center);
+      group.pose.rotation.z = -Math.atan2(shot.vy, shot.vx);
+      group.append();
+    }
     for (const e of r.enemies) {
-      alive.add(e.id);
-      let model = active.get(e.id);
-      if (!model) {
-        model = alien(e.kind);
-        active.set(e.id, model);
-        scene.add(model);
-      }
-      model.position.set(e.x - ship.x, ship.y - e.y, 15 + 4 * Math.sin(r.time * 3 + e.id));
-      animateAlien(model, e, r.time);
+      bounds.center.set(e.x - ship.x, ship.y - e.y, 15 + 4 * Math.sin(r.time * 3 + e.id));
+      bounds.radius = e.radius * 2.4;
+      if (!frustum.intersectsSphere(bounds)) continue;
+      const group = batchFor(e.kind, r.enemies.length);
+      group.pose.position.copy(bounds.center);
+      animateAlien(group.pose, e, r.time);
+      group.append();
     }
-    for (const [id, model] of active)
-      if (!alive.has(id)) {
-        scene.remove(model);
-        active.delete(id);
-      }
+    for (const group of batches.values()) group.upload();
+  }
+  return {
+    update,
+    dispose() {
+      for (const group of batches.values()) group.dispose();
+    },
   };
 }
 
@@ -84,6 +152,7 @@ export function paintBattle(
   scale: number,
   width: number,
   height: number,
+  bays: Bay[],
 ) {
   const at = (p: Point) => project(p, 18);
   const center = at(ship);
@@ -177,7 +246,7 @@ export function paintBattle(
     }
   }
   if (r.weapons.saw) {
-    const count = Math.min(8, r.weapons.saw + 1);
+    const count = bladeCount(r, bays);
     for (let i = 0; i < count; i++) {
       const angle = bladeAngle(r.time, i, count);
       const point = (a: number) =>
