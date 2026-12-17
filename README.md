@@ -2,6 +2,8 @@
 
 ## Published builds
 
+- [Flight V2 · Survival](https://samuelgimse.github.io/idle-space-game/docs/flight-v2-survival.html#survival) · [Friendly](https://samuelgimse.github.io/idle-space-game/docs/flight-v2-survival.html#friendly) · Choose a mode and play in your browser. Saves stay on that device.
+
 - [Flight V2 · 3D / Pixel](https://samuelgimse.github.io/idle-space-game/docs/flight-v2.html) · press **G** to switch graphics while flying. See the [V2 guide](docs/design/FLIGHT-V2.md).
 
 - [Deep Space Exploration · Compact starter v4](https://samuelgimse.github.io/idle-space-game/docs/starter-deck.html)

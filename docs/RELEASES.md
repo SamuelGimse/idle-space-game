@@ -1,5 +1,16 @@
 # Published builds
 
+## Flight V2 · Survival and Friendly — 17 December 2026
+
+[Play Survival](flight-v2-survival.html#survival) · [Play Friendly](flight-v2-survival.html#friendly) · [Guide](design/FLIGHT-V2.md)
+
+Survival adds waves of creatures, automatic mining, ship upgrades and 76 collectible items.
+Friendly keeps the open-ended factory and station building. The modes save separately in
+the current browser. On the same site, Friendly continues the existing V2 save.
+
+The standalone HTML was built from `c478dcf` using `npm run build:v2`. The previous
+V2 release remains available below.
+
 ## Flight V2 · 3D and pixel graphics — 17 December 2026
 
 [Play V2](flight-v2.html) · [Flight guide](design/FLIGHT-V2.md)
