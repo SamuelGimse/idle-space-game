@@ -4,17 +4,20 @@ import {
 } from 'vue';
 
 import {
+  bossName,
   clock,
   hull,
+  isBoss,
   type ModuleId,
   modules,
   needed,
+  nextBossType,
   type Run,
   wave,
 } from './survival.ts';
-const props = defineProps<{ run: Run; paused: boolean }>();
-defineEmits<{ pause: []; resume: []; retry: []; friendly: []; choose: [id: ModuleId] }>();
-const boss = computed(() => props.run.enemies.find((e) => e.kind === 'warden'));
+const props = defineProps<{ run: Run; paused: boolean; credits: string }>();
+defineEmits<{ pause: []; resume: []; retry: []; shop: []; friendly: []; choose: [id: ModuleId] }>();
+const boss = computed(() => props.run.enemies.find((e) => isBoss(e.kind)));
 </script>
 <template>
   <div
@@ -59,11 +62,17 @@ const boss = computed(() => props.run.enemies.find((e) => e.kind === 'warden'));
           :max="needed(run)"
         />
       </div>
+      <button
+        class="mobile-shop"
+        @click="$emit('shop')"
+      >
+        ⬡ {{ credits }} · Upgrade →
+      </button>
       <div
         v-if="boss"
         class="boss"
       >
-        WARDEN
+        {{ bossName(boss.kind) }}
         <progress
           :value="boss.hp"
           :max="boss.max"
@@ -73,7 +82,8 @@ const boss = computed(() => props.run.enemies.find((e) => e.kind === 'warden'));
         v-else-if="run.nextBoss - run.time < 6"
         class="boss"
       >
-        WARDEN INBOUND · {{ Math.ceil(run.nextBoss - run.time) }}s
+        {{ bossName(nextBossType(run.nextBoss)) }} INBOUND ·
+        {{ Math.ceil(run.nextBoss - run.time) }}s
       </div>
     </div>
   </div>
@@ -151,14 +161,21 @@ const boss = computed(() => props.run.enemies.find((e) => e.kind === 'warden'));
           v-else-if="!run.time"
         >
           Evade the swarm. Your guns fire automatically. Fly near cyan cores to level up and choose
-          upgrades. A Warden arrives every minute.
+          upgrades. A living boss arrives every minute. Spend credits in Build or Upgrade.
         </p>
         <p
           v-else
         >
-          WASD or drag to steer. Open a ship menu to pause combat. Your run is saved separately from
-          Friendly.
+          Spend credits from kills and sales on your ship or combat modules. Purchases last for this
+          run.
         </p>
+        <button
+          v-if="run.time && run.hp > 0"
+          class="store"
+          @click="$emit('shop')"
+        >
+          ⬡ {{ credits }} · Open upgrades →
+        </button>
         <div
           class="stats"
         >
@@ -231,6 +248,17 @@ button:focus-visible {
   text-shadow: 0 1px 4px black;
   z-index: 2;
 }
+.mobile-shop {
+  display: none;
+}
+@media (max-width: 850px), (max-height: 550px) {
+  .mobile-shop {
+    display: block;
+    color: #ffbc6c;
+    font: inherit;
+    margin: auto;
+  }
+}
 .pause {
   width: 35px;
   height: 35px;
@@ -292,7 +320,7 @@ button:focus-visible {
 }
 progress {
   accent-color: #ff4a4a;
-  width: 72%;
+  width: 54%;
   height: 7px;
 }
 .veil {
@@ -389,6 +417,11 @@ p,
 }
 .launch:hover {
   background: #ffca98;
+}
+.store {
+  padding: 10px 16px;
+  border: 1px solid #be8c53;
+  color: #ffcc87;
 }
 .kit {
   display: flex;

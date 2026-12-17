@@ -138,8 +138,12 @@ import {
 } from './space.ts';
 import {
   blocked,
+  buyModule,
+  combatPrice,
   equip,
+  maxed,
   type ModuleId,
+  modules,
   newRun,
 } from './survival.ts';
 import {
@@ -202,6 +206,11 @@ function pauseRun(value: boolean) {
   reset();
   paused.value = value;
   last = 0;
+  save();
+}
+function purchaseModule(id: ModuleId) {
+  if (!buyModule(g, id)) return;
+  audio.play('solar_panel_deploy');
   save();
 }
 function chooseModule(id: ModuleId) {
@@ -593,7 +602,7 @@ function toggle(tab: Panel | null) {
     radarTab.value = 'map';
   }
   cargoQuery.value = '';
-  category.value = tab === 'Build' ? 'Rooms' : 'Ship';
+  category.value = tab === 'Build' ? 'Rooms' : g.survival && tab === 'Upgrade' ? 'Combat' : 'Ship';
   placing.value = null;
 }
 function choose(i: Item) {
@@ -775,7 +784,10 @@ function key(e: KeyboardEvent) {
         return;
       }
     }
-    if (paused.value || blocked(g.survival)) return;
+    if (paused.value || blocked(g.survival)) {
+      if (panel.value && e.code === 'Escape' && e.type === 'keydown') toggle(null);
+      return;
+    }
   }
   if (
     e.target instanceof window.HTMLInputElement &&
@@ -1036,6 +1048,8 @@ onUnmounted(() => {
       v-if="g.survival && !panel"
       :run="g.survival"
       :paused="paused"
+      :credits="amountText(g.credits)"
+      @shop="toggle('Upgrade')"
       @choose="chooseModule"
       @pause="pauseRun(true)"
       @resume="pauseRun(false)"
@@ -1229,7 +1243,7 @@ onUnmounted(() => {
       ◇ {{ course }}
     </button>
     <div
-      v-if="warning || g.until > g.time || wreckSignal(g)"
+      v-if="(!g.survival || !panel) && (warning || g.until > g.time || wreckSignal(g))"
       class="message"
       :class="{ open: panel }"
       role="status"
@@ -1412,6 +1426,10 @@ onUnmounted(() => {
             :d="paths[panel]"
           /></svg>{{ panel }}
         </h2>
+        <b
+          v-if="g.survival"
+          class="balance"
+        >⬡ {{ amountText(g.credits) }}</b>
         <button
           aria-label="Close"
           @click="toggle(null)"
@@ -1796,7 +1814,9 @@ onUnmounted(() => {
             <button
               v-for="cat in panel === 'Build'
                 ? ['Rooms', 'Mining', 'Hull']
-                : ['Ship', 'Rooms', 'Mining', 'Fleet']"
+                : g.survival
+                  ? ['Combat', 'Ship', 'Rooms', 'Mining', 'Fleet']
+                  : ['Ship', 'Rooms', 'Mining', 'Fleet']"
               :key="cat"
               :class="{ active: category === cat }"
               @click="category = cat"
@@ -1843,8 +1863,30 @@ onUnmounted(() => {
                 : 'The built-in Prospector Bay returns ore directly. Upgrades improve every matching weapon and penetrate harder minerals. Refit stored weapons for free.'
             }}
           </p>
+          <template
+            v-if="g.survival && category === 'Combat'"
+          >
+            <p>
+              Instant upgrades for this run. Ship orders use the same credits and install when
+              flight resumes.
+            </p>
+            <button
+              v-for="(part, id) in modules"
+              :key="id"
+              class="line shop"
+              :disabled="maxed(g.survival, id) || g.credits < combatPrice(g.survival, id)"
+              @click="purchaseModule(id)"
+            >
+              <span
+                class="detail"
+              >{{ part[0] }} · {{ g.survival.levels[id] }}<small>{{ part[1] }}</small></span>
+              <b>{{
+                maxed(g.survival, id) ? 'Max' : '⬡ ' + amountText(combatPrice(g.survival, id))
+              }}</b>
+            </button>
+          </template>
           <LegacyPanel
-            v-if="category === 'Fleet'"
+            v-else-if="category === 'Fleet'"
             :game="g"
             fleet
             @hire="hire"
@@ -3554,8 +3596,17 @@ details {
 .modes:hover {
   border-color: #ffac7a;
 }
+.balance {
+  color: #ffbe75;
+  font: 700 14px monospace;
+  margin-left: auto;
+  margin-right: 10px;
+}
+.combat .switch {
+  flex-wrap: wrap;
+}
 .combat .message {
-  top: 116px;
+  top: 120px;
   pointer-events: none;
 }
 @media (max-width: 850px), (max-height: 550px) {
@@ -3568,6 +3619,12 @@ details {
   .combat header {
     display: none;
   }
+  .combat aside {
+    max-height: calc(100dvh - 178px);
+  }
+  .combat .switch button {
+    font-size: 12px;
+  }
   .combat .message {
     top: 90px;
     font-size: 11px;
@@ -3576,6 +3633,9 @@ details {
 @media (max-width: 555px) {
   .modes {
     top: 68px;
+  }
+  .combat aside {
+    max-height: calc(100dvh - 265px);
   }
   .message:not(.open) {
     top: 108px;

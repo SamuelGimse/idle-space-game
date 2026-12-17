@@ -49,7 +49,7 @@ export const modules = {
   drive: ['Vector drive', '+14% thrust speed and +12% turn speed', 'M4 21 12 3l8 18-8-4ZM12 17v5'],
 } as const;
 export type ModuleId = keyof typeof modules;
-export type EnemyType = 'hound' | 'lancer' | 'ram' | 'warden';
+export type EnemyType = 'hound' | 'ray' | 'ram' | 'warden' | 'brood';
 export type Enemy = Point & {
   id: number;
   kind: EnemyType;
@@ -65,11 +65,11 @@ type Shot = Point & {
   vy: number;
   life: number;
   damage: number;
-  enemy: boolean;
-  target?: number;
+  target: number;
 };
 type Effect = Point & {
   kind: 'burst' | 'pulse' | 'arc' | 'hit';
+  source?: EnemyType;
   life: number;
   radius: number;
   end?: Point;
@@ -152,9 +152,7 @@ function levelUp(r: Run) {
   if (r.xp < needed(r) || blocked(r)) return;
   r.xp -= needed(r);
   r.level++;
-  const pool = (Object.keys(modules) as ModuleId[]).filter(
-    (id) => !((id === 'split' || id === 'drive' || id === 'chain') && r.levels[id] >= 5),
-  );
+  const pool = (Object.keys(modules) as ModuleId[]).filter((id) => !maxed(r, id));
   for (let i = 0; i < 3; i++) {
     const index = Math.floor(pool.length * spaceFraction(r.seed, r.level, 452 + i));
     const pick = pool.splice(index, 1)[0];
@@ -163,36 +161,56 @@ function levelUp(r: Run) {
 }
 export function equip(r: Run, id: ModuleId) {
   if (!r.offers.includes(id) || r.hp <= 0) return;
+  applyModule(r, id);
+  r.offers = [];
+  levelUp(r);
+}
+
+export function maxed(r: Run, id: ModuleId) {
+  return (id === 'split' || id === 'drive' || id === 'chain') && r.levels[id] >= 5;
+}
+export function combatPrice(r: Run, id: ModuleId) {
+  const tier = r.levels[id] + 1;
+  return (id === 'split' || id === 'chain' || id === 'blast' ? 220 : 120) * tier * tier;
+}
+export function buyModule(g: Game, id: ModuleId) {
+  const r = g.survival;
+  if (!r || blocked(r) || maxed(r, id)) return false;
+  const cost = combatPrice(r, id);
+  if (g.credits < cost) return false;
+  g.credits -= cost;
+  applyModule(r, id);
+  return true;
+}
+function applyModule(r: Run, id: ModuleId) {
   r.levels[id]++;
   if (id === 'hull') r.hp = Math.min(hull(r), r.hp + 40);
   if (id === 'shield') r.shield = 20 * r.levels.shield;
   if (id === 'blast') r.pulse = 0;
-  r.offers = [];
-  levelUp(r);
 }
-function spawn(r: Run, p: Point, boss: boolean) {
+export const isBoss = (kind: EnemyType) => kind === 'warden' || kind === 'brood';
+export const stone = (kind: EnemyType) => kind === 'ram' || kind === 'warden';
+export const nextBossType = (at: number) => (at % 120 === 0 ? 'brood' : 'warden');
+export const bossName = (kind: EnemyType) => (kind === 'brood' ? 'BROOD MOTHER' : 'STONE WARDEN');
+export const warningTime = 0.72;
+
+// Keep existing runs, including player shots in transit, when retiring the armed vessels.
+export function restoreSwarm(r: Run) {
+  r.shots = r.shots.filter((s) => !('enemy' in s && s.enemy));
+  for (const e of r.enemies) if (String(e.kind) === 'lancer') e.kind = 'ray';
+}
+const anatomy = {
+  hound: { radius: 18, hp: 8, speed: 112, damage: 8, xp: 1 },
+  ray: { radius: 23, hp: 11, speed: 139, damage: 10, xp: 1 },
+  ram: { radius: 32, hp: 35, speed: 65, damage: 18, xp: 3 },
+  warden: { radius: 65, hp: 183, speed: 83, damage: 25, xp: 12 },
+  brood: { radius: 56, hp: 165, speed: 86, damage: 21, xp: 12 },
+};
+function spawn(r: Run, p: Point, kind: EnemyType, angle: number, d: number) {
   const id = ++r.serial;
-  const n = wave(r);
-  const type = spaceFraction(r.seed, id, 915);
-  const kind = boss
-    ? 'warden'
-    : n >= 2 && type < 0.25
-      ? 'lancer'
-      : n >= 3 && type > 0.79
-        ? 'ram'
-        : 'hound';
-  const angle =
-    (id <= 6
-      ? spaceFraction(r.seed, 0, 919) + id / 6 + 0.08 * spaceFraction(r.seed, id, 918)
-      : spaceFraction(r.seed, id, 919)) *
-    Math.PI *
-    2;
-  const radius = kind === 'warden' ? 60 : kind === 'ram' ? 32 : kind === 'lancer' ? 22 : 18;
-  const hp = Math.round(
-    (kind === 'warden' ? 215 : kind === 'ram' ? 51 : kind === 'lancer' ? 24 : 12) *
-      (1 + 0.16 * (n - 1)),
-  );
-  const d = id <= 6 ? 435 + id * 30 : 740;
+  const form = anatomy[kind];
+  const hp = Math.round(form.hp * (1 + 0.13 * (wave(r) - 1)));
+  const radius = form.radius * (isBoss(kind) ? 1 : 0.89 + 0.22 * spaceFraction(r.seed, id, 920));
   r.enemies.push({
     id,
     kind,
@@ -200,11 +218,29 @@ function spawn(r: Run, p: Point, boss: boolean) {
     max: hp,
     radius,
     heading: angle + Math.PI,
-    cool: 2,
+    cool: 1.4 + spaceFraction(r.seed, id, 923),
     flash: 0,
     x: p.x + Math.cos(angle) * d,
     y: p.y + Math.sin(angle) * d,
   });
+}
+
+function pack(r: Run, p: Point) {
+  const first = r.serial === 0;
+  const axis = spaceFraction(r.seed, r.serial, 919) * Math.PI * 2;
+  const count = first ? 4 : Math.min(11, 5 + Math.floor(wave(r) / 4));
+  // Fan out in loose groups, keeping each flank readable at normal zoom.
+  for (let packIndex = 0; packIndex < (first ? 3 : 1); packIndex++) {
+    const center = axis + (packIndex * Math.PI * 2) / 3;
+    for (let i = 0; i < count && r.enemies.length < 78; i++) {
+      const roll = spaceFraction(r.seed, r.serial, 915);
+      const kind = i === 0 && wave(r) >= 2 && roll < 0.35 ? 'ram' : roll < 0.28 ? 'ray' : 'hound';
+      const angle =
+        center + (i - (count - 1) / 2) * 0.105 + 0.052 * spaceFraction(r.seed, r.serial, 916);
+      const range = (first ? 470 : 680) + (i % 2) * 55 + spaceFraction(r.seed, r.serial, 917) * 76;
+      spawn(r, p, kind, angle, range);
+    }
+  }
 }
 function effect(r: Run, p: Point, kind: Effect['kind'], radius: number, end?: Point) {
   r.effects.push({
@@ -224,17 +260,15 @@ function hurt(g: Game, r: Run, damage: number) {
   r.hurt = 4;
   effect(r, g.position, 'hit', 135);
 }
-function fire(r: Run, p: Point, a: number, damage: number, enemy: boolean, target?: number) {
-  const v = enemy ? 235 : 850;
+function fire(r: Run, p: Point, a: number, target: number) {
   r.shots.push({
-    x: p.x,
-    y: p.y,
-    vx: v * Math.cos(a),
-    vy: v * Math.sin(a),
-    life: enemy ? 4 : 1.1 + 0.08 * r.levels.field,
-    damage,
-    enemy,
-    ...(target ? { target } : {}),
+    x: p.x + Math.cos(a) * 24,
+    y: p.y + Math.sin(a) * 24,
+    vx: 850 * Math.cos(a),
+    vy: 850 * Math.sin(a),
+    life: 1.1 + 0.08 * r.levels.field,
+    damage: 12 + r.levels.rail * 6,
+    target,
   });
 }
 function hit(e: Enemy, damage: number) {
@@ -251,15 +285,7 @@ function attack(g: Game, r: Run) {
     for (const e of targets) {
       const a = Math.atan2(e.y - p.y, e.x - p.x);
       if (targets[0] === e) r.bearing = a;
-      const length = 24;
-      fire(
-        r,
-        { x: p.x + Math.cos(a) * length, y: p.y + Math.sin(a) * length },
-        a,
-        12 + r.levels.rail * 6,
-        false,
-        e.id,
-      );
+      fire(r, p, a, e.id);
     }
     if (targets.length) r.reload = 0.37 / (1 + 0.22 * r.levels.reload);
   }
@@ -274,37 +300,76 @@ function moveEnemy(g: Game, r: Run, e: Enemy, dt: number) {
   const p = g.position,
     d = distance(p, e);
   const a = Math.atan2(p.y - e.y, p.x - e.x);
-  const boss = e.kind === 'warden',
-    gun = boss || e.kind === 'lancer';
-  e.heading = a;
+  const form = anatomy[e.kind];
   e.flash = Math.max(0, e.flash - dt);
-  const speed =
-    (boss ? 105 + Math.max(0, d - 500) * 0.45 : e.kind === 'ram' ? 81 : 112) +
-    Math.min(210, wave(r) * 6);
-  const turn =
-    gun && d < 380 ? (Math.PI / 2) * (e.id % 2 ? 1 : -1) : 0.23 * Math.sin(e.id + r.time * 2);
-  e.x += dt * speed * Math.cos(a + turn);
-  e.y += dt * speed * Math.sin(a + turn);
-  if (gun && d < 560) {
-    e.cool -= dt;
+  const rhythm = r.time * (e.kind === 'ray' ? 2.3 : 3.8) + e.id * 2.4;
+  let speed = form.speed + Math.min(180, wave(r) * 5);
+  const catchup = isBoss(e.kind) ? Math.max(0, d - 465) * 0.65 : 0;
+  if (stone(e.kind)) {
+    // Commit to the direction before lunging so a pilot can dodge across it.
+    if (e.cool > warningTime) e.heading = a;
+    if (d < 470 || e.cool <= warningTime) e.cool -= dt;
+    if (e.cool <= -0.7) e.cool = 2.4;
+    else if (e.cool <= 0) speed = 610;
+    else if (e.cool <= warningTime) speed = 0;
+  } else if (e.kind === 'brood') {
+    e.heading = a;
+    if (d < 420) e.cool -= dt;
     if (e.cool <= 0) {
-      for (let k = boss ? -2 : 0; k <= (boss ? 2 : 0); k++)
-        fire(r, e, a + k * 0.21, 12 + wave(r), true);
-      e.cool = boss ? 1.95 : 2.65;
+      for (let i = 0; i < 6 && r.enemies.length < 78; i++)
+        spawn(r, e, 'hound', a + (i * Math.PI) / 3, 94);
+      e.cool = 4;
     }
+  } else {
+    const flank = e.kind === 'ray' ? (e.id % 2 ? 1 : -1) * Math.min(0.94, d / 420) : 0;
+    e.heading = a + flank + 0.32 * Math.sin(rhythm);
+    speed *= 1 + 0.19 * Math.sin(rhythm * 0.67);
   }
+  e.x += dt * (speed + catchup) * Math.cos(e.heading);
+  e.y += dt * (speed + catchup) * Math.sin(e.heading);
   if (d < contact(g, a) + e.radius) {
-    hurt(g, r, (e.kind === 'ram' ? 24 : 13) + wave(r));
-    e.x -= Math.cos(a) * 100;
-    e.y -= Math.sin(a) * 100;
+    hurt(g, r, form.damage + Math.floor(wave(r) * 0.7));
+    e.x -= Math.cos(a) * 95;
+    e.y -= Math.sin(a) * 95;
+    if (stone(e.kind)) e.cool = 2.4;
+  }
+}
+
+// A local grid avoids a full all-pairs pass as packs converge on the hull.
+function spread(r: Run) {
+  const cells = new Map<string, Enemy[]>();
+  for (const e of r.enemies) {
+    const x = Math.floor(e.x / 100),
+      y = Math.floor(e.y / 100);
+    for (let i = x - 1; i <= x + 1; i++)
+      for (let j = y - 1; j <= y + 1; j++) {
+        const neighbours = cells.get(i + ',' + j);
+        if (!neighbours) continue;
+        for (const other of neighbours) {
+          const d = distance(e, other);
+          const gap = 0.86 * (e.radius + other.radius) - d;
+          if (gap <= 0) continue;
+          const a = Math.atan2(e.y - other.y, e.x - other.x);
+          const weight = other.radius / (e.radius + other.radius);
+          const dx = gap * Math.cos(a),
+            dy = gap * Math.sin(a);
+          e.x += dx * weight;
+          e.y += dy * weight;
+          other.x -= dx * (1 - weight);
+          other.y -= dy * (1 - weight);
+        }
+      }
+    const key = x + ',' + y;
+    const bucket = cells.get(key);
+    if (bucket) bucket.push(e);
+    else cells.set(key, [e]);
   }
 }
 function contact(g: Game, a: number) {
   return 1 / Math.hypot(Math.cos(a - g.angle) / 136, Math.sin(a - g.angle) / 57);
 }
 
-function bolts(g: Game, r: Run, dt: number) {
-  const p = g.position;
+function bolts(r: Run, dt: number) {
   r.shots = r.shots.filter((s) => {
     if (s.target) {
       const lock = r.enemies.find((e) => e.id === s.target && e.hp > 0);
@@ -317,23 +382,17 @@ function bolts(g: Game, r: Run, dt: number) {
     s.x += dt * s.vx;
     s.y += dt * s.vy;
     s.life -= dt;
-    if (s.enemy) {
-      const a = Math.atan2(s.y - p.y, s.x - p.x);
-      if (distance(s, p) > contact(g, a)) return s.life > 0;
-      hurt(g, r, s.damage);
-    } else {
-      const target = r.enemies.find((e) => e.hp > 0 && distance(e, s) < e.radius + 6);
-      if (!target) return s.life > 0;
-      hit(target, s.damage);
-      let arcs = r.levels.chain;
-      if (arcs)
-        for (const e of r.enemies) {
-          if (e === target || e.hp <= 0 || distance(target, e) > 255) continue;
-          hit(e, s.damage * 0.65);
-          effect(r, target, 'arc', 0, e);
-          if (--arcs <= 0) break;
-        }
-    }
+    const target = r.enemies.find((e) => e.hp > 0 && distance(e, s) < e.radius + 6);
+    if (!target) return s.life > 0;
+    hit(target, s.damage);
+    let arcs = r.levels.chain;
+    if (arcs)
+      for (const e of r.enemies) {
+        if (e === target || e.hp <= 0 || distance(target, e) > 255) continue;
+        hit(e, s.damage * 0.65);
+        effect(r, target, 'arc', 0, e);
+        if (--arcs <= 0) break;
+      }
     return false;
   });
 }
@@ -351,23 +410,30 @@ export function survivalTick(g: Game, r: Run, dt: number) {
     return f.life > 0;
   });
   if (r.time >= r.nextBoss) {
-    spawn(r, p, true);
+    spawn(r, p, nextBossType(r.nextBoss), spaceFraction(r.seed, r.serial, 928) * Math.PI * 2, 710);
     r.nextBoss += 60;
   }
   if (r.spawn <= 0) {
-    const count = r.serial === 0 ? 6 : 2 + Math.floor(wave(r) / 5);
-    for (let i = 0; i < count && r.enemies.length < 70; i++) spawn(r, p, false);
-    r.spawn = Math.max(0.24, 1.55 / (1 + 0.09 * (wave(r) - 1)));
+    pack(r, p);
+    r.spawn = Math.max(0.55, 2 / (1 + 0.075 * (wave(r) - 1)));
   }
   for (const e of r.enemies) moveEnemy(g, r, e, dt);
+  spread(r);
   attack(g, r);
-  bolts(g, r, dt);
+  bolts(r, dt);
   r.enemies = r.enemies.filter((e) => {
-    if (e.hp > 0) return e.kind === 'warden' || distance(e, p) < 1800;
-    const value = e.kind === 'warden' ? 12 : e.kind === 'ram' ? 3 : e.kind === 'lancer' ? 2 : 1;
+    if (e.hp > 0) return isBoss(e.kind) || distance(e, p) < 1800;
+    const value = anatomy[e.kind].xp;
     r.kills++;
     g.credits += value * 12;
-    effect(r, e, 'burst', e.radius * 2.4);
+    r.effects.push({
+      kind: 'burst',
+      source: e.kind,
+      x: e.x,
+      y: e.y,
+      radius: e.radius * 2.4,
+      life: 0.38,
+    });
     r.scrap.push({ x: e.x, y: e.y, value, age: 0 });
     return false;
   });

@@ -4,12 +4,21 @@ import {
 } from 'vitest';
 
 import {
+  price,
+} from '../src/v2/equipment.ts';
+import {
   newGame,
+  order,
   restore,
   tick,
 } from '../src/v2/game.ts';
 import {
+  send,
+} from '../src/v2/industry.ts';
+import {
   blocked,
+  buyModule,
+  combatPrice,
   equip,
   needed,
   newRun,
@@ -57,7 +66,7 @@ it('freezes the whole flight for a persistent, single-use choice of three upgrad
   tick(loaded, stop, 0.03);
   expect(run.time).toBeGreaterThan(r.time);
 });
-it('escalates to the Warden and telegraphs a spread of hostile bolts', () => {
+it('telegraphs an ancient guardian charge and commits to its line without shooting', () => {
   const { g, r } = game();
   r.time = 59.99;
   r.spawn = 99;
@@ -68,9 +77,15 @@ it('escalates to the Warden and telegraphs a spread of hostile bolts', () => {
   expect(boss.kind).toBe('warden');
   boss.x = 345;
   boss.y = 0;
-  boss.cool = 0.01;
+  boss.cool = 0.73;
+  r.reload = 10;
   tick(g, stop, 0.02);
-  expect(r.shots.filter((s) => s.enemy)).toHaveLength(5);
+  const heading = boss.heading;
+  g.position.y = 180;
+  for (let i = 0; i < 29; i++) tick(g, stop, 1 / 30);
+  expect(boss.heading).toBe(heading);
+  expect(boss.x).toBeLessThan(270);
+  expect(r.shots).toEqual([]);
   expect(r.nextBoss).toBe(120);
 });
 it('shields absorb hits, prevent stacked damage, and recharge after combat', () => {
@@ -78,10 +93,10 @@ it('shields absorb hits, prevent stacked damage, and recharge after combat', () 
   r.spawn = 100;
   r.offers = ['shield'];
   equip(r, 'shield');
-  const bolt = { x: 0, y: 0, vx: 0, vy: 0, damage: 12, enemy: true, life: 1 };
-  r.shots.push({ ...bolt }, { ...bolt });
+  r.enemies.push(contact(1), contact(2));
   tick(g, stop, 0.02);
-  expect(r.shield).toBe(8);
+  expect(r.shield).toBe(12);
+  r.enemies = [];
   expect(r.hp).toBe(100);
   for (let i = 0; i < 210; i++) tick(g, stop, 1 / 30);
   expect(r.shield).toBe(20);
@@ -92,7 +107,7 @@ it('ends the run at zero hull and preserves only records in the next run', () =>
   r.kills = 14;
   r.levels.rail = 2;
   r.time = 35;
-  r.shots.push({ x: 0, y: 0, vx: 0, vy: 0, damage: 14, enemy: true, life: 1 });
+  r.enemies.push(contact(1));
   tick(g, stop, 0.02);
   expect(r.hp).toBe(0);
   const dead = restore(JSON.stringify(g));
@@ -120,4 +135,70 @@ it('continues the same battle and timing across a reload', () => {
     tick(loaded, stop, 1 / 30);
   }
   expect(loaded.survival).toEqual(r);
+});
+
+function contact(id: number) {
+  return {
+    kind: 'hound' as const,
+    id,
+    x: 12,
+    y: 0,
+    hp: 8,
+    max: 8,
+    radius: 18,
+    heading: 0,
+    cool: 2,
+    flash: 0,
+  };
+}
+it('keeps even late waves organic and hatches a brood instead of firing bolts', () => {
+  const { g, r } = game();
+  r.time = 599.99;
+  r.nextBoss = 600;
+  r.reload = 40;
+  tick(g, stop, 0.02);
+  const mother = r.enemies[0];
+  if (!mother) throw Error('No brood');
+  expect(mother.kind).toBe('brood');
+  mother.cool = 0.01;
+  mother.x = 350;
+  mother.y = 0;
+  const before = r.enemies.length;
+  tick(g, stop, 0.02);
+  expect(r.enemies.length).toBe(before + 6);
+  expect(r.shots).toHaveLength(0);
+});
+it('converts earlier ships and cancels hostile ammunition on restore', () => {
+  const { g, r } = game();
+  const old = {
+    ...g,
+    survival: { ...r, enemies: [{ ...contact(1), kind: 'lancer' }], shots: [{ enemy: true }] },
+  };
+  const loaded = restore(JSON.stringify(old));
+  expect(loaded.survival?.enemies[0]?.kind).toBe('ray');
+  expect(loaded.survival?.shots).toHaveLength(0);
+});
+it('spends kill and pod credits on the same upgrades and installs orders during flight', () => {
+  const { g, r } = game();
+  g.pod.iron = 10;
+  expect(send(g)).toBe(true);
+  const payout = g.quote;
+  g.trip = 0.01;
+  r.spawn = 100;
+  r.enemies.push({ ...contact(1), x: 240 });
+  for (let i = 0; i < 14; i++) tick(g, stop, 1 / 30);
+  expect(g.credits).toBe(payout + 12);
+  const cost = price(g.level, 'drone');
+  g.credits += cost;
+  expect(order(g, 'drone', -1, true)).toBe(true);
+  expect(g.credits).toBe(payout + 12);
+  for (let i = 0; i < 370; i++) tick(g, stop, 1 / 30);
+  expect(g.level.drone).toBe(2);
+  expect(buyModule(g, 'hull')).toBe(false);
+  g.credits = combatPrice(r, 'hull');
+  expect(buyModule(g, 'hull')).toBe(true);
+  expect(g.credits).toBe(0);
+  expect(r.hp).toBe(125);
+  expect(restore(JSON.stringify(g)).survival?.levels.hull).toBe(1);
+  expect(buyModule(newGame(), 'hull')).toBe(false);
 });

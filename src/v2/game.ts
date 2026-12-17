@@ -71,6 +71,7 @@ import {
 } from './layout.ts';
 import {
   blocked,
+  restoreSwarm,
   type Run,
   survivalTick,
 } from './survival.ts';
@@ -258,6 +259,7 @@ export function restore(raw: string | null) {
       !game.stock
     )
       throw new Error('Unknown flight save');
+    if (game.survival) restoreSwarm(game.survival);
     const oldLevel = game.level as typeof game.level & { drill?: number };
     game.level = { ...newGame().level, ...game.level };
     if (oldLevel.drill !== undefined) {

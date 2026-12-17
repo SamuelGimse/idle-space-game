@@ -1,102 +1,22 @@
-import {
-  BoxGeometry,
-  CylinderGeometry,
+import type {
   Group,
-  MeshBasicMaterial,
-  type Scene,
-  TorusGeometry,
+  Scene,
 } from 'three';
 
 import {
-  metalFinish,
-} from './finish.ts';
-import {
-  Workshop,
-} from './odyssey.ts';
+  alien,
+  animateAlien,
+  colors,
+} from './creatures.ts';
 import type {
   Point,
 } from './space.ts';
-import type {
-  EnemyType,
-  Run,
+import {
+  isBoss,
+  type Run,
+  stone,
+  warningTime,
 } from './survival.ts';
-
-const colors = { hound: '#ff5541', ram: '#ff9e45', lancer: '#e482ff', warden: '#ff324b' };
-const fleet = new Map<EnemyType, Group>();
-function interceptor(kind: EnemyType) {
-  const stored = fleet.get(kind);
-  if (stored) return stored.clone();
-  const body = new Workshop();
-  const shell = metalFinish(kind === 'lancer' ? 0xad8dac : 0xb74a32, 0.46, 0.5);
-  const frame = metalFinish(0x474452, 0.55, 0.41);
-  const trim = metalFinish(0xb2a391, 0.6, 0.36);
-  const light = new MeshBasicMaterial({ color: colors[kind] });
-  const hot = new MeshBasicMaterial({ color: 0xffe6c8 });
-  const boss = kind === 'warden';
-  const broad = kind === 'ram' || boss;
-  const wing = broad ? 13 : 9;
-  const length = kind === 'lancer' ? 25 : 16;
-  body.add(frame, new CylinderGeometry(3, 8, 24, 7).rotateZ(-Math.PI / 2), 0, 0, 0);
-  body.disc(shell, 0, 0, 5, 7, 3);
-  body.disc(frame, 1, 0, 6.7, 5.7, 1.6);
-  body.disc(light, 2, 0, 7.6, 3.4, 1.2);
-  body.disc(hot, 2, 0, 8.3, 1.65, 1);
-  if (boss) {
-    body.add(trim, new TorusGeometry(4.1, 0.45, 6, 28), 1.5, 0, 7.7);
-    for (let i = 0; i < 10; i++) {
-      const a = (i * Math.PI) / 5;
-      body.add(
-        i % 2 ? trim : shell,
-        new BoxGeometry(2.2, 1.7, 1).rotateZ(a),
-        Math.cos(a) * 6.1,
-        Math.sin(a) * 6.1,
-        7,
-      );
-    }
-  }
-  for (const s of [-1, 1]) {
-    const angle = s * (broad ? 0.8 : 0.47);
-    body.add(shell, new BoxGeometry(19, 6, 7).rotateZ(angle), -3, s * wing * 0.72, 0);
-    body.add(
-      frame,
-      new CylinderGeometry(0.4, 4, length, 5).rotateZ(-Math.PI / 2 - s * 0.2),
-      6,
-      s * wing,
-      1,
-    );
-    body.add(light, new BoxGeometry(length * 0.63, 1.45, 1.3).rotateZ(-s * 0.2), 4, s * wing, 4);
-    body.add(trim, new CylinderGeometry(2.1, 2.8, 5, 8).rotateZ(-Math.PI / 2), -11, s * 4, 1);
-    body.add(light, new CylinderGeometry(2, 0.15, 7, 8).rotateZ(-Math.PI / 2), -17, s * 4, 1);
-    body.add(frame, new BoxGeometry(10, 3, 1.4).rotateZ(angle), -4, s * wing * 0.72, 4.2);
-    if (broad) {
-      body.barrel(frame, -3, s * 14, 1, 15, 4.6, 5.3);
-      body.barrel(trim, 4.7, s * 14, 1, 2, 4.4, 3.4);
-      body.barrel(light, 6.2, s * 14, 1, 1.5, 3, 2.5);
-      body.barrel(frame, 8.5, s * 14, 1, 4, 2, 1.5);
-      body.rim(trim, 1.4, s * 14, 1, 5, 0.45);
-      for (let i = 0; i < 4; i++) body.box(trim, -7 + i * 2, 14 * s, 6, 1, 3, 0.8);
-    }
-    if (boss) {
-      body.add(
-        shell,
-        new CylinderGeometry(3.7, 1.8, 20, 6).rotateZ(-Math.PI / 2 + s * 0.87),
-        -10,
-        s * 12,
-        3,
-      );
-      body.line(frame, 1.35, [-15, s * 5, 6], [-5, s * 18, 6], [5, s * 16, 6]);
-      body.line(light, 0.45, [-15, s * 5, 7.3], [-5, s * 18, 7.3], [5, s * 16, 7.3]);
-      body.line(trim, 0.45, [-11, s * 2, 6], [-9, s * 7, 5], [3, s * 10, 6], [12, s * 10, 4]);
-      body.barrel(shell, -7, s * 6, 6, 7, 2, 1);
-      body.barrel(frame, 12, s * 11, 2, 12, 2.4, 1.4);
-      body.rim(trim, 15, s * 11, 2, 1.75, 0.5);
-      body.barrel(light, 18, s * 11, 2, 2, 1.25, 0.95);
-    }
-  }
-  const model = body.finish();
-  fleet.set(kind, model);
-  return model.clone();
-}
 export function enemyView(scene: Scene) {
   const active = new Map<number, Group>();
   return (r: Run, ship: Point) => {
@@ -105,13 +25,12 @@ export function enemyView(scene: Scene) {
       alive.add(e.id);
       let model = active.get(e.id);
       if (!model) {
-        model = interceptor(e.kind);
+        model = alien(e.kind);
         active.set(e.id, model);
         scene.add(model);
       }
       model.position.set(e.x - ship.x, ship.y - e.y, 15 + 4 * Math.sin(r.time * 3 + e.id));
-      model.rotation.set(0.15 * Math.sin(e.id + r.time * 4), 0, -e.heading, 'ZXY');
-      model.scale.setScalar(e.radius / 17);
+      animateAlien(model, e, r.time);
     }
     for (const [id, model] of active)
       if (!alive.has(id)) {
@@ -206,14 +125,14 @@ export function paintBattle(
       continue;
     }
     if (e.flash > 0) circle(p, size, '#fff4bb88', true);
-    if (e.kind === 'lancer' || e.kind === 'warden') {
-      if (e.cool < 0.58) {
-        c.setLineDash([4, 8]);
-        line(p, center, color + '8c', 1.4);
-        c.setLineDash([]);
-      }
+    if (stone(e.kind) && e.cool > 0 && e.cool <= warningTime) {
+      const end = at({ x: e.x + Math.cos(e.heading) * 427, y: e.y + Math.sin(e.heading) * 427 });
+      c.setLineDash([6, 7]);
+      line(p, end, color + '99', 2);
+      c.setLineDash([]);
+      circle(p, size * (1 + e.cool), color);
     }
-    if (e.hp < e.max || e.kind === 'warden') {
+    if (e.hp < e.max || isBoss(e.kind)) {
       c.fillStyle = '#33151d';
       c.fillRect(p.x - size, p.y - size - 9, 2 * size, 3);
       c.fillStyle = color;
@@ -223,11 +142,11 @@ export function paintBattle(
   for (const s of r.shots) {
     const p = at(s),
       q = at({ x: s.x - s.vx * 0.048, y: s.y - s.vy * 0.048 });
-    const color = s.enemy ? '#ff4538' : '#8aeaff';
+    const color = '#8aeaff';
     c.shadowColor = color;
     c.shadowBlur = 10;
-    line(p, q, color, s.enemy ? 6 : 3);
-    circle(p, s.enemy ? 3 : 2, '#fffadc', true);
+    line(p, q, color, 3);
+    circle(p, 2, '#fffadc', true);
   }
   c.shadowBlur = 0;
   for (const fx of r.effects) {
@@ -239,7 +158,8 @@ export function paintBattle(
     const t = 1 - fx.life / 0.38;
     c.globalAlpha = 1 - t;
     c.lineWidth = 2;
-    circle(p, fx.radius * scale * t, fx.kind === 'pulse' ? '#75efff' : '#ff7f47');
+    const tint = fx.source ? colors[fx.source] : '#ff7f47';
+    circle(p, fx.radius * scale * t, fx.kind === 'pulse' ? '#75efff' : tint);
     if (fx.kind === 'burst') {
       for (let i = 0; i < 11; i++) {
         const a = i * 2.4,
@@ -248,7 +168,7 @@ export function paintBattle(
           x: p.x + Math.cos(a) * d * n,
           y: p.y + Math.sin(a) * d * n,
         });
-        line(spark(0.6), spark(1), i % 2 ? '#ff9952' : '#fff3ca', 2);
+        line(spark(0.6), spark(1), i % 2 ? tint : '#fff3ca', 2);
       }
     }
     c.globalAlpha = 1;
