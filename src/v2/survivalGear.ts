@@ -334,7 +334,7 @@ export const items = {
     'Vacuum flask',
     'Uncommon',
     'M9 2h6v5l3 4v10H6V11l3-4ZM9 6h6M6 13h12',
-    (n) => 'Recover ' + n + ' hull per second after 4 seconds without a hit.',
+    (n) => 'Automatic repairs restore +' + n + ' extra hull per second.',
   ),
   pickup: item(
     'Lost keyring',
