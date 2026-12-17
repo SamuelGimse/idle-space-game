@@ -596,6 +596,10 @@ export function canOffer(r: Run, id: ItemId) {
 export const weaponIds = Object.keys(arsenal) as WeaponId[];
 export const newWeapons = () => ({ coil: 1, rockets: 0, lance: 0, saw: 0, tesla: 0, mortar: 0 });
 export const maxRank = 10;
+export const weaponLimit = 3;
+export const weaponCount = (r: Run) => weaponIds.filter((id) => r.weapons[id] > 0).length;
+export const weaponMenu = (r: Run, building: boolean) =>
+  weaponIds.filter((id) => (building ? !r.weapons[id] : r.weapons[id] > 0));
 export function weaponPrice(r: Run, id: WeaponId) {
   const rank = r.weapons[id];
   const base = arsenal[id].price;
@@ -611,6 +615,8 @@ export function weaponPrice(r: Run, id: WeaponId) {
 export function buyWeapon(g: Game, id: WeaponId, site?: Bay) {
   const r = g.survival;
   if (!r || r.hp <= 0 || r.offers.length || r.weapons[id] >= maxRank) return false;
+  // Older runs may already own more than the limit. Keep upgrades available.
+  if (!r.weapons[id] && weaponCount(r) >= weaponLimit) return false;
   const cost = weaponPrice(r, id);
   if (g.credits < cost) return false;
   if (!r.weapons[id] && addSection(g, site, { weapon: id }) < 0) return false;
@@ -618,7 +624,47 @@ export function buyWeapon(g: Game, id: WeaponId, site?: Bay) {
   r.weapons[id]++;
   return true;
 }
-export function cadence(r: Run, id: WeaponId) {
+export function weaponDamage(r: Run, id: WeaponId, n = r.weapons[id]) {
+  const l = r.levels;
+  switch (id) {
+    case 'coil':
+      return 3 * n + 2 * l.sabot;
+    case 'rockets':
+      return 7 + 2 * n + 4 * l.flare;
+    case 'lance':
+      return 13 + 7 * n + 6 * l.filament;
+    case 'saw':
+      return 6 + 4 * n + 4 * l.grit;
+    case 'tesla':
+      return 5 + 4 * n;
+    case 'mortar':
+      return 19 + 10 * n + 3 * l.rail + 9 * l.shovel;
+  }
+}
+export function weaponStats(r: Run, id: WeaponId, n: number): Record<string, string | number> {
+  const l = r.levels;
+  const damage = weaponDamage(r, id, n);
+  const hit =
+    id === 'mortar'
+      ? damage * (1 + 0.15 * l.confetti)
+      : (damage + 3 * l.rail) * (1 + 0.05 * l.caliber);
+  const base = { Damage: Number(hit.toFixed(2)), Interval: cadence(r, id, n).toFixed(2) + ' s' };
+  switch (id) {
+    case 'coil':
+      return { ...base, Targets: 1 + l.split };
+    case 'rockets':
+      return { ...base, Rockets: 1 + n + l.tube };
+    case 'lance':
+      return { ...base, 'Beam width': (20 + 8 * n + 10 * l.focus) / 10 + ' m' };
+    case 'saw':
+      return { ...base, Blades: Math.min(8, n + 1) };
+    case 'tesla':
+      return { ...base, Targets: n + 2 + l.socket };
+    case 'mortar':
+      return { ...base, Radius: Number(((14 + 1.5 * n) * (1 + 0.1 * l.cone)).toFixed(2)) + ' m' };
+  }
+}
+export function cadence(r: Run, id: WeaponId, rank = r.weapons[id]) {
   const speed =
     1 +
     (r.hp >= 100 + r.levels.hull * 25 ? 0.12 * r.levels.mint : 0) +
@@ -629,7 +675,7 @@ export function cadence(r: Run, id: WeaponId) {
     0.22 * r.levels.reload +
     (r.hp < (100 + r.levels.hull * 25) / 2 ? 0.6 * r.levels.rage : 0) +
     (r.surge > 0 ? 0.45 * r.levels.surge : 0);
-  return arsenal[id].period / (speed * (1 + 0.09 * Math.max(0, r.weapons[id] - 1)));
+  return arsenal[id].period / (speed * (1 + 0.09 * Math.max(0, rank - 1)));
 }
 export const bladeAngle = (time: number, i: number, count: number) =>
   time * 2.8 + (i * 2 * Math.PI) / count;

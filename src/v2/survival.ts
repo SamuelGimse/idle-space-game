@@ -21,6 +21,7 @@ import {
   items,
   miningItems,
   newWeapons,
+  weaponDamage,
   type WeaponId,
 } from './survivalGear.ts';
 export type EnemyType = 'hound' | 'ray' | 'ram' | 'warden' | 'brood';
@@ -319,7 +320,7 @@ function attack(g: Game, r: Run, dt: number) {
       const blade = { x: p.x + 175 * Math.cos(a), y: p.y + 175 * Math.sin(a) };
       for (const e of r.enemies)
         if (e.hp > 0 && (e.bladeHit ?? 0) <= r.time && distance(e, blade) < e.radius + 32) {
-          impact(r, e, 6 + 4 * n + 4 * r.levels.grit);
+          impact(r, e, weaponDamage(r, 'saw'));
           e.bladeHit = r.time + cadence(r, 'saw');
           fired(r, 'saw');
         }
@@ -339,7 +340,7 @@ function attack(g: Game, r: Run, dt: number) {
         vx: muzzleSpeed * Math.cos(a),
         vy: muzzleSpeed * Math.sin(a),
         life: 1.1 + 0.12 * r.levels.field + 0.06 * r.levels.scope,
-        damage: 3 * r.weapons.coil + 2 * r.levels.sabot,
+        damage: weaponDamage(r, 'coil'),
         target: e.id,
       });
     }
@@ -375,7 +376,7 @@ function attack(g: Game, r: Run, dt: number) {
           vx: 300 * Math.cos(a),
           vy: 300 * Math.sin(a),
           life: 3 + extra / 450,
-          damage: 7 + 2 * rank + 4 * r.levels.flare,
+          damage: weaponDamage(r, 'rockets'),
           target: target.id,
           rocket: side * (i + 1),
           age: 0,
@@ -394,7 +395,7 @@ function attack(g: Game, r: Run, dt: number) {
         const dx = e.x - origin.x,
           dy = e.y - origin.y;
         if (dx * c + dy * s >= 0 && Math.abs(dx * s - dy * c) < e.radius + beamWidth)
-          impact(r, e, 13 + 7 * rank + 6 * r.levels.filament);
+          impact(r, e, weaponDamage(r, 'lance'));
       }
     } else if (id === 'tesla') {
       let prev: Point = origin;
@@ -412,7 +413,7 @@ function attack(g: Game, r: Run, dt: number) {
               .sort((a, b) => distance(a, last) - distance(b, last))[0];
         if (!target) break;
         effect(r, prev, 'arc', 0, target);
-        impact(r, target, 5 + 4 * rank);
+        impact(r, target, weaponDamage(r, 'tesla'));
         prev = target;
         used.add(target.id);
       }
@@ -429,7 +430,7 @@ function attack(g: Game, r: Run, dt: number) {
         y,
         radius: 140 + 15 * rank,
         delay: 0.65 / (1 + 0.15 * r.levels.fuse),
-        damage: 19 + 10 * rank + 3 * r.levels.rail + 9 * r.levels.shovel,
+        damage: weaponDamage(r, 'mortar'),
       });
     }
   }

@@ -8,7 +8,9 @@ Survival adds waves of creatures, automatic mining, ship upgrades and 76 collect
 Friendly keeps the open-ended factory and station building. The modes save separately in
 the current browser. On the same site, Friendly continues the existing V2 save.
 
-The standalone HTML was built from `c478dcf` using `npm run build:v2`. The previous
+Survival has three weapon slots including the starter cannon. Buy weapons under Build → Combat and compare current and upgraded stats directly on the ship.
+
+The standalone HTML was built using `npm run build:v2`. The previous
 V2 release remains available below.
 
 ## Flight V2 · 3D and pixel graphics — 17 December 2026

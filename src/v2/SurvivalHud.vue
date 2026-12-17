@@ -181,7 +181,7 @@ const boss = computed(() => props.run.enemies.find((e) => isBoss(e.kind)));
           v-else-if="!run.time"
         >
           Your bot mines automatically. Click an asteroid to prioritize it. Collect cyan cores for
-          items and spend pod credits in Upgrade → Combat.
+          items. Buy weapons in Build → Combat. Improve them in Upgrade → Combat.
         </p>
         <p
           v-else

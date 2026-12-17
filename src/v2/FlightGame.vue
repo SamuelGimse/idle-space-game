@@ -30,6 +30,7 @@ import {
   available,
   batchSize,
   copies,
+  engineSpeed,
   equipment,
   gardenCapacity,
   type Level,
@@ -163,9 +164,13 @@ import {
   type ItemId,
   items,
   maxRank,
+  weaponCount,
   type WeaponId,
   weaponIds,
+  weaponLimit,
+  weaponMenu,
   weaponPrice,
+  weaponStats,
 } from './survivalGear.ts';
 import {
   default as SurvivalHud,
@@ -471,11 +476,16 @@ const shopPanel = ref<InstanceType<typeof window.HTMLElement>>();
 const categories = computed(() =>
   panel.value === 'Build'
     ? g.survival
-      ? ['Mining', 'Crafting', 'Ship']
+      ? ['Mining', 'Crafting', 'Ship', 'Combat']
       : ['Rooms', 'Mining', 'Hull']
     : g.survival
       ? ['Combat', 'Ship', 'Crafting', 'Mining']
       : ['Ship', 'Rooms', 'Mining', 'Fleet']);
+const combatOptions = computed(() =>
+  g.survival
+    ? weaponMenu(g.survival, panel.value === 'Build').map((id) => ({ id, weapon: arsenal[id] }))
+    : []);
+const equippedCount = computed(() => (g.survival ? weaponCount(g.survival) : 0));
 const workforce = computed(() => {
   const flow = g.survival?.flow ?? [];
   const mined = flow.reduce((a, v) => a + v.mined, 0),
@@ -661,7 +671,51 @@ import {
 } from './odyssey.ts';
 const pinLayer = ref<HTMLDivElement>();
 const compactBuild = ref(false);
+type Stats = Record<string, string | number>;
+function compareStats(level: number, stats: (n: number) => Stats, complete: boolean) {
+  const before = stats(level),
+    after = complete ? before : stats(level + 1);
+  return Object.entries({ Level: level, ...before }).map(([label, value]) => ({
+    label,
+    before: value,
+    after: complete ? '—' : label === 'Level' ? level + 1 : after[label],
+  }));
+}
+function shipStats(id: Upgrade, n: number, slot: number): Stats {
+  const p = plan.value;
+  const stats = { ...p.level, [id]: n };
+  if (id === starter) {
+    const drill = g.survival?.drillers.includes(slot) ?? false;
+    const t = toolPerformance(g, starter, stats, drill);
+    return {
+      'Bots / tower': botsPerTower(n),
+      Force: t.count,
+      'Cut time': t.interval.toFixed(2) + ' s',
+      Reload: t.period.toFixed(2) + ' s',
+    };
+  }
+  if (id === 'engine')
+    return {
+      Engines: n ? 2 : 1,
+      'Top speed':
+        ((engineSpeed(n) * (1 + 0.14 * (g.survival?.levels.drive ?? 0))) / 10).toFixed(1) + ' m/s',
+    };
+  if (id === 'cells')
+    return {
+      'Per panel': panelPower(n) + ' kW',
+      'Free power': power(stats, p.slots, p.mounts).free + ' kW',
+    };
+  if (id === 'pod')
+    return {
+      Capacity: capacity(g, stats),
+      Trip: duration(g, stats).toFixed(2) + ' s',
+      Premium: premium(stats, g.sales, g.career, p.slots) + '%',
+    };
+  return { 'Batch size': batchSize(n) * 3, 'Speed bonus': '+' + productionSpeed(n) + '%' };
+}
 type BuildPin = {
+  stats?: ReturnType<typeof compareStats>;
+  queued?: boolean;
   x: number;
   y: number;
   z?: number;
@@ -680,13 +734,24 @@ function upgradePins(): BuildPin[] {
   const r = g.survival;
   if (!r || panel.value !== 'Upgrade') return [];
   const result: BuildPin[] = [];
-  function hardware(id: Upgrade, point: { x: number; y: number; z?: number }, suffix = '') {
+  function hardware(
+    id: Upgrade,
+    point: { x: number; y: number; z?: number },
+    suffix = '',
+    slot = -1,
+  ) {
     const p = plan.value;
     result.push({
       ...point,
       label: '↑',
       name: (id === starter ? 'Bot towers' : equipment[id].name) + suffix,
       group: group(id),
+      queued: p.level[id] !== g.level[id],
+      stats: compareStats(
+        p.level[id],
+        (n) => shipStats(id, n, slot),
+        !lineMachine(id) && p.level[id] >= equipment[id].limit,
+      ),
       reason: available(p.level, p.slots, id, g.credits, false, p.mounts, true),
       price: cost(id),
       place: () => {
@@ -706,7 +771,7 @@ function upgradePins(): BuildPin[] {
     const id = g.slots[i];
     if (id && lineMachine(id)) hardware(id, pt);
     if (site.tower !== undefined && g.mounts[site.tower] === starter)
-      hardware(starter, pt, ' · ' + address(i));
+      hardware(starter, pt, ' · ' + address(i), site.tower);
   }
   for (const id of weaponIds) {
     if (!r.weapons[id]) continue;
@@ -720,6 +785,7 @@ function upgradePins(): BuildPin[] {
       name: arsenal[id].name,
       price,
       group: 'Combat',
+      stats: compareStats(r.weapons[id], (n) => weaponStats(r, id, n), r.weapons[id] >= maxRank),
       reason:
         r.weapons[id] >= maxRank
           ? 'Complete'
@@ -786,6 +852,27 @@ function alignPins() {
     const el = pinLayer.value.children.item(i) as HTMLButtonElement | null;
     if (!el) continue;
     const p = view.projectSite(pin);
+    if (pin.name === selectedPin.value) {
+      const card = el.querySelector('.pin-detail');
+      if (card instanceof window.HTMLElement) {
+        const limit =
+          window.innerWidth >= 760
+            ? (shopPanel.value?.getBoundingClientRect().left ?? window.innerWidth)
+            : window.innerWidth;
+        const bottom =
+          window.innerWidth < 760
+            ? (shopPanel.value?.getBoundingClientRect().top ?? window.innerHeight)
+            : window.innerHeight - 100;
+        const dx =
+          Math.max(card.offsetWidth / 2 + 6, Math.min(limit - card.offsetWidth / 2 - 6, p.x)) - p.x;
+        const top = Math.min(
+          bottom - card.offsetHeight - 5,
+          p.y + card.offsetHeight + 30 > bottom ? p.y - card.offsetHeight - 23 : p.y + 23,
+        );
+        card.style.left = 'calc(50% + ' + dx + 'px)';
+        card.style.top = 'calc(50% + ' + (Math.max(4, top) - p.y) + 'px)';
+      }
+    }
     el.style.transform = 'translate(' + p.x + 'px,' + p.y + 'px) translate(-50%,-50%)';
     el.style.visibility = 'visible';
   }
@@ -1688,9 +1775,24 @@ onUnmounted(() => {
         <div
           v-if="!placing && selectedPin === pin.name"
           class="pin-detail"
-          :class="{ above: pin.y < 0 }"
         >
           <strong>{{ pin.name }}</strong>
+          <div
+            class="compare"
+          >
+            <small>{{ pin.queued ? 'Queued' : 'Stat' }}</small><small>Before</small><small>After</small>
+            <template
+              v-for="row in pin.stats"
+              :key="row.label"
+            >
+              <span>{{ row.label }}</span><span>{{ row.before }}</span><b
+                :class="{ changed: row.before !== row.after }"
+              >{{ row.after }}</b>
+            </template>
+          </div>
+          <small
+            v-if="pin.reason && pin.reason !== 'Complete'"
+          >Cost · ⬡ {{ amountText(pin.price ?? 0) }}</small>
           <button
             :disabled="!!pin.reason"
             @click="pin.place()"
@@ -2302,16 +2404,32 @@ onUnmounted(() => {
             v-if="g.survival && category === 'Combat'"
           >
             <p>
-              Each new weapon raises the price of the next one. Upgrading a weapon only affects its
-              own price.
+              <b>{{ equippedCount }} / {{ weaponLimit }} weapons</b> ·
+              <template
+                v-if="panel === 'Upgrade'"
+              >
+                Upgrade installed weapons here. Buy new ones in Build → Combat.
+              </template>
+              <template
+                v-else-if="equippedCount >= weaponLimit"
+              >
+                All slots filled. Improve installed weapons in Upgrade → Combat.
+              </template>
+              <template
+                v-else
+              >
+                The starter cannon counts as one. Choose a weapon and its position on the hull.
+              </template>
             </p>
             <button
-              v-for="(weapon, id) in arsenal"
+              v-for="{ weapon, id } in combatOptions"
               :key="id"
               class="line armament"
               :class="{ owned: g.survival.weapons[id] }"
               :disabled="
-                g.survival.weapons[id] >= maxRank || g.credits < weaponPrice(g.survival, id)
+                (panel === 'Build' && equippedCount >= weaponLimit) ||
+                  g.survival.weapons[id] >= maxRank ||
+                  g.credits < weaponPrice(g.survival, id)
               "
               @click="purchaseWeapon(id)"
             >
@@ -2349,7 +2467,7 @@ onUnmounted(() => {
               }}<small
                 v-if="g.survival.weapons[id] < maxRank"
               >{{
-                g.survival.weapons[id] ? 'Upgrade' : 'Buy'
+                g.survival.weapons[id] ? 'Upgrade' : equippedCount >= weaponLimit ? 'Full' : 'Buy'
               }}</small></b>
             </button>
           </template>
@@ -2945,9 +3063,31 @@ onUnmounted(() => {
   text-align: center;
   box-shadow: 0 5px 20px #000a;
 }
-.pin-detail.above {
-  top: auto;
-  bottom: 38px;
+.compare {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 5px 13px;
+  text-align: right;
+  font: 12px system-ui;
+  font-variant-numeric: tabular-nums;
+  min-width: 196px;
+  color: #b8c9d6;
+  margin: 8px 0;
+}
+.compare > :nth-child(3n + 1) {
+  text-align: left;
+}
+.compare small {
+  font-size: 10px;
+  color: #c7d5df;
+  text-transform: uppercase;
+}
+.compare .changed {
+  color: #8ff0d1;
+}
+.pin-detail button {
+  width: 100%;
+  margin-top: 4px;
 }
 .pin-detail strong {
   display: block;

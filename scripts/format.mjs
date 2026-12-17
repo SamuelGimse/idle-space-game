@@ -57,7 +57,7 @@ async function checkSource(path) {
 // not editable source. Validate their original Git blob hashes instead of
 // rewriting them with Prettier. Updating a release requires explicit review.
 const immutableArtifacts = {
-  'docs/flight-v2-survival.html': 'b5579cd5b5109f5e15bab87a2ece75c3555fa3d1',
+  'docs/flight-v2-survival.html': '352aba54577f362db298fca02969816b34c67086',
   'docs/flight-v2.html': '5c4775ab7ccc0ec8bb8c4623a9aac631511b6699',
   'docs/game-feel-playtest.html': '2dc456be5f06c0a1875e410e59bbd6cdbdb106d6',
   'docs/starter-deck.html': '1f0122ea784c16a81074675d8311803aad9cca70',

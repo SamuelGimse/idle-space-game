@@ -71,8 +71,12 @@ import {
   items,
   miningItems,
   newWeapons,
+  weaponCount,
   weaponIds,
+  weaponLimit,
+  weaponMenu,
   weaponPrice,
+  weaponStats,
 } from '../src/v2/survivalGear.ts';
 import {
   toolPerformance,
@@ -812,4 +816,42 @@ it('drops old mining and sales samples only when 60 seconds of play have passed'
   tick(g, stop, 0.03);
   expect(r.flow).toEqual([{ time: 1, mined: 0, sold: 6 }]);
   expect(restore(JSON.stringify(g)).survival?.flow).toEqual(r.flow);
+});
+
+it('separates new guns from upgrades and limits each run to the starter plus two purchases', () => {
+  const { g, r } = game();
+  g.credits = 20000;
+  expect(weaponLimit).toBe(3);
+  expect(weaponMenu(r, false)).toEqual(['coil']);
+  expect(weaponMenu(r, true)).toHaveLength(5);
+  expect(buyWeapon(g, 'rockets')).toBe(true);
+  expect(buyWeapon(g, 'tesla')).toBe(true);
+  expect(weaponCount(r)).toBe(3);
+  expect(weaponMenu(r, false)).toEqual(['coil', 'rockets', 'tesla']);
+  expect(weaponMenu(r, true)).toEqual(['lance', 'saw', 'mortar']);
+  const before = JSON.stringify(g);
+  expect(buyWeapon(g, 'lance', baseBay(3))).toBe(false);
+  expect(JSON.stringify(g)).toBe(before);
+  expect(buyWeapon(g, 'tesla')).toBe(true);
+  expect(g.bays).toHaveLength(2);
+  r.weapons.lance = 3;
+  const old = restore(JSON.stringify(g));
+  expect(buyWeapon(old, 'mortar')).toBe(false);
+  expect(buyWeapon(old, 'lance')).toBe(true);
+  expect(old.survival?.weapons.lance).toBe(4);
+});
+
+it('previews ranked weapon changes without spending credits or mutating the run', () => {
+  const { r } = game();
+  const snapshot = JSON.stringify(r);
+  expect(weaponStats(r, 'coil', 1)).toMatchObject({ Damage: 3, Interval: '1.50 s' });
+  expect(weaponStats(r, 'coil', 2)).toMatchObject({ Damage: 6, Interval: '1.38 s' });
+  expect(JSON.stringify(r)).toBe(snapshot);
+  r.levels.tube = 1;
+  r.levels.flare = 1;
+  expect(weaponStats(r, 'rockets', 2)).toMatchObject({ Rockets: 4, Damage: 15 });
+  for (const id of weaponIds)
+    expect(Number(weaponStats(r, id, 2).Damage)).toBeGreaterThan(
+      Number(weaponStats(r, id, 1).Damage),
+    );
 });
