@@ -130,7 +130,7 @@ export function toolPerformance(g: Game, id: Miner | null, level = g.level) {
   const rate =
     stats.rate +
     cycleBonus(level.cannon) +
-    trained('mining', g.mined) * 5 +
+    trained('mining', g.mined, g.career) * 5 +
     stage(g.career.points.extraction) * 5;
   return { ...stats, n, period: (id ? miners[id] : starter).period / (1 + rate / 100) };
 }

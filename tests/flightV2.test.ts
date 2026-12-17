@@ -115,21 +115,24 @@ describe('V2 · continuous manual flight', () => {
   it('pays only on return, respects filters and preserves a pending trip across saves', () => {
     const g = newGame();
     g.stock.copper = 8;
-    g.stock.iron = 8;
+    g.stock.iron = 20;
     g.sell = ['iron'];
-    factory(g, 9);
+    factory(g, 25);
     expect(g.pod.iron).toBe(capacity(g));
     expect(g.trip).toBeGreaterThan(0);
     expect(g.credits).toBe(0);
     expect(send(g)).toBe(false);
     const s = restore(JSON.stringify(g));
-    factory(s, 11);
-    expect(s.credits).toBe(12);
+    expect(s.travelTime).toBe(40);
+    factory(s, 20);
+    expect(s.credits).toBe(0);
+    factory(s, s.trip + 0.1);
+    expect(s.credits).toBe(36);
     expect(s.stock.copper).toBe(8);
     g.trip = 0;
     g.sell = [];
     unload(g);
-    expect(g.stock.iron).toBe(8);
+    expect(g.stock.iron).toBe(20);
   });
   it('allows early dispatch with a bot already loading and preserves the departure price', () => {
     const g = newGame();
@@ -140,6 +143,8 @@ describe('V2 · continuous manual flight', () => {
     g.research = 150;
     expect(quote(g)).toBe(5);
     factory(g, 16);
+    expect(g.credits).toBe(0);
+    factory(g, 28);
     expect(g.credits).toBe(5);
     expect(g.pod.iron).toBe(1);
   });
@@ -181,7 +186,7 @@ describe('V2 · continuous manual flight', () => {
     g.stock.copper = 1;
     g.bots.push(null);
     g.sell = ['circuit'];
-    g.research = 49;
+    g.research = 149;
     factory(g, 30);
     expect(g.pod.circuit).toBe(1);
     expect(amount(g.stock)).toBe(0);
@@ -261,6 +266,8 @@ describe('V2 · continuous manual flight', () => {
     expect(g.credits).toBeGreaterThanOrEqual(720);
     expect(g.time).toBeGreaterThan(600);
     expect(g.time).toBeLessThan(900);
+    expect(stage(g.career.points.extraction)).toBe(0);
+    expect(skillList(g).find((s) => s.id === 'mining')?.tier).toBe(0);
   });
 });
 
@@ -625,13 +632,15 @@ describe('Odyssey progression', () => {
     expect(g.career.xp).toBe(130);
     expect(g.career.points.extraction).toBe(25);
     expect(rank(200)).toEqual({ level: 3, within: 0, needed: 160 });
+    expect(toolPerformance(g, null).period).toBe(initial.period);
+    research(g, 75);
     expect(toolPerformance(g, null).period).toBeLessThan(initial.period);
     g.career.focus = 'navigation';
-    research(g, 355);
+    research(g, 1405);
     expect(missionRange(g)).toBe(660);
-    expect(g.career.points.navigation).toBe(355);
-    research(g, maxPoints - 350);
-    expect(g.career.points.extraction).toBe(30);
+    expect(g.career.points.navigation).toBe(1405);
+    research(g, maxPoints - 1400);
+    expect(g.career.points.extraction).toBe(105);
     const baseValue = unit(g, 'core');
     research(g, maxPoints * fields.length);
     for (const id of fields) expect(stage(g.career.points[id])).toBe(thresholds.length);
@@ -662,7 +671,7 @@ describe('Odyssey progression', () => {
     expect(g.career.cores).toBe(48);
     expect(g.pod.core).toBe(8);
     expect(send(g)).toBe(true);
-    advance(g, 13);
+    advance(g, g.trip + 1);
     expect(g.career.cores).toBe(56);
     expect(g.career.completed).toBe(goals.length);
     expect(g.career.runs).toBe(2);
@@ -801,16 +810,16 @@ describe('V2 long-term mining and freight', () => {
     const g = newGame();
     g.sales = 100000;
     let last = 0,
-      time = 12;
+      time = 40;
     for (let i = 0; i <= equipment.pod.limit; i++) {
       g.level.pod = i;
       expect(capacity(g)).toBeGreaterThan(last);
       expect(duration(g)).toBeLessThanOrEqual(time);
-      expect(duration(g)).toBeGreaterThanOrEqual(3);
+      expect(duration(g)).toBeGreaterThanOrEqual(15);
       last = capacity(g);
       time = duration(g);
     }
-    expect(last).toBe(134);
+    expect(last).toBe(146);
     expect(premium(g.level)).toBe(116);
     g.dispatchAt = 6;
     g.stock.iron = 12;
@@ -823,7 +832,10 @@ describe('V2 long-term mining and freight', () => {
     // 12 base credits, +116% pod and +50% veteran trading bonus at dispatch.
     expect(premium(g.level, g.sales)).toBe(166);
     expect(quote(s)).toBe(32);
+    expect(s.travelTime).toBe(15);
     factory(s, 4);
+    expect(s.credits).toBe(0);
+    factory(s, s.trip + 0.1);
     expect(s.credits).toBe(32);
     expect(s.dispatchAt).toBe(6);
   });
@@ -846,6 +858,52 @@ import {
   trained,
 } from '../src/v2/progression.ts';
 describe('Long-term ship progression', () => {
+  it('paces fresh skills and automatic studies while leaving XP and production counts alone', () => {
+    const g = newGame();
+    expect(skillList(g).map((s) => s.step)).toEqual([400, 200, 48, 20, 6]);
+    expect(thresholds.slice(0, 4)).toEqual([100, 300, 700, 1400]);
+    expect(gradeThresholds.slice(0, 3)).toEqual([150, 300, 450]);
+    expect(duration(g)).toBe(40);
+    g.level.pod = 4;
+    expect(duration(g)).toBe(28);
+    g.sales = 19;
+    expect(duration(g)).toBe(28);
+    g.sales++;
+    expect(duration(g)).toBeCloseTo(26.6);
+  });
+  it('converts legacy training once without inventing cargo or restarting a pending sale', () => {
+    const g = newGame();
+    g.sales = 60;
+    g.mined = 150;
+    g.career.deliveries = 51;
+    g.career.probes = 3;
+    g.career.points.navigation = 355;
+    g.research = 110;
+    g.pod.core = 1;
+    g.trip = 3;
+    g.travelTime = 6;
+    g.quote = 88;
+    const old = { ...g, career: { ...g.career, trainingCredit: undefined } };
+    const loaded = restore(JSON.stringify(old));
+    expect(loaded.mined).toBe(150);
+    expect(loaded.sales).toBe(60);
+    expect(loaded.career.points.navigation).toBe(1420);
+    expect(missionRange(loaded)).toBe(660);
+    expect(metallurgy(loaded.research)).toBe(2);
+    expect(skillList(loaded).map((s) => s.tier)).toEqual([1, 1, 0, 5, 1]);
+    expect(skillList(loaded)[0]).toMatchObject({ progress: 200, step: 400 });
+    expect(restore(JSON.stringify(loaded)).career).toEqual(loaded.career);
+    expect(loaded.trip).toBe(3);
+    expect(loaded.travelTime).toBe(6);
+    factory(loaded, 3.1);
+    expect(loaded.credits).toBe(88);
+    expect(loaded.sales).toBe(61);
+    expect(duration(loaded)).toBe(30);
+    loaded.mined += 199;
+    expect(skillList(loaded)[0]?.tier).toBe(1);
+    loaded.mined++;
+    expect(skillList(loaded)[0]?.tier).toBe(2);
+  });
   it('keeps each earned skill, then increases the effort per level', () => {
     for (const key of Object.keys(skills) as (keyof typeof skills)[]) {
       const old = skills[key];
@@ -864,7 +922,7 @@ describe('Long-term ship progression', () => {
     expect(premium(g.level, g.sales)).toBe(2);
     expect(skillList(g).find((s) => s.id === 'trading')).toMatchObject({ tier: 6, progress: 0 });
   });
-  it('keeps the old metallurgy grades, gives a later upgrade, and preserves a sale in flight', () => {
+  it('preserves the grade and locked quote in flight', () => {
     const g = newGame();
     for (const [i, n] of gradeThresholds.entries()) {
       expect(metallurgy(n - 1)).toBe(i);
@@ -875,7 +933,7 @@ describe('Long-term ship progression', () => {
     const departure = quote(g);
     send(g);
     const s = restore(JSON.stringify(g));
-    s.research = 250;
+    s.research = 300;
     expect(unit(s, 'core')).toBeGreaterThan(departure);
     expect(quote(s)).toBe(departure);
     expect(unit(s, 'iron')).toBe(2);

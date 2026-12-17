@@ -34,6 +34,7 @@ import {
   advanceCareer,
   expeditions,
   gain,
+  migrateProgress,
   newCareer,
   rank,
   stage,
@@ -267,6 +268,7 @@ export function restore(raw: string | null) {
     }
     game.garden ??= { phase: 'plant', left: 0, meals: 0, buff: 0 };
     game.storedLevels ??= {};
+    const legacyProgress = !game.career?.trainingCredit;
     if (!game.career) {
       game.career = newCareer();
       game.career.surveys = game.archive.length;
@@ -278,6 +280,7 @@ export function restore(raw: string | null) {
         Math.floor(game.mined / 10) + game.processed + game.sales,
       );
     }
+    if (legacyProgress) migrateProgress(game);
     // Older saves already had every loose fragment in transit.
     game.fragments ??= [];
     for (const bit of game.fragments) bit.caught ??= true;
@@ -402,7 +405,7 @@ export function launch(g: Game, b: Body) {
     (b.kind === 'field' ? 75 : b.kind === 'wreck' ? 38 : 20) /
     (1 +
       bridgeBonus(g.level.bridge) / 100 +
-      0.05 * trained('survey', expeditions(g.career)) +
+      0.05 * trained('survey', expeditions(g.career), g.career) +
       (b.kind === 'wreck' ? bonus(g, 'salvageDrone') : frameBonus(g, 'survey')));
   if (b.kind !== 'survey') g.remaining[b.id] = remaining(g, b) - 1;
   g.missions.push({ target: b, left: total, total });
@@ -527,7 +530,8 @@ export function tick(g: Game, input: Controls, dt: number) {
     const along = g.thrust
       ? forward +
         (speed * g.thrust - forward) *
-          (1 - Math.exp(-dt * 2.25 * (1 + 0.05 * trained('flight', g.visited.length - 1))))
+          (1 -
+            Math.exp(-dt * 2.25 * (1 + 0.05 * trained('flight', g.visited.length - 1, g.career))))
       : Math.sign(forward) *
         Math.max(0, Math.abs(forward) * Math.exp(-dt * 0.65) - speed * dt * 0.07);
     g.velocity.x = along * c - sideways * s;

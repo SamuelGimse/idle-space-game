@@ -35,54 +35,61 @@ import {
   crewBonus,
   labBoost,
 } from './equipment.ts';
-export const thresholds = [
-  25,
-  75,
-  175,
-  350,
-  650,
-  1100,
-  1800,
-  2900,
-  4600,
-  7200,
-  11000,
-  16500,
-  24500,
-  36000,
-  52500,
-  76000,
-] as const;
+const studyScale = 4,
+  gradeScale = 3;
+export const thresholds = (
+  [
+    25,
+    75,
+    175,
+    350,
+    650,
+    1100,
+    1800,
+    2900,
+    4600,
+    7200,
+    11000,
+    16500,
+    24500,
+    36000,
+    52500,
+    76000,
+  ] as const
+).map((n) => n * studyScale);
 export function projectName(id: Study, index: number) {
   return studies[id].titles[index] ?? studies[id].name + ' · ' + (index + 1);
 }
-export const gradeThresholds = [
-  50,
-  100,
-  150,
-  250,
-  400,
-  650,
-  1000,
-  1500,
-  2250,
-  3400,
-  5100,
-  7600,
-  11400,
-  17100,
-  25700,
-  38500,
-  57800,
-  86700,
-  130000,
-] as const;
+export const gradeThresholds = (
+  [
+    50,
+    100,
+    150,
+    250,
+    400,
+    650,
+    1000,
+    1500,
+    2250,
+    3400,
+    5100,
+    7600,
+    11400,
+    17100,
+    25700,
+    38500,
+    57800,
+    86700,
+    130000,
+  ] as const
+).map((n) => n * gradeScale);
 export function metallurgy(points: number) {
   return gradeThresholds.filter((n) => n <= points).length;
 }
-export const maxPoints = thresholds[thresholds.length - 1] ?? 350;
+export const maxPoints = thresholds[thresholds.length - 1] ?? 350 * studyScale;
 export function newCareer() {
   return {
+    trainingCredit: { mining: 0, carrying: 0, flight: 0, trading: 0, survey: 0 },
     xp: 0,
     deliveries: 0,
     focus: 'extraction' as Study,
@@ -108,20 +115,26 @@ export function rank(xp: number) {
   return { level: 1 + n, within: xp - base, needed: 40 * (n + 2) };
 }
 export const skills = {
-  mining: { name: 'Mining', unit: 'ore mined', step: 100, basic: 8, effect: '+5% mining rate' },
-  carrying: { name: 'Hauling', unit: 'deliveries', step: 50, basic: 5, effect: '+10% bot speed' },
-  flight: { name: 'Piloting', unit: 'new sectors', step: 12, basic: 6, effect: '+5% acceleration' },
-  trading: { name: 'Trading', unit: 'sales', step: 10, basic: 5, effect: '−5% pod travel time' },
-  survey: { name: 'Surveying', unit: 'missions', step: 3, basic: 6, effect: '+5% mission speed' },
+  mining: { name: 'Mining', unit: 'ore mined', step: 400, basic: 8, effect: '+5% mining rate' },
+  carrying: { name: 'Hauling', unit: 'deliveries', step: 200, basic: 5, effect: '+10% bot speed' },
+  flight: { name: 'Piloting', unit: 'new sectors', step: 48, basic: 6, effect: '+5% acceleration' },
+  trading: { name: 'Trading', unit: 'sales', step: 20, basic: 5, effect: '−5% pod travel time' },
+  survey: { name: 'Surveying', unit: 'missions', step: 6, basic: 6, effect: '+5% mission speed' },
 } as const;
 export type Skill = keyof typeof skills;
 export const skillCap = 30;
+const trainingScale = { mining: 4, carrying: 4, flight: 4, trading: 2, survey: 2 };
 export function skillTarget(id: Skill, tier: number) {
   const { basic, step } = skills[id];
   const extra = Math.max(0, tier - basic);
-  return Math.round(step * (tier + (extra * (extra + 1) * (2 * extra + 1)) / 24));
+  // Round in the original units so a veteran exactly on a tier keeps that tier.
+  const factor = trainingScale[id];
+  return (
+    factor * Math.round((step / factor) * (tier + (extra * (extra + 1) * (2 * extra + 1)) / 24))
+  );
 }
-export function trained(id: Skill, amount: number) {
+export function trained(id: Skill, amount: number, career?: Career) {
+  amount += career?.trainingCredit[id] ?? 0;
   let lo = 0,
     hi = skillCap;
   while (lo < hi) {
@@ -134,18 +147,32 @@ export function trained(id: Skill, amount: number) {
 export function skillEffect(id: Skill, tier: number) {
   return id === 'trading' && tier > skills.trading.basic ? '+2% sale value' : skills[id].effect;
 }
-export function skillList(g: Game) {
-  const count = {
+function skillCounts(g: Game) {
+  return {
     mining: g.mined,
     carrying: g.career.deliveries,
     flight: g.visited.length - 1,
     trading: g.sales,
     survey: expeditions(g.career),
   };
+}
+// One-time credit keeps level and fractional progress, without changing production
+// totals, mission objectives, sale counts or the price of cargo in flight.
+export function migrateProgress(g: Game) {
+  const c = g.career;
+  const count = skillCounts(g);
+  c.trainingCredit = newCareer().trainingCredit;
+  for (const id of Object.keys(skills) as Skill[])
+    c.trainingCredit[id] = count[id] * (trainingScale[id] - 1);
+  for (const field of fields) c.points[field] *= studyScale;
+  g.research *= gradeScale;
+}
+export function skillList(g: Game) {
+  const count = skillCounts(g);
   return (Object.keys(skills) as Skill[]).map((id) => {
     const data = skills[id],
       value = count[id],
-      tier = trained(id, value);
+      tier = trained(id, value, g.career);
     const start = skillTarget(id, tier);
     const step = skillTarget(id, tier + 1) - start;
     return {
@@ -156,7 +183,7 @@ export function skillList(g: Game) {
       step,
       cap: skillCap,
       effect: skillEffect(id, Math.min(skillCap, tier + 1)),
-      progress: tier === skillCap ? step : value - start,
+      progress: tier === skillCap ? step : value + g.career.trainingCredit[id] - start,
     };
   });
 }
@@ -266,7 +293,7 @@ export const goals: Goal[] = [
   {
     name: 'Odyssey',
     hint: 'Reach tier 4 in a research field',
-    need: thresholds[3],
+    need: thresholds[3] ?? 350 * studyScale,
     value: (g) => Math.max(...Object.values(g.career.points)),
   },
 ];

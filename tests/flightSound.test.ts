@@ -158,7 +158,7 @@ describe('V2 ship sounds', () => {
   it('recognizes research thresholds and levels only on crossing', () => {
     const g = newGame();
     const a = soundState(g, false);
-    g.career.points.transport = 25;
+    g.career.points.transport = 100;
     const b = soundState(g, false);
     expect(soundFrame(g, b, a, visible).feedback).toBe('research');
     g.career.xp = 80;

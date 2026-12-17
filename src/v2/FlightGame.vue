@@ -463,7 +463,7 @@ function describeLevel(id: Upgrade, stats: Level) {
       ' slots · ' +
       duration(g, stats).toFixed(2) +
       ' s · +' +
-      premium(stats, g.sales) +
+      premium(stats, g.sales, g.career) +
       '% sales'
     );
   if (id === 'cannon') return '+' + cycleBonus(stats.cannon) + '% reload rate for all tools';
@@ -1057,14 +1057,14 @@ onUnmounted(() => {
           }}</strong><b>⬡ {{ quote(g) }}</b>
         </div>
         <p>Choose what Pip loads. Clear a check to keep that item for production.</p>
-        <small>Auto-send · {{ duration(g).toFixed(1) }} s round trip · +{{ premium(g.level, g.sales) }}%
-          sale premium</small>
+        <small>Auto-send · {{ duration(g).toFixed(1) }} s round trip · +{{
+          premium(g.level, g.sales, g.career)
+        }}% sale premium</small>
         <div
-          v-if="capacity(g) > 6"
           class="switch"
         >
           <button
-            v-for="size in [0, 6, 12, 24, 48].filter((n) => n < capacity(g))"
+            v-for="size in [0, 6, 12, 18, 24, 48].filter((n) => n < capacity(g))"
             :key="size"
             :class="{ active: (g.dispatchAt ?? 0) === size }"
             @click="g.dispatchAt = size"
@@ -1072,11 +1072,6 @@ onUnmounted(() => {
             {{ size || 'Full' }}
           </button>
         </div>
-        <p
-          v-else
-        >
-          Full pods leave automatically.
-        </p>
         <div
           class="cargo labels"
         >

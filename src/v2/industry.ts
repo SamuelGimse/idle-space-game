@@ -1,6 +1,7 @@
 import {
   actuatorSpeed,
   batchSize,
+  equipment,
   gardenCapacity,
   type Level,
   type Machine,
@@ -112,19 +113,18 @@ export type Factory = {
   fragments: (Point & { item: Ore; caught?: boolean; source?: string; count?: number })[];
 };
 export const capacity = (f: Factory, level = f.level) =>
-  6 + Math.min(4, level.pod) * 2 + level.pod + level.freight * 2;
+  18 + Math.min(4, level.pod) * 2 + level.pod + level.freight * 2;
 export const dispatchLoad = (f: Factory) => Math.min(f.dispatchAt || Infinity, capacity(f));
-export const premium = (level: Factory['level'], sales = 0) =>
+export const premium = (level: Factory['level'], sales = 0, career?: Career) =>
   5 * level.freight +
   Math.max(0, level.pod - 4) +
-  2 * Math.max(0, trained('trading', sales) - skills.trading.basic);
+  2 * Math.max(0, trained('trading', sales, career) - skills.trading.basic);
 export function duration(f: Factory, level = f.level) {
-  // Keep both airlock animations even with veteran traders.
-  const time = level.pod <= 4 ? 12 - 2 * level.pod : 3.2 + 0.8 / (1 + (level.pod - 4) / 12);
-  return Math.max(
-    3,
-    time * (1 - 0.05 * Math.min(skills.trading.basic, trained('trading', f.sales))),
-  );
+  // Early refits save three seconds each. Spread the rest over the full upgrade path.
+  const time =
+    level.pod <= 4 ? 40 - 3 * level.pod : 28 - (8 * (level.pod - 4)) / (equipment.pod.limit - 4);
+  const trading = Math.min(skills.trading.basic, trained('trading', f.sales, f.career));
+  return Math.max(15, time * (1 - 0.05 * trading));
 }
 export function send(f: Factory) {
   if (f.trip || !amount(f.pod)) return false;
@@ -215,7 +215,7 @@ function delivery(
   const p = bay < 0 ? { x: -42, y: -39, z: 0 } : bayPoint(bay, 0, f.bays);
   const speed =
     1 +
-    trained('carrying', f.career.deliveries) * 0.1 +
+    trained('carrying', f.career.deliveries, f.career) * 0.1 +
     actuatorSpeed(f.level.pip) / 100 +
     stage(f.career.points.transport) * 0.1 +
     serviceSpeed(f.level.workshop) / 100 +
@@ -380,7 +380,7 @@ export function quote(f: Factory) {
     ? f.quote
     : Math.round(
       items.reduce((n, i) => n + unit(f, i) * f.pod[i], 0) *
-          (1 + premium(f.level, f.sales) / 100),
+          (1 + premium(f.level, f.sales, f.career) / 100),
     );
 }
 export function nameOf(f: Factory, i: Item) {
