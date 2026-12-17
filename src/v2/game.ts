@@ -17,6 +17,7 @@ import {
   cargo,
   type Factory,
   manage,
+  migrateSurvivalLine,
   unload,
   unlockProduction,
 } from './industry.ts';
@@ -71,6 +72,7 @@ import {
 } from './layout.ts';
 import {
   blocked,
+  newRun,
   restoreSwarm,
   type Run,
   survivalTick,
@@ -129,6 +131,15 @@ import {
   probeOres,
 } from './oreFilter.ts';
 export const saveKey = 'idle-space-game.flight2.prototype.1';
+export function survivalGame(previous?: Game): Game {
+  const g = newGame();
+  g.survival = newRun(previous?.survival);
+  if (previous) g.design = previous.design;
+  g.zoom = 0.59;
+  g.sell = ['iron', 'copper', 'titanium', 'gibbsite'];
+  g.dispatchAt = 6;
+  return g;
+}
 export function newGame(): Game {
   return {
     version: 2,
@@ -259,6 +270,7 @@ export function restore(raw: string | null) {
       !game.stock
     )
       throw new Error('Unknown flight save');
+    const oldRun = game.survival && !game.survival.weapons;
     if (game.survival) restoreSwarm(game.survival);
     const oldLevel = game.level as typeof game.level & { drill?: number };
     game.level = { ...newGame().level, ...game.level };
@@ -365,6 +377,21 @@ export function restore(raw: string | null) {
     for (const bit of game.fragments) bit.caught ??= true;
     game.hits ??= [];
     game.receipts ??= [];
+    if (game.survival) {
+      if (oldRun) migrateSurvivalLine(game);
+      // Retire mining guns in existing runs without taking away purchased bays.
+      for (const [i, id] of game.mounts.entries()) {
+        if (!id || id === starter) continue;
+        game.level.drone = Math.max(game.level.drone, game.level[id]);
+        game.mounts[i] = starter;
+        game.survival.drillers.push(i);
+      }
+      for (const job of [game.order, ...game.queue]) {
+        if (job && isMiner(job.id)) job.id = starter;
+      }
+      game.stowed = game.stowed.map(() => starter);
+      game.flights = game.flights.filter((f) => f.kind === starter);
+    }
     const maxSpin = maxTurnRate * (1 + 0.12 * (game.survival?.levels.drive ?? 0));
     game.spin = Math.max(-maxSpin, Math.min(maxSpin, game.spin));
     if (game.aim && !canTarget(game, starter, game.level[starter], game.aim.kind)) game.aim = null;
@@ -457,7 +484,10 @@ function dispatch(g: Game) {
       blockedHull = true;
       continue;
     }
-    if (room(id) && available(g.level, g.slots, id, Infinity, adding && !!g.level[id], g.mounts))
+    if (
+      room(id) &&
+      available(g.level, g.slots, id, Infinity, adding && !!g.level[id], g.mounts, !!g.survival)
+    )
       continue;
     let ship = 0;
     while (busy.has(ship)) ship++;
@@ -466,11 +496,18 @@ function dispatch(g: Game) {
     busy.add(ship);
   }
 }
+export function setDrill(g: Game, slot: number, drill: boolean) {
+  const r = g.survival;
+  if (!r || (slot !== -1 && g.mounts[slot] !== starter)) return;
+  r.drillers = r.drillers.filter((i) => i !== slot);
+  if (drill) r.drillers.push(slot);
+}
 export function stow(g: Game, bay: number) {
   const id = g.mounts[bay];
   if (!id || g.order?.id === id || g.queue.some((o) => o.id === id)) return;
   g.storedLevels[id] = g.level[id];
   g.stowed.push(id);
+  setDrill(g, bay, false);
   g.mounts[bay] = null;
   if (id !== starter && !g.mounts.includes(id)) g.level[id] = 0;
   g.timers[bay + 1] = 0;
@@ -480,7 +517,8 @@ export function order(g: Game, id: Upgrade, bay: number, tune = false, site?: Ba
   const { level, slots, mounts, bays } = planned(g);
   const stored = isMiner(id) && !tune && g.stowed.includes(id);
   const copy = level[id] > 0 && (isMiner(id) ? !tune : room(id) && slots[bay] === null);
-  if (available(level, slots, id, stored ? Infinity : g.credits, copy, mounts)) return false;
+  if (available(level, slots, id, stored ? Infinity : g.credits, copy, mounts, !!g.survival))
+    return false;
   if (isMiner(id)) {
     if (tune ? (bay === -1 ? starter : mounts[bay]) !== id : mounts[bay] !== null) return false;
   } else if (copy || needsSlot(level, id)) {
@@ -499,7 +537,7 @@ export function order(g: Game, id: Upgrade, bay: number, tune = false, site?: Ba
     task.refitLevel = level[id] || g.storedLevels[id] || 1;
     g.stowed.splice(g.stowed.indexOf(id), 1);
     if (!g.stowed.includes(id)) Reflect.deleteProperty(g.storedLevels, id);
-  } else g.credits -= price(level, id, copy);
+  } else g.credits -= price(level, id, copy, !!g.survival);
   if (g.order) g.queue.push(task);
   else g.order = task;
   dispatch(g);
@@ -533,6 +571,7 @@ export function launch(g: Game, b: Body) {
   if (
     isOre(b.kind) ||
     b.kind === 'planet' ||
+    (g.survival && b.kind === 'field') ||
     (b.kind === 'field' &&
       (!probeOres(g).length || g.missions.some((m) => m.target.kind === 'planet'))) ||
     !remaining(g, b) ||

@@ -102,15 +102,20 @@ const rate = computed(() =>
       <p
         v-if="!game.level.smelter"
       >
-        Install your first smelter to hire belt drones and open trade routes.
+        {{
+          game.survival
+            ? 'Install a smelter to open trade routes. Assign mining and drill bots in Upgrade → Mining.'
+            : 'Install your first smelter to hire belt drones and open trade routes.'
+        }}
       </p>
       <p
-        v-else
+        v-else-if="!game.survival"
       >
         Fleet contracts last until you choose to start a new expedition. They use no ship power or
         room slots.
       </p>
       <button
+        v-if="!game.survival"
         class="offer"
         :disabled="!game.level.smelter || game.credits < fleetCost(game, 'drones')"
         @click="$emit('hire', 'drones')"
@@ -118,12 +123,14 @@ const rate = computed(() =>
         <span>Belt drones · {{ drones
         }}<small>+{{ beltRate }} ore/min per drone · follows ore filter</small></span><b>⬡ {{ amountText(fleetCost(game, 'drones')) }}</b>
       </button>
-      <p>
+      <p
+        v-if="!game.survival"
+      >
         Every {{ deliverySeconds }} seconds, each drone delivers one unit of each eligible mineral
         from hematite, chalcopyrite and rutile. Select them under Radar → Ore filter.
       </p>
       <div
-        v-if="drones"
+        v-if="drones && !game.survival"
         class="row"
       >
         <b>{{ drones * beltRate }} ore/min</b><span>Next load in {{ Math.ceil(deliverySeconds - game.fleet.clock) }}s</span>

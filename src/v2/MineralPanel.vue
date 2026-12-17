@@ -22,6 +22,8 @@ import {
   metalName,
   minerals,
   type Ore,
+  survivalMinerals,
+  survivalRarity,
 } from './minerals.ts';
 import {
   remaining,
@@ -58,8 +60,9 @@ const closest = computed(() => {
   }
   return best;
 });
+const catalog = props.g.survival ? survivalMinerals : minerals;
 const rows = computed(() =>
-  minerals
+  catalog
     .flatMap((m) => {
       const rock = closest.value.get(m.id);
       const seen = props.g.discovered.includes(m.id);
@@ -67,7 +70,7 @@ const rows = computed(() =>
       if (!q && ((mode.value === 'Collected' && !seen) || (mode.value === 'In range' && !rock)))
         return [];
       const product = bar(m.metal);
-      const path = productionPath(product);
+      const path = productionPath(product, props.g);
       if (
         q &&
         ![
@@ -98,7 +101,8 @@ const rows = computed(() =>
     class="minerals"
   >
     <header>
-      <b>Mineral survey</b><span>{{ g.discovered.length }} / {{ minerals.length }} collected</span>
+      <b>Mineral survey</b><span>{{ catalog.filter((m) => g.discovered.includes(m.id)).length }} /
+        {{ catalog.length }} collected</span>
     </header>
     <input
       v-model="query"
@@ -182,17 +186,20 @@ const rows = computed(() =>
       <div
         class="facts"
       >
-        <strong>⬡ {{ m.value }}</strong><span>{{ m.effort }} HP per unit</span><span>{{ (m.frequency * 100).toFixed(2) }}% of rocks</span>
+        <strong>⬡ {{ unit(g, m.id) }}</strong><span>{{ m.effort }} HP per unit</span><span>{{
+          g.survival ? survivalRarity[m.id] : (m.frequency * 100).toFixed(2) + '% of rocks'
+        }}</span>
       </div>
       <small
         v-if="!unlocked(g, m.id)"
-      >Locked · {{ requirementText(m.id) }}</small>
+      >Locked · {{ requirementText(m.id, !!g.survival) }}</small>
       <small
         v-else-if="g.ignoredOres.includes(m.id)"
       >Off · Ore filter</small>
       <details>
         <summary>
-          Smelter {{ m.tier }} → {{ metalName(m.metal) }} · ⬡ {{ unit(g, product) }}
+          Smelter {{ g.survival ? 1 : m.tier }} → {{ metalName(m.metal) }} · ⬡
+          {{ unit(g, product) }}
         </summary>
         <div
           v-for="r in path"

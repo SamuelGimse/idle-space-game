@@ -1,3 +1,6 @@
+import {
+  spaceFraction,
+} from '../sim/spaceCoordinates.ts';
 import type {
   Game,
 } from './game.ts';
@@ -9,6 +12,7 @@ import {
   miningDamage,
   oreName,
   recordOre,
+  survivalOre,
 } from './minerals.ts';
 import {
   flies,
@@ -45,6 +49,10 @@ import {
   toolPerformance,
 } from './toolStats.ts';
 export function vein(g: Game, b: Body): Body {
+  if (g.survival && b.originalOre) {
+    const kind = survivalOre(spaceFraction(Math.round(b.x), Math.round(b.y), 863));
+    return { ...b, kind, name: oreName(kind) };
+  }
   const kind = b.originalOre;
   return kind && g.oldVeins[b.id] ? { ...b, kind, name: oreName(kind) } : b;
 }
@@ -53,6 +61,7 @@ export const remaining = (g: Game, b: Body) => g.remaining[b.id] ?? b.stock;
 // All positions, cargo and countdowns live in the save, independent of renderer or frame rate.
 export type MiningFlight = Point & {
   kind: FlightTool;
+  drill?: boolean;
   slot: number;
   tier?: number;
   lane?: number;
@@ -155,6 +164,7 @@ function fire(g: Game, kind: FlightTool, slot: number, body: Body, tier: number,
     heading: 0,
     ...dockPoint(g, slot),
   };
+  if (g.survival?.drillers.includes(slot)) f.drill = true;
   if (kind === 'drone') f.bearing = openBearing(g, body, slot);
   flyTo(f, body);
   g.flights.push(f);
@@ -264,8 +274,12 @@ function updateFlight(g: Game, f: MiningFlight, dt: number) {
     f.x = p.x;
     f.y = p.y;
     f.heading = Math.atan2(b.y - f.y, b.x - f.x);
-    if (f.elapsed < stats.interval) return true;
-    f.cargo = chip(g, b, stats.count, slot, kind, f.tier ?? 0);
+    if (f.elapsed < stats.interval * (f.drill ? 0.72 : 1)) return true;
+    f.cargo += chip(g, b, stats.count, slot, kind, f.tier ?? 0);
+    if (f.drill && ++f.pulses < 3 && remaining(g, b)) {
+      f.elapsed = 0;
+      return true;
+    }
     f.phase = 'home';
     f.elapsed = 0;
     return true;
@@ -310,13 +324,14 @@ export function extract(g: Game, dt: number) {
   let nearby: Body[] | undefined;
   let depth = 0;
   for (const [i, id] of [starter, ...g.mounts].entries()) {
-    if (!id || (!i && !prospectorReady(g))) continue;
+    if (!id || (g.survival && id !== starter) || (!i && !prospectorReady(g))) continue;
     const left = (i ? (g.timers[i] ?? 0) : g.cooldown) - dt;
     if (i) g.timers[i] = left;
     else g.cooldown = left;
     if (left > 0 || (flies(id) && g.flights.some((f) => f.slot === i - 1))) continue;
     if (id === 'drone' && g.deployDelay) continue;
     const performance = toolPerformance(g, id);
+    if (g.survival?.drillers.includes(i - 1)) performance.reach = 420;
     const needed = Math.ceil(performance.reach / span);
     if (!nearby || needed > depth) {
       depth = needed;

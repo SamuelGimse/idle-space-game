@@ -84,6 +84,7 @@ export function fleetCost(f: Factory, id: FleetItem) {
   return Math.round(id === 'drones' ? 240 * 1.45 ** f.fleet.drones : 1200 * 1.32 ** f.fleet.routes);
 }
 export function buyFleet(f: Factory, id: FleetItem) {
+  if (f.survival && id === 'drones') return false;
   const price = fleetCost(f, id);
   if (!f.level.smelter || !Number.isFinite(price) || f.credits < price) return false;
   f.credits -= price;
@@ -100,6 +101,7 @@ export function saleMultiplier(f: Factory) {
 // Prospectors work off-ship. They supply the hold but never award manual
 // mining progress, bypass the factory or sell cargo directly.
 export function supply(g: Game, dt: number) {
+  if (g.survival) return;
   const count = droneCount(g);
   if (!count) return;
   g.fleet.clock += dt;

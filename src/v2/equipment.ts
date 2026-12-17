@@ -329,7 +329,20 @@ export function power(
   );
   return { used, total, free: total - used };
 }
-export function price(level: Level, id: Upgrade, copy = false) {
+export const survivalLine = ['smelter', 'press', 'assembly'] as const;
+export function lineMachine(id: Upgrade): id is (typeof survivalLine)[number] {
+  return survivalLine.some((x) => x === id);
+}
+export const lineInfo = {
+  smelter: '1 · All four ores → bars',
+  press: '2 · Bars → plates',
+  assembly: '3 · Plates → finished parts',
+};
+const lineCost = { smelter: 96, press: 180, assembly: 320 };
+export function price(level: Level, id: Upgrade, copy = false, survival = false): number {
+  if (survival && lineMachine(id)) return Math.round(lineCost[id] * 1.75 ** level[id]);
+  if (survival && id === starter && copy) return 180 + 40 * level[id];
+  if (survival && !isMiner(id)) return Math.max(1, Math.round(price(level, id, copy) * 0.15));
   if (isMiner(id)) {
     const tier = level[id];
     const upgrade = Math.round(
@@ -354,6 +367,15 @@ export function price(level: Level, id: Upgrade, copy = false) {
 export function needsSlot(level: Level, id: Upgrade) {
   return id === 'room' || ((room(id) || isMiner(id)) && !level[id]);
 }
+export function survivalEquipment(id: Upgrade) {
+  return (
+    (!isMiner(id) || id === starter) &&
+    id !== 'cannon' &&
+    id !== 'magnet' &&
+    id !== 'hangar' &&
+    (!machine(id) || lineMachine(id))
+  );
+}
 export function available(
   level: Level,
   slots: readonly (Room | null)[],
@@ -361,11 +383,17 @@ export function available(
   credits: number,
   copy = false,
   mounts: readonly (string | null)[] = [],
+  survival = false,
 ) {
   const data = equipment[id];
-  if (!copy && level[id] >= data.limit) return 'Complete';
-  if (id === 'press' && level.smelter < 2) return 'Needs smelter II';
-  if (id === 'assembly' && (!level.press || level.smelter < 3))
+  if (survival && !survivalEquipment(id)) return 'Unavailable in Survival';
+  if (survival && machine(id)) {
+    if (copy) return 'Already installed';
+    if (id === 'press' && !level.smelter) return 'Needs smelter';
+    if (id === 'assembly' && !level.press) return 'Needs component press';
+  } else if (!copy && level[id] >= data.limit) return 'Complete';
+  if (!survival && id === 'press' && level.smelter < 2) return 'Needs smelter II';
+  if (!survival && id === 'assembly' && (!level.press || level.smelter < 3))
     return 'Needs press and smelter III';
   if (id === 'winder' && !level.assembly) return 'Needs assembler';
   if (id === 'chamber' && !level.winder) return 'Needs flux winder';
@@ -374,7 +402,7 @@ export function available(
     return 'Needs ' + data.watts + ' kW free';
   if (room(id) && (!level[id] || copy) && !slots.includes(null))
     return level.room >= equipment.room.limit ? 'All bays occupied' : 'Build a hull extension';
-  if (credits < price(level, id, copy))
-    return 'Need ' + (price(level, id, copy) - credits) + ' more credits';
+  if (credits < price(level, id, copy, survival))
+    return 'Need ' + (price(level, id, copy, survival) - credits) + ' more credits';
   return '';
 }

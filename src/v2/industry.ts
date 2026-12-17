@@ -29,6 +29,7 @@ import {
   oreName,
   productName,
   stages,
+  survivalOres,
 } from './minerals.ts';
 import {
   type Career,
@@ -48,10 +49,20 @@ const components = {
   ion: { name: 'Ion drive', value: 210, color: '#64c8ff' },
   jump: { name: 'Jump drive', value: 460, color: '#a4f0cd' },
 };
+const parts = {
+  ironPlate: { name: 'Fe plate', value: 11, color: '#c7ab99' },
+  copperPlate: { name: 'Cu plate', value: 16, color: '#da9457' },
+  titaniumPlate: { name: 'Ti plate', value: 24, color: '#91b4cf' },
+  aluminiumPlate: { name: 'Al plate', value: 32, color: '#cbdae7' },
+  armor: { name: 'Ablative armor', value: 25, color: '#c7ab99' },
+  inductor: { name: 'Inductor', value: 36, color: '#da9457' },
+  turbine: { name: 'Turbine rotor', value: 54, color: '#91b4cf' },
+  radiator: { name: 'Radiator', value: 76, color: '#cbdae7' },
+};
 type Product = `${Alloy}_${(typeof stages)[number]}`;
-export type Item = Ore | Bar | Alloy | Product | keyof typeof components;
+export type Item = keyof typeof parts | Ore | Bar | Alloy | Product | keyof typeof components;
 type Good = { name: string; value: number; color: string };
-export const goods: Record<Item, Good> = { ...components } as Record<Item, Good>;
+export const goods: Record<Item, Good> = { ...components, ...parts } as Record<Item, Good>;
 type Recipe = { id: Machine; min: number; input: Item[]; output: Item };
 const extra: Recipe[] = [];
 const special: Item[] = [];
@@ -95,6 +106,7 @@ export const items = [
   ...minerals.map((m) => m.id),
   ...metals.map((m) => bar(m.id)),
   ...Object.keys(components),
+  ...Object.keys(parts),
   ...special,
 ] as Item[];
 export type Cargo = Record<Item, number>;
@@ -115,16 +127,32 @@ export const recipes: Recipe[] = [
   { id: 'press', min: 1, input: ['ironBar', 'copperBar'], output: 'circuit' },
   ...extra.reverse(),
 ];
+const shortRecipes: Recipe[] = [];
+for (const [ore, ingot, plate, part] of [
+  ['iron', 'ironBar', 'ironPlate', 'armor'],
+  ['copper', 'copperBar', 'copperPlate', 'inductor'],
+  ['titanium', 'titaniumBar', 'titaniumPlate', 'turbine'],
+  ['gibbsite', 'aluminiumBar', 'aluminiumPlate', 'radiator'],
+] as const) {
+  shortRecipes.push(
+    { id: 'assembly', min: 1, input: [plate], output: part },
+    { id: 'press', min: 1, input: [ingot], output: plate },
+    { id: 'smelter', min: 1, input: [ore], output: ingot },
+  );
+}
+export const recipesFor = (f: Factory) => (f.survival ? shortRecipes : recipes);
+const shortConsumers = new Map(shortRecipes.map((r) => [r.input[0], r]));
 const consumers = new Map<Item, Recipe>();
 for (const r of recipes) for (const i of r.input) consumers.set(i, r);
-export function productionPath(start: Item) {
+export function productionPath(start: Item, f?: Factory) {
+  const table = f?.survival ? shortConsumers : consumers;
   const path: Recipe[] = [];
-  for (let r = consumers.get(start); r; r = consumers.get(r.output)) path.push(r);
+  for (let r = table.get(start); r; r = table.get(r.output)) path.push(r);
   return path;
 }
-function endProduct(level: Level, start: Item) {
+function endProduct(level: Level, start: Item, f: Factory) {
   let item = start;
-  for (const r of productionPath(start)) {
+  for (const r of productionPath(start, f)) {
     if (level[r.id] < r.min) break;
     item = r.output;
   }
@@ -143,13 +171,22 @@ const original = new Set<Item>([
 function offer(f: Factory, i: Item) {
   if (!f.sell.includes(i)) f.sell.push(i);
 }
+export function migrateSurvivalLine(f: Factory) {
+  // Keep legacy cargo and explicit trade settings. Add only newly introduced outputs.
+  for (const id of survivalOres) {
+    const product = endProduct(f.level, id, f);
+    if (!original.has(product)) offer(f, product);
+  }
+  f.dispatchAt ??= 6;
+}
 export function discover(f: Factory, id: Ore) {
   if (f.discovered.includes(id)) return;
-  const product = endProduct(f.level, id);
+  const product = endProduct(f.level, id, f);
   // Do not re-enable a manually disabled sale when another mineral has the same output.
   if (
+    !f.survival &&
     !original.has(product) &&
-    ![...baseOres, ...f.discovered].some((i) => endProduct(f.level, i) === product)
+    ![...baseOres, ...f.discovered].some((i) => endProduct(f.level, i, f) === product)
   )
     offer(f, product);
   f.discovered.push(id);
@@ -157,12 +194,12 @@ export function discover(f: Factory, id: Ore) {
 export function unlockProduction(f: Factory, id: Upgrade) {
   if (!machine(id)) return;
   const before = { ...f.level, [id]: f.level[id] - 1 };
-  for (const input of new Set([...baseOres, ...f.discovered])) {
-    const from = endProduct(before, input),
-      to = endProduct(f.level, input);
+  for (const input of new Set(f.survival ? survivalOres : [...baseOres, ...f.discovered])) {
+    const from = endProduct(before, input, f),
+      to = endProduct(f.level, input, f);
     if (from === to) continue;
     f.sell = f.sell.filter((i) => i !== from);
-    if (!original.has(to)) offer(f, to);
+    if (f.survival || !original.has(to)) offer(f, to);
   }
 }
 export type Delivery = {
@@ -195,6 +232,7 @@ import {
   saleMultiplier,
 } from './legacy.ts';
 export type Factory = {
+  survival?: object;
   legacy: Legacy;
   fleet: Fleet;
   level: Level;
@@ -244,7 +282,7 @@ export function duration(f: Factory, level = f.level) {
   const time =
     level.pod <= 4 ? 40 - 3 * level.pod : 28 - (8 * (level.pod - 4)) / (equipment.pod.limit - 4);
   const trading = Math.min(skills.trading.basic, trained('trading', f.sales, f.career));
-  return Math.max(15, time * (1 - 0.05 * trading));
+  return Math.max(15, time * (1 - 0.05 * trading)) * (f.survival ? 0.35 : 1);
 }
 export function send(f: Factory) {
   if (f.trip || !amount(f.pod)) return false;
@@ -256,9 +294,9 @@ export function send(f: Factory) {
 
 export function knownProducts(f: Factory) {
   const known = new Set<Item>();
-  for (const i of [...baseOres, ...f.discovered]) {
+  for (const i of f.survival ? survivalOres : [...baseOres, ...f.discovered]) {
     known.add(i);
-    for (const r of productionPath(i)) {
+    for (const r of productionPath(i, f)) {
       if (f.level[r.id] < r.min) break;
       known.add(r.output);
     }
@@ -353,11 +391,12 @@ function delivery(
   const route = botRoute(f, n, { from, to, bay });
   const efficiency = speed * (to === 'garden' ? 1 + bonus(f, 'utilityBot') : 1);
   const total =
-    (to === 'garden' ? gardenStop : 0) +
-    Math.max(
-      (2.2 + (Math.abs(p.x + 82) + Math.abs(p.y) + p.z) / 60) / efficiency,
-      route.distance / (94 * Math.pow(efficiency, 0.29)),
-    );
+    (f.survival ? 0.42 : 1) *
+    ((to === 'garden' ? gardenStop : 0) +
+      Math.max(
+        (2.2 + (Math.abs(p.x + 82) + Math.abs(p.y) + p.z) / 60) / efficiency,
+        route.distance / (94 * Math.pow(efficiency, 0.29)),
+      ));
   return { to, item, from, bay, count, total, left: total };
 }
 function transfer(f: Factory, n: number, loaded: number) {
@@ -390,7 +429,7 @@ function transfer(f: Factory, n: number, loaded: number) {
     return delivery(f, n, 'pod', sale, 'stock', -1, count);
   }
   // Each occupied socket has a separate input reservation, timer and output tray.
-  const active = recipes.flatMap((r) => {
+  const active = recipesFor(f).flatMap((r) => {
     if (f.level[r.id] < r.min || !r.input.every((i) => f.stock[i] > 0)) return [];
     const bays = f.slots.flatMap((id, i) => (id === r.id ? [i] : []));
     if (!bays.length) bays.push(-1); // older saves without physical bay assignments
@@ -405,7 +444,10 @@ function transfer(f: Factory, n: number, loaded: number) {
   const next = active[f.turn % Math.max(1, active.length)];
   if (!next) return null;
   const { r, bay } = next;
-  const count = Math.min(batchSize(f.level[r.id]), ...r.input.map((i) => f.stock[i]));
+  const count = Math.min(
+    batchSize(f.level[r.id]) * (f.survival ? 3 : 1),
+    ...r.input.map((i) => f.stock[i]),
+  );
   for (const i of r.input) f.stock[i] -= count;
   f.turn++;
   return { ...delivery(f, n, r.id, r.output, 'stock', bay, count), input: r.input };
@@ -479,7 +521,7 @@ export function manage(f: Factory, dt: number) {
         const bay = job.bay ?? f.slots.indexOf(job.to);
         f.batches[lineKey(f, job.to, bay)] = {
           output: job.item,
-          left: 2.5,
+          left: f.survival ? 1.25 : 2.5,
           count: units,
           bay,
           ...(job.input ? { input: job.input } : {}),
@@ -521,6 +563,7 @@ export function unit(f: Factory, i: Item) {
   const refined = !isOre(i);
   return Math.round(
     goods[i].value *
+      (f.survival ? 8 : 1) *
       (1 + 0.25 * grade(f, i) + (refined ? 0.08 * stage(f.career.points.commerce) : 0)),
   );
 }

@@ -10,15 +10,18 @@ import {
   clock,
   hull,
   isBoss,
-  type ModuleId,
-  modules,
   needed,
   nextBossType,
   type Run,
   wave,
 } from './survival.ts';
+import {
+  arsenal,
+  type ItemId,
+  items,
+} from './survivalGear.ts';
 const props = defineProps<{ run: Run; paused: boolean; credits: string }>();
-defineEmits<{ pause: []; resume: []; retry: []; shop: []; friendly: []; choose: [id: ModuleId] }>();
+defineEmits<{ pause: []; resume: []; retry: []; shop: []; friendly: []; choose: [id: ItemId] }>();
 const restarting = ref(false);
 watch(
   () => props.paused,
@@ -122,7 +125,7 @@ const boss = computed(() => props.run.enemies.find((e) => isBoss(e.kind)));
               ? 'Prospector online. Mining is now automatic.'
               : 'The battle is paused.'
           }}
-          Choose one upgrade.
+          Take one item. Copies stack.
         </p>
         <div
           class="choices"
@@ -130,16 +133,19 @@ const boss = computed(() => props.run.enemies.find((e) => isBoss(e.kind)));
           <button
             v-for="(id, index) in run.offers"
             :key="id"
+            :class="items[id].rarity"
             @click="$emit('choose', id)"
           >
             <svg
               viewBox="0 0 24 24"
             ><path
-              :d="modules[id][2]"
+              :d="items[id].path"
             /></svg>
-            <small>{{ index + 1 }} &nbsp; / &nbsp; TIER {{ run.levels[id] + 1 }}</small>
-            <strong>{{ modules[id][0] }}</strong>
-            <span>{{ modules[id][1] }}</span>
+            <small>{{ index + 1 }} &nbsp; / &nbsp; {{ items[id].rarity }} · ×{{
+              run.levels[id] + 1
+            }}</small>
+            <strong>{{ items[id].name }}</strong>
+            <span>{{ items[id].detail(run.levels[id] + 1) }}</span>
           </button>
         </div>
       </template>
@@ -176,14 +182,13 @@ const boss = computed(() => props.run.enemies.find((e) => isBoss(e.kind)));
         <p
           v-else-if="!run.time"
         >
-          One light cannon. Three hits to kill the first hunter. Collect cyan cores to upgrade.
-          Mining starts at level 2. Select an asteroid to start mining early.
+          One cannon. Collect cyan cores for items. Sell ore for weapons in Upgrade → Combat. Select
+          an asteroid to mine early or wait for level 2.
         </p>
         <p
           v-else
         >
-          Spend credits from kills and sales on your ship or combat modules. Purchases last for this
-          run.
+          Sales pay for weapons and mining equipment. Collect cyan cores for stackable items.
         </p>
         <button
           v-if="run.time && run.hp > 0"
@@ -218,16 +223,27 @@ const boss = computed(() => props.run.enemies.find((e) => isBoss(e.kind)));
         </button>
       </template>
       <div
-        v-if="!run.offers.length && run.level > 1"
+        v-if="!run.offers.length && run.time"
         class="kit"
       >
+        <template
+          v-for="(rank, key) in run.weapons"
+          :key="key"
+        >
+          <span
+            v-if="rank"
+            class="gun"
+          >{{ arsenal[key].name }} · MK {{ rank }}</span>
+        </template>
         <template
           v-for="(count, id) in run.levels"
           :key="id"
         >
           <span
             v-if="count"
-          >{{ modules[id][0] }} · {{ count }}</span>
+            :title="items[id].detail(count)"
+            :class="items[id].rarity"
+          >{{ items[id].name }} · {{ count }}</span>
         </template>
       </div>
       <button
@@ -485,6 +501,34 @@ p,
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+.choices button,
+.kit span {
+  --accent: #aac9d1;
+}
+.choices .Rare,
+.kit .Rare {
+  --accent: #ffb660;
+}
+.choices .Uncommon,
+.kit .Uncommon {
+  --accent: #79dfbc;
+}
+.kit .gun {
+  color: #ffe0af;
+  border-color: #ad8055;
+}
+.choices button {
+  border-top: 2px solid var(--accent);
+}
+.choices small,
+.choices svg,
+.kit span {
+  color: var(--accent);
+}
+.choices small {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
 }
 .choices button:hover {
   border-color: #86e0df;

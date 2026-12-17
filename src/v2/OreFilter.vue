@@ -12,6 +12,8 @@ import {
   metals,
   minerals,
   type Ore,
+  survivalOres,
+  survivalRarity,
 } from './minerals.ts';
 import {
   requirementText,
@@ -21,24 +23,28 @@ import {
 const props = defineProps<{ game: Game }>();
 const emit = defineEmits<{ change: [items: Ore[], action: 'on' | 'off' | 'only'] }>();
 const query = ref('');
-const all = minerals.map((m) => m.id);
+const all = props.game.survival ? survivalOres : minerals.map((m) => m.id);
 const rows = computed(() =>
-  metals.map((m) => {
-    const items = m.minerals.map(([id]) => id);
-    const count = items.filter((id) => !props.game.ignoredOres.includes(id)).length;
-    const available = unlocked(props.game, m.minerals[0][0]);
-    return { m, items, available, count };
-  }));
+  metals
+    .filter((m) => all.includes(m.minerals[0][0]))
+    .map((m) => {
+      const items = m.minerals.map(([id]) => id).filter((id) => all.includes(id));
+      const count = items.filter((id) => !props.game.ignoredOres.includes(id)).length;
+      const available = unlocked(props.game, m.minerals[0][0]);
+      return { m, items, available, count };
+    }));
 const active = computed(() => rows.value.filter((row) => row.available && row.count));
 const matches = computed(() =>
-  rows.value.filter(({ m }) => {
+  rows.value.filter(({ m, items }) => {
     const q = query.value.trim().toLowerCase();
     return (
       !q ||
       [
         m.symbol,
         m.id,
-        ...m.minerals.flatMap(([, name, formula]) => [name, formula, formula.normalize('NFKC')]),
+        ...m.minerals
+          .filter(([id]) => items.includes(id))
+          .flatMap(([, name, formula]) => [name, formula, formula.normalize('NFKC')]),
       ].some((s) => s.toLowerCase().includes(q))
     );
   }));
@@ -48,9 +54,16 @@ const matches = computed(() =>
     class="filter"
   >
     <header>
-      <span>Auto-mining</span><strong>{{ active.length }} / {{ metals.length }} elements</strong>
+      <span>Auto-mining</span><strong>{{ active.length }} / {{ rows.length }} elements</strong>
     </header>
-    <p>
+    <p
+      v-if="game.survival"
+    >
+      Choose ores to mine. A single smelter can refine all four.
+    </p>
+    <p
+      v-else
+    >
       Each weapon skips ores it cannot mine. Belt drones and probes follow your selection. Expand an
       element to choose specific minerals.
     </p>
@@ -105,9 +118,13 @@ const matches = computed(() =>
           <b>{{ m.symbol }}</b>
           <span>{{ metalName(m.id)
           }}<small
+            v-if="game.survival"
+          >{{ m.minerals[0][1] }} · {{ survivalRarity[m.minerals[0][0]] }}</small><small
             v-if="!available"
-          >{{ requirementText(items[0] ?? m.minerals[0][0]) }}</small><small
-            v-else
+          >{{
+            requirementText(items[0] ?? m.minerals[0][0], !!game.survival)
+          }}</small><small
+            v-else-if="!game.survival"
           >{{ count }} / {{ items.length }} minerals</small></span>
           <i>{{
             !available ? 'Locked' : count === items.length ? '✓ On' : count ? 'Some' : 'Off'
@@ -123,7 +140,7 @@ const matches = computed(() =>
         </button>
       </div>
       <details
-        v-if="available"
+        v-if="available && !game.survival"
       >
         <summary>Minerals</summary>
         <label

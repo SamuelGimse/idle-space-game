@@ -7,6 +7,8 @@ import {
   mineralById,
   minerals,
   type Ore,
+  survivalMinerals,
+  survivalOres,
 } from './minerals.ts';
 import {
   type Miner,
@@ -26,7 +28,8 @@ export function requirement(item: Ore) {
     tier <= 2 ? 1 : tier <= 18 ? 2 + Math.floor((tier - 3) * 0.7) : 14 + 2 * (tier - 19);
   return { tools, level };
 }
-export function requirementText(item: Ore) {
+export function requirementText(item: Ore, survival = false) {
+  if (survival) return 'Prospector Bay Mk ' + requirement(item).level;
   const { tools, level } = requirement(item);
   return (
     'Lv ' +
@@ -49,7 +52,13 @@ export function allowed(g: Game, item: Ore) {
   return !g.ignoredOres.includes(item) && unlocked(g, item);
 }
 export function canTarget(g: Game, id: Miner, level: number, kind: string) {
-  return isOre(kind) && !g.ignoredOres.includes(kind) && supportsOre(id, level, kind);
+  return (
+    isOre(kind) &&
+    (!g.survival || id === starter) &&
+    (!g.survival || survivalOres.includes(kind)) &&
+    !g.ignoredOres.includes(kind) &&
+    supportsOre(id, level, kind)
+  );
 }
 export function filterOres(g: Game, items: Ore[], action: 'on' | 'off' | 'only') {
   const ignored = new Set(g.ignoredOres);
@@ -67,11 +76,12 @@ export function beltOres(g: Game) {
 export function probeOres(g: Game) {
   return (['copper', 'titanium'] as const).filter((id) => allowed(g, id));
 }
-export function yieldHint(tool: Miner, level: number) {
-  const next = minerals.find((m) => !supportsOre(tool, level, m.id) && supportsOre(tool, 31, m.id));
+export function yieldHint(tool: Miner, level: number, survival = false) {
+  const catalog = survival ? survivalMinerals : minerals;
+  const next = catalog.find((m) => !supportsOre(tool, level, m.id) && supportsOre(tool, 31, m.id));
   if (!next) return 'All compatible ores unlocked';
   const threshold = requirement(next.id).level;
-  const list = minerals.filter(
+  const list = catalog.filter(
     (m) => requirement(m.id).level === threshold && supportsOre(tool, threshold, m.id),
   );
   return 'Lv ' + threshold + ' unlocks ' + [...new Set(list.map((m) => m.symbol))].join(' + ');

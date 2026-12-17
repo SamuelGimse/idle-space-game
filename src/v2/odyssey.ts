@@ -839,6 +839,39 @@ export function cargoCraft(tier: number) {
     for (let i = 0; i < level; i++) p.rim(brass, -8 + i * 4, 0, 0, r, 0.9);
   });
 }
+export function razorRotor() {
+  return assembly('Razor halo', (p) => {
+    p.disc(graphite, 0, 0, 0, 9.4, 3.5);
+    p.disc(steel, 0, 0, 2, 7.4, 1);
+    p.disc(graphite, 0, 0, 3, 4.8, 1);
+    p.add(brass, new TorusGeometry(8.6, 0.75, 6, 36), 0, 0, 2);
+    p.add(cold, new TorusGeometry(3.5, 0.38, 6, 36), 0, 0, 3.6);
+    p.disc(steel, 0, 0, 3.6, 2, 1);
+    for (let i = 0; i < 9; i++) {
+      const a = (i * 2 * pi) / 9;
+      const corner = (r: number, t: number, z: number): P => [
+        r * Math.cos(a + t),
+        r * Math.sin(a + t),
+        z,
+      ];
+      const tip = corner(16, 0.62, 0.3);
+      const heel = corner(8, 0.42, 0.9);
+      const root = corner(8, 0, 1);
+      const bevel = corner(12.6, 0.23, 0.85);
+      const blade = new BufferGeometry();
+      blade.setAttribute(
+        'position',
+        new Float32BufferAttribute([...root, ...bevel, ...heel, ...bevel, ...tip, ...heel], 3),
+      );
+      blade.computeVertexNormals();
+      p.add(ceramic, blade);
+      p.line(steel, 0.62, root, bevel, tip);
+      p.line(cold, 0.24, corner(12.6, 0.23, 1.54), corner(15.9, 0.61, 0.81));
+      p.line(graphite, 0.95, corner(5, 0.1, 2), corner(7.5, 0.1, 2));
+      p.disc(amber, 6.4 * Math.cos(a + 0.33), 6.4 * Math.sin(a + 0.33), 2.6, 0.54, 0.5);
+    }
+  });
+}
 export function lightCannon() {
   return assembly('Light coil cannon', (p) => {
     p.disc(graphite, 0, 0, 1, 11, 5);
@@ -1382,8 +1415,27 @@ export class Prospector extends Group {
     for (const x of [-6, 0]) p.box(dark, x, 0, 7.8, 1, 8.3, 0.7);
     p.box(amber, -3, 0, 7.9, 2, 5, 0.5);
   });
-  constructor() {
+  private readonly drill?: Group;
+  constructor(driller = false) {
     super();
+    if (driller) {
+      this.drill = assembly('Core auger', (p) => {
+        p.barrel(graphite, 10, 0, 0, 11, 6, 5);
+        p.rim(brass, 13, 0, 0, 5, 1.2);
+        p.barrel(steel, 19, 0, 0, 13, 4.5, 0.4);
+        for (const s of twoSides) {
+          const thread: P[] = [];
+          for (let i = 0; i < 30; i++) {
+            const a = i * 0.45,
+              r = 5 - i * 0.14;
+            thread.push([13 + i * 0.43, s * r * Math.cos(a), s * r * Math.sin(a)]);
+          }
+          p.line(brass, 0.82, ...thread);
+        }
+      });
+      this.add(this.drill);
+      this.sled.visible = false;
+    }
     this.add(
       assembly('Prospector hull', (p) => {
         // Tapered pressure shell, hooded forward scanner and recessed sample rack.
@@ -1422,6 +1474,10 @@ export class Prospector extends Group {
 
   animate(phase: 'out' | 'work' | 'home', elapsed: number, cargo: number, time: number) {
     const working = phase === 'work';
+    if (this.drill) {
+      this.drill.rotation.x = time * (working ? 17 : 1);
+      this.drill.position.x = working ? 5 + Math.sin(time * 18) : 0;
+    }
     this.sled.position.x = working ? 5 * Math.min(1, elapsed * 6) : 0;
     this.load.visible = cargo > 0;
     this.jets.scale.x = working ? 0.14 : 0.86 + 0.14 * Math.sin(time * 28);

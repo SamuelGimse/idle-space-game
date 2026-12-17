@@ -492,3 +492,14 @@ export function metalName(id: Metal) {
 export function colour(tint: number) {
   return '#' + tint.toString(16).padStart(6, '0');
 }
+export const survivalOres: Ore[] = ['iron', 'copper', 'titanium', 'gibbsite'];
+export const survivalRarity: Partial<Record<Ore, string>> = {
+  iron: 'Common',
+  copper: 'Uncommon',
+  titanium: 'Rare',
+  gibbsite: 'Exotic',
+};
+export function survivalOre(roll: number): Ore {
+  return roll < 0.56 ? 'iron' : roll < 0.84 ? 'copper' : roll < 0.96 ? 'titanium' : 'gibbsite';
+}
+export const survivalMinerals = minerals.filter((m) => survivalOres.includes(m.id));

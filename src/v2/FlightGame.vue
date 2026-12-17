@@ -28,18 +28,23 @@ import {
 } from './designs.ts';
 import {
   available,
+  batchSize,
   copies,
   equipment,
   gardenCapacity,
   type Level,
+  lineInfo,
+  lineMachine,
   needsSlot,
   panelPower,
   power,
   price,
+  productionSpeed,
   repeatable,
   room,
   roomStats,
   scanBonus,
+  survivalEquipment,
   type Upgrade,
   upgrades,
 } from './equipment.ts';
@@ -57,8 +62,10 @@ import {
   repairLimit,
   restore,
   saveKey as friendlyKey,
+  setDrill,
   stow,
   surveyStatus,
+  survivalGame,
   targets,
   tick,
   watch,
@@ -74,7 +81,7 @@ import {
   nameOf,
   premium,
   quote,
-  recipes,
+  recipesFor,
   send,
   unit,
   unload,
@@ -138,15 +145,17 @@ import {
 } from './space.ts';
 import {
   blocked,
-  buyModule,
-  combatPrice,
   equip,
-  maxed,
-  type ModuleId,
-  modules,
-  newRun,
-  unlockLevel,
 } from './survival.ts';
+import {
+  arsenal,
+  buyWeapon,
+  cadence,
+  type ItemId,
+  maxRank,
+  type WeaponId,
+  weaponPrice,
+} from './survivalGear.ts';
 import {
   default as SurvivalHud,
 } from './SurvivalHud.vue';
@@ -173,7 +182,7 @@ function openFilter() {
   radarTab.value = 'filter';
 }
 function oreStatus(item: Ore) {
-  if (!unlocked(g, item)) return 'Locked · ' + requirementText(item);
+  if (!unlocked(g, item)) return 'Locked · ' + requirementText(item, !!g.survival);
   return g.ignoredOres.includes(item) ? 'Off · Radar → Ore filter' : '';
 }
 const freshChoice = ref(false);
@@ -193,11 +202,8 @@ function load() {
     return newGame();
   }
 }
-const g = reactive(load());
-if (props.survival && !g.survival) {
-  g.survival = newRun();
-  g.zoom = 0.59;
-}
+const loadedGame = load();
+const g = reactive(props.survival && !loadedGame.survival ? survivalGame() : loadedGame);
 function changeMode(survival: boolean) {
   reset();
   save();
@@ -209,19 +215,19 @@ function pauseRun(value: boolean) {
   last = 0;
   save();
 }
-function purchaseModule(id: ModuleId) {
-  if (!buyModule(g, id)) return;
+function purchaseWeapon(id: WeaponId) {
+  if (!buyWeapon(g, id)) return;
   audio.play('solar_panel_deploy');
   save();
 }
-function chooseModule(id: ModuleId) {
+function chooseItem(id: ItemId) {
   if (!g.survival) return;
   equip(g.survival, id);
   pauseRun(false);
 }
 function retry() {
   if (!g.survival || (g.survival.hp > 0 && !paused.value)) return;
-  replaceFlight({ ...newGame(), zoom: 0.59, design: g.design, survival: newRun(g.survival) });
+  replaceFlight(survivalGame(g));
 }
 const crews = computed(() => workingOrders(g));
 const waiting = computed(() => g.queue.filter((task) => task.ship === undefined));
@@ -470,10 +476,11 @@ const manifest = computed(() =>
     );
   }));
 const lines = computed(() =>
-  recipes
+  recipesFor(g)
     .slice()
     .reverse()
     .filter((r) => {
+      if (g.survival && !cargoQuery.value) return true;
       const first = r.input[0];
       if (first && isOre(first))
         return (!cargoQuery.value && baseOres.includes(first)) || manifest.value.includes(first);
@@ -517,7 +524,10 @@ const probe = computed(() =>
 const status = computed(() =>
   g.trip
     ? 'Returning in ' + Math.ceil(g.trip) + 's'
-    : loadCount.value + ' / ' + capacity(g) + ' loaded');
+    : loadCount.value +
+      ' / ' +
+      (g.dispatchAt ? Math.min(g.dispatchAt, capacity(g)) : capacity(g)) +
+      ' loaded');
 const selection = computed(() =>
   placing.value && isMiner(placing.value)
     ? points.flatMap((_, i) => (plan.value.mounts[i] ? [] : [i]))
@@ -674,8 +684,12 @@ const action = (b: Body) =>
         : 'Scan';
 const stored = (id: Upgrade) => panel.value === 'Build' && isMiner(id) && g.stowed.includes(id);
 const copyOf = (id: Upgrade) =>
-  panel.value === 'Build' && repeatable(id) && plan.value.level[id] > 0;
-const cost = (id: Upgrade) => (stored(id) ? 0 : price(plan.value.level, id, copyOf(id)));
+  panel.value === 'Build' &&
+  !(g.survival && lineMachine(id)) &&
+  repeatable(id) &&
+  plan.value.level[id] > 0;
+const cost = (id: Upgrade) =>
+  stored(id) ? 0 : price(plan.value.level, id, copyOf(id), !!g.survival);
 function group(id: Upgrade) {
   if (isMiner(id) || id === 'cannon') return 'Mining';
   if (room(id)) return 'Rooms';
@@ -698,11 +712,21 @@ function describeLevel(id: Upgrade, stats: Level) {
   if (isMiner(id)) {
     return toolSummary(id, toolPerformance(g, id, stats));
   }
+  if (g.survival && lineMachine(id))
+    return stats[id]
+      ? lineInfo[id] +
+          ' · ' +
+          batchSize(stats[id]) * 3 +
+          ' per batch · +' +
+          productionSpeed(stats[id]) +
+          '% speed'
+      : '';
   return roomStats(id, stats[id]);
 }
 const choices = computed(() =>
   upgrades
     .filter((id) => {
+      if (g.survival && !survivalEquipment(id)) return false;
       if (group(id) !== category.value) return false;
       const build =
         id === 'solar' || id === 'room' || ((isMiner(id) || room(id)) && !plan.value.level[id]);
@@ -710,6 +734,7 @@ const choices = computed(() =>
     })
     .sort((a, b) => (isMiner(a) && isMiner(b) ? cost(a) - cost(b) : 0))
     .map((id) => {
+      const unlimited = !!g.survival && lineMachine(id);
       const e = equipment[id],
         tier = plan.value.level[id];
       const current = plan.value.level;
@@ -720,15 +745,21 @@ const choices = computed(() =>
           : current,
       );
       const next =
-        stats && id !== 'solar' && (tier || !isMiner(id)) && tier < e.limit
+        stats && id !== 'solar' && (tier || !isMiner(id)) && (unlimited || tier < e.limit)
           ? describeLevel(id, { ...current, [id]: tier + 1 })
           : '';
-      const info = next
-        ? 'Next · ' + next
-        : (e.info[tier] ?? e.info.at(-1)) + (e.watts > 0 && !tier ? ' · ' + e.watts + ' kW' : '');
+      const info =
+        g.survival && lineMachine(id) && !tier
+          ? lineInfo[id] + ' · ' + e.watts + ' kW'
+          : next
+            ? 'Next · ' + next
+            : (e.info[tier] ?? e.info.at(-1)) +
+              (e.watts > 0 && !tier ? ' · ' + e.watts + ' kW' : '');
       const reason =
         isMiner(id) && panel.value === 'Build' && !plan.value.mounts.includes(null)
-          ? 'Store a cannon in Upgrade to free a mount'
+          ? g.survival
+            ? 'Store a bay in Upgrade to free a mount'
+            : 'Store a cannon in Upgrade to free a mount'
           : available(
             plan.value.level,
             plan.value.slots,
@@ -736,6 +767,7 @@ const choices = computed(() =>
             stored(id) ? Infinity : g.credits,
             copyOf(id),
             plan.value.mounts,
+            !!g.survival,
           );
       const bay = isMiner(id) ? g.mounts.indexOf(id) : room(id) ? plan.value.slots.indexOf(id) : -1;
       const position = bay < 0 ? '' : isMiner(id) ? points[bay]?.name : address(bay);
@@ -743,17 +775,21 @@ const choices = computed(() =>
         id,
         level: tier,
         name: copyOf(id) ? 'Additional ' + e.name.toLowerCase() : e.name,
-        limit: e.limit,
+        limit: unlimited ? Infinity : e.limit,
         bay,
         position:
-          repeatable(id) && tier
+          !unlimited && repeatable(id) && tier
             ? Number(id === starter) +
               (isMiner(id) ? plan.value.mounts : plan.value.slots).filter((s) => s === id).length +
               ' installed or queued · shared tier ' +
               tier
             : position,
         info: copyOf(id)
-          ? (isMiner(id) ? 'Independent fire' : 'Additional capacity') +
+          ? (isMiner(id)
+            ? g.survival
+              ? 'Independent bot'
+              : 'Independent fire'
+            : 'Additional capacity') +
             ' · ' +
             e.watts +
             ' kW · Shared upgrades'
@@ -777,7 +813,7 @@ function key(e: KeyboardEvent) {
     if (e.type === 'keydown' && !e.repeat) {
       const offer = g.survival.offers[Number(e.key) - 1];
       if (offer) {
-        chooseModule(offer);
+        chooseItem(offer);
         return;
       }
       if (e.code === 'Escape' && !panel.value && !blocked(g.survival)) {
@@ -963,7 +999,7 @@ function draw(now: number) {
     const run = g.survival;
     const priorKills = run?.kills ?? 0,
       priorHp = run?.hp ?? 0,
-      priorShots = run?.reload ?? 0;
+      priorShots = run?.fired ?? 0;
     let remaining = last ? Math.min(0.45, (now - last) / 1000) : 0;
     const input = controls();
     while (
@@ -1051,7 +1087,7 @@ onUnmounted(() => {
       :paused="paused"
       :credits="amountText(g.credits)"
       @shop="toggle('Upgrade')"
-      @choose="chooseModule"
+      @choose="chooseItem"
       @pause="pauseRun(true)"
       @resume="pauseRun(false)"
       @friendly="changeMode(false)"
@@ -1455,7 +1491,13 @@ onUnmounted(() => {
             g.trip ? 'In transit' : loadCount + ' / ' + capacity(g) + ' slots'
           }}</strong><b>⬡ {{ amountText(quote(g)) }}</b>
         </div>
-        <p>Choose what Pip loads. Clear a check to keep that item for production.</p>
+        <p>
+          {{
+            g.survival
+              ? 'Each sale funds weapons and equipment. Clear a check to reserve cargo for the production line.'
+              : 'Choose what Pip loads. Clear a check to keep that item for production.'
+          }}
+        </p>
         <small>Auto-send · {{ duration(g).toFixed(1) }} s round trip · +{{
           premium(g.level, g.sales, g.career, g.slots)
         }}% sale premium</small>
@@ -1501,7 +1543,8 @@ onUnmounted(() => {
           ><span>{{ nameOf(g, i)
           }}<small
             v-if="isOre(i)"
-          >{{ metalName(mineralById[i].metal) }} · Smelter {{ mineralById[i].tier }}</small></span><span>{{ g.stock[i] }}</span><span>{{ g.pod[i] }}</span><b>{{ unit(g, i) }}</b>
+          >{{ metalName(mineralById[i].metal) }} · Smelter
+            {{ g.survival ? 1 : mineralById[i].tier }}</small></span><span>{{ g.stock[i] }}</span><span>{{ g.pod[i] }}</span><b>{{ unit(g, i) }}</b>
         </label>
         <button
           class="primary"
@@ -1518,7 +1561,7 @@ onUnmounted(() => {
             radarTab = 'survey';
           "
         >
-          Browse all {{ recipes.length }} recipes <b>Minerals →</b>
+          Browse all {{ recipesFor(g).length }} recipes <b>Minerals →</b>
         </button>
         <p>
           Each step runs automatically. New machines reserve their inputs by default. Check a
@@ -1843,8 +1886,10 @@ onUnmounted(() => {
           >
             {{
               panel === 'Build'
-                ? 'Select equipment to place in a free bay. Expand the ship under Hull.'
-                : 'Upgrades apply to every room of that type. Production speed rises every tier. Batch size grows at milestones.'
+                ? g.survival
+                  ? 'One smelter, one press, one assembler. Upgrade each without a tier limit. Expand under Hull.'
+                  : 'Select equipment to place in a free bay. Expand the ship under Hull.'
+                : 'Upgrades improve production speed. Batch size grows at milestones.'
             }}
           </p>
           <button
@@ -1859,39 +1904,98 @@ onUnmounted(() => {
             v-if="category === 'Mining'"
           >
             {{
-              panel === 'Build'
-                ? 'Upgrade your Prospector Bay first. New weapons cost much more than upgrades.'
-                : 'The built-in Prospector Bay returns ore directly. Upgrades improve every matching weapon and penetrate harder minerals. Refit stored weapons for free.'
+              g.survival
+                ? 'Mining bots fly up to 69.5 m. Drill bots work within 42 m and cut three times per trip. All bays share upgrades.'
+                : panel === 'Build'
+                  ? 'Upgrade your Prospector Bay first. New weapons cost much more than upgrades.'
+                  : 'The built-in Prospector Bay returns ore directly. Upgrades improve every matching weapon and penetrate harder minerals. Refit stored weapons for free.'
             }}
           </p>
+          <template
+            v-if="g.survival && category === 'Mining' && panel === 'Upgrade'"
+          >
+            <div
+              v-for="slot in [-1, ...g.mounts.flatMap((id, i) => (id === starter ? [i] : []))]"
+              :key="slot"
+              class="line"
+            >
+              <span>{{ slot === -1 ? 'Built-in bay' : points[slot]?.name
+              }}<small>{{
+                g.flights.some((f) => f.slot === slot) ? 'Change applies next trip' : 'Ready'
+              }}</small></span>
+              <div
+                class="switch bot-mode"
+              >
+                <button
+                  :class="{ active: !g.survival.drillers.includes(slot) }"
+                  @click="
+                    setDrill(g, slot, false);
+                    save();
+                  "
+                >
+                  Mining bot
+                </button>
+                <button
+                  :class="{ active: g.survival.drillers.includes(slot) }"
+                  @click="
+                    setDrill(g, slot, true);
+                    save();
+                  "
+                >
+                  Drill bot
+                </button>
+              </div>
+            </div>
+          </template>
           <template
             v-if="g.survival && category === 'Combat'"
           >
             <p>
-              Instant upgrades for this run. Ship orders use the same credits and install when
-              flight resumes.
+              Sell cargo for weapons. All installed weapons fire together. Damage shown before item
+              bonuses.
             </p>
             <button
-              v-for="(part, id) in modules"
+              v-for="(weapon, id) in arsenal"
               :key="id"
-              class="line shop"
+              class="line armament"
+              :class="{ owned: g.survival.weapons[id] }"
               :disabled="
-                g.survival.level < unlockLevel(id) ||
-                  maxed(g.survival, id) ||
-                  g.credits < combatPrice(g.survival, id)
+                g.survival.weapons[id] >= maxRank || g.credits < weaponPrice(g.survival, id)
               "
-              @click="purchaseModule(id)"
+              @click="purchaseWeapon(id)"
             >
+              <svg
+                viewBox="0 0 24 24"
+              >
+                <path
+                  :d="weapon.path"
+                  :stroke="weapon.color"
+                />
+              </svg>
               <span
                 class="detail"
-              >{{ part[0] }} · {{ g.survival.levels[id] }}<small>{{ part[1] }}</small></span>
-              <b>{{
-                g.survival.level < unlockLevel(id)
-                  ? 'Lv ' + unlockLevel(id)
-                  : maxed(g.survival, id)
-                    ? 'Max'
-                    : '⬡ ' + amountText(combatPrice(g.survival, id))
-              }}</b>
+              ><strong>{{ weapon.name }}</strong><small
+                class="spec"
+              >{{ g.survival.weapons[id] ? 'MK ' + g.survival.weapons[id] + ' · ' : ''
+              }}{{
+                id === 'saw'
+                  ? 'Close defense'
+                  : (weapon.range + 60 * g.survival.levels.field) / 10 + ' m'
+              }}
+                · {{ cadence(g.survival, id).toFixed(2) }} s</small>
+                <small>{{ g.survival.weapons[id] && g.survival.weapons[id] < maxRank ? 'Next · ' : ''
+                }}{{ weapon.detail(Math.min(maxRank, g.survival.weapons[id] + 1)) }}</small></span>
+              <b
+                class="price"
+              >{{
+                g.survival.weapons[id] >= maxRank
+                  ? 'Max'
+                  : '⬡ ' + amountText(weaponPrice(g.survival, id))
+              }}<small
+                v-if="g.survival.weapons[id] < maxRank"
+              >{{
+                g.survival.weapons[id] ? 'Upgrade' : 'Buy'
+              }}</small></b>
             </button>
           </template>
           <LegacyPanel
@@ -1979,7 +2083,7 @@ onUnmounted(() => {
                 <small
                   v-if="isMiner(e.id)"
                   class="milestone"
-                >{{ yieldHint(e.id, Math.max(1, e.level)) }}</small>
+                >{{ yieldHint(e.id, Math.max(1, e.level), !!g.survival) }}</small>
                 <small
                   v-if="e.reason"
                   class="reason"
@@ -1990,13 +2094,15 @@ onUnmounted(() => {
               >
                 <b
                   v-if="e.reason !== 'Complete'"
-                >{{ stored(e.id) ? 'Refit' : '⬡ ' + e.cost }}</b>
+                >{{
+                  stored(e.id) ? 'Refit' : '⬡ ' + amountText(e.cost)
+                }}</b>
                 <small
                   v-if="e.level || panel === 'Upgrade'"
                 >{{ e.level !== g.level[e.id] ? g.level[e.id] + ' → ' : '' }}{{ e.level }} /
-                  {{ e.limit }}</small>
+                  {{ e.limit === Infinity ? '∞' : e.limit }}</small>
                 <svg
-                  v-if="e.level || panel === 'Upgrade'"
+                  v-if="e.limit !== Infinity && (e.level || panel === 'Upgrade')"
                   class="tiers"
                   viewBox="0 0 100 6"
                   aria-hidden="true"
@@ -2125,6 +2231,7 @@ onUnmounted(() => {
           </p>
           <p>◆ Your sector · • Visited<br>{{ biome.description }}</p>
           <button
+            v-if="!g.survival"
             class="line"
             :disabled="!!probe || !remaining(g, fieldSite(g)) || !probeOres(g).length"
             @click="interact(fieldSite(g))"
@@ -2158,8 +2265,8 @@ onUnmounted(() => {
             <span>{{ b.name
             }}<small
               v-if="isOre(b.kind)"
-            >⬡ {{ mineralById[b.kind].value }} ·
-              {{ mineralById[b.kind].effort - (g.work[b.id] ?? 0) }} HP to next unit</small><small
+            >⬡ {{ unit(g, b.kind) }} · {{ mineralById[b.kind].effort - (g.work[b.id] ?? 0) }} HP
+              to next unit</small><small
               v-if="isOre(b.kind) && oreStatus(b.kind)"
             >{{ oreStatus(b.kind) }}</small><small>{{ Math.round(distance(g.position, b) / 10) }} m ·
               {{
@@ -3285,6 +3392,40 @@ details {
   font-size: 13px;
   padding: 11px 0;
   color: #b5c8d2;
+}
+.combat .switch.bot-mode {
+  display: flex;
+  flex-shrink: 0;
+  margin: 0;
+}
+.combat .switch.bot-mode button {
+  padding: 9px 5px;
+  font-size: 12px;
+}
+.armament svg {
+  width: 32px;
+  flex: 0 0 32px;
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.armament .detail {
+  flex: 1;
+}
+.armament.owned {
+  background: #1c322f61;
+}
+.armament.owned .spec {
+  color: #8ed8c7;
+}
+button.line.armament:disabled {
+  opacity: 0.83;
+}
+.armament:disabled .price {
+  color: #ab9485;
+}
+.armament:not(:disabled) .price {
+  color: #ffbf76;
 }
 .shop {
   padding: 12px 7px;

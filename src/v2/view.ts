@@ -224,6 +224,21 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
   const drive = exhaust();
   frame.add(drive.group);
   const defense = g.survival ? lightCannon() : undefined;
+  const battery = g.survival
+    ? (
+      [
+        ['rockets', 'seeker', -41, 24],
+        ['mortar', 'bomb', -41, -24],
+        ['tesla', 'arc', 42, 23],
+        ['lance', 'lance', 42, -23],
+      ] as const
+    ).map(([id, tool, x, y]) => {
+      const part = extractor(tool, 1);
+      part.position.set(x, y, 61);
+      frame.add(part);
+      return { part, id };
+    })
+    : [];
   if (defense) {
     frame.add(defense);
     defense.position.z = 70;
@@ -239,7 +254,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     for (const f of g.flights) {
       let obj = airborne.get(f);
       if (!obj) {
-        obj = flyingModel(f.kind);
+        obj = f.drill ? new Prospector(true) : flyingModel(f.kind);
         airborne.set(f, obj);
         scene.add(obj);
       }
@@ -585,8 +600,14 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     const skin = deck.getObjectByName('Outer skin');
     const covered = roof;
     if (defense && g.survival) {
+      for (const { part, id } of battery) {
+        const rank = g.survival.weapons[id];
+        part.visible = covered && rank > 0;
+        part.rotation.z = g.angle - g.survival.bearing;
+        part.scale.setScalar(0.8 + 0.035 * rank);
+      }
       defense.visible = covered;
-      defense.scale.setScalar(1 + 0.07 * Math.min(5, g.survival.levels.rail));
+      defense.scale.setScalar(1 + 0.07 * Math.min(5, g.survival.weapons.coil - 1));
       defense.rotation.z = g.angle - g.survival.bearing;
     }
     const lower = !covered && g.deck < 0;
@@ -954,7 +975,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       const obj = airborne.get(f);
       if (!obj) continue;
       const p = screen(obj),
-        color = miners[f.kind].color;
+        color = f.drill ? '#ffb253' : miners[f.kind].color;
       c.save();
       c.strokeStyle = color;
       c.fillStyle = color;
@@ -1006,13 +1027,23 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
           const x = b.x + (p.x - b.x) * offset,
             y = b.y + (p.y - b.y) * offset;
           c.lineWidth = 1.15;
-          for (const tip of obj.tips) {
-            const muzzle = screen(tip);
-            c.beginPath();
-            c.moveTo(muzzle.x, muzzle.y);
-            c.lineTo(x, y);
-            c.stroke();
-          }
+          if (f.drill) {
+            for (let i = 0; i < 8; i++) {
+              const a = 2.4 * i + g.time * 4,
+                d = (4 + 11 * ((g.time * 6 + 0.36 * i) % 1)) * scale;
+              c.beginPath();
+              c.moveTo(x, y);
+              c.lineTo(x + d * Math.cos(a), y + d * Math.sin(a));
+              c.stroke();
+            }
+          } else
+            for (const tip of obj.tips) {
+              const muzzle = screen(tip);
+              c.beginPath();
+              c.moveTo(muzzle.x, muzzle.y);
+              c.lineTo(x, y);
+              c.stroke();
+            }
           glow(x, y, 8 + Math.sin(42 * g.time + f.slot * 2.4) * 3, color);
         } else if (f.phase === 'home' && f.cargo) {
           c.font = 'bold 12px system-ui';

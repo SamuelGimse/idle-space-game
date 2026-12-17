@@ -47,7 +47,8 @@ export function prospect(g: Game, candidates: Body[], slot: number) {
     let needed = (g.remaining[b.id] ?? b.stock) * mineralById[b.kind].effort - (g.work[b.id] ?? 0);
     for (const f of crew) {
       const tier = f.tier ?? 0;
-      needed -= miningDamage(b.kind, profile('drone', tier).count, tier);
+      needed -=
+        miningDamage(b.kind, profile('drone', tier).count, tier) * (f.drill ? 3 - f.pulses : 1);
     }
     if (needed <= 0) continue;
     if (b.id === g.priority) return [b];
@@ -90,7 +91,7 @@ export const orbitRadius = (b: Body) => Math.max(54, b.radius + 30);
 
 export function workPoint(f: MiningFlight, time: number) {
   const a = bearing(f) + time * drift;
-  const radius = orbitRadius(f.body);
+  const radius = f.drill ? f.body.radius + 19 : orbitRadius(f.body);
   return { x: f.body.x + Math.cos(a) * radius, y: f.body.y + Math.sin(a) * radius };
 }
 
