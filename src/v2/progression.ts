@@ -32,6 +32,7 @@ export const studies = {
 export type Study = keyof typeof studies;
 export const fields = Object.keys(studies) as Study[];
 import {
+  copies,
   crewBonus,
   labBoost,
 } from './equipment.ts';
@@ -102,6 +103,7 @@ export function newCareer() {
     earned: 0,
     cores: 0,
     runs: 0,
+    freightCores: 0,
     labClock: 0,
   };
 }
@@ -217,7 +219,12 @@ export function gain(g: Game, xp: number, rp: number) {
       xp * (1 + crewBonus(g.level.quarters) / 100 + (g.garden.buff > 0 ? 0.25 : 0)) * 100,
     ) / 100;
   const levels = rank(c.xp).level - previous;
-  research(g, rp * (1 + labBoost(g.level.lab) / 100 + bonus(g, 'researchBot')) + levels * 5);
+  research(
+    g,
+    rp *
+      (1 + labBoost(g.level.lab) / 100 + bonus(g, 'researchBot') + 0.15 * g.legacy.perks.science) +
+      levels * 5,
+  );
 }
 type Goal = { name: string; hint: string; need: number; value: (g: Game) => number };
 export const goals: Goal[] = [
@@ -280,15 +287,15 @@ export const goals: Goal[] = [
   },
   {
     name: 'Deep range',
-    hint: 'Sell ten drive cores and recover the pods',
+    hint: 'Sell ten drive cores or their finished upgrades',
     need: 10,
     value: (g) => g.career.cores,
   },
   {
     name: 'Independent ship',
-    hint: 'Install all eight room types',
+    hint: 'Install eight different room types',
     need: 8,
-    value: (g) => g.slots.filter(Boolean).length,
+    value: (g) => new Set(g.slots.filter(Boolean)).size,
   },
   {
     name: 'Odyssey',
@@ -297,26 +304,38 @@ export const goals: Goal[] = [
     value: (g) => Math.max(...Object.values(g.career.points)),
   },
 ];
+export function freight(runs: number) {
+  const extra = Math.max(0, runs - 1);
+  const need = 20 + extra * 5;
+  return { need, credits: need * (30 + extra * 2), xp: need * 10 };
+}
 export function objective(g: Game) {
   const index = g.career.completed;
   const goal = goals[index];
   if (goal)
     return { ...goal, current: Math.min(goal.need, goal.value(g)), reward: 20 + index * 10 };
+  const contract = freight(g.career.runs);
   return {
-    name: 'Deep-range freight',
-    hint: 'Sell another 20 drive cores for 600 credits',
-    need: 20,
-    current: Math.max(0, g.career.cores - 10 - g.career.runs * 20),
-    reward: 200,
+    name: 'Freight ' + (g.career.runs + 1),
+    hint:
+      'Sell ' +
+      contract.need +
+      ' cores or derivatives for ' +
+      contract.credits.toLocaleString() +
+      ' credits',
+    need: contract.need,
+    current: Math.max(0, g.career.cores - 10 - g.career.freightCores),
+    reward: contract.xp,
   };
 }
 export function advanceCareer(g: Game, dt: number) {
   const c = g.career;
   if (g.level.lab) {
-    c.labClock += dt * g.level.lab;
+    c.labClock += dt * g.level.lab * copies(g.slots, 'lab');
     if (c.labClock >= 12) {
-      c.labClock -= 12;
-      research(g, 1);
+      const earned = Math.floor(c.labClock / 12);
+      c.labClock %= 12;
+      research(g, earned);
     }
   }
   const goal = goals[c.completed];
@@ -327,11 +346,15 @@ export function advanceCareer(g: Game, dt: number) {
       ? 'Odyssey complete · Deep-range contracts available'
       : goal.name + ' complete · +' + (10 + c.completed * 10) + ' XP';
   }
-  if (!goal && c.cores >= 30 + c.runs * 20) {
-    c.runs++;
-    g.credits += 600;
-    gain(g, 200, 10);
-    return 'Freight contract · +600 credits';
+  if (!goal) {
+    const contract = freight(c.runs);
+    if (c.cores >= 10 + c.freightCores + contract.need) {
+      c.runs++;
+      c.freightCores += contract.need;
+      g.credits += contract.credits;
+      gain(g, contract.xp, 10);
+      return 'Freight contract · +' + contract.credits.toLocaleString() + ' credits';
+    }
   }
   return '';
 }

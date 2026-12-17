@@ -28,6 +28,27 @@ export const equipment = {
     limit: 25,
     info: ['Circuit + titanium bar → drive core', '40% faster assembly', '80% faster assembly'],
   },
+  winder: {
+    name: 'Flux winder',
+    cost: 6400,
+    watts: 6,
+    limit: 25,
+    info: ['Drive core → Flux coil'],
+  },
+  chamber: {
+    name: 'Ion chamber',
+    cost: 14500,
+    watts: 8,
+    limit: 25,
+    info: ['Flux coil → Ion drive'],
+  },
+  forge: {
+    name: 'Jump forge',
+    cost: 32000,
+    watts: 10,
+    limit: 25,
+    info: ['Ion drive → Jump drive'],
+  },
   lab: {
     name: 'Research lab',
     cost: 260,
@@ -163,7 +184,8 @@ export const equipment = {
   },
 } as const;
 export type Upgrade = keyof typeof equipment;
-export type Machine = 'smelter' | 'press' | 'assembly';
+export const machines = ['smelter', 'press', 'assembly', 'winder', 'chamber', 'forge'] as const;
+export type Machine = (typeof machines)[number];
 export const facilities = [
   'lab',
   'workshop',
@@ -179,14 +201,17 @@ export function room(id: Upgrade): id is Room {
 }
 export const upgrades = Object.keys(equipment) as Upgrade[];
 export function machine(id: Upgrade): id is Machine {
-  return id === 'smelter' || id === 'press' || id === 'assembly';
+  return machines.some((k) => k === id);
 }
 export type Level = Record<Upgrade, number>;
 import type {
   Bay,
 } from './layout.ts';
 export type Order = { site?: Bay; id: Upgrade; bay: number; left: number; refitLevel?: number };
-export const repeatable = (id: Upgrade) => id === 'smelter' || id === 'workshop';
+export const repeatable = (id: Upgrade) => room(id) || isMiner(id);
+export function copies(slots: readonly (Room | null)[], id: Room) {
+  return Math.max(1, slots.filter((slot) => slot === id).length);
+}
 // Production and ship upgrades keep the original first tiers. Later purchases
 // alternate capacity milestones with smaller improvements to throughput.
 export function batchSize(tier: number) {
@@ -274,14 +299,22 @@ export function roomStats(id: Upgrade, n: number) {
       return '';
   }
 }
-export function power(level: Level, slots: readonly (Room | null)[] = []) {
+export function power(
+  level: Level,
+  slots: readonly (Room | null)[] = [],
+  mounts: readonly (string | null)[] = [],
+) {
   const total = (1 + level.solar) * panelPower(level.cells) + reactorPower(level.reactor);
   const used = upgrades.reduce(
     (sum, id) =>
       sum +
       (level[id] > 0
         ? Math.max(0, equipment[id].watts) *
-          (repeatable(id) ? Math.max(1, slots.filter((s) => s === id).length) : 1)
+          (room(id)
+            ? copies(slots, id)
+            : isMiner(id)
+              ? Math.max(1, mounts.filter((m) => m === id).length)
+              : 1)
         : 0),
     0,
   );
@@ -309,13 +342,17 @@ export function available(
   id: Upgrade,
   credits: number,
   copy = false,
+  mounts: readonly (string | null)[] = [],
 ) {
   const data = equipment[id];
   if (!copy && level[id] >= data.limit) return 'Complete';
   if (id === 'press' && level.smelter < 2) return 'Needs smelter II';
   if (id === 'assembly' && (!level.press || level.smelter < 3))
     return 'Needs press and smelter III';
-  if ((!level[id] || copy) && data.watts > power(level, slots).free)
+  if (id === 'winder' && !level.assembly) return 'Needs assembler';
+  if (id === 'chamber' && !level.winder) return 'Needs flux winder';
+  if (id === 'forge' && !level.chamber) return 'Needs ion chamber';
+  if ((!level[id] || copy) && data.watts > power(level, slots, mounts).free)
     return 'Needs ' + data.watts + ' kW free';
   if (room(id) && (!level[id] || copy) && !slots.includes(null))
     return level.room >= equipment.room.limit ? 'All bays occupied' : 'Build a hull extension';

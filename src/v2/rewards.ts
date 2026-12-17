@@ -5,6 +5,7 @@ import {
   specialties,
 } from './bots.ts';
 import {
+  copies,
   equipment,
 } from './equipment.ts';
 import {
@@ -12,7 +13,11 @@ import {
   wreckTitanium,
 } from './game.ts';
 import {
+  prestige,
+} from './legacy.ts';
+import {
   fields,
+  freight,
   goals,
   metallurgy,
   projectName,
@@ -22,7 +27,6 @@ import {
   stage,
   studies,
 } from './progression.ts';
-
 export type Reward = {
   category: string;
   story?: string;
@@ -47,6 +51,7 @@ export function snapshot(g: Game) {
     runs: g.career.runs,
     job: g.order,
     earned: g.career.earned,
+    pendingStars: prestige(g).pending,
     sales: g.sales,
     processed: g.processed,
     fed: g.garden.buff > 0,
@@ -94,10 +99,24 @@ export function rewards(g: Game, before: ReturnType<typeof snapshot>, after = sn
       '+' + (20 + 10 * i) + ' base XP · Research awarded',
       '✓',
     );
-  if (after.runs > before.runs)
-    add('Freight contract', '+600 credits', '20 drive cores delivered · +200 base XP', '⬡');
+  if (after.pendingStars > 0 && !before.pendingStars)
+    add(
+      'Prestige available',
+      'A new expedition',
+      'Research → Prestige · Keep flying or start again with permanent bonuses',
+      '✦',
+    );
+  if (after.runs > before.runs) {
+    const contract = freight(after.runs - 1);
+    add(
+      'Freight contract',
+      '+' + contract.credits.toLocaleString() + ' credits',
+      contract.need + ' cores or derivatives delivered · +' + contract.xp + ' base XP',
+      '⬡',
+    );
+  }
   if (after.probes > before.probes) {
-    const n = 6 + g.level.hangar * 2;
+    const n = 6 + g.level.hangar * 2 * copies(g.slots, 'hangar');
     add(
       'Probe returned',
       'Sector samples',
@@ -125,6 +144,18 @@ export function rewards(g: Game, before: ReturnType<typeof snapshot>, after = sn
           ? g.bots.length + ' bots now on duty'
           : equipment[id].name + ' · Tier ' + g.level[id];
     add('Installation complete', equipment[id].name, detail + ' · Online', '✓', 'mint');
+    if (
+      id === 'smelter' &&
+      g.level.smelter === 1 &&
+      g.slots.filter((s) => s === 'smelter').length === 1
+    )
+      add(
+        'Fleet unlocked',
+        'Belt drones & trade routes',
+        'Upgrade → Fleet · Keep producing while stationary',
+        '✦',
+        'ice',
+      );
   }
   for (const m of g.moments.slice(before.moments))
     add('Family memory', m.title, 'Callum & Ellie · Day ' + m.day + ' · ' + m.clock, '♥', 'gold');

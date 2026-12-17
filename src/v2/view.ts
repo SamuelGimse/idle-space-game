@@ -572,8 +572,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
         }
     }
     if (cabin && !covered) {
-      const plot = cabin.getObjectByName('Machine garden');
-      if (plot) {
+      for (const plot of cabin.getObjectsByProperty('name', 'Machine garden')) {
         const water = plot.getObjectByName('Irrigation');
         if (water) {
           water.visible = tending && g.garden.phase === 'water';
@@ -605,7 +604,9 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
         if (!actuator) continue;
         const batch = machine(id) ? g.batches[lineKey(g, id, i)] : undefined;
         const phase = batch ? batch.left * Math.PI * 4 : 0;
-        if (id === 'assembly') actuator.rotation.z = phase;
+        if (id === 'assembly' || id === 'forge') actuator.rotation.z = phase;
+        if (id === 'chamber') actuator.position.x = 13 * Math.sin(phase * 0.5);
+        if (id === 'winder') actuator.rotation.x = phase;
         if (id === 'press') actuator.position.y = 5 * Math.sin(phase);
         if (id === 'smelter') actuator.position.x = 16 * Math.cos(phase);
       }

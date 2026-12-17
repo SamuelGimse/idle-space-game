@@ -1,12 +1,12 @@
 import {
   available,
   bridgeBonus,
+  copies,
   engineSpeed,
   equipment,
   needsSlot,
   type Order,
   price,
-  repeatable,
   room,
   scanBonus,
   specialists,
@@ -104,6 +104,12 @@ export type Game = Factory & {
   visited: string[];
   zoom: number;
 };
+import {
+  newFleet,
+  newLegacy,
+  settle,
+  supply,
+} from './legacy.ts';
 export const saveKey = 'idle-space-game.flight2.prototype.1';
 export function newGame(): Game {
   return {
@@ -132,6 +138,8 @@ export function newGame(): Game {
     stowed: [],
     storedLevels: {},
     career: newCareer(),
+    legacy: newLegacy(),
+    fleet: newFleet(),
     timers: Array<number>(emptyMounts().length + 1).fill(0),
     hits: [],
     receipts: [],
@@ -141,6 +149,10 @@ export function newGame(): Game {
     zoom: 1,
     level: {
       smelter: 0,
+      winder: 0,
+      chamber: 0,
+      forge: 0,
+      auxiliary: 0,
       garden: 0,
       lab: 0,
       workshop: 0,
@@ -194,7 +206,7 @@ export function newGame(): Game {
     stock: cargo(),
     pod: cargo(),
     trip: 0,
-    sell: [...items],
+    sell: items.filter((i) => i !== 'coil' && i !== 'ion' && i !== 'jump'),
     processed: 0,
     sales: 0,
     credits: 0,
@@ -202,6 +214,17 @@ export function newGame(): Game {
     travelTime: 0,
     fragments: [],
   };
+}
+// Build the replacement separately. A failed save must leave the current ship intact.
+export function nextExpedition(g: Game) {
+  const legacy = settle(g);
+  if (!legacy) return null;
+  const next = newGame();
+  next.legacy = legacy;
+  next.credits = 180 * legacy.perks.grant;
+  next.design = g.design;
+  note(next, 'Expedition ' + (legacy.departures + 1) + ' · Prestige stars ready in Research');
+  return next;
 }
 export function restore(raw: string | null) {
   if (raw) {
@@ -216,6 +239,8 @@ export function restore(raw: string | null) {
     )
       throw new Error('Unknown flight save');
     game.level = { ...newGame().level, ...game.level };
+    game.stock = { ...cargo(), ...game.stock };
+    game.pod = { ...cargo(), ...game.pod };
     if (!game.odysseyEdition) {
       game.design = 0;
       game.odysseyEdition = true;
@@ -268,6 +293,8 @@ export function restore(raw: string | null) {
     }
     game.garden ??= { phase: 'plant', left: 0, meals: 0, buff: 0 };
     game.storedLevels ??= {};
+    game.legacy ??= newLegacy();
+    game.fleet ??= newFleet();
     const legacyProgress = !game.career?.trainingCredit;
     if (!game.career) {
       game.career = newCareer();
@@ -280,6 +307,7 @@ export function restore(raw: string | null) {
         Math.floor(game.mined / 10) + game.processed + game.sales,
       );
     }
+    game.career.freightCores ??= game.career.runs * 20;
     if (legacyProgress) migrateProgress(game);
     // Older saves already had every loose fragment in transit.
     game.fragments ??= [];
@@ -297,7 +325,10 @@ export function note(g: Game, text: string) {
 }
 type Layout = Pick<Game, 'level' | 'slots' | 'mounts' | 'bays' | 'solarSides'>;
 function install(layout: Layout, { id, bay, refitLevel, site }: Order) {
-  if (isMiner(id)) layout.mounts[bay] = id;
+  if (isMiner(id) && layout.mounts[bay] === null) {
+    layout.mounts[bay] = id;
+    if (layout.level[id]) return;
+  }
   if (id === 'room') {
     layout.slots.push(null);
     const target = site ?? baseBay(bay);
@@ -335,17 +366,17 @@ export function stow(g: Game, bay: number) {
   g.storedLevels[id] = g.level[id];
   g.stowed.push(id);
   g.mounts[bay] = null;
-  g.level[id] = 0;
+  if (!g.mounts.includes(id)) g.level[id] = 0;
   g.timers[bay + 1] = 0;
   note(g, equipment[id].name + ' stored · Refit for free in Build');
 }
 export function order(g: Game, id: Upgrade, bay: number, tune = false, site?: Bay) {
   const { level, slots, mounts, bays } = planned(g);
-  const stored = isMiner(id) && g.stowed.includes(id);
-  const copy = repeatable(id) && level[id] > 0 && slots[bay] === null;
-  if (available(level, slots, id, stored ? Infinity : g.credits, copy)) return false;
+  const stored = isMiner(id) && !tune && g.stowed.includes(id);
+  const copy = level[id] > 0 && (isMiner(id) ? !tune : room(id) && slots[bay] === null);
+  if (available(level, slots, id, stored ? Infinity : g.credits, copy, mounts)) return false;
   if (isMiner(id)) {
-    if (level[id] ? !tune || mounts[bay] !== id : mounts[bay] !== null) return false;
+    if (tune ? mounts[bay] !== id : mounts[bay] !== null) return false;
   } else if (copy || needsSlot(level, id)) {
     if (id === 'room' ? bay !== slots.length : slots[bay] !== null) return false;
   } else if (room(id) && slots[bay] !== id) return false;
@@ -359,9 +390,9 @@ export function order(g: Game, id: Upgrade, bay: number, tune = false, site?: Ba
     task.site = { ...option.site };
   }
   if (stored && isMiner(id)) {
-    task.refitLevel = g.storedLevels[id] ?? 1;
-    Reflect.deleteProperty(g.storedLevels, id);
-    g.stowed = g.stowed.filter((m) => m !== id);
+    task.refitLevel = level[id] || g.storedLevels[id] || 1;
+    g.stowed.splice(g.stowed.indexOf(id), 1);
+    if (!g.stowed.includes(id)) Reflect.deleteProperty(g.storedLevels, id);
   } else g.credits -= price(level, id, copy);
   if (g.order) {
     g.queue.push(task);
@@ -377,7 +408,11 @@ export function wreckSignal(g: Game) {
   return sector(c.x, c.y).some((b) => b.kind === 'wreck' && remaining(g, b) > 0);
 }
 export function missionRange(g: Game) {
-  return 460 + scanBonus(g.level.observatory) + 50 * stage(g.career.points.navigation);
+  return (
+    460 +
+    scanBonus(g.level.observatory) * copies(g.slots, 'observatory') +
+    50 * stage(g.career.points.navigation)
+  );
 }
 export function fieldSite(g: Game): Body {
   const c = cell(g.position);
@@ -428,7 +463,7 @@ function explore(g: Game, dt: number) {
       note(g, 'Recovered ' + botAt(g.bots.length - 1).name + ' · Crew of ' + g.bots.length);
     } else if (b.kind === 'field' || b.kind === 'planet') {
       g.career.probes++;
-      const units = 6 + 2 * g.level.hangar;
+      const units = 6 + 2 * g.level.hangar * copies(g.slots, 'hangar');
       g.stock.copper += units * 2;
       g.stock.titanium += units;
       note(g, 'Probe returned · ' + units * 2 + ' copper and ' + units + ' titanium');
@@ -456,7 +491,7 @@ function production(g: Game, dt: number) {
       dt * (1 + bonus(g, g.order.id === 'room' || room(g.order.id) ? 'buildBot' : 'repairBot'));
     if (g.order.left <= 0) {
       const { id } = g.order;
-      const copy = repeatable(id) && g.level[id] > 0 && g.slots[g.order.bay] === null;
+      const copy = room(id) && g.level[id] > 0 && g.slots[g.order.bay] === null;
       install(g, g.order);
       if (g.order.site) g.deck = g.order.site.deck;
       else if (room(id)) g.deck = g.bays[g.order.bay]?.deck ?? 0;
@@ -473,7 +508,14 @@ function production(g: Game, dt: number) {
         gain(g, 10, 2);
       }
       const recipe = recipes.find((r) => r.id === id && r.min === g.level[id]);
-      if (recipe && !copy) g.sell = g.sell.filter((i) => !recipe.input.includes(i));
+      if (recipe && !copy) {
+        g.sell = g.sell.filter((i) => !recipe.input.includes(i));
+        if (
+          (id === 'winder' || id === 'chamber' || id === 'forge') &&
+          !g.sell.includes(recipe.output)
+        )
+          g.sell.push(recipe.output);
+      }
       g.order = g.queue.shift() ?? null;
       unload(g);
       note(g, equipment[id].name + ' installed');
@@ -550,6 +592,7 @@ export function tick(g: Game, input: Controls, dt: number) {
     gain(g, 3, 0.5);
   }
   extract(g, dt);
+  supply(g, dt);
   production(g, dt);
   explore(g, dt);
   const completed = advanceCareer(g, dt);

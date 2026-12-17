@@ -146,6 +146,16 @@ export const miners = {
     2,
   ),
   ...flightTools,
+  auxiliary: tool(
+    'Mining cannon',
+    65,
+    1,
+    'Additional mining cannon · 1 ore per shot',
+    '#f9ce93',
+    1.85,
+    420,
+    1,
+  ),
 };
 export type Miner = keyof typeof miners;
 export function isMiner(id: string): id is Miner {

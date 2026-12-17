@@ -28,7 +28,7 @@ import {
 } from './designs.ts';
 import {
   available,
-  batchSize,
+  copies,
   equipment,
   gardenCapacity,
   type Level,
@@ -40,7 +40,6 @@ import {
   room,
   roomStats,
   scanBonus,
-  specialists,
   type Upgrade,
   upgrades,
 } from './equipment.ts';
@@ -50,6 +49,7 @@ import {
   launch,
   missionRange,
   newGame,
+  nextExpedition,
   note,
   order,
   planned,
@@ -78,6 +78,19 @@ import {
   unload,
   unlocked,
 } from './industry.ts';
+import {
+  amountText,
+  buyFleet,
+  type FleetItem,
+  type Perk,
+  perks,
+  prestige,
+  saleMultiplier,
+  unlockPerk,
+} from './legacy.ts';
+import {
+  default as LegacyPanel,
+} from './LegacyPanel.vue';
 import {
   isMiner,
   miners,
@@ -108,6 +121,7 @@ import {
 import {
   createView,
 } from './view.ts';
+const emit = defineEmits<{ relaunch: [] }>();
 const canvas = ref<HTMLCanvasElement>(),
   overlay = ref<HTMLCanvasElement>();
 const warning = ref('');
@@ -276,6 +290,7 @@ function placeRoom(site: Bay) {
 const category = ref('Ship');
 const level = computed(() => rank(g.career.xp));
 const goal = computed(() => objective(g));
+const stars = computed(() => prestige(g));
 const mapOffset = reactive({ x: 0, y: 0 });
 const mark = ref<{ x: number; y: number; title: string } | null>(null);
 const course = computed(() => {
@@ -343,9 +358,9 @@ const here = computed(() => {
   return { x, y };
 });
 const biome = computed(() => profile(here.value.x, here.value.y));
-const watts = computed(() => power(g.level, g.slots));
+const watts = computed(() => power(g.level, g.slots, g.mounts));
 const plan = computed(() => planned(g));
-const free = computed(() => power(plan.value.level, plan.value.slots).free);
+const free = computed(() => power(plan.value.level, plan.value.slots, plan.value.mounts).free);
 const speed = computed(() => Math.hypot(g.velocity.x, g.velocity.y) / 10);
 const loadCount = computed(() => amount(g.pod));
 const manifest = computed(() => items.filter((i) => unlocked(g, i)));
@@ -354,7 +369,9 @@ const contacts = computed(() =>
     .filter(
       (b) =>
         distance(b, g.position) < Math.max(620, missionRange(g) + 100) &&
-        (b.kind !== 'wreck' || distance(b, g.position) < 330 + scanBonus(g.level.observatory)),
+        (b.kind !== 'wreck' ||
+          distance(b, g.position) <
+            330 + scanBonus(g.level.observatory) * copies(g.slots, 'observatory')),
     )
     .sort((a, b) => distance(a, g.position) - distance(b, g.position)));
 const map = computed(() => {
@@ -399,7 +416,7 @@ function choose(i: Item) {
   unload(g);
 }
 function buy(id: Upgrade, bay?: number) {
-  if (isMiner(id) && plan.value.level[id]) {
+  if (panel.value === 'Upgrade' && isMiner(id) && plan.value.level[id]) {
     order(g, id, plan.value.mounts.indexOf(id), true);
     return;
   }
@@ -444,7 +461,7 @@ const action = (b: Body) =>
       : b.kind === 'wreck'
         ? 'Salvage'
         : 'Scan';
-const stored = (id: Upgrade) => isMiner(id) && g.stowed.includes(id);
+const stored = (id: Upgrade) => panel.value === 'Build' && isMiner(id) && g.stowed.includes(id);
 const copyOf = (id: Upgrade) =>
   panel.value === 'Build' && repeatable(id) && plan.value.level[id] > 0;
 const cost = (id: Upgrade) => (stored(id) ? 0 : price(plan.value.level, id, copyOf(id)));
@@ -463,7 +480,7 @@ function describeLevel(id: Upgrade, stats: Level) {
       ' slots · ' +
       duration(g, stats).toFixed(2) +
       ' s · +' +
-      premium(stats, g.sales, g.career) +
+      premium(stats, g.sales, g.career, plan.value.slots) +
       '% sales'
     );
   if (id === 'cannon') return '+' + cycleBonus(stats.cannon) + '% reload rate for all tools';
@@ -500,7 +517,7 @@ const choices = computed(() =>
         ? 'Next · ' + next
         : (e.info[tier] ?? e.info.at(-1)) + (e.watts > 0 && !tier ? ' · ' + e.watts + ' kW' : '');
       const reason =
-        isMiner(id) && !tier && !plan.value.mounts.includes(null)
+        isMiner(id) && panel.value === 'Build' && !plan.value.mounts.includes(null)
           ? 'Store a cannon in Upgrade to free a mount'
           : available(
             plan.value.level,
@@ -508,6 +525,7 @@ const choices = computed(() =>
             id,
             stored(id) ? Infinity : g.credits,
             copyOf(id),
+            plan.value.mounts,
           );
       const bay = isMiner(id) ? g.mounts.indexOf(id) : room(id) ? plan.value.slots.indexOf(id) : -1;
       const position = bay < 0 ? '' : isMiner(id) ? points[bay]?.name : address(bay);
@@ -519,13 +537,15 @@ const choices = computed(() =>
         bay,
         position:
           repeatable(id) && tier
-            ? plan.value.slots.filter((s) => s === id).length + ' installed · shared tier ' + tier
+            ? (isMiner(id) ? plan.value.mounts : plan.value.slots).filter((s) => s === id).length +
+              ' installed or queued · shared tier ' +
+              tier
             : position,
         info: copyOf(id)
-          ? 'New bay · ' +
+          ? (isMiner(id) ? 'Independent fire' : 'Additional capacity') +
+            ' · ' +
             e.watts +
-            ' kW · ' +
-            (id === 'smelter' ? batchSize(tier) + ' per batch' : specialists(tier) + ' specialists')
+            ' kW · Shared upgrades'
           : info,
         reason,
         cost: cost(id),
@@ -644,8 +664,34 @@ function zoom(delta: number) {
 let raf = 0,
   last = 0,
   savedAt = 0;
+function hire(id: FleetItem) {
+  if (!buyFleet(g, id)) return;
+  note(g, id === 'drones' ? 'Belt drone online' : 'Trade route opened');
+  audio.play('solar_panel_deploy');
+  save();
+}
+function unlockLegacy(id: Perk) {
+  if (!unlockPerk(g, id)) return;
+  note(g, perks[id][0] + ' · Permanent upgrade');
+  audio.play('solar_panel_deploy');
+  save();
+}
+let relaunching = false;
+function depart() {
+  if (warning.value || relaunching) return;
+  const next = nextExpedition(g);
+  if (!next) return;
+  try {
+    localStorage.setItem(saveKey, JSON.stringify(next));
+  } catch {
+    note(g, 'Could not save the new expedition · Current ship kept');
+    return;
+  }
+  relaunching = true;
+  emit('relaunch');
+}
 function save() {
-  if (warning.value) return;
+  if (warning.value || relaunching) return;
   try {
     localStorage.setItem(saveKey, JSON.stringify(g));
     savedAt = g.time;
@@ -843,7 +889,7 @@ onUnmounted(() => {
         class="wallet"
         @click="toggle('Build')"
       >
-        <span><small>POWER</small>{{ watts.used }} / {{ watts.total }} kW</span><span><small>CREDITS</small><b>⬡</b> {{ g.credits.toLocaleString() }}</span>
+        <span><small>POWER</small>{{ watts.used }} / {{ watts.total }} kW</span><span><small>CREDITS</small><b>⬡</b> {{ amountText(g.credits) }}</span>
       </button>
       <button
         v-if="!warning && g.until <= g.time && !wreckSignal(g)"
@@ -1045,6 +1091,8 @@ onUnmounted(() => {
         v-if="panel === 'Research'"
         :game="g"
         @focus="g.career.focus = $event"
+        @depart="depart"
+        @unlock="unlockLegacy"
       />
       <template
         v-else-if="panel === 'Sales pod'"
@@ -1054,12 +1102,15 @@ onUnmounted(() => {
         >
           <strong>{{
             g.trip ? 'In transit' : loadCount + ' / ' + capacity(g) + ' slots'
-          }}</strong><b>⬡ {{ quote(g) }}</b>
+          }}</strong><b>⬡ {{ amountText(quote(g)) }}</b>
         </div>
         <p>Choose what Pip loads. Clear a check to keep that item for production.</p>
         <small>Auto-send · {{ duration(g).toFixed(1) }} s round trip · +{{
-          premium(g.level, g.sales, g.career)
+          premium(g.level, g.sales, g.career, g.slots)
         }}% sale premium</small>
+        <small
+          v-if="saleMultiplier(g) > 1"
+        >Fleet &amp; prestige · ×{{ saleMultiplier(g).toFixed(2) }} on new departures</small>
         <div
           class="switch"
         >
@@ -1096,6 +1147,10 @@ onUnmounted(() => {
           {{ g.trip ? 'Returns in ' + Math.ceil(g.trip) + 's' : 'Send now' }}
         </button>
         <h3>Production</h3>
+        <p>
+          Each step runs automatically. New machines reserve their inputs by default. Check a
+          product above to sell it instead.
+        </p>
         <div
           v-for="r in recipes.slice().reverse()"
           :key="r.output"
@@ -1366,7 +1421,7 @@ onUnmounted(() => {
             <button
               v-for="cat in panel === 'Build'
                 ? ['Rooms', 'Mining', 'Hull']
-                : ['Ship', 'Rooms', 'Mining']"
+                : ['Ship', 'Rooms', 'Mining', 'Fleet']"
               :key="cat"
               :class="{ active: category === cat }"
               @click="category = cat"
@@ -1401,12 +1456,18 @@ onUnmounted(() => {
           >
             {{
               panel === 'Build'
-                ? 'Pick a mining tool, then select its mount.'
-                : 'Tools fire automatically. Stats include queued upgrades. Storing and refitting keep all levels.'
+                ? 'Choose a tool and a free mount. You can install multiple copies of any cannon.'
+                : 'All matching tools share upgrades. Store individual mounts and refit them for free.'
             }}
           </p>
+          <LegacyPanel
+            v-if="category === 'Fleet'"
+            :game="g"
+            fleet
+            @hire="hire"
+          />
           <p
-            v-if="!choices.length"
+            v-else-if="!choices.length"
           >
             {{
               panel === 'Build'
@@ -1515,14 +1576,19 @@ onUnmounted(() => {
                 </svg>
               </span>
             </button>
-            <button
-              v-if="isMiner(e.id) && e.bay >= 0"
-              class="store"
-              :disabled="e.level !== g.level[e.id]"
-              @click="stow(g, e.bay)"
+            <template
+              v-if="panel === 'Upgrade' && isMiner(e.id)"
             >
-              Store {{ e.name }}
-            </button>
+              <button
+                v-for="i in g.mounts.flatMap((tool, index) => (tool === e.id ? [index] : []))"
+                :key="i"
+                class="store"
+                :disabled="g.order?.id === e.id || g.queue.some((job) => job.id === e.id)"
+                @click="stow(g, i)"
+              >
+                Store {{ e.name }} · {{ points[i]?.name }}
+              </button>
+            </template>
           </template>
         </template>
       </template>
@@ -1589,8 +1655,8 @@ onUnmounted(() => {
           :disabled="!!probe || !remaining(g, fieldSite(g))"
           @click="interact(fieldSite(g))"
         >
-          <span>Sector probe<small>Once per sector · {{ 12 + 4 * g.level.hangar }} copper +
-            {{ 6 + 2 * g.level.hangar }} titanium</small></span><b>{{
+          <span>Sector probe<small>Once per sector · {{ 12 + 4 * g.level.hangar * copies(g.slots, 'hangar') }} copper +
+            {{ 6 + 2 * g.level.hangar * copies(g.slots, 'hangar') }} titanium</small></span><b>{{
             probe
               ? Math.ceil(probe.left) + 's'
               : remaining(g, fieldSite(g))
@@ -1710,8 +1776,9 @@ onUnmounted(() => {
           v-if="g.level.garden"
           class="line"
         >
-          <span>Garden · {{ g.garden.meals }} / {{ gardenCapacity(g.level.garden) }} meals<small>{{ g.garden.phase }} {{ g.garden.left > 0 ? Math.ceil(g.garden.left) + 's' : '' }} ·
-            Served at breakfast, lunch and supper</small>
+          <span>Garden · {{ g.garden.meals }} /
+            {{ gardenCapacity(g.level.garden) * copies(g.slots, 'garden') }} meals<small>{{ g.garden.phase }} {{ g.garden.left > 0 ? Math.ceil(g.garden.left) + 's' : '' }} ·
+              Served at breakfast, lunch and supper</small>
             <small
               v-if="g.garden.buff > 0"
             >Fed · +25% XP · +15% production · {{ Math.ceil(g.garden.buff) }}s</small></span>
@@ -1766,7 +1833,9 @@ onUnmounted(() => {
             :d="paths[tab]"
           /></svg><span>{{ tab }}<small
             v-if="tab === 'Sales pod'"
-          >{{ status }}</small></span>
+          >{{ status }}</small><small
+            v-else-if="tab === 'Research' && (stars.pending || stars.available)"
+          >✦ Prestige</small></span>
         </button>
       </nav>
       <button

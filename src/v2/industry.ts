@@ -1,6 +1,7 @@
 import {
   actuatorSpeed,
   batchSize,
+  copies,
   equipment,
   gardenCapacity,
   type Level,
@@ -30,6 +31,9 @@ export const goods = {
   titaniumBar: { name: 'Titanium bar', value: 10, color: '#dfbdff' },
   circuit: { name: 'Circuit', value: 21, color: '#64ffe4' },
   core: { name: 'Drive core', value: 55, color: '#ffda62' },
+  coil: { name: 'Flux coil', value: 105, color: '#f8a65b' },
+  ion: { name: 'Ion drive', value: 210, color: '#64c8ff' },
+  jump: { name: 'Jump drive', value: 460, color: '#a4f0cd' },
 };
 export type Item = keyof typeof goods;
 export const items = Object.keys(goods) as Item[];
@@ -43,6 +47,9 @@ export function cargo() {
     titaniumBar: 0,
     circuit: 0,
     core: 0,
+    coil: 0,
+    ion: 0,
+    jump: 0,
   };
 }
 export type Cargo = ReturnType<typeof cargo>;
@@ -53,6 +60,9 @@ export function value(load: Cargo) {
   return items.reduce((n, i) => n + load[i] * goods[i].value, 0);
 }
 export const recipes: { id: Machine; min: number; input: Item[]; output: Item }[] = [
+  { id: 'forge', min: 1, input: ['ion'], output: 'jump' },
+  { id: 'chamber', min: 1, input: ['coil'], output: 'ion' },
+  { id: 'winder', min: 1, input: ['core'], output: 'coil' },
   { id: 'assembly', min: 1, input: ['circuit', 'titaniumBar'], output: 'core' },
   { id: 'press', min: 1, input: ['ironBar', 'copperBar'], output: 'circuit' },
   { id: 'smelter', min: 3, input: ['titanium'], output: 'titaniumBar' },
@@ -82,7 +92,14 @@ import {
   heldAbove,
   same,
 } from './layout.ts';
+import {
+  type Fleet,
+  type Legacy,
+  saleMultiplier,
+} from './legacy.ts';
 export type Factory = {
+  legacy: Legacy;
+  fleet: Fleet;
   level: Level;
   design?: number;
   slots: (Room | null)[];
@@ -113,10 +130,15 @@ export type Factory = {
   fragments: (Point & { item: Ore; caught?: boolean; source?: string; count?: number })[];
 };
 export const capacity = (f: Factory, level = f.level) =>
-  18 + Math.min(4, level.pod) * 2 + level.pod + level.freight * 2;
+  18 + Math.min(4, level.pod) * 2 + level.pod + level.freight * 2 * copies(f.slots, 'freight');
 export const dispatchLoad = (f: Factory) => Math.min(f.dispatchAt || Infinity, capacity(f));
-export const premium = (level: Factory['level'], sales = 0, career?: Career) =>
-  5 * level.freight +
+export const premium = (
+  level: Factory['level'],
+  sales = 0,
+  career?: Career,
+  slots: Factory['slots'] = [],
+) =>
+  5 * level.freight * copies(slots, 'freight') +
   Math.max(0, level.pod - 4) +
   2 * Math.max(0, trained('trading', sales, career) - skills.trading.basic);
 export function duration(f: Factory, level = f.level) {
@@ -217,6 +239,7 @@ function delivery(
     1 +
     trained('carrying', f.career.deliveries, f.career) * 0.1 +
     actuatorSpeed(f.level.pip) / 100 +
+    0.15 * f.legacy.perks.industry +
     stage(f.career.points.transport) * 0.1 +
     serviceSpeed(f.level.workshop) / 100 +
     (frameAt(n) === 'universal' ? 0.3 : 0) +
@@ -236,7 +259,7 @@ function transfer(f: Factory, n: number) {
   const patch = f.garden;
   if (
     f.level.garden &&
-    patch.meals < gardenCapacity(f.level.garden) &&
+    patch.meals < gardenCapacity(f.level.garden) * copies(f.slots, 'garden') &&
     patch.left <= 0 &&
     !f.bots.some((j) => j?.to === 'garden')
   )
@@ -286,7 +309,7 @@ export function manage(f: Factory, dt: number) {
     if (!f.trip) {
       paid = f.quote;
       f.credits += paid;
-      f.career.cores += f.pod.core;
+      f.career.cores += f.pod.core + f.pod.coil + f.pod.ion + f.pod.jump;
       f.career.earned += paid;
       f.sales++;
       f.pod = cargo();
@@ -304,6 +327,7 @@ export function manage(f: Factory, dt: number) {
         dt *
           (1 +
             productionSpeed(f.level[id]) / 100 +
+            0.15 * f.legacy.perks.industry +
             frameBonus(f, 'maintenance') +
             0.1 * stage(f.career.points.automation) +
             (garden.buff > 0 ? 0.15 : 0)),
@@ -324,8 +348,8 @@ export function manage(f: Factory, dt: number) {
           garden.left = 72 / (plantingRate(f.level.garden) * (1 + bonus(f, 'utilityBot')));
         } else if (garden.phase === 'harvest') {
           garden.meals = Math.min(
-            gardenCapacity(f.level.garden),
-            garden.meals + batchSize(f.level.garden),
+            gardenCapacity(f.level.garden) * copies(f.slots, 'garden'),
+            garden.meals + batchSize(f.level.garden) * copies(f.slots, 'garden'),
           );
           garden.phase = 'plant';
         }
@@ -380,7 +404,8 @@ export function quote(f: Factory) {
     ? f.quote
     : Math.round(
       items.reduce((n, i) => n + unit(f, i) * f.pod[i], 0) *
-          (1 + premium(f.level, f.sales, f.career) / 100),
+          (1 + premium(f.level, f.sales, f.career, f.slots) / 100) *
+          saleMultiplier(f),
     );
 }
 export function nameOf(f: Factory, i: Item) {

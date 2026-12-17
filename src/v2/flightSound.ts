@@ -85,6 +85,7 @@ export function rewardCue(category: string): FeedbackKind {
   switch (category) {
     case 'Salvage complete':
       return 'salvage';
+    case 'Prestige available':
     case 'Level up':
       return 'level';
     case 'Family memory':

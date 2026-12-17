@@ -4,9 +4,19 @@ import {
   ref,
 } from 'vue';
 
+import {
+  copies,
+} from './equipment.ts';
 import type {
   Game,
 } from './game.ts';
+import {
+  type Perk,
+  prestige,
+} from './legacy.ts';
+import {
+  default as LegacyPanel,
+} from './LegacyPanel.vue';
 import {
   fields,
   goals,
@@ -23,7 +33,7 @@ import {
   thresholds,
 } from './progression.ts';
 const props = defineProps<{ game: Game }>();
-defineEmits<{ focus: [id: Study] }>();
+defineEmits<{ focus: [id: Study]; depart: []; unlock: [id: Perk] }>();
 const page = ref('Projects');
 const c = computed(() => props.game.career);
 const level = computed(() => rank(c.value.xp));
@@ -98,22 +108,31 @@ const projects = computed(() =>
       class="switch"
     >
       <button
-        v-for="tab in ['Projects', 'Skills', 'Missions']"
+        v-for="tab in ['Projects', 'Skills', 'Missions', 'Prestige']"
         :key="tab"
         :class="{ chosen: page === tab }"
         @click="page = tab"
       >
-        {{ tab }}
+        {{ tab
+        }}{{
+          tab === 'Prestige' && (prestige(game).pending || prestige(game).available) ? ' ✦' : ''
+        }}
       </button>
     </div>
+    <LegacyPanel
+      v-if="page === 'Prestige'"
+      :game="game"
+      @depart="$emit('depart')"
+      @unlock="$emit('unlock', $event)"
+    />
     <template
-      v-if="page === 'Projects'"
+      v-else-if="page === 'Projects'"
     >
       <p>
         Choose a focus. Mining, trade, production and exploration fund it automatically.
         {{
           game.level.lab
-            ? 'Lab adds ' + game.level.lab * 5 + ' RP/min.'
+            ? 'Lab adds ' + game.level.lab * 5 * copies(game.slots, 'lab') + ' RP/min.'
             : 'Build a lab to earn extra RP.'
         }}
       </p>
@@ -322,7 +341,7 @@ em {
 }
 .switch button {
   text-align: center;
-  font-size: 13px;
+  font-size: clamp(10px, 3vw, 13px);
   padding: 10px 0;
   border-bottom: 2px solid transparent;
   color: #adbec9;

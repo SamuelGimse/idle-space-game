@@ -285,7 +285,7 @@ describe('V2 mining mounts and receipts', () => {
     const g = newGame();
     expect(g.mounts).toHaveLength(10);
     expect(points).toHaveLength(10);
-    expect(Object.keys(miners)).toHaveLength(18);
+    expect(Object.keys(miners)).toHaveLength(19);
     g.credits = 500;
     g.sell = [];
     expect(order(g, 'beam', 10)).toBe(false);
@@ -575,7 +575,7 @@ describe('Odyssey progression', () => {
   });
   it('all mounted tools can queue individual tiers, stay powered once and retain the tier after refit', () => {
     const ids = Object.keys(miners) as Miner[];
-    expect(ids).toHaveLength(18);
+    expect(ids).toHaveLength(19);
     for (const id of ids) {
       const g = newGame();
       g.credits = 100000;
@@ -742,7 +742,7 @@ describe('V2 long-term mining and freight', () => {
       expect(path).toHaveLength(31);
       paths.add(path.join('/'));
     }
-    expect(paths.size).toBe(19);
+    expect(paths.size).toBe(20);
   });
   function volley(id: FlightTool, level: number) {
     const g = newGame();

@@ -17,7 +17,7 @@ Startskipet har én sentrert motor, to små maskinplasser, last og lugar. Kjøkk
 
 - Odyssey er valgt ved første åpning av denne utgaven. Eldre V2-lagringer får dette utseendet én gang. Startpanelet har tre felt og gir 4 kW. De tre første effektivitetsoppgraderingene folder ut to felt til på hvert panel. Build → Hull → Starter panel flytter startpanelet gratis mellom sidene. Nye paneler monteres vinkelrett på babord eller styrbord side. Salgspoden har gullfolie og egen sluse. Motorene har blått eksoslys.
 - Skroget åpnes ved 1,4× zoom og lukkes igjen ved 1,25×. V eller lagknappen bytter visning manuelt. I Build → Hull kan du bla gratis mellom ti spillbare visuelle stiler. Hver har egen 3D-geometri, materialer og lys. De deler lager, produksjon, oppgraderinger og lagring. Odyssey har egen romplan med glassbro og en utvendig sluse for hvert maskinrom. Valget endrer ingen verdier i økonomien.
-- Ti ekstra festepunkter kan fylles fra et utvalg på 18 gruveverktøy. Legg en montert kanon på lager med Store under Upgrade for å frigjøre festet og effekten. Mekanikerne kan montere den gratis på nytt fra Build. Hver type har egen rekkevidde, rytme og utvinning. Prioritert mål gjelder alle innen rekkevidde. Asteroiden krymper og avgir steinsplinter. Kun malmbitene som når skipet vises som plussmeldinger og går inn på lager.
+- Ti ekstra festepunkter kan fylles fra et utvalg på 19 gruveverktøy. Build → Mining lar deg montere flere av samme type, også ekstra Mining Cannon. Hver kanon har egen skuddtakt og eget feste. Eksemplarer av samme type deler oppgraderinger. Den faste startkanonen oppgraderes separat. Legg en montert kanon på lager med Store under Upgrade for å frigjøre festet og effekten. Mekanikerne kan montere den gratis på nytt fra Build. Hver type har egen rekkevidde, rytme og utvinning. Prioritert mål gjelder alle innen rekkevidde. Asteroiden krymper og avgir steinsplinter. Kun malmbitene som når skipet vises som plussmeldinger og går inn på lager.
 
 ## Fra malm til salg
 
@@ -31,8 +31,11 @@ I starten selges rå malm til faste priser. Målet er 10–15 minutter med aktiv
 | Smelter III | Også titanmalm → titanstang | 10 |
 | Komponentpresse | Jernstang + kobberstang → krets | 21 |
 | Monteringsmaskin | Krets + titanstang → drivkjerne | 55 |
+| Spolevikler | Drivkjerne → fluksspole | 105 |
+| Ionekammer | Fluksspole → ionemotor | 210 |
+| Hoppmotorsmie | Ionemotor → hoppmotor | 460 |
 
-Hver råvare følger én produksjonslinje. Forskning forbedrer utgaven og verdien automatisk med samme innsatsvarer. Utvinning og varetransport gir bedre ferdigheter ved bruk. Metallurgi øker verdien på alle foredlede varer i tre trinn, også varer på lager. Prisen for en utsendt pod er låst.
+Hver råvare følger én produksjonslinje. Forskning forbedrer utgaven og verdien automatisk med samme innsatsvarer. Utvinning og varetransport gir bedre ferdigheter ved bruk. Metallurgi øker verdien på alle foredlede varer ved hvert nytt trinn, også varer på lager. Prisen for en utsendt pod er låst.
 
 Siste avklaring om salg gjelder hele lageret. Spillet fjerner automatisk salgskrysset for innsatsvarer når en ny oppskrift blir tilgjengelig. Du kan krysse dem av igjen. Lasting prioriteres når det er plass i en tilkoblet pod. Ledige materialer kan fortsatt brukes mens poden er borte. Uten kobber blir usolgte jernstenger liggende til pressen kan bruke dem.
 
@@ -58,7 +61,7 @@ I Build → Hull → Hull extension viser gult på plantegningen hvor bestilling
 
 Rom kjøpes fra Build → Rooms. Alle kan forbedres til nivå 25 fra Upgrade → Rooms. Smelteverk, presse og monteringsmaskin foredler varene. Laboratoriet øker forskningsfarten, verkstedet bygger ekstra boter ved bestemte nivåer, observatoriet utvider rekkevidden, hangaren øker sondelasten og fraktterminalen gir større pod og bedre priser. Grunnskipet har også oppgraderinger av lugar, bro og transportboter.
 
-Flere smelteverk og verksteder kan bygges. Hver kopi krever en egen plass og egen strøm, og alle av samme type deler oppgraderingsnivå. Produksjonsmaskiner behandler ett, to eller tre sett med råvarer på de første nivåene. Deretter kommer et ekstra sett hvert tredje nivå og høyere fart ved hvert kjøp. Smelteverk har separate køer. Verkstedene gir opptil seks boter hver og øker transportfarten.
+Alle seks produksjonsmaskiner og alle seks støtterom kan bygges flere ganger. Hver kopi krever en egen plass og egen strøm, og alle av samme type deler oppgraderingsnivå. Produksjonsmaskiner behandler ett, to eller tre sett med råvarer på de første nivåene. Deretter kommer et ekstra sett hvert tredje nivå og høyere fart ved hvert kjøp. Hver produksjonsmaskin har egen kø og plass til én ferdig serie. Hager deler vekstsyklus, og flere hager gir større avling. Verkstedene gir opptil seks boter hver og øker transportfarten.
 
 Pip og de andre botene patruljerer i ledige perioder. Tiden regnes ut fra hele reisen, inkludert etasjeskift og returen til patruljeruten. De kan frakte opptil tre varer per tur til poden, kurérer tar seks. Crew → Bot roster viser sju spesialiteter, gjeldende oppdrag og medaljer for første vellykkede levering. Boter etter Pip får også ett av seks understell i fast rekkefølge. Vedlikeholdsboten øker produksjonsfarten, kartleggingsdronen korter ned undersøkelser, kuréren øker nyttelasten, restaurerte boter henter titan fra vrak, universalboten frakter raskere og kombidronen hjelper til med både gruvedrift og berging. I Hydroponic garden sår, vanner og høster botene mat til måltidene. Et måltid gir 25 % ekstra XP og 15 % ekstra produksjonsfart i fire minutter.
 
@@ -66,7 +69,7 @@ Pip og de andre botene patruljerer i ledige perioder. Tiden regnes ut fra hele r
 
 Motor, reaktor og botmotorer har 30 trinn. Solcelleeffektivitet, bro og lugar har 25. Med startpanelet er det mulig å ha 15 solcellepaneler. Senere oppgraderinger forbedrer ytelsen innenfor den eksisterende 3D-modellen. Verkstedene gir én bot per nivå til og med nivå 3 og videre ved nivå 10, 17 og 24. Hvert nivå etter det første øker også transportfarten.
 
-Upgrade → Mining viser ytelsen med bestillinger i kø og hva neste kjøp gir. Startkanonen går fra 0 til 30 og de 18 ekstraverktøyene fra 1 til 31. Verktøyene beholder nivået ved lagring og remontering. Mining cycle har 40 felles trinn. Prisene vokser raskere etter de første fem kjøpene.
+Upgrade → Mining viser ytelsen med bestillinger i kø og hva neste kjøp gir. Startkanonen går fra 0 til 30 og de 19 ekstraverktøyene fra 1 til 31. Verktøyene beholder nivået ved lagring og remontering. Mining cycle har 40 felles trinn. Prisene vokser raskere etter de første fem kjøpene.
 
 - Ricochet starter med to sprett og får ett nytt per nivå. Den velger først nye steiner og kan deretter sprette tilbake til steiner med malm igjen.
 - Seeker starter med én rakett, får én ekstra på nivå 2 og 3 og deretter hver tredje gang, opptil 12. De flyr i separate spiraler og søker nytt mål når en stein går tom.
@@ -78,7 +81,15 @@ Upgrade → Ship gir salgspoden 120 trinn. De første fire gir tre plasser hver 
 
 Research → Projects har fem fagfelt med 16 trinn. Det fjerde trinnet oppfyller fortsatt Odyssey-målet. Første trinn krever 100 RP, det fjerde 1 400 RP og det siste 304 000 RP i feltet. Utvinning, automatisering, logistikk, utforsking og handel har hver sin bonus. Velg hvilket felt som får poengene. Arbeidet fortsetter automatisk på neste uferdige felt. Laboratoriet gir ekstra poeng mens spillet går. Metallurgi forbedrer varene automatisk etter 150, 300 og 450 produksjonspoeng og deretter med økende mellomrom til Mk 20 ved 390 000 poeng. Hver foredlet enhet gir ett poeng og hver fullført skanning gir ti.
 
-Skills viser fem ferdigheter med 30 trinn hver. Første trinn krever henholdsvis 400 utvunne malmenheter, 200 botleveranser, 48 nye sektorer, 20 salg eller 6 ekspedisjoner. Etter grunntrinnene øker kravet per nivå. Eldre lagringer får overført opptjente nivåer og fremdrift uten å endre faktisk antall salg, leveranser eller utvunnet malm. Handelsnivå 6–30 gir to prosentpoeng bedre salgspris per nivå. Flyging til nye sektorer, utvinning, produksjon, salg, installasjon og ekspedisjoner gir XP. Hvert nytt nivå gir fem forskningspoeng. Missions gir 15 mål i rekkefølge og tar hensyn til arbeid gjort før målet ble aktivt. Etter siste mål gir hver tjuende solgte drivkjerne utover de første ti en ny fraktbonus på 600 kreditter og 200 grunn-XP.
+Skills viser fem ferdigheter med 30 trinn hver. Første trinn krever henholdsvis 400 utvunne malmenheter, 200 botleveranser, 48 nye sektorer, 20 salg eller 6 ekspedisjoner. Etter grunntrinnene øker kravet per nivå. Eldre lagringer får overført opptjente nivåer og fremdrift uten å endre faktisk antall salg, leveranser eller utvunnet malm. Handelsnivå 6–30 gir to prosentpoeng bedre salgspris per nivå. Flyging til nye sektorer, utvinning, produksjon, salg, installasjon og ekspedisjoner gir XP. Hvert nytt nivå gir fem forskningspoeng. Missions gir 15 mål i rekkefølge og tar hensyn til arbeid gjort før målet ble aktivt. Etter de første ti solgte drivkjernene teller også fluksspoler, ionemotorer og hoppmotorer i fraktoppdragene. De to første krever 20 enheter hver og gir 600 kreditter og 200 grunn-XP. Deretter øker kravet med fem enheter og betalingen med to kreditter per enhet for hvert oppdrag.
+
+## Flåte og prestisje
+
+Upgrade → Fleet åpner etter første smelteverk. Hver gruvedrone leverer ett jern, ett kobber og ett titan til lageret hvert 30. sekund mens spillet går. Første drone koster 240 kreditter og prisen øker med 45 % per kjøp. Første handelsrute koster 1 200 kreditter og prisen øker med 32 %. Hver rute ganger salgsverdien med 1,10 og hver tiende gir i tillegg en faktor på 1,50. Verken droner eller ruter har fast nivågrense.
+
+Research → Prestige viser stjernene en frivillig omstart gir. Stjerne nummer n krever 10 000 × n² kreditter i samlede betalte podsalg. Salg utover grensen teller videre. Bare nye stjerner kan hentes, og spilleren må bekrefte før skipet erstattes. Stjernene gir 10 prosentpoeng høyere salgspris hver selv etter at de er brukt.
+
+Et nytt skip beholder familie, Pip, utseende, innstillinger, stjerner, salgshistorikk for prestisje og permanente fordeler. Rom, varer, aktive oppdrag, ferdigheter, forskning, flåte og vanlige oppgraderinger starter på nytt. Hvert trinn i en permanent fordel koster like mange stjerner som trinnnummeret. Velg mellom 180 kreditter nå og ved hver ny start, én fast gruvedrone, 15 % høyere bot- og produksjonsfart eller 15 % mer forskning fra aktivitet.
 
 ## Utforsking
 
@@ -88,7 +99,7 @@ Radar og sektorkart beholdes. All flyging er manuell. V1s biomer og koordinatsys
 
 Trykk M eller bruk høyttaleren under zoomknappene. Lyd er av første gang. Lydmikseren vises ved berøring, peker eller tastaturfokus. Volume styrer hele miksen. Mining styrer gruveverktøy og treff, Ore styrer innsamling, Ship styrer motor, mannskap, maskiner og radar, og Rewards styrer belønninger og salg. Volum og demping huskes separat fra spillet, og etter gjenåpning starter lyden først ved brukerhandling.
 
-V2 lager 54 stereolyder lokalt, inkludert fire sammenhengende lydsløyfer. En bakgrunnstråd forbereder lydene ved aktivering. Ved behov kan spillet også lage enkeltlyder direkte. De opprinnelige OGG-filene er bevart i V1. Milepæler får lyd når det aktuelle kortet vises. Berging viser serienummer, opphav, egenskaper og en kort historie. Crew → Recent rewards lagrer de siste 48 kortene. De kan åpnes igjen uten å gi dobbel belønning. Gruveverktøyene har i tillegg egne korte trefflyder. Du hører motorpådrag, innsamling, salg, sjeldne signaler, oppdrag, installasjoner, forskning og nivåer. Åpne Radar for manuell ping. I interiøret med V høres også skipet, skritt, botene, sveising, sluser og aktivt maskineri. Stjernene har ingen lydkulisse eller kontinuerlig musikk.
+V2 lager 55 stereolyder lokalt, inkludert fire sammenhengende lydsløyfer. En bakgrunnstråd forbereder lydene ved aktivering. Ved behov kan spillet også lage enkeltlyder direkte. De opprinnelige OGG-filene er bevart i V1. Milepæler får lyd når det aktuelle kortet vises. Berging viser serienummer, opphav, egenskaper og en kort historie. Crew → Recent rewards lagrer de siste 48 kortene. De kan åpnes igjen uten å gi dobbel belønning. Gruveverktøyene har i tillegg egne korte trefflyder. Du hører motorpådrag, innsamling, salg, sjeldne signaler, oppdrag, installasjoner, forskning og nivåer. Åpne Radar for manuell ping. I interiøret med V høres også skipet, skritt, botene, sveising, sluser og aktivt maskineri. Stjernene har ingen lydkulisse eller kontinuerlig musikk.
 
 Ved bytte til en skjult fane stopper lydene. Ved retur starter bare løpende aktivitet på nytt. Korte lyder har en felles grense på tre samtidige avspillinger. Det er ingen lydkø i lagrede spill.
 

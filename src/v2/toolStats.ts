@@ -39,6 +39,11 @@ export function profile(id: Miner | null, n: number) {
       reach += 12 * n;
       count += every(5);
       break;
+    case 'auxiliary':
+      rate = 10 * n;
+      reach += 10 * n;
+      count += every(4);
+      break;
     case 'pellet':
       rate = 8 * n;
       count += every(2);

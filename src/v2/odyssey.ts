@@ -559,6 +559,21 @@ function machineCover(id: Machine, level: number) {
         p.disc(steel, s * 9, 0, 21, 6, 2);
         p.disc(cold, s * 9, 0, 22.3, 2, 1);
       }
+    } else if (id === 'winder') {
+      p.barrel(dark, 0, 0, 18, 32, 8);
+      for (let x = -12; x <= 12; x += 4) p.rim(brass, x, 0, 18, 8, 1.4);
+    } else if (id === 'chamber') {
+      for (const s of twoSides) {
+        p.barrel(graphite, 0, s * 7, 19, 30, 6);
+        p.barrel(cold, 0, s * 7, 19, 17, 6.3);
+        for (const x of [-9, 0, 9]) p.rim(steel, x, s * 7, 19, 6.4, 1);
+      }
+    } else if (id === 'forge') {
+      p.disc(graphite, 0, 0, 19, 15, 6);
+      p.disc(amber, 0, 0, 22, 11, 1);
+      p.disc(steel, 0, 0, 23, 8, 3);
+      for (let i = 0; i < 6; i++)
+        p.box(brass, 12 * Math.cos((pi * i) / 3), 12 * Math.sin((pi * i) / 3), 23, 4, 5, 4);
     } else {
       p.barrel(foil, 0, 0, 18, 28, 8);
       for (const x of [-11, 0, 11]) p.rim(graphite, x, 0, 18, 8, 1);
@@ -1046,6 +1061,23 @@ function productionLine(id: Machine, level: number) {
         p.box(steel, s * 8, 0, 13, 6, 16, 5);
         p.box(graphite, s * 7, 0, 16, 2, 16, 2);
       }
+    } else if (id === 'winder') {
+      for (const s of twoSides) p.disc(steel, s * 15, 0, 14, 5, 9);
+      p.barrel(dark, 0, 0, 16, 26, 4);
+      for (let i = -9; i <= 9; i += 3) p.rim(brass, i, 0, 16, 5, 0.93);
+    } else if (id === 'chamber') {
+      for (const x of [-12, 0, 12]) {
+        p.disc(graphite, x, 0, 13, 5.6, 6);
+        p.disc(cold, x, 0, 16, 4.5, 2);
+        p.disc(glass, x, 0, 18, 3.6, 2);
+      }
+    } else if (id === 'forge') {
+      p.disc(rust, 0, 0, 12, 10, 4);
+      p.disc(amber, 0, 0, 15, 7, 3);
+      for (const s of twoSides) {
+        p.box(steel, s * 14, 0, 14, 6, 17, 8);
+        p.box(brass, s * 14, 0, 18, 4, 13, 1);
+      }
     } else {
       for (const s of twoSides) {
         p.disc(steel, s * 13, 0, 13, 5, 5);
@@ -1058,6 +1090,23 @@ function productionLine(id: Machine, level: number) {
     if (id === 'press') {
       p.box(rust, 0, 0, 14, 6, 6, 4);
       p.box(amber, 0, 0, 16, 4, 2, 1);
+    } else if (id === 'winder') {
+      p.rim(steel, 0, 0, 16, 7, 1);
+      p.ball(amber, 0, 0, 23, 1.6);
+    } else if (id === 'chamber') {
+      p.box(steel, 0, 0, 20, 2, 17, 2);
+      p.box(cold, 0, 0, 21, 1, 13, 0.5);
+    } else if (id === 'forge') {
+      for (let i = 0; i < 5; i++)
+        p.box(
+          graphite,
+          7 * Math.cos((2 * pi * i) / 5),
+          7 * Math.sin((2 * pi * i) / 5),
+          17,
+          5,
+          5,
+          2,
+        );
     } else if (id === 'assembly') {
       p.disc(glass, 0, 0, 13, 7, 4);
       for (let i = 0; i < 3; i++)

@@ -30,6 +30,7 @@ const tools: Record<Miner, [number, number, number, number]> = {
   dart: [88, 254, 0.074, 2],
   saw: [96, 177, 0.061, 5],
   vortex: [61, 92, 0.102, 2],
+  auxiliary: [117, 225, 0.075, 2],
   beam: [132, 198, 0.052, 0],
   lance: [108, 323, 0.06, 1],
   splitter: [79, 238, 0.065, 3],
