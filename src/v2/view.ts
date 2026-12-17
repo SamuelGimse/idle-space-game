@@ -155,6 +155,10 @@ function dust() {
   );
 }
 
+import {
+  enemyView,
+  paintBattle,
+} from './survivalView.ts';
 export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement, g: Game) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.shadowMap.enabled = true;
@@ -164,6 +168,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
   const c = ctx;
   const scene = new Scene(),
     camera = new PerspectiveCamera(42, 1, 3, 7000);
+  const hostiles = enemyView(scene);
   const environment = new RoomEnvironment();
   const generator = new PMREMGenerator(renderer);
   const reflections = generator.fromScene(environment, 0.03, 0.1, 100, { size: 64 });
@@ -216,6 +221,12 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
   const turrets = new Map<number, Group>();
   const drive = exhaust();
   frame.add(drive.group);
+  const defense = g.survival ? extractor('pellet', 1) : undefined;
+  if (defense) {
+    frame.add(defense);
+    defense.position.z = 70;
+    defense.scale.setScalar(1.46);
+  }
   const airborne = new Map<MiningFlight, Group>();
   const trails = new WeakMap<MiningFlight, (Point & { z: number; time: number })[]>();
   function updateFlights() {
@@ -572,6 +583,10 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     }
     const skin = deck.getObjectByName('Outer skin');
     const covered = roof;
+    if (defense && g.survival) {
+      defense.visible = covered;
+      defense.rotation.z = g.angle - g.survival.bearing;
+    }
     const lower = !covered && g.deck < 0;
     if (skin) skin.visible = covered;
     const cabin = deck.getObjectByName('Cabin');
@@ -1223,12 +1238,14 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     updateFlights();
     debris.update(g);
     updateBodies(visibleBodies);
+    if (g.survival) hostiles(g.survival, g.position);
     if (pixel) {
       pixelPass ??= pixelView();
       pixelPass.draw(renderer, scene, camera);
     } else renderer.render(scene, camera);
     if (showPip) pip.visible = true;
     paint(visibleBodies, family, sprites, pixel);
+    if (g.survival) paintBattle(c, g.survival, g.position, point, scale, width, height);
   }
   return {
     render,

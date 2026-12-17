@@ -108,7 +108,9 @@ const projects = computed(() =>
       class="switch"
     >
       <button
-        v-for="tab in ['Projects', 'Skills', 'Missions', 'Prestige']"
+        v-for="tab in game.survival
+          ? ['Projects', 'Skills', 'Missions']
+          : ['Projects', 'Skills', 'Missions', 'Prestige']"
         :key="tab"
         :class="{ chosen: page === tab }"
         @click="page = tab"

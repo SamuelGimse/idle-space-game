@@ -56,7 +56,7 @@ import {
   remaining,
   repairLimit,
   restore,
-  saveKey,
+  saveKey as friendlyKey,
   stow,
   surveyStatus,
   targets,
@@ -137,6 +137,15 @@ import {
   span,
 } from './space.ts';
 import {
+  blocked,
+  equip,
+  type ModuleId,
+  newRun,
+} from './survival.ts';
+import {
+  default as SurvivalHud,
+} from './SurvivalHud.vue';
+import {
   cycleBonus,
   magnetRadius,
   milestone,
@@ -146,6 +155,9 @@ import {
 import {
   createView,
 } from './view.ts';
+const props = defineProps<{ survival: boolean }>();
+const saveKey = props.survival ? friendlyKey + '.survival' : friendlyKey;
+const paused = ref(props.survival);
 const radarTab = ref<'map' | 'survey' | 'filter'>('map');
 function changeFilter(items: Ore[], action: 'on' | 'off' | 'only') {
   filterOres(g, items, action);
@@ -177,6 +189,30 @@ function load() {
   }
 }
 const g = reactive(load());
+if (props.survival && !g.survival) {
+  g.survival = newRun();
+  g.zoom = 0.59;
+}
+function changeMode(survival: boolean) {
+  reset();
+  save();
+  window.location.hash = survival ? 'survival' : 'friendly';
+}
+function pauseRun(value: boolean) {
+  reset();
+  paused.value = value;
+  last = 0;
+  save();
+}
+function chooseModule(id: ModuleId) {
+  if (!g.survival) return;
+  equip(g.survival, id);
+  pauseRun(false);
+}
+function retry() {
+  if (!g.survival || g.survival.hp > 0) return;
+  replaceFlight({ ...newGame(), zoom: 0.59, design: g.design, survival: newRun(g.survival) });
+}
 const crews = computed(() => workingOrders(g));
 const waiting = computed(() => g.queue.filter((task) => task.ship === undefined));
 import {
@@ -727,6 +763,20 @@ let heading: number | undefined;
 let throttle = 0;
 function key(e: KeyboardEvent) {
   if (freshChoice.value) return;
+  if (g.survival) {
+    if (e.type === 'keydown' && !e.repeat) {
+      const offer = g.survival.offers[Number(e.key) - 1];
+      if (offer) {
+        chooseModule(offer);
+        return;
+      }
+      if (e.code === 'Escape' && !panel.value && !blocked(g.survival)) {
+        pauseRun(!paused.value);
+        return;
+      }
+    }
+    if (paused.value || blocked(g.survival)) return;
+  }
   if (
     e.target instanceof window.HTMLInputElement &&
     e.target.type === 'range' &&
@@ -850,7 +900,7 @@ function unlockLegacy(id: Perk) {
 }
 let relaunching = false;
 function depart() {
-  if (warning.value || relaunching) return;
+  if (g.survival || warning.value || relaunching) return;
   const next = nextExpedition(g);
   if (next) replaceFlight(next);
 }
@@ -894,23 +944,40 @@ function visibility() {
   last = 0;
   save();
 }
+const combatReward = { category: 'Level up' };
 function draw(now: number) {
   if (!window.document.hidden) {
+    const run = g.survival;
+    const priorKills = run?.kills ?? 0,
+      priorHp = run?.hp ?? 0,
+      priorShots = run?.reload ?? 0;
     let remaining = last ? Math.min(0.45, (now - last) / 1000) : 0;
     const input = controls();
-    while (remaining > 0 && !g.awaitingLaunch && !freshChoice.value) {
+    while (
+      remaining > 0 &&
+      !g.awaitingLaunch &&
+      !freshChoice.value &&
+      !(run && (paused.value || panel.value || blocked(run)))
+    ) {
       const dt = Math.min(remaining, 1 / 30);
       const turn = Number(keys.has('KeyE')) - Number(keys.has('KeyQ'));
       if (turn) view?.orbit(turn * dt * 1.6);
       tick(g, input, dt);
+      if (run && blocked(run)) {
+        reset();
+        save();
+      }
       remaining -= dt;
     }
     last = now;
+    if (run && audible.value) audio.combat(run, priorKills, priorHp, priorShots);
     const earned = milestones();
     view?.render(pixel.value);
     alignPins();
-    if (view && audible.value && !pageAway)
-      audio.update(g, inside.value, view.onScreen, pending.value[0], earned);
+    if (view && audible.value && !pageAway) {
+      const reward = run ? (run.offers.length ? combatReward : undefined) : pending.value[0];
+      audio.update(g, inside.value, view.onScreen, reward, earned);
+    }
     if (g.time - savedAt > 3) save();
   }
   raf = window.requestAnimationFrame(draw);
@@ -947,6 +1014,7 @@ onUnmounted(() => {
 </script>
 <template>
   <main
+    :class="{ combat: !!g.survival }"
     @pointerdown="unlock"
   >
     <canvas
@@ -964,6 +1032,24 @@ onUnmounted(() => {
       ref="overlay"
       class="overlay"
     />
+    <SurvivalHud
+      v-if="g.survival && !panel"
+      :run="g.survival"
+      :paused="paused"
+      @choose="chooseModule"
+      @pause="pauseRun(true)"
+      @resume="pauseRun(false)"
+      @friendly="changeMode(false)"
+      @retry="retry"
+    />
+    <button
+      v-if="!g.survival && !panel && !freshChoice"
+      class="modes"
+      aria-label="Switch from Friendly to Survival"
+      @click="changeMode(true)"
+    >
+      <span>∞ Friendly</span><b>Survival ↗</b>
+    </button>
     <div
       v-if="freshChoice"
       class="fresh"
@@ -1004,7 +1090,7 @@ onUnmounted(() => {
       Start flight · Prospector Bay
     </button>
     <section
-      v-if="pending[0]"
+      v-if="pending[0] && !g.survival"
       :key="pending[0].category + pending[0].title"
       class="reward"
       :class="[
@@ -1116,7 +1202,7 @@ onUnmounted(() => {
         <span><small>POWER</small>{{ watts.used }} / {{ watts.total }} kW</span><span><small>CREDITS</small><b>⬡</b> {{ amountText(g.credits) }}</span>
       </button>
       <button
-        v-if="!warning && g.until <= g.time && !wreckSignal(g)"
+        v-if="!g.survival && !warning && g.until <= g.time && !wreckSignal(g)"
         class="xp"
         @click="toggle('Research')"
       >
@@ -1136,7 +1222,7 @@ onUnmounted(() => {
       </button>
     </header>
     <button
-      v-if="course && !panel"
+      v-if="course && !panel && !g.survival"
       class="course"
       @click="toggle('Radar')"
     >
@@ -2165,17 +2251,19 @@ onUnmounted(() => {
         >
           Click a signal to send a survey bot. Probes and bots return wherever you fly.
         </p>
-        <details>
+        <details
+          v-if="!g.survival"
+        >
           <summary>Reset flight</summary>
           <p>
-            Permanently erase all V2 progress on this device, including prestige, and start from day
-            one. Sound and graphics settings stay the same.
+            Permanently erase Friendly progress on this device, including prestige, and start from
+            day one. Sound and graphics settings stay the same.
           </p>
           <button
             class="line"
             @click="eraseProgress"
           >
-            Erase all V2 progress
+            Erase Friendly progress
           </button>
         </details>
       </template>
@@ -2200,7 +2288,7 @@ onUnmounted(() => {
           /></svg><span>{{ tab }}<small
             v-if="tab === 'Sales pod'"
           >{{ status }}</small><small
-            v-else-if="tab === 'Research' && (stars.pending || stars.available)"
+            v-else-if="!g.survival && tab === 'Research' && (stars.pending || stars.available)"
           >✦ Prestige</small></span>
         </button>
       </nav>
@@ -3440,6 +3528,69 @@ details {
   }
   .decks small {
     display: none;
+  }
+}
+
+.modes {
+  position: absolute;
+  top: 88px;
+  left: 3%;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 10px;
+  color: #9ed3cf;
+  letter-spacing: 0.65px;
+  text-transform: uppercase;
+  font: bold 11px monospace;
+  border: var(--edge);
+  background: var(--glass);
+}
+.modes b {
+  color: #ffac7a;
+  border-left: var(--edge);
+  padding-left: 10px;
+}
+.modes:hover {
+  border-color: #ffac7a;
+}
+.combat .message {
+  top: 116px;
+  pointer-events: none;
+}
+@media (max-width: 850px), (max-height: 550px) {
+  .modes {
+    top: 58px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 10px;
+  }
+  .combat header {
+    display: none;
+  }
+  .combat .message {
+    top: 90px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 555px) {
+  .modes {
+    top: 68px;
+  }
+  .message:not(.open) {
+    top: 108px;
+  }
+}
+@media (max-height: 550px) {
+  .modes {
+    top: 56px;
+    left: auto;
+    right: 3%;
+    transform: none;
+  }
+  .combat .message {
+    top: 82px;
+    max-width: 48%;
   }
 }
 </style>

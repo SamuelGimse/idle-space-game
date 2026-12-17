@@ -69,7 +69,13 @@ import {
   pairRoot,
   same,
 } from './layout.ts';
+import {
+  blocked,
+  type Run,
+  survivalTick,
+} from './survival.ts';
 export type Game = Factory & {
+  survival?: Run;
   awaitingLaunch?: boolean;
   bays: Bay[];
   solarSides: number[];
@@ -357,7 +363,8 @@ export function restore(raw: string | null) {
     for (const bit of game.fragments) bit.caught ??= true;
     game.hits ??= [];
     game.receipts ??= [];
-    game.spin = Math.max(-maxTurnRate, Math.min(maxTurnRate, game.spin));
+    const maxSpin = maxTurnRate * (1 + 0.12 * (game.survival?.levels.drive ?? 0));
+    game.spin = Math.max(-maxSpin, Math.min(maxSpin, game.spin));
     if (game.aim && !canTarget(game, starter, game.level[starter], game.aim.kind)) game.aim = null;
     dispatch(game);
     return game;
@@ -642,10 +649,13 @@ import {
 } from './family.ts';
 export { watch } from './family.ts';
 export function tick(g: Game, input: Controls, dt: number) {
+  if (g.survival && blocked(g.survival)) return;
   const beforeLevel = rank(g.career.xp).level;
   g.time += dt;
   rememberFamily(g);
-  const speed = engineSpeed(g.level.engine);
+  const drive = g.survival?.levels.drive ?? 0;
+  const speed = engineSpeed(g.level.engine) * (1 + 0.14 * drive);
+  const turnRate = maxTurnRate * (1 + 0.12 * drive);
   const delta = (input.heading ?? g.angle) - g.angle;
   const steer =
     input.heading === undefined
@@ -653,8 +663,8 @@ export function tick(g: Game, input: Controls, dt: number) {
       : Math.max(-1, Math.min(1, Math.atan2(Math.sin(delta), Math.cos(delta)) * 2));
   // Ease into a turn, then settle promptly when the player lets go.
   const response = steer === 0 || Math.sign(steer) !== Math.sign(g.spin) ? 12 : 4.5;
-  g.spin += (steer * maxTurnRate - g.spin) * (1 - Math.exp(-dt * response));
-  g.spin = Math.max(-maxTurnRate, Math.min(maxTurnRate, g.spin));
+  g.spin += (steer * turnRate - g.spin) * (1 - Math.exp(-dt * response));
+  g.spin = Math.max(-turnRate, Math.min(turnRate, g.spin));
   g.angle += g.spin * dt;
   g.thrust = input.brake ? 0 : input.throttle;
   if (input.brake) {
@@ -690,6 +700,7 @@ export function tick(g: Game, input: Controls, dt: number) {
     g.visited.push(key);
     gain(g, 3, 0.5);
   }
+  if (g.survival) survivalTick(g, g.survival, dt);
   extract(g, dt);
   supply(g, dt);
   production(g, dt);

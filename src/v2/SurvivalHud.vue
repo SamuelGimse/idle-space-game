@@ -1,0 +1,511 @@
+<script setup lang="ts">
+import {
+  computed,
+} from 'vue';
+
+import {
+  clock,
+  hull,
+  type ModuleId,
+  modules,
+  needed,
+  type Run,
+  wave,
+} from './survival.ts';
+const props = defineProps<{ run: Run; paused: boolean }>();
+defineEmits<{ pause: []; resume: []; retry: []; friendly: []; choose: [id: ModuleId] }>();
+const boss = computed(() => props.run.enemies.find((e) => e.kind === 'warden'));
+</script>
+<template>
+  <div
+    v-if="!paused && !run.offers.length && run.hp > 0"
+    class="telemetry"
+  >
+    <button
+      class="pause"
+      aria-label="Pause Survival"
+      title="Pause · Esc"
+      @click="$emit('pause')"
+    >
+      Ⅱ
+    </button>
+    <div
+      class="meter"
+    >
+      <div>
+        <b>WAVE {{ wave(run) }}</b><strong>{{ clock(run.time) }}</strong><span>KILLS {{ run.kills }}</span>
+      </div>
+      <div
+        class="rail"
+      >
+        <progress
+          aria-label="Hull"
+          :value="run.hp"
+          :max="hull(run)"
+        />
+      </div>
+      <div>
+        <span>HULL {{ Math.ceil(run.hp) }} / {{ hull(run) }}
+          <em
+            v-if="run.levels.shield"
+          > +{{ Math.ceil(run.shield) }}</em></span><em>LV {{ run.level }} · {{ run.xp }} / {{ needed(run) }} XP</em>
+      </div>
+      <div
+        class="rail xp"
+      >
+        <progress
+          aria-label="Combat XP"
+          :value="run.xp"
+          :max="needed(run)"
+        />
+      </div>
+      <div
+        v-if="boss"
+        class="boss"
+      >
+        WARDEN
+        <progress
+          :value="boss.hp"
+          :max="boss.max"
+        />
+      </div>
+      <div
+        v-else-if="run.nextBoss - run.time < 6"
+        class="boss"
+      >
+        WARDEN INBOUND · {{ Math.ceil(run.nextBoss - run.time) }}s
+      </div>
+    </div>
+  </div>
+  <div
+    v-else
+    class="veil"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Survival"
+  >
+    <div
+      class="console"
+      :class="{ upgrading: run.offers.length }"
+    >
+      <div
+        class="eyebrow"
+      >
+        <i /> ODYSSEY &nbsp; / &nbsp; SURVIVAL &nbsp; · &nbsp; RUN {{ run.round }} <i />
+      </div>
+      <template
+        v-if="run.offers.length && run.hp > 0"
+      >
+        <h1>Combat level {{ run.level }}</h1>
+        <p>Choose one upgrade for this run. The battle is paused.</p>
+        <div
+          class="choices"
+        >
+          <button
+            v-for="(id, index) in run.offers"
+            :key="id"
+            @click="$emit('choose', id)"
+          >
+            <svg
+              viewBox="0 0 24 24"
+            ><path
+              :d="modules[id][2]"
+            /></svg>
+            <small>{{ index + 1 }} &nbsp; / &nbsp; TIER {{ run.levels[id] + 1 }}</small>
+            <strong>{{ modules[id][0] }}</strong>
+            <span>{{ modules[id][1] }}</span>
+          </button>
+        </div>
+      </template>
+      <template
+        v-else
+      >
+        <svg
+          class="crest"
+          viewBox="0 0 100 100"
+        >
+          <circle
+            cx="50"
+            cy="50"
+            r="43"
+            stroke-dasharray="52 15.54"
+          />
+          <circle
+            cx="50"
+            cy="50"
+            r="36"
+            opacity=".35"
+          />
+          <path
+            d="M50 18 24 72 50 59 76 72Z M50 34V53M46 67 50 80 54 67 M4 50h14M82 50h14"
+          />
+        </svg>
+        <h1>{{ run.hp <= 0 ? 'Ship lost' : run.time ? 'Flight paused' : 'Blackout' }}</h1>
+        <p
+          v-if="run.hp <= 0"
+        >
+          The hull failed in wave {{ wave(run) }}. Your next run starts with a fresh ship. Friendly
+          progress is safe.
+        </p>
+        <p
+          v-else-if="!run.time"
+        >
+          Evade the swarm. Your guns fire automatically. Fly near cyan cores to level up and choose
+          upgrades. A Warden arrives every minute.
+        </p>
+        <p
+          v-else
+        >
+          WASD or drag to steer. Open a ship menu to pause combat. Your run is saved separately from
+          Friendly.
+        </p>
+        <div
+          class="stats"
+        >
+          <span><small>{{ run.time ? 'TIME' : 'CONTROL' }}</small>{{ run.time ? clock(run.time) : 'WASD / Drag' }}</span>
+          <span><small>{{ run.time ? 'KILLS' : 'HULL LOSS' }}</small>{{ run.time ? run.kills : 'Run ends' }}</span>
+          <span><small>BEST TIME</small>{{ clock(run.best) }}</span>
+          <span
+            v-if="run.bestKills"
+          ><small>BEST KILLS</small>{{ run.bestKills }}</span>
+        </div>
+        <button
+          v-if="run.hp <= 0"
+          class="launch"
+          @click="$emit('retry')"
+        >
+          Prepare next run ↗
+        </button>
+        <button
+          v-else
+          class="launch"
+          @click="$emit('resume')"
+        >
+          {{ run.time ? 'Resume flight' : 'Launch survival' }} ↗
+        </button>
+      </template>
+      <div
+        v-if="!run.offers.length && run.level > 1"
+        class="kit"
+      >
+        <template
+          v-for="(count, id) in run.levels"
+          :key="id"
+        >
+          <span
+            v-if="count"
+          >{{ modules[id][0] }} · {{ count }}</span>
+        </template>
+      </div>
+      <button
+        class="leave"
+        @click="$emit('friendly')"
+      >
+        ← Back to Friendly
+      </button>
+    </div>
+  </div>
+</template>
+<style scoped>
+button {
+  font: inherit;
+  cursor: pointer;
+  color: inherit;
+  background: none;
+  border: 0;
+  touch-action: manipulation;
+}
+button:focus-visible {
+  outline: 2px solid #fff;
+}
+.telemetry {
+  position: absolute;
+  top: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: bold 11px/1.5 monospace;
+  letter-spacing: 0.6px;
+  text-shadow: 0 1px 4px black;
+  z-index: 2;
+}
+.pause {
+  width: 35px;
+  height: 35px;
+  color: #ffd1ac;
+  background: #181316dc;
+  border: 1px solid #ad785d;
+  font-size: 16px;
+}
+.pause:hover {
+  background: #66341c;
+}
+.meter {
+  width: 260px;
+  background: #070b12cd;
+  padding: 6px 12px;
+}
+.meter div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+}
+.meter b,
+.boss {
+  color: #ff9062;
+}
+.meter strong {
+  font-size: 15px;
+}
+.meter em {
+  color: #77e3ec;
+  font-style: normal;
+}
+.meter .rail {
+  background: #3b262d;
+  height: 5px;
+  margin: 4px 0;
+}
+.rail progress {
+  width: 100%;
+  height: 100%;
+  border: none;
+  appearance: none;
+  background: transparent;
+  accent-color: #fe8954;
+}
+.rail progress::-webkit-progress-bar {
+  background: transparent;
+}
+.rail progress::-webkit-progress-value {
+  background: #fe8954;
+}
+.meter .xp {
+  height: 3px;
+  background: #213943;
+}
+.xp progress::-webkit-progress-value {
+  background: #5edfe9;
+}
+progress {
+  accent-color: #ff4a4a;
+  width: 72%;
+  height: 7px;
+}
+.veil {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  touch-action: pan-y;
+  z-index: 90;
+  background: radial-gradient(ellipse at 50% 50%, #121c2880, #04070bdc);
+  backdrop-filter: blur(4px);
+  padding: 12px;
+  box-sizing: border-box;
+}
+.console {
+  width: min(440px, 100%);
+  margin: auto;
+  box-sizing: border-box;
+  text-align: center;
+  padding: 30px;
+  color: #edf1f4;
+  background: linear-gradient(145deg, #202731f7, #090f17 62%);
+  border: 1px solid #46515b;
+  border-top: 2px solid #ee9764;
+  box-shadow: 0 24px 80px #01050bc9;
+  touch-action: pan-y;
+}
+.eyebrow,
+small {
+  font: 600 10px/1.4 monospace;
+  letter-spacing: 1.6px;
+  color: #f2b289;
+}
+.eyebrow {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+}
+.eyebrow i {
+  height: 1px;
+  flex: 1;
+  background: #a6775b75;
+}
+h1 {
+  font-size: clamp(27px, 4.3vw, 42px);
+  margin: 10px 0;
+  letter-spacing: -1px;
+}
+svg {
+  width: 34px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  color: #8fe4ee;
+}
+.crest {
+  width: 86px;
+  margin-top: 22px;
+  color: #ff9960;
+  filter: drop-shadow(0 0 12px #ff753950);
+}
+p,
+.choices span {
+  font-size: 14px;
+  line-height: 1.55;
+  color: #adbecb;
+  margin: 6px auto 20px;
+}
+.stats {
+  display: flex;
+  justify-content: space-around;
+  gap: 15px;
+  border-block: 1px solid #8ba6b233;
+  padding: 15px 0;
+  margin: 22px auto;
+  font-size: 15px;
+  font-weight: 600;
+}
+.stats small,
+.choices small {
+  display: block;
+  margin-bottom: 5px;
+  color: #8da0af;
+}
+.launch {
+  width: 100%;
+  padding: 14px;
+  background: #f4a26b;
+  color: #19100c;
+  font-weight: 700;
+}
+.launch:hover {
+  background: #ffca98;
+}
+.kit {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  margin-top: 14px;
+}
+.kit span {
+  border: 1px solid #395365;
+  padding: 5px;
+  color: #aadce4;
+  font: 11px monospace;
+}
+.leave {
+  margin-top: 16px;
+  font-size: 13px;
+  color: #b0c1cf;
+  padding: 8px;
+}
+.leave:hover {
+  color: white;
+}
+.upgrading {
+  width: min(760px, 100%);
+  border-top-color: #77e3ec;
+}
+.choices {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.choices button {
+  border: 1px solid #415669;
+  background: linear-gradient(140deg, #1a2e3ccc, #0a141f);
+  text-align: left;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.choices button:hover {
+  border-color: #86e0df;
+  background: #1c3945;
+}
+.choices strong {
+  font-size: 17px;
+}
+.choices span {
+  font-size: 13px;
+  margin: 0;
+}
+@media (max-width: 720px), (max-height: 550px) {
+  .telemetry {
+    top: 6px;
+    gap: 4px;
+  }
+  .meter {
+    width: min(245px, 70vw);
+    padding: 3px 6px;
+    font-size: 10px;
+  }
+  .meter .rail {
+    margin: 2px 0;
+  }
+  .crest {
+    width: 50px;
+    margin-top: 8px;
+  }
+  .console {
+    padding: 15px;
+  }
+  .stats {
+    gap: 7px;
+    font-size: 12px;
+    margin: 10px auto;
+    padding: 8px 0;
+  }
+  .leave {
+    margin-top: 4px;
+  }
+}
+@media (max-width: 580px) {
+  .choices {
+    grid-template-columns: 1fr;
+  }
+  .choices button {
+    display: grid;
+    grid-template-columns: 34px 1fr;
+    gap: 4px 12px;
+    padding: 10px;
+  }
+  .choices svg {
+    grid-row: span 3;
+    align-self: center;
+  }
+  .choices small {
+    margin: 0;
+  }
+}
+@media (max-height: 490px) {
+  .crest {
+    display: none;
+  }
+  h1 {
+    margin: 4px 0;
+    font-size: 23px;
+  }
+  p {
+    margin: 4px 0 9px;
+  }
+  .choices button {
+    padding: 10px;
+    gap: 5px;
+  }
+  .choices svg {
+    width: 23px;
+  }
+}
+</style>

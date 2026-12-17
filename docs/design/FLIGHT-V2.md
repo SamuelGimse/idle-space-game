@@ -2,6 +2,14 @@
 
 V2 bygger på avklaringene med eieren 16. desember 2026. Den har en egen inngang i `v2.html` og en separat lagring. Denne beskrivelsen gjelder V2. [Arbeidsplanen](../../Arbeidsplan.md) er fortsatt prosjektets eneste arbeidsliste.
 
+## Friendly og Survival
+
+Friendly er den opprinnelige, endeløse V2-flygingen. Den beholder samme lagringsnøkkel, industri og prestisje. Knappen **Survival** åpner Blackout (`v2.html#survival`) med et eget skip og lagringen `idle-space-game.flight2.prototype.1.survival`. Pauseknappen eller Esc åpner menyen der **Back to Friendly** tar deg tilbake til den fredelige flygingen. Ved gjenåpning venter en aktiv runde på **Resume flight**.
+
+I Survival skyter en egen automatisk kanon mot fiender. Prospector fortsetter å mine. Hver bølge varer i 20 sekunder. Små jagere, skyttere og pansrede skip angriper, og en Warden kommer hvert minutt. En stiplet linje varsler om innkommende skudd. Fiender gir kreditter og slipper turkise kjerner som gir kamperfaring når de fanges opp. Ved hvert kampnivå velger du én av tre oppgraderinger med mus, berøring eller 1–3. Skipets menyer og valg av oppgradering setter hele runden på pause.
+
+Når skroget når null, er runden slutt. Neste runde starter med nytt skip, null last og grunnutstyr. Rundeteller og rekorder beholdes. Prestisje er forbeholdt Friendly.
+
 ## Du har alltid roret
 
 Du velger hvor du flyr, hva du selger og hvordan du bygger ut skipet. Pip er i drift fra starten og fordeler senere arbeidet med botene du finner. Callum og Ellie har sitt eget hverdagsliv om bord. Søvn, måltider, installasjoner og oppdrag skal aldri ta styringen fra spilleren.

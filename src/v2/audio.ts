@@ -227,6 +227,14 @@ export class FlightAudio {
     this.cooldowns.set(key, now + (minimumInterval.get(id) ?? 0));
     this.start(this.mix, buffer, false, 1, step ? 1 + Math.sin(now * 7) * 0.035 : 1);
   }
+  combat(run: NonNullable<Game['survival']>, kills: number, hp: number, reload: number) {
+    if (!this.mix || !this.ready()) return;
+    if (run.hp < hp) this.feedback(run.hp ? 'hit' : 'shatter');
+    else if (run.kills > kills) this.feedback('shatter');
+    else if (run.reload > reload && this.levels.Mining && this.shots.size < 3) {
+      this.start(this.mix, this.clip(this.mix.context, 'pellet'), false, 0.48, 1.12, 'Mining');
+    }
+  }
   private feedback(kind: FeedbackKind) {
     if (!this.mix) return;
     const { context } = this.mix;
