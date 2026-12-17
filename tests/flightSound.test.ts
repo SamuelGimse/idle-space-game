@@ -83,11 +83,14 @@ describe('V2 ship sounds', () => {
   it('plays each contact once, prioritizes shatter and suppresses offscreen impacts', () => {
     const g = newGame(),
       a = soundState(g, false);
+    g.cooldown = 100;
+    g.level.auxiliary = 1;
+    g.mounts[0] = 'auxiliary';
     tick(g, rest, 0.1);
     const hit = g.hits[0];
-    if (!hit) throw Error('No starter hit');
+    if (!hit) throw Error('No cannon hit');
     const b = soundState(g, false);
-    expect(soundFrame(g, b, a, visible).feedback).toBe('hit');
+    expect(soundFrame(g, b, a, visible).tool).toBe('auxiliary');
     expect(soundFrame(g, b, b, visible).feedback).toBeUndefined();
     hit.tool = 'bounce';
     expect(soundFrame(g, b, a, visible).tool).toBe('bounce');

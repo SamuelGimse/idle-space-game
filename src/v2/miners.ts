@@ -20,7 +20,7 @@ function tool(
     count,
   } as const;
 }
-export const starter = tool('Mining Cannon', 0, 0, '1 force per cycle', '#f9ce93', 1.85, 420, 1);
+export const starter = 'drone' as const;
 export const flightTools = {
   pellet: tool('Mass driver', 85, 1, 'Fast projectile · 2 force on impact', '#ffdf9c', 2, 485, 2),
   bounce: tool('Ricochet', 220, 2, 'Bounces between up to 3 rocks', '#72e8ff', 3.5, 510, 2),
@@ -45,14 +45,14 @@ export const flightTools = {
     4,
   ),
   drone: tool(
-    'Prospector bay',
+    'Prospector Bay',
     460,
     2,
-    '5 force · Mining bot returns with extracted ore',
+    '3 force · Mining bot returns with extracted ore',
     '#8ee6b2',
-    4.8,
+    6,
     695,
-    5,
+    3,
   ),
   dart: tool('Delay dart', 530, 3, 'Sticks to rock · 7 force after 3 s', '#ff6d85', 5.5, 555, 7),
   saw: tool('Orbit saw', 640, 3, 'Circles the rock · cuts 4 times', '#c6b5ff', 4.3, 510, 1),
@@ -138,4 +138,8 @@ export const points = [
   { name: 'Reactor spine', x: -164, y: 0 },
 ];
 export const primary = { name: 'Port bow', x: 82, y: 82 };
+export function mountPoint(index: number, design: number) {
+  const pt = points[index] ?? primary;
+  return { x: pt.x * (design ? 0.75 : 0.84), y: pt.y * (design ? 0.46 : 0.51) };
+}
 export const emptyMounts = () => points.map((): Miner | null => null);

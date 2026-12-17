@@ -186,7 +186,7 @@ import {
   aftLength,
   type Bay,
   bayPoint,
-  heldAbove,
+  hasLift,
   same,
 } from './layout.ts';
 import {
@@ -294,7 +294,9 @@ export function botRoute(f: Factory, n: number, job: Pick<Delivery, 'from' | 'to
         i = b.via;
         continue;
       }
-      const prev = heldAbove(bays, i) ? { ...b, deck: b.deck - 1 } : { ...b, row: b.row - 1 };
+      const prev = hasLift(bays, i)
+        ? { ...b, deck: b.deck - Math.sign(b.deck) }
+        : { ...b, row: b.row - 1 };
       i = bays.findIndex((other) => same(other, prev));
     }
     return path;

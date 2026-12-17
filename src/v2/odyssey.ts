@@ -57,7 +57,6 @@ import {
   type FlightTool,
   type Miner,
   miners,
-  starter,
 } from './miners.ts';
 type P = [number, number, number];
 import {
@@ -65,7 +64,7 @@ import {
   axial,
   type Bay,
   bayPoint,
-  heldAbove,
+  hasLift,
 } from './layout.ts';
 const pi = Math.PI;
 const dark = metalFinish(0x252630, 0.6, 0.48);
@@ -743,7 +742,7 @@ export function plant(level: Level, slots: (Room | null)[], bays: Bay[], design 
   group.add(stationFrame(bays, false));
   for (const [i, id] of slots.entries()) {
     if (i < 2 && !id && !bays.slice(2).some((b) => b.root === i)) continue;
-    const vertical = heldAbove(bays, i);
+    const vertical = hasLift(bays, i) ? Math.sign(bays[i]?.deck ?? 0) : 0;
     const { x, y, z } = bayPoint(i, design, bays);
     const core = axial(bays[i]);
     const link = bays[i]?.via !== undefined;
@@ -752,10 +751,11 @@ export function plant(level: Level, slots: (Room | null)[], bays: Bay[], design 
       (p) => {
         if (vertical) {
           for (const side of twoSides) {
-            for (const x of [-19, 19]) p.line(steel, 2.4, [x, side * 14, -10], [x, side * 14, -51]);
-            p.line(brass, 1.2, [-19, side * 14, -13], [19, side * 14, -46]);
+            for (const x of [-19, 19])
+              p.line(steel, 2.4, [x, side * 14, -10 * vertical], [x, side * 14, -51 * vertical]);
+            p.line(brass, 1.2, [-19, side * 14, -13 * vertical], [19, side * 14, -46 * vertical]);
           }
-          p.disc(graphite, 0, 0, -30, 11, 38);
+          p.disc(graphite, 0, 0, -30 * vertical, 11, 38);
         } else if (!core && !link) {
           p.box(dark, 0, Math.sign(y) * -20, -3, 25, 36, 20);
           for (const s of twoSides)
@@ -812,21 +812,19 @@ export function cargoLock(tier: number) {
     for (let i = 0; i < level; i++) p.box(cold, -53 + i * 7, -90, 7, 4, 2, 1);
   });
 }
-export function cargoCraft(tier: number, service = false) {
+export function cargoCraft(tier: number) {
   const level = Math.min(4, tier);
-  return assembly(service ? 'Mechanical tender' : 'Courier ' + level, (p) => {
+  return assembly('Courier ' + level, (p) => {
     const r = 12 + level;
-    p.barrel(service ? wrapped : foil, -1, 0, 0, 26, r);
-    if (!service) {
-      for (const s of twoSides) {
-        p.rim(brass, s * 10 - 2, 0, 0, r + 0.3, 1.45);
-        p.line(brass, 0.95, [-13, s * 4, r - 1], [9, s * 4, r - 1], [18, s * 3, r - 5]);
-        p.box(amber, -2, s * 7, r - 1, 12, 1.2, 1.1);
-      }
-      p.box(graphite, -1, 0, r, 12, 6, 1.6);
-      for (let i = 0; i < 4; i++) p.box(brass, -5 + i * 2.7, 0, r + 1, 1.4, 5, 0.8);
+    p.barrel(foil, -1, 0, 0, 26, r);
+    for (const s of twoSides) {
+      p.rim(brass, s * 10 - 2, 0, 0, r + 0.3, 1.45);
+      p.line(brass, 0.95, [-13, s * 4, r - 1], [9, s * 4, r - 1], [18, s * 3, r - 5]);
+      p.box(amber, -2, s * 7, r - 1, 12, 1.2, 1.1);
     }
-    p.barrel(service ? ceramic : brass, 16, 0, 0, 13, r, 7);
+    p.box(graphite, -1, 0, r, 12, 6, 1.6);
+    for (let i = 0; i < 4; i++) p.box(brass, -5 + i * 2.7, 0, r + 1, 1.4, 5, 0.8);
+    p.barrel(brass, 16, 0, 0, 13, r, 7);
     p.barrel(glass, 23, 0, 0, 4, 6);
     for (const x of [-13, 9]) p.rim(graphite, x, 0, 0, r, 1.4);
     p.barrel(graphite, -22, 0, 0, 11, 9, 4);
@@ -834,24 +832,17 @@ export function cargoCraft(tier: number, service = false) {
     p.rim(rust, -16, 0, 0, 8, 1.1);
     p.box(glass, 15, 0, r - 2, 6, 10, 2);
     for (const s of twoSides) {
-      p.barrel(service ? rust : foil, -2, s * r, 0, 19, 3);
+      p.barrel(foil, -2, s * r, 0, 19, 3);
       p.line(steel, 0.85, [-16, s * 7, 6], [-11, s * r, 4], [10, s * r, 4], [16, s * 7, 5]);
-      p.ball(service ? amber : cold, 8, s * r, 4, 1.5);
+      p.ball(cold, 8, s * r, 4, 1.5);
     }
     for (let i = 0; i < level; i++) p.rim(brass, -8 + i * 4, 0, 0, r, 0.9);
-    if (service) {
-      for (const s of twoSides) {
-        p.box(dark, -4, s * 17, 1, 22, 6, 9);
-        p.line(steel, 1.5, [5, s * 16, 3], [21, s * 23, 4], [30, s * 21, 4]);
-        p.ball(amber, 30, s * 21, 4, 2);
-      }
-    }
   });
 }
-export function extractor(id: Miner | undefined, tier: number) {
+export function extractor(id: Miner, tier: number) {
   const level = Math.min(4, tier);
-  const tool = id ? miners[id] : starter;
-  const index = id ? Object.keys(miners).indexOf(id) + 1 : 0;
+  const tool = miners[id];
+  const index = Object.keys(miners).indexOf(id) + 1;
   return assembly(tool.name + ' ' + level, (p) => {
     const glow = new MeshBasicMaterial({ color: tool.color });
     p.disc(graphite, 0, 0, 1, 14, 4);
@@ -1122,6 +1113,7 @@ function productionLine(id: Machine, level: number) {
 
 export function machinery(level: Level, slots: (Room | null)[], bays: Bay[], design = 0) {
   const group = new Group();
+  group.name = 'Bay interiors';
   group.add(stationFrame(bays, true));
   group.add(design ? assembly('Crew quarters', quarters) : livingDeck(aftLength(bays)));
   for (const name of ['Callum', 'Ellie'])
@@ -1150,7 +1142,7 @@ export function machinery(level: Level, slots: (Room | null)[], bays: Bay[], des
   }
   for (const [i, id] of slots.entries()) {
     if (i < 2 && !id && !bays.slice(2).some((b) => b.root === i)) continue;
-    const vertical = heldAbove(bays, i);
+    const vertical = hasLift(bays, i) ? Math.sign(bays[i]?.deck ?? 0) : 0;
     const { x, y, z } = bayPoint(i, design, bays);
     const core = axial(bays[i]);
     const link = bays[i]?.via !== undefined;
@@ -1190,15 +1182,16 @@ export function machinery(level: Level, slots: (Room | null)[], bays: Bay[], des
         perimeter(p, outline, 9);
         bayLife(p, id, s, half, !!vertical);
         if (vertical) {
-          for (const side of twoSides) {
-            for (const x of [-22, 22]) {
-              p.line(graphite, 2.1, [x, side * 15, -2], [x, side * 15, -53]);
-              p.line(brass, 0.7, [x - 2, side * 15, -2], [x - 2, side * 15, -53]);
+          if (vertical > 0)
+            for (const side of twoSides) {
+              for (const x of [-22, 22]) {
+                p.line(graphite, 2.1, [x, side * 15, -2], [x, side * 15, -53]);
+                p.line(brass, 0.7, [x - 2, side * 15, -2], [x - 2, side * 15, -53]);
+              }
+              p.line(steel, 1.1, [-22, side * 15, -49], [22, side * 15, -8]);
+              p.line(steel, 1.1, [22, side * 15, -49], [-22, side * 15, -8]);
+              p.box(amber, 0, side * 17, 8, 12, 1.3, 2);
             }
-            p.line(steel, 1.1, [-22, side * 15, -49], [22, side * 15, -8]);
-            p.line(steel, 1.1, [22, side * 15, -49], [-22, side * 15, -8]);
-            p.box(amber, 0, side * 17, 8, 12, 1.3, 2);
-          }
           p.disc(steel, -23, 0, 2, 6, 2);
           p.disc(dark, -23, 0, 3, 5, 2);
           for (let j = -2; j <= 2; j++) p.box(brass, -23, j * 2, 4, 7, 0.8, 0.6);

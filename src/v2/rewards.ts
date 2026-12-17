@@ -10,6 +10,7 @@ import {
 } from './equipment.ts';
 import {
   type Game,
+  workingOrders,
   wreckTitanium,
 } from './game.ts';
 import {
@@ -49,7 +50,8 @@ export function snapshot(g: Game) {
     probes: g.career.probes,
     completed: g.career.completed,
     runs: g.career.runs,
-    job: g.order,
+    jobs: workingOrders(g),
+    hasSmelter: !!g.level.smelter,
     earned: g.career.earned,
     pendingStars: prestige(g).pending,
     sales: g.sales,
@@ -133,8 +135,9 @@ export function rewards(g: Game, before: ReturnType<typeof snapshot>, after = sn
       '✧',
       'ice',
     );
-  if (before.job && before.job !== after.job) {
-    const { id, bay } = before.job;
+  for (const job of before.jobs) {
+    if (after.jobs.includes(job)) continue;
+    const { id, bay } = job;
     const detail =
       id === 'room'
         ? g.bays.length === bay + 2
@@ -146,8 +149,8 @@ export function rewards(g: Game, before: ReturnType<typeof snapshot>, after = sn
     add('Installation complete', equipment[id].name, detail + ' · Online', '✓', 'mint');
     if (
       id === 'smelter' &&
-      g.level.smelter === 1 &&
-      g.slots.filter((s) => s === 'smelter').length === 1
+      !before.hasSmelter &&
+      job === before.jobs.find((j) => j.id === 'smelter' && !after.jobs.includes(j))
     )
       add(
         'Fleet unlocked',

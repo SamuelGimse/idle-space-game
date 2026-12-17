@@ -32,6 +32,7 @@ import {
   mineralAt,
   mineralById,
   minerals,
+  miningDamage,
   stages,
 } from '../src/v2/minerals.ts';
 import {
@@ -75,24 +76,31 @@ it('lets multiple cannons share saved work on the same rare rock, with no free c
   g.priority = rock.id;
   g.mounts[0] = 'auxiliary';
   g.mounts[1] = 'auxiliary';
+  g.mounts[2] = 'auxiliary';
+  g.cooldown = 100;
   g.level.auxiliary = 1;
   extract(g, 0.01);
-  expect(g.hits.map((h) => h.slot)).toEqual([-1, 0, 1]);
+  expect(g.hits.map((h) => h.slot)).toEqual([0, 1, 2]);
   expect(g.work[rock.id]).toBe(300);
   expect(g.fragments).toEqual([]);
   expect(g.mined).toBe(0);
   expect(g.career.xp).toBe(0);
   const s = restore(JSON.stringify(g));
   s.timers.fill(100);
-  for (let i = 0; i < 12; i++) {
-    s.cooldown = 0;
+  const hp = mineralById.sperrylite.effort;
+  const hits = Math.ceil(hp / 100);
+  expect(hits).toBeGreaterThan(300);
+  expect(miningDamage('sperrylite', 3, 0)).toBe(300);
+  expect(miningDamage('sperrylite', 3, 30)).toBeGreaterThan(5000);
+  for (let i = 3; i < hits - 1; i++) {
+    s.timers[1] = 0;
     extract(s, 0.01);
   }
-  expect(s.work[rock.id]).toBe(1500);
+  expect(s.work[rock.id]).toBe((hits - 1) * 100);
   expect(s.mined).toBe(0);
-  s.cooldown = 0;
+  s.timers[1] = 0;
   extract(s, 0.2);
-  expect(s.work[rock.id]).toBe(1600 - mineralById.sperrylite.effort);
+  expect(s.work[rock.id] ?? 0).toBe(hits * 100 - hp);
   expect(s.mined).toBe(1);
   expect(s.stock.sperrylite).toBe(1);
   expect(s.receipts[0]?.item).toBe('sperrylite');

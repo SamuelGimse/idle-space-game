@@ -38,8 +38,7 @@ import {
   outerHull,
 } from './hull.ts';
 import {
-  points,
-  primary,
+  mountPoint,
 } from './miners.ts';
 import {
   type Body,
@@ -328,9 +327,7 @@ export function buildShip(g: Game) {
   skin.add(plant(g.level, g.slots, g.bays, g.design));
   for (const [i, id] of [null, ...g.mounts].entries()) {
     if (i && !id) continue;
-    const pt = points[i - 1] ?? primary;
-    const x = pt.x * (g.design ? 0.75 : 0.84),
-      y = pt.y * (g.design ? 0.46 : 0.51);
+    const { x, y } = mountPoint(i - 1, g.design);
     const ray = new Raycaster(new Vector3(x, y, 255), new Vector3(0, 0, -1));
     skin.updateMatrixWorld(true);
     const hit = ray.intersectObject(skin, true).find((h) => h.point.z < 120);

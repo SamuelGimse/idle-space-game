@@ -54,6 +54,7 @@ import {
   order,
   planned,
   remaining,
+  repairLimit,
   restore,
   saveKey,
   stow,
@@ -61,6 +62,7 @@ import {
   targets,
   tick,
   watch,
+  workingOrders,
   wreckSignal,
 } from './game.ts';
 import {
@@ -102,7 +104,9 @@ import {
 import {
   isMiner,
   miners,
+  mountPoint,
   points,
+  starter,
 } from './miners.ts';
 import {
   objective,
@@ -144,6 +148,8 @@ function load() {
   }
 }
 const g = reactive(load());
+const crews = computed(() => workingOrders(g));
+const waiting = computed(() => g.queue.filter((task) => task.ship === undefined));
 import {
   remember,
   type Reward,
@@ -263,6 +269,7 @@ import {
   type Bay,
   bayName,
   bayPoint,
+  deckLabel,
   directions,
   extensions,
   pairRoot,
@@ -290,7 +297,7 @@ const blueprint = computed(() => {
   const half = Math.max(128, ...tiles.map((t) => Math.abs(t.y) + 45));
   return { length, tiles, viewBox: [-length - 219, -half, length + 480, 2 * half].join(' ') };
 });
-const deckCount = computed(() => 1 + Math.max(...g.bays.map((b) => b.deck)));
+const decks = computed(() => [...new Set(g.bays.map((b) => b.deck))].sort((a, b) => b - a));
 function address(i: number) {
   return bayName(plan.value.bays[i] ?? baseBay(i));
 }
@@ -442,6 +449,78 @@ const selection = computed(() =>
     : placing.value === 'room' || placing.value === 'solar'
       ? []
       : plan.value.slots.flatMap((slot, i) => (slot ? [] : [i])));
+import {
+  panelCenter,
+} from './odyssey.ts';
+const pinLayer = ref<HTMLDivElement>();
+const compactBuild = ref(false);
+type BuildPin = {
+  x: number;
+  y: number;
+  z?: number;
+  label: string;
+  name: string;
+  place: () => void;
+};
+const pins = computed<BuildPin[]>(() => {
+  const id = placing.value;
+  if (!id) return [];
+  const { bays, level, solarSides } = plan.value;
+  if (id === 'room')
+    return mountsAvailable.value.flatMap(({ site, parent }) => {
+      const at = parent < 0 ? site : (bays[parent] ?? site);
+      if (at.deck !== g.deck) return [];
+      const pt = bayPoint(-1, g.design, bays, site);
+      const vertical = direction.value === 'Stack' || direction.value === 'Below';
+      return [
+        {
+          ...pt,
+          z: (vertical ? at.deck * 61 : pt.z) + 14,
+          label: direction.value === 'Stack' ? '↑' : direction.value === 'Below' ? '↓' : '+',
+          name: 'Extend ' + bayName(site),
+          place: () => placeRoom(site),
+        },
+      ];
+    });
+  if (id === 'solar')
+    return [1, -1].map((side) => ({
+      ...panelCenter(level.solar + 1, level.cells, bays, [...solarSides, side]),
+      label: '+',
+      name: side === 1 ? 'Add port array' : 'Add starboard array',
+      place: () => buy('solar', side),
+    }));
+  return selection.value.flatMap((i) => {
+    const weapon = isMiner(id);
+    if (!weapon && bays[i]?.deck !== g.deck) return [];
+    const point = points[i];
+    const pt =
+      weapon && point ? { ...mountPoint(i, g.design), z: 48 } : bayPoint(i, g.design, bays);
+    return [
+      {
+        ...pt,
+        z: pt.z + 10,
+        label: String(i + 1),
+        name: 'Install ' + equipment[id].name + ' at ' + (weapon ? point?.name : address(i)),
+        place: () => buy(id, i),
+      },
+    ];
+  });
+});
+function chooseDirection(mode: typeof direction.value) {
+  direction.value = mode;
+  if (!pins.value.length)
+    g.deck = plan.value.bays[mountsAvailable.value[0]?.parent ?? -1]?.deck ?? 0;
+}
+function alignPins() {
+  if (!pinLayer.value || !view) return;
+  for (const [i, pin] of pins.value.entries()) {
+    const el = pinLayer.value.children.item(i) as HTMLButtonElement | null;
+    if (!el) continue;
+    const p = view.projectSite(pin);
+    el.style.transform = 'translate(' + p.x + 'px,' + p.y + 'px) translate(-50%,-50%)';
+    el.style.visibility = 'visible';
+  }
+}
 function toggle(tab: Panel | null) {
   panel.value = panel.value === tab ? null : tab;
   if (panel.value === 'Radar') {
@@ -458,14 +537,20 @@ function choose(i: Item) {
 }
 function buy(id: Upgrade, bay?: number) {
   if (panel.value === 'Upgrade' && isMiner(id) && plan.value.level[id]) {
-    order(g, id, plan.value.mounts.indexOf(id), true);
+    order(g, id, id === starter ? -1 : plan.value.mounts.indexOf(id), true);
     return;
   }
   if ((needsSlot(plan.value.level, id) || id === 'solar' || copyOf(id)) && bay === undefined) {
     cutaway(!isMiner(id));
     if (id === 'room' && !mountsAvailable.value.length)
       direction.value = options.value[0]?.mode ?? 'Along hull';
+    compactBuild.value = false;
     placing.value = id;
+    if (id === 'solar') g.deck = 0;
+    if (id === 'room' && !pins.value.length)
+      g.deck = plan.value.bays[mountsAvailable.value[0]?.parent ?? -1]?.deck ?? 0;
+    if (!pins.value.length && room(id))
+      g.deck = plan.value.bays[selection.value[0] ?? 0]?.deck ?? 0;
     return;
   }
   if (
@@ -507,7 +592,7 @@ const copyOf = (id: Upgrade) =>
   panel.value === 'Build' && repeatable(id) && plan.value.level[id] > 0;
 const cost = (id: Upgrade) => (stored(id) ? 0 : price(plan.value.level, id, copyOf(id)));
 function group(id: Upgrade) {
-  if (isMiner(id) || id === 'drill' || id === 'cannon') return 'Mining';
+  if (isMiner(id) || id === 'cannon') return 'Mining';
   if (room(id)) return 'Rooms';
   if (id === 'solar' || id === 'room') return 'Hull';
   return 'Ship';
@@ -525,9 +610,8 @@ function describeLevel(id: Upgrade, stats: Level) {
       '% sales'
     );
   if (id === 'cannon') return '+' + cycleBonus(stats.cannon) + '% reload rate for all tools';
-  if (id === 'drill' || isMiner(id)) {
-    const tool = id === 'drill' ? null : id;
-    return toolSummary(tool, toolPerformance(g, tool, stats));
+  if (isMiner(id)) {
+    return toolSummary(id, toolPerformance(g, id, stats));
   }
   return roomStats(id, stats[id]);
 }
@@ -578,7 +662,8 @@ const choices = computed(() =>
         bay,
         position:
           repeatable(id) && tier
-            ? (isMiner(id) ? plan.value.mounts : plan.value.slots).filter((s) => s === id).length +
+            ? Number(id === starter) +
+              (isMiner(id) ? plan.value.mounts : plan.value.slots).filter((s) => s === id).length +
               ' installed or queued · shared tier ' +
               tier
             : position,
@@ -592,8 +677,7 @@ const choices = computed(() =>
         cost: cost(id),
         color: isMiner(id) ? miners[id].color : '',
         stats,
-        milestone:
-          isMiner(id) && tier ? milestone(id, tier) : id === 'drill' ? milestone(null, tier) : '',
+        milestone: isMiner(id) && tier ? milestone(id, tier) : '',
       };
     }));
 let view: ReturnType<typeof createView> | undefined;
@@ -611,6 +695,12 @@ function key(e: KeyboardEvent) {
   )
     return;
   if (e.type === 'keydown' && !e.repeat) {
+    if (
+      ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(
+        e.code,
+      )
+    )
+      beginFlight();
     if (e.code === 'KeyM' && !e.ctrlKey && !e.metaKey && !e.altKey) {
       setSound(!audible.value);
       return;
@@ -644,6 +734,7 @@ function key(e: KeyboardEvent) {
   }
 }
 function start(e: InstanceType<typeof window.PointerEvent>) {
+  beginFlight();
   if (drag) return;
   canvas.value?.setPointerCapture(e.pointerId);
   drag = {
@@ -721,7 +812,19 @@ let relaunching = false;
 function depart() {
   if (warning.value || relaunching) return;
   const next = nextExpedition(g);
-  if (!next) return;
+  if (next) replaceFlight(next);
+}
+function eraseProgress() {
+  replaceFlight({ ...newGame(), awaitingLaunch: true });
+}
+function beginFlight() {
+  if (!g.awaitingLaunch) return;
+  delete g.awaitingLaunch;
+  last = 0;
+  save();
+}
+function replaceFlight(next: typeof g) {
+  if (relaunching) return;
   try {
     localStorage.setItem(saveKey, JSON.stringify(next));
   } catch {
@@ -755,7 +858,7 @@ function draw(now: number) {
   if (!window.document.hidden) {
     let remaining = last ? Math.min(0.45, (now - last) / 1000) : 0;
     const input = controls();
-    while (remaining > 0) {
+    while (remaining > 0 && !g.awaitingLaunch) {
       const dt = Math.min(remaining, 1 / 30);
       const turn = Number(keys.has('KeyE')) - Number(keys.has('KeyQ'));
       if (turn) view?.orbit(turn * dt * 1.6);
@@ -765,6 +868,7 @@ function draw(now: number) {
     last = now;
     const earned = milestones();
     view?.render(pixel.value);
+    alignPins();
     if (view && audible.value && !pageAway)
       audio.update(g, inside.value, view.onScreen, pending.value[0], earned);
     if (g.time - savedAt > 3) save();
@@ -820,6 +924,13 @@ onUnmounted(() => {
       ref="overlay"
       class="overlay"
     />
+    <button
+      v-if="g.awaitingLaunch && !panel"
+      class="launch"
+      @click="beginFlight"
+    >
+      Start flight · Prospector Bay
+    </button>
     <section
       v-if="pending[0]"
       :key="pending[0].category + pending[0].title"
@@ -1093,22 +1204,44 @@ onUnmounted(() => {
       </div>
     </div>
     <div
-      v-if="deckCount > 1 && inside"
+      v-if="decks.length > 1 && inside"
       class="decks"
     >
       <small>DECK</small>
       <button
-        v-for="n in deckCount"
+        v-for="n in decks"
         :key="n"
-        :class="{ active: g.deck === n - 1 }"
-        :aria-label="'Deck ' + n"
-        @click="g.deck = n - 1"
+        :class="{ active: g.deck === n }"
+        :aria-label="'Deck ' + deckLabel(n)"
+        @click="g.deck = n"
       >
-        {{ n }}
+        {{ deckLabel(n) }}
       </button>
     </div>
+    <div
+      v-if="placing"
+      ref="pinLayer"
+      class="build-pins"
+    >
+      <button
+        v-for="pin in pins"
+        :key="pin.name"
+        :title="pin.name"
+        :aria-label="pin.name"
+        @click="pin.place"
+      >
+        {{ pin.label }}
+      </button>
+    </div>
+    <button
+      v-if="placing && compactBuild"
+      class="open-list"
+      @click="compactBuild = false"
+    >
+      Show build list
+    </button>
     <aside
-      v-if="panel"
+      v-if="panel && !(placing && compactBuild)"
       :key="panel + category + (placing ?? '')"
     >
       <div
@@ -1247,13 +1380,14 @@ onUnmounted(() => {
           <span>Free power<b>{{ free }} kW</b></span><span>Rooms<b>{{ plan.slots.filter(Boolean).length }} / {{ plan.slots.length }}</b></span><span>Mounts<b>{{ plan.mounts.filter(Boolean).length }} / {{ plan.mounts.length }}</b></span>
         </div>
         <div
-          v-if="g.order"
+          v-for="job in placing ? [] : crews"
+          :key="job.ship"
           class="install"
         >
           <div
             class="row"
           >
-            <span>{{ equipment[g.order.id].name }}</span><b>Installing · {{ Math.ceil(g.order.left) }}s</b>
+            <span>#{{ (job.ship ?? 0) + 1 }} · {{ equipment[job.id].name }}</span><b>Installing · {{ Math.ceil(job.left) }}s</b>
           </div>
           <span
             class="rail"
@@ -1262,26 +1396,34 @@ onUnmounted(() => {
             preserveAspectRatio="none"
           >
             <rect
-              :width="100 * (1 - g.order.left / 12) + '%'"
+              :width="100 * (1 - job.left / 12) + '%'"
               height="1"
             /></svg></span>
         </div>
         <details
-          v-if="g.order"
+          v-if="g.order && !placing"
         >
-          <summary>{{ g.queue.length }} waiting · {{ free }} kW free after installation</summary>
+          <summary>
+            {{ crews.length }} / {{ repairLimit }} repair ships · {{ waiting.length }} waiting
+          </summary>
           <p
-            v-for="(job, i) in g.queue"
+            v-for="(job, i) in waiting"
             :key="i"
           >
-            {{ i + 1 }} · {{ equipment[job.id].name }} ·
-            {{ Math.ceil(g.order.left) + (i + 1) * 12 }}s
+            {{ i + 1 }} · {{ equipment[job.id].name }}
           </p>
         </details>
         <template
           v-if="placing"
         >
-          <h3>Place {{ equipment[placing].name }}</h3>
+          <h3>Place {{ equipment[placing].name }} · ⬡ {{ cost(placing) }}</h3>
+          <p>Click a marker on the ship or pick a location below.</p>
+          <button
+            class="line"
+            @click="compactBuild = true"
+          >
+            Hide list to see the ship
+          </button>
           <template
             v-if="placing === 'solar'"
           >
@@ -1330,25 +1472,27 @@ onUnmounted(() => {
                 :key="mode"
                 :disabled="!options.some((o) => o.mode === mode)"
                 :class="{ active: direction === mode }"
-                @click="direction = mode"
+                @click="chooseDirection(mode)"
               >
-                {{ mode }}
+                {{ mode === 'Stack' ? 'Above' : mode === 'Outward' ? 'Beside' : mode }}
               </button>
             </div>
             <p>
               {{
                 direction === 'Stack'
                   ? 'Add a deck above a bay. Switch decks in interior view.'
-                  : direction === 'Link'
-                    ? 'Connect a side wing lengthwise, parallel to the main corridor. Extend two or more adjacent sections first.'
-                    : direction === 'Outward'
-                      ? 'Extend a bay sideways on the same deck.'
-                      : direction === 'Lengthen'
-                        ? 'Two rooms and a central corridor per section. ' +
-                          plan.bays.filter((b) => b.root >= 5 && b.root < 12 && !b.deck && !b.row)
-                            .length +
-                          '/7 installed.'
-                        : 'Attach directly to the hull.'
+                  : direction === 'Below'
+                    ? 'Add a lower deck beneath a bay. Use B1 or B2 to see inside.'
+                    : direction === 'Link'
+                      ? 'Connect a side wing lengthwise, parallel to the main corridor. Extend two or more adjacent sections first.'
+                      : direction === 'Outward'
+                        ? 'Extend a bay sideways on the same deck.'
+                        : direction === 'Lengthen'
+                          ? 'Two rooms and a central corridor per section. ' +
+                            plan.bays.filter((b) => b.root >= 5 && b.root < 12 && !b.deck && !b.row)
+                              .length +
+                            '/7 installed.'
+                          : 'Attach directly to the hull.'
               }}
             </p>
             <svg
@@ -1396,7 +1540,7 @@ onUnmounted(() => {
               <svg
                 v-if="direction !== 'Lengthen'"
                 class="cross"
-                viewBox="0 0 80 55"
+                viewBox="0 0 80 84"
               >
                 <path
                   d="M3 50H78M3 50V35H14V50"
@@ -1444,7 +1588,13 @@ onUnmounted(() => {
                 class="position"
               >{{
                  o.parent >= 0
-                   ? (direction === 'Stack' ? 'Above ' : 'Beside ') + 'bay ' + (o.parent + 1)
+                   ? (direction === 'Stack'
+                     ? 'Above '
+                     : direction === 'Below'
+                       ? 'Below '
+                       : 'Beside ') +
+                     'bay ' +
+                     (o.parent + 1)
                    : direction === 'Lengthen'
                      ? 'Bays ' + (plan.slots.length + 1) + ' & ' + (plan.slots.length + 2)
                      : 'Bay ' + (plan.slots.length + 1)
@@ -1523,8 +1673,8 @@ onUnmounted(() => {
           >
             {{
               panel === 'Build'
-                ? 'Mount multiple copies. One force unit breaks one hematite unit. Tougher minerals take more hits.'
-                : 'All matching tools share upgrades. Store individual mounts and refit them for free.'
+                ? 'Upgrade your Prospector Bay first. New weapons cost much more than upgrades.'
+                : 'The built-in Prospector Bay returns ore directly. Upgrades improve every matching weapon and penetrate harder minerals. Refit stored weapons for free.'
             }}
           </p>
           <LegacyPanel
@@ -1767,10 +1917,8 @@ onUnmounted(() => {
             <span>{{ b.name
             }}<small
               v-if="isOre(b.kind)"
-            >⬡ {{ mineralById[b.kind].value }} · ×{{
-              (mineralById[b.kind].effort / 100).toFixed(2)
-            }}
-              effort</small><small>{{ Math.round(distance(g.position, b) / 10) }} m ·
+            >⬡ {{ mineralById[b.kind].value }} ·
+              {{ mineralById[b.kind].effort - (g.work[b.id] ?? 0) }} HP to next unit</small><small>{{ Math.round(distance(g.position, b) / 10) }} m ·
               {{
                 Math.round(
                   ((Math.atan2(b.y - g.position.y, b.x - g.position.x) * 180) / Math.PI + 450) %
@@ -1911,6 +2059,19 @@ onUnmounted(() => {
         >
           Click a signal to send a survey bot. Probes and bots return wherever you fly.
         </p>
+        <details>
+          <summary>Reset flight</summary>
+          <p>
+            Permanently erase all V2 progress on this device, including prestige, and start from day
+            one. Sound and graphics settings stay the same.
+          </p>
+          <button
+            class="line"
+            @click="eraseProgress"
+          >
+            Erase all V2 progress
+          </button>
+        </details>
       </template>
     </aside>
     <footer>
@@ -1958,6 +2119,63 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+.build-pins {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.build-pins button {
+  position: absolute;
+  left: 0;
+  top: 0;
+  visibility: hidden;
+  pointer-events: auto;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #07151dea;
+  color: #abf4ff;
+  border: 1px solid #8adef7;
+  box-shadow:
+    0 0 0 4px #14282d85,
+    0 0 15px #51b9cf60;
+  text-align: center;
+  font: bold 17px system-ui;
+}
+.build-pins button:hover:not(:disabled) {
+  background: #abe9f4;
+  color: #10222d;
+}
+button.open-list {
+  position: absolute;
+  right: 4%;
+  top: 22%;
+  background: #12222e;
+  padding: 10px 14px;
+  color: var(--blue);
+  border: var(--edge);
+}
+.switch {
+  flex-wrap: wrap;
+}
+.switch button {
+  min-width: 55px;
+}
+
+button.launch {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: 24%;
+  transform: translateX(-50%);
+  padding: 12px 20px;
+  white-space: nowrap;
+  border: 1px solid #ceac72;
+  border-radius: 4px;
+  color: #ffdb9d;
+  background: #151616ed;
+}
 .reward {
   box-sizing: border-box;
   --hue: #f7c479;
@@ -2907,8 +3125,11 @@ details {
 }
 .decks {
   position: absolute;
+  display: flex;
+  align-items: center;
+  padding: 4px;
   left: 3%;
-  top: calc(40% - 10px);
+  top: calc(40% - 52px);
   transform: translateY(-100%);
   background: var(--glass);
   border: var(--edge);
@@ -3062,7 +3283,8 @@ details {
     top: calc(25% + 189px);
   }
   .decks {
-    top: calc(25% + 235px);
+    left: calc(3% + 46px);
+    top: calc(25% + 98px);
   }
 }
 @media (max-height: 550px) {

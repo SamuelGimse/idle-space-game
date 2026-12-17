@@ -430,6 +430,16 @@ type Mineral = {
   effort: number;
   frequency: number;
 };
+function baseHP(value: number) {
+  return 100 + Math.round((value - 2) ** 0.9 * 21);
+}
+// Upgrade penetration only counters the extra resistance of expensive deposits.
+// Maximum-tier tools still face the original difference between minerals.
+export function miningDamage(item: Ore, force: number, upgrades: number) {
+  const m = mineralById[item];
+  const bonus = m.effort / baseHP(m.value) - 1;
+  return Math.round(force * 100 * (1 + bonus * (Math.min(30, upgrades) / 30) ** 2));
+}
 export const minerals: Mineral[] = metals.flatMap((m, index) =>
   m.minerals.map(([id, name, formula, tint]) => ({
     id,
@@ -440,7 +450,7 @@ export const minerals: Mineral[] = metals.flatMap((m, index) =>
     symbol: m.symbol,
     tier: index + 1,
     value: m.value,
-    effort: 100 + Math.round((m.value - 2) ** 0.9 * 21),
+    effort: baseHP(m.value) + Math.round(2.5 * Math.max(0, m.value - 8) ** 2),
     frequency: m.weight / total / m.minerals.length,
   })));
 export const mineralById = Object.fromEntries(minerals.map((m) => [m.id, m])) as Record<
@@ -456,6 +466,21 @@ export function mineralAt(roll: number): Ore {
     if (roll < 0) return m.id;
   }
   return 'moncheite';
+}
+type Receipt = { item: Ore; count: number; time: number; started?: number };
+export function recordOre(receipts: Receipt[], item: Ore, count: number, time: number) {
+  const symbol = mineralById[item].symbol;
+  const recent = receipts.findLast(
+    (r) =>
+      mineralById[r.item].symbol === symbol &&
+      time - r.time < 1.2 &&
+      time - (r.started ?? r.time) < 4,
+  );
+  if (recent) {
+    recent.started ??= recent.time;
+    recent.time = time;
+    recent.count += count;
+  } else receipts.push({ item, count, time });
 }
 export function oreName(id: Ore) {
   const m = mineralById[id];

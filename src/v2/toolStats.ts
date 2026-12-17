@@ -7,7 +7,6 @@ import type {
 import {
   type Miner,
   miners,
-  starter,
 } from './miners.ts';
 import {
   stage,
@@ -17,10 +16,10 @@ import {
 export const magnetRadius = (level: Level) => 180 + 25 * level.magnet;
 export const cycleBonus = (n: number) => 20 * Math.min(n, 5) + 5 * Math.max(0, n - 5);
 
-// Mounted tools start at 1. The built-in tool starts at 0.
+// All weapons, including the built-in bay, start at level 1.
 // Each extra level adds a permanent improvement, with larger milestones interleaved.
-export function profile(id: Miner | null, n: number) {
-  const base = id ? miners[id] : starter;
+export function profile(id: Miner, n: number) {
+  const base = miners[id];
   const every = (steps: number) => Math.floor(n / steps);
   let rate = 0,
     reach = base.reach,
@@ -34,11 +33,6 @@ export function profile(id: Miner | null, n: number) {
     interval = 0,
     bonus = 0;
   switch (id) {
-    case null:
-      rate = 12 * n;
-      reach += 12 * n;
-      count += every(5);
-      break;
     case 'auxiliary':
       rate = 10 * n;
       reach += 10 * n;
@@ -63,7 +57,7 @@ export function profile(id: Miner | null, n: number) {
       rate = n * 4;
       break;
     case 'drone':
-      count += every(2);
+      count += Math.ceil(n / 2);
       interval = 1.35 / (1 + n * 0.08);
       rate = 6 * n;
       break;
@@ -128,8 +122,8 @@ export function profile(id: Miner | null, n: number) {
   }
   return { rate, reach, count, shots, targets, hops, radius, splash, pulses, interval, bonus };
 }
-export function toolPerformance(g: Game, id: Miner | null, level = g.level) {
-  const n = id ? Math.max(0, level[id] - 1) : level.drill;
+export function toolPerformance(g: Game, id: Miner, level = g.level) {
+  const n = Math.max(0, level[id] - 1);
   const stats = profile(id, n);
   if (id === 'flare') stats.count += Math.floor(level.solar / 2) * stats.bonus;
   const rate =
@@ -137,9 +131,9 @@ export function toolPerformance(g: Game, id: Miner | null, level = g.level) {
     cycleBonus(level.cannon) +
     trained('mining', g.mined, g.career) * 5 +
     stage(g.career.points.extraction) * 5;
-  return { ...stats, n, period: (id ? miners[id] : starter).period / (1 + rate / 100) };
+  return { ...stats, n, period: miners[id].period / (1 + rate / 100) };
 }
-export function toolSummary(id: Miner | null, s: ReturnType<typeof toolPerformance>) {
+export function toolSummary(id: Miner, s: ReturnType<typeof toolPerformance>) {
   const power = s.count + ' force';
   const area = s.radius / 10 + ' m';
   const effect = () => {
@@ -178,7 +172,7 @@ export function toolSummary(id: Miner | null, s: ReturnType<typeof toolPerforman
 }
 
 // Surface the next quantity milestone even on levels that improve speed or range.
-export function milestone(id: Miner | null, tier: number) {
+export function milestone(id: Miner, tier: number) {
   const stat = (n: number) => {
     const s = profile(id, n);
     switch (id) {
@@ -206,7 +200,7 @@ export function milestone(id: Miner | null, tier: number) {
         return [s.count, 'force'] as const;
     }
   };
-  const n = id ? tier - 1 : tier;
+  const n = tier - 1;
   const [current] = stat(n);
   for (let i = n + 1; i <= 30; i++) {
     const [amount, label] = stat(i);

@@ -178,7 +178,7 @@ const rows = computed(() =>
       <div
         class="facts"
       >
-        <strong>⬡ {{ m.value }}</strong><span>×{{ (m.effort / 100).toFixed(2) }} effort</span><span>{{ (m.frequency * 100).toFixed(2) }}% of rocks</span>
+        <strong>⬡ {{ m.value }}</strong><span>{{ m.effort }} HP per unit</span><span>{{ (m.frequency * 100).toFixed(2) }}% of rocks</span>
       </div>
       <details>
         <summary>

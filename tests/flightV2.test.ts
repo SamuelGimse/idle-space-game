@@ -120,18 +120,15 @@ describe('V2 · continuous manual flight', () => {
     g.priority = b.id;
     tick(g, rest, 0.01);
     expect(g.aim?.id).toBe(b.id);
-    expect(g.work[b.id]).toBe(100);
+    expect(g.flights[0]).toMatchObject({ kind: 'drone', slot: -1, phase: 'out' });
     expect(g.fragments).toHaveLength(0);
-    g.cooldown = 0;
-    tick(g, rest, 0.01);
-    expect(g.remaining[b.id]).toBe(b.stock - 1);
-    expect(g.fragments.length).toBe(1);
     const loaded = restore(JSON.stringify(g));
     expect(loaded).toEqual(g);
-    loaded.position = { x: b.x, y: b.y };
-    advance(loaded, 4.5);
+    loaded.cooldown = 100;
+    advance(loaded, 15);
+    expect(loaded.remaining[b.id]).toBe(b.stock - 2);
     expect(loaded.bots.length).toBe(1);
-    expect(amount(loaded.pod)).toBe(1);
+    expect(loaded.pod.copper).toBe(2);
   });
   it('pays only on return, respects filters and preserves a pending trip across saves', () => {
     const g = newGame();
@@ -274,10 +271,12 @@ describe('V2 · continuous manual flight', () => {
     expect(launch(g, wreck)).toBe(false);
     expect(wreckSignal(g)).toBe(false);
   });
-  it('reaches the first smelter in 10–15 minutes on a sustained collection run flying to each seam', () => {
+  it('reaches the first smelter in 10–15 minutes on an active run flying past high-HP seams', () => {
     const g = newGame();
     while (g.time < 901 && g.credits < 720) {
-      const target = g.aim ?? g.fragments.find((bit) => !bit.caught);
+      // Keep flying if the next unit would take over four trips at starter power.
+      const target =
+        g.aim && isOre(g.aim.kind) && mineralById[g.aim.kind].effort <= 1200 ? g.aim : null;
       const dx = target ? target.x - g.position.x : 500;
       const dy = target ? target.y - g.position.y : 0;
       const heading = Math.atan2(dy, dx);
@@ -307,7 +306,7 @@ describe('V2 mining mounts and receipts', () => {
     expect(g.mounts).toHaveLength(10);
     expect(points).toHaveLength(10);
     expect(Object.keys(miners)).toHaveLength(19);
-    g.credits = 500;
+    g.credits = 20000;
     g.sell = [];
     expect(order(g, 'beam', 10)).toBe(false);
     expect(order(g, 'beam', 6)).toBe(true);
@@ -339,11 +338,14 @@ describe('V2 mining mounts and receipts', () => {
     expect(loaded.credits).toBe(78);
     expect(loaded.stock.titanium).toBe(8);
     advance(loaded, 1);
-    expect(loaded.mined).toBe(2);
+    expect(loaded.mined).toBe(1);
   });
   it('shows actual ore on pickup, shrinks the rock, and keeps debris separate from cargo', () => {
     const g = newGame();
     g.sell = [];
+    g.cooldown = 100;
+    g.level.auxiliary = 1;
+    g.mounts[0] = 'auxiliary';
     g.level.magnet = 20;
     tick(g, rest, 0.01);
     expect(g.hits).toHaveLength(1);
@@ -371,7 +373,7 @@ import {
   planned,
 } from '../src/v2/game.ts';
 
-it('reserves future capacity, mounts, levels and escalating prices in a persistent FIFO queue', () => {
+it('reserves future capacity, mounts, levels and escalating prices with parallel workers and ordered dependencies', () => {
   const g = newGame();
   g.credits = 10000;
   g.sell = [];
@@ -384,15 +386,17 @@ it('reserves future capacity, mounts, levels and escalating prices in a persiste
   expect(order(g, 'press', 1)).toBe(false);
   expect(order(g, 'engine', 0)).toBe(true);
   expect(order(g, 'engine', 0)).toBe(true);
-  expect(g.credits).toBe(10000 - 720 - 35 - 125 - 1440 - 46 - 92);
+  expect(g.credits).toBe(10000 - 720 - 35 - 7500 - 1440 - 46 - 92);
   expect(power(planned(g).level).free).toBe(3);
   expect(g.level.smelter).toBe(0);
   expect(g.level.solar).toBe(0);
   advance(g, 13);
   const s = restore(JSON.stringify(g));
-  expect(s.order?.id).toBe('solar');
+  expect(s.order?.id).toBe('beam');
+  expect(s.level.solar).toBe(1);
+  expect(s.level.engine).toBe(1);
   expect(s.level.smelter).toBe(1);
-  expect(s.queue).toHaveLength(4);
+  expect(s.queue).toHaveLength(2);
   advance(s, 61);
   expect(s.order).toBeNull();
   expect(s.queue).toHaveLength(0);
@@ -408,6 +412,9 @@ describe('V2 mining flights', () => {
     g.cooldown = 100;
     g.sell = [];
     g.level[id] = 1;
+    g.cooldown = 100;
+    g.level.auxiliary = 1;
+    g.mounts[0] = 'auxiliary';
     g.level.magnet = 20;
     g.mounts[0] = id;
     tick(g, rest, 1 / 30);
@@ -464,14 +471,14 @@ describe('V2 mining flights', () => {
   it('keeps cargo on the drone until it catches the moving ship, even after a refit', () => {
     const g = ready('drone');
     for (let i = 0; i < 150 && g.flights[0]?.phase !== 'home'; i++) tick(g, rest, 1 / 30);
-    expect(g.flights[0]?.cargo).toBe(5);
+    expect(g.flights[0]?.cargo).toBe(3);
     expect(amount(g.stock)).toBe(0);
     expect(g.fragments).toHaveLength(0);
     stow(g, 0);
     const loaded = restore(JSON.stringify(g));
     loaded.velocity.x = -145;
     advance(loaded, 3);
-    expect(loaded.stock.iron).toBe(5);
+    expect(loaded.stock.iron).toBe(3);
     expect(loaded.receipts.length).toBeLessThanOrEqual(1);
     expect(order(loaded, 'drone', 2)).toBe(true);
     expect(order(loaded, 'drone', 1)).toBe(false);
@@ -607,7 +614,7 @@ describe('Odyssey progression', () => {
       expect(order(g, id, 1)).toBe(true);
       for (let t = 1; t < 5; t++) expect(order(g, id, 1, true)).toBe(true);
       expect(planned(g).level[id]).toBe(5);
-      expect(power(planned(g).level).used).toBe(miners[id].watts);
+      expect(power(planned(g).level, g.slots, planned(g).mounts).used).toBe(miners[id].watts);
       advance(g, 12.5);
       stow(g, 1);
       expect(g.mounts[1]).toBe(id);
@@ -648,16 +655,16 @@ describe('Odyssey progression', () => {
   });
   it('rolls RP across capped studies, increasing reach, cycle speed, price and XP', () => {
     const g = newGame();
-    const initial = toolPerformance(g, null);
+    const initial = toolPerformance(g, 'drone');
     g.level.quarters = 2;
     g.level.lab = 2;
     gain(g, 100, 10);
     expect(g.career.xp).toBe(130);
     expect(g.career.points.extraction).toBe(25);
     expect(rank(200)).toEqual({ level: 3, within: 0, needed: 160 });
-    expect(toolPerformance(g, null).period).toBe(initial.period);
+    expect(toolPerformance(g, 'drone').period).toBe(initial.period);
     research(g, 75);
-    expect(toolPerformance(g, null).period).toBeLessThan(initial.period);
+    expect(toolPerformance(g, 'drone').period).toBeLessThan(initial.period);
     g.career.focus = 'navigation';
     research(g, 1405);
     expect(missionRange(g)).toBe(660);
@@ -689,13 +696,15 @@ describe('Odyssey progression', () => {
     g.visited.push('1,0', '2,0');
     g.career.points.automation = maxPoints;
     expect(launch(g, fieldSite(g))).toBe(true);
+    // Parallel builds let the press process the initial copper before the stock arrives.
+    expect(g.stock.circuit).toBe(12);
     Object.assign(g.stock, { iron: 56, copper: 56, titanium: 56 });
     advance(g, 480);
     expect(g.career.cores).toBe(48);
-    expect(g.pod.core).toBe(8);
+    expect(g.pod.core).toBe(20);
     expect(send(g)).toBe(true);
     advance(g, g.trip + 1);
-    expect(g.career.cores).toBe(56);
+    expect(g.career.cores).toBe(68);
     expect(g.career.completed).toBe(goals.length);
     expect(g.career.runs).toBe(2);
     const paid = g.credits;
@@ -720,6 +729,9 @@ describe('V2 long-term mining and freight', () => {
   it('keeps loose stacks in the world until the pickup field reaches them, even after a reload', () => {
     const g = newGame();
     g.sell = [];
+    g.cooldown = 100;
+    g.level.auxiliary = 1;
+    g.mounts[0] = 'auxiliary';
     expect(magnetRadius(g.level)).toBe(180);
     advance(g, 6);
     expect(g.fragments).toHaveLength(1);
@@ -727,6 +739,7 @@ describe('V2 long-term mining and freight', () => {
     expect(g.stock.iron).toBe(0);
     const s = restore(JSON.stringify(g));
     s.cooldown = 100;
+    s.timers.fill(100);
     advance(s, 1);
     expect(s.fragments).toEqual(g.fragments);
     const pile = s.fragments[0];
@@ -740,19 +753,20 @@ describe('V2 long-term mining and freight', () => {
     s.position.x -= 300;
     advance(s, 1);
     expect(s.stock.iron).toBe(g.mined);
-    const reach = toolPerformance(g, null).reach;
+    const reach = toolPerformance(g, 'drone').reach;
     g.level.magnet = 10;
-    expect(toolPerformance(g, null).reach).toBe(reach);
+    expect(toolPerformance(g, 'drone').reach).toBe(reach);
     g.cooldown = 100;
+    g.timers.fill(100);
     advance(g, 1);
     expect(g.stock.iron).toBe(g.mined);
   });
   it('improves actual stats and previews at every level for every tool', () => {
     const g = newGame();
     const paths = new Set();
-    for (const id of [null, ...(Object.keys(miners) as Miner[])]) {
-      const key = id ?? 'drill';
-      g.level[key] = id ? 1 : 0;
+    for (const id of Object.keys(miners) as Miner[]) {
+      const key = id;
+      g.level[key] = 1;
       const path = [];
       for (; g.level[key] <= equipment[key].limit; g.level[key]++) {
         const stats = toolPerformance(g, id);
@@ -765,7 +779,7 @@ describe('V2 long-term mining and freight', () => {
       expect(path).toHaveLength(31);
       paths.add(path.join('/'));
     }
-    expect(paths.size).toBe(20);
+    expect(paths.size).toBe(19);
   });
   function volley(id: FlightTool, level: number) {
     const g = newGame();
@@ -803,22 +817,16 @@ describe('V2 long-term mining and freight', () => {
   });
   it('keeps late prices increasing, honors queued costs and stops at the cap', () => {
     const g = newGame();
-    for (const id of [
-      'pod',
-      'magnet',
-      'drill',
-      'cannon',
-      ...(Object.keys(miners) as Miner[]),
-    ] as const) {
+    for (const id of ['pod', 'magnet', 'cannon', ...(Object.keys(miners) as Miner[])] as const) {
       const cap = equipment[id].limit;
       let prev = 0;
-      for (let n = 0; n < cap; n++) {
+      for (let n = (id in miners) ? 1 : 0; n < cap; n++) {
         g.level[id] = n;
         const cost = price(g.level, id);
         expect(cost).toBeGreaterThan(prev);
         prev = cost;
       }
-      expect(prev).toBeGreaterThan(equipment[id].cost * cap);
+      expect(prev).toBeGreaterThan((id === 'drone' ? 58 : equipment[id].cost) * cap);
     }
     g.level.pod = 118;
     const total = price(g.level, 'pod') + price({ ...g.level, pod: 119 }, 'pod');

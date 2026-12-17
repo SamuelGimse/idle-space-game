@@ -5,6 +5,7 @@ import {
 import {
   isMiner,
   miners,
+  starter,
 } from './miners.ts';
 export const equipment = {
   smelter: {
@@ -107,13 +108,6 @@ export const equipment = {
     limit: 25,
     info: ['+2 pod slots and +5% sale value per level'],
   },
-  drill: {
-    name: 'Mining Cannon',
-    cost: 58,
-    watts: 0,
-    limit: 30,
-    info: ['Faster shots, more reach and more force every five levels'],
-  },
   pip: {
     name: 'Bot actuators',
     cost: 110,
@@ -211,7 +205,14 @@ export type Level = Record<Upgrade, number>;
 import type {
   Bay,
 } from './layout.ts';
-export type Order = { site?: Bay; id: Upgrade; bay: number; left: number; refitLevel?: number };
+export type Order = {
+  ship?: number;
+  site?: Bay;
+  id: Upgrade;
+  bay: number;
+  left: number;
+  refitLevel?: number;
+};
 export const repeatable = (id: Upgrade) => room(id) || isMiner(id);
 export function copies(slots: readonly (Room | null)[], id: Room) {
   return Math.max(1, slots.filter((slot) => slot === id).length);
@@ -321,7 +322,7 @@ export function power(
           (room(id)
             ? copies(slots, id)
             : isMiner(id)
-              ? Math.max(1, mounts.filter((m) => m === id).length)
+              ? Math.max(id === starter ? 0 : 1, mounts.filter((m) => m === id).length)
               : 1)
         : 0),
     0,
@@ -329,6 +330,15 @@ export function power(
   return { used, total, free: total - used };
 }
 export function price(level: Level, id: Upgrade, copy = false) {
+  if (isMiner(id)) {
+    const tier = level[id];
+    const upgrade = Math.round(
+      (id === starter ? 58 : equipment[id].cost) * tier * (1 + Math.max(0, tier - 4) ** 2 / 160),
+    );
+    // A fresh hardpoint buys another independent weapon at the shared level.
+    if (!tier || copy) return 5000 + 20 * equipment[id].cost + (tier > 1 ? 3 * upgrade : 0);
+    return upgrade;
+  }
   if (copy && repeatable(id)) return equipment[id].cost * Math.max(1, level[id]);
   const n = level[id];
   const ramp =

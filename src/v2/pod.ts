@@ -66,7 +66,8 @@ export function dock(frame: Group) {
   }
   return {
     pod,
-    update(g: Game, external = false) {
+    update(g: Game, external = false, visible = true) {
+      left.visible = right.visible = visible;
       if (installed !== g.level.pod) {
         installed = g.level.pod;
         capsule.clear();
@@ -75,7 +76,7 @@ export function dock(frame: Group) {
       const { open, travel, thrust } = podPhase(g.trip, g.travelTime);
       left.position.set(-55.5 - 25 * open, external ? -95 : -86, 0);
       right.position.set(-28.5 + 25 * open, external ? -95 : -86, 0);
-      pod.visible = travel < 1;
+      pod.visible = visible && travel < 1;
       pod.position.set(
         podPort.x + travel ** 3 * 160,
         (external ? -67 : podPort.y) - travel ** 2 * 960,

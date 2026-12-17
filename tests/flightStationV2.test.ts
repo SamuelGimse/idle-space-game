@@ -112,6 +112,7 @@ it('never offers extension points on the nose and preserves old installations wh
 it('reserves power for duplicate furnaces and dispatches both trays without duplicating ore', () => {
   const g = newGame();
   g.credits = 10000;
+  g.cooldown = 100;
   expect(order(g, 'smelter', 0)).toBe(true);
   expect(order(g, 'smelter', 1)).toBe(false);
   expect(order(g, 'solar', -1)).toBe(true);

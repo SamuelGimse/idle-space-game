@@ -29,12 +29,18 @@ export function baseBay(root: number): Bay {
 export function same(a: Bay, b: Bay) {
   return a.root === b.root && a.row === b.row && a.deck === b.deck;
 }
+export function deckLabel(deck: number) {
+  return deck < 0 ? 'B' + Math.abs(deck) : 'D' + (deck + 1);
+}
 export function bayName(b: Bay) {
   return (
-    (roots[b.root]?.name ?? 'Hull') + ' · D' + (b.deck + 1) + (b.row ? ' · Row ' + (b.row + 1) : '')
+    (roots[b.root]?.name ?? 'Hull') +
+    ' · ' +
+    deckLabel(b.deck) +
+    (b.row ? ' · Row ' + (b.row + 1) : '')
   );
 }
-export const directions = ['Along hull', 'Lengthen', 'Stack', 'Outward', 'Link'] as const;
+export const directions = ['Along hull', 'Lengthen', 'Stack', 'Below', 'Outward', 'Link'] as const;
 export function extensions(bays: Bay[]) {
   const options = roots.slice(0, 5).map((_, root) => ({
     site: baseBay(root),
@@ -45,7 +51,10 @@ export function extensions(bays: Bay[]) {
   if (root < 12) options.push({ site: baseBay(root), parent: -1, mode: 'Lengthen' });
   for (const [parent, b] of bays.entries()) {
     const { root: r, row, deck } = b;
-    if (deck < 2) options.push({ site: { root: r, row, deck: deck + 1 }, parent, mode: 'Stack' });
+    if (deck <= 0 && deck > -2)
+      options.push({ site: { root: r, row, deck: deck - 1 }, parent, mode: 'Below' });
+    if (deck >= 0 && deck < 2)
+      options.push({ site: { root: r, row, deck: deck + 1 }, parent, mode: 'Stack' });
     if (r === 5 || r === 12) {
       if (!deck) options.push({ site: baseBay(r === 5 ? 4 : 2), parent, mode: 'Outward' });
     } else if (row < 3)
@@ -88,13 +97,13 @@ export function clearance(bays: Bay[], side = 1) {
     131,
     ...bays.map((b, i) => {
       const { y } = bayPoint(i, 0, bays);
-      return side * y > 0 ? side * y + 56 + b.deck * (44 + b.row * 5) : 0;
+      return side * y > 0 ? side * y + 56 + Math.max(0, b.deck) * (44 + b.row * 5) : 0;
     }),
   );
 }
-export function heldAbove(bays: Bay[], i: number) {
+export function hasLift(bays: Bay[], i: number) {
   const b = bays[i];
-  return b && b.deck > 0 && bays.some((o) => same(o, { ...b, deck: b.deck - 1 }));
+  return b && b.deck !== 0 && bays.some((o) => same(o, { ...b, deck: b.deck - Math.sign(b.deck) }));
 }
 export function shown(bays: Bay[], i: number, top: number) {
   const b = bays[i];
