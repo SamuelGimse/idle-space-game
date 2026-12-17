@@ -729,6 +729,7 @@ type BuildPin = {
 import {
   podPort,
 } from './pod.ts';
+const selectedItem = ref<ItemId>();
 const selectedPin = ref('');
 function upgradePins(): BuildPin[] {
   const r = g.survival;
@@ -1334,6 +1335,7 @@ function draw(now: number) {
         ? {
           open,
           items: panel.value === 'Items',
+          selected: selectedItem.value ?? g.survival?.fittings.at(-1),
           right: bounds && !stacked ? window.innerWidth - bounds.left - 64 : 0,
           bottom: bounds && stacked ? window.innerHeight - bounds.top - 42 : 30,
           extent: Math.max(
@@ -1851,12 +1853,20 @@ onUnmounted(() => {
         >
           <span>Mounted<b>{{ g.survival.fittings.length }} types</b></span><span>Stacks<b>{{ Object.values(g.survival.levels).reduce((a, b) => a + b, 0) }}</b></span>
         </div>
-        <p>Level up to mount finds on the front pod. Copies stack in the same socket.</p>
-        <div
+        <p>
+          {{
+            g.survival.fittings.length
+              ? 'Select an item to locate it on the front pod. Copies share a socket.'
+              : 'Collect XP cores and level up to mount your first item on the front pod.'
+          }}
+        </p>
+        <button
           v-for="id in g.survival.fittings"
           :key="id"
+          :aria-pressed="id === (selectedItem ?? g.survival.fittings.at(-1))"
           class="line find"
           :class="items[id].rarity"
+          @click="selectedItem = id"
         >
           <svg
             viewBox="0 0 24 24"
@@ -1866,7 +1876,7 @@ onUnmounted(() => {
           <span
             class="detail"
           ><strong>{{ items[id].name }}</strong><small>{{ items[id].detail(g.survival.levels[id]) }}</small></span><b>×{{ g.survival.levels[id] }}</b>
-        </div>
+        </button>
         <details
           :open="!g.survival.fittings.length"
         >
@@ -4479,6 +4489,11 @@ button.line.armament:disabled {
 }
 .inventory span:first-child {
   text-align: left;
+}
+.find[aria-pressed='true'] {
+  background: #9fe7fc13;
+  box-shadow: inset 2px 0 #9fe7fc;
+  padding-inline: 10px;
 }
 .find svg {
   color: #9cdeeb;

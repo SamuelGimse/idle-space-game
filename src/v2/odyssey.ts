@@ -266,14 +266,39 @@ export function canopy() {
     }
   });
 }
-import type {
-  ItemId,
+import {
+  type ItemId,
+  items,
 } from './survivalGear.ts';
-// Each distinct find clips to a socket along the canopy rim. Stacks share one fitting.
+// Fill the forward cap and dorsal collar before using either canopy rail.
+export function socket(index: number, compact: boolean) {
+  const n = compact ? 7 : 3;
+  if (index < n) {
+    const y = (index % 2 ? 1 : -1) * Math.ceil(index / 2) * (compact ? 7 : 16);
+    return { x: 202, y, z: Math.sqrt(31 ** 2 - y * y) + 4, size: compact ? 0.76 : 1.65 };
+  }
+  const j = index - n;
+  if (j < (compact ? 15 : 7)) {
+    const y = (j % 2 ? 1 : -1) * Math.ceil(j / 2) * (compact ? 7.5 : 16);
+    return { x: 103, y, z: Math.sqrt(74 ** 2 - y * y) + 5, size: compact ? 0.8 : 1.7 };
+  }
+  const k = j - (compact ? 15 : 7),
+    slots = compact ? 14 : 5;
+  const x = 124 + (Math.floor(k / 2) % slots) * (compact ? 4.7 : 14);
+  const y = radius(x) * 0.82 + (compact ? Math.floor(k / (2 * slots)) * 7 : 2);
+  return { x, y: (k % 2 ? 1 : -1) * y, z: radius(x) * 0.64 + 5, size: compact ? 0.46 : 1.27 };
+}
 export function podFitting(id: ItemId, index: number, compact: boolean) {
   const part = assembly('Pod fitting ' + id, (p) => {
     p.box(dark, 0, 0, 0, 9.5, 7.5, 2);
-    p.box(steel, 0, 0, 1, 8.8, 6.6, 0.8);
+    p.box(brass, 0, 0, 1, 9.4, 7.9, 1);
+    const stripe =
+      items[id].rarity === 'Common'
+        ? cold
+        : items[id].rarity === 'Rare'
+          ? amber
+          : new MeshBasicMaterial({ color: 0x73ffd2 });
+    for (const s of twoSides) p.box(stripe, 0, s * 3.7, 1.8, 7.9, 0.7, 0.7);
     switch (id) {
       case 'shades':
         p.box(brass, 0, 0, 2, 10, 1, 1);
@@ -317,14 +342,9 @@ export function podFitting(id: ItemId, index: number, compact: boolean) {
         }
     }
   });
-  const rowSize = compact ? 13 : 7;
-  const row = Math.floor(index / (2 * rowSize));
-  const a = (index % 2 ? 1 : -1) * (0.95 + (compact ? 0.17 : 0.29) * row);
-  part.scale.setScalar(compact ? 0.52 : 1);
-  part.position.set(
-    ...polar(123 + (Math.floor(index / 2) % rowSize) * (compact ? 5.25 : 10.5), a, 2),
-  );
-  part.rotation.set(-a, 0.42, 0);
+  const { x, y, z, size } = socket(index, compact);
+  part.position.set(x, y, z);
+  part.scale.setScalar(size);
   return part;
 }
 function bridgeShell(p: Workshop) {

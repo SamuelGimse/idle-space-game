@@ -163,6 +163,10 @@ function dust() {
 }
 
 import {
+  type ItemId,
+  items as relics,
+} from './survivalGear.ts';
+import {
   enemyView,
   paintBattle,
 } from './survivalView.ts';
@@ -426,6 +430,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     right: number;
     bottom: number;
     items: boolean;
+    selected?: ItemId | undefined;
     open: boolean;
     extent: number;
   };
@@ -514,7 +519,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     }
     if (g.survival && fittings.children.length !== g.survival.fittings.length) {
       fittings.clear();
-      const compact = g.survival.fittings.length > 28;
+      const compact = g.survival.fittings.length > 20;
       g.survival.fittings.forEach((id, i) => fittings.add(podFitting(id, i, compact)));
     }
     frame.rotation.order = 'ZYX';
@@ -1297,6 +1302,86 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       c.restore();
     }
   }
+  const decals = new Map<ItemId, InstanceType<typeof window.Path2D>>();
+  function markFittings() {
+    const r = g.survival;
+    if (!r || !r.fittings.length) return;
+    let marker;
+    for (const [i, id] of r.fittings.entries()) {
+      const part = fittings.children[i];
+      if (!part) continue;
+      const size = part.scale.x * scale * 0.72;
+      position.set(0, 0, 4.3).applyMatrix4(part.matrixWorld).project(camera);
+      const x = ((1 + position.x) * width) / 2,
+        y = ((1 - position.y) * height) / 2;
+      if (inspection?.items && inspection.selected === id) marker = { x, y, size, id };
+      // Etch the same insignia as the item card into the generic mounts.
+      if (
+        size < 0.65 ||
+        [
+          'shades',
+          'spring',
+          'reload',
+          'surge',
+          'powder',
+          'canteen',
+          'oil',
+          'siphon',
+          'pickup',
+          'polish',
+          'critical',
+          'field',
+          'shield',
+        ].includes(id)
+      )
+        continue;
+      const item = relics[id],
+        path = decals.get(id) ?? new window.Path2D(item.path);
+      decals.set(id, path);
+      c.save();
+      c.translate(x, y);
+      c.rotate(inspection ? 0 : g.angle + azimuth);
+      c.scale(size / 3, size / 3);
+      c.fillStyle = '#10212c';
+      c.fillRect(-11, -10, 22, 20);
+      c.scale(0.87, 0.87);
+      c.translate(-12, -12);
+      c.strokeStyle =
+        item.rarity === 'Rare' ? '#ffcc79' : item.rarity === 'Uncommon' ? '#85ffcf' : '#c9f4ff';
+      c.lineWidth = 2.7;
+      c.lineJoin = 'round';
+      c.stroke(path);
+      c.restore();
+    }
+    if (!marker || !inspection) return;
+    const { x, y, size, id } = marker;
+    const radius = Math.max(13, 6.7 * size);
+    c.save();
+    c.font = 'bold 14px system-ui';
+    const title = relics[id].name + '  ×' + r.levels[id],
+      w = c.measureText(title).width + 30;
+    const tx = Math.max(w / 2 + 12, Math.min(width - inspection.right - w / 2 - 15, x - 48)),
+      ty = y > height / 2 ? y - radius - 46 : y + radius + 46;
+    c.strokeStyle = '#9ef5ff';
+    c.lineWidth = 2;
+    c.shadowColor = '#000';
+    c.shadowBlur = 4;
+    c.beginPath();
+    c.arc(x, y, radius, 0, 2 * Math.PI);
+    c.stroke();
+    c.beginPath();
+    c.moveTo(x, y + Math.sign(ty - y) * radius);
+    c.lineTo(tx, ty);
+    c.stroke();
+    c.fillStyle = '#071720';
+    c.fillRect(tx - w / 2, ty - 16, w, 32);
+    c.lineWidth = 1;
+    c.strokeRect(tx - w / 2, ty - 16, w, 32);
+    c.fillStyle = '#d4fbff';
+    c.textAlign = 'center';
+    c.fillText(title, tx, ty + 5);
+    c.restore();
+  }
   function render(pixel: boolean, context?: Inspection) {
     if (inspection && !context) pitch = roof ? 0 : cabinPitch;
     inspection = context;
@@ -1384,7 +1469,9 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     } else renderer.render(scene, camera);
     if (showPip) pip.visible = true;
     paint(visibleBodies, family, sprites, pixel);
-    if (g.survival) paintBattle(c, g.survival, g.position, point, scale, width, height);
+    markFittings();
+    if (g.survival && !inspection)
+      paintBattle(c, g.survival, g.position, point, scale, width, height);
   }
   return {
     render,
