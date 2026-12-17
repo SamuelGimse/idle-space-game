@@ -11,6 +11,9 @@ import {
   factions,
 } from './factions.ts';
 import {
+  default as GearIcon,
+} from './GearIcon.vue';
+import {
   clock,
   hull,
   isBoss,
@@ -64,7 +67,6 @@ const choices = computed(() => {
       const after = weaponStats(r, id, rank + 1);
       return {
         id,
-        path: arsenal[id].path,
         rarity: 'refit',
         label: 'Free upgrade',
         name: arsenal[id].name,
@@ -78,7 +80,6 @@ const choices = computed(() => {
     const count = r.levels[id] + 1;
     return {
       id,
-      path: item.path,
       rarity: item.rarity,
       label: item.rarity + ' · ×' + count,
       name: item.name,
@@ -209,11 +210,9 @@ const boss = computed(() => props.run.enemies.find((e) => isBoss(e.kind)));
             :class="choice.rarity"
             @click="$emit('choose', choice.id)"
           >
-            <svg
-              viewBox="0 0 24 24"
-            ><path
-              :d="choice.path"
-            /></svg>
+            <GearIcon
+              :gear="choice.id"
+            />
             <small>{{ index + 1 }} &nbsp; / &nbsp; {{ choice.label }}</small>
             <strong>{{ choice.name }}</strong>
             <span>{{ choice.detail }}</span>
@@ -332,8 +331,12 @@ const boss = computed(() => props.run.enemies.find((e) => isBoss(e.kind)));
           <span
             v-if="rank"
             class="gun"
-          >{{ arsenal[key].name }} ×{{ mounts.filter((m) => m.id === key).length }} · MK
-            {{ rank }}</span>
+          ><GearIcon
+            :gear="key"
+          />{{ arsenal[key].name }} ×{{
+            mounts.filter((m) => m.id === key).length
+          }}
+            · MK {{ rank }}</span>
         </template>
         <template
           v-for="(count, id) in run.levels"
@@ -343,7 +346,9 @@ const boss = computed(() => props.run.enemies.find((e) => isBoss(e.kind)));
             v-if="count"
             :title="items[id].detail(count)"
             :class="items[id].rarity"
-          >{{ items[id].name }} · {{ count }}</span>
+          ><GearIcon
+            :gear="id"
+          />{{ items[id].name }} · {{ count }}</span>
         </template>
       </div>
       <button
@@ -639,8 +644,16 @@ p,
   justify-content: center;
   gap: 5px;
   margin-top: 14px;
+  max-height: clamp(84px, 22vh, 240px);
+  overflow-y: auto;
+}
+.kit .gear-icon {
+  width: 24px;
 }
 .kit span {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
   border: 1px solid #395365;
   padding: 5px;
   color: #aadce4;
@@ -702,9 +715,14 @@ p,
   border-top: 2px solid var(--accent);
 }
 .choices small,
-.choices svg,
 .kit span {
   color: var(--accent);
+}
+.choices .gear-icon {
+  width: clamp(76px, 12vw, 106px);
+  align-self: center;
+  margin: 2px 0 6px;
+  filter: drop-shadow(0 4px 5px #0008);
 }
 .choices small {
   text-transform: uppercase;
@@ -720,6 +738,14 @@ p,
 .choices span {
   font-size: 13px;
   margin: 0;
+}
+@media (max-height: 810px) {
+  .console:has(.kit) .crest {
+    display: none;
+  }
+  .console:has(.kit) {
+    padding-block: 16px;
+  }
 }
 @media (max-width: 720px), (max-height: 550px) {
   .telemetry {
@@ -757,11 +783,13 @@ p,
   }
   .choices button {
     display: grid;
-    grid-template-columns: 34px 1fr;
+    grid-template-columns: 64px 1fr;
     gap: 4px 12px;
     padding: 10px;
   }
-  .choices svg {
+  .choices .gear-icon {
+    width: 64px;
+    margin: 0;
     grid-row: span 3;
     align-self: center;
   }
@@ -787,8 +815,9 @@ p,
     padding: 10px;
     gap: 5px;
   }
-  .choices svg {
-    width: 23px;
+  .choices .gear-icon {
+    width: 50px;
+    margin: 0;
   }
 }
 @media (min-width: 550px) and (max-height: 510px) {

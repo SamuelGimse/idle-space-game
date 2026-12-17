@@ -62,6 +62,10 @@ import {
   rockSize,
 } from './game.ts';
 import {
+  drawGear,
+  podArt,
+} from './gearArt.ts';
+import {
   botRoute,
   gardenStop,
   goods,
@@ -106,7 +110,6 @@ import {
   flyingModel,
   lightCannon,
   panelCenter,
-  podFitting,
   Prospector,
   setShutters,
 } from './odyssey.ts';
@@ -241,6 +244,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
   const battery = new Map<number | WeaponId, Group>();
   const models = {
     rockets: ['seeker', -41, 24],
+    bots: ['drone', 0, -25],
     mortar: ['bomb', -41, -24],
     tesla: ['arc', 42, 23],
     lance: ['lance', 42, -23],
@@ -326,8 +330,8 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     roof = visible;
   };
   frame.scale.setScalar(0.72);
-  const fittings = new Group();
-  frame.add(fittings);
+  const fittings = g.survival ? podArt() : undefined;
+  if (fittings) frame.add(fittings.mesh);
   const workers: ReturnType<typeof createCrew>[] = [];
   let previousBotTime = 0;
   const bots: Group[] = [];
@@ -531,11 +535,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       deck = buildShip(g);
       frame.add(deck);
     }
-    if (g.survival && fittings.children.length !== g.survival.fittings.length) {
-      fittings.clear();
-      const compact = g.survival.fittings.length > 20;
-      g.survival.fittings.forEach((id, i) => fittings.add(podFitting(id, i, compact)));
-    }
+    if (g.survival) fittings?.sync(g.survival.fittings);
     frame.rotation.order = 'ZYX';
     frame.rotation.z = -g.angle;
 
@@ -1348,17 +1348,17 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     const r = g.survival;
     if (!r || !inspection?.items || !inspection.selected) return;
     const id = inspection.selected;
-    const part = fittings.children[r.fittings.indexOf(id)];
+    const part = fittings?.anchors[r.fittings.indexOf(id)];
     if (!part) return;
-    const size = part.scale.x * scale * 0.72;
-    position.set(0, 0, 2.5).applyMatrix4(part.matrixWorld).project(camera);
+    const size = part.size * scale;
+    position.copy(part.point).applyMatrix4(frame.matrixWorld).project(camera);
     const x = ((1 + position.x) * width) / 2,
       y = ((1 - position.y) * height) / 2;
     const radius = Math.max(13, 6.7 * size);
     c.save();
     c.font = 'bold 14px system-ui';
     const title = relics[id].name + '  ×' + r.levels[id],
-      w = c.measureText(title).width + 30;
+      w = c.measureText(title).width + 66;
     const tx = Math.max(w / 2 + 12, Math.min(width - inspection.right - w / 2 - 15, x - 48)),
       ty = y > height / 2 ? y - radius - 46 : y + radius + 46;
     c.strokeStyle = '#9ef5ff';
@@ -1373,12 +1373,13 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     c.lineTo(tx, ty);
     c.stroke();
     c.fillStyle = '#071720';
-    c.fillRect(tx - w / 2, ty - 16, w, 32);
+    c.fillRect(tx - w / 2, ty - 23, w, 46);
     c.lineWidth = 1;
-    c.strokeRect(tx - w / 2, ty - 16, w, 32);
+    c.strokeRect(tx - w / 2, ty - 23, w, 46);
+    drawGear(c, fittings?.image, id, tx - w / 2 + 24, ty, 38);
     c.fillStyle = '#d4fbff';
     c.textAlign = 'center';
-    c.fillText(title, tx, ty + 5);
+    c.fillText(title, tx + 18, ty + 5);
     c.restore();
   }
   function render(pixel: boolean, context?: Inspection) {
@@ -1472,7 +1473,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     paint(visibleBodies, family, sprites, pixel);
     markFittings();
     if (g.survival && !inspection)
-      paintBattle(c, g.survival, g.position, point, scale, width, height, g.bays);
+      paintBattle(c, g.survival, g.position, point, scale, width, height, g.bays, fittings?.image);
   }
   return {
     render,
@@ -1496,6 +1497,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     dispose() {
       pixelPass?.dispose();
       hostiles.dispose();
+      fittings?.dispose();
       props.dispose();
       drive.dispose();
       debris.dispose();

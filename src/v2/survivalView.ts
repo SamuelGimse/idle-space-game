@@ -11,6 +11,9 @@ import {
   animateAlien,
   swarmArt,
 } from './creatures.ts';
+import {
+  drawGear,
+} from './gearArt.ts';
 import type {
   Bay,
 } from './layout.ts';
@@ -166,6 +169,7 @@ export function paintBattle(
   width: number,
   height: number,
   bays: Bay[],
+  gear: HTMLImageElement | undefined,
 ) {
   const at = (p: Point) => project(p, 18);
   const center = at(ship);
@@ -274,6 +278,15 @@ export function paintBattle(
       }
     }
   }
+  for (const bot of r.escorts) {
+    const p = at(bot);
+    const aim = at({ x: bot.x + Math.cos(bot.heading), y: bot.y + Math.sin(bot.heading) });
+    c.save();
+    c.translate(p.x, p.y);
+    c.rotate(Math.atan2(aim.y - p.y, aim.x - p.x) + Math.PI / 2);
+    drawGear(c, gear, 'bots', 0, 0, Math.max(16, 40 * scale));
+    c.restore();
+  }
   for (const shell of r.shells) {
     const p = at(shell),
       source = shell.origin ? at(shell.origin) : center,
@@ -317,7 +330,11 @@ export function paintBattle(
     if (fx.end) {
       const q = at(fx.end);
       c.save();
-      if (fx.kind === 'beam') {
+      if (fx.kind === 'pulseLaser') {
+        c.globalAlpha = fx.life / 0.14;
+        line(p, q, '#2cbfff88', 5);
+        line(p, q, '#abfcff', 1.7);
+      } else if (fx.kind === 'beam') {
         c.globalAlpha = fx.life / 0.38;
         line(p, q, '#46dff545', 2 * fx.radius * scale);
         line(p, q, '#39c6ec', 7);

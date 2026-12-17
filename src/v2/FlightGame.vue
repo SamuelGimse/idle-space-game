@@ -84,6 +84,12 @@ import {
   wreckSignal,
 } from './game.ts';
 import {
+  gearSheet,
+} from './gearArt.ts';
+import {
+  default as GearIcon,
+} from './GearIcon.vue';
+import {
   amount,
   capacity,
   deliveryBonus,
@@ -1443,6 +1449,22 @@ onUnmounted(() => {
     :class="{ combat: !!g.survival }"
     @pointerdown="unlock"
   >
+    <svg
+      v-if="g.survival"
+      width="0"
+      height="0"
+      aria-hidden="true"
+      class="gear-source"
+    >
+      <defs>
+        <image
+          id="survival-gear"
+          :href="gearSheet.sheet"
+          :width="gearSheet.columns"
+          :height="gearSheet.rows"
+        />
+      </defs>
+    </svg>
     <canvas
       ref="canvas"
       :class="{ pixel }"
@@ -1922,11 +1944,9 @@ onUnmounted(() => {
           :class="items[id].rarity"
           @click="selectedItem = id"
         >
-          <svg
-            viewBox="0 0 24 24"
-          ><path
-            :d="items[id].path"
-          /></svg>
+          <GearIcon
+            :gear="id"
+          />
           <span
             class="detail"
           ><strong>{{ items[id].name }}</strong><small>{{ items[id].detail(g.survival.levels[id]) }}</small></span><b>×{{ g.survival.levels[id] }}</b>
@@ -1944,11 +1964,9 @@ onUnmounted(() => {
               class="line find"
               :class="item.rarity"
             >
-              <svg
-                viewBox="0 0 24 24"
-              ><path
-                :d="item.path"
-              /></svg>
+              <GearIcon
+                :gear="id"
+              />
               <span
                 class="detail"
               ><strong>{{ item.name }}</strong><small>{{ item.detail(1) }}</small></span><small>{{ item.rarity }}</small>
@@ -2509,14 +2527,9 @@ onUnmounted(() => {
               "
               @click="purchaseWeapon(id)"
             >
-              <svg
-                viewBox="0 0 24 24"
-              >
-                <path
-                  :d="weapon.path"
-                  :stroke="weapon.color"
-                />
-              </svg>
+              <GearIcon
+                :gear="id"
+              />
               <span
                 class="detail"
               ><strong>{{ weapon.name }}{{ installed ? ' ×' + installed : '' }}</strong><small
@@ -4129,12 +4142,13 @@ details {
   padding: 9px 5px;
   font-size: 12px;
 }
-.armament svg {
-  width: 32px;
-  flex: 0 0 32px;
-  fill: none;
-  stroke-width: 1.5;
-  stroke-linejoin: round;
+.gear-source {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.armament .gear-icon {
+  width: clamp(44px, 6vw, 62px);
 }
 .armament .detail {
   flex: 1;
@@ -4577,16 +4591,13 @@ button.line.armament:disabled {
   box-shadow: inset 2px 0 #9fe7fc;
   padding-inline: 10px;
 }
-.find svg {
-  color: #9cdeeb;
-  flex-shrink: 0;
-  width: 24px;
-  height: 24px;
+.find .gear-icon {
+  width: clamp(42px, 6vw, 58px);
 }
-.find.Uncommon svg {
+.find.Uncommon strong {
   color: #8ee2ad;
 }
-.find.Rare svg {
+.find.Rare strong {
   color: #ffbf80;
 }
 .find strong {

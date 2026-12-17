@@ -65,8 +65,9 @@ type Shot = Point & {
   rocket?: number;
   age?: number;
 };
+type Escort = Point & { heading: number; target: number };
 type Effect = Point & {
-  kind: 'burst' | 'pulse' | 'arc' | 'hit' | 'beam' | 'explosion' | 'critical';
+  kind: 'burst' | 'pulse' | 'arc' | 'hit' | 'beam' | 'pulseLaser' | 'explosion' | 'critical';
   source?: EnemyType;
   life: number;
   radius: number;
@@ -94,7 +95,7 @@ export type Run = {
   nextBot: number;
   weapons: Record<WeaponId, number>;
   legacyWeapons?: WeaponId[];
-  timers: Partial<Record<WeaponId | number, number>>;
+  timers: Partial<Record<WeaponId | number | `wing-${number}`, number>>;
   shells: (Point & { origin?: Point; delay: number; radius: number; damage: number })[];
   strikes: number;
   rush: number;
@@ -107,6 +108,7 @@ export type Run = {
   fittings: ItemId[];
   offers: LevelChoice[];
   enemies: Enemy[];
+  escorts: Escort[];
   shots: Shot[];
   scrap: (Point & { value: number; age: number })[];
   effects: Effect[];
@@ -146,6 +148,7 @@ export function newRun(previous?: Run): Run {
     fittings: [],
     offers: [],
     enemies: [],
+    escorts: [],
     shots: [],
     scrap: [],
     effects: [],
@@ -230,7 +233,8 @@ export function restoreSwarm(r: Run) {
   r.fittings ??= (Object.keys(items) as ItemId[]).filter((id) => r.levels[id] > 0);
   r.drillers ??= [];
   r.nextBot ??= 0;
-  r.weapons ??= newWeapons();
+  r.weapons = { ...newWeapons(), ...r.weapons };
+  r.escorts ??= [];
   r.timers ??= {};
   r.shells ??= [];
   r.strikes ??= 0;
@@ -304,7 +308,7 @@ function effect(r: Run, p: Point, kind: Effect['kind'], radius: number, end?: Po
     y: p.y,
     kind,
     radius,
-    life: kind === 'arc' ? 0.14 : 0.38,
+    life: kind === 'arc' || kind === 'pulseLaser' ? 0.14 : 0.38,
     ...(end ? { end: { x: end.x, y: end.y } } : {}),
   });
 }
@@ -364,6 +368,62 @@ function nearest(enemies: Enemy[], target: Point, range: number, used?: Set<numb
   }
   return best;
 }
+// One pair per bay. Split across enemies when possible, then concentrate fire
+// on the last survivor. Keep the patrol radius relative to the ship.
+function flyEscorts(
+  g: Game,
+  r: Run,
+  mount: ReturnType<typeof weaponMounts>[number],
+  slot: number,
+  range: number,
+  dt: number,
+  claimed: Set<number>,
+) {
+  const ship = g.position;
+  const { bay, timer } = mount;
+  for (let i = slot; i < slot + 2; i++) {
+    const side = i % 2 ? 1 : -1;
+    const bot = (r.escorts[i] ??= {
+      ...sectionOrigin(g, bay),
+      heading: g.angle,
+      target: 0,
+    });
+    const lock =
+      bot.target &&
+      !claimed.has(bot.target) &&
+      r.enemies.find((e) => e.id === bot.target && e.hp > 0 && squared(e, ship) < range * range);
+    const target =
+      lock || nearest(r.enemies, ship, range, claimed) || nearest(r.enemies, ship, range);
+    bot.target = target?.id ?? 0;
+    if (target) claimed.add(target.id);
+    const orbit = g.angle + side * (1.08 + 0.3 * slot + Math.sin(r.time * 1.4 + i) * 0.14);
+    const flank = target
+      ? Math.atan2(ship.y - target.y, ship.x - target.x) + side * (0.6 + slot * 0.2)
+      : orbit;
+    const center = target ?? ship;
+    const radius = target ? 110 + target.radius : 145;
+    const dx = center.x + radius * Math.cos(flank) - bot.x;
+    const dy = center.y + radius * Math.sin(flank) - bot.y;
+    const d = Math.hypot(dx, dy);
+    const step = Math.min(1, 7 * dt, (dt * (420 + Math.max(0, d - 400) * 2)) / Math.max(1, d));
+    bot.x += dx * step;
+    bot.y += dy * step;
+    bot.heading = target
+      ? Math.atan2(target.y - bot.y, target.x - bot.x)
+      : d > 65
+        ? Math.atan2(dy, dx)
+        : g.angle;
+    // Stagger the wing bot so an escort still closing in never loses its shot.
+    const key = i === slot ? timer : (`wing-${bay}` as const);
+    const wait = Math.max(0, (r.timers[key] ?? (i === slot ? 0 : 0.22)) - dt);
+    r.timers[key] = wait;
+    if (!target || wait > 0 || squared(bot, target) > 350 ** 2) continue;
+    effect(r, bot, 'pulseLaser', 0, target);
+    impact(r, target, weaponDamage(r, 'bots'));
+    r.timers[key] = cadence(r, 'bots');
+    fired(r, 'bots');
+  }
+}
 function attack(g: Game, r: Run, dt: number) {
   const p = g.position,
     extra = 60 * r.levels.field + 30 * r.levels.scope;
@@ -387,7 +447,15 @@ function attack(g: Game, r: Run, dt: number) {
   }
   // Most ticks have no gun ready. Sort just once on firing ticks.
   let live: Enemy[] | undefined;
-  for (const { id, bay, timer } of weaponMounts(r, g.bays)) {
+  let escortSlot = 0;
+  let claimed: Set<number> | undefined;
+  for (const mount of weaponMounts(r, g.bays)) {
+    const { id, bay, timer } = mount;
+    if (id === 'bots') {
+      flyEscorts(g, r, mount, escortSlot, arsenal.bots.range + extra, dt, (claimed ??= new Set()));
+      escortSlot += 2;
+      continue;
+    }
     if (id === 'saw') continue;
     if (timer === 'coil') {
       if (r.reload > 0) continue;
@@ -488,6 +556,7 @@ function attack(g: Game, r: Run, dt: number) {
       });
     }
   }
+  if (r.escorts.length > escortSlot) r.escorts.length = escortSlot;
 }
 function fired(r: Run, id: WeaponId) {
   r.fired++;
