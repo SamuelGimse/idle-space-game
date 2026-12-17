@@ -238,6 +238,8 @@ function spawn(r: Run, p: Point, kind: EnemyType, angle: number, d: number) {
 function pack(r: Run, p: Point) {
   const axis = spaceFraction(r.seed, r.serial, 919) * Math.PI * 2;
   const count = Math.min(11, wave(r));
+  // Give the starter cannon time to switch targets when pairs first appear.
+  const spacing = count === 2 ? 125 : 55;
   for (let i = 0; i < count && r.enemies.length < 78; i++) {
     const roll = spaceFraction(r.seed, r.serial, 915);
     const kind =
@@ -249,7 +251,7 @@ function pack(r: Run, p: Point) {
     const angle =
       axis + (i - (count - 1) / 2) * 0.135 + 0.052 * spaceFraction(r.seed, r.serial, 916);
     const range =
-      (r.serial === 0 ? 410 : 540) + (i % 2) * 55 + spaceFraction(r.seed, r.serial, 917) * 65;
+      (r.serial === 0 ? 410 : 540) + (i % 2) * spacing + spaceFraction(r.seed, r.serial, 917) * 65;
     spawn(r, p, kind, angle, range);
   }
   r.spawn = Math.max(0.65, 12 / (1 + 0.004 * r.time));
@@ -476,7 +478,9 @@ function moveEnemy(g: Game, r: Run, e: Enemy, dt: number) {
   e.x += dt * (speed + catchup) * Math.cos(e.heading);
   e.y += dt * (speed + catchup) * Math.sin(e.heading);
   if (d < contact(g, a) + e.radius) {
-    hurt(g, r, form.damage + Math.floor(wave(r) * 0.7));
+    const stage = wave(r);
+    const relief = Math.max(0, 3 - stage);
+    hurt(g, r, form.damage + Math.floor(stage * 0.7) - relief);
     e.x -= Math.cos(a) * 95;
     e.y -= Math.sin(a) * 95;
     if (stone(e.kind)) e.cool = 2.4;

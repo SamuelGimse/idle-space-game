@@ -197,6 +197,35 @@ it('telegraphs an ancient guardian charge and commits to its line without shooti
   expect(r.shots).toEqual([]);
   expect(r.nextBoss).toBe(480);
 });
+it('eases contact damage for the first two waves only', () => {
+  for (const [time, damage] of [
+    [0, 6],
+    [70, 8],
+    [140, 10],
+    [350, 12],
+  ] as const) {
+    const { g, r } = game();
+    r.time = time;
+    r.enemies.push(contact(1));
+    tick(g, stop, 0.02);
+    expect(r.hp).toBe(100 - damage);
+  }
+});
+it('spaces out the second attacker only during the first paired wave', () => {
+  function distances(time: number) {
+    const { g, r } = game();
+    r.time = time;
+    r.spawn = 0;
+    tick(g, stop, 0.01);
+    return r.enemies.map((e) => Math.hypot(e.x - g.position.x, e.y - g.position.y));
+  }
+  const pair = distances(70);
+  const trio = distances(140);
+  expect(pair).toHaveLength(2);
+  expect(trio).toHaveLength(3);
+  expect(pair[0]).toBeCloseTo(trio[0] ?? 0, -1);
+  expect((pair[1] ?? 0) - (trio[1] ?? 0)).toBeCloseTo(70, -1);
+});
 it('shields absorb hits, prevent stacked damage, and recharge after combat', () => {
   const { g, r } = game();
   r.spawn = 100;
@@ -204,7 +233,7 @@ it('shields absorb hits, prevent stacked damage, and recharge after combat', () 
   equip(r, 'shield');
   r.enemies.push(contact(1), contact(2));
   tick(g, stop, 0.02);
-  expect(r.shield).toBe(12);
+  expect(r.shield).toBe(14);
   r.enemies = [];
   expect(r.hp).toBe(100);
   for (let i = 0; i < 210; i++) tick(g, stop, 1 / 30);
