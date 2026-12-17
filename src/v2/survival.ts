@@ -19,11 +19,17 @@ import {
   emptyItems,
   type ItemId,
   items,
+  maxRank,
   miningItems,
   newWeapons,
   weaponDamage,
   type WeaponId,
+  weaponIds,
 } from './survivalGear.ts';
+export type LevelChoice = ItemId | WeaponId;
+export function isWeaponChoice(id: LevelChoice): id is WeaponId {
+  return Object.hasOwn(arsenal, id);
+}
 export type EnemyType = 'hound' | 'ray' | 'ram' | 'warden' | 'brood';
 export type Enemy = Point & {
   id: number;
@@ -83,7 +89,7 @@ export type Run = {
   nextBoss: number;
   levels: Record<ItemId, number>;
   fittings: ItemId[];
-  offers: ItemId[];
+  offers: LevelChoice[];
   enemies: Enemy[];
   shots: Shot[];
   scrap: (Point & { value: number; age: number })[];
@@ -149,38 +155,46 @@ function levelUp(r: Run) {
   if (r.xp < needed(r) || blocked(r)) return;
   r.xp -= needed(r);
   r.level++;
-  const pool = (Object.keys(items) as ItemId[]).filter(
+  const pool: LevelChoice[] = (Object.keys(items) as ItemId[]).filter(
     (id) =>
       canOffer(r, id) &&
       r.levels[id] < items[id].limit &&
       (items[id].rarity !== 'Rare' || r.level >= 4),
   );
-  // A reliable damage option before the first shipment, then weighted salvage.
+  for (const id of weaponIds) {
+    if (r.weapons[id] > 0 && r.weapons[id] < maxRank) pool.push(id);
+  }
   if (r.level <= 3) r.offers.push(...pool.splice(pool.indexOf('rail'), 1));
   if (r.level === 2) r.offers.push(...pool.splice(pool.indexOf('miningSpeed'), 1));
   const weights = { Common: 6, Uncommon: 4, Rare: 2 };
+  const weight = (id: LevelChoice) => weights[isWeaponChoice(id) ? 'Common' : items[id].rarity];
+  const isMining = (id: LevelChoice) => !isWeaponChoice(id) && miningItems.includes(id);
   while (r.offers.length < 3) {
     // One mining option at most, with a guaranteed one every third level.
-    const mining = r.offers.some((id) => miningItems.includes(id));
+    const mining = r.offers.some(isMining);
     const guarantee = !mining && r.level % 3 === 2 && r.offers.length === 2;
-    const candidates = pool.filter((id) =>
-      mining ? !miningItems.includes(id) : !guarantee || miningItems.includes(id));
+    const candidates = pool.filter((id) => (mining ? !isMining(id) : !guarantee || isMining(id)));
     let roll =
       spaceFraction(r.seed, r.level, 452 + r.offers.length) *
-      candidates.reduce((sum, id) => sum + weights[items[id].rarity], 0);
-    const i = candidates.findIndex((id) => (roll -= weights[items[id].rarity]) < 0);
+      candidates.reduce((sum, id) => sum + weight(id), 0);
+    const i = candidates.findIndex((id) => (roll -= weight(id)) < 0);
     const pick = candidates[i];
     if (!pick) break;
     r.offers.push(pick);
     pool.splice(pool.indexOf(pick), 1);
   }
 }
-export function equip(r: Run, id: ItemId) {
+export function equip(r: Run, id: LevelChoice) {
   if (!r.offers.includes(id) || r.hp <= 0) return;
-  if (!r.levels[id]) r.fittings.push(id);
-  r.levels[id]++;
-  if (id === 'hull') r.hp = Math.min(hull(r), r.hp + 40);
-  if (id === 'shield') r.shield = 20 * r.levels.shield;
+  if (isWeaponChoice(id)) {
+    if (!r.weapons[id] || r.weapons[id] >= maxRank) return;
+    r.weapons[id]++;
+  } else {
+    if (!r.levels[id]) r.fittings.push(id);
+    r.levels[id]++;
+    if (id === 'hull') r.hp = Math.min(hull(r), r.hp + 40);
+    if (id === 'shield') r.shield = 20 * r.levels.shield;
+  }
   r.offers = [];
   levelUp(r);
 }

@@ -119,7 +119,7 @@ export type Game = Factory & {
   flights: MiningFlight[];
   timers: number[];
   hits: { tool?: Miner; body: Body; time: number; slot: number; before: number; count: number }[];
-  receipts: { time: number; item: Ore; count: number }[];
+  receipts: import('./minerals.ts').Receipt[];
   notice: string;
   until: number;
   visited: string[];

@@ -593,6 +593,14 @@ export function unit(f: Factory, i: Item) {
       (1 + 0.25 * grade(f, i) + (refined ? 0.08 * stage(f.career.points.commerce) : 0)),
   );
 }
+// Reward the first three deliveries without multiplying the bonus on large loads.
+export const starterSales = 3;
+export const starterRate = 6;
+export const starterUnits = 6;
+export function deliveryBonus(f: Factory) {
+  if (!f.survival || f.sales >= starterSales) return 0;
+  return starterRate * Math.min(starterUnits, amount(f.pod));
+}
 export function quote(f: Factory) {
   return f.trip
     ? f.quote
@@ -601,7 +609,7 @@ export function quote(f: Factory) {
           (1 + premium(f.level, f.sales, f.career, f.slots) / 100) *
           saleMultiplier(f) *
           (1 + 0.05 * (f.survival?.levels.polish ?? 0)),
-    );
+    ) + deliveryBonus(f);
 }
 export function nameOf(f: Factory, i: Item) {
   return goods[i].name + (grade(f, i) ? ' Mk ' + (grade(f, i) + 1) : '');

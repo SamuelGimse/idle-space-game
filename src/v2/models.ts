@@ -3,6 +3,7 @@ import {
   type BufferGeometry,
   Color,
   CylinderGeometry,
+  Float32BufferAttribute,
   Group,
   IcosahedronGeometry,
   InstancedMesh,
@@ -416,8 +417,26 @@ export function spaceModel(body: Body) {
       vertices.setXYZ(i, x * size, y * size * 0.92, z * size);
     }
     geo.computeVertexNormals();
-    p.group.add(new Mesh(geo, stone));
-    const ore = new Color(oreTint[body.kind]);
+    if (body.gold) {
+      // Colour whole facets along warped seams, leaving pockets of dark host rock.
+      const colors = new Float32Array(vertices.count * 3);
+      const tint = new Color();
+      for (let i = 0; i < vertices.count; i += 3) {
+        const x = (vertices.getX(i) + vertices.getX(i + 1) + vertices.getX(i + 2)) / 3;
+        const y = (vertices.getY(i) + vertices.getY(i + 1) + vertices.getY(i + 2)) / 3;
+        const z = (vertices.getZ(i) + vertices.getZ(i + 1) + vertices.getZ(i + 2)) / 3;
+        const vein = Math.abs(
+          Math.sin(5 * x + 3 * y + 1.1 * Math.sin(6 * y + 3 * z) + 0.5 * Math.cos(9 * z)),
+        );
+        tint.set(
+          vein < 0.28 ? 0xffdf6b : vein < 0.57 ? 0xe99b23 : vein < 0.76 ? 0x94510e : 0x393439,
+        );
+        for (let j = i; j < i + 3; j++) tint.toArray(colors, 3 * j);
+      }
+      geo.setAttribute('color', new Float32BufferAttribute(colors, 3));
+    }
+    p.group.add(new Mesh(geo, body.gold ? goldStone : stone));
+    const ore = new Color(body.gold ? 0xffdb67 : oreTint[body.kind]);
     for (let i = 0; i < 16; i++) {
       const a = i * 2.4,
         rad = 0.12 + i * 0.045;
@@ -485,6 +504,13 @@ export function spaceModel(body: Body) {
 import {
   planet,
 } from './planet.ts';
+const goldStone = new MeshStandardMaterial({
+  vertexColors: true,
+  metalness: 0.35,
+  roughness: 0.48,
+  flatShading: true,
+  envMapIntensity: 0.6,
+});
 const stone = new MeshStandardMaterial({
   color: 0x645c55,
   flatShading: true,

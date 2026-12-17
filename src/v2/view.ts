@@ -74,6 +74,7 @@ import {
   shown,
 } from './layout.ts';
 import {
+  goldCredits,
   mineralById,
 } from './minerals.ts';
 import {
@@ -1231,8 +1232,13 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     for (const [i, receipt] of g.receipts.entries()) {
       const age = g.time - receipt.time;
       c.globalAlpha = Math.min(1, (1.65 - age) * 3);
-      c.fillStyle = '#eff9ff';
-      const label = '+' + receipt.count + ' ' + mineralById[receipt.item].symbol;
+      c.fillStyle = receipt.credits ? '#ffdb72' : '#eff9ff';
+      const label =
+        '+' +
+        receipt.count +
+        ' ' +
+        mineralById[receipt.item].symbol +
+        (receipt.credits ? '   ⬡ +' + receipt.credits + ' credits' : '');
       const y = height * 0.5 - Math.min(height * 0.32, 128 * scale) - age * 5 - i * 28;
       c.strokeStyle = '#060a10';
       c.lineWidth = 3;
@@ -1242,7 +1248,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     c.restore();
     for (const b of list) {
       const selected = g.priority === b.id || g.aim?.id === b.id;
-      if (!selected && isOre(b.kind)) continue;
+      if (!selected && !b.gold && isOre(b.kind)) continue;
       if (b.kind !== 'survey' && !selected && distance(b, g.position) < 115) continue;
       const p = projectBody(b),
         r = b.kind === 'planet' ? 18 : p.r + 10;
@@ -1257,12 +1263,24 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
         continue;
       c.save();
       c.translate(p.x, p.y);
-      c.strokeStyle = selected ? '#ffc86f' : '#7de8eb';
+      c.strokeStyle = b.gold ? '#ffcd51' : selected ? '#ffc86f' : '#7de8eb';
       c.lineWidth = 1.6;
       for (let i = 0; i < 4; i++) {
         c.beginPath();
         c.arc(0, 0, r, 0.5 + (i * Math.PI) / 2, 1.05 + (i * Math.PI) / 2);
         c.stroke();
+      }
+      if (b.gold) {
+        c.font = 'bold 12px system-ui';
+        c.textAlign = 'center';
+        c.fillStyle = '#161006ee';
+        c.fillRect(-43, r + 3, 86, 20);
+        c.fillStyle = '#ffda64';
+        c.fillText('⬡ Au  +' + goldCredits + '/unit', 0, r + 17);
+        if (!selected) {
+          c.restore();
+          continue;
+        }
       }
       if (
         selected &&

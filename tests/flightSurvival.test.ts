@@ -61,6 +61,7 @@ import {
 import {
   blocked,
   equip,
+  isWeaponChoice,
   needed,
   newRun,
   wave,
@@ -163,7 +164,7 @@ it('freezes the whole flight for a persistent, single-use choice of three upgrad
   const loaded = restore(JSON.stringify(g));
   const run = loaded.survival;
   const first = run?.offers[0];
-  if (!run || !first) throw Error('No level options');
+  if (!run || !first || isWeaponChoice(first)) throw Error('Expected a first item');
   expect(run.offers).toEqual(r.offers);
   const before = JSON.stringify(loaded);
   tick(loaded, { turn: 1, throttle: 1, brake: false }, 0.03);
@@ -196,6 +197,63 @@ it('telegraphs an ancient guardian charge and commits to its line without shooti
   expect(boss.x).toBeLessThan(270);
   expect(r.shots).toEqual([]);
   expect(r.nextBoss).toBe(480);
+});
+it('mixes refits into the same deck on odd and even levels without a guaranteed slot', () => {
+  for (const level of [2, 3, 4, 5]) {
+    const { g, r } = game();
+    const outcomes = new Set<boolean>();
+    for (let seed = 0; seed < 150; seed++) {
+      r.level = level - 1;
+      r.seed = seed;
+      r.offers = [];
+      r.xp = needed(r);
+      tick(g, stop, 0.01);
+      expect(new Set(r.offers).size).toBe(3);
+      expect(r.offers.filter(isWeaponChoice).every((id) => id === 'coil')).toBe(true);
+      outcomes.add(r.offers.some(isWeaponChoice));
+    }
+    expect(outcomes).toEqual(new Set([false, true]));
+  }
+});
+it('offers a free rank only for installed weapons and saves the choice until claimed', () => {
+  const { g, r } = game();
+  r.seed = 29;
+  r.xp = needed(r);
+  tick(g, stop, 0.02);
+  expect(r.offers).toEqual(['rail', 'miningSpeed', 'coil']);
+  const saved = restore(JSON.stringify(g));
+  const run = saved.survival;
+  if (!run) throw Error('Missing run');
+  equip(run, 'rockets');
+  expect(run.weapons.rockets).toBe(0);
+  equip(run, 'coil');
+  equip(run, 'coil');
+  expect(run.weapons.coil).toBe(2);
+  expect(run.offers).toHaveLength(0);
+  expect(run.fittings).toEqual([]);
+  expect(saved.credits).toBe(0);
+  expect(saved.bays).toHaveLength(0);
+  run.xp = needed(run);
+  tick(saved, stop, 0.02);
+  expect(run.offers).toContain('rail');
+  equip(run, 'rail');
+  run.weapons.coil = 10;
+  saved.credits = 140;
+  expect(buyWeapon(saved, 'rockets')).toBe(true);
+  run.seed = 31;
+  run.xp = needed(run);
+  tick(saved, stop, 0.02);
+  expect(run.offers.filter(isWeaponChoice)).toEqual(['rockets']);
+  equip(run, 'rockets');
+  expect(run.weapons.rockets).toBe(2);
+  expect(saved.bays).toHaveLength(1);
+  expect(saved.credits).toBe(0);
+  run.weapons.rockets = 10;
+  run.level = 5;
+  run.xp = needed(run);
+  tick(saved, stop, 0.02);
+  expect(run.offers).toHaveLength(3);
+  expect(run.offers.some(isWeaponChoice)).toBe(false);
 });
 it('eases contact damage for the first two waves only', () => {
   for (const [time, damage] of [
@@ -381,7 +439,7 @@ it('requires a second automatic ore sale for rockets and resets weapons on death
     if (!g.sales) expect(g.credits).toBe(0);
   }
   expect(g.sales).toBe(1);
-  expect(g.credits).toBe(72);
+  expect(g.credits).toBe(108);
   expect(g.time).toBeGreaterThan(40);
   expect(g.time).toBeLessThan(45);
   expect(r.serial).toBeLessThanOrEqual(4);
@@ -394,7 +452,7 @@ it('requires a second automatic ore sale for rockets and resets weapons on death
     if (r.offers.length) equip(r, r.offers[0] ?? 'rail');
   }
   expect(g.sales).toBe(2);
-  expect(g.credits).toBe(156); // four Fe and two Cu on the second trip
+  expect(g.credits).toBe(228); // four Fe and two Cu on the second trip, plus two bonuses
   expect(buyWeapon(g, 'rockets')).toBe(true);
   expect(survivalGame(g).survival?.weapons).toEqual(newWeapons());
 });
@@ -416,6 +474,37 @@ it.each(weaponIds)('fires %s independently and persists in-flight effects', (id)
   expect(r.enemies[0]?.hp).toBeLessThan(100);
   expect(saved.survival).toEqual(r);
 });
+it.each([false, true])(
+  'credits a gold vein once on return while keeping its ore, drill %s',
+  (drill) => {
+    const { g } = game();
+    const rocks = targets(g, 14).filter((b) => isOre(b.kind));
+    const seams = rocks.filter((b) => b.gold);
+    expect(seams.length / rocks.length).toBeGreaterThan(0.03);
+    expect(seams.length / rocks.length).toBeLessThan(0.13);
+    expect(targets(newGame(), 14).some((b) => b.gold)).toBe(false);
+    const gold = targets(g).find((b) => b.gold);
+    if (!gold || !isOre(gold.kind)) throw Error('Expected nearby gold');
+    g.position = { x: gold.x - 260, y: gold.y };
+    g.priority = gold.id;
+    g.remaining[gold.id] = 4;
+    if (drill) setDrill(g, -1, true);
+    for (let i = 0; i < 600 && !g.flights.some((f) => f.phase === 'home'); i++) extract(g, 1 / 30);
+    const bot = g.flights[0];
+    expect(bot?.body.gold).toBe(true);
+    const count = bot?.cargo ?? 0;
+    expect(count).toBeGreaterThan(0);
+    if (drill) expect(count).toBe(4);
+    expect(g.credits).toBe(0);
+    const loaded = restore(JSON.stringify(g));
+    for (let i = 0; i < 240 && !loaded.credits; i++) extract(loaded, 1 / 30);
+    expect(loaded.stock[gold.kind]).toBe(count);
+    expect(loaded.receipts[0]?.credits).toBe(count * 6);
+    expect(loaded.credits).toBe(count * 6);
+    expect(loaded.sales).toBe(0);
+    expect(restore(JSON.stringify(loaded)).credits).toBe(count * 6);
+  },
+);
 it('limits Survival to four ores without modifying the shared sector cache', () => {
   const { g } = game();
   const catalog = (flight: typeof g) =>
@@ -464,7 +553,7 @@ it.each(survivalOres)('automatically refines %s through all three machines to a 
   for (let i = 0; i < 4500 && !g.sales; i++) manage(g, 1 / 30);
   expect(g.processed).toBe(18);
   expect(g.sales).toBe(1);
-  expect(g.credits).toBe(6 * value);
+  expect(g.credits).toBe(6 * value + 36);
 });
 
 it('only deploys mining or drill bots, even when an old save had a mining cannon', () => {
@@ -631,7 +720,7 @@ it('offers mining at the first level and every third level, with actual speed, r
     r.xp = needed(r);
     tick(g, stop, 1 / 30);
     expect(r.offers).toHaveLength(3);
-    const offered = r.offers.filter((k) => miningItems.includes(k));
+    const offered = r.offers.filter((k) => !isWeaponChoice(k) && miningItems.includes(k));
     expect(offered.length).toBeLessThanOrEqual(1);
     if (level % 3 === 2) expect(offered).toHaveLength(1);
     if (level === 2) expect(offered).toEqual(['miningSpeed']);
@@ -843,6 +932,27 @@ it('hires independent cargo bots without consuming mining towers or resurrecting
   expect(restore(JSON.stringify(g)).bots).toHaveLength(2);
   expect(addCargoBot(newGame())).toBe(false);
 });
+it('pays a capped starter bonus for just the first three Survival deliveries', () => {
+  const { g } = game();
+  expect(quote(g)).toBe(0);
+  for (const [load, payout] of [
+    [1, 18],
+    [6, 108],
+    [12, 180],
+    [6, 72],
+  ] as const) {
+    g.pod.iron = load;
+    expect(quote(g)).toBe(payout);
+    expect(send(g)).toBe(true);
+    const before = g.credits;
+    manage(g, g.trip);
+    expect(g.credits - before).toBe(payout);
+  }
+  expect(restore(JSON.stringify(g)).sales).toBe(4);
+  const friendly = newGame();
+  friendly.pod.iron = 6;
+  expect(quote(friendly)).toBe(12);
+});
 it('starts Survival trips at 30 seconds and preserves the timing of older flights', () => {
   const { g } = game();
   expect(duration(newGame())).toBe(40);
@@ -874,7 +984,7 @@ it('keeps one fitting per stacked item, including earlier saves, and locks in po
   expect(r.fittings).toEqual(['spring', 'powder', 'shades', 'stamp', 'polish']);
   expect(duration(g)).toBeCloseTo(30 / 1.1);
   expect(g.travelTime).toBe(30);
-  expect(quote(g)).toBe(72);
+  expect(quote(g)).toBe(108);
   const restored = restore(JSON.stringify(g));
   expect(restored.survival?.fittings).toEqual(r.fittings);
   const old = restore(

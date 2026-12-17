@@ -10,6 +10,8 @@ import {
   clock,
   hull,
   isBoss,
+  isWeaponChoice,
+  type LevelChoice,
   needed,
   nextBossType,
   repairRate,
@@ -18,11 +20,19 @@ import {
 } from './survival.ts';
 import {
   arsenal,
-  type ItemId,
   items,
+  weaponPrice,
+  weaponStats,
 } from './survivalGear.ts';
 const props = defineProps<{ run: Run; paused: boolean; credits: string; mining: string }>();
-defineEmits<{ pause: []; resume: []; retry: []; shop: []; friendly: []; choose: [id: ItemId] }>();
+defineEmits<{
+  pause: [];
+  resume: [];
+  retry: [];
+  shop: [];
+  friendly: [];
+  choose: [id: LevelChoice];
+}>();
 const restarting = ref(false);
 watch(
   () => props.paused,
@@ -30,6 +40,38 @@ watch(
     restarting.value = false;
   },
 );
+const choices = computed(() => {
+  const r = props.run;
+  return r.offers.map((id) => {
+    if (isWeaponChoice(id)) {
+      const rank = r.weapons[id];
+      const before = weaponStats(r, id, rank);
+      const after = weaponStats(r, id, rank + 1);
+      return {
+        id,
+        path: arsenal[id].path,
+        rarity: 'refit',
+        label: 'Free upgrade',
+        name: arsenal[id].name,
+        detail: 'MK ' + rank + ' → ' + (rank + 1) + ' · Save ⬡ ' + weaponPrice(r, id),
+        changes: Object.keys(after)
+          .filter((k) => before[k] !== after[k])
+          .map((k) => k + ' ' + before[k] + ' → ' + after[k]),
+      };
+    }
+    const item = items[id];
+    const count = r.levels[id] + 1;
+    return {
+      id,
+      path: item.path,
+      rarity: item.rarity,
+      label: item.rarity + ' · ×' + count,
+      name: item.name,
+      detail: item.detail(count),
+      changes: [],
+    };
+  });
+});
 const damaged = computed(() => props.run.hp < hull(props.run));
 const repairing = computed(() => damaged.value && !props.run.hurt);
 const boss = computed(() => props.run.enemies.find((e) => isBoss(e.kind)));
@@ -141,26 +183,28 @@ const boss = computed(() => props.run.enemies.find((e) => isBoss(e.kind)));
         v-if="run.offers.length && run.hp > 0"
       >
         <h1>Combat level {{ run.level }}</h1>
-        <p>The battle is paused. Take one item. Copies stack.</p>
+        <p>The battle is paused. Choose one reward.</p>
         <div
           class="choices"
         >
           <button
-            v-for="(id, index) in run.offers"
-            :key="id"
-            :class="items[id].rarity"
-            @click="$emit('choose', id)"
+            v-for="(choice, index) in choices"
+            :key="choice.id"
+            :class="choice.rarity"
+            @click="$emit('choose', choice.id)"
           >
             <svg
               viewBox="0 0 24 24"
             ><path
-              :d="items[id].path"
+              :d="choice.path"
             /></svg>
-            <small>{{ index + 1 }} &nbsp; / &nbsp; {{ items[id].rarity }} · ×{{
-              run.levels[id] + 1
-            }}</small>
-            <strong>{{ items[id].name }}</strong>
-            <span>{{ items[id].detail(run.levels[id] + 1) }}</span>
+            <small>{{ index + 1 }} &nbsp; / &nbsp; {{ choice.label }}</small>
+            <strong>{{ choice.name }}</strong>
+            <span>{{ choice.detail }}</span>
+            <span
+              v-if="choice.changes.length"
+              class="changes"
+            >{{ choice.changes.join('\n') }}</span>
           </button>
         </div>
       </template>
@@ -546,6 +590,15 @@ p,
 .kit span {
   --accent: #aac9d1;
 }
+.choices .refit {
+  --accent: #ffcf76;
+  background: linear-gradient(145deg, #392b19, #14191f);
+}
+.choices .changes {
+  white-space: pre-line;
+  color: #ffdfa4;
+  line-height: 1.55;
+}
 .choices .Rare,
 .kit .Rare {
   --accent: #ffb660;
@@ -624,6 +677,9 @@ p,
   .choices svg {
     grid-row: span 3;
     align-self: center;
+  }
+  .choices .changes {
+    grid-column: 2;
   }
   .choices small {
     margin: 0;
