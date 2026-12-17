@@ -349,9 +349,9 @@ it('requires a second automatic ore sale for rockets and resets weapons on death
   }
   expect(g.sales).toBe(1);
   expect(g.credits).toBe(72);
-  expect(g.time).toBeGreaterThan(70);
-  expect(g.time).toBeLessThan(75);
-  expect(r.serial).toBeLessThanOrEqual(7);
+  expect(g.time).toBeGreaterThan(40);
+  expect(g.time).toBeLessThan(45);
+  expect(r.serial).toBeLessThanOrEqual(4);
   expect(r.hp).toBe(100);
   expect(r.flow.reduce((n, d) => n + d.sold, 0)).toBe(6);
   expect(weaponPrice(r, 'coil')).toBeLessThanOrEqual(g.credits);
@@ -361,7 +361,7 @@ it('requires a second automatic ore sale for rockets and resets weapons on death
     if (r.offers.length) equip(r, r.offers[0] ?? 'rail');
   }
   expect(g.sales).toBe(2);
-  expect(g.credits).toBe(162); // three Fe and three Cu on the second trip
+  expect(g.credits).toBe(156); // four Fe and two Cu on the second trip
   expect(buyWeapon(g, 'rockets')).toBe(true);
   expect(survivalGame(g).survival?.weapons).toEqual(newWeapons());
 });
@@ -810,10 +810,24 @@ it('hires independent cargo bots without consuming mining towers or resurrecting
   expect(restore(JSON.stringify(g)).bots).toHaveLength(2);
   expect(addCargoBot(newGame())).toBe(false);
 });
+it('starts Survival trips at 30 seconds and preserves the timing of older flights', () => {
+  const { g } = game();
+  expect(duration(newGame())).toBe(40);
+  expect(duration(g)).toBe(30);
+  expect(duration(g, { ...g.level, pod: 4 })).toBe(24);
+  expect(duration(g, { ...g.level, pod: 120 })).toBe(20);
+  g.pod.iron = 6;
+  send(g);
+  expect(g.trip).toBe(30);
+  const saved = restore(JSON.stringify({ ...g, travelTime: 60, trip: 47 }));
+  expect(saved.travelTime).toBe(60);
+  expect(saved.trip).toBe(47);
+  expect(duration(saved)).toBe(30);
+});
 it('keeps one fitting per stacked item, including earlier saves, and locks in pod terms', () => {
   const { g, r } = game();
   expect(Object.keys(items)).toHaveLength(76);
-  expect(duration(g)).toBe(60);
+  expect(duration(g)).toBe(30);
   expect(cadence(r, 'coil')).toBe(1.5);
   g.pod.iron = 6;
   send(g);
@@ -825,8 +839,8 @@ it('keeps one fitting per stacked item, including earlier saves, and locks in po
   r.rush = 1;
   expect(cadence(r, 'coil')).toBeCloseTo(1.5 / 1.25);
   expect(r.fittings).toEqual(['spring', 'powder', 'shades', 'stamp', 'polish']);
-  expect(duration(g)).toBeLessThan(60);
-  expect(g.travelTime).toBe(60);
+  expect(duration(g)).toBeCloseTo(30 / 1.1);
+  expect(g.travelTime).toBe(30);
   expect(quote(g)).toBe(72);
   const restored = restore(JSON.stringify(g));
   expect(restored.survival?.fittings).toEqual(r.fittings);

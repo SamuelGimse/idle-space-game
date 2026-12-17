@@ -289,14 +289,12 @@ export const premium = (
   Math.max(0, level.pod - 4) +
   2 * Math.max(0, trained('trading', sales, career) - skills.trading.basic);
 export function duration(f: Factory, level = f.level) {
-  // Early refits save three seconds in Friendly and 4.5 in Survival. Spread the rest over the full upgrade path.
+  // Share the 20 s fully upgraded trip. Survival starts with half the remaining travel time.
   const time =
     level.pod <= 4 ? 40 - 3 * level.pod : 28 - (8 * (level.pod - 4)) / (equipment.pod.limit - 4);
+  const base = f.survival ? 20 + (time - 20) / 2 : time;
   const trading = Math.min(skills.trading.basic, trained('trading', f.sales, f.career));
-  return (
-    Math.max(15, time * (1 - 0.05 * trading)) *
-    (f.survival ? 1.5 / (1 + 0.1 * f.survival.levels.stamp) : 1)
-  );
+  return Math.max(15, base * (1 - 0.05 * trading)) / (1 + 0.1 * (f.survival?.levels.stamp ?? 0));
 }
 export function send(f: Factory) {
   if (f.trip || !amount(f.pod)) return false;
