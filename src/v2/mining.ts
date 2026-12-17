@@ -8,6 +8,7 @@ import {
   discover,
 } from './industry.ts';
 import {
+  goldCredits,
   mineralById,
   miningDamage,
   oreName,
@@ -54,7 +55,11 @@ import {
 export function vein(g: Game, b: Body): Body {
   if (g.survival && b.originalOre) {
     const kind = survivalOre(spaceFraction(Math.round(b.x), Math.round(b.y), 863));
-    return { ...b, kind, name: oreName(kind) };
+    // Roll separately from the ore so the four industrial resources retain their distribution.
+    const gold =
+      (kind === 'iron' || kind === 'copper') &&
+      spaceFraction(Math.round(b.x), Math.round(b.y), 883) < 0.09;
+    return { ...b, kind, gold, name: (gold ? 'Gold vein · ' : '') + oreName(kind) };
   }
   const kind = b.originalOre;
   return kind && g.oldVeins[b.id] ? { ...b, kind, name: oreName(kind) } : b;
@@ -82,11 +87,14 @@ export type MiningFlight = Point & {
   cargo: number;
   heading: number;
 };
-function collect(g: Game, item: Ore, count: number) {
+function collect(g: Game, item: Ore, count: number, gold = false) {
   if (!count) return;
   discover(g, item);
   g.stock[item] += count;
-  recordOre(g.receipts, item, count, g.time);
+  const credits = g.survival && gold ? goldCredits * count : 0;
+  g.credits += credits;
+  g.career.earned += credits;
+  recordOre(g.receipts, item, count, g.time, credits);
 }
 import {
   bonus,
@@ -233,7 +241,7 @@ function updateFlight(g: Game, f: MiningFlight, dt: number) {
         f.landing = (f.landing ?? 0) + dt;
         if (f.landing < 0.25) return true;
       }
-      if (isOre(f.body.kind)) collect(g, f.body.kind, f.cargo);
+      if (isOre(f.body.kind)) collect(g, f.body.kind, f.cargo, f.body.gold);
       return false;
     }
     f.heading = Math.atan2(dock.y - f.y, dock.x - f.x) + arc(f) * Math.min(1, d / 100);

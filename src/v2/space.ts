@@ -21,6 +21,7 @@ export type Body = Point & {
   name: string;
   stock: number;
   originalOre?: Ore;
+  gold?: boolean;
   radius: number;
 };
 export const span = sectorSize / 4;

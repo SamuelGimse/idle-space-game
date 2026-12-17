@@ -467,8 +467,21 @@ export function mineralAt(roll: number): Ore {
   }
   return 'moncheite';
 }
-type Receipt = { item: Ore; count: number; time: number; started?: number };
-export function recordOre(receipts: Receipt[], item: Ore, count: number, time: number) {
+export const goldCredits = 6;
+export type Receipt = {
+  item: Ore;
+  count: number;
+  time: number;
+  started?: number;
+  credits?: number;
+};
+export function recordOre(
+  receipts: Receipt[],
+  item: Ore,
+  count: number,
+  time: number,
+  credits = 0,
+) {
   const symbol = mineralById[item].symbol;
   const recent = receipts.findLast(
     (r) =>
@@ -480,7 +493,8 @@ export function recordOre(receipts: Receipt[], item: Ore, count: number, time: n
     recent.started ??= recent.time;
     recent.time = time;
     recent.count += count;
-  } else receipts.push({ item, count, time });
+    if (credits) recent.credits = (recent.credits ?? 0) + credits;
+  } else receipts.push({ item, count, time, ...(credits ? { credits } : {}) });
 }
 export function oreName(id: Ore) {
   const m = mineralById[id];

@@ -79,6 +79,7 @@ import {
 import {
   amount,
   capacity,
+  deliveryBonus,
   duration,
   type Item,
   knownProducts,
@@ -87,6 +88,9 @@ import {
   quote,
   recipesFor,
   send,
+  starterRate,
+  starterSales,
+  starterUnits,
   unit,
   unload,
 } from './industry.ts';
@@ -111,6 +115,7 @@ import type {
 } from './minerals.ts';
 import {
   baseOres,
+  goldCredits,
   metalName,
   mineralById,
   survivalOres,
@@ -156,6 +161,7 @@ import {
 import {
   blocked,
   equip,
+  type LevelChoice,
 } from './survival.ts';
 import {
   arsenal,
@@ -237,7 +243,7 @@ function purchaseWeapon(id: WeaponId) {
   audio.play('solar_panel_deploy');
   save();
 }
-function chooseItem(id: ItemId) {
+function chooseItem(id: LevelChoice) {
   if (!g.survival) return;
   equip(g.survival, id);
   pauseRun(false);
@@ -615,7 +621,7 @@ const contacts = computed(() =>
   targets(g)
     .filter(
       (b) =>
-        distance(b, g.position) < Math.max(620, missionRange(g) + 100) &&
+        distance(b, g.position) < Math.max(b.gold ? 1450 : 620, missionRange(g) + 100) &&
         (b.kind !== 'wreck' ||
           distance(b, g.position) <
             330 + scanBonus(g.level.observatory) * copies(g.slots, 'observatory')),
@@ -653,6 +659,7 @@ const miningStatus = computed(() => {
   if (!survivalOres.some((i) => allowed(g, i))) return 'Check ore filter';
   return 'Seeking ore';
 });
+const bonusTrips = computed(() => (g.survival ? starterSales - g.sales - Number(g.trip > 0) : 0));
 const status = computed(() =>
   g.trip
     ? (g.survival ? '+' + amountText(quote(g)) + ' in ' : 'Returning in ') + Math.ceil(g.trip) + 's'
@@ -1959,14 +1966,26 @@ onUnmounted(() => {
             g.trip ? 'In transit' : loadCount + ' / ' + capacity(g) + ' slots'
           }}</strong><b>⬡ {{ amountText(quote(g)) }}</b>
         </div>
+        <small
+          v-if="bonusTrips > 0"
+          class="starter-bonus"
+        >
+          Starter bonus · {{ bonusTrips }} {{ bonusTrips === 1 ? 'trip' : 'trips' }} left · +{{
+            starterRate
+          }}
+          per unit up to {{ starterUnits }} units
+          <b
+            v-if="!g.trip && deliveryBonus(g)"
+          >+{{ deliveryBonus(g) }} included</b>
+        </small>
         <p>
           {{
             g.survival
-              ? 'Prices are per unit. Six Fe ore pay ' +
+              ? 'Base prices for six units · Fe ore ' +
                 6 * unit(g, 'iron') +
-                ' credits. Six Fe bars pay ' +
+                ' credits · Fe bars ' +
                 6 * unit(g, 'ironBar') +
-                ' before pod bonuses. Uncheck goods to reserve them for processing.'
+                ' credits. Uncheck goods to reserve them for processing.'
               : 'Choose what Pip loads. Clear a check to keep that item for production.'
           }}
         </p>
@@ -2819,7 +2838,10 @@ onUnmounted(() => {
             class="line"
             @click="interact(b)"
           >
-            <span>{{ b.name
+            <span><b
+              v-if="b.gold"
+              class="vein"
+            >⬡ Au · +{{ goldCredits }} credits per unit on bot return</b>{{ b.name
             }}<small
               v-if="isOre(b.kind)"
             >⬡ {{ unit(g, b.kind) }} · {{ mineralById[b.kind].effort - (g.work[b.id] ?? 0) }} HP
@@ -3086,6 +3108,16 @@ onUnmounted(() => {
 }
 .compare > :nth-child(3n + 1) {
   text-align: left;
+}
+.line .vein {
+  display: block;
+  color: #ffd16a;
+  font-size: 12px;
+}
+.starter-bonus {
+  display: block;
+  margin-top: 6px;
+  color: #ffca84;
 }
 .compare small {
   font-size: 10px;

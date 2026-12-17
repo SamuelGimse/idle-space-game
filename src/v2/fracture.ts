@@ -76,7 +76,10 @@ export function fracture() {
           matrix.scale.set(w * 1.6, w, w * 0.8);
           matrix.updateMatrix();
           mesh.setMatrixAt(next, matrix.matrix);
-          mesh.setColorAt(next++, color.set(i % 3 ? 0x8b8075 : oreTint[b.kind]));
+          mesh.setColorAt(
+            next++,
+            color.set(i % 3 ? (b.gold ? 0xffc54b : 0x8b8075) : oreTint[b.kind]),
+          );
         }
       }
       mesh.count = next;
