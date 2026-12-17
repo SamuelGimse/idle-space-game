@@ -129,6 +129,7 @@ export function newRun(previous?: Run): Run {
 }
 export const wave = (r: Run) => 1 + Math.floor(r.time / 70);
 export const hull = (r: Run) => 100 + 25 * r.levels.hull;
+export const repairRate = (r: Run) => 1 + r.levels.canteen;
 // Keep the opening four kills. Each subsequent level increases the cost
 // by two more XP than the previous increase as the swarm grows.
 export function needed(r: Run) {
@@ -577,7 +578,8 @@ export function survivalTick(g: Game, r: Run, dt: number) {
   r.time += dt;
   while (r.flow[0] && r.flow[0].time <= r.time - 60) r.flow.shift();
   r.rush = Math.max(0, r.rush - dt);
-  if (!r.hurt && r.levels.canteen) r.hp = Math.min(hull(r), r.hp + dt * r.levels.canteen);
+  const repairTime = Math.max(0, dt - r.hurt);
+  if (repairTime && r.hp < hull(r)) r.hp = Math.min(hull(r), r.hp + repairTime * repairRate(r));
   r.hurt = Math.max(0, r.hurt - dt);
   if (!r.hurt)
     r.shield = Math.min(20 * r.levels.shield, r.shield + dt * (6 + 3 * r.levels.capacitor));

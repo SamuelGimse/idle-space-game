@@ -226,6 +226,39 @@ it('spaces out the second attacker only during the first paired wave', () => {
   expect(pair[0]).toBeCloseTo(trio[0] ?? 0, -1);
   expect((pair[1] ?? 0) - (trio[1] ?? 0)).toBeCloseTo(70, -1);
 });
+it('repairs hull after four quiet seconds, restarting the delay on a new hit', () => {
+  const { g, r } = game();
+  r.spawn = 100;
+  r.enemies.push(contact(1));
+  tick(g, stop, 0.02);
+  r.enemies = [];
+  for (let i = 0; i < 90; i++) tick(g, stop, 1 / 30);
+  expect(r.hp).toBe(94);
+  r.enemies.push(contact(2));
+  tick(g, stop, 0.02);
+  r.enemies = [];
+  const loaded = restore(JSON.stringify(g));
+  for (let i = 0; i < 120; i++) tick(loaded, stop, 1 / 30);
+  expect(loaded.survival?.hp).toBeCloseTo(88);
+  for (let i = 0; i < 60; i++) tick(loaded, stop, 1 / 30);
+  expect(loaded.survival?.hp).toBeCloseTo(90);
+});
+it('stacks flask bonuses on the base repair, pauses on item choices and caps at upgraded hull', () => {
+  const { g, r } = game();
+  r.spawn = 100;
+  r.levels.hull = 1;
+  r.hp = 120;
+  r.offers = ['canteen'];
+  tick(g, stop, 0.03);
+  expect(r.hp).toBe(120);
+  equip(r, 'canteen');
+  r.offers = ['canteen'];
+  equip(r, 'canteen');
+  for (let i = 0; i < 30; i++) tick(g, stop, 1 / 30);
+  expect(r.hp).toBeCloseTo(123);
+  for (let i = 0; i < 30; i++) tick(g, stop, 1 / 30);
+  expect(r.hp).toBe(125);
+});
 it('shields absorb hits, prevent stacked damage, and recharge after combat', () => {
   const { g, r } = game();
   r.spawn = 100;

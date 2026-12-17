@@ -12,6 +12,7 @@ import {
   isBoss,
   needed,
   nextBossType,
+  repairRate,
   type Run,
   wave,
 } from './survival.ts';
@@ -29,6 +30,8 @@ watch(
     restarting.value = false;
   },
 );
+const damaged = computed(() => props.run.hp < hull(props.run));
+const repairing = computed(() => damaged.value && !props.run.hurt);
 const boss = computed(() => props.run.enemies.find((e) => isBoss(e.kind)));
 </script>
 <template>
@@ -52,6 +55,7 @@ const boss = computed(() => props.run.enemies.find((e) => isBoss(e.kind)));
       </div>
       <div
         class="rail"
+        :class="{ repairing }"
       >
         <progress
           aria-label="Hull"
@@ -101,6 +105,19 @@ const boss = computed(() => props.run.enemies.find((e) => isBoss(e.kind)));
       >
         {{ bossName(nextBossType(run.nextBoss)) }} INBOUND ·
         {{ Math.ceil(run.nextBoss - run.time) }}s
+      </div>
+      <div
+        v-if="damaged"
+        class="repair"
+        :class="{ repairing }"
+      >
+        <span>HULL REPAIR</span>
+        <span
+          v-if="repairing"
+        >+{{ repairRate(run) }} HP/s</span>
+        <span
+          v-else
+        >IN {{ Math.ceil(run.hurt) }}s</span>
       </div>
     </div>
   </div>
@@ -347,6 +364,26 @@ button:focus-visible {
 }
 .rail progress::-webkit-progress-value {
   background: #fe8954;
+}
+.meter .repair {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  gap: 12px;
+  padding: 2px 10px;
+  background: #070b12e6;
+  color: #ffc18c;
+  font-size: 10px;
+  pointer-events: none;
+}
+.meter .repair.repairing {
+  color: #81edbc;
+}
+.repairing progress::-webkit-progress-value {
+  background: #62dca6;
+}
+.repairing progress::-moz-progress-bar {
+  background: #62dca6;
 }
 .meter .mining-status {
   font-size: 10px;
