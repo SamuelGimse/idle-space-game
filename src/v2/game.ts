@@ -15,10 +15,9 @@ import {
 import {
   cargo,
   type Factory,
-  items,
   manage,
-  recipes,
   unload,
+  unlockProduction,
 } from './industry.ts';
 import {
   emptyMounts,
@@ -86,6 +85,8 @@ export type Game = Factory & {
   log: import('./rewards.ts').Reward[];
   moments: import('./family.ts').Moment[];
   remaining: Record<string, number>;
+  work: Record<string, number>;
+  oldVeins: Record<string, boolean>;
   priority: string;
   aim: Body | null;
   cooldown: number;
@@ -127,6 +128,9 @@ export function newGame(): Game {
     missions: [],
     archive: [],
     remaining: {},
+    work: {},
+    oldVeins: {},
+    discovered: [],
     priority: '',
     aim: null,
     cooldown: 0,
@@ -206,7 +210,7 @@ export function newGame(): Game {
     stock: cargo(),
     pod: cargo(),
     trip: 0,
-    sell: items.filter((i) => i !== 'coil' && i !== 'ion' && i !== 'jump'),
+    sell: ['iron', 'copper', 'titanium', 'ironBar', 'copperBar', 'titaniumBar', 'circuit', 'core'],
     processed: 0,
     sales: 0,
     credits: 0,
@@ -239,6 +243,19 @@ export function restore(raw: string | null) {
     )
       throw new Error('Unknown flight save');
     game.level = { ...newGame().level, ...game.level };
+    if (!game.work) {
+      // Existing partial seams and incoming projectiles must keep their original mineral.
+      const ids = [
+        ...Object.keys(game.remaining).filter((id) => game.remaining[id]),
+        ...(game.flights ?? []).map((f) => f.body.id),
+        game.priority,
+        game.aim?.id,
+      ];
+      game.oldVeins = Object.fromEntries(ids.filter(Boolean).map((id) => [id, true]));
+      game.work = {};
+    }
+    game.oldVeins ??= {};
+    game.discovered ??= [];
     game.stock = { ...cargo(), ...game.stock };
     game.pod = { ...cargo(), ...game.pod };
     if (!game.odysseyEdition) {
@@ -466,7 +483,7 @@ function explore(g: Game, dt: number) {
       const units = 6 + 2 * g.level.hangar * copies(g.slots, 'hangar');
       g.stock.copper += units * 2;
       g.stock.titanium += units;
-      note(g, 'Probe returned · ' + units * 2 + ' copper and ' + units + ' titanium');
+      note(g, 'Probe returned · ' + units * 2 + ' chalcopyrite and ' + units + ' rutile');
     } else {
       g.remaining[b.id] = 0;
       g.career.surveys++;
@@ -507,15 +524,7 @@ function production(g: Game, dt: number) {
         g.career.installs++;
         gain(g, 10, 2);
       }
-      const recipe = recipes.find((r) => r.id === id && r.min === g.level[id]);
-      if (recipe && !copy) {
-        g.sell = g.sell.filter((i) => !recipe.input.includes(i));
-        if (
-          (id === 'winder' || id === 'chamber' || id === 'forge') &&
-          !g.sell.includes(recipe.output)
-        )
-          g.sell.push(recipe.output);
-      }
+      if (!copy) unlockProduction(g, id);
       g.order = g.queue.shift() ?? null;
       unload(g);
       note(g, equipment[id].name + ' installed');

@@ -1,4 +1,8 @@
 import {
+  metals,
+  productName,
+} from './minerals.ts';
+import {
   isMiner,
   miners,
 } from './miners.ts';
@@ -11,7 +15,7 @@ export const equipment = {
     info: [
       'Refine iron ore into bars',
       'Iron & copper · 2 per batch · +40% speed',
-      'All metals · 3 per batch · +80% speed',
+      'Iron, copper & titanium · 3 per batch · +80% speed',
     ],
   },
   press: {
@@ -94,7 +98,7 @@ export const equipment = {
     cost: 350,
     watts: 2,
     limit: 25,
-    info: ['+4 copper and +2 titanium per probe per level'],
+    info: ['+4 chalcopyrite and +2 rutile per probe per level'],
   },
   freight: {
     name: 'Freight terminal',
@@ -108,7 +112,7 @@ export const equipment = {
     cost: 58,
     watts: 0,
     limit: 30,
-    info: ['Faster shots, more reach and extra ore every five levels'],
+    info: ['Faster shots, more reach and more force every five levels'],
   },
   pip: {
     name: 'Bot actuators',
@@ -259,9 +263,13 @@ export function reactorPower(tier: number) {
 export function roomStats(id: Upgrade, n: number) {
   if (!n) return '';
   if (machine(id)) {
-    const metals =
-      id !== 'smelter' ? '' : n === 1 ? 'Iron · ' : n === 2 ? 'Iron & copper · ' : 'All metals · ';
-    return metals + batchSize(n) + ' per batch · +' + productionSpeed(n) + '% speed';
+    const unlock =
+      id === 'smelter'
+        ? n + ' / ' + metals.length + ' · +' + metals[n - 1]?.symbol + ' · '
+        : productName(id, n)
+          ? '+' + productName(id, n) + ' · '
+          : '';
+    return unlock + batchSize(n) + ' per batch · +' + productionSpeed(n) + '% speed';
   }
   switch (id) {
     case 'workshop':
@@ -282,7 +290,7 @@ export function roomStats(id: Upgrade, n: number) {
     case 'observatory':
       return '+' + scanBonus(n) / 10 + ' m scan & launch range';
     case 'hangar':
-      return '+' + 4 * n + ' copper · +' + 2 * n + ' titanium';
+      return '+' + 4 * n + ' chalcopyrite · +' + 2 * n + ' rutile';
     case 'engine':
       return (engineSpeed(n) / 10).toFixed(1) + ' m/s · Twin drive';
     case 'cells':

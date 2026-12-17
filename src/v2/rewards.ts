@@ -72,7 +72,7 @@ export function rewards(g: Game, before: ReturnType<typeof snapshot>, after = sn
     const i = g.bots.length - 1;
     const bot = botAt(i),
       frame = frameAt(i);
-    const salvage = before.wreckCargo ? ' · +' + before.wreckCargo + ' titanium' : '';
+    const salvage = before.wreckCargo ? ' · +' + before.wreckCargo + ' titanium ore (rutile)' : '';
     add(
       'Salvage complete',
       bot.name + ' joined the crew',
@@ -120,7 +120,7 @@ export function rewards(g: Game, before: ReturnType<typeof snapshot>, after = sn
     add(
       'Probe returned',
       'Sector samples',
-      '+' + n * 2 + ' copper · +' + n + ' titanium',
+      '+' + n * 2 + ' chalcopyrite · +' + n + ' rutile',
       '+',
       'ice',
     );

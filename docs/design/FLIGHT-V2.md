@@ -25,7 +25,7 @@ I starten selges rå malm til faste priser. Målet er 10–15 minutter med aktiv
 
 | Utstyr | Automatisk produksjon | Grunnpris |
 | --- | --- | --- |
-| Uten maskiner | Jernmalm, kobbermalm, titanmalm | 2, 3, 5 |
+| Uten maskiner | Hematitt, kobberkis, rutil | 2, 3, 5 |
 | Smelter I | Jernmalm → jernstang | 5 |
 | Smelter II | Også kobbermalm → kobberstang | 7 |
 | Smelter III | Også titanmalm → titanstang | 10 |
@@ -38,6 +38,30 @@ I starten selges rå malm til faste priser. Målet er 10–15 minutter med aktiv
 Hver råvare følger én produksjonslinje. Forskning forbedrer utgaven og verdien automatisk med samme innsatsvarer. Utvinning og varetransport gir bedre ferdigheter ved bruk. Metallurgi øker verdien på alle foredlede varer ved hvert nytt trinn, også varer på lager. Prisen for en utsendt pod er låst.
 
 Siste avklaring om salg gjelder hele lageret. Spillet fjerner automatisk salgskrysset for innsatsvarer når en ny oppskrift blir tilgjengelig. Du kan krysse dem av igjen. Lasting prioriteres når det er plass i en tilkoblet pod. Ledige materialer kan fortsatt brukes mens poden er borte. Uten kobber blir usolgte jernstenger liggende til pressen kan bruke dem.
+
+## Mineraler og foredling
+
+Radar → Minerals viser sektorene i et felt på 11 × 11. Spilleren kan søke på mineral, kjemisk formel, grunnstoff, symbol eller produkt. Avstandsknappen markerer nærmeste forekomst. Registeret teller mineraler som er hentet om bord ved utvinning i denne ekspedisjonen. Åpne en produksjonslinje for å se innsatsvarer, nivåkrav og priser. Sales pod har søk når mer enn åtte varetyper er tilgjengelige.
+
+Det finnes 75 mineraler. Hvert smelteverksnivå åpner tre mineraler som gir det samme grunnstoffet. De første tre nivåene gir jern (Fe), kobber (Cu) og titan (Ti). Deretter følger Al, Zn, Sn, Pb, Si, Mg, Ni, Cr, Mn, Co, Ca, Li, Sb, Bi, V, Nb, Mo, W, Ag, Au, Pd og Pt. Mineralnavn og idealiserte formler bygger blant annet på [Australian Museum](https://australian.museum/learn/minerals/what-are-minerals/mineral-groups/) og [Handbook of Mineralogy](https://handbookofmineralogy.org/pdf-search/). Ett utvunnet produkt per mineral, mengder, priser og forekomster er spillregler.
+
+Nye mineraler dukker opp utenfor startområdet på 3 × 3 sektorer. Tetthet, koordinater og ID-er er uendret. Tidligere påbegynte asteroider beholder sin opprinnelige malm. Utenfor startområdet har mer verdifull malm lavere sannsynlighet og krever mer gruvearbeid per enhet. Ett poeng gruvekraft tilsvarer én enhet hematitt. Fremdriften deles av våpnene og lagres på hver asteroide. Bare hele enheter gir malm og XP. Utstyr spesialisert på Fe, Cu eller Ti virker på alle tre mineralene i gruppen.
+
+De 135 oppskriftene består av 75 smelteoppskrifter, fem ledd fra jernstang til hoppmotor, elleve legeringer og 44 videreforedlinger. Hvert trinn har én vei videre. Komponentpressen, monteringsmaskinen, spolevikleren, ionekammeret og hoppmotorsmien har hver elleve ekstra oppskrifter på nivå 2–12. Tabellen viser nivået hver maskin må ha for å lage sitt produkt i raden. Smelteverket har egne krav.
+
+| Nivå | Presse | Montering | Vikling | Ionekammer | Smie |
+| --- | --- | --- | --- | --- | --- |
+| 2 | Al–Zn alloy | Honeycomb panel | Filament-wound shell | Ion-hardened shell | Micrometeoroid shield |
+| 3 | Sn–Pb solder | Soldered terminal | Relay winding | Sealed contactor | Power distribution unit |
+| 4 | Mg–Si alloy | Thermal fin | Helical heat pipe | Plasma-coated radiator | Heat rejection array |
+| 5 | Nichrome | Resistance wire | Heating coil | Insulated heater | Thermal control unit |
+| 6 | Co–Mn alloy | Magnetic core | Stator winding | Magnetic bearing | Reaction wheel |
+| 7 | Ca–Li alloy | Anode foil | Wound electrode | Ion cell | Battery module |
+| 8 | Bi–Sb alloy | Thermoelectric junction | Thermopile | Passivated sensor | Infrared spectrometer |
+| 9 | Nb–V alloy | Superconducting strand | Solenoid | Confinement magnet | Plasma confinement ring |
+| 10 | Mo–W alloy | Refractory filament | Cathode coil | Electron source | Ion thruster |
+| 11 | Electrum | Signal contact | Antenna helix | RF resonator | Deep-space transceiver |
+| 12 | Pd–Pt alloy | Catalyst mesh | Spiral catalyst bed | Catalytic reactor | Fuel cell stack |
 
 ## Gruveverktøy i bevegelse
 

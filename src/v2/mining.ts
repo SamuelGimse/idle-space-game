@@ -2,6 +2,13 @@ import type {
   Game,
 } from './game.ts';
 import {
+  discover,
+} from './industry.ts';
+import {
+  mineralById,
+  oreName,
+} from './minerals.ts';
+import {
   flies,
   type FlightTool,
   type Miner,
@@ -24,6 +31,10 @@ import {
   profile,
   toolPerformance,
 } from './toolStats.ts';
+export function vein(g: Game, b: Body): Body {
+  const kind = b.originalOre;
+  return kind && g.oldVeins[b.id] ? { ...b, kind, name: oreName(kind) } : b;
+}
 export const remaining = (g: Game, b: Body) => g.remaining[b.id] ?? b.stock;
 
 // All positions, cargo and countdowns live in the save, independent of renderer or frame rate.
@@ -45,6 +56,7 @@ export type MiningFlight = Point & {
 };
 function collect(g: Game, item: Ore, count: number) {
   if (!count) return;
+  discover(g, item);
   g.stock[item] += count;
   const recent = g.receipts.find((r) => r.item === item && g.time - r.time < 0.32);
   if (recent) recent.count += count;
@@ -55,10 +67,15 @@ import {
 } from './bots.ts';
 function chip(g: Game, b: Body, requested: number, slot: number, tool: Miner | null) {
   if (!isOre(b.kind)) return 0;
-  const before = remaining(g, b),
-    count = Math.min(before, requested);
-  if (!count) return 0;
+  const before = remaining(g, b);
+  if (!before) return 0;
+  const effort = mineralById[b.kind].effort;
+  const work = (g.work[b.id] ?? 0) + requested * 100;
+  const count = Math.min(before, Math.floor(work / effort));
+  if (count === before || !(work % effort)) Reflect.deleteProperty(g.work, b.id);
+  else g.work[b.id] = work % effort;
   g.hits.push({ body: b, time: g.time, slot, before, count, ...(tool ? { tool } : {}) });
+  if (!count) return 0;
   g.remaining[b.id] = before - count;
   g.mined += count;
   gain(g, count, count * 0.1);
@@ -130,6 +147,7 @@ function fire(g: Game, kind: FlightTool, slot: number, body: Body, tier: number,
 }
 function rocksNear(g: Game, origin: Point, radius: number) {
   return vicinity(origin, Math.ceil(radius / span))
+    .map((b) => vein(g, b))
     .filter((b) => isOre(b.kind) && remaining(g, b) > 0 && distance(origin, b) <= radius)
     .sort((a, b) => distance(origin, a) - distance(origin, b));
 }
@@ -239,9 +257,9 @@ function updateFlight(g: Game, f: MiningFlight, dt: number) {
 }
 export function targets(g: Game, depth = 1) {
   const scanning = g.missions.find((m) => m.target.kind === 'survey')?.target.id;
-  return vicinity(g.position, depth, (id) => id === scanning || g.remaining[id] === 0).filter(
-    (b) => b.kind === 'survey' || remaining(g, b) > 0,
-  );
+  return vicinity(g.position, depth, (id) => id === scanning || g.remaining[id] === 0)
+    .map((b) => vein(g, b))
+    .filter((b) => b.kind === 'survey' || remaining(g, b) > 0);
 }
 export function rockSize(fraction: number) {
   return fraction > 0 ? 0.12 + 0.88 * Math.pow(fraction, 0.64) : 0;
@@ -282,10 +300,12 @@ export function extract(g: Game, dt: number) {
       }
     } else
       for (const b of rocks) {
+        if (!isOre(b.kind)) continue;
+        const element = mineralById[b.kind].metal;
         const special =
-          (id === 'ferrous' && b.kind === 'iron') ||
-          (id === 'induction' && b.kind === 'copper') ||
-          (id === 'prism' && b.kind === 'titanium');
+          (id === 'ferrous' && element === 'iron') ||
+          (id === 'induction' && element === 'copper') ||
+          (id === 'prism' && element === 'titanium');
         chip(g, b, special ? performance.bonus : performance.count, i - 1, id);
       }
     // Carry fractional reload time so very fast upgrades still change throughput at 30 Hz.

@@ -140,7 +140,7 @@ export function toolPerformance(g: Game, id: Miner | null, level = g.level) {
   return { ...stats, n, period: (id ? miners[id] : starter).period / (1 + rate / 100) };
 }
 export function toolSummary(id: Miner | null, s: ReturnType<typeof toolPerformance>) {
-  const power = s.count + ' ore';
+  const power = s.count + ' force';
   const area = s.radius / 10 + ' m';
   const effect = () => {
     switch (id) {
@@ -162,11 +162,11 @@ export function toolSummary(id: Miner | null, s: ReturnType<typeof toolPerforman
       case 'rift':
         return s.targets + ' rocks × ' + power;
       case 'ferrous':
-        return s.bonus + ' iron';
+        return s.bonus + ' force on Fe';
       case 'induction':
-        return s.bonus + ' copper';
+        return s.bonus + ' force on Cu';
       case 'prism':
-        return s.bonus + ' titanium · ' + power + ' otherwise';
+        return s.bonus + ' force on Ti · ' + power + ' otherwise';
       case 'flare':
         return power + ' · +' + s.bonus + ' per panel pair';
       default:
@@ -189,21 +189,21 @@ export function milestone(id: Miner | null, tier: number) {
         return [s.targets, 'targets'] as const;
       case 'bomb':
       case 'dart':
-        return [s.splash, 'nearby ore'] as const;
+        return [s.splash, 'splash force'] as const;
       case 'vortex':
         return [s.pulses, 'pulses'] as const;
       case 'saw':
         return [s.pulses, 'cuts'] as const;
       case 'ferrous':
-        return [s.bonus, 'iron'] as const;
+        return [s.bonus, 'force on Fe'] as const;
       case 'induction':
-        return [s.bonus, 'copper'] as const;
+        return [s.bonus, 'force on Cu'] as const;
       case 'prism':
-        return [s.bonus, 'titanium'] as const;
+        return [s.bonus, 'force on Ti'] as const;
       case 'flare':
-        return [s.bonus, 'ore per panel pair'] as const;
+        return [s.bonus, 'force per panel pair'] as const;
       default:
-        return [s.count, 'ore'] as const;
+        return [s.count, 'force'] as const;
     }
   };
   const n = id ? tier - 1 : tier;

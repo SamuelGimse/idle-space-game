@@ -67,6 +67,9 @@ import {
   shown,
 } from './layout.ts';
 import {
+  mineralById,
+} from './minerals.ts';
+import {
   flies,
   isMiner,
   miners,
@@ -850,7 +853,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       if (job && bot.userData.carrying) {
         const items =
           job.to !== 'stock' && machine(job.to)
-            ? recipes.find((r) => r.output === job.item)?.input
+            ? (job.input ?? recipes.find((r) => r.output === job.item)?.input)
             : undefined;
         const load = items ?? [job.item];
         c.fillStyle = '#18191e';
@@ -1013,7 +1016,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     for (const b of list) {
       const selected = g.priority === b.id || g.aim?.id === b.id;
       if (!selected && isOre(b.kind)) continue;
-      if (b.kind !== 'survey' && distance(b, g.position) < 115) continue;
+      if (b.kind !== 'survey' && !selected && distance(b, g.position) < 115) continue;
       const p = projectBody(b),
         r = b.kind === 'planet' ? 18 : p.r + 10;
       if (
@@ -1044,6 +1047,19 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
         0,
         -r - 8,
       );
+      if (isOre(b.kind)) {
+        const m = mineralById[b.kind];
+        const progress = (g.work[b.id] ?? 0) / m.effort;
+        c.fillStyle = '#06090cda';
+        c.fillRect(-55, -r - 43, 110, 20);
+        c.fillStyle = '#f2c07e';
+        c.font = '11px system-ui';
+        c.fillText('⬡ ' + m.value + '   ×' + (m.effort / 100).toFixed(2) + ' effort', 0, -r - 30);
+        c.fillStyle = '#40505b';
+        c.fillRect(-55, -r - 25, 110, 3);
+        c.fillStyle = '#82ded7';
+        c.fillRect(-55, -r - 25, 110 * progress, 3);
+      }
       c.restore();
     }
   }

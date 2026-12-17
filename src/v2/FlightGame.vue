@@ -68,7 +68,7 @@ import {
   capacity,
   duration,
   type Item,
-  items,
+  knownProducts,
   nameOf,
   premium,
   quote,
@@ -76,7 +76,6 @@ import {
   send,
   unit,
   unload,
-  unlocked,
 } from './industry.ts';
 import {
   amountText,
@@ -91,6 +90,15 @@ import {
 import {
   default as LegacyPanel,
 } from './LegacyPanel.vue';
+import {
+  default as MineralPanel,
+} from './MineralPanel.vue';
+import {
+  baseOres,
+  metalName,
+  mineralById,
+  minerals,
+} from './minerals.ts';
 import {
   isMiner,
   miners,
@@ -121,6 +129,8 @@ import {
 import {
   createView,
 } from './view.ts';
+const surveyOpen = ref(false);
+const cargoQuery = ref('');
 const emit = defineEmits<{ relaunch: [] }>();
 const canvas = ref<HTMLCanvasElement>(),
   overlay = ref<HTMLCanvasElement>();
@@ -292,12 +302,18 @@ const level = computed(() => rank(g.career.xp));
 const goal = computed(() => objective(g));
 const stars = computed(() => prestige(g));
 const mapOffset = reactive({ x: 0, y: 0 });
-const mark = ref<{ x: number; y: number; title: string } | null>(null);
+const mark = ref<{ x: number; y: number; title: string; rock?: Body } | null>(null);
+function track(rock: Body) {
+  mark.value = { ...cell(rock), title: rock.name, rock };
+  g.priority = rock.id;
+  toggle(null);
+}
 const course = computed(() => {
   const target = mark.value;
   if (!target) return '';
-  const dx = target.x * span - g.position.x,
-    dy = target.y * span - g.position.y;
+  if (target.rock && !remaining(g, target.rock)) return target.title + ' · Depleted';
+  const dx = (target.rock?.x ?? target.x * span) - g.position.x,
+    dy = (target.rock?.y ?? target.y * span) - g.position.y;
   return (
     target.title +
     '  ·  ' +
@@ -363,7 +379,28 @@ const plan = computed(() => planned(g));
 const free = computed(() => power(plan.value.level, plan.value.slots, plan.value.mounts).free);
 const speed = computed(() => Math.hypot(g.velocity.x, g.velocity.y) / 10);
 const loadCount = computed(() => amount(g.pod));
-const manifest = computed(() => items.filter((i) => unlocked(g, i)));
+const known = computed(() => knownProducts(g));
+const manifest = computed(() =>
+  known.value.filter((i) => {
+    const q = cargoQuery.value.trim().toLowerCase();
+    return (
+      !q || nameOf(g, i).toLowerCase().includes(q) || (isOre(i) && mineralById[i].metal.includes(q))
+    );
+  }));
+const lines = computed(() =>
+  recipes
+    .slice()
+    .reverse()
+    .filter((r) => {
+      const first = r.input[0];
+      if (first && isOre(first))
+        return (!cargoQuery.value && baseOres.includes(first)) || manifest.value.includes(first);
+      return (
+        (!cargoQuery.value && r.min === 1) ||
+        manifest.value.includes(r.output) ||
+        r.input.some((i) => manifest.value.includes(i))
+      );
+    }));
 const contacts = computed(() =>
   targets(g)
     .filter(
@@ -407,7 +444,11 @@ const selection = computed(() =>
       : plan.value.slots.flatMap((slot, i) => (slot ? [] : [i])));
 function toggle(tab: Panel | null) {
   panel.value = panel.value === tab ? null : tab;
-  if (panel.value === 'Radar') audio.play('radar_ping');
+  if (panel.value === 'Radar') {
+    audio.play('radar_ping');
+    surveyOpen.value = false;
+  }
+  cargoQuery.value = '';
   category.value = tab === 'Build' ? 'Rooms' : 'Ship';
   placing.value = null;
 }
@@ -1123,6 +1164,16 @@ onUnmounted(() => {
             {{ size || 'Full' }}
           </button>
         </div>
+        <input
+          v-if="known.length > 8"
+          v-model="cargoQuery"
+          aria-label="Filter cargo"
+          class="search-cargo"
+          type="search"
+          placeholder="Filter cargo by mineral or element"
+          @keydown.stop
+          @keydown.esc="cargoQuery = ''"
+        >
         <div
           class="cargo labels"
         >
@@ -1137,7 +1188,10 @@ onUnmounted(() => {
             type="checkbox"
             :checked="g.sell.includes(i)"
             @change="choose(i)"
-          ><span>{{ nameOf(g, i) }}</span><span>{{ g.stock[i] }}</span><span>{{ g.pod[i] }}</span><b>{{ unit(g, i) }}</b>
+          ><span>{{ nameOf(g, i)
+          }}<small
+            v-if="isOre(i)"
+          >{{ metalName(mineralById[i].metal) }} · Smelter {{ mineralById[i].tier }}</small></span><span>{{ g.stock[i] }}</span><span>{{ g.pod[i] }}</span><b>{{ unit(g, i) }}</b>
         </label>
         <button
           class="primary"
@@ -1147,13 +1201,22 @@ onUnmounted(() => {
           {{ g.trip ? 'Returns in ' + Math.ceil(g.trip) + 's' : 'Send now' }}
         </button>
         <h3>Production</h3>
+        <button
+          class="line"
+          @click="
+            toggle('Radar');
+            surveyOpen = true;
+          "
+        >
+          Browse all {{ recipes.length }} recipes <b>Minerals →</b>
+        </button>
         <p>
           Each step runs automatically. New machines reserve their inputs by default. Check a
           product above to sell it instead.
         </p>
         <div
-          v-for="r in recipes.slice().reverse()"
-          :key="r.output"
+          v-for="r in lines"
+          :key="r.input.join()"
           class="line"
         >
           <span>{{ nameOf(g, r.output)
@@ -1161,9 +1224,13 @@ onUnmounted(() => {
           <small>{{
             g.level[r.id] < r.min
               ? equipment[r.id].name + ' ' + r.min
-              : Object.values(g.batches).some((b) => b.output === r.output)
+              : Object.values(g.batches).some(
+                (b) => b.output === r.output && (!b.input || b.input[0] === r.input[0]),
+              )
                 ? 'Processing'
-                : g.bots.some((j) => j?.item === r.output)
+                : g.bots.some(
+                  (j) => j?.item === r.output && (!j.input || j.input[0] === r.input[0]),
+                )
                   ? 'In transfer'
                   : r.input.every((i) => g.stock[i])
                     ? 'Ready'
@@ -1456,7 +1523,7 @@ onUnmounted(() => {
           >
             {{
               panel === 'Build'
-                ? 'Choose a tool and a free mount. You can install multiple copies of any cannon.'
+                ? 'Mount multiple copies. One force unit breaks one hematite unit. Tougher minerals take more hits.'
                 : 'All matching tools share upgrades. Store individual mounts and refit them for free.'
             }}
           </p>
@@ -1596,95 +1663,127 @@ onUnmounted(() => {
         v-else-if="panel === 'Radar'"
       >
         <div
-          class="map"
+          class="switch"
         >
           <button
-            v-for="m in map"
-            :key="m.x + ',' + m.y"
-            :class="{
-              current: m.current,
-              seen: m.visited,
-              marked: mark?.x === m.x && mark?.y === m.y,
-            }"
-            :title="m.title + ' · ' + m.x + ', ' + m.y"
-            @click="mark = m"
+            :class="{ active: !surveyOpen }"
+            @click="surveyOpen = false"
           >
-            {{ m.label }}
+            Sector map
           </button>
-        </div>
-        <div
-          class="pan"
-        >
           <button
-            @click="mapOffset.x -= 4"
+            :class="{ active: surveyOpen }"
+            @click="surveyOpen = true"
           >
-            ←
-          </button><button
-            @click="mapOffset.y -= 4"
-          >
-            ↑
-          </button><button
-            @click="mapOffset.x = mapOffset.y = 0"
-          >
-            Center
-          </button><button
-            @click="mapOffset.y += 4"
-          >
-            ↓
-          </button><button
-            @click="mapOffset.x += 4"
-          >
-            →
+            Minerals · {{ g.discovered.length }}/{{ minerals.length }}
           </button>
         </div>
-        <button
-          v-if="mark"
-          class="line"
-          @click="mark = null"
-        >
-          <b>◇ {{ course }}</b> Clear
-        </button>
-        <p
+        <MineralPanel
+          v-if="surveyOpen"
+          :g="g"
+          :here="here"
+          @track="track"
+        />
+        <template
           v-else
         >
-          Pick a sector to set a waypoint.
-        </p>
-        <p>◆ Your sector · • Visited<br>{{ biome.description }}</p>
-        <button
-          class="line"
-          :disabled="!!probe || !remaining(g, fieldSite(g))"
-          @click="interact(fieldSite(g))"
-        >
-          <span>Sector probe<small>Once per sector · {{ 12 + 4 * g.level.hangar * copies(g.slots, 'hangar') }} copper +
-            {{ 6 + 2 * g.level.hangar * copies(g.slots, 'hangar') }} titanium</small></span><b>{{
-            probe
-              ? Math.ceil(probe.left) + 's'
-              : remaining(g, fieldSite(g))
-                ? 'Send probe'
-                : 'Surveyed'
-          }}</b>
-        </button>
-        <h3>Nearby · {{ missionRange(g) / 10 }} m launch range</h3>
-        <button
-          v-for="b in contacts"
-          :key="b.id"
-          class="line"
-          @click="interact(b)"
-        >
-          <span>{{ b.name
-          }}<small>{{ Math.round(distance(g.position, b) / 10) }} m ·
-            {{
-              Math.round(
-                ((Math.atan2(b.y - g.position.y, b.x - g.position.x) * 180) / Math.PI + 450) %
-                  360,
-              )
-            }}°</small></span><b>{{ surveyStatus(g, b) || action(b) }}</b>
-        </button>
-        <p
-          v-if="!contacts.length"
-        >
-          No contacts. Fly into a neighbouring sector.
-        </p>
+          <div
+            class="map"
+          >
+            <button
+              v-for="m in map"
+              :key="m.x + ',' + m.y"
+              :class="{
+                current: m.current,
+                seen: m.visited,
+                marked: mark?.x === m.x && mark?.y === m.y,
+              }"
+              :title="m.title + ' · ' + m.x + ', ' + m.y"
+              @click="mark = m"
+            >
+              {{ m.label }}
+            </button>
+          </div>
+          <div
+            class="pan"
+          >
+            <button
+              @click="mapOffset.x -= 4"
+            >
+              ←
+            </button><button
+              @click="mapOffset.y -= 4"
+            >
+              ↑
+            </button><button
+              @click="mapOffset.x = mapOffset.y = 0"
+            >
+              Center
+            </button><button
+              @click="mapOffset.y += 4"
+            >
+              ↓
+            </button><button
+              @click="mapOffset.x += 4"
+            >
+              →
+            </button>
+          </div>
+          <button
+            v-if="mark"
+            class="line"
+            @click="mark = null"
+          >
+            <b>◇ {{ course }}</b> Clear
+          </button>
+          <p
+            v-else
+          >
+            Pick a sector to set a waypoint.
+          </p>
+          <p>◆ Your sector · • Visited<br>{{ biome.description }}</p>
+          <button
+            class="line"
+            :disabled="!!probe || !remaining(g, fieldSite(g))"
+            @click="interact(fieldSite(g))"
+          >
+            <span>Sector probe<small>Once per sector ·
+              {{ 12 + 4 * g.level.hangar * copies(g.slots, 'hangar') }} chalcopyrite +
+              {{ 6 + 2 * g.level.hangar * copies(g.slots, 'hangar') }} rutile</small></span><b>{{
+              probe
+                ? Math.ceil(probe.left) + 's'
+                : remaining(g, fieldSite(g))
+                  ? 'Send probe'
+                  : 'Surveyed'
+            }}</b>
+          </button>
+          <h3>Nearby · {{ missionRange(g) / 10 }} m launch range</h3>
+          <button
+            v-for="b in contacts"
+            :key="b.id"
+            class="line"
+            @click="interact(b)"
+          >
+            <span>{{ b.name
+            }}<small
+              v-if="isOre(b.kind)"
+            >⬡ {{ mineralById[b.kind].value }} · ×{{
+              (mineralById[b.kind].effort / 100).toFixed(2)
+            }}
+              effort</small><small>{{ Math.round(distance(g.position, b) / 10) }} m ·
+              {{
+                Math.round(
+                  ((Math.atan2(b.y - g.position.y, b.x - g.position.x) * 180) / Math.PI + 450) %
+                    360,
+                )
+              }}°</small></span><b>{{ surveyStatus(g, b) || action(b) }}</b>
+          </button>
+          <p
+            v-if="!contacts.length"
+          >
+            No contacts. Fly into a neighbouring sector.
+          </p>
+        </template>
       </template>
       <template
         v-else
@@ -2330,6 +2429,18 @@ p {
   align-items: center;
   text-align: right;
   cursor: pointer;
+}
+.search-cargo {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  background: #0a1118;
+  color: #e6eef5;
+  border: 1px solid #344957;
+  padding: 9px;
+}
+.cargo span:nth-child(2) {
+  overflow-wrap: anywhere;
 }
 .cargo span:first-child {
   text-align: left;

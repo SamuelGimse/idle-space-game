@@ -30,12 +30,29 @@ import {
   unload,
 } from '../src/v2/industry.ts';
 import {
+  mineralById,
+} from '../src/v2/minerals.ts';
+import {
   type Body,
   isOre,
   sector,
   span,
+  vicinity,
 } from '../src/v2/space.ts';
 
+// Shot power is conserved even when a hit only partly releases the next unit.
+function miningWork(g: Game) {
+  return (
+    vicinity(g.position, 2).reduce((work, b) => {
+      if (!isOre(b.kind)) return work;
+      return (
+        work +
+        (b.stock - (g.remaining[b.id] ?? b.stock)) * mineralById[b.kind].effort +
+        (g.work[b.id] ?? 0)
+      );
+    }, 0) / 100
+  );
+}
 const rest = { turn: 0, throttle: 0, brake: false };
 function advance(g: Game, s: number) {
   for (let i = 0; i < s * 30; i++) tick(g, rest, 1 / 30);
@@ -103,6 +120,10 @@ describe('V2 · continuous manual flight', () => {
     g.priority = b.id;
     tick(g, rest, 0.01);
     expect(g.aim?.id).toBe(b.id);
+    expect(g.work[b.id]).toBe(100);
+    expect(g.fragments).toHaveLength(0);
+    g.cooldown = 0;
+    tick(g, rest, 0.01);
     expect(g.remaining[b.id]).toBe(b.stock - 1);
     expect(g.fragments.length).toBe(1);
     const loaded = restore(JSON.stringify(g));
@@ -414,7 +435,8 @@ describe('V2 mining flights', () => {
     expect(g.remaining['0,0/0']).toBe(16);
     // Two closer neighbours in the adjacent sector are reached before the copper at home.
     expect(Object.keys(g.remaining)).toHaveLength(3);
-    expect(g.mined).toBe(6);
+    expect(miningWork(g)).toBe(6);
+    expect(g.mined).toBe(5);
     expect(g.flights).toHaveLength(0);
   });
   it('seeks a new target when the original rock is gone', () => {
@@ -424,7 +446,8 @@ describe('V2 mining flights', () => {
     advance(g, 0.1);
     expect(g.flights[0]?.body.kind).toBe('copper');
     advance(g, 2);
-    expect(g.mined).toBe(4);
+    expect(miningWork(g) - 18).toBe(4);
+    expect(g.mined).toBe(3);
     expect(g.remaining['0,0/0']).toBe(0);
   });
   it('keeps the full three seconds on the rock, including across reload', () => {
@@ -760,7 +783,7 @@ describe('V2 long-term mining and freight', () => {
       const s = restore(JSON.stringify(g));
       advance(s, 8);
       expect(s.flights).toHaveLength(0);
-      expect(s.mined).toBe(2 * (level + 2));
+      expect(miningWork(s)).toBe(2 * (level + 2));
     }
   });
   it('turns multiple seekers in separate spirals, saves progress and resolves one hit per rocket', () => {
@@ -773,7 +796,8 @@ describe('V2 long-term mining and freight', () => {
     advance(s, 0.2);
     expect(s.flights[0]?.heading).not.toEqual(first);
     advance(s, 2);
-    expect(s.mined).toBe(12);
+    expect(miningWork(s)).toBe(12);
+    expect(s.mined).toBe(11);
     expect(s.flights).toHaveLength(0);
     expect(volley('seeker', 31).flights).toHaveLength(12);
   });

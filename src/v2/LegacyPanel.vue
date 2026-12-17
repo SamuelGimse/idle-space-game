@@ -114,7 +114,7 @@ const rate = computed(() =>
         <span>Belt drones · {{ drones }}<small>+6 ore/min per drone</small></span><b>⬡ {{ amountText(fleetCost(game, 'drones')) }}</b>
       </button>
       <p>
-        Each drone sends one iron, copper and titanium ore to your hold every
+        Each drone sends one hematite, chalcopyrite and rutile to your hold every
         {{ deliverySeconds }} seconds, even when stationary. Pip handles the rest.
       </p>
       <div
