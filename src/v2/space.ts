@@ -6,13 +6,21 @@ import {
   spaceFraction,
 } from '../sim/spaceCoordinates.ts';
 
+export const bodySpin = 0.06;
 export type Point = { x: number; y: number };
-export type Ore = 'iron' | 'copper' | 'titanium';
+import {
+  isOre,
+  mineralAt,
+  type Ore,
+  oreName,
+} from './minerals.ts';
+export { isOre, type Ore };
 export type Body = Point & {
   id: string;
   kind: Ore | 'wreck' | 'planet' | 'field' | 'survey';
   name: string;
   stock: number;
+  originalOre?: Ore;
   radius: number;
 };
 export const span = sectorSize / 4;
@@ -25,9 +33,7 @@ export function cell(p: Point) {
 export function profile(x: number, y: number) {
   return biomeProfileAt({ x: x * sectorSize, y: y * sectorSize });
 }
-export function isOre(kind: Body['kind']): kind is Ore {
-  return kind === 'iron' || kind === 'copper' || kind === 'titanium';
-}
+
 type Sector = { bodies: Body[]; retired: Body | undefined };
 const cache = new Map<string, Sector>();
 export function sector(x: number, y: number) {
@@ -72,8 +78,8 @@ function region(x: number, y: number) {
     });
   }
   if (home) {
-    add('iron', 341, 105, 18, 49, 'Iron');
-    add('copper', -330, -241, 12, 39, 'Copper');
+    add('iron', 341, 105, 18, 49, oreName('iron'));
+    add('copper', -330, -241, 12, 39, oreName('copper'));
     // Reserve the old home IDs for saves with a survey in progress.
     add('survey', 105, -388, 1, 25, 'Signal anomaly', 5);
   } else {
@@ -121,6 +127,13 @@ function region(x: number, y: number) {
       if (!home && (Math.abs(body.x - x * span) > 320 || Math.abs(body.y - y * span) > 320))
         continue;
       if (sparse.some((other) => distance(body, other) < 380)) continue;
+    }
+    // Sample only surviving rocks. Keep original positions, IDs and survey spacing.
+    if (isOre(body.kind) && !home) {
+      body.originalOre = body.kind;
+      if (Math.max(Math.abs(x), Math.abs(y)) > 1)
+        body.kind = mineralAt(rand(100 + list.indexOf(body)));
+      body.name = oreName(body.kind);
     }
     if (body.kind === 'survey' && !surveySite(x, y)) {
       retired = body;

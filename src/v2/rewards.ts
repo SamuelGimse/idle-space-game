@@ -9,10 +9,15 @@ import {
 } from './equipment.ts';
 import {
   type Game,
+  workingOrders,
   wreckTitanium,
 } from './game.ts';
 import {
+  prestige,
+} from './legacy.ts';
+import {
   fields,
+  freight,
   goals,
   metallurgy,
   projectName,
@@ -22,7 +27,6 @@ import {
   stage,
   studies,
 } from './progression.ts';
-
 export type Reward = {
   category: string;
   story?: string;
@@ -45,8 +49,10 @@ export function snapshot(g: Game) {
     probes: g.career.probes,
     completed: g.career.completed,
     runs: g.career.runs,
-    job: g.order,
+    jobs: workingOrders(g),
+    hasSmelter: !!g.level.smelter,
     earned: g.career.earned,
+    pendingStars: prestige(g).pending,
     sales: g.sales,
     processed: g.processed,
     fed: g.garden.buff > 0,
@@ -67,7 +73,7 @@ export function rewards(g: Game, before: ReturnType<typeof snapshot>, after = sn
     const i = g.bots.length - 1;
     const bot = botAt(i),
       frame = frameAt(i);
-    const salvage = before.wreckCargo ? ' · +' + before.wreckCargo + ' titanium' : '';
+    const salvage = before.wreckCargo ? ' · +' + before.wreckCargo + ' titanium ore (rutile)' : '';
     add(
       'Salvage complete',
       bot.name + ' joined the crew',
@@ -94,17 +100,24 @@ export function rewards(g: Game, before: ReturnType<typeof snapshot>, after = sn
       '+' + (20 + 10 * i) + ' base XP · Research awarded',
       '✓',
     );
-  if (after.runs > before.runs)
-    add('Freight contract', '+600 credits', '20 drive cores delivered · +200 base XP', '⬡');
-  if (after.probes > before.probes) {
-    const n = 6 + g.level.hangar * 2;
+  if (after.pendingStars > 0 && !before.pendingStars)
     add(
-      'Probe returned',
-      'Sector samples',
-      '+' + n * 2 + ' copper · +' + n + ' titanium',
-      '+',
-      'ice',
+      'Prestige available',
+      'A new expedition',
+      'Research → Prestige · Keep flying or start again with permanent bonuses',
+      '✦',
     );
+  if (after.runs > before.runs) {
+    const contract = freight(after.runs - 1);
+    add(
+      'Freight contract',
+      '+' + contract.credits.toLocaleString() + ' credits',
+      contract.need + ' cores or derivatives delivered · +' + contract.xp + ' base XP',
+      '⬡',
+    );
+  }
+  if (after.probes > before.probes) {
+    add('Probe returned', 'Sector samples', g.lastProbe ?? 'Samples delivered', '+', 'ice');
   }
   if (after.archive > before.archive)
     add(
@@ -114,8 +127,9 @@ export function rewards(g: Game, before: ReturnType<typeof snapshot>, after = sn
       '✧',
       'ice',
     );
-  if (before.job && before.job !== after.job) {
-    const { id, bay } = before.job;
+  for (const job of before.jobs) {
+    if (after.jobs.includes(job)) continue;
+    const { id, bay } = job;
     const detail =
       id === 'room'
         ? g.bays.length === bay + 2
@@ -125,6 +139,18 @@ export function rewards(g: Game, before: ReturnType<typeof snapshot>, after = sn
           ? g.bots.length + ' bots now on duty'
           : equipment[id].name + ' · Tier ' + g.level[id];
     add('Installation complete', equipment[id].name, detail + ' · Online', '✓', 'mint');
+    if (
+      id === 'smelter' &&
+      !before.hasSmelter &&
+      job === before.jobs.find((j) => j.id === 'smelter' && !after.jobs.includes(j))
+    )
+      add(
+        'Fleet unlocked',
+        'Belt drones & trade routes',
+        'Upgrade → Fleet · Keep producing while stationary',
+        '✦',
+        'ice',
+      );
   }
   for (const m of g.moments.slice(before.moments))
     add('Family memory', m.title, 'Callum & Ellie · Day ' + m.day + ' · ' + m.clock, '♥', 'gold');

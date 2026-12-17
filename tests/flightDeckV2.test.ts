@@ -98,6 +98,12 @@ it('opens before ignition, closes while away, and reopens on approach', () => {
   expect(podPhase(11.75, 12).travel).toBe(0);
   expect(podPhase(11, 12)).toEqual(podPhase(1, 12));
   expect(podPhase(11, 12).thrust).toBe(1);
+  expect(podPhase(38, 40).travel).toBeLessThan(0.25);
+  expect(podPhase(36, 40).travel).toBeCloseTo(0.57);
+  expect(podPhase(36, 40)).toEqual(podPhase(4, 40));
+  expect(podPhase(6, 40).travel).toBeLessThan(1);
+  expect(podPhase(7, 15).travel).toBe(1);
+  expect(podPhase(1.5, 3).travel).toBe(1);
   expect(podPhase(6, 12).open).toBe(0);
 });
 

@@ -1,6 +1,19 @@
+import type {
+  Game,
+} from './game.ts';
+import type {
+  WeaponId,
+} from './survivalGear.ts';
+type Attachment = { tower?: number; weapon?: WeaponId };
 // A column is attached to a hardpoint on the hull. Rows extend away
 // from the centreline. Decks are numbered from zero in the simulation.
-export type Bay = { root: number; row: number; deck: number; via?: number };
+export type Bay = Attachment & {
+  built?: boolean;
+  root: number;
+  row: number;
+  deck: number;
+  via?: number;
+};
 export const roots = [
   { x: -42, y: 75, name: 'Port midship' },
   { x: 42, y: -76, name: 'Starboard forward' },
@@ -29,23 +42,43 @@ export function baseBay(root: number): Bay {
 export function same(a: Bay, b: Bay) {
   return a.root === b.root && a.row === b.row && a.deck === b.deck;
 }
+export function deckLabel(deck: number) {
+  return deck < 0 ? 'B' + Math.abs(deck) : 'D' + (deck + 1);
+}
 export function bayName(b: Bay) {
   return (
-    (roots[b.root]?.name ?? 'Hull') + ' · D' + (b.deck + 1) + (b.row ? ' · Row ' + (b.row + 1) : '')
+    (roots[b.root]?.name ?? 'Hull') +
+    ' · ' +
+    deckLabel(b.deck) +
+    (b.row ? ' · Row ' + (b.row + 1) : '')
   );
 }
-export const directions = ['Along hull', 'Lengthen', 'Stack', 'Outward', 'Link'] as const;
-export function extensions(bays: Bay[]) {
+export const directions = ['Along hull', 'Lengthen', 'Stack', 'Below', 'Outward', 'Link'] as const;
+export function extensions(bays: Bay[], sidesOnly = false) {
   const options = roots.slice(0, 5).map((_, root) => ({
     site: baseBay(root),
     parent: -1,
     mode: directions[0] as (typeof directions)[number],
   }));
+  if (sidesOnly) {
+    // Each column has exactly one exposed edge, on the original flight deck.
+    for (const [parent, section] of bays.entries()) {
+      const edge = options[section.root];
+      if (!edge || section.deck !== 0 || section.row < edge.site.row) continue;
+      edge.parent = parent;
+      edge.site.row = section.row + 1;
+      edge.mode = 'Outward';
+    }
+    return options;
+  }
   const root = 5 + aftLength(bays) / 72;
   if (root < 12) options.push({ site: baseBay(root), parent: -1, mode: 'Lengthen' });
   for (const [parent, b] of bays.entries()) {
     const { root: r, row, deck } = b;
-    if (deck < 2) options.push({ site: { root: r, row, deck: deck + 1 }, parent, mode: 'Stack' });
+    if (deck <= 0 && deck > -2)
+      options.push({ site: { root: r, row, deck: deck - 1 }, parent, mode: 'Below' });
+    if (deck >= 0 && deck < 2)
+      options.push({ site: { root: r, row, deck: deck + 1 }, parent, mode: 'Stack' });
     if (r === 5 || r === 12) {
       if (!deck) options.push({ site: baseBay(r === 5 ? 4 : 2), parent, mode: 'Outward' });
     } else if (row < 3)
@@ -88,13 +121,13 @@ export function clearance(bays: Bay[], side = 1) {
     131,
     ...bays.map((b, i) => {
       const { y } = bayPoint(i, 0, bays);
-      return side * y > 0 ? side * y + 56 + b.deck * (44 + b.row * 5) : 0;
+      return side * y > 0 ? side * y + 56 + Math.max(0, b.deck) * (44 + b.row * 5) : 0;
     }),
   );
 }
-export function heldAbove(bays: Bay[], i: number) {
+export function hasLift(bays: Bay[], i: number) {
   const b = bays[i];
-  return b && b.deck > 0 && bays.some((o) => same(o, { ...b, deck: b.deck - 1 }));
+  return b && b.deck !== 0 && bays.some((o) => same(o, { ...b, deck: b.deck - Math.sign(b.deck) }));
 }
 export function shown(bays: Bay[], i: number, top: number) {
   const b = bays[i];
@@ -103,4 +136,30 @@ export function shown(bays: Bay[], i: number, top: number) {
     (b.deck <= top &&
       !bays.some((o) => o.root === b.root && o.row === b.row && o.deck > b.deck && o.deck <= top))
   );
+}
+
+// Survival purchases reserve the physical hull immediately. Mechanics can then
+// work in parallel without changing the indices of later purchases.
+export function addSection(g: Game, site?: Bay, gear: Attachment = {}) {
+  const options = extensions(g.bays, !!g.survival);
+  const option = site
+    ? options.find((o) => same(o.site, site) && site.via === o.site.via)
+    : options[0];
+  if (!option) return -1;
+  const index = g.bays.length;
+  g.bays.push({ ...option.site, built: true, ...gear });
+  g.slots.push(null);
+  const pair = pairRoot(option.site);
+  if (pair !== null) {
+    g.bays.push({ ...baseBay(pair), built: true });
+    g.slots.push(null);
+  }
+  return index;
+}
+export function sectionOrigin(g: Game, index: number) {
+  if (index < 0) return g.position;
+  const { x, y } = bayPoint(index, g.design, g.bays);
+  const c = Math.cos(g.angle),
+    s = Math.sin(g.angle);
+  return { x: g.position.x + c * x + s * y, y: g.position.y + s * x - c * y };
 }

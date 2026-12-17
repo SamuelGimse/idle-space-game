@@ -20,24 +20,22 @@ function tool(
     count,
   } as const;
 }
-export const starter = tool(
-  'Mining Cannon',
-  0,
-  0,
-  'One fragment per cycle',
-  '#f9ce93',
-  1.85,
-  420,
-  1,
-);
+export const starter = 'drone' as const;
+export const towerLimit = 5;
+export const towerCount = (mounts: readonly (string | null)[]) =>
+  1 + mounts.filter((id) => id === starter).length;
+export const botMilestones = [4, 9] as const;
+export const botsPerTower = (level: number) =>
+  1 + botMilestones.filter((tier) => level >= tier).length;
+export const towerName = (drill = false) => (drill ? 'Drill bot tower' : 'Mining bot tower');
 export const flightTools = {
-  pellet: tool('Mass driver', 85, 1, 'Fast projectile · 2 ore on impact', '#ffdf9c', 2, 485, 2),
+  pellet: tool('Mass driver', 85, 1, 'Fast projectile · 2 force on impact', '#ffdf9c', 2, 485, 2),
   bounce: tool('Ricochet', 220, 2, 'Bounces between up to 3 rocks', '#72e8ff', 3.5, 510, 2),
   bomb: tool(
     'Quarry bomb',
     310,
     3,
-    'Rare blast · 10 ore plus nearby rocks',
+    'Rare blast · 10 force plus nearby rocks',
     '#ff8055',
     14,
     485,
@@ -54,25 +52,16 @@ export const flightTools = {
     4,
   ),
   drone: tool(
-    'Prospector bay',
+    'Prospector Bay',
     460,
     2,
-    'Mining bot brings 5 ore back to the ship',
+    '3 force · Mining bot returns with extracted ore',
     '#8ee6b2',
-    4.8,
+    6,
     695,
-    5,
-  ),
-  dart: tool(
-    'Delay dart',
-    530,
     3,
-    'Sticks to rock · blasts 7 ore after 3 s',
-    '#ff6d85',
-    5.5,
-    555,
-    7,
   ),
+  dart: tool('Delay dart', 530, 3, 'Sticks to rock · 7 force after 3 s', '#ff6d85', 5.5, 555, 7),
   saw: tool('Orbit saw', 640, 3, 'Circles the rock · cuts 4 times', '#c6b5ff', 4.3, 510, 1),
   vortex: tool(
     'Gravity well',
@@ -92,13 +81,13 @@ export function flies(id: string): id is FlightTool {
 export const miners = {
   beam: tool('Pulse miner', 125, 2, 'Rapid single pulses', '#9ec8df', 1.25, 420, 1),
   lance: tool('Horizon lance', 180, 2, 'Long reach · 68 m', '#dbe6ff', 2.2, 680, 1),
-  splitter: tool('Seam splitter', 260, 2, 'Two fragments · 36 m', '#e79961', 2.1, 360, 2),
+  splitter: tool('Seam splitter', 260, 2, '2 force · 36 m', '#e79961', 2.1, 360, 2),
   arc: tool('Arc miner', 390, 3, 'Splits between two asteroids', '#aba8ff', 1.75, 520, 1),
   ferrous: tool(
     'Ferrite resonance',
     420,
     2,
-    'Four fragments from iron · one otherwise',
+    '4 force on Fe minerals · 1 otherwise',
     '#a4bfda',
     2,
     445,
@@ -108,44 +97,36 @@ export const miners = {
     'Induction array',
     475,
     2,
-    'Four fragments from copper · one otherwise',
+    '4 force on Cu minerals · 1 otherwise',
     '#d88354',
     1.95,
     445,
     1,
   ),
-  sonic: tool('Sonic core', 590, 3, 'Five fragments up close · 28 m', '#e4ce9f', 2.6, 280, 5),
+  sonic: tool('Sonic core', 590, 3, '5 force up close · 28 m', '#e4ce9f', 2.6, 280, 5),
   prism: tool(
     'Prism array',
     740,
     3,
-    'Four fragments from titanium · two otherwise',
+    '4 force on Ti minerals · 2 otherwise',
     '#d7b3e6',
     1.9,
     460,
     2,
   ),
-  flare: tool(
-    'Solar cutter',
-    970,
-    4,
-    'Extra fragment per two added panels',
-    '#f3b567',
-    1.6,
-    490,
-    2,
-  ),
-  rift: tool(
-    'Rift projector',
-    1640,
-    5,
-    'Two fragments from up to three asteroids',
-    '#a0d2cc',
-    2.1,
-    620,
-    2,
-  ),
+  flare: tool('Solar cutter', 970, 4, '+1 force per two added panels', '#f3b567', 1.6, 490, 2),
+  rift: tool('Rift projector', 1640, 5, '2 force on up to three asteroids', '#a0d2cc', 2.1, 620, 2),
   ...flightTools,
+  auxiliary: tool(
+    'Mining cannon',
+    65,
+    1,
+    'Additional mining cannon · 1 force per shot',
+    '#f9ce93',
+    1.85,
+    420,
+    1,
+  ),
 };
 export type Miner = keyof typeof miners;
 export function isMiner(id: string): id is Miner {
@@ -164,4 +145,8 @@ export const points = [
   { name: 'Reactor spine', x: -164, y: 0 },
 ];
 export const primary = { name: 'Port bow', x: 82, y: 82 };
+export function mountPoint(index: number, design: number) {
+  const pt = points[index] ?? primary;
+  return { x: pt.x * (design ? 0.75 : 0.84), y: pt.y * (design ? 0.46 : 0.51) };
+}
 export const emptyMounts = () => points.map((): Miner | null => null);

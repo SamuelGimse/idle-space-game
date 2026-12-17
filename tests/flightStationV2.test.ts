@@ -112,6 +112,7 @@ it('never offers extension points on the nose and preserves old installations wh
 it('reserves power for duplicate furnaces and dispatches both trays without duplicating ore', () => {
   const g = newGame();
   g.credits = 10000;
+  g.cooldown = 100;
   expect(order(g, 'smelter', 0)).toBe(true);
   expect(order(g, 'smelter', 1)).toBe(false);
   expect(order(g, 'solar', -1)).toBe(true);
@@ -169,6 +170,7 @@ it('tends the garden, serves one meal at lunch and expires the timed buff during
 });
 it('lets extra bots fill a pod more quickly without overbooking the last slot', () => {
   const g = newGame();
+  g.dispatchAt = 6;
   g.stock.iron = 9;
   g.pod.copper = 1;
   g.bots = [null, null, null];
@@ -176,7 +178,7 @@ it('lets extra bots fill a pod more quickly without overbooking the last slot', 
   expect(g.bots.filter(Boolean)).toHaveLength(2);
   expect(g.stock.iron).toBe(4);
   for (let i = 0; i < 50; i++) manage(g, 0.1);
-  expect(g.pod.iron + g.pod.copper).toBe(capacity(g));
+  expect(g.pod.iron + g.pod.copper).toBe(Math.min(capacity(g), g.dispatchAt));
   expect(g.trip).toBeGreaterThan(0);
 });
 it('queues simultaneous salvage and level rewards once and synthesizes distinct, bounded cues', () => {

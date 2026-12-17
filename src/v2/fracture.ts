@@ -11,10 +11,17 @@ import {
   rockSize,
 } from './game.ts';
 import {
+  minerals,
+  type Ore,
+} from './minerals.ts';
+import {
   distance,
   isOre,
 } from './space.ts';
-export const oreTint = { iron: 0x89959e, copper: 0xb56e49, titanium: 0x93879f };
+export const oreTint = Object.fromEntries(minerals.map((m) => [m.id, m.tint])) as Record<
+  Ore,
+  number
+>;
 export function fracture() {
   const mesh = new InstancedMesh(
     new IcosahedronGeometry(1, 0),

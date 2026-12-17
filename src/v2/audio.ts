@@ -26,6 +26,9 @@ import {
 import type {
   Body,
 } from './space.ts';
+import {
+  arsenal,
+} from './survivalGear.ts';
 export const channels = ['Mining', 'Ore', 'Ship', 'Rewards'] as const;
 export type Channel = (typeof channels)[number];
 type Bus = 'cabin' | 'machine' | 'robot';
@@ -226,6 +229,20 @@ export class FlightAudio {
     }
     this.cooldowns.set(key, now + (minimumInterval.get(id) ?? 0));
     this.start(this.mix, buffer, false, 1, step ? 1 + Math.sin(now * 7) * 0.035 : 1);
+  }
+  combat(run: NonNullable<Game['survival']>, kills: number, hp: number, fired: number) {
+    if (!this.mix || !this.ready()) return;
+    if (run.hp < hp) this.feedback(run.hp ? 'hit' : 'shatter');
+    else if (run.fired > fired && this.levels.Mining && this.shots.size < 3) {
+      this.start(
+        this.mix,
+        this.clip(this.mix.context, arsenal[run.lastWeapon].sound),
+        false,
+        0.48,
+        1.12,
+        'Mining',
+      );
+    } else if (run.kills > kills) this.feedback('shatter');
   }
   private feedback(kind: FeedbackKind) {
     if (!this.mix) return;

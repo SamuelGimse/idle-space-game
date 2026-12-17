@@ -4,6 +4,7 @@ import type {
 import {
   type Game,
   watch,
+  workingOrders,
   wreckSignal,
 } from './game.ts';
 import {
@@ -24,6 +25,7 @@ import type {
 // Only the presentation layer remembers edges. Restores, visibility changes and
 // enabling audio all start with a fresh snapshot, even mid-flight.
 export function soundState(g: Game, inside: boolean) {
+  const jobs = workingOrders(g);
   const furnaces = Object.entries(g.batches).filter(
     ([key, b]) => key.startsWith('smelter') && b.left > 0,
   );
@@ -51,8 +53,8 @@ export function soundState(g: Game, inside: boolean) {
     surveys: g.career.surveys,
     recovered: g.career.recovered,
     signal: wreckSignal(g),
-    job: g.order,
-    welding: !!g.order && g.order.left <= 7 && g.order.left > 4,
+    jobs,
+    welding: jobs.some((job) => job.left <= 7 && job.left > 4),
     level: rank(g.career.xp).level,
     goals: g.career.completed + g.career.runs,
     research:
@@ -85,6 +87,7 @@ export function rewardCue(category: string): FeedbackKind {
   switch (category) {
     case 'Salvage complete':
       return 'salvage';
+    case 'Prestige available':
     case 'Level up':
       return 'level';
     case 'Family memory':
@@ -147,11 +150,12 @@ export function soundFrame(
     shots.push(prev.movingShip ? 'engine_accelerate' : 'engine_start');
   else if (now.thrust >= 0.85 && prev.thrust < 0.85) shots.push('engine_accelerate');
   if (!prev.signal && now.signal) shots.push('radar_interesting_signal');
+  const completed = prev.jobs.filter((job) => !now.jobs.includes(job));
   if (now.recovered > prev.recovered) frame.feedback = 'salvage';
   else if (now.surveys > prev.surveys || now.probes > prev.probes) frame.feedback = 'expedition';
-  else if (prev.job && prev.job !== now.job) {
-    if (cabin && prev.job.id === 'solar') shots.push('solar_panel_deploy');
-    frame.feedback = prev.job.id === 'room' ? 'room' : 'upgrade';
+  else if (completed.length) {
+    if (cabin && completed.some((job) => job.id === 'solar')) shots.push('solar_panel_deploy');
+    frame.feedback = completed.some((job) => job.id === 'room') ? 'room' : 'upgrade';
   } else if (now.level > prev.level) frame.feedback = 'level';
   else if (now.research > prev.research) frame.feedback = 'research';
   else if (now.goals > prev.goals) frame.feedback = 'analysis';

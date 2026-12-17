@@ -1,6 +1,13 @@
 import {
+  metals,
+  productName,
+} from './minerals.ts';
+import {
   isMiner,
   miners,
+  starter,
+  towerCount,
+  towerLimit,
 } from './miners.ts';
 export const equipment = {
   smelter: {
@@ -11,7 +18,7 @@ export const equipment = {
     info: [
       'Refine iron ore into bars',
       'Iron & copper · 2 per batch · +40% speed',
-      'All metals · 3 per batch · +80% speed',
+      'Iron, copper & titanium · 3 per batch · +80% speed',
     ],
   },
   press: {
@@ -27,6 +34,27 @@ export const equipment = {
     watts: 5,
     limit: 25,
     info: ['Circuit + titanium bar → drive core', '40% faster assembly', '80% faster assembly'],
+  },
+  winder: {
+    name: 'Flux winder',
+    cost: 6400,
+    watts: 6,
+    limit: 25,
+    info: ['Drive core → Flux coil'],
+  },
+  chamber: {
+    name: 'Ion chamber',
+    cost: 14500,
+    watts: 8,
+    limit: 25,
+    info: ['Flux coil → Ion drive'],
+  },
+  forge: {
+    name: 'Jump forge',
+    cost: 32000,
+    watts: 10,
+    limit: 25,
+    info: ['Ion drive → Jump drive'],
   },
   lab: {
     name: 'Research lab',
@@ -73,7 +101,7 @@ export const equipment = {
     cost: 350,
     watts: 2,
     limit: 25,
-    info: ['+4 copper and +2 titanium per probe per level'],
+    info: ['+4 chalcopyrite and +2 rutile per probe per level'],
   },
   freight: {
     name: 'Freight terminal',
@@ -81,13 +109,6 @@ export const equipment = {
     watts: 1,
     limit: 25,
     info: ['+2 pod slots and +5% sale value per level'],
-  },
-  drill: {
-    name: 'Mining Cannon',
-    cost: 58,
-    watts: 0,
-    limit: 30,
-    info: ['Faster shots, more reach and extra ore every five levels'],
   },
   pip: {
     name: 'Bot actuators',
@@ -163,7 +184,8 @@ export const equipment = {
   },
 } as const;
 export type Upgrade = keyof typeof equipment;
-export type Machine = 'smelter' | 'press' | 'assembly';
+export const machines = ['smelter', 'press', 'assembly', 'winder', 'chamber', 'forge'] as const;
+export type Machine = (typeof machines)[number];
 export const facilities = [
   'lab',
   'workshop',
@@ -179,14 +201,26 @@ export function room(id: Upgrade): id is Room {
 }
 export const upgrades = Object.keys(equipment) as Upgrade[];
 export function machine(id: Upgrade): id is Machine {
-  return id === 'smelter' || id === 'press' || id === 'assembly';
+  return machines.some((k) => k === id);
 }
 export type Level = Record<Upgrade, number>;
 import type {
   Bay,
 } from './layout.ts';
-export type Order = { site?: Bay; id: Upgrade; bay: number; left: number; refitLevel?: number };
-export const repeatable = (id: Upgrade) => id === 'smelter' || id === 'workshop';
+export type Order = {
+  ship?: number;
+  site?: Bay;
+  id: Upgrade;
+  bay: number;
+  left: number;
+  refitLevel?: number;
+  drill?: boolean;
+  reserved?: boolean;
+};
+export const repeatable = (id: Upgrade) => room(id) || isMiner(id);
+export function copies(slots: readonly (Room | null)[], id: Room) {
+  return Math.max(1, slots.filter((slot) => slot === id).length);
+}
 // Production and ship upgrades keep the original first tiers. Later purchases
 // alternate capacity milestones with smaller improvements to throughput.
 export function batchSize(tier: number) {
@@ -234,9 +268,13 @@ export function reactorPower(tier: number) {
 export function roomStats(id: Upgrade, n: number) {
   if (!n) return '';
   if (machine(id)) {
-    const metals =
-      id !== 'smelter' ? '' : n === 1 ? 'Iron · ' : n === 2 ? 'Iron & copper · ' : 'All metals · ';
-    return metals + batchSize(n) + ' per batch · +' + productionSpeed(n) + '% speed';
+    const unlock =
+      id === 'smelter'
+        ? n + ' / ' + metals.length + ' · +' + metals[n - 1]?.symbol + ' · '
+        : productName(id, n)
+          ? '+' + productName(id, n) + ' · '
+          : '';
+    return unlock + batchSize(n) + ' per batch · +' + productionSpeed(n) + '% speed';
   }
   switch (id) {
     case 'workshop':
@@ -257,7 +295,7 @@ export function roomStats(id: Upgrade, n: number) {
     case 'observatory':
       return '+' + scanBonus(n) / 10 + ' m scan & launch range';
     case 'hangar':
-      return '+' + 4 * n + ' copper · +' + 2 * n + ' titanium';
+      return '+' + 4 * n + ' chalcopyrite · +' + 2 * n + ' rutile';
     case 'engine':
       return (engineSpeed(n) / 10).toFixed(1) + ' m/s · Twin drive';
     case 'cells':
@@ -274,20 +312,79 @@ export function roomStats(id: Upgrade, n: number) {
       return '';
   }
 }
-export function power(level: Level, slots: readonly (Room | null)[] = []) {
+export function power(
+  level: Level,
+  slots: readonly (Room | null)[] = [],
+  mounts: readonly (string | null)[] = [],
+) {
   const total = (1 + level.solar) * panelPower(level.cells) + reactorPower(level.reactor);
   const used = upgrades.reduce(
     (sum, id) =>
       sum +
       (level[id] > 0
         ? Math.max(0, equipment[id].watts) *
-          (repeatable(id) ? Math.max(1, slots.filter((s) => s === id).length) : 1)
+          (room(id)
+            ? copies(slots, id)
+            : isMiner(id)
+              ? Math.max(id === starter ? 0 : 1, mounts.filter((m) => m === id).length)
+              : 1)
         : 0),
     0,
   );
   return { used, total, free: total - used };
 }
-export function price(level: Level, id: Upgrade, copy = false) {
+export const survivalLine = ['smelter', 'press', 'assembly'] as const;
+export function lineMachine(id: Upgrade): id is (typeof survivalLine)[number] {
+  return survivalLine.some((x) => x === id);
+}
+export const lineInfo = {
+  smelter: '1 · All four ores → bars',
+  press: '2 · Bars → plates',
+  assembly: '3 · Plates → finished parts',
+};
+// Survival uses a single wallet. A standard opening pod earns 72 credits.
+// Compare utility upgrades with a load of ore, not a discount on Friendly prices.
+const lineCost = { smelter: 135, press: 330, assembly: 650 };
+const refits: Partial<Record<Upgrade, number>> = {
+  solar: 60,
+  engine: 105,
+  cells: 110,
+  pod: 80,
+  room: 65,
+};
+export function price(
+  level: Level,
+  id: Upgrade,
+  copy = false,
+  survival = false,
+  mounts: readonly (string | null)[] = [],
+): number {
+  if (survival && lineMachine(id)) return Math.round(lineCost[id] * 1.75 ** level[id]);
+  if (survival && id === starter) {
+    if (copy) {
+      const extra = towerCount(mounts) - 1;
+      return 240 + 120 * extra + 60 * extra ** 2;
+    }
+    const n = Math.max(0, level.drone - 1);
+    // All towers gain a lane at Mk 4 and Mk 9.
+    return 95 + 65 * n + 12 * n * n + (n >= 2 ? 75 : 0) + (n >= 7 ? 250 : 0);
+  }
+  const base = refits[id];
+  if (survival && base) {
+    const n = level[id];
+    return Math.round(base * (1 + 0.7 * n + 0.2 * n * n));
+  }
+  // Legacy facilities use their original purchase price for migration refunds.
+  if (survival && !isMiner(id)) return Math.max(1, Math.round(price(level, id, copy) * 0.15));
+  if (isMiner(id)) {
+    const tier = level[id];
+    const upgrade = Math.round(
+      (id === starter ? 58 : equipment[id].cost) * tier * (1 + Math.max(0, tier - 4) ** 2 / 160),
+    );
+    // A fresh hardpoint buys another independent weapon at the shared level.
+    if (!tier || copy) return 5000 + 20 * equipment[id].cost + (tier > 1 ? 3 * upgrade : 0);
+    return upgrade;
+  }
   if (copy && repeatable(id)) return equipment[id].cost * Math.max(1, level[id]);
   const n = level[id];
   const ramp =
@@ -303,23 +400,51 @@ export function price(level: Level, id: Upgrade, copy = false) {
 export function needsSlot(level: Level, id: Upgrade) {
   return id === 'room' || ((room(id) || isMiner(id)) && !level[id]);
 }
+export const retiredSurvivalUpgrades = [
+  ...facilities,
+  'pip',
+  'quarters',
+  'bridge',
+  'reactor',
+] as const;
+export function survivalEquipment(id: Upgrade) {
+  return (
+    (!isMiner(id) || id === starter) &&
+    id !== 'cannon' &&
+    id !== 'magnet' &&
+    !retiredSurvivalUpgrades.some((k) => k === id) &&
+    (!machine(id) || lineMachine(id))
+  );
+}
 export function available(
   level: Level,
   slots: readonly (Room | null)[],
   id: Upgrade,
   credits: number,
   copy = false,
+  mounts: readonly (string | null)[] = [],
+  survival = false,
 ) {
   const data = equipment[id];
-  if (!copy && level[id] >= data.limit) return 'Complete';
-  if (id === 'press' && level.smelter < 2) return 'Needs smelter II';
-  if (id === 'assembly' && (!level.press || level.smelter < 3))
+  if (survival && id === starter && copy && towerCount(mounts) >= towerLimit)
+    return 'All five towers installed or queued';
+  if (survival && !survivalEquipment(id)) return 'Unavailable in Survival';
+  if (survival && machine(id)) {
+    if (copy) return 'Already installed';
+    if (id === 'press' && !level.smelter) return 'Needs smelter';
+    if (id === 'assembly' && !level.press) return 'Needs component press';
+  } else if (!copy && level[id] >= data.limit) return 'Complete';
+  if (!survival && id === 'press' && level.smelter < 2) return 'Needs smelter II';
+  if (!survival && id === 'assembly' && (!level.press || level.smelter < 3))
     return 'Needs press and smelter III';
-  if ((!level[id] || copy) && data.watts > power(level, slots).free)
+  if (id === 'winder' && !level.assembly) return 'Needs assembler';
+  if (id === 'chamber' && !level.winder) return 'Needs flux winder';
+  if (id === 'forge' && !level.chamber) return 'Needs ion chamber';
+  if ((!level[id] || copy) && data.watts > power(level, slots, mounts).free)
     return 'Needs ' + data.watts + ' kW free';
-  if (room(id) && (!level[id] || copy) && !slots.includes(null))
+  if (!survival && room(id) && (!level[id] || copy) && !slots.includes(null))
     return level.room >= equipment.room.limit ? 'All bays occupied' : 'Build a hull extension';
-  if (credits < price(level, id, copy))
-    return 'Need ' + (price(level, id, copy) - credits) + ' more credits';
+  const cost = price(level, id, copy, survival, mounts);
+  if (credits < cost) return 'Need ' + (cost - credits) + ' more credits';
   return '';
 }
