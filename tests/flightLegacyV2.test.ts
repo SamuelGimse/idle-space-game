@@ -95,7 +95,11 @@ it('keeps trade routes out of locked quotes and sends equal ore to the hold with
   expect(g.stock.iron).toBe(0);
   const s = restore(JSON.stringify(g));
   supply(s, 1);
-  expect(s.stock).toMatchObject({ iron: 1, copper: 1, titanium: 1 });
+  expect(s.stock).toMatchObject({ iron: 1, copper: 1, titanium: 0 });
+  s.level.drone = 2;
+  s.ignoredOres = ['iron'];
+  supply(s, 30);
+  expect(s.stock).toMatchObject({ iron: 1, copper: 2, titanium: 1 });
   expect(s.mined).toBe(0);
   s.pod.iron = 10;
   send(s);

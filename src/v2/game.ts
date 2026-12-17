@@ -84,12 +84,14 @@ export type Game = Factory & {
   order: Order | null;
   queue: Order[];
   missions: Mission[];
+  lastProbe?: string;
   archive: string[];
   log: import('./rewards.ts').Reward[];
   moments: import('./family.ts').Moment[];
   remaining: Record<string, number>;
   work: Record<string, number>;
   oldVeins: Record<string, boolean>;
+  ignoredOres: Ore[];
   priority: string;
   aim: Body | null;
   cooldown: number;
@@ -114,6 +116,10 @@ import {
   settle,
   supply,
 } from './legacy.ts';
+import {
+  canTarget,
+  probeOres,
+} from './oreFilter.ts';
 export const saveKey = 'idle-space-game.flight2.prototype.1';
 export function newGame(): Game {
   return {
@@ -134,6 +140,7 @@ export function newGame(): Game {
     work: {},
     oldVeins: {},
     discovered: [],
+    ignoredOres: [],
     priority: '',
     aim: null,
     cooldown: 0,
@@ -271,6 +278,7 @@ export function restore(raw: string | null) {
       game.oldVeins = Object.fromEntries(ids.filter(Boolean).map((id) => [id, true]));
       game.work = {};
     }
+    game.ignoredOres ??= [];
     game.oldVeins ??= {};
     game.discovered ??= [];
     game.stock = { ...cargo(), ...game.stock };
@@ -349,6 +357,7 @@ export function restore(raw: string | null) {
     game.hits ??= [];
     game.receipts ??= [];
     game.spin = Math.max(-maxTurnRate, Math.min(maxTurnRate, game.spin));
+    if (game.aim && !canTarget(game, starter, game.level[starter], game.aim.kind)) game.aim = null;
     dispatch(game);
     return game;
   }
@@ -514,7 +523,8 @@ export function launch(g: Game, b: Body) {
   if (
     isOre(b.kind) ||
     b.kind === 'planet' ||
-    (b.kind === 'field' && g.missions.some((m) => m.target.kind === 'planet')) ||
+    (b.kind === 'field' &&
+      (!probeOres(g).length || g.missions.some((m) => m.target.kind === 'planet'))) ||
     !remaining(g, b) ||
     distance(g.position, b) > missionRange(g) ||
     g.missions.some((m) => m.target.kind === b.kind)
@@ -548,9 +558,15 @@ function explore(g: Game, dt: number) {
     } else if (b.kind === 'field' || b.kind === 'planet') {
       g.career.probes++;
       const units = 6 + 2 * g.level.hangar * copies(g.slots, 'hangar');
-      g.stock.copper += units * 2;
-      g.stock.titanium += units;
-      note(g, 'Probe returned · ' + units * 2 + ' chalcopyrite and ' + units + ' rutile');
+      // Honor probes still returning from the retired planet system.
+      const cargo = b.kind === 'planet' ? (['copper', 'titanium'] as const) : probeOres(g);
+      const delivered = cargo.map((item) => {
+        const count = item === 'copper' ? units * 2 : units;
+        g.stock[item] += count;
+        return '+' + count + (item === 'copper' ? ' Cu' : ' Ti');
+      });
+      g.lastProbe = delivered.join(' · ') || 'No selected samples';
+      note(g, 'Probe returned · ' + g.lastProbe);
     } else {
       g.remaining[b.id] = 0;
       g.career.surveys++;

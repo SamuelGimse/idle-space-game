@@ -28,6 +28,10 @@ import {
   vein,
 } from './mining.ts';
 import {
+  requirementText,
+  unlocked,
+} from './oreFilter.ts';
+import {
   type Body,
   distance,
   type Point,
@@ -120,8 +124,8 @@ const rows = computed(() =>
       </button>
     </div>
     <p>
-      Scanning 11 × 11 sectors. Choose a distance to track the closest deposit. Effort is relative
-      to hematite.
+      Scanning 11 × 11 sectors. Choose a distance to track a deposit. Change auto-mining in Ore
+      filter.
     </p>
     <p
       v-if="!rows.length"
@@ -180,6 +184,12 @@ const rows = computed(() =>
       >
         <strong>⬡ {{ m.value }}</strong><span>{{ m.effort }} HP per unit</span><span>{{ (m.frequency * 100).toFixed(2) }}% of rocks</span>
       </div>
+      <small
+        v-if="!unlocked(g, m.id)"
+      >Locked · {{ requirementText(m.id) }}</small>
+      <small
+        v-else-if="g.ignoredOres.includes(m.id)"
+      >Off · Ore filter</small>
       <details>
         <summary>
           Smelter {{ m.tier }} → {{ metalName(m.metal) }} · ⬡ {{ unit(g, product) }}

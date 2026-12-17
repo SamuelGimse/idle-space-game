@@ -19,6 +19,9 @@ import {
   starter,
 } from './miners.ts';
 import {
+  canTarget,
+} from './oreFilter.ts';
+import {
   gain,
 } from './progression.ts';
 import {
@@ -68,7 +71,7 @@ import {
   bonus,
 } from './bots.ts';
 function chip(g: Game, b: Body, requested: number, slot: number, tool: Miner, upgrades: number) {
-  if (!isOre(b.kind)) return 0;
+  if (!isOre(b.kind) || !canTarget(g, tool, upgrades + 1, b.kind)) return 0;
   const before = remaining(g, b);
   if (!before) return 0;
   const effort = mineralById[b.kind].effort;
@@ -147,16 +150,26 @@ function fire(g: Game, kind: FlightTool, slot: number, body: Body, tier: number,
   flyTo(f, body);
   g.flights.push(f);
 }
-function rocksNear(g: Game, origin: Point, radius: number) {
+function rocksNear(g: Game, origin: Point, radius: number, f: MiningFlight) {
   return vicinity(origin, Math.ceil(radius / span))
     .map((b) => vein(g, b))
-    .filter((b) => isOre(b.kind) && remaining(g, b) > 0 && distance(origin, b) <= radius)
+    .filter(
+      (b) =>
+        canTarget(g, f.kind, (f.tier ?? 0) + 1, b.kind) &&
+        remaining(g, b) > 0 &&
+        distance(origin, b) <= radius,
+    )
     .sort((a, b) => distance(origin, a) - distance(origin, b));
 }
 function updateFlight(g: Game, f: MiningFlight, dt: number) {
   f.elapsed += dt;
   const { kind, slot } = f;
   const stats = profile(kind, f.tier ?? 0);
+  const eligible = canTarget(g, kind, (f.tier ?? 0) + 1, f.body.kind);
+  if (f.phase !== 'home' && !eligible) {
+    if (kind === 'drone') f.phase = 'home';
+    else if (kind !== 'seeker') return false;
+  }
   if (f.phase === 'home') {
     const d = distance(f, g.position);
     if (d < 12 + dt * 480) {
@@ -171,17 +184,19 @@ function updateFlight(g: Game, f: MiningFlight, dt: number) {
   if (f.phase === 'out') {
     if (
       kind === 'seeker' &&
-      (remaining(g, f.body) === 0 ||
+      (!eligible ||
+        remaining(g, f.body) === 0 ||
         (g.priority && g.priority !== f.body.id && !f.visited.includes(g.priority)))
     ) {
-      const choices = rocksNear(g, f, stats.reach);
+      const choices = rocksNear(g, f, stats.reach, f);
       const chosen =
-        choices.find((b) => b.id === g.priority) ?? (remaining(g, f.body) ? undefined : choices[0]);
+        choices.find((b) => b.id === g.priority) ??
+        (eligible && remaining(g, f.body) ? undefined : choices[0]);
       if (g.priority) f.visited.push(g.priority);
       if (chosen) {
         flyTo(f, chosen);
         return true;
-      } else if (!remaining(g, f.body)) return false;
+      } else if (!eligible || !remaining(g, f.body)) return false;
     }
     const t = Math.min(1, f.elapsed / f.duration),
       a = f.start,
@@ -210,7 +225,7 @@ function updateFlight(g: Game, f: MiningFlight, dt: number) {
       if (kind !== 'bounce') return false;
       f.visited.push(b.id);
       if (f.visited.length > stats.hops) return false;
-      const options = rocksNear(g, b, stats.radius).filter((o) => o.id !== b.id);
+      const options = rocksNear(g, b, stats.radius, f).filter((o) => o.id !== b.id);
       // Prefer fresh seams, then rebound between surviving rocks.
       const next = options.find((o) => !f.visited.includes(o.id)) ?? options[0];
       if (!next) return false;
@@ -221,7 +236,7 @@ function updateFlight(g: Game, f: MiningFlight, dt: number) {
   const b = f.body;
   function blast() {
     if (!stats.splash) return;
-    for (const other of rocksNear(g, f.body, stats.radius))
+    for (const other of rocksNear(g, f.body, stats.radius, f))
       if (other.id !== f.body.id) chip(g, other, stats.splash, slot, kind, f.tier ?? 0);
   }
   if (kind === 'dart') {
@@ -251,7 +266,7 @@ function updateFlight(g: Game, f: MiningFlight, dt: number) {
     return remaining(g, b) > 0 && f.pulses < stats.pulses;
   }
   if (kind === 'vortex' && f.elapsed + 1e-8 >= (f.pulses + 1) * stats.interval) {
-    for (const nearby of rocksNear(g, b, stats.radius).slice(0, stats.targets))
+    for (const nearby of rocksNear(g, b, stats.radius, f).slice(0, stats.targets))
       chip(g, nearby, 1, slot, kind, f.tier ?? 0);
     f.pulses++;
   }
@@ -292,7 +307,12 @@ export function extract(g: Game, dt: number) {
         );
     }
     const rocks = nearby
-      .filter((b) => remaining(g, b) > 0 && distance(g.position, b) <= performance.reach)
+      .filter(
+        (b) =>
+          canTarget(g, id, performance.n + 1, b.kind) &&
+          remaining(g, b) > 0 &&
+          distance(g.position, b) <= performance.reach,
+      )
       .slice(0, Math.max(performance.targets, performance.shots));
     if (!i) g.aim = rocks[0] ?? null;
     if (flies(id)) {

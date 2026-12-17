@@ -271,12 +271,12 @@ describe('V2 · continuous manual flight', () => {
     expect(launch(g, wreck)).toBe(false);
     expect(wreckSignal(g)).toBe(false);
   });
-  it('reaches the first smelter in 10–15 minutes on an active run flying past high-HP seams', () => {
+  it('reaches the first smelter in 10–15 minutes on an active run upgrading the bay and sending probes', () => {
     const g = newGame();
     while (g.time < 901 && g.credits < 720) {
-      // Keep flying if the next unit would take over four trips at starter power.
-      const target =
-        g.aim && isOre(g.aim.kind) && mineralById[g.aim.kind].effort <= 1200 ? g.aim : null;
+      if (g.level.drone === 1 && !g.order && g.credits >= 58) order(g, 'drone', -1, true);
+      launch(g, fieldSite(g));
+      const target = g.aim;
       const dx = target ? target.x - g.position.x : 500;
       const dy = target ? target.y - g.position.y : 0;
       const heading = Math.atan2(dy, dx);
@@ -286,7 +286,9 @@ describe('V2 · continuous manual flight', () => {
     expect(g.credits).toBeGreaterThanOrEqual(720);
     expect(g.time).toBeGreaterThan(600);
     expect(g.time).toBeLessThan(900);
-    expect(stage(g.career.points.extraction)).toBe(0);
+    // Repeated probe surveys now contribute research throughout the run.
+    expect(g.career.probes).toBeGreaterThan(0);
+    expect(stage(g.career.points.extraction)).toBe(1);
     expect(skillList(g).find((s) => s.id === 'mining')?.tier).toBe(0);
   });
 });
@@ -694,6 +696,8 @@ describe('Odyssey progression', () => {
     expect(g.career.points.extraction).toBeGreaterThan(0);
     expect(g.sell).toEqual(['core']);
     g.visited.push('1,0', '2,0');
+    expect(order(g, 'drone', -1, true)).toBe(true);
+    advance(g, 13);
     g.career.points.automation = maxPoints;
     expect(launch(g, fieldSite(g))).toBe(true);
     // Parallel builds let the press process the initial copper before the stock arrives.

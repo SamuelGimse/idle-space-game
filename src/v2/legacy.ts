@@ -7,6 +7,9 @@ import type {
 import {
   recordOre,
 } from './minerals.ts';
+import {
+  beltOres,
+} from './oreFilter.ts';
 
 // Only settled pod sales count, across all expeditions. Spending stars never
 // reduces the account-wide bonus or changes the next sales target.
@@ -103,7 +106,7 @@ export function supply(g: Game, dt: number) {
   if (g.fleet.clock < deliverySeconds) return;
   const units = Math.floor(g.fleet.clock / deliverySeconds) * count;
   g.fleet.clock %= deliverySeconds;
-  for (const item of ['iron', 'copper', 'titanium'] as const) {
+  for (const item of beltOres(g)) {
     g.stock[item] += units;
     recordOre(g.receipts, item, units, g.time);
   }

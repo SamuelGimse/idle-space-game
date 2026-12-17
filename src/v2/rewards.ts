@@ -5,7 +5,6 @@ import {
   specialties,
 } from './bots.ts';
 import {
-  copies,
   equipment,
 } from './equipment.ts';
 import {
@@ -118,14 +117,7 @@ export function rewards(g: Game, before: ReturnType<typeof snapshot>, after = sn
     );
   }
   if (after.probes > before.probes) {
-    const n = 6 + g.level.hangar * 2 * copies(g.slots, 'hangar');
-    add(
-      'Probe returned',
-      'Sector samples',
-      '+' + n * 2 + ' chalcopyrite · +' + n + ' rutile',
-      '+',
-      'ice',
-    );
+    add('Probe returned', 'Sector samples', g.lastProbe ?? 'Samples delivered', '+', 'ice');
   }
   if (after.archive > before.archive)
     add(

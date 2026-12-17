@@ -21,12 +21,16 @@ import {
   routeMultiplier,
   saleMultiplier,
 } from './legacy.ts';
+import {
+  beltOres,
+} from './oreFilter.ts';
 
 const props = defineProps<{ game: Game; fleet?: boolean }>();
 defineEmits<{ hire: [item: FleetItem]; unlock: [perk: Perk]; depart: [] }>();
 const stars = computed(() => prestige(props.game));
 const confirming = ref(false);
 const drones = computed(() => droneCount(props.game));
+const beltRate = computed(() => (beltOres(props.game).length * 60) / deliverySeconds);
 const routes = computed(() => props.game.fleet.routes);
 const rate = computed(() =>
   props.game.time > 0 ? (60 * props.game.career.earned) / props.game.time : 0);
@@ -111,17 +115,18 @@ const rate = computed(() =>
         :disabled="!game.level.smelter || game.credits < fleetCost(game, 'drones')"
         @click="$emit('hire', 'drones')"
       >
-        <span>Belt drones · {{ drones }}<small>+6 ore/min per drone</small></span><b>⬡ {{ amountText(fleetCost(game, 'drones')) }}</b>
+        <span>Belt drones · {{ drones
+        }}<small>+{{ beltRate }} ore/min per drone · follows ore filter</small></span><b>⬡ {{ amountText(fleetCost(game, 'drones')) }}</b>
       </button>
       <p>
-        Each drone sends one hematite, chalcopyrite and rutile to your hold every
-        {{ deliverySeconds }} seconds, even when stationary. Pip handles the rest.
+        Every {{ deliverySeconds }} seconds, each drone delivers one unit of each eligible mineral
+        from hematite, chalcopyrite and rutile. Select them under Radar → Ore filter.
       </p>
       <div
         v-if="drones"
         class="row"
       >
-        <b>{{ drones * 6 }} ore/min</b><span>Next load in {{ Math.ceil(deliverySeconds - game.fleet.clock) }}s</span>
+        <b>{{ drones * beltRate }} ore/min</b><span>Next load in {{ Math.ceil(deliverySeconds - game.fleet.clock) }}s</span>
       </div>
       <button
         class="offer"

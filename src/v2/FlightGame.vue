@@ -95,11 +95,13 @@ import {
 import {
   default as MineralPanel,
 } from './MineralPanel.vue';
+import type {
+  Ore,
+} from './minerals.ts';
 import {
   baseOres,
   metalName,
   mineralById,
-  minerals,
 } from './minerals.ts';
 import {
   isMiner,
@@ -108,6 +110,17 @@ import {
   points,
   starter,
 } from './miners.ts';
+import {
+  allowed,
+  filterOres,
+  probeOres,
+  requirementText,
+  unlocked,
+  yieldHint,
+} from './oreFilter.ts';
+import {
+  default as OreFilter,
+} from './OreFilter.vue';
 import {
   objective,
   rank,
@@ -133,7 +146,20 @@ import {
 import {
   createView,
 } from './view.ts';
-const surveyOpen = ref(false);
+const radarTab = ref<'map' | 'survey' | 'filter'>('map');
+function changeFilter(items: Ore[], action: 'on' | 'off' | 'only') {
+  filterOres(g, items, action);
+  save();
+}
+function openFilter() {
+  if (panel.value !== 'Radar') toggle('Radar');
+  radarTab.value = 'filter';
+}
+function oreStatus(item: Ore) {
+  if (!unlocked(g, item)) return 'Locked · ' + requirementText(item);
+  return g.ignoredOres.includes(item) ? 'Off · Radar → Ore filter' : '';
+}
+const freshChoice = ref(false);
 const cargoQuery = ref('');
 const emit = defineEmits<{ relaunch: [] }>();
 const canvas = ref<HTMLCanvasElement>(),
@@ -141,7 +167,10 @@ const canvas = ref<HTMLCanvasElement>(),
 const warning = ref('');
 function load() {
   try {
-    return restore(localStorage.getItem(saveKey));
+    const raw = localStorage.getItem(saveKey);
+    freshChoice.value =
+      window.location.protocol === 'file:' && !!raw && !raw.includes('"ignoredOres"');
+    return restore(raw);
   } catch {
     warning.value = 'Could not open this save. Playing without saving.';
     return newGame();
@@ -312,7 +341,7 @@ const mapOffset = reactive({ x: 0, y: 0 });
 const mark = ref<{ x: number; y: number; title: string; rock?: Body } | null>(null);
 function track(rock: Body) {
   mark.value = { ...cell(rock), title: rock.name, rock };
-  g.priority = rock.id;
+  if (isOre(rock.kind) && allowed(g, rock.kind)) g.priority = rock.id;
   toggle(null);
 }
 const course = computed(() => {
@@ -525,7 +554,7 @@ function toggle(tab: Panel | null) {
   panel.value = panel.value === tab ? null : tab;
   if (panel.value === 'Radar') {
     audio.play('radar_ping');
-    surveyOpen.value = false;
+    radarTab.value = 'map';
   }
   cargoQuery.value = '';
   category.value = tab === 'Build' ? 'Rooms' : 'Ship';
@@ -573,6 +602,12 @@ function interact(b: Body) {
     return;
   }
   if (isOre(b.kind)) {
+    const reason = oreStatus(b.kind);
+    if (reason) {
+      note(g, reason);
+      if (panel.value === 'Radar') openFilter();
+      return;
+    }
     g.priority = b.id;
     note(g, 'Priority · ' + b.name);
     toggle(null);
@@ -581,7 +616,11 @@ function interact(b: Body) {
 }
 const action = (b: Body) =>
   isOre(b.kind)
-    ? 'Target'
+    ? !unlocked(g, b.kind)
+      ? 'Locked'
+      : g.ignoredOres.includes(b.kind)
+        ? 'Off'
+        : 'Target'
     : b.kind === 'field'
       ? 'Send probe'
       : b.kind === 'wreck'
@@ -687,6 +726,7 @@ let drag: { x: number; y: number; id: number; orbit: boolean } | null = null;
 let heading: number | undefined;
 let throttle = 0;
 function key(e: KeyboardEvent) {
+  if (freshChoice.value) return;
   if (
     e.target instanceof window.HTMLInputElement &&
     e.target.type === 'range' &&
@@ -835,7 +875,7 @@ function replaceFlight(next: typeof g) {
   emit('relaunch');
 }
 function save() {
-  if (warning.value || relaunching) return;
+  if (warning.value || relaunching || freshChoice.value) return;
   try {
     localStorage.setItem(saveKey, JSON.stringify(g));
     savedAt = g.time;
@@ -858,7 +898,7 @@ function draw(now: number) {
   if (!window.document.hidden) {
     let remaining = last ? Math.min(0.45, (now - last) / 1000) : 0;
     const input = controls();
-    while (remaining > 0 && !g.awaitingLaunch) {
+    while (remaining > 0 && !g.awaitingLaunch && !freshChoice.value) {
       const dt = Math.min(remaining, 1 / 30);
       const turn = Number(keys.has('KeyE')) - Number(keys.has('KeyQ'));
       if (turn) view?.orbit(turn * dt * 1.6);
@@ -924,6 +964,38 @@ onUnmounted(() => {
       ref="overlay"
       class="overlay"
     />
+    <div
+      v-if="freshChoice"
+      class="fresh"
+      role="dialog"
+      aria-modal="true"
+      aria-label="New flight"
+      @keydown.stop
+    >
+      <section>
+        <small>ODYSSEY / V2</small>
+        <h2>New flight</h2>
+        <p>
+          Start with Prospector Bay, iron and copper. This erases the old V2 flight and all prestige
+          in this browser. Sound and graphics stay the same.
+        </p>
+        <button
+          class="primary"
+          @click="replaceFlight(newGame())"
+        >
+          Erase old V2 save and start
+        </button>
+        <button
+          class="line"
+          @click="
+            freshChoice = false;
+            save();
+          "
+        >
+          Continue existing flight
+        </button>
+      </section>
+    </div>
     <button
       v-if="g.awaitingLaunch && !panel"
       class="launch"
@@ -1338,7 +1410,7 @@ onUnmounted(() => {
           class="line"
           @click="
             toggle('Radar');
-            surveyOpen = true;
+            radarTab = 'survey';
           "
         >
           Browse all {{ recipes.length }} recipes <b>Minerals →</b>
@@ -1668,6 +1740,14 @@ onUnmounted(() => {
                 : 'Upgrades apply to every room of that type. Production speed rises every tier. Batch size grows at milestones.'
             }}
           </p>
+          <button
+            v-if="category === 'Mining'"
+            class="line"
+            aria-label="Ore filter"
+            @click="openFilter"
+          >
+            Ore filter <b>Choose targets →</b>
+          </button>
           <p
             v-if="category === 'Mining'"
           >
@@ -1760,6 +1840,10 @@ onUnmounted(() => {
                   class="milestone"
                 >{{ e.milestone }}</small>
                 <small
+                  v-if="isMiner(e.id)"
+                  class="milestone"
+                >{{ yieldHint(e.id, Math.max(1, e.level)) }}</small>
+                <small
                   v-if="e.reason"
                   class="reason"
                 >{{ e.reason }}</small>
@@ -1816,20 +1900,31 @@ onUnmounted(() => {
           class="switch"
         >
           <button
-            :class="{ active: !surveyOpen }"
-            @click="surveyOpen = false"
+            :class="{ active: radarTab === 'map' }"
+            @click="radarTab = 'map'"
           >
             Sector map
           </button>
           <button
-            :class="{ active: surveyOpen }"
-            @click="surveyOpen = true"
+            :class="{ active: radarTab === 'survey' }"
+            @click="radarTab = 'survey'"
           >
-            Minerals · {{ g.discovered.length }}/{{ minerals.length }}
+            Minerals
+          </button>
+          <button
+            :class="{ active: radarTab === 'filter' }"
+            @click="openFilter"
+          >
+            Ore filter
           </button>
         </div>
+        <OreFilter
+          v-if="radarTab === 'filter'"
+          :game="g"
+          @change="changeFilter"
+        />
         <MineralPanel
-          v-if="surveyOpen"
+          v-else-if="radarTab === 'survey'"
           :g="g"
           :here="here"
           @track="track"
@@ -1894,12 +1989,21 @@ onUnmounted(() => {
           <p>◆ Your sector · • Visited<br>{{ biome.description }}</p>
           <button
             class="line"
-            :disabled="!!probe || !remaining(g, fieldSite(g))"
+            :disabled="!!probe || !remaining(g, fieldSite(g)) || !probeOres(g).length"
             @click="interact(fieldSite(g))"
           >
             <span>Sector probe<small>Once per sector ·
-              {{ 12 + 4 * g.level.hangar * copies(g.slots, 'hangar') }} chalcopyrite +
-              {{ 6 + 2 * g.level.hangar * copies(g.slots, 'hangar') }} rutile</small></span><b>{{
+              {{
+                probeOres(g)
+                  .map(
+                    (id) =>
+                      (6 + 2 * g.level.hangar * copies(g.slots, 'hangar')) *
+                      (id === 'copper' ? 2 : 1) +
+                      ' ' +
+                      mineralById[id].symbol,
+                  )
+                  .join(' + ') || 'No eligible Cu or Ti samples'
+              }}</small></span><b>{{
               probe
                 ? Math.ceil(probe.left) + 's'
                 : remaining(g, fieldSite(g))
@@ -1918,7 +2022,9 @@ onUnmounted(() => {
             }}<small
               v-if="isOre(b.kind)"
             >⬡ {{ mineralById[b.kind].value }} ·
-              {{ mineralById[b.kind].effort - (g.work[b.id] ?? 0) }} HP to next unit</small><small>{{ Math.round(distance(g.position, b) / 10) }} m ·
+              {{ mineralById[b.kind].effort - (g.work[b.id] ?? 0) }} HP to next unit</small><small
+              v-if="isOre(b.kind) && oreStatus(b.kind)"
+            >{{ oreStatus(b.kind) }}</small><small>{{ Math.round(distance(g.position, b) / 10) }} m ·
               {{
                 Math.round(
                   ((Math.atan2(b.y - g.position.y, b.x - g.position.x) * 180) / Math.PI + 450) %
@@ -2163,6 +2269,34 @@ button.open-list {
   min-width: 55px;
 }
 
+.fresh {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  background: #020509b8;
+}
+.fresh section {
+  max-height: 80dvh;
+  overflow: auto;
+  width: min(370px, 80vw);
+  background: #101921;
+  border: 1px solid #5d707d;
+  padding: 24px;
+  box-shadow: 0 10px 60px #000;
+}
+.fresh small {
+  color: #8ee2e8;
+  letter-spacing: 2px;
+}
+.fresh p {
+  line-height: 1.55;
+  color: #bfced5;
+}
+.fresh button.line {
+  justify-content: center;
+}
 button.launch {
   position: absolute;
   z-index: 3;

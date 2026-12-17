@@ -12,7 +12,7 @@ Startskipet har én sentrert motor, to små maskinplasser, last og lugar. Kjøkk
 - Dra i verdensrommet med mus eller finger for å styre mot en retning. Kort drag gir lite skyv. Hjulet eller pluss og minus justerer zoom mellom 0,25× og 2,6×. Utvidet sikt endrer ikke rekkevidden for gruvedrift og sonder.
 - Hold høyre museknapp og dra sidelengs for å rotere kartet. Q og E roterer, og R tilbakestiller kamera og zoom. På berøringsskjerm kan kameraknappen velges før du drar. Trykk igjen for å styre skipet.
 - Maksimal svingfart er omtrent 53°/s. Skipet bruker nær sju sekunder på en hel runde. Vanlige sektorer har null til to asteroider. Planetene er tatt ut inntil videre. Bakgrunnen og stjernene er dempet.
-- Klikk en asteroide for å prioritere den innenfor rekkevidde. Ellers velger Prospector Bay nærmeste mål. Gruveboten leverer direkte til skipet. Løse malmbiter fra andre våpen ligger igjen ved asteroiden til de er innenfor magnetfeltet. Den stiplede sirkelen viser feltet og tallet ved nærmeste malmhaug viser hvor mye nærmere du må fly. Startfeltet har 18 m radius. Magneten gir 2,5 m ekstra radius per nivå i 40 trinn uten å endre rekkevidden til gruveverktøyene. Malm på vei inn følger skipet. Malm som ligger igjen, lagres på stedet.
+- Klikk en asteroide for å prioritere den innenfor rekkevidde. Ellers velger hvert våpen den nærmeste tillatte asteroiden innen rekkevidde. Gruveboten leverer direkte til skipet. Løse malmbiter fra andre våpen ligger igjen ved asteroiden til de er innenfor magnetfeltet. Den stiplede sirkelen viser feltet og tallet ved nærmeste malmhaug viser hvor mye nærmere du må fly. Startfeltet har 18 m radius. Magneten gir 2,5 m ekstra radius per nivå i 40 trinn uten å endre rekkevidden til gruveverktøyene. Malm på vei inn følger skipet. Malm som ligger igjen, lagres på stedet.
 - Klikk salgspoden i det egne rommet akter på styrbord side eller åpne Sales pod. Kryss av varene du vil selge. Som standard drar full pod selv. Startpoden har 18 plasser. Velg Full, 6 eller 12 under Auto-send. Etter hvert får du flere valg. Send now sender den tidligere. Først ved retur får du betalt.
 
 - Odyssey er valgt ved første åpning av denne utgaven. Eldre V2-lagringer får dette utseendet én gang. Startpanelet har tre felt og gir 4 kW. De tre første effektivitetsoppgraderingene folder ut to felt til på hvert panel. Build → Hull → Starter panel flytter startpanelet gratis mellom sidene. Nye paneler monteres vinkelrett på babord eller styrbord side. Salgspoden har gullfolie og egen sluse. Motorene har blått eksoslys.
@@ -44,6 +44,16 @@ Siste avklaring om salg gjelder hele lageret. Spillet fjerner automatisk salgskr
 Radar → Minerals viser sektorene i et felt på 11 × 11. Spilleren kan søke på mineral, kjemisk formel, grunnstoff, symbol eller produkt. Avstandsknappen markerer nærmeste forekomst. Registeret teller mineraler som er hentet om bord ved utvinning i denne ekspedisjonen. Åpne en produksjonslinje for å se innsatsvarer, nivåkrav og priser. Sales pod har søk når mer enn åtte varetyper er tilgjengelige.
 
 Det finnes 75 mineraler. Hvert smelteverksnivå åpner tre mineraler som gir det samme grunnstoffet. De første tre nivåene gir jern (Fe), kobber (Cu) og titan (Ti). Deretter følger Al, Zn, Sn, Pb, Si, Mg, Ni, Cr, Mn, Co, Ca, Li, Sb, Bi, V, Nb, Mo, W, Ag, Au, Pd og Pt. Mineralnavn og idealiserte formler bygger blant annet på [Australian Museum](https://australian.museum/learn/minerals/what-are-minerals/mineral-groups/) og [Handbook of Mineralogy](https://handbookofmineralogy.org/pdf-search/). Ett utvunnet produkt per mineral, mengder, priser og forekomster er spillregler.
+
+I Radar → Ore filter kan du slå et helt grunnstoff av eller på, velge Only for å bare utvinne dette grunnstoffet, eller åpne Minerals og velge de enkelte mineralene. Valgene lagres separat fra salgsfilteret. All aktiverer også framtidige funn når de låses opp. None stanser utvinning. Last som er utvunnet, kommer fortsatt hjem. Beltedroner og sektorsonder følger valgene så langt ressursene deres rekker. Vrakfunn er berging.
+
+Hvert våpen må selv oppfylle nivåkravet og eventuelt typekravet. Dette gjelder også for manuell prioritering, eksplosjoner, sprett og målsøkende raketter. Startskipet kan hente jern og kobber. Titan og aluminium åpner på våpennivå 2. De neste grunnstoffene frem til vanadium krever gradvis høyere nivå. Filteret viser de nøyaktige kravene.
+
+| Grunnstoff | Våpennivå | Tillatte våpen |
+| --- | --- | --- |
+| Nb, Mo, W | 14, 16, 18 | Sonic core, Quarry bomb, Delay dart, Orbit saw, Rift projector |
+| Ag, Au | 20, 22 | Prism array, Horizon lance, Solar cutter, Rift projector |
+| Pd, Pt | 24, 26 | Gravity well, Rift projector |
 
 Nye mineraler dukker opp utenfor startområdet på 3 × 3 sektorer. Tetthet, koordinater og ID-er er uendret. Tidligere påbegynte asteroider beholder sin opprinnelige malm. Utenfor startområdet har mer verdifull malm lavere sannsynlighet og krever mer gruvearbeid per enhet. Hematitt har 100 HP per enhet. Mineraler verdt mer enn åtte kreditter får ekstra motstand som vokser kvadratisk med prisen. Våpenoppgraderinger gir gradvis bedre gjennomtrengning. Ved nivå 31 gjenstår mineralets grunnmotstand. Målvisningen og radaren viser gjenværende HP til neste enhet. Fremdriften deles av våpnene og lagres på hver asteroide. Bare hele enheter gir malm og XP. Utstyr spesialisert på Fe, Cu eller Ti virker på alle tre mineralene i gruppen.
 
@@ -101,7 +111,7 @@ Upgrade → Mining viser ytelsen med bestillinger i kø og hva neste kjøp gir. 
 
 Upgrade → Ship gir salgspoden 120 trinn. De første fire gir tre plasser hver og reduserer grunnreisen fra 40 til 28 sekunder. Deretter gir hvert trinn én plass, ett prosentpoeng bedre pris og en litt kortere tur. På nivå 120 er det 146 plasser, 20 sekunders grunnreise og 116 % tillegg før fraktterminalen. Handel kan redusere reisetiden med opptil 25 %. Minstetiden er 15 sekunder. Avgang og innflyging tar 6,35 sekunder hver, inkludert åpning eller lukking av slusen. Prisen og reisetiden låses ved avreise.
 
-Crew → Reset flight lar deg slette hele den lokale V2-fremdriften, inkludert prestisje. Lyd og grafikk beholdes. Tiden står stille til spilleren velger Start flight eller styrer skipet.
+Når en lokal spillfil finner en lagring fra før malmfilteret ble lagt til, får du velge mellom å starte på nytt og å fortsette. Crew → Reset flight lar deg slette hele den lokale V2-fremdriften, inkludert prestisje. Lyd og grafikk beholdes. Tiden står stille til spilleren velger Start flight eller styrer skipet.
 
 ## Nivåer og forskning
 
@@ -111,7 +121,7 @@ Skills viser fem ferdigheter med 30 trinn hver. Første trinn krever henholdsvis
 
 ## Flåte og prestisje
 
-Upgrade → Fleet åpner etter første smelteverk. Hver gruvedrone leverer ett jern, ett kobber og ett titan til lageret hvert 30. sekund mens spillet går. Første drone koster 240 kreditter og prisen øker med 45 % per kjøp. Første handelsrute koster 1 200 kreditter og prisen øker med 32 %. Hver rute ganger salgsverdien med 1,10 og hver tiende gir i tillegg en faktor på 1,50. Verken droner eller ruter har fast nivågrense.
+Upgrade → Fleet åpner etter første smelteverk. Hver gruvedrone leverer én enhet av hver valgt og tilgjengelig basismalm (hematitt, kobberkis og rutil) til lageret hvert 30. sekund mens spillet går. Første drone koster 240 kreditter og prisen øker med 45 % per kjøp. Første handelsrute koster 1 200 kreditter og prisen øker med 32 %. Hver rute ganger salgsverdien med 1,10 og hver tiende gir i tillegg en faktor på 1,50. Verken droner eller ruter har fast nivågrense.
 
 Research → Prestige viser stjernene en frivillig omstart gir. Stjerne nummer n krever 10 000 × n² kreditter i samlede betalte podsalg. Salg utover grensen teller videre. Bare nye stjerner kan hentes, og spilleren må bekrefte før skipet erstattes. Stjernene gir 10 prosentpoeng høyere salgspris hver selv etter at de er brukt.
 
@@ -119,7 +129,7 @@ Et nytt skip beholder familie, Pip, utseende, innstillinger, stjerner, salgshist
 
 ## Utforsking
 
-Radar og sektorkart beholdes. All flyging er manuell. V1s biomer og koordinatsystem gir varierende råvarer. Flytt kartutsnittet med pilene og velg en sektor for å vise retning og avstand til sentrum. Radar → Send probe henter 12 kobbermalm og 6 titanmalm én gang per sektor. Sonden er ute i 75 sekunder før ferdighetsbonuser. Du kan fly videre. Sonder som allerede var på vei til en planet får fullføre i eldre lagringer. Et sjeldent vraksignal gjelder sektoren, og du leter selv etter vraket. Send en bergingsbot når du finner det. Anomalier, romdyr og ruiner er svært sjeldne. Bare én kandidat i en radius på fem sektorer kan bli synlig. Startområdet har ingen nye signaler. Eldre skanninger og undersøkte signaler beholdes. Anomalier vises underveis med gjenværende tid, og etterpå merkes de som undersøkt. Hvert signal gir forskningspoeng én gang. Arbeid utenfor skipet utføres av boter. Oppdrag finner tilbake til skipet selv etter sektorbytte.
+Radar og sektorkart beholdes. All flyging er manuell. V1s biomer og koordinatsystem gir varierende råvarer. Flytt kartutsnittet med pilene og velg en sektor for å vise retning og avstand til sentrum. Radar → Send probe henter inntil 12 kobbermalm og 6 titanmalm én gang per sektor, avhengig av våpen og malmfilter. Hangaren øker mengden. Sonden er ute i 75 sekunder før ferdighetsbonuser. Du kan fly videre. Sonder som allerede var på vei til en planet får fullføre i eldre lagringer. Et sjeldent vraksignal gjelder sektoren, og du leter selv etter vraket. Send en bergingsbot når du finner det. Anomalier, romdyr og ruiner er svært sjeldne. Bare én kandidat i en radius på fem sektorer kan bli synlig. Startområdet har ingen nye signaler. Eldre skanninger og undersøkte signaler beholdes. Anomalier vises underveis med gjenværende tid, og etterpå merkes de som undersøkt. Hvert signal gir forskningspoeng én gang. Arbeid utenfor skipet utføres av boter. Oppdrag finner tilbake til skipet selv etter sektorbytte.
 
 ## Lyd i V2
 
