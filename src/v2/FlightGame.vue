@@ -3,6 +3,7 @@ import {
   computed,
   onMounted,
   onUnmounted,
+  onUpdated,
   reactive,
   ref,
   shallowReactive,
@@ -163,6 +164,10 @@ import {
 import {
   default as ProgressPanel,
 } from './ProgressPanel.vue';
+import {
+  frameClock,
+  mobileDisplay,
+} from './renderBudget.ts';
 import {
   type Body,
   cell,
@@ -1238,6 +1243,7 @@ function move(e: InstanceType<typeof window.PointerEvent>) {
     dy = e.clientY - drag.y;
   if (drag.orbit) {
     view?.orbit(-dx * 0.008);
+    refreshStillView();
     drag.x = e.clientX;
     drag.y = e.clientY;
     return;
@@ -1277,6 +1283,7 @@ function controls(): Controls {
 }
 function zoom(delta: number) {
   if (inspection.value) return;
+  refreshStillView();
   const step = delta * (g.zoom < 0.6 || (g.zoom === 0.6 && delta < 0) ? 0.5 : 1);
   g.zoom = Math.round(Math.min(2.6, Math.max(0.25, g.zoom + step)) * 100) / 100;
   if (delta > 0 && g.zoom >= revealZoom) cutaway(true);
@@ -1336,27 +1343,40 @@ let pageAway = false;
 function pageState(event: Event) {
   pageAway = event.type === 'pagehide';
   if (pageAway) visibility();
+  else {
+    clock.reset();
+    last = 0;
+  }
 }
 function visibility() {
+  clock.reset();
   audio.reset();
   reset();
   last = 0;
   save();
 }
 const combatReward = { category: 'Level up' };
-let lastStillFrame = -Infinity;
+const clock = frameClock();
+const flightRate = mobileDisplay() ? 30 : Infinity;
+let still = false;
+function refreshStillView() {
+  if (still) clock.reset();
+}
+// Changes to the shop, selection and layout need a new frame even though
+// simulation time is stopped. Never let paused time accrue as flight time.
+onUpdated(refreshStillView);
 function draw(now: number) {
-  if (!window.document.hidden) {
+  if (!window.document.hidden && !pageAway) {
     const run = g.survival;
-    // When Survival is stopped, the ship and the sky are stationary. Keep
-    // menus responsive without redrawing a full 3D scene on every refresh.
-    if (run && (paused.value || panel.value || blocked(run))) {
-      if (now - lastStillFrame < 1000 / 15) {
-        last = now;
-        raf = window.requestAnimationFrame(draw);
-        return;
-      }
-      lastStillFrame = now;
+    still = !!(
+      g.awaitingLaunch ||
+      freshChoice.value ||
+      (run && (paused.value || panel.value || blocked(run)))
+    );
+    if (still) last = 0;
+    if (!clock.ready(now, still ? 0 : flightRate)) {
+      raf = window.requestAnimationFrame(draw);
+      return;
     }
     const priorKills = run?.kills ?? 0,
       priorHp = run?.hp ?? 0,
@@ -1379,7 +1399,7 @@ function draw(now: number) {
       }
       remaining -= dt;
     }
-    last = now;
+    last = still ? 0 : now;
     if (run && audible.value) audio.combat(run, priorKills, priorHp, priorShots);
     const earned = milestones();
     const inspect = inspection.value;
@@ -1406,9 +1426,9 @@ function draw(now: number) {
         : undefined,
     );
     alignPins();
-    if (view && audible.value && !pageAway) {
+    if (view && audible.value) {
       const reward = run ? (run.offers.length ? combatReward : undefined) : pending.value[0];
-      audio.update(g, inside.value, view.onScreen, reward, earned);
+      audio.update(g, inside.value, view.onScreen, reward, earned, still);
     }
     if (g.time - savedAt > 3) save();
   }
@@ -1423,6 +1443,7 @@ onMounted(() => {
     warning.value = 'Three.js requires WebGL 2. Enable hardware acceleration to play.';
     return;
   }
+  window.addEventListener('resize', refreshStillView);
   window.addEventListener('keydown', key);
   window.addEventListener('keyup', key);
   window.addEventListener('blur', reset);
@@ -1436,6 +1457,7 @@ onUnmounted(() => {
   window.cancelAnimationFrame(raf);
   audio.dispose();
   view?.dispose();
+  window.removeEventListener('resize', refreshStillView);
   window.removeEventListener('keydown', key);
   window.removeEventListener('keyup', key);
   window.removeEventListener('blur', reset);
@@ -1448,6 +1470,7 @@ onUnmounted(() => {
   <main
     :class="{ combat: !!g.survival }"
     @pointerdown="unlock"
+    @click="refreshStillView"
   >
     <svg
       v-if="g.survival"

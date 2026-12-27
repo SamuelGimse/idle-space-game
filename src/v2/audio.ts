@@ -141,10 +141,13 @@ export class FlightAudio {
     this.reset();
     void this.mix?.context.suspend().catch(() => {});
   }
-  reset() {
-    this.previous = null;
+  private stopLoops() {
     for (const v of this.loops.values()) this.stop(v);
     this.loops.clear();
+  }
+  reset() {
+    this.previous = null;
+    this.stopLoops();
     for (const v of this.shots) this.stop(v);
     this.sequence.hit = this.sequence.capture = 0;
     this.nextCapture = this.nextPayout = 0;
@@ -287,6 +290,7 @@ export class FlightAudio {
     visible: (b: Body) => boolean,
     card?: { category: string },
     earned = false,
+    still = false,
   ) {
     if (!this.mix || !this.ready()) {
       if (this.previous) this.reset();
@@ -300,18 +304,21 @@ export class FlightAudio {
     else if (earned) delete frame.feedback;
     this.showing = card;
     this.previous = now;
-    this.loop('cabin', frame.cabin ? 'amb_cabin_24s' : null);
-    if (now.thrust > 0.04 && !inside)
-      this.loop(
-        'machine',
-        'engine_idle_loop_8s',
-        0.28 + 0.22 * now.thrust,
-        0.68 + 0.45 * now.thrust,
-      );
-    else if (frame.machine === 'engine_idle_loop_8s') {
-      this.loop('machine', frame.machine, 0.45 + now.thrust * 0.55, 0.83 + now.thrust * 0.42);
-    } else this.loop('machine', frame.machine);
-    this.loop('robot', frame.rolling ? 'robot_roll_loop_4s' : null, 0.48);
+    if (still) this.stopLoops();
+    else {
+      this.loop('cabin', frame.cabin ? 'amb_cabin_24s' : null);
+      if (now.thrust > 0.04 && !inside)
+        this.loop(
+          'machine',
+          'engine_idle_loop_8s',
+          0.28 + 0.22 * now.thrust,
+          0.68 + 0.45 * now.thrust,
+        );
+      else if (frame.machine === 'engine_idle_loop_8s') {
+        this.loop('machine', frame.machine, 0.45 + now.thrust * 0.55, 0.83 + now.thrust * 0.42);
+      } else this.loop('machine', frame.machine);
+      this.loop('robot', frame.rolling ? 'robot_roll_loop_4s' : null, 0.48);
+    }
     const context = this.mix.context;
     const t = context.currentTime;
     // Let the lock and the ore register separately, even on the last fracture.

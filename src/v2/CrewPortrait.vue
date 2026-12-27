@@ -21,6 +21,13 @@ import {
   paintSprite,
   spritesReady,
 } from './pixelCrew.ts';
+import {
+  frameClock,
+  mobileDisplay,
+} from './renderBudget.ts';
+import {
+  renderLifetime,
+} from './renderLifetime.ts';
 const props = defineProps<{ pixel: boolean }>();
 const canvas = ref<HTMLCanvasElement>();
 const names: CrewId[] = ['Callum', 'Ellie', 'Pip'];
@@ -40,12 +47,14 @@ function move(e: InstanceType<typeof window.PointerEvent>) {
 onMounted(() => {
   const element = canvas.value;
   if (!element) return;
+  const mobile = mobileDisplay();
+  const clock = frameClock();
   if (props.pixel) {
     const c = element.getContext('2d');
     if (!c) return;
     let raf = 0;
     function drawPixel(now: number) {
-      if (c && spritesReady()) {
+      if (c && clock.ready(now, 12) && spritesReady()) {
         const surface = c.canvas;
         if (surface.width !== surface.clientWidth) surface.width = surface.clientWidth;
         if (surface.height !== surface.clientHeight) surface.height = surface.clientHeight;
@@ -66,8 +75,13 @@ onMounted(() => {
     dispose = () => window.cancelAnimationFrame(raf);
     return;
   }
-  const renderer = new WebGLRenderer({ canvas: element, alpha: true, antialias: true });
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+  const renderer = new WebGLRenderer({
+    canvas: element,
+    alpha: true,
+    antialias: !mobile,
+    powerPreference: mobile ? 'low-power' : 'default',
+  });
+  renderer.setPixelRatio(Math.min(mobile ? 1.25 : 2, window.devicePixelRatio));
   const scene = new Scene(),
     camera = new PerspectiveCamera(33, 1, 1, 250);
   camera.up.set(0, 0, 1);
@@ -87,7 +101,7 @@ onMounted(() => {
   function draw(now: number) {
     const w = canvas.value?.clientWidth ?? 0,
       h = canvas.value?.clientHeight ?? 0;
-    if (w && h) {
+    if (w && h && clock.ready(now, mobile ? 15 : 30)) {
       if (camera.aspect !== w / h) {
         renderer.setSize(w, h, false);
         camera.aspect = w / h;
@@ -111,7 +125,9 @@ onMounted(() => {
   raf = window.requestAnimationFrame(draw);
   dispose = () => {
     window.cancelAnimationFrame(raf);
-    renderer.dispose();
+    const lifetime = renderLifetime();
+    lifetime.rememberTree(scene);
+    lifetime.finish(renderer);
   };
 });
 onUnmounted(() => dispose());

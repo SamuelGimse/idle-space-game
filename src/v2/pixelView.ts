@@ -19,12 +19,12 @@ export function pixelRatio(width: number, height: number) {
 
 // An sRGB resolve keeps the dim hull plates separate. Sample coverage before
 // reducing the palette so that thin wires and panels survive slow turns.
-export function pixelView() {
+export function pixelView(mobile = false) {
   const target = new WebGLRenderTarget(1, 1, {
     colorSpace: SRGBColorSpace,
     minFilter: NearestFilter,
     magFilter: NearestFilter,
-    samples: 4,
+    samples: mobile ? 0 : 4,
   });
   const material = new ShaderMaterial({
     uniforms: { picture: { value: target.texture } },

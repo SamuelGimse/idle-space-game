@@ -190,6 +190,10 @@ V2 lager 55 stereolyder lokalt, inkludert fire sammenhengende lydsløyfer. En ba
 
 Ved bytte til en skjult fane stopper lydene. Ved retur starter bare løpende aktivitet på nytt. Korte lyder har en felles grense på tre samtidige avspillinger. Det er ingen lydkø i lagrede spill.
 
+## Grafikk på mobil
+
+Når trykk er den primære pekemetoden, tegner både Friendly og Survival opptil 30 bilder i sekundet. Flyging og kamp følger medgått spilletid. 3D-visningen bruker opptil 1,2 millioner piksler, uten dynamiske skygger og flersampling. Tekst og markører tegnes separat med høyere oppløsning. I pauset Survival tegnes scenen på nytt når du endrer visningen eller snur skjermen. Løpende motor- og maskinlyder stopper i pausen.
+
 ## Lagring og kjøring
 
 Eldre V2-lagringer beholder lager, kreditter og bestillinger. Ved første åpning beregnes XP og forskning fra tilgjengelig historikk. Tidligere rom på nesen flyttes til de nye seksjonene med innhold og bestillinger i behold. Prisene og progresjonen må fortsatt vurderes i en lengre spilløkt.
