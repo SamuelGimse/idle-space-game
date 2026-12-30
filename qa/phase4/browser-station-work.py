@@ -40,11 +40,12 @@ def main():
                 open_station(page,next(point for point in data['fixtures'] if point['id']==station))
                 page.screenshot(path=OUT/f'initial-{station}-{width}.png');
                 action=page.locator('.start-task');expect(action).to_be_visible();assert action.bounding_box()['y']+action.bounding_box()['height']<=height,action.bounding_box()
-                expect(page.locator('.inputs')).to_be_visible();assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+                expect(page.get_by_role('list',name='Materials required',exact=True)).to_be_visible();assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+                if station=='labBench':expect(page.get_by_role('list',name='Technology benefits',exact=True)).to_be_visible()
                 assert page.locator('.station-work').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
                 assert page.locator('.start-task').bounding_box()['height']>=44
                 if station=='craftBench' and width==390:
-                    button(page,'Upgrades & settings').click();expect(button(page,'Upgrade workshop')).to_be_visible();page.locator('.station-work > nav').get_by_role('button',name='Crafting',exact=True).click()
+                    expect(button(page,'Upgrade workshop')).to_be_visible();page.locator('.station-work > nav').get_by_role('button',name='Settings',exact=True).click();page.locator('.station-work > nav').get_by_role('button',name='Crafting',exact=True).click()
                 if station=='labBench':
                     page.locator('.task-list button').filter(has_text=data['tech']).first.click()
                     expect(page.locator('.selected-task')).to_contain_text('Unlocks')
@@ -56,7 +57,7 @@ def main():
                 expect(page.get_by_role('region',name='Station orders')).to_be_visible()
                 if station=='labBench': expect(action).to_be_disabled();expect(action).to_have_text('Research queued')
                 if station=='craftBench' and width==390:
-                    auto=page.get_by_role('combobox',name='Automatic product',exact=True);auto.select_option('available');page.clock.run_for(100);expect(auto).to_have_value('available')
+                    page.locator('.station-work > nav').get_by_role('button',name='Settings',exact=True).click();auto=page.get_by_role('combobox',name='Automatic product',exact=True);auto.select_option('available');page.clock.run_for(100);expect(auto).to_have_value('available')
                 assert not errors,errors
                 context.close();print('PASS direct station, action, inputs and real queue',station,width,height,flush=True)
         # A resource-poor old save must explain exactly why the primary action is blocked.

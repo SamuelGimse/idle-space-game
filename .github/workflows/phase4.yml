@@ -127,6 +127,10 @@ jobs:
       - run: python -m pip install playwright==1.55.0
       - run: python -m playwright install --with-deps chromium
       - run: python qa/phase4/browser-vue.py
+      - name: Browser Back resumes local saves and respects writer takeover
+        run: python qa/phase4/browser-bfcache.py
+      - name: Multi-touch manual ship controls and keyboard ownership
+        run: python qa/phase4/browser-touch-flight.py
       - name: Candidate provenance negative tests and HTTP isolation
         run: |
           python -m unittest discover -s qa/phase4 -p test_candidate_verification.py
@@ -166,8 +170,6 @@ jobs:
         run: python qa/phase4/browser-station-work.py
       - name: Readable skill trees and persistent specializations
         run: python qa/phase4/browser-skill-trees.py
-      - name: Multi-touch manual ship controls
-        run: python qa/phase4/browser-touch-flight.py
       - name: Moving manual-flight magnet and saved custody
         run: python qa/phase4/browser-manual-magnet.py
       - name: Clickable restoration and finished-output signals
@@ -242,6 +244,10 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - name: Smoke freshly generated candidate, not published 42d
         run: python tests/browser-42c.py
+      - name: Standalone cached pages resume saving and simulation
+        run: python qa/phase4/browser-bfcache.py --artifact Idle-Space-Game-Steg-42c.html --query starter=1 --adapter standalone
+      - name: Standalone focused controls retain native keyboard activation
+        run: python qa/phase4/browser-touch-flight.py --standalone-only --standalone Idle-Space-Game-Steg-42c.html
       - name: Live corridor construction and portable save (standalone)
         run: python qa/phase4/browser-corridors.py --offline
       - name: Opt-in standalone meals and isolated persistence
