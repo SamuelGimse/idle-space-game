@@ -550,6 +550,17 @@ select {
   border: 1px solid #665f50;
   padding: 6px;
 }
+@media (max-height: 600px) {
+  .station-work {
+    display: flex;
+    flex-direction: column;
+  }
+  .purpose,
+  .equipment-progress {
+    order: 1;
+    margin-top: 8px;
+  }
+}
 @media (max-width: 700px) {
   .task-layout {
     grid-template-columns: minmax(0, 1fr);
