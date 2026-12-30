@@ -266,12 +266,8 @@ export function canopy() {
     }
   });
 }
-import {
-  type ItemId,
-  items,
-} from './survivalGear.ts';
 // Fill the forward cap and dorsal collar before using either canopy rail.
-function socket(index: number, compact: boolean) {
+export function podSocket(index: number, compact: boolean) {
   const nose = compact ? 7 : 3,
     collar = compact ? 15 : 7;
   const side = (i: number) => (i % 2 ? 1 : -1) * Math.ceil(i / 2);
@@ -290,80 +286,6 @@ function socket(index: number, compact: boolean) {
   const x = 124 + (Math.floor(k / 2) % slots) * (compact ? 4.7 : 14);
   const a = (k % 2 ? 1 : -1) * (1.01 + (compact ? Math.floor(k / (2 * slots)) * 0.18 : 0));
   return { x, a, r: radius(x), size: compact ? 0.46 : 1.27 };
-}
-// Bend a small metal wire to the item's outline. Separate paths must not
-// leave a bridge between the disconnected pieces of an icon.
-function wireEmblem(p: Workshop, id: ItemId) {
-  const path = window.document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  path.setAttribute('d', items[id].path);
-  const length = path.getTotalLength();
-  const metal =
-    items[id].rarity === 'Rare' ? brass : items[id].rarity === 'Uncommon' ? steel : ceramic;
-  let line: P[] = [];
-  function finish() {
-    if (line.length > 1) {
-      p.line(graphite, 0.72, ...line);
-      p.line(metal, 0.47, ...line.map(([x, y, z]): P => [x, y, z + 0.46]));
-    }
-    line = [];
-  }
-  for (let i = 0; i <= Math.ceil(length); i++) {
-    const { x, y } = path.getPointAtLength(Math.min(i, length));
-    const pt: P = [(x - 12) * 0.39, (12 - y) * 0.39, 1.6];
-    const last = line.at(-1);
-    if (last && Math.hypot(last[0] - pt[0], last[1] - pt[1]) > 0.55) finish();
-    line.push(pt);
-  }
-  finish();
-}
-export function podFitting(id: ItemId, index: number, compact: boolean) {
-  const part = assembly('Pod fitting ' + id, (p) => {
-    switch (id) {
-      case 'shades':
-        p.box(brass, 0, 0, 2, 10, 1, 1);
-        for (const x of [-2.6, 2.6]) {
-          p.disc(brass, x, 0, 2.1, 2.55, 1.2);
-          p.disc(glass, x, 0, 2.9, 2.14, 0.65);
-          p.box(cold, x - 0.6, 0.65, 3.27, 1.25, 0.4, 0.2);
-        }
-        break;
-      case 'spring':
-      case 'reload':
-      case 'surge': {
-        const coil: P[] = [];
-        for (let j = 0; j < 44; j++)
-          coil.push([j / 5 - 4.3, 2 * Math.sin(j * 0.72), 3.4 + 2 * Math.cos(j * 0.72)]);
-        p.line(id === 'spring' ? brass : rust, 0.52, ...coil);
-        break;
-      }
-      case 'powder':
-      case 'canteen':
-      case 'oil':
-      case 'siphon':
-        p.barrel(id === 'powder' ? wrapped : id === 'oil' ? brass : steel, 0, 0, 3.6, 7, 2.5);
-        p.barrel(dark, 3.6, 0, 3.6, 2, 1.6);
-        p.rim(id === 'powder' ? rust : brass, -1, 0, 3.6, 2.5, 0.66);
-        break;
-      case 'pickup':
-      case 'polish':
-      case 'critical':
-      case 'field':
-      case 'shield':
-        p.disc(brass, 0, 0, 2.5, 3.7, 2.2);
-        p.disc(id === 'polish' ? foil : glass, 0, 0, 3.7, 2.8, 0.7);
-        p.box(steel, 0, 0, 4.2, 1, 4, 0.45);
-        break;
-      default:
-        wireEmblem(p, id);
-    }
-  });
-  const { x, a, r, size } = socket(index, compact);
-  const collar = x === 103;
-  part.rotation.set(-a, collar ? 0.12 : 0.42, 0);
-  const surface = r - size * (id === 'shades' ? 1.4 : 0.9);
-  part.position.set(x, Math.sin(a) * surface, Math.cos(a) * surface);
-  part.scale.setScalar(size);
-  return part;
 }
 function bridgeShell(p: Workshop) {
   span(p, wrapped, 109, 118, 0, pi * 2);

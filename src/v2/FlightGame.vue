@@ -3,8 +3,11 @@ import {
   computed,
   onMounted,
   onUnmounted,
+  onUpdated,
   reactive,
   ref,
+  shallowReactive,
+  toRaw,
 } from 'vue';
 
 import {
@@ -36,6 +39,7 @@ import {
   type Level,
   lineInfo,
   lineMachine,
+  machineLimit,
   needsSlot,
   panelPower,
   power,
@@ -50,6 +54,10 @@ import {
   type Upgrade,
   upgrades,
 } from './equipment.ts';
+import {
+  chooseFaction,
+  type Faction,
+} from './factions.ts';
 import {
   addCargoBot,
   cargoBotPrice,
@@ -76,6 +84,12 @@ import {
   workingOrders,
   wreckSignal,
 } from './game.ts';
+import {
+  gearSheet,
+} from './gearArt.ts';
+import {
+  default as GearIcon,
+} from './GearIcon.vue';
 import {
   amount,
   capacity,
@@ -151,6 +165,10 @@ import {
   default as ProgressPanel,
 } from './ProgressPanel.vue';
 import {
+  frameClock,
+  mobileDisplay,
+} from './renderBudget.ts';
+import {
   type Body,
   cell,
   distance,
@@ -170,13 +188,13 @@ import {
   type ItemId,
   items,
   maxRank,
-  weaponCount,
+  weaponBuildPrice,
   type WeaponId,
-  weaponIds,
   weaponLimit,
   weaponMenu,
-  weaponPrice,
+  weaponMounts,
   weaponStats,
+  weaponUpgradePrice,
 } from './survivalGear.ts';
 import {
   default as SurvivalHud,
@@ -225,11 +243,28 @@ function load() {
   }
 }
 const loadedGame = load();
-const g = reactive(props.survival && !loadedGame.survival ? survivalGame() : loadedGame);
+const initial = props.survival && !loadedGame.survival ? survivalGame() : loadedGame;
+if (initial.survival) {
+  // The renderer reads moving enemies, effects and projectiles directly. Only
+  // observe top-level run changes and the nested collections used by the HUD.
+  const run = initial.survival;
+  initial.survival = shallowReactive({
+    ...run,
+    weapons: reactive(run.weapons),
+    levels: reactive(run.levels),
+    offers: reactive(run.offers),
+    flow: reactive(run.flow),
+    fittings: reactive(run.fittings),
+  });
+}
+const g = reactive(initial);
 function changeMode(survival: boolean) {
   reset();
   save();
   window.location.hash = survival ? 'survival' : 'friendly';
+}
+function selectFaction(faction: Faction) {
+  if (paused.value && g.survival && chooseFaction(g.survival, faction)) save();
 }
 function pauseRun(value: boolean) {
   reset();
@@ -238,7 +273,7 @@ function pauseRun(value: boolean) {
   save();
 }
 function purchaseWeapon(id: WeaponId) {
-  if (g.survival && !g.survival.weapons[id]) return beginAddition({ kind: 'weapon', id });
+  if (g.survival && panel.value === 'Build') return beginAddition({ kind: 'weapon', id });
   if (!buyWeapon(g, id)) return;
   audio.play('solar_panel_deploy');
   save();
@@ -418,7 +453,7 @@ const addition = ref<Addition | null>(null);
 const placement = computed(() => {
   const a = addition.value;
   if (a?.kind === 'weapon' && g.survival)
-    return { name: arsenal[a.id].name, cost: weaponPrice(g.survival, a.id) };
+    return { name: arsenal[a.id].name, cost: weaponBuildPrice(g.survival, a.id, g.bays) };
   if (a?.kind === 'tower') return { name: towerName(a.drill), cost: cost(starter) };
   const id = a?.kind === 'machine' ? a.id : (placing.value ?? 'room');
   return { name: equipment[id].name, cost: cost(id) };
@@ -487,11 +522,21 @@ const categories = computed(() =>
     : g.survival
       ? ['Combat', 'Ship', 'Crafting', 'Mining']
       : ['Ship', 'Rooms', 'Mining', 'Fleet']);
-const combatOptions = computed(() =>
-  g.survival
-    ? weaponMenu(g.survival, panel.value === 'Build').map((id) => ({ id, weapon: arsenal[id] }))
-    : []);
-const equippedCount = computed(() => (g.survival ? weaponCount(g.survival) : 0));
+const equipped = computed(() => (g.survival ? weaponMounts(g.survival, g.bays) : []));
+const combatOptions = computed(() => {
+  const r = g.survival;
+  if (!r) return [];
+  const build = panel.value === 'Build';
+  return weaponMenu(r, build).map((id) => ({
+    id,
+    weapon: arsenal[id],
+    installed: equipped.value.filter((m) => m.id === id).length,
+    weaponCost: build ? weaponBuildPrice(r, id, g.bays) : weaponUpgradePrice(r, id),
+    maxed: !build && r.weapons[id] >= maxRank,
+    previewRank: build ? Math.max(1, r.weapons[id]) : Math.min(maxRank, r.weapons[id] + 1),
+  }));
+});
+const equippedCount = computed(() => equipped.value.length);
 const workforce = computed(() => {
   const flow = g.survival?.flow ?? [];
   const mined = flow.reduce((a, v) => a + v.mined, 0),
@@ -562,6 +607,7 @@ function toggleGraphics() {
   }
 }
 function resetView() {
+  g.zoom = 1;
   view?.resetCamera();
   orbitMode.value = false;
   cutaway(false);
@@ -777,20 +823,18 @@ function upgradePins(): BuildPin[] {
     const pt = bayPoint(i, g.design, g.bays);
     pt.z += 17;
     const id = g.slots[i];
-    if (id && lineMachine(id)) hardware(id, pt);
+    if (id && lineMachine(id)) hardware(id, pt, ' · ' + address(i));
     if (site.tower !== undefined && g.mounts[site.tower] === starter)
       hardware(starter, pt, ' · ' + address(i), site.tower);
   }
-  for (const id of weaponIds) {
-    if (!r.weapons[id]) continue;
-    const i = g.bays.findIndex((b) => b.weapon === id);
+  for (const { id, bay: i } of weaponMounts(r, g.bays)) {
     if (i >= 0 && g.bays[i]?.deck !== g.deck) continue;
     const pt = i < 0 ? { x: 0, y: 0, z: 70 } : bayPoint(i, g.design, g.bays);
-    const price = weaponPrice(r, id);
+    const price = weaponUpgradePrice(r, id);
     result.push({
       ...pt,
       label: '↑',
-      name: arsenal[id].name,
+      name: arsenal[id].name + (i < 0 ? '' : ' · ' + address(i)),
       price,
       group: 'Combat',
       stats: compareStats(r.weapons[id], (n) => weaponStats(r, id, n), r.weapons[id] >= maxRank),
@@ -979,10 +1023,7 @@ const action = (b: Body) =>
         : 'Scan';
 const stored = (id: Upgrade) => panel.value === 'Build' && isMiner(id) && g.stowed.includes(id);
 const copyOf = (id: Upgrade) =>
-  panel.value === 'Build' &&
-  !(g.survival && lineMachine(id)) &&
-  repeatable(id) &&
-  plan.value.level[id] > 0;
+  panel.value === 'Build' && repeatable(id) && plan.value.level[id] > 0;
 const cost = (id: Upgrade) =>
   stored(id) ? 0 : price(plan.value.level, id, copyOf(id), !!g.survival, plan.value.mounts);
 function group(id: Upgrade) {
@@ -1085,8 +1126,12 @@ const choices = computed(() =>
                 : e.name,
         limit: unlimited ? Infinity : e.limit,
         bay,
-        position:
-          !unlimited && repeatable(id) && tier
+        position: unlimited
+          ? plan.value.slots.filter((s) => s === id).length +
+            ' / ' +
+            machineLimit +
+            ' installed or queued'
+          : repeatable(id) && tier
             ? Number(id === starter) +
               (isMiner(id) ? plan.value.mounts : plan.value.slots).filter((s) => s === id).length +
               ' installed or queued · shared tier ' +
@@ -1198,6 +1243,7 @@ function move(e: InstanceType<typeof window.PointerEvent>) {
     dy = e.clientY - drag.y;
   if (drag.orbit) {
     view?.orbit(-dx * 0.008);
+    refreshStillView();
     drag.x = e.clientX;
     drag.y = e.clientY;
     return;
@@ -1237,6 +1283,7 @@ function controls(): Controls {
 }
 function zoom(delta: number) {
   if (inspection.value) return;
+  refreshStillView();
   const step = delta * (g.zoom < 0.6 || (g.zoom === 0.6 && delta < 0) ? 0.5 : 1);
   g.zoom = Math.round(Math.min(2.6, Math.max(0.25, g.zoom + step)) * 100) / 100;
   if (delta > 0 && g.zoom >= revealZoom) cutaway(true);
@@ -1286,7 +1333,7 @@ function replaceFlight(next: typeof g) {
 function save() {
   if (warning.value || relaunching || freshChoice.value) return;
   try {
-    localStorage.setItem(saveKey, JSON.stringify(g));
+    localStorage.setItem(saveKey, JSON.stringify(toRaw(g)));
     savedAt = g.time;
   } catch {
     warning.value = 'Storage unavailable · this flight is temporary';
@@ -1296,17 +1343,41 @@ let pageAway = false;
 function pageState(event: Event) {
   pageAway = event.type === 'pagehide';
   if (pageAway) visibility();
+  else {
+    clock.reset();
+    last = 0;
+  }
 }
 function visibility() {
+  clock.reset();
   audio.reset();
   reset();
   last = 0;
   save();
 }
 const combatReward = { category: 'Level up' };
+const clock = frameClock();
+const flightRate = mobileDisplay() ? 30 : Infinity;
+let still = false;
+function refreshStillView() {
+  if (still) clock.reset();
+}
+// Changes to the shop, selection and layout need a new frame even though
+// simulation time is stopped. Never let paused time accrue as flight time.
+onUpdated(refreshStillView);
 function draw(now: number) {
-  if (!window.document.hidden) {
+  if (!window.document.hidden && !pageAway) {
     const run = g.survival;
+    still = !!(
+      g.awaitingLaunch ||
+      freshChoice.value ||
+      (run && (paused.value || panel.value || blocked(run)))
+    );
+    if (still) last = 0;
+    if (!clock.ready(now, still ? 0 : flightRate)) {
+      raf = window.requestAnimationFrame(draw);
+      return;
+    }
     const priorKills = run?.kills ?? 0,
       priorHp = run?.hp ?? 0,
       priorShots = run?.fired ?? 0;
@@ -1321,14 +1392,14 @@ function draw(now: number) {
       const dt = Math.min(remaining, 1 / 30);
       const turn = Number(keys.has('KeyE')) - Number(keys.has('KeyQ'));
       if (turn) view?.orbit(turn * dt * 1.6);
-      tick(g, input, dt);
+      tick(g, input, dt, view?.spawnDistance);
       if (run && blocked(run)) {
         reset();
         save();
       }
       remaining -= dt;
     }
-    last = now;
+    last = still ? 0 : now;
     if (run && audible.value) audio.combat(run, priorKills, priorHp, priorShots);
     const earned = milestones();
     const inspect = inspection.value;
@@ -1355,9 +1426,9 @@ function draw(now: number) {
         : undefined,
     );
     alignPins();
-    if (view && audible.value && !pageAway) {
+    if (view && audible.value) {
       const reward = run ? (run.offers.length ? combatReward : undefined) : pending.value[0];
-      audio.update(g, inside.value, view.onScreen, reward, earned);
+      audio.update(g, inside.value, view.onScreen, reward, earned, still);
     }
     if (g.time - savedAt > 3) save();
   }
@@ -1366,12 +1437,13 @@ function draw(now: number) {
 onMounted(() => {
   if (!canvas.value || !overlay.value) return;
   try {
-    view = createView(canvas.value, overlay.value, g);
+    view = createView(canvas.value, overlay.value, toRaw(g));
     cutaway(inside.value);
   } catch {
     warning.value = 'Three.js requires WebGL 2. Enable hardware acceleration to play.';
     return;
   }
+  window.addEventListener('resize', refreshStillView);
   window.addEventListener('keydown', key);
   window.addEventListener('keyup', key);
   window.addEventListener('blur', reset);
@@ -1385,6 +1457,7 @@ onUnmounted(() => {
   window.cancelAnimationFrame(raf);
   audio.dispose();
   view?.dispose();
+  window.removeEventListener('resize', refreshStillView);
   window.removeEventListener('keydown', key);
   window.removeEventListener('keyup', key);
   window.removeEventListener('blur', reset);
@@ -1397,7 +1470,24 @@ onUnmounted(() => {
   <main
     :class="{ combat: !!g.survival }"
     @pointerdown="unlock"
+    @click="refreshStillView"
   >
+    <svg
+      v-if="g.survival"
+      width="0"
+      height="0"
+      aria-hidden="true"
+      class="gear-source"
+    >
+      <defs>
+        <image
+          id="survival-gear"
+          :href="gearSheet.sheet"
+          :width="gearSheet.columns"
+          :height="gearSheet.rows"
+        />
+      </defs>
+    </svg>
     <canvas
       ref="canvas"
       :class="{ pixel }"
@@ -1416,9 +1506,11 @@ onUnmounted(() => {
     <SurvivalHud
       v-if="g.survival && !panel"
       :run="g.survival"
+      :mounts="equipped"
       :paused="paused"
       :credits="amountText(g.credits)"
       :mining="miningStatus"
+      @faction="selectFaction"
       @shop="toggle('Upgrade')"
       @choose="chooseItem"
       @pause="pauseRun(true)"
@@ -1875,11 +1967,9 @@ onUnmounted(() => {
           :class="items[id].rarity"
           @click="selectedItem = id"
         >
-          <svg
-            viewBox="0 0 24 24"
-          ><path
-            :d="items[id].path"
-          /></svg>
+          <GearIcon
+            :gear="id"
+          />
           <span
             class="detail"
           ><strong>{{ items[id].name }}</strong><small>{{ items[id].detail(g.survival.levels[id]) }}</small></span><b>×{{ g.survival.levels[id] }}</b>
@@ -1897,11 +1987,9 @@ onUnmounted(() => {
               class="line find"
               :class="item.rarity"
             >
-              <svg
-                viewBox="0 0 24 24"
-              ><path
-                :d="item.path"
-              /></svg>
+              <GearIcon
+                :gear="id"
+              />
               <span
                 class="detail"
               ><strong>{{ item.name }}</strong><small>{{ item.detail(1) }}</small></span><small>{{ item.rarity }}</small>
@@ -2397,7 +2485,7 @@ onUnmounted(() => {
             {{
               panel === 'Build'
                 ? g.survival
-                  ? 'Each machine adds a hull section. Choose its location, then upgrade it without a level limit.'
+                  ? 'Build up to five of each machine. Each gets a hull section and shares upgrades with its type.'
                   : 'Select equipment to place in a free bay. Expand the ship under Hull.'
                 : 'Upgrades improve production speed. Batch size grows at milestones.'
             }}
@@ -2437,7 +2525,7 @@ onUnmounted(() => {
               <template
                 v-if="panel === 'Upgrade'"
               >
-                Upgrade installed weapons here. Buy new ones in Build → Combat.
+                Upgrades apply to every copy of that weapon.
               </template>
               <template
                 v-else-if="equippedCount >= weaponLimit"
@@ -2447,32 +2535,27 @@ onUnmounted(() => {
               <template
                 v-else
               >
-                The starter cannon counts as one. Choose a weapon and its position on the hull.
+                The starter cannon counts as one. You can build multiple copies.
               </template>
             </p>
             <button
-              v-for="{ weapon, id } in combatOptions"
+              v-for="{ weapon, id, installed, weaponCost, maxed, previewRank } in combatOptions"
               :key="id"
               class="line armament"
               :class="{ owned: g.survival.weapons[id] }"
               :disabled="
                 (panel === 'Build' && equippedCount >= weaponLimit) ||
-                  g.survival.weapons[id] >= maxRank ||
-                  g.credits < weaponPrice(g.survival, id)
+                  maxed ||
+                  g.credits < weaponCost
               "
               @click="purchaseWeapon(id)"
             >
-              <svg
-                viewBox="0 0 24 24"
-              >
-                <path
-                  :d="weapon.path"
-                  :stroke="weapon.color"
-                />
-              </svg>
+              <GearIcon
+                :gear="id"
+              />
               <span
                 class="detail"
-              ><strong>{{ weapon.name }}</strong><small
+              ><strong>{{ weapon.name }}{{ installed ? ' ×' + installed : '' }}</strong><small
                 class="spec"
               >{{ g.survival.weapons[id] ? 'MK ' + g.survival.weapons[id] + ' · ' : ''
               }}{{
@@ -2485,18 +2568,21 @@ onUnmounted(() => {
                     ' m'
               }}
                 · {{ cadence(g.survival, id).toFixed(2) }} s</small>
-                <small>{{ g.survival.weapons[id] && g.survival.weapons[id] < maxRank ? 'Next · ' : ''
-                }}{{ weapon.detail(Math.min(maxRank, g.survival.weapons[id] + 1)) }}</small></span>
+                <small>{{ panel === 'Upgrade' && !maxed ? 'Next · ' : ''
+                }}{{ weapon.detail(previewRank) }}</small></span>
               <b
                 class="price"
-              >{{
-                g.survival.weapons[id] >= maxRank
-                  ? 'Max'
-                  : '⬡ ' + amountText(weaponPrice(g.survival, id))
+              >{{ maxed ? 'Max' : '⬡ ' + amountText(weaponCost)
               }}<small
-                v-if="g.survival.weapons[id] < maxRank"
+                v-if="!maxed"
               >{{
-                g.survival.weapons[id] ? 'Upgrade' : equippedCount >= weaponLimit ? 'Full' : 'Buy'
+                panel === 'Upgrade'
+                  ? 'Upgrade'
+                  : equippedCount >= weaponLimit
+                    ? 'Full'
+                    : installed
+                      ? 'Add'
+                      : 'Buy'
               }}</small></b>
             </button>
           </template>
@@ -4079,12 +4165,13 @@ details {
   padding: 9px 5px;
   font-size: 12px;
 }
-.armament svg {
-  width: 32px;
-  flex: 0 0 32px;
-  fill: none;
-  stroke-width: 1.5;
-  stroke-linejoin: round;
+.gear-source {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.armament .gear-icon {
+  width: clamp(44px, 6vw, 62px);
 }
 .armament .detail {
   flex: 1;
@@ -4527,16 +4614,13 @@ button.line.armament:disabled {
   box-shadow: inset 2px 0 #9fe7fc;
   padding-inline: 10px;
 }
-.find svg {
-  color: #9cdeeb;
-  flex-shrink: 0;
-  width: 24px;
-  height: 24px;
+.find .gear-icon {
+  width: clamp(42px, 6vw, 58px);
 }
-.find.Uncommon svg {
+.find.Uncommon strong {
   color: #8ee2ad;
 }
-.find.Rare svg {
+.find.Rare strong {
   color: #ffbf80;
 }
 .find strong {

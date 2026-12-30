@@ -1,6 +1,15 @@
 import {
   spaceFraction,
 } from '../sim/spaceCoordinates.ts';
+import {
+  drift,
+  type EnemyType,
+  type Faction,
+  factions,
+  followRoute,
+  nextRole,
+  type Route,
+} from './factions.ts';
 import type {
   Game,
 } from './game.ts';
@@ -14,6 +23,7 @@ import {
 import {
   arsenal,
   bladeAngle,
+  bladeCount,
   cadence,
   canOffer,
   emptyItems,
@@ -25,12 +35,13 @@ import {
   weaponDamage,
   type WeaponId,
   weaponIds,
+  weaponMounts,
 } from './survivalGear.ts';
 export type LevelChoice = ItemId | WeaponId;
 export function isWeaponChoice(id: LevelChoice): id is WeaponId {
   return Object.hasOwn(arsenal, id);
 }
-export type EnemyType = 'hound' | 'ray' | 'ram' | 'warden' | 'brood';
+export type { EnemyType };
 export type Enemy = Point & {
   id: number;
   kind: EnemyType;
@@ -42,6 +53,8 @@ export type Enemy = Point & {
   flash: number;
   chilled?: number;
   bladeHit?: number;
+  route?: Route;
+  turn?: number;
 };
 type Shot = Point & {
   vx: number;
@@ -52,14 +65,17 @@ type Shot = Point & {
   rocket?: number;
   age?: number;
 };
+type Escort = Point & { heading: number; target: number };
 type Effect = Point & {
-  kind: 'burst' | 'pulse' | 'arc' | 'hit' | 'beam' | 'explosion' | 'critical';
+  kind: 'burst' | 'pulse' | 'arc' | 'hit' | 'beam' | 'pulseLaser' | 'explosion' | 'critical';
   source?: EnemyType;
   life: number;
   radius: number;
   end?: Point;
 };
 export type Run = {
+  faction: Faction;
+  arrivals: number;
   time: number;
   kills: number;
   best: number;
@@ -78,7 +94,8 @@ export type Run = {
   drillers: number[];
   nextBot: number;
   weapons: Record<WeaponId, number>;
-  timers: Partial<Record<WeaponId, number>>;
+  legacyWeapons?: WeaponId[];
+  timers: Partial<Record<WeaponId | number | `wing-${number}`, number>>;
   shells: (Point & { origin?: Point; delay: number; radius: number; damage: number })[];
   strikes: number;
   rush: number;
@@ -91,12 +108,15 @@ export type Run = {
   fittings: ItemId[];
   offers: LevelChoice[];
   enemies: Enemy[];
+  escorts: Escort[];
   shots: Shot[];
   scrap: (Point & { value: number; age: number })[];
   effects: Effect[];
 };
 export function newRun(previous?: Run): Run {
   return {
+    faction: previous?.faction ?? 'Orra',
+    arrivals: 0,
     time: 0,
     kills: 0,
     best: previous?.best ?? 0,
@@ -128,6 +148,7 @@ export function newRun(previous?: Run): Run {
     fittings: [],
     offers: [],
     enemies: [],
+    escorts: [],
     shots: [],
     scrap: [],
     effects: [],
@@ -195,22 +216,25 @@ export function equip(r: Run, id: LevelChoice) {
     if (id === 'hull') r.hp = Math.min(hull(r), r.hp + 40);
     if (id === 'shield') r.shield = 20 * r.levels.shield;
   }
-  r.offers = [];
+  r.offers.length = 0;
   levelUp(r);
 }
 export const isBoss = (kind: EnemyType) => kind === 'warden' || kind === 'brood';
-export const stone = (kind: EnemyType) => kind === 'ram' || kind === 'warden';
+export const heavy = (kind: EnemyType) => kind === 'ram' || kind === 'warden';
 export const nextBossType = (at: number) => (at % 120 === 0 ? 'brood' : 'warden');
-export const bossName = (kind: EnemyType) => (kind === 'brood' ? 'BROOD MOTHER' : 'STONE WARDEN');
+export const swarmLimit = 78;
 export const warningTime = 0.72;
 
 // Keep existing runs, including player shots in transit, when retiring the armed vessels.
 export function restoreSwarm(r: Run) {
+  if (!factions.includes(r.faction)) r.faction = 'Orra';
+  r.arrivals ??= r.serial;
   r.levels = { ...emptyItems(), ...r.levels };
   r.fittings ??= (Object.keys(items) as ItemId[]).filter((id) => r.levels[id] > 0);
   r.drillers ??= [];
   r.nextBot ??= 0;
-  r.weapons ??= newWeapons();
+  r.weapons = { ...newWeapons(), ...r.weapons };
+  r.escorts ??= [];
   r.timers ??= {};
   r.shells ??= [];
   r.strikes ??= 0;
@@ -224,18 +248,32 @@ export function restoreSwarm(r: Run) {
 }
 const anatomy = {
   hound: { radius: 18, hp: 8, speed: 71, damage: 8, xp: 1 },
-  ray: { radius: 23, hp: 11, speed: 96, damage: 10, xp: 1 },
-  ram: { radius: 32, hp: 35, speed: 65, damage: 18, xp: 3 },
+  scout: { radius: 18, hp: 8, speed: 74, damage: 8, xp: 1 },
+  ray: { radius: 21, hp: 11, speed: 88, damage: 10, xp: 1 },
+  pattern: { radius: 21, hp: 8, speed: 50, damage: 7, xp: 1 },
+  wander: { radius: 19, hp: 6, speed: 43, damage: 6, xp: 1 },
+  ram: { radius: 25, hp: 35, speed: 48, damage: 14, xp: 3 },
   warden: { radius: 65, hp: 183, speed: 83, damage: 25, xp: 12 },
   brood: { radius: 56, hp: 165, speed: 86, damage: 21, xp: 12 },
 };
-function spawn(r: Run, p: Point, kind: EnemyType, angle: number, d: number) {
+export type SpawnDistance = (angle: number, radius: number) => number;
+function spawn(
+  r: Run,
+  p: Point,
+  kind: EnemyType,
+  angle: number,
+  range: number,
+  edge?: SpawnDistance,
+  spacing = 0,
+) {
   const id = ++r.serial;
   const form = anatomy[kind];
   // After the first boss, scale durability to the combined fire of the paid weapons.
   const stage = wave(r) - 1;
-  const hp = Math.round(form.hp * (1 + 0.075 * stage + 0.1 * Math.max(0, stage - 6) ** 2));
+  const baseHp = kind === 'ram' && r.time < 245 ? 12 : kind === 'ray' && r.time < 105 ? 8 : form.hp;
+  const hp = Math.round(baseHp * (1 + 0.075 * stage + 0.1 * Math.max(0, stage - 6) ** 2));
   const radius = form.radius * (isBoss(kind) ? 1 : 0.89 + 0.22 * spaceFraction(r.seed, id, 920));
+  const d = Math.max(range, edge?.(angle, radius) ?? 0) + spacing;
   r.enemies.push({
     id,
     kind,
@@ -250,24 +288,17 @@ function spawn(r: Run, p: Point, kind: EnemyType, angle: number, d: number) {
   });
 }
 
-function pack(r: Run, p: Point) {
+function pack(r: Run, p: Point, edge?: SpawnDistance) {
   const axis = spaceFraction(r.seed, r.serial, 919) * Math.PI * 2;
   const count = Math.min(11, wave(r));
   // Give the starter cannon time to switch targets when pairs first appear.
   const spacing = count === 2 ? 125 : 55;
-  for (let i = 0; i < count && r.enemies.length < 78; i++) {
-    const roll = spaceFraction(r.seed, r.serial, 915);
-    const kind =
-      i === 0 && r.time >= 245 && roll < 0.32
-        ? 'ram'
-        : r.time >= 105 && roll < 0.27
-          ? 'ray'
-          : 'hound';
+  for (let i = 0; i < count && r.enemies.length < swarmLimit; i++) {
+    const kind = nextRole(r);
     const angle =
       axis + (i - (count - 1) / 2) * 0.135 + 0.052 * spaceFraction(r.seed, r.serial, 916);
-    const range =
-      (r.serial === 0 ? 410 : 540) + (i % 2) * spacing + spaceFraction(r.seed, r.serial, 917) * 65;
-    spawn(r, p, kind, angle, range);
+    const offset = (i % 2) * spacing + spaceFraction(r.seed, r.serial, 917) * 65;
+    spawn(r, p, kind, angle, r.serial === 0 ? 410 : 540, edge, offset);
   }
   r.spawn = Math.max(0.65, 12 / (1 + 0.004 * r.time));
 }
@@ -277,7 +308,7 @@ function effect(r: Run, p: Point, kind: Effect['kind'], radius: number, end?: Po
     y: p.y,
     kind,
     radius,
-    life: kind === 'arc' ? 0.14 : 0.38,
+    life: kind === 'arc' || kind === 'pulseLaser' ? 0.14 : 0.38,
     ...(end ? { end: { x: end.x, y: end.y } } : {}),
   });
 }
@@ -297,9 +328,9 @@ function impact(r: Run, e: Enemy, base: number) {
   const l = r.levels;
   let damage = base + 3 * l.rail + (e.hp < e.max / 2 ? 7 * l.execution : 0);
   if (e.hp === e.max) damage += 3 * l.first;
-  if (stone(e.kind)) damage += 6 * l.hammer;
-  if (e.kind === 'hound') damage += 2 * l.leash;
-  if (e.kind === 'ray') damage += 4 * l.net;
+  if (heavy(e.kind)) damage += 6 * l.hammer;
+  if (e.kind === 'hound' || e.kind === 'scout') damage += 2 * l.leash;
+  if (e.kind === 'ray' || e.kind === 'pattern' || e.kind === 'wander') damage += 4 * l.net;
   if (e.chilled && e.chilled > 0) damage += 4 * l.frost;
   damage *= 1 + 0.05 * l.caliber + (isBoss(e.kind) ? 0.2 * l.giant : 0);
   const crit = 0.12 * l.critical + 0.05 * l.shades;
@@ -321,6 +352,78 @@ function explosion(r: Run, center: Point, radius: number, damage: number) {
       e.flash = 0.11;
     }
 }
+function squared(a: Point, b: Point) {
+  return (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
+}
+function nearest(enemies: Enemy[], target: Point, range: number, used?: Set<number>) {
+  let best: Enemy | undefined,
+    limit = range * range;
+  for (const e of enemies) {
+    if (e.hp <= 0 || used?.has(e.id)) continue;
+    const d = squared(e, target);
+    if (d < limit) {
+      limit = d;
+      best = e;
+    }
+  }
+  return best;
+}
+// One pair per bay. Split across enemies when possible, then concentrate fire
+// on the last survivor. Keep the patrol radius relative to the ship.
+function flyEscorts(
+  g: Game,
+  r: Run,
+  mount: ReturnType<typeof weaponMounts>[number],
+  slot: number,
+  range: number,
+  dt: number,
+  claimed: Set<number>,
+) {
+  const ship = g.position;
+  const { bay, timer } = mount;
+  for (let i = slot; i < slot + 2; i++) {
+    const side = i % 2 ? 1 : -1;
+    const bot = (r.escorts[i] ??= {
+      ...sectionOrigin(g, bay),
+      heading: g.angle,
+      target: 0,
+    });
+    const lock =
+      bot.target &&
+      !claimed.has(bot.target) &&
+      r.enemies.find((e) => e.id === bot.target && e.hp > 0 && squared(e, ship) < range * range);
+    const target =
+      lock || nearest(r.enemies, ship, range, claimed) || nearest(r.enemies, ship, range);
+    bot.target = target?.id ?? 0;
+    if (target) claimed.add(target.id);
+    const orbit = g.angle + side * (1.08 + 0.3 * slot + Math.sin(r.time * 1.4 + i) * 0.14);
+    const flank = target
+      ? Math.atan2(ship.y - target.y, ship.x - target.x) + side * (0.6 + slot * 0.2)
+      : orbit;
+    const center = target ?? ship;
+    const radius = target ? 110 + target.radius : 145;
+    const dx = center.x + radius * Math.cos(flank) - bot.x;
+    const dy = center.y + radius * Math.sin(flank) - bot.y;
+    const d = Math.hypot(dx, dy);
+    const step = Math.min(1, 7 * dt, (dt * (420 + Math.max(0, d - 400) * 2)) / Math.max(1, d));
+    bot.x += dx * step;
+    bot.y += dy * step;
+    bot.heading = target
+      ? Math.atan2(target.y - bot.y, target.x - bot.x)
+      : d > 65
+        ? Math.atan2(dy, dx)
+        : g.angle;
+    // Stagger the wing bot so an escort still closing in never loses its shot.
+    const key = i === slot ? timer : (`wing-${bay}` as const);
+    const wait = Math.max(0, (r.timers[key] ?? (i === slot ? 0 : 0.22)) - dt);
+    r.timers[key] = wait;
+    if (!target || wait > 0 || squared(bot, target) > 350 ** 2) continue;
+    effect(r, bot, 'pulseLaser', 0, target);
+    impact(r, target, weaponDamage(r, 'bots'));
+    r.timers[key] = cadence(r, 'bots');
+    fired(r, 'bots');
+  }
+}
 function attack(g: Game, r: Run, dt: number) {
   const p = g.position,
     extra = 60 * r.levels.field + 30 * r.levels.scope;
@@ -329,60 +432,63 @@ function attack(g: Game, r: Run, dt: number) {
     if (shell.delay <= 0) explosion(r, shell, shell.radius, shell.damage);
   }
   if (r.shells.length) r.shells = r.shells.filter((s) => s.delay > 0);
-  const n = r.weapons.saw;
-  if (n) {
-    const count = Math.min(8, n + 1);
+  const count = bladeCount(r, g.bays);
+  if (count) {
     for (let i = 0; i < count; i++) {
       const a = bladeAngle(r.time, i, count);
       const blade = { x: p.x + 175 * Math.cos(a), y: p.y + 175 * Math.sin(a) };
       for (const e of r.enemies)
-        if (e.hp > 0 && (e.bladeHit ?? 0) <= r.time && distance(e, blade) < e.radius + 32) {
+        if (e.hp > 0 && (e.bladeHit ?? 0) <= r.time && squared(e, blade) < (e.radius + 32) ** 2) {
           impact(r, e, weaponDamage(r, 'saw'));
-          e.bladeHit = r.time + cadence(r, 'saw');
+          e.bladeHit = r.time + (cadence(r, 'saw') * Math.min(8, r.weapons.saw + 1)) / count;
           fired(r, 'saw');
         }
     }
   }
-  const live = r.enemies.filter((e) => e.hp > 0).sort((a, b) => distance(a, p) - distance(b, p));
-  if (r.reload <= 0) {
-    const targets = live
-      .filter((e) => distance(e, p) < arsenal.coil.range + extra)
-      .slice(0, 1 + r.levels.split);
-    for (const e of targets) {
-      const a = Math.atan2(e.y - p.y, e.x - p.x);
-      if (e === targets[0]) r.bearing = a;
-      r.shots.push({
-        x: p.x + 24 * Math.cos(a),
-        y: p.y + 24 * Math.sin(a),
-        vx: muzzleSpeed * Math.cos(a),
-        vy: muzzleSpeed * Math.sin(a),
-        life: 1.1 + 0.12 * r.levels.field + 0.06 * r.levels.scope,
-        damage: weaponDamage(r, 'coil'),
-        target: e.id,
-      });
+  // Most ticks have no gun ready. Sort just once on firing ticks.
+  let live: Enemy[] | undefined;
+  let escortSlot = 0;
+  let claimed: Set<number> | undefined;
+  for (const mount of weaponMounts(r, g.bays)) {
+    const { id, bay, timer } = mount;
+    if (id === 'bots') {
+      flyEscorts(g, r, mount, escortSlot, arsenal.bots.range + extra, dt, (claimed ??= new Set()));
+      escortSlot += 2;
+      continue;
     }
-    if (targets.length) {
-      r.reload = cadence(r, 'coil');
-      fired(r, 'coil');
+    if (id === 'saw') continue;
+    if (timer === 'coil') {
+      if (r.reload > 0) continue;
+    } else {
+      const wait = Math.max(0, (r.timers[timer] ?? 0) - dt);
+      r.timers[timer] = wait;
+      if (wait > 0) continue;
     }
-  }
-  for (const id of ['rockets', 'lance', 'tesla', 'mortar'] as const) {
     const rank = r.weapons[id];
-    if (!rank) continue;
-    const wait = Math.max(0, (r.timers[id] ?? 0) - dt);
-    r.timers[id] = wait;
-    if (wait > 0) continue;
-    const origin = sectionOrigin(
-      g,
-      g.bays.findIndex((b) => b.weapon === id),
-    );
+    const origin = sectionOrigin(g, bay);
     const range = arsenal[id].range + extra;
-    const targets = live.filter((e) => e.hp > 0 && distance(e, origin) < range);
+    live ??= r.enemies.filter((e) => e.hp > 0).sort((a, b) => squared(a, p) - squared(b, p));
+    const targets = live.filter((e) => e.hp > 0 && squared(e, origin) < range * range);
     const first = targets[0];
     if (!first) continue;
-    r.timers[id] = cadence(r, id);
+    if (timer === 'coil') r.reload = cadence(r, id);
+    else r.timers[timer] = cadence(r, id);
     fired(r, id);
-    if (id === 'rockets') {
+    if (id === 'coil') {
+      for (const e of targets.slice(0, 1 + r.levels.split)) {
+        const a = Math.atan2(e.y - origin.y, e.x - origin.x);
+        if (e === first && bay < 0) r.bearing = a;
+        r.shots.push({
+          x: origin.x + 24 * Math.cos(a),
+          y: origin.y + 24 * Math.sin(a),
+          vx: muzzleSpeed * Math.cos(a),
+          vy: muzzleSpeed * Math.sin(a),
+          life: 1.1 + 0.12 * r.levels.field + 0.06 * r.levels.scope,
+          damage: weaponDamage(r, 'coil'),
+          target: e.id,
+        });
+      }
+    } else if (id === 'rockets') {
       for (let i = 0; i <= rank + r.levels.tube; i++) {
         const target = targets[i % targets.length] ?? first;
         const side = i % 2 ? 1 : -1,
@@ -419,15 +525,7 @@ function attack(g: Game, r: Run, dt: number) {
       const used = new Set<number>();
       for (let i = 0; i < rank + 2 + r.levels.socket; i++) {
         const last = prev;
-        const target =
-          i === 0
-            ? first
-            : live
-              .filter(
-                (e) =>
-                  e.hp > 0 && !used.has(e.id) && distance(e, last) < 280 + 50 * r.levels.cable,
-              )
-              .sort((a, b) => distance(a, last) - distance(b, last))[0];
+        const target = i === 0 ? first : nearest(live, last, 280 + 50 * r.levels.cable, used);
         if (!target) break;
         effect(r, prev, 'arc', 0, target);
         impact(r, target, weaponDamage(r, 'tesla'));
@@ -435,9 +533,16 @@ function attack(g: Game, r: Run, dt: number) {
         used.add(target.id);
       }
     } else {
-      const group = targets.reduce((best, e) => (density(e) > density(best) ? e : best), first);
-      function density(at: Point) {
-        return targets.filter((e) => distance(e, at) < 140 + 15 * rank).length;
+      let group = first,
+        best = 0;
+      const radius = 140 + 15 * rank;
+      for (const candidate of targets) {
+        let density = 0;
+        for (const e of targets) if (squared(e, candidate) < radius * radius) density++;
+        if (density > best) {
+          group = candidate;
+          best = density;
+        }
       }
       const x = group.x + Math.cos(group.heading) * 50,
         y = group.y + Math.sin(group.heading) * 50;
@@ -445,28 +550,32 @@ function attack(g: Game, r: Run, dt: number) {
         origin: { ...origin },
         x,
         y,
-        radius: 140 + 15 * rank,
+        radius,
         delay: 0.65 / (1 + 0.15 * r.levels.fuse),
         damage: weaponDamage(r, 'mortar'),
       });
     }
   }
+  if (r.escorts.length > escortSlot) r.escorts.length = escortSlot;
 }
 function fired(r: Run, id: WeaponId) {
   r.fired++;
   r.lastWeapon = id;
 }
-function moveEnemy(g: Game, r: Run, e: Enemy, dt: number) {
+function moveEnemy(g: Game, r: Run, e: Enemy, dt: number, edge?: SpawnDistance) {
   const p = g.position,
     d = distance(p, e);
   const a = Math.atan2(p.y - e.y, p.x - e.x);
   const form = anatomy[e.kind];
   e.flash = Math.max(0, e.flash - dt);
-  const rhythm = r.time * (e.kind === 'ray' ? 2.3 : 3.8) + e.id * 2.4;
-  let speed = form.speed + Math.min(180, wave(r) * 5);
-  if (e.kind === 'hound') speed *= Math.min(1, 0.67 + (0.33 * r.time) / 155);
-  const catchup = isBoss(e.kind) ? Math.max(0, d - 465) * 0.65 : 0;
-  if (stone(e.kind)) {
+  const roaming = e.kind === 'wander' || e.kind === 'pattern';
+  let speed = form.speed + (roaming ? 0 : Math.min(180, wave(r) * 5));
+  if (e.kind === 'hound' || e.kind === 'scout') speed *= Math.min(1, 0.67 + (0.33 * r.time) / 155);
+  if (e.kind === 'scout') speed *= r.faction === 'Vael' ? 1.18 : 0.82;
+  // Wide screens can put the entry point several thousand units out.
+  // Ease back to ordinary movement before the pack reaches combat range.
+  const catchup = isBoss(e.kind) ? Math.max(0, d - 465) * 0.65 : Math.max(0, d - 620) * 0.45;
+  if (e.kind === 'warden') {
     // Commit to the direction before lunging so a pilot can dodge across it.
     if (e.cool > warningTime) e.heading = a;
     if (d < 470 || e.cool <= warningTime) e.cool -= dt;
@@ -477,28 +586,33 @@ function moveEnemy(g: Game, r: Run, e: Enemy, dt: number) {
     e.heading = a;
     if (d < 420) e.cool -= dt;
     if (e.cool <= 0) {
-      for (let i = 0; i < 6 && r.enemies.length < 78; i++)
-        spawn(r, e, 'hound', a + (i * Math.PI) / 3, 94);
+      for (let i = 0; i < 6 && r.enemies.length < swarmLimit; i++)
+        spawn(r, p, 'hound', a + (i * Math.PI) / 3, 410, edge);
       e.cool = 4;
     }
+  } else if (e.kind === 'wander' && (e.turn !== undefined || d < 370)) {
+    e.turn ??= e.heading;
+    drift(r, e, dt);
   } else {
-    const flank = e.kind === 'ray' ? (e.id % 2 ? 1 : -1) * Math.min(0.94, d / 420) : 0;
-    e.heading = a + flank + 0.32 * Math.sin(rhythm);
-    speed *= 1 + 0.19 * Math.sin(rhythm * 0.67);
+    e.heading = a;
   }
   if (e.chilled && e.chilled > 0) {
     e.chilled -= dt;
     speed *= 1 - 0.15 * r.levels.chill;
   }
-  e.x += dt * (speed + catchup) * Math.cos(e.heading);
-  e.y += dt * (speed + catchup) * Math.sin(e.heading);
+  const travel =
+    e.kind === 'pattern' && (e.route || d < 365)
+      ? followRoute(g, r, e, dt * speed)
+      : dt * (speed + (e.turn === undefined ? catchup : 0));
+  e.x += travel * Math.cos(e.heading);
+  e.y += travel * Math.sin(e.heading);
   if (d < contact(g, a) + e.radius) {
     const stage = wave(r);
     const relief = Math.max(0, 3 - stage);
     hurt(g, r, form.damage + Math.floor(stage * 0.7) - relief);
     e.x -= Math.cos(a) * 95;
     e.y -= Math.sin(a) * 95;
-    if (stone(e.kind)) e.cool = 2.4;
+    if (e.kind === 'warden') e.cool = 2.4;
   }
 }
 
@@ -541,9 +655,7 @@ function bolts(r: Run, dt: number) {
     let lock = r.enemies.find((e) => e.id === s.target && e.hp > 0);
     if (s.rocket) {
       if (!lock) {
-        lock = r.enemies
-          .filter((e) => e.hp > 0 && distance(e, s) < 660)
-          .sort((a, b) => distance(a, s) - distance(b, s))[0];
+        lock = nearest(r.enemies, s, 660);
         if (lock) s.target = lock.id;
       }
       const age = (s.age = (s.age ?? 0) + dt);
@@ -586,7 +698,7 @@ function bolts(r: Run, dt: number) {
     return false;
   });
 }
-export function survivalTick(g: Game, r: Run, dt: number) {
+export function survivalTick(g: Game, r: Run, dt: number, edge?: SpawnDistance) {
   if (blocked(r)) return;
   const p = g.position;
   r.time += dt;
@@ -605,11 +717,18 @@ export function survivalTick(g: Game, r: Run, dt: number) {
     return f.life > 0;
   });
   if (r.time >= r.nextBoss) {
-    spawn(r, p, nextBossType(r.nextBoss), spaceFraction(r.seed, r.serial, 928) * Math.PI * 2, 710);
+    spawn(
+      r,
+      p,
+      nextBossType(r.nextBoss),
+      spaceFraction(r.seed, r.serial, 928) * Math.PI * 2,
+      710,
+      edge,
+    );
     r.nextBoss += 60;
   }
-  if (r.spawn <= 0) pack(r, p);
-  for (const e of r.enemies) moveEnemy(g, r, e, dt);
+  if (r.spawn <= 0) pack(r, p, edge);
+  for (const e of r.enemies) moveEnemy(g, r, e, dt, edge);
   spread(r);
   attack(g, r, dt);
   bolts(r, dt);
@@ -618,7 +737,11 @@ export function survivalTick(g: Game, r: Run, dt: number) {
     for (const e of dead) explosion(r, e, 95 + 15 * r.levels.blast, 7 * r.levels.blast);
   }
   r.enemies = r.enemies.filter((e) => {
-    if (e.hp > 0) return isBoss(e.kind) || distance(e, p) < 1800;
+    if (e.hp > 0) {
+      const d = distance(e, p);
+      if (isBoss(e.kind) || d < 1800) return true;
+      return !!edge && d < edge(Math.atan2(e.y - p.y, e.x - p.x), e.radius) + 300;
+    }
     const value = anatomy[e.kind].xp + (isBoss(e.kind) ? 5 * r.levels.crown : 0);
     if (isBoss(e.kind) && r.hp > 0) r.hp = Math.min(hull(r), r.hp + 20 * r.levels.heart);
     if (r.levels.bypass) r.shield = Math.min(20 * r.levels.shield, r.shield + 2 * r.levels.bypass);

@@ -16,6 +16,7 @@ import {
   launch,
   newGame,
   order,
+  planned,
   restore,
   setDrill,
   survivalGame,
@@ -67,17 +68,19 @@ import {
   wave,
 } from '../src/v2/survival.ts';
 import {
+  bladeCount,
   buyWeapon,
   cadence,
   items,
   miningItems,
   newWeapons,
-  weaponCount,
+  weaponBuildPrice,
   weaponIds,
   weaponLimit,
   weaponMenu,
-  weaponPrice,
+  weaponMounts,
   weaponStats,
+  weaponUpgradePrice,
 } from '../src/v2/survivalGear.ts';
 import {
   toolPerformance,
@@ -380,6 +383,29 @@ function contact(id: number) {
     flash: 0,
   };
 }
+it('brings packs, bosses and brood reinforcements in from outside the camera', () => {
+  const { g, r } = game();
+  r.spawn = 0;
+  r.time = 599.99;
+  r.nextBoss = 600;
+  const edge = () => 2450;
+  tick(g, stop, 0.02, edge);
+  expect(r.enemies).toHaveLength(10);
+  const boss = r.enemies.find((e) => e.kind === 'brood');
+  if (!boss) throw Error('Missing brood');
+  const range = ({ x, y }: { x: number; y: number }) => Math.hypot(x, y);
+  for (const e of r.enemies) expect(range(e)).toBeGreaterThan(2400);
+  const first = r.enemies[1];
+  if (!first) throw Error('Missing wave');
+  const start = range(first);
+  Object.assign(boss, { x: 300, y: 0, cool: 0 });
+  tick(g, stop, 1 / 30, edge);
+  expect(range(first)).toBeLessThan(start);
+  expect(r.enemies).toHaveLength(16);
+  for (const e of r.enemies.slice(10)) expect(range(e)).toBeGreaterThan(2400);
+  for (let i = 0; i < 120; i++) tick(g, stop, 1 / 30, edge);
+  expect(range(first)).toBeLessThan(2400);
+});
 it('keeps even late waves organic and hatches a brood instead of firing bolts', () => {
   const { g, r } = game();
   r.time = 599.99;
@@ -423,10 +449,10 @@ it('spends pod credits on weapons and mining and installs orders during flight',
   expect(g.credits).toBe(payout);
   for (let i = 0; i < 370; i++) tick(g, stop, 1 / 30);
   expect(g.level.drone).toBe(2);
-  const costRocket = weaponPrice(r, 'rockets');
+  const costRocket = weaponBuildPrice(r, 'rockets', g.bays);
   expect(buyWeapon(g, 'rockets')).toBe(true);
   expect(g.credits).toBe(payout - costRocket);
-  expect(weaponPrice(r, 'rockets')).toBeGreaterThan(costRocket);
+  expect(weaponUpgradePrice(r, 'rockets')).toBeGreaterThan(costRocket);
   expect(buyWeapon(g, 'rockets')).toBe(false);
   expect(restore(JSON.stringify(g)).survival?.weapons.rockets).toBe(1);
   expect(buyWeapon(newGame(), 'rockets')).toBe(false);
@@ -445,7 +471,7 @@ it('requires a second automatic ore sale for rockets and resets weapons on death
   expect(r.serial).toBeLessThanOrEqual(4);
   expect(r.hp).toBe(100);
   expect(r.flow.reduce((n, d) => n + d.sold, 0)).toBe(6);
-  expect(weaponPrice(r, 'coil')).toBeLessThanOrEqual(g.credits);
+  expect(weaponUpgradePrice(r, 'coil')).toBeLessThanOrEqual(g.credits);
   expect(buyWeapon(g, 'rockets')).toBe(false);
   for (let i = 0; i < 2100 && g.sales < 2; i++) {
     tick(g, stop, 1 / 30);
@@ -517,11 +543,33 @@ it('limits Survival to four ores without modifying the shared sector cache', () 
   expect(counts).toEqual([...counts].sort((a, b) => b - a));
   expect(new Set(catalog(newGame())).size).toBeGreaterThan(4);
 });
-it('rejects duplicate installs even while queued, allows repeated upgrades past tier 25 and charges more', () => {
+it('reserves five production slots per type, independently of upgrades and queue state', () => {
+  const { g, r } = game();
+  g.level.solar = 14;
+  g.credits = 1e8;
+  r.spawn = 200;
+  for (const id of ['smelter', 'press', 'assembly'] as const) {
+    const first = g.slots.length;
+    for (let i = 0; i < 5; i++) expect(order(g, id, g.slots.length)).toBe(true);
+    const before = JSON.stringify(g);
+    expect(order(g, id, g.slots.length)).toBe(false);
+    expect(JSON.stringify(g)).toBe(before);
+    expect(order(g, id, first)).toBe(true);
+    expect(planned(g).level[id]).toBe(2);
+  }
+  const saved = restore(JSON.stringify(g));
+  for (let i = 0; i < 3000; i++) tick(saved, stop, 1 / 30);
+  for (const id of ['smelter', 'press', 'assembly'] as const) {
+    expect(saved.slots.filter((s) => s === id)).toHaveLength(5);
+    expect(saved.level[id]).toBe(2);
+    expect(order(saved, id, saved.slots.length)).toBe(false);
+  }
+});
+it('allows repeated upgrades past tier 25 and charges more', () => {
   const { g } = game();
   g.credits = 1e12;
   expect(order(g, 'smelter', 0)).toBe(true);
-  expect(order(g, 'smelter', 1)).toBe(false);
+  expect(order(g, 'smelter', 1)).toBe(false); // The starter panel only supplies 4 kW.
   expect(order(g, 'smelter', 0)).toBe(true);
   expect(order(g, 'winder', 1)).toBe(false);
   const late = survivalGame();
@@ -809,17 +857,19 @@ it('keeps a drill bot in its moving hatch during launch and lowers it before unl
 it('charges for extra firepower without inflating prices of installed weapons', () => {
   const { g, r } = game();
   g.credits = 9999;
-  const mk2 = weaponPrice(r, 'coil'),
-    lance = weaponPrice(r, 'lance');
+  const mk2 = weaponUpgradePrice(r, 'coil'),
+    lance = weaponBuildPrice(r, 'lance', g.bays);
   expect(mk2).toBe(70);
   expect(buyWeapon(g, 'rockets')).toBe(true);
-  expect(weaponPrice(r, 'coil')).toBe(mk2);
-  const second = weaponPrice(r, 'lance');
+  expect(weaponUpgradePrice(r, 'coil')).toBe(mk2);
+  const second = weaponBuildPrice(r, 'lance', g.bays);
   expect(second).toBeGreaterThan(lance);
   expect(buyWeapon(g, 'rockets')).toBe(true);
-  expect(weaponPrice(r, 'lance')).toBe(second);
-  expect(weaponPrice(r, 'rockets')).toBeGreaterThan(140);
-  expect(weaponPrice(restore(JSON.stringify(g)).survival ?? newRun(), 'lance')).toBe(second);
+  expect(weaponBuildPrice(r, 'lance', g.bays)).toBe(second);
+  expect(weaponUpgradePrice(r, 'rockets')).toBeGreaterThan(140);
+  expect(weaponBuildPrice(restore(JSON.stringify(g)).survival ?? newRun(), 'lance', g.bays)).toBe(
+    second,
+  );
 });
 it('counts queued towers in the price and rejects unaffordable purchases before placement', () => {
   const { g } = game();
@@ -1004,27 +1054,79 @@ it('drops old mining and sales samples only when 60 seconds of play have passed'
   expect(restore(JSON.stringify(g)).survival?.flow).toEqual(r.flow);
 });
 
-it('separates new guns from upgrades and limits each run to the starter plus two purchases', () => {
+it('counts the starter and every copy, keeps upgrades available and preserves legacy loadouts', () => {
   const { g, r } = game();
   g.credits = 20000;
-  expect(weaponLimit).toBe(3);
+  expect(weaponLimit).toBe(5);
   expect(weaponMenu(r, false)).toEqual(['coil']);
-  expect(weaponMenu(r, true)).toHaveLength(5);
+  expect(weaponMenu(r, true)).toEqual(weaponIds);
   expect(buyWeapon(g, 'rockets')).toBe(true);
+  const cost = weaponBuildPrice(r, 'rockets', g.bays);
+  const credits = g.credits;
+  expect(buyWeapon(g, 'rockets', baseBay(1))).toBe(true);
+  expect(g.credits).toBe(credits - cost);
+  expect(weaponBuildPrice(r, 'lance', g.bays)).toBeGreaterThan(
+    weaponBuildPrice(r, 'lance', g.bays.slice(0, 1)),
+  );
+  expect(r.weapons.rockets).toBe(1);
+  expect(buyWeapon(g, 'coil', baseBay(2))).toBe(true);
   expect(buyWeapon(g, 'tesla')).toBe(true);
-  expect(weaponCount(r)).toBe(3);
+  expect(weaponMounts(r, g.bays)).toHaveLength(5);
   expect(weaponMenu(r, false)).toEqual(['coil', 'rockets', 'tesla']);
-  expect(weaponMenu(r, true)).toEqual(['lance', 'saw', 'mortar']);
+  expect(weaponMenu(r, true)).toEqual(weaponIds);
   const before = JSON.stringify(g);
-  expect(buyWeapon(g, 'lance', baseBay(3))).toBe(false);
+  expect(buyWeapon(g, 'lance', baseBay(4))).toBe(false);
+  expect(buyWeapon(g, 'rockets', baseBay(4))).toBe(false);
   expect(JSON.stringify(g)).toBe(before);
-  expect(buyWeapon(g, 'tesla')).toBe(true);
-  expect(g.bays).toHaveLength(2);
+  expect(buyWeapon(g, 'rockets')).toBe(true);
+  expect(r.weapons.rockets).toBe(2);
+  expect(g.bays).toHaveLength(4);
   r.weapons.lance = 3;
   const old = restore(JSON.stringify(g));
+  expect(weaponMounts(old.survival ?? newRun(), old.bays)).toHaveLength(6);
   expect(buyWeapon(old, 'mortar')).toBe(false);
   expect(buyWeapon(old, 'lance')).toBe(true);
   expect(old.survival?.weapons.lance).toBe(4);
+});
+
+it('keeps an old weapon without a bay when installing a second copy', () => {
+  const { g, r } = game();
+  r.weapons.saw = 2;
+  g.credits = 5000;
+  const loaded = restore(JSON.stringify(g));
+  expect(buyWeapon(loaded, 'saw', baseBay(0))).toBe(true);
+  const saved = restore(JSON.stringify(loaded));
+  const run = saved.survival ?? newRun();
+  expect(weaponMounts(run, saved.bays)).toHaveLength(3);
+  expect(bladeCount(run, saved.bays)).toBe(6);
+});
+
+it.each(weaponIds)('mounts two %s weapons with shared rank and independent fire', (id) => {
+  const { g, r } = game();
+  g.credits = 99999;
+  r.spawn = 200;
+  r.reload = id === 'coil' ? 0 : 30;
+  if (id !== 'coil') expect(buyWeapon(g, id, baseBay(0))).toBe(true);
+  r.weapons[id] = 10;
+  expect(buyWeapon(g, id, baseBay(1))).toBe(true);
+  expect(r.weapons[id]).toBe(10);
+  r.enemies.push({ ...contact(1), x: 175, hp: 9999, max: 9999 });
+  const saved = restore(JSON.stringify(g));
+  const run = saved.survival ?? newRun();
+  expect(weaponMounts(run, saved.bays).filter((m) => m.id === id)).toHaveLength(2);
+  tick(saved, stop, 1 / 30);
+  if (id === 'saw') {
+    expect(bladeCount(run, saved.bays)).toBe(16);
+    expect(run.fired).toBeGreaterThan(0);
+  } else {
+    expect(run.fired).toBe(2);
+    const bay = saved.bays.length - 1;
+    expect(run.timers[bay]).toBeGreaterThan(0);
+    if (id === 'coil') expect(run.shots[0]?.y).not.toBe(run.shots[1]?.y);
+    const resumed = restore(JSON.stringify(saved));
+    tick(resumed, stop, 1 / 30);
+    expect(resumed.survival?.fired).toBe(2);
+  }
 });
 
 it('previews ranked weapon changes without spending credits or mutating the run', () => {

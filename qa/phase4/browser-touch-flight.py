@@ -46,6 +46,15 @@ def run(browser, url, width, height):
         return {'id':ident,'x':box['x']+box['width']/2,'y':box['y']+box['height']/2}
     def touch(kind, points):client.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':points})
     def speed():return float(page.locator('.flight-instrument.compact .speed strong').inner_text())
+    def checkpoint_wait():
+        page.clock.fast_forward(6000)
+        # Drain the fixed-step catch-up and let the checkpoint write settle.
+        page.clock.run_for(100)
+    def assert_heading(expected):
+        checkpoint_wait()
+        saved=page.evaluate('(key)=>JSON.parse(localStorage.getItem(key))',JOURNAL)['current']['systems']
+        assert saved.get('heading',0)==expected,(expected,saved.get('heading',0))
+        assert 'steering' not in saved
     def stop():
         pad.get_by_role('button',name='Brake ship').tap();page.clock.run_for(4000);assert speed()==0,speed()
     forward=point('Thrust up',1);right=point('Thrust right',2)
@@ -79,7 +88,7 @@ def run(browser, url, width, height):
     touch('touchStart',[forward]);page.clock.run_for(100)
     turn=point('Turn ship right',2)
     touch('touchStart',[forward,turn]);page.clock.run_for(500)
-    touch('touchEnd',[forward]);touch('touchEnd',[]);page.clock.run_for(6000)
+    touch('touchEnd',[forward]);touch('touchEnd',[]);checkpoint_wait()
     record=page.evaluate('(key)=>JSON.parse(localStorage.getItem(key))',JOURNAL)
     heading=record['current']['systems'].get('heading',0)
     assert heading==1,heading
@@ -88,12 +97,32 @@ def run(browser, url, width, height):
     # Holding a curved arrow issues one immediate quarter turn, without repeat.
     left=point('Turn ship left',1)
     touch('touchStart',[left]);page.clock.run_for(800);touch('touchEnd',[])
-    page.clock.run_for(6000)
-    record=page.evaluate('(key)=>JSON.parse(localStorage.getItem(key))',JOURNAL)
-    changed=record['current']['systems'].get('heading',0)
-    assert changed==0,(heading,changed)
-    assert 'steering' not in record['current']['systems']
-    page.reload();expect(pad).to_be_visible();page.clock.run_for(6000)
+    assert_heading(0)
+    # A short primary tap and another long touch each issue exactly one turn.
+    touch('touchStart',[left]);page.clock.run_for(80);touch('touchEnd',[])
+    assert_heading(3)
+    right_turn=point('Turn ship right',1)
+    touch('touchStart',[right_turn]);page.clock.run_for(800);touch('touchEnd',[])
+    assert_heading(0)
+    changed=0
+    if width==320:
+        # Cancellation has no delayed click; mouse and genuine detail-zero
+        # activations still turn once after pointer-click deduplication.
+        touch('touchStart',[left]);page.clock.run_for(800);touch('touchCancel',[])
+        assert_heading(3)
+        right_button=pad.get_by_role('button',name='Turn ship right',exact=True)
+        right_button.dispatch_event('click',{'detail':0})
+        assert_heading(0)
+        page.mouse.move(left['x'],left['y']);page.mouse.down()
+        page.clock.run_for(800);page.mouse.up()
+        assert_heading(3)
+        right_button.focus();page.keyboard.press('Enter')
+        assert_heading(0)
+        pad.get_by_role('button',name='Turn ship left',exact=True).focus()
+        page.keyboard.press('Space')
+        assert_heading(3)
+        changed=3
+    page.reload();expect(pad).to_be_visible();checkpoint_wait()
     resumed=page.evaluate('(key)=>JSON.parse(localStorage.getItem(key))',JOURNAL)
     assert resumed['current']['systems'].get('heading',0)==changed
     page.get_by_role('button',name='Exit manual mode',exact=True).click();expect(pad).to_have_count(0)
@@ -110,9 +139,22 @@ def run_keyboard(browser,url):
     page.clock.install(time=0);page.clock.pause_at(0);page.goto(url)
     expect(page.get_by_role('button',name='Exit manual mode',exact=True)).to_be_visible()
     page.clock.run_for(100)
+    # Mouse entry retains button focus: ordinary Q/E/W flight must work at once.
+    page.get_by_role('button',name='Menu',exact=True).click()
+    page.get_by_role('button',name='Navigation',exact=True).click()
+    page.get_by_role('button',name='Exit manual mode',exact=True).click()
+    page.get_by_role('button',name='Enter manual mode',exact=True).click()
+    expect(page.get_by_role('button',name='Exit manual mode',exact=True)).to_be_focused()
+    page.clock.run_for(100)
+    page.keyboard.press('q');page.clock.run_for(350)
+    page.keyboard.press('e');page.clock.run_for(350)
     page.keyboard.down('w');page.clock.run_for(1000)
     page.keyboard.down('d');page.clock.run_for(1200)
-    page.keyboard.up('d');page.keyboard.up('w');page.clock.run_for(6000)
+    page.keyboard.up('d')
+    radar=page.get_by_role('navigation',name='Quick controls').get_by_role('button',name='Radar',exact=True)
+    radar.focus()
+    # Releasing a held flight key still works after focus moves into a control.
+    page.keyboard.up('w');page.clock.run_for(6000)
     def snapshot():
         page.get_by_role('button',name='Menu',exact=True).click()
         page.get_by_role('button',name='Settings',exact=True).click()
@@ -125,28 +167,101 @@ def run_keyboard(browser,url):
     assert saved['heading']==0.375,saved['heading']
     assert saved['velocity']['x']>0 and saved['velocity']['y']<0,{'velocity':saved['velocity'],'position':saved['position'],'damage':saved['damage'],'heading':saved['heading']}
     assert 'steering' not in saved
+    # Both native activation keys work on a focused HUD control, without braking.
+    radar.focus();page.keyboard.press('Space')
+    expect(radar).to_have_attribute('aria-pressed','true')
+    page.clock.run_for(800)
+    page.keyboard.press('Enter')
+    expect(radar).to_have_attribute('aria-pressed','false')
+    focused=snapshot()
+    assert focused['velocity']==saved['velocity'],(focused['velocity'],saved['velocity'])
+    # Editable content and custom ARIA widgets own their keys too, including
+    # events from a nested focusable child of an interactive control.
+    page.evaluate('''() => {
+      const controls=document.createElement('div');controls.id='keyboard-controls-fixture';
+      Object.assign(controls.style,{position:'fixed',top:'0',left:'0'});
+      controls.innerHTML='<button id="native-button">Test</button><a id="native-link" href="#">Test</a><details><summary id="native-summary">Test</summary></details><div role="button"><span id="aria-button" tabindex="0">Test</span></div><div id="aria-slider" role="slider" tabindex="0" aria-valuenow="0">Test</div><div id="editable" contenteditable="true">Test</div>';
+      document.body.append(controls);window.inputKeyEvents=[];
+      window.addEventListener('keydown',event=>window.inputKeyEvents.push({code:event.code,defaultPrevented:event.defaultPrevented}));
+    }''')
+    for control in ['native-button','native-link','native-summary','aria-button','aria-slider','editable']:
+        page.locator('#'+control).focus();page.keyboard.press('Space')
+        observed=page.evaluate('window.inputKeyEvents.at(-1)')
+        assert observed=={'code':'Space','defaultPrevented':False},(control,observed)
+    page.locator('#editable').focus();page.keyboard.press('s')
+    assert page.evaluate('window.inputKeyEvents.at(-1)')=={'code':'KeyS','defaultPrevented':False}
+    page.evaluate("document.querySelector('#keyboard-controls-fixture').remove();document.activeElement.blur()")
     page.keyboard.press('e');page.clock.run_for(100)
     turned=snapshot()
     assert turned['heading']==1.375,turned['heading']
     assert turned['velocity']==saved['velocity'],(turned['velocity'],saved['velocity'])
+    page.evaluate('document.activeElement.blur()')
     page.keyboard.press('Space');page.clock.run_for(6000)
     stopped=snapshot()
     assert stopped['velocity']=={'x':0,'y':0},stopped['velocity']
     assert stopped['heading']==turned['heading']
+    # Escape retains its existing flight/panel exit behavior from focused buttons.
+    page.get_by_role('button',name='Menu',exact=True).click()
+    page.get_by_role('button',name='Navigation',exact=True).click()
+    radar.focus();page.keyboard.press('Escape')
+    expect(page.get_by_role('button',name='Enter manual mode',exact=True)).to_be_visible()
+    radar.focus();page.keyboard.press('Space')
+    expect(radar).to_have_attribute('aria-pressed','true')
+    page.keyboard.press('Escape')
+    expect(radar).to_have_attribute('aria-pressed','false')
     assert not errors,errors
     context.close();print('Classic keyboard flight and continuous-save compatibility passed',flush=True)
 
 
+def run_standalone_keyboard(browser,url):
+    context=browser.new_context(viewport={'width':1440,'height':900},accept_downloads=True)
+    context.add_init_script(f'localStorage.setItem({json.dumps(JOURNAL)},{json.dumps(json.dumps(fixture()))})')
+    page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+    page.clock.install(time=0);page.clock.pause_at(0);page.goto(url)
+    expect(page.locator('#callum-status')).not_to_have_text('Loading')
+    expect(page.locator('#error')).to_be_hidden()
+    page.clock.run_for(100);page.evaluate('document.activeElement.blur()')
+    page.keyboard.down('d');page.clock.run_for(1000)
+    radar=page.locator('#radar');radar.focus();page.keyboard.up('d')
+    def speed():return float(page.locator('#flight-speed').inner_text().split()[0])
+    coast=speed();assert coast>0,coast
+    page.keyboard.press('Space')
+    expect(page.locator('#details .heading strong')).to_have_text('Radar')
+    page.clock.run_for(800);assert speed()==coast,(speed(),coast)
+    page.keyboard.press('Enter');expect(page.locator('#details')).to_be_hidden()
+    page.evaluate('document.activeElement.blur()')
+    page.keyboard.press('Space');page.clock.run_for(4000);assert speed()==0,speed()
+    radar.focus();page.keyboard.press('Escape')
+    page.locator('#settings').click()
+    with page.expect_download() as download:
+        page.get_by_role('button',name='Save file',exact=True).click()
+    saved=json.loads(Path(download.value.path()).read_text(encoding='utf-8'))
+    assert saved['systems']['manualRequested'] is False
+    page.get_by_role('button',name='Close',exact=True).click()
+    radar.focus();page.keyboard.press('Space')
+    expect(page.locator('#details .heading strong')).to_have_text('Radar')
+    page.keyboard.press('Escape');expect(page.locator('#details')).to_be_hidden()
+    assert not errors,errors
+    context.close();print('Standalone keyboard control ownership and body braking passed',flush=True)
+
+
 def main():
-    parser=ArgumentParser();parser.add_argument('--url');args=parser.parse_args()
+    parser=ArgumentParser();parser.add_argument('--url');parser.add_argument('--standalone',type=Path)
+    parser.add_argument('--standalone-only',action='store_true');args=parser.parse_args()
+    if args.standalone_only and not args.standalone:
+        parser.error('--standalone-only requires --standalone')
     server=ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory=ROOT))
     Thread(target=server.serve_forever,daemon=True).start()
     try:
         with sync_playwright() as p:
             b=p.chromium.launch()
-            for w,h in [(320,568),(390,844),(844,390),(768,1024)]:
-                run(b,args.url or f'http://127.0.0.1:{server.server_port}/dist/?starter=1',w,h)
-            run_keyboard(b,args.url or f'http://127.0.0.1:{server.server_port}/dist/?starter=1')
+            if not args.standalone_only:
+                for w,h in [(320,568),(390,844),(844,390),(768,1024)]:
+                    run(b,args.url or f'http://127.0.0.1:{server.server_port}/dist/?starter=1',w,h)
+                run_keyboard(b,args.url or f'http://127.0.0.1:{server.server_port}/dist/?starter=1')
+            if args.standalone:
+                path=args.standalone.resolve().relative_to(ROOT).as_posix()
+                run_standalone_keyboard(b,f'http://127.0.0.1:{server.server_port}/{path}?starter=1&meals=1&mining=1&eva=1&renderer=canvas2d')
             b.close()
     finally:server.shutdown()
 if __name__=='__main__':main()

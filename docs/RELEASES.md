@@ -1,5 +1,17 @@
 # Published builds
 
+## Flight V2 · Survival factions and mobile rendering — 30 December 2026
+
+[Play Survival](flight-v2-survival.html#survival) · [Play Friendly](flight-v2-survival.html#friendly)
+
+Choose Orra, Kaar or Vael before launch. Each run keeps its faction through boss waves.
+Survival now supports duplicate weapons, paired attack bots and illustrated items.
+Switching views releases retired renderers, and mobile devices use a smaller rendering budget.
+The two modes retain their separate saves.
+
+Built with `npm run build:v2` from `07895c1117496e0bee9c2d45aa49a40a3f4dfd8e`.
+The older V2, Starter Deck and stable 42d files are unchanged.
+
 ## Flight V2 · Survival and Friendly — 17 December 2026
 
 [Play Survival](flight-v2-survival.html#survival) · [Play Friendly](flight-v2-survival.html#friendly) · [Guide](design/FLIGHT-V2.md)

@@ -3,9 +3,11 @@ import {
   BufferGeometry,
   DirectionalLight,
   Float32BufferAttribute,
+  Frustum,
   Group,
   HemisphereLight,
   MathUtils,
+  Matrix4,
   Mesh,
   PCFShadowMap,
   PerspectiveCamera,
@@ -60,6 +62,10 @@ import {
   rockSize,
 } from './game.ts';
 import {
+  drawGear,
+  podArt,
+} from './gearArt.ts';
+import {
   botRoute,
   gardenStop,
   goods,
@@ -104,7 +110,6 @@ import {
   flyingModel,
   lightCannon,
   panelCenter,
-  podFitting,
   Prospector,
   setShutters,
 } from './odyssey.ts';
@@ -123,6 +128,13 @@ import {
 import {
   orbitRadius,
 } from './prospectors.ts';
+import {
+  displayRatios,
+  mobileDisplay,
+} from './renderBudget.ts';
+import {
+  renderLifetime,
+} from './renderLifetime.ts';
 import {
   repairCrew,
 } from './repair.ts';
@@ -166,14 +178,24 @@ function dust() {
 import {
   type ItemId,
   items as relics,
+  type WeaponId,
+  weaponMounts,
 } from './survivalGear.ts';
 import {
   enemyView,
+  entryDistance,
   paintBattle,
 } from './survivalView.ts';
 export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement, g: Game) {
-  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
-  renderer.shadowMap.enabled = true;
+  const lifetime = renderLifetime();
+  const mobile = mobileDisplay();
+  const renderer = new WebGLRenderer({
+    canvas,
+    antialias: !mobile,
+    alpha: true,
+    powerPreference: mobile ? 'low-power' : 'default',
+  });
+  renderer.shadowMap.enabled = !mobile;
   renderer.shadowMap.type = PCFShadowMap;
   const ctx = overlay.getContext('2d');
   if (!ctx) throw new Error('Missing overlay context');
@@ -199,14 +221,13 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
   }
   function resetCamera() {
     azimuth = 0;
-    g.zoom = 1;
   }
   function bearing(dx: number, dy: number) {
     return Math.atan2(dy / Math.cos(pitch), dx) - azimuth;
   }
   const key = new DirectionalLight(0xf1f3ff, 2.5);
   key.position.set(200, 360, 205);
-  key.castShadow = true;
+  key.castShadow = !mobile;
   Object.assign(key.shadow.camera, { left: -335, right: 335, top: 335, bottom: -335, far: 1100 });
   key.shadow.camera.updateProjectionMatrix();
   key.shadow.mapSize.set(1536, 1536);
@@ -234,22 +255,15 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
   const drive = exhaust();
   frame.add(drive.group);
   const defense = g.survival ? lightCannon() : undefined;
-  const battery = g.survival
-    ? (
-      [
-        ['rockets', 'seeker', -41, 24],
-        ['mortar', 'bomb', -41, -24],
-        ['tesla', 'arc', 42, 23],
-        ['lance', 'lance', 42, -23],
-        ['saw', 'saw', 0, 25],
-      ] as const
-    ).map(([id, tool, x, y]) => {
-      const part = extractor(tool, 1);
-      part.position.set(x, y, 61);
-      frame.add(part);
-      return { part, id };
-    })
-    : [];
+  const battery = new Map<number | WeaponId, Group>();
+  const models = {
+    rockets: ['seeker', -41, 24],
+    bots: ['drone', 0, -25],
+    mortar: ['bomb', -41, -24],
+    tesla: ['arc', 42, 23],
+    lance: ['lance', 42, -23],
+    saw: ['saw', 0, 25],
+  } as const;
   if (defense) {
     frame.add(defense);
     defense.position.z = 70;
@@ -259,6 +273,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
   function updateFlights() {
     for (const [flight, obj] of airborne) {
       if (g.flights.includes(flight)) continue;
+      lifetime.rememberTree(obj);
       scene.remove(obj);
       airborne.delete(flight);
     }
@@ -330,8 +345,8 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     roof = visible;
   };
   frame.scale.setScalar(0.72);
-  const fittings = new Group();
-  frame.add(fittings);
+  const fittings = g.survival ? podArt() : undefined;
+  if (fittings) frame.add(fittings.mesh);
   const workers: ReturnType<typeof createCrew>[] = [];
   let previousBotTime = 0;
   const bots: Group[] = [];
@@ -436,9 +451,29 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     extent: number;
   };
   let inspection: Inspection | undefined;
+  const frustum = new Frustum();
+  const projection = new Matrix4();
+  let prepared = false,
+    lastPixel = false;
+  function spawnDistance(angle: number, radius: number) {
+    if (!prepared) {
+      // Flight can resume directly from a shop camera, zoom or window resize.
+      inspection = undefined;
+      resize(lastPixel);
+      prepared = true;
+    }
+    return entryDistance(frustum, angle, radius);
+  }
   function resize(pixel: boolean) {
-    const dpr = Math.min(2, window.devicePixelRatio);
-    const ratio = pixel ? pixelRatio(canvas.clientWidth, canvas.clientHeight) : dpr;
+    const { world, hud: dpr } = displayRatios(
+      mobile,
+      canvas.clientWidth,
+      canvas.clientHeight,
+      window.devicePixelRatio,
+    );
+    const ratio = pixel
+      ? Math.min(world, pixelRatio(canvas.clientWidth, canvas.clientHeight))
+      : world;
     if (
       width !== canvas.clientWidth ||
       height !== canvas.clientHeight ||
@@ -496,6 +531,10 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     camera.position.y += offset * Math.sin(g.angle);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
+    if (g.survival)
+      frustum.setFromProjectionMatrix(
+        projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+      );
   }
   let toolLayout = '';
   function animateShip() {
@@ -506,23 +545,23 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       '/' +
       g.mounts.map((id) => (id ? id + g.level[id] : '')).join(',');
     if (toolLayout !== layout) {
-      for (const gun of turrets.values()) frame.remove(gun);
+      for (const gun of turrets.values()) {
+        lifetime.rememberTree(gun);
+        frame.remove(gun);
+      }
       turrets.clear();
       toolLayout = layout;
     }
     const k = g.design + JSON.stringify([g.level, g.slots, g.bays, g.solarSides]);
     if (k !== signature) {
       signature = k;
+      lifetime.rememberTree(deck);
       frame.remove(deck);
       release(deck);
       deck = buildShip(g);
       frame.add(deck);
     }
-    if (g.survival && fittings.children.length !== g.survival.fittings.length) {
-      fittings.clear();
-      const compact = g.survival.fittings.length > 20;
-      g.survival.fittings.forEach((id, i) => fittings.add(podFitting(id, i, compact)));
-    }
+    if (g.survival) fittings?.sync(g.survival.fittings);
     frame.rotation.order = 'ZYX';
     frame.rotation.z = -g.angle;
 
@@ -676,11 +715,22 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       part.visible = shown(g.bays, i, covered ? Infinity : g.deck);
     }
     if (defense && g.survival) {
-      for (const { part, id } of battery) {
+      for (const { id, bay, timer } of weaponMounts(g.survival, g.bays)) {
+        if (timer === 'coil') continue;
         const rank = g.survival.weapons[id];
-        part.visible = covered && rank > 0;
-        const i = g.bays.findIndex((b) => b.weapon === id);
-        if (rank && i >= 0) onSection(part, i);
+        let part = battery.get(timer);
+        if (!part) {
+          if (id === 'coil') part = lightCannon();
+          else {
+            const [tool, x, y] = models[id];
+            part = extractor(tool, 1);
+            part.position.set(x, y, 61);
+          }
+          frame.add(part);
+          battery.set(timer, part);
+        }
+        part.visible = covered;
+        if (bay >= 0) onSection(part, bay);
         part.rotation.z = g.angle - g.survival.bearing;
         part.scale.setScalar(0.8 + 0.035 * rank);
       }
@@ -837,10 +887,10 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       if (!active.has(id)) {
         scene.remove(group);
         group.traverse((o) => {
-          if (o instanceof Mesh && !('isInstancedMesh' in o)) {
-            o.geometry.dispose();
-            if (o.material.isShaderMaterial) o.material.dispose();
-          }
+          if (!(o instanceof Mesh)) return;
+          if (!('isInstancedMesh' in o)) o.geometry.dispose();
+          if (o.material.isShaderMaterial) o.material.dispose();
+          else lifetime.remember(o);
         });
         release(group);
         objects.delete(id);
@@ -1324,17 +1374,17 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     const r = g.survival;
     if (!r || !inspection?.items || !inspection.selected) return;
     const id = inspection.selected;
-    const part = fittings.children[r.fittings.indexOf(id)];
+    const part = fittings?.anchors[r.fittings.indexOf(id)];
     if (!part) return;
-    const size = part.scale.x * scale * 0.72;
-    position.set(0, 0, 2.5).applyMatrix4(part.matrixWorld).project(camera);
+    const size = part.size * scale;
+    position.copy(part.point).applyMatrix4(frame.matrixWorld).project(camera);
     const x = ((1 + position.x) * width) / 2,
       y = ((1 - position.y) * height) / 2;
     const radius = Math.max(13, 6.7 * size);
     c.save();
     c.font = 'bold 14px system-ui';
     const title = relics[id].name + '  ×' + r.levels[id],
-      w = c.measureText(title).width + 30;
+      w = c.measureText(title).width + 66;
     const tx = Math.max(w / 2 + 12, Math.min(width - inspection.right - w / 2 - 15, x - 48)),
       ty = y > height / 2 ? y - radius - 46 : y + radius + 46;
     c.strokeStyle = '#9ef5ff';
@@ -1349,17 +1399,20 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     c.lineTo(tx, ty);
     c.stroke();
     c.fillStyle = '#071720';
-    c.fillRect(tx - w / 2, ty - 16, w, 32);
+    c.fillRect(tx - w / 2, ty - 23, w, 46);
     c.lineWidth = 1;
-    c.strokeRect(tx - w / 2, ty - 16, w, 32);
+    c.strokeRect(tx - w / 2, ty - 23, w, 46);
+    drawGear(c, fittings?.image, id, tx - w / 2 + 24, ty, 38);
     c.fillStyle = '#d4fbff';
     c.textAlign = 'center';
-    c.fillText(title, tx, ty + 5);
+    c.fillText(title, tx + 18, ty + 5);
     c.restore();
   }
   function render(pixel: boolean, context?: Inspection) {
     if (inspection && !context) pitch = roof ? 0 : cabinPitch;
     inspection = context;
+    lastPixel = pixel;
+    prepared = false;
     resize(pixel);
     const here = cell(g.position),
       id = here.x + ',' + here.y + ',' + g.design;
@@ -1437,19 +1490,20 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     updateFlights();
     debris.update(g);
     updateBodies(visibleBodies);
-    if (g.survival) hostiles(g.survival, g.position);
+    if (g.survival) hostiles.update(g.survival, g.position, g.bays, frustum);
     if (pixel) {
-      pixelPass ??= pixelView();
+      pixelPass ??= pixelView(mobile);
       pixelPass.draw(renderer, scene, camera);
     } else renderer.render(scene, camera);
     if (showPip) pip.visible = true;
     paint(visibleBodies, family, sprites, pixel);
     markFittings();
     if (g.survival && !inspection)
-      paintBattle(c, g.survival, g.position, point, scale, width, height);
+      paintBattle(c, g.survival, g.position, point, scale, width, height, g.bays, fittings?.image);
   }
   return {
     render,
+    spawnDistance,
     projectSite(pt: { x: number; y: number; z?: number }) {
       position
         .set(pt.x, pt.y, pt.z ?? 0)
@@ -1468,6 +1522,9 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
     hit,
     dispose() {
       pixelPass?.dispose();
+      lifetime.rememberTree(scene);
+      hostiles.dispose();
+      fittings?.dispose();
       props.dispose();
       drive.dispose();
       debris.dispose();
@@ -1476,7 +1533,7 @@ export function createView(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement
       stars.geometry.dispose();
       stars.material.dispose();
       key.shadow.dispose();
-      renderer.dispose();
+      lifetime.finish(renderer);
       release(frame);
       for (const group of objects.values()) release(group);
     },
